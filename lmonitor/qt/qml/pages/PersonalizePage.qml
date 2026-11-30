@@ -55,22 +55,6 @@ Item {
             }
         }
 
-        Card {                                          // ---- 3D view
-            id: card3d
-            width: parent.width; height: 78
-            // the children sit in the card's inner item, so they ask the card by its id
-            readonly property bool can: GraphicsInfo.api !== GraphicsInfo.Software
-            Text { x: 20; y: 18; text: Tr.t("3D view"); color: Tokens.text
-                   font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-            Text { x: 20; y: 42; width: parent.width - 120; elide: Text.ElideRight
-                   color: card3d.can ? Tokens.sub : Tokens.warn; font.family: Tokens.font; font.pixelSize: 12
-                   text: card3d.can ? Tr.t("Your PC drawn in 3D, laid out like your model: turn it, take it apart. Uses more of the graphics card.")
-                                    : Tr.t("Not available: Windows is drawing Lmonitor without the graphics card.") }
-            ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
-                           enabled: card3d.can; checked: page.s.view3d === true
-                           onToggled: function (v) { backend.setSetting("view3d", v) } }
-        }
-
         Card {                                          // ---- the start animation
             width: parent.width; height: 78
             Text { x: 20; y: 18; text: Tr.t("Start animation"); color: Tokens.text
@@ -78,7 +62,7 @@ Item {
             Text { x: 20; y: 42; width: parent.width - 120; elide: Text.ElideRight
                    color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12
                    text: page.s.sys_anim === false ? Tr.t("Off while Windows' animations are off.")
-                         : Tr.t("Your PC in 3D at every start, then Home. Esc or a click skips it.") }
+                         : Tr.t("Your PC lands on Home at every start. Esc or a click skips it.") }
             ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
                            checked: page.s.intro !== "off"
                            onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } }

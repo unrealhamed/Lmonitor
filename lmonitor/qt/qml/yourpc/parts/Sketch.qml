@@ -12,7 +12,7 @@ Shape {
     property var dash: []                   // [] = solid; else dash pattern in line widths
     property real dashOffset: 0
     property bool moving: false             // re-cut often (moving dashes): the faster renderer
-    preferredRendererType: moving || Motion.plainShapes ? Shape.GeometryRenderer : Shape.CurveRenderer
+    preferredRendererType: moving ? Shape.GeometryRenderer : Shape.CurveRenderer
     ShapePath {
         fillColor: s.fill
         strokeColor: s.stroke

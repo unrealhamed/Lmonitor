@@ -10,9 +10,7 @@ QtObject {
     property bool reduced: false        // "Reduced motion": no ambient movement at all
     property real t: 0                  // seconds, only grows while running
     property real sceneScale: 1         // screen pixels per drawing unit (sharp highlight layers)
-    property bool plainShapes: false    // 3D view: shapes use the renderer that works in perspective
     property bool lowEnd: false         // a weak PC (backend.lowEnd): the clock steps 30 times a second, not 50
-    property bool slow: false           // the 3D view is on Home: everything (3D scene, panel) steps on this one 30/s clock
     signal stepped(real dt)
     // -1..1 slow wave (period in seconds); 0 while motion is reduced
     function wave(period, phase) { return reduced ? 0 : Math.sin((t / period + (phase || 0)) * 2 * Math.PI) }
@@ -24,7 +22,7 @@ QtObject {
     // at the screen's full refresh rate (144 Hz on many laptops) even when nothing changed;
     // with the timer the window is drawn at most 50 times a second.
     property Timer ticker: Timer {
-        interval: m.lowEnd || m.slow ? 33 : 20; repeat: true
+        interval: m.lowEnd ? 50 : 33; repeat: true
         running: m.active && !m.reduced
         onRunningChanged: m._last = 0
         onTriggered: {

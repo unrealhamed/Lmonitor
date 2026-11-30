@@ -93,6 +93,8 @@ class OverlayHost(QObject):
 
     def wanted(self):
         """Should the bar be on screen right now?"""
+        if getattr(self.bridge, "blocked", False):       # a mandatory update waits: nothing runs
+            return False
         S = self.b.settings
         if not S["on"]:
             return False
@@ -276,6 +278,8 @@ class HudHost(QObject):
         return QGuiApplication.primaryScreen()
 
     def wanted(self):
+        if getattr(self.bridge, "blocked", False):       # a mandatory update waits: nothing runs
+            return False
         if not self.S("on") or not self.S("items"):
             return False
         return self.S("mode") == "always" or self.toggled

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Lmonitor
 import "../components"
 import "parts"
@@ -238,7 +239,7 @@ Item {
                    text: lp.sysDrive ? Tr.t(F.driveLabel(lp.sysDrive.kind)) + " C:" : ""
                    color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 }
             Repeater {
-                model: [{n: "Read", v: lp.sysLive.read, g: gdr, c: Tokens.accent}, {n: "Write", v: lp.sysLive.write, g: gdw, c: Tokens.ypWrite}]
+                model: [{n: "Read", v: lp.sysLive.read, g: gdr, c: Tokens.ypIn}, {n: "Write", v: lp.sysLive.write, g: gdw, c: Tokens.ypOut}]
                 Item {
                     y: 28 + index * 26; width: diskRow.width; height: 22
                     Text { text: Tr.t(modelData.n); color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12 }
@@ -261,23 +262,35 @@ Item {
             opacity: lp.rowK(5); transform: Translate { y: 14 * (1 - lp.rowK(5)) }
             id: netRow
             name: "Network"
+            // desktop (1.28.1): the hover box sits inside the panel and around the content, the row is
+            // 10 px shorter so it fits smaller windows; the laptop keeps its 1.28.0 geometry
+            readonly property bool desk: lp.page ? !lp.page.laptop : true
             sub: Tr.line(F.join([lp.net.kind || lp.net.adapter || "", F.known(lp.net.today) ? Tr.t("today") + " " + lp.size(lp.net.today) : ""]))
             Glide { id: gd; target: lp.net.down || 0 }
             Glide { id: gup; target: lp.net.up || 0 }
             Column {
                 anchors.right: parent.right; spacing: 4
-                Text { anchors.right: parent.right; text: "↓ " + (F.known(lp.net.down) ? lp.mb(gd.v) : F.DASH); color: Tokens.accent
+                Text { anchors.right: parent.right; text: "↓ " + (F.known(lp.net.down) ? lp.mb(gd.v) : F.DASH); color: Tokens.ypIn
                        font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.Bold }
-                Text { anchors.right: parent.right; text: "↑ " + (F.known(lp.net.up) ? lp.mb(gup.v) : F.DASH); color: Tokens.ypWrite
+                Text { anchors.right: parent.right; text: "↑ " + (F.known(lp.net.up) ? lp.mb(gup.v) : F.DASH); color: Tokens.ypOut
                        font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.Bold }
             }
             MirrorSpark {
-                y: 56; width: parent.width; height: 44
+                y: netRow.desk ? 46 : 50; width: parent.width; height: netRow.desk ? 34 : 38
                 down: (lp.lv.hist || {}).down || []
                 up: (lp.lv.hist || {}).up || []
-                downColor: Tokens.accent; upColor: Tokens.ypWrite
+                downColor: Tokens.ypIn; upColor: Tokens.ypOut
             }
-            height: 128
+            height: netRow.desk ? 118 : 128
+            // the whole row opens the Network usage page: speeds, adapter, totals and history
+            Rectangle { z: -1; x: netRow.desk ? -4 : -8; y: netRow.desk ? -8 : 1
+                        width: parent.width + (netRow.desk ? 8 : 16); height: parent.height + (netRow.desk ? 4 : -2); radius: 10
+                        color: netMouse.containsMouse ? Tokens.fg(0.05) : "transparent" }
+            Text { anchors.right: parent.right; y: netRow.desk ? 80 : 92   // always there, so it reads as a link
+                   text: Tr.t("Usage history and details") + (Tr.rtl ? "  ‹" : "  ›"); color: netMouse.containsMouse ? Tokens.accent : Tokens.dim
+                   font.family: Tokens.font; font.pixelSize: 11 }
+            MouseArea { id: netMouse; z: 5; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: lp.Window.window.goTo("Network usage") }
         }
         Item { width: 1; height: lp.wide ? 12 : 0 }
         Item {                                   // narrow: the session card follows the rows

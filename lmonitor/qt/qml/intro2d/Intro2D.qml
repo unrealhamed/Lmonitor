@@ -1,11 +1,9 @@
 import QtQuick
 import Lmonitor
-import "../intro3d"
-import "../intro3d/ease.js" as E
+import "ease.js" as E
 import "keys.js" as K
 
-// The 2D startup intro (Home in 2D, every start): the 2D counterpart of the 3D intro
-// (intro3d/Intro3D.qml) with the same sequence - the Lmonitor mark, this computer's brand, the
+// The startup intro (every start) - the Lmonitor mark, this computer's brand, the
 // laptop that lands on a light grid, its lid opens and the screen boots, the keyboard lights up,
 // the keys fly off, the inside (the Home drawing itself) powers on and moves exactly onto Home's
 // schematic; then a light wave and the app's own entrance.
@@ -13,7 +11,10 @@ import "keys.js" as K
 // effects, shaders or 3D. One clock t (FrameAnimation, only while the window shows); every part
 // reads its own clamped copy of it (flyT, openT, keyT, ...) so it is re-evaluated only while that
 // part moves, not for the whole intro. Design space 1600 x 900, fitted to the window.
-// Desktop PCs: the mark and the brand only (no laptop), then the app comes in.
+// Desktop PCs (1.28.0, the 2D version of the former 3D desktop intro): the tower lands on the grid,
+// powers on (its LED, the RGB strip, the fans start), a light sweeps over the glass, the glass door
+// swings open on its back hinge, the inside (the Home drawing itself) powers on under a scan line,
+// the parts come apart and back together, and it moves exactly onto Home's drawing.
 Item {
     id: root
     objectName: "intro2d"
@@ -27,11 +28,11 @@ Item {
     signal introDone()
 
     readonly property bool laptop: plan.laptop === true
-    readonly property real handoffAt: laptop ? 6.65 : 2.9
-    readonly property real endAt: laptop ? 7.3 : 3.4
+    readonly property real handoffAt: laptop ? 6.65 : 7.4
+    readonly property real endAt: laptop ? 7.3 : 8.05
     property real t: 0
     readonly property bool playing: t < endAt
-    readonly property bool covering: t < (laptop ? handoffAt : 2.8)   // the app behind is hidden (not drawn)
+    readonly property bool covering: t < handoffAt   // the app behind is hidden (not drawn)
     property bool entered: false
     property bool doneSent: false
 
@@ -81,23 +82,30 @@ Item {
     readonly property real camT: E.clamp(t, 5.9, 6.8)
     readonly property real endT: E.clamp(t, 6.6, 7.7)
 
-    // ---- the background, the mark and the brand (the same layer as the 3D intro, without effects)
+    // ---- the background, the mark and the brand (without effects)
     IntroOverlay2D {
         anchors.fill: parent
         lite: true
         t: root.ovT
         plan: root.plan
         laptop: root.laptop
-        fadeK: root.laptop ? E.prog(root.endT, 6.65, 0.6, "ease") : E.prog(root.t, 2.8, 0.5, "ease")
-        fadeMark: root.laptop ? 1 : 1 - E.prog(root.t, 2.8, 0.5, "ease")
+        fadeK: root.laptop ? E.prog(root.endT, 6.65, 0.6, "ease") : E.prog(root.dEndT, 7.4, 0.6, "ease")
+        fadeMark: 1
     }
 
     // ================================================================ the laptop
     readonly property real s: Math.min(width / 1600, height / 900)
     readonly property real ox: (width - 1600 * s) / 2
     readonly property real oy: (height - 900 * s) / 2
-    readonly property real bw: 560
-    readonly property real bh: 380
+    readonly property real bw: laptop ? 560 : 640
+    readonly property real bh: laptop ? 380 : 604
+    // desktop clocks (clamped as above)
+    readonly property real dOnT: E.clamp(t, 3.5, 4.6)
+    readonly property real dDoorT: E.clamp(t, 2.85, 6.4)
+    readonly property real dInT: E.clamp(t, 5.0, 6.4)
+    readonly property real dApartT: E.clamp(t, 5.9, 7.3)
+    readonly property real dCamT: E.clamp(t, 6.8, 7.75)
+    readonly property real dEndT: E.clamp(t, 7.3, 8.4)
     // fly in (2.35 .. 3.6), landing shake, the camera backs off while the lid opens and then goes
     // over the keyboard (3.4 .. 5.9), then it moves the case onto Home's schematic (5.95 .. 6.75)
     readonly property real flyK: E.prog(flyT, 2.35, 1.25, "fly")
@@ -105,15 +113,17 @@ Item {
     readonly property real openP: E.clamp((openT - 3.4) / 2.5, 0, 1)
     readonly property real camZoom: E.frames([[0, 1], [0.4, .85], [0.66, .85], [1, 1.08]], openP, "view")
     readonly property real camY: E.frames([[0, 0], [0.4, 170], [0.66, 170], [1, 0]], openP, "view")
-    readonly property real camK: E.prog(camT, 5.95, 0.8, "cam")
+    readonly property real camK: laptop ? E.prog(camT, 5.95, 0.8, "cam") : E.prog(dCamT, 6.85, 0.8, "cam")
+    // the desktop: a slight push-in while the door opens, then back
+    readonly property real dZoom: 1 + 0.06 * E.prog(dDoorT, 4.9, 1.0, "ease") * (1 - E.prog(dInT, 6.0, 0.4, "ease"))
     property var target: null                  // read once when the camera starts moving (and on resize)
     onCamKChanged: if (camK > 0 && target === null) target = targetRect ? targetRect() : null
     onWidthChanged: if (target !== null) target = targetRect ? targetRect() : null
     onHeightChanged: if (target !== null) target = targetRect ? targetRect() : null
     // the case in window coordinates: centre and pixels per design unit
-    readonly property real restS: s * camZoom * E.lerp(0.3, 1, flyK)
+    readonly property real restS: laptop ? s * camZoom * E.lerp(0.3, 1, flyK) : s * 0.9 * dZoom * E.lerp(0.3, 1, flyK)
     readonly property real restX: ox + 800 * s
-    readonly property real restY: oy + (470 + camY + 260 * (1 - flyK) + shake) * s
+    readonly property real restY: laptop ? oy + (470 + camY + 260 * (1 - flyK) + shake) * s : oy + (468 + 260 * (1 - flyK) + shake) * s
     readonly property bool hasTarget: target !== null && target.w > 0
     readonly property real lapS: hasTarget ? E.lerp(restS, target.w / bw, camK) : restS
     readonly property real lapX: hasTarget ? E.lerp(restX, target.x + target.w / 2, camK) : restX
@@ -130,11 +140,11 @@ Item {
         asynchronous: true
         width: 1300 * root.lapS; height: width
         x: root.lapX - width / 2; y: root.lapY - height / 2
-        opacity: root.laptop ? E.prog(root.flyT, 2.7, 1.1, "ease") * (1 - E.prog(root.inT, 5.45, 0.6, "ease")) : 0
+        opacity: E.prog(root.flyT, 2.7, 1.1, "ease") * (1 - (root.laptop ? E.prog(root.inT, 5.45, 0.6, "ease") : E.prog(root.dInT, 6.0, 0.4, "ease")))
         visible: opacity > 0.01
     }
     Repeater {
-        model: root.laptop ? [{at: 3.28, c: Qt.rgba(0.47, 0.78, 1, 0.7)}, {at: 3.42, c: Qt.rgba(0.69, 0.55, 1, 0.5)}] : []
+        model: [{at: 3.28, c: Qt.rgba(0.47, 0.78, 1, 0.7)}, {at: 3.42, c: Qt.rgba(0.69, 0.55, 1, 0.5)}]
         Rectangle {
             readonly property real k: E.prog(root.ringT, modelData.at, 1.1, "ring")
             visible: root.t >= modelData.at && k < 1
@@ -272,7 +282,7 @@ Item {
                     x: 14; y: 14; width: root.bw - 28; height: root.bh - 36; radius: 6; color: "#0E1217"; clip: true
                     readonly property real on: E.prog(root.openT, 3.95, 1.0, "ease")
                     readonly property real bright: on < 0.25 ? on / 0.25 * 2.4 : E.lerp(2.4, 1, (on - 0.25) / 0.75)
-                    Image { anchors.fill: parent; source: "../intro3d/screen.png"; asynchronous: true
+                    Image { anchors.fill: parent; source: "screen.png"; asynchronous: true
                             sourceSize.width: 532; fillMode: Image.PreserveAspectCrop }
                     Rectangle {                // the boot screen with the icon
                         anchors.fill: parent; color: "#0B0E13"; opacity: 1 - E.prog(root.openT, 4.55, 0.35, "ease"); visible: opacity > 0.01
@@ -295,11 +305,110 @@ Item {
         }
     }
 
+    // ================================================================ the desktop PC
+    // (case coordinates 0..640 x 0..604 = the Home drawing's case; its inside IS that drawing)
+    Item {
+        id: desk
+        visible: !root.laptop && root.t >= 2.35 && root.t < root.endAt
+        width: root.bw; height: root.bh
+        x: root.lapX - root.bw / 2; y: root.lapY - root.bh / 2
+        transformOrigin: Item.Center
+        scale: root.lapS
+        rotation: -8 * (1 - root.flyK)
+        opacity: Math.min(1, root.flyK * 2)
+        // power: the inside wakes (3.6 .. 4.4), the RGB fades in, the LED lights
+        readonly property real pw: E.prog(root.dOnT, 3.6, 0.8, "ease")
+        readonly property real rgb: E.prog(root.dOnT, 3.7, 0.6, "ease")
+        // the glass door: hinged at the back (right) edge, swings open 4.95 .. 5.95, fades 5.75 .. 6.25
+        readonly property real doorA: E.frames([[0, 0], [0.1, 3], [1, 112]], E.clamp((root.dDoorT - 4.95) / 1.0, 0, 1), "open")
+        readonly property real doorC: Math.cos(doorA * Math.PI / 180)
+        readonly property real glassA: 1 - E.prog(root.dDoorT, 5.75, 0.5, "ease")
+
+        Rectangle { x: 6; y: 10; width: root.bw; height: root.bh; radius: 22; color: "#07090C"; opacity: 0.7 }   // its edge below
+        // the inside: the Home drawing itself, dark until it powers on and the door is open
+        Item {
+            id: dInside
+            width: root.bw; height: root.bh; clip: true
+            Loader {
+                id: dScene
+                active: !root.laptop && root.started
+                asynchronous: true             // made while the logo plays, not when it is needed
+                source: "../yourpc/DesktopScene.qml"
+                x: -40; y: -18
+                enabled: false
+                onLoaded: { item.labelReveal = 0; item.flowReveal = 0 }
+            }
+            Binding { target: dScene.item; property: "hw"; value: root.hw; when: dScene.item !== null }
+            Binding { target: dScene.item; property: "live"; value: root.live; when: dScene.item !== null }
+            // the parts come apart (6.0 .. 6.45) and go back (6.55 .. 6.95)
+            Binding { target: dScene.item; property: "apart"; when: dScene.item !== null
+                      value: 2.2 * E.prog(root.dApartT, 6.0, 0.45, "ease") * (1 - E.prog(root.dApartT, 6.55, 0.4, "ease")) }
+            Binding { target: dScene.item; property: "labelReveal"; when: dScene.item !== null; value: E.prog(root.dApartT, 6.9, 0.3, "ease") }
+            Rectangle { anchors.fill: parent; radius: 22; color: "#05070A"
+                        opacity: Math.max(0, 0.88 - 0.38 * desk.pw - 0.5 * E.prog(root.dInT, 5.2, 0.8, "ease")) }
+        }
+        // the RGB strip along the front edge: one moving rainbow band
+        Item {
+            x: 6; y: 40; width: 6; height: root.bh - 80; clip: true
+            opacity: desk.rgb; visible: opacity > 0.01
+            Rectangle {
+                readonly property real ph: root.t < 3.7 ? 0 : ((root.t - 3.7) / 2.2) % 1
+                y: -2 * parent.height * ph; width: parent.width; height: parent.height * 3; radius: 3
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#3AB0FF" } GradientStop { position: 0.17; color: "#B18CFF" }
+                    GradientStop { position: 0.33; color: "#2DD4A0" } GradientStop { position: 0.5; color: "#3AB0FF" }
+                    GradientStop { position: 0.67; color: "#B18CFF" } GradientStop { position: 0.83; color: "#2DD4A0" }
+                    GradientStop { position: 1.0; color: "#3AB0FF" } }
+            }
+        }
+        // the power button on the top, front: its LED lights at power-on
+        Rectangle { x: 70; y: -5; width: 34; height: 8; radius: 4; color: "#1A1D22"; border.width: 1; border.color: "#2A313B" }
+        Rectangle { x: 80; y: -3; width: 14; height: 4; radius: 2; color: "#3AB0FF"; opacity: E.prog(root.dOnT, 3.55, 0.2) }
+        // the glass side panel: tinted, with its frame; seen edge-on as it swings toward the back
+        Item {
+            id: glass
+            visible: desk.glassA > 0.01 && desk.doorA < 90
+            width: root.bw; height: root.bh
+            opacity: desk.glassA
+            transform: Scale { origin.x: root.bw; xScale: Math.max(0.001, desk.doorC) }
+            Rectangle {
+                anchors.fill: parent; radius: 22; border.width: 2; border.color: "#3A4250"
+                gradient: Gradient { orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.rgba(0.16, 0.2, 0.26, 0.62) }
+                    GradientStop { position: 0.55; color: Qt.rgba(0.08, 0.1, 0.14, 0.5) }
+                    GradientStop { position: 1; color: Qt.rgba(0.14, 0.18, 0.24, 0.6) } }
+            }
+            // the light band: resting on the back edge, then running to the front (4.55 .. 5.1)
+            Rectangle {
+                readonly property real k: E.prog(root.dDoorT, 4.55, 0.55, "ease")
+                visible: root.t > 2.9 && root.t < 5.2
+                x: E.lerp(root.bw - 70, -50, k); width: 120; height: root.bh
+                opacity: 0.55 * (k > 0.9 ? (1 - k) * 10 : 1)
+                gradient: Gradient { orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" } GradientStop { position: 0.5; color: Qt.rgba(0.85, 0.92, 1, 0.55) }
+                    GradientStop { position: 1; color: "transparent" } }
+            }
+            Rectangle { anchors.fill: parent; radius: 22; color: "black"; opacity: 0.6 * (1 - desk.doorC) }   // turning away from the light
+        }
+        // the scan line as the inside powers on
+        Rectangle {
+            readonly property real p: E.prog(root.dInT, 5.4, 0.9, "scan")
+            visible: root.t >= 5.4 && root.t <= 6.3
+            y: (root.bh - 4) * p; width: root.bw; height: 4
+            opacity: p < 0.15 ? p / 0.15 : p > 0.85 ? (1 - p) / 0.15 : 1
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "transparent" } GradientStop { position: 0.3; color: "#3AB0FF" }
+                GradientStop { position: 0.5; color: "#B8FFE6" } GradientStop { position: 0.7; color: "#3AB0FF" } GradientStop { position: 1; color: "transparent" } }
+        }
+    }
+
+
     // ---- the light wave of the handoff, from the schematic's centre
     Rectangle {
-        readonly property real k: E.prog(root.endT, 6.6, 1.0, "out")
+        readonly property real at: root.laptop ? 6.6 : 7.35
+        readonly property real k: E.prog(root.laptop ? root.endT : root.dEndT, at, 1.0, "out")
         readonly property real sz: 40 + k * 1100 * root.s
-        visible: root.laptop && root.t >= 6.6 && k < 1
+        visible: root.t >= at && k < 1
         x: root.lapX - sz / 2; y: root.lapY - sz / 2
         width: sz; height: sz; radius: sz / 2
         color: "transparent"

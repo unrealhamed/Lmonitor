@@ -21,7 +21,7 @@ Item {
         id: disc
         anchors.fill: parent
         transformOrigin: Item.Center
-        preferredRendererType: Motion.plainShapes ? Shape.GeometryRenderer : Shape.CurveRenderer
+        preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: -1
             fillGradient: RadialGradient {

@@ -80,7 +80,7 @@ chk("scroll follows the clock", "root.nowMs - root.delayMs - root.drawnEnd" in c
 chk("picture and offset change in the same frame", "Canvas.Immediate" in chart and "root.drawnEnd = root.scrollEnd" in chart)
 page = read("lmonitor", "qt", "qml", "pages", "GraphsPage.qml")
 chk("every Graphs chart uses the scrolling chart", page.count("GraphChart {") == 3 and page.count("delayMs: page.d.delay_ms") == 3)
-chk("the clock is updated once per displayed frame", "FrameAnimation" in read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml"))
+chk("the clock steps as often as the charts on screen need (1.28.2)", "function want(key, ms)" in read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml"))
 
 # ---- new points are outside the chart before they scroll in
 for d in (_os.path.join(ROOT, "tests", "stubs"),):

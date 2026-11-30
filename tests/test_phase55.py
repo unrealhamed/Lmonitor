@@ -17,7 +17,7 @@ lp = read(*Q, "LivePanel.qml")
 chk("maker colors: NVIDIA, AMD Radeon, Intel, Ryzen", all(c in lp for c in ('"#76B900"', '"#ED1C24"', '"#3D9BE9"', '"#F7731F"')))
 chk("CPU maker from the detected CPU, GPU maker from its name", 'c.brand === "RYZEN"' in lp and "/nvidia|geforce|rtx|gtx|quadro/" in lp)
 chk("cards: live chart of the last minute + bar", "LiveSpark {" in lp and '(lp.lv.hist || {}).cuse' in lp and '(lp.lv.hist || {}).guse' in lp)
-chk("network / disk keep their own colors", "upColor: Tokens.ypWrite" in lp and "c: Tokens.ypWrite}" in lp)
+chk("network / disk: in = teal, out = amber (1.28.0)", "upColor: Tokens.ypOut" in lp and "c: Tokens.ypOut}" in lp and "downColor: Tokens.ypIn" in lp)
 be = read("lmonitor", "backend.py")
 chk("load history in the data", '"cuse": [v for v in list(h["c_use"])[-62:]]' in be)
 
@@ -42,7 +42,7 @@ chk("shown as an estimate in the pictures", "estimated" in read(*Q, "details", "
 page = read(*Q, "YourPcPage.qml")
 chk("click anywhere goes back from an opened part", 'enabled: page.openPart !== "" && !page.busy' in page and "onClicked: page.close()" in page)
 chk("bigger picture in a window: narrower panel, tighter frame",
-    "Math.max(300, Math.min(390, width * 0.29))" in page and "[14, 122, 750, 414]" in read(*Q, "LaptopScene.qml"))
+    "Math.max(300, Math.min(390, width * 0.29))" in page and "[14, 122, 750, 430]" in read(*Q, "LaptopScene.qml"))
 
 # ---- 1.23.3: storage row instead of video memory; switch CPU <-> GPU inside the laptop picture
 chk("storage row: used / total of the drives inside, free space", 'name: "Storage"' in lp and "sums.total - sums.free" in lp and "Video memory" not in lp)

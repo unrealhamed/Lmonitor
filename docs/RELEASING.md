@@ -23,3 +23,38 @@ Short version: change the version number, run the tests, build the installer, ta
 - Open the Releases page in a private/incognito window and download the file to check that it works for others.
 - Optionally add the SHA-256 of the installer to the release text: in a command prompt run `certutil -hashfile Lmonitor_Setup_1.15.3.exe SHA256`.
 - Never upload the installer into the repository itself, only to Releases.
+
+## 5. Signed updates and mandatory updates (from 1.28.1)
+Every release should carry a signed manifest, `lmonitor-update.json`. With it, the app knows the installer's exact size and SHA-256 and refuses to run anything else. It also decides whether an update is **mandatory**. Without a valid manifest, an update is always optional: a missing, unsigned or changed manifest can never block anyone.
+
+**Once only: the release key**
+1. Run `python tools/sign_release.py --new-key`. It writes the secret key to `%USERPROFILE%\.lmonitor\release_ed25519.key` and prints the public key.
+2. Put the public key in `lmonitor/updater.py` as `PUBLIC_KEY`. This is already done; the current key starts with `fec67974`.
+3. **Back up the secret key file** somewhere safe and offline, such as a USB stick or a password manager.
+   - Never commit it.
+   - Never attach it to a release.
+   - If it is lost, versions that trust this key can no longer receive mandatory updates. Optional updates still work.
+
+**Each release**
+1. Build the installer as usual (section 2).
+2. Sign it. For a normal (optional) update:
+   ```
+   python tools/sign_release.py _output\Lmonitor_Setup_1.28.2.exe
+   ```
+   For a **mandatory** update, with the reason shown to the user in both languages:
+   ```
+   python tools/sign_release.py _output\Lmonitor_Setup_1.28.2.exe --mandatory --reason-en "it fixes a crash on startup" --reason-fa "مشکل بسته‌شدن برنامه در شروع را درست می‌کند"
+   ```
+   To make the update mandatory only for versions older than a given one (others get it as optional), use `--min-version 1.28.0` instead of `--mandatory`.
+3. In the GitHub release (section 3, step 5), attach **both** files: `Lmonitor_Setup_X.Y.Z.exe` **and** `lmonitor-update.json`.
+   - The manifest must sit in the same release as the installer.
+   - The manifest's version must equal the tag.
+4. After publishing, start an older installed version to check. It should show the "Required update" window. "Update now" downloads, verifies, installs and restarts Lmonitor. "Close Lmonitor" closes it completely.
+
+**How the app behaves**
+- **Detection:** the latest release is newer, its manifest's Ed25519 signature checks out, and it says `mandatory` (or the running version is below `min_version`).
+- **While a mandatory update is pending:** the window covers everything and the overlays stay off. Closing the window or pressing "Close Lmonitor" quits the app, the tray and every overlay with it.
+- **Download checks:** the download is checked for size and SHA-256 while it arrives, and again right before it runs. An interrupted or wrong download is deleted, and the user sees "Try again".
+- **Offline:** a mandatory update that was verified once is remembered (the signed manifest itself). It still applies offline. A network failure alone never creates a block and never lifts one.
+- **Withdrawing a mandatory update:** to withdraw it, publish a newer release whose manifest is not mandatory. Deleting a release also works: once the app sees nothing newer, the block is lifted.
+- **No update loop:** an update is only mandatory while the installed version is older than the manifest's version.

@@ -35,7 +35,7 @@ NoAsus._tried, NoAsus._h, NoAsus._present = True, None, None
 chk("not an ASUS laptop: nothing, no error", NoAsus.read() == [] and NoAsus.available() is False)
 be = read("lmonitor", "backend.py")
 chk("live data uses ASUS fans when the sensor library has none", "af = AsusFans.read()" in be and '"fan_names": fan_names' in be)
-chk("the fan chart (Graphs) too", 'out.update({n + " fan": float(r) for n, r in AsusFans.read()})' in be)
+chk("the fan chart (Graphs) too", 'out = [(n + " fan", int(r)) for n, r in AsusFans.read()]' in be)
 lap = read(*Q, "yourpc", "LaptopScene.qml")
 chk("a fan reported at 0 stands still; unknown turns evenly", "rpm <= 0 ? 0" in lap and "rpm === undefined || rpm === null ? 0.55" in lap)
 

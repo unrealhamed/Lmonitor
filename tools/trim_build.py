@@ -14,19 +14,14 @@ KEEP_TOP = ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6OpenGL.dll", "Qt6
             "Qt6QmlMeta.dll", "Qt6QmlModels.dll", "Qt6QmlWorkerScript.dll", "Qt6Quick.dll",
             "Qt6QuickEffects.dll",                       # blur behind the What's new box
             "Qt6QuickShapes.dll",                        # the Your PC drawing (QtQuick.Shapes)
-            "Qt6Quick3D.dll", "Qt6Quick3DRuntimeRender.dll", "Qt6Quick3DUtils.dll",   # the 3D view
-            "Qt6Quick3DHelpers.dll", "Qt6Quick3DHelpersImpl.dll", "Qt6Quick3DParticles.dll",
-            "Qt6Quick3DAssetImport.dll", "Qt6Quick3DGlslParser.dll", "Qt6ShaderTools.dll", "Qt6Concurrent.dll",
-            "QtQuick3D.pyd",
             "Qt6Widgets.dll", "QtCore.pyd", "QtGui.pyd", "QtNetwork.pyd", "QtOpenGL.pyd",
             "QtQml.pyd", "QtQuick.pyd", "QtWidgets.pyd", "msvcp*.dll", "vcruntime*.dll", "concrt*.dll",
             "pyside6*.dll", "shiboken6*.dll", "*.py", "*.pyi", "*.json")
 KEEP_PLUGINS = ("platforms/qwindows.dll", "platforms/qoffscreen.dll", "styles/*", "imageformats/qico.dll")
 KEEP_QML = ("QtQml/*", "QtQuick/qmldir", "QtQuick/*.qmltypes", "QtQuick/qtquick2plugin.dll",
             "QtQuick/Window/*", "QtQuick/Effects/*", "QtQuick/Shapes/qmldir",
-            "QtQuick/Shapes/qmlshapesplugin.dll", "*.qmltypes",
-            "QtQuick3D/qmldir", "QtQuick3D/qquick3dplugin.dll", "QtQuick3D/Helpers/*",   # the 3D view
-            "QtQuick3D/Particles3D/*")
+            "QtQuick/Shapes/qmlshapesplugin.dll", "QtQuick/Shapes/*.qmltypes",
+            "QtQuick/Window/*.qmltypes", "QtQuick/Effects/*.qmltypes")   # only the modules Lmonitor imports
 DROP_DIRS = ("translations", "resources", "typesystems", "include", "glue", "doc", "metatypes")
 
 
@@ -49,8 +44,8 @@ def prune(base, patterns):
 
 
 # Qt DLLs that are loaded at run time only (no import table points to them), so PyInstaller does
-# not copy them: without Qt6Quick3DGlslParser the 3D view's shaders hang the program (1.27.0).
-ADD_TOP = ("Qt6Quick3DGlslParser.dll",)
+# not copy them (none since the 3D view was removed in 1.28.0).
+ADD_TOP = ()
 
 
 def add_runtime_dlls(folder):

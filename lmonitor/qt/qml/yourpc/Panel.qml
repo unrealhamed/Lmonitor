@@ -129,6 +129,25 @@ Item {
                          : Tr.t("Windows does not report this battery's health without admin rights."),
                     spark: null}
         }
+        if (p === "fans" && !laptop && yp.fan_channels) {
+            // the desktop (1.28.1): every fan channel, what it reads, and how sure that a fan is on it
+            var all = yp.fan_channels.filter(function (c) { return !c.dup_of })
+            var conf = all.filter(function (c) { return c.confirmed }), dups = yp.fan_channels.length - all.length
+            var st2 = all.slice(0, 6).map(function (c) {
+                return stat(c.name, c.state === "spinning" ? F.rpm(c.rpm) : c.state === "stopped" ? Tr.t("stopped")
+                                  : c.state === "unreadable" ? Tr.t("unreadable") : Tr.t("no speed yet"),
+                            c.confirmed ? Tokens.ypText : Tokens.ypDim) })
+            return {kicker: Tr.t("Cooling"), kc: Tokens.ypRead,
+                    title: all.length ? Tr.line(conf.length + Tr.t(conf.length === 1 ? " fan confirmed" : " fans confirmed") + " · "
+                                                + all.length + Tr.t(all.length === 1 ? " channel" : " channels"))
+                                      : Tr.t("No fan channels reported"),
+                    context: Tr.t("Air in at the front, out at the back and top"),
+                    stats: st2,
+                    tip: !all.length ? Tr.t("The motherboard reports no fan channels to Windows, so no fans are drawn.")
+                         : Tr.t("A channel counts as a fan once it has shown a speed. One that never has may be an empty header.")
+                           + (dups > 0 ? " " + Tr.t("The same fan read through two chips is shown once.") : ""),
+                    spark: null}
+        }
         if (p === "fans") {
             var fi = yp.fan_info || {}
             var n = fans.length || (F.known(fi.count) ? fi.count : 0)   // the count can be known without the speeds
@@ -138,18 +157,51 @@ Item {
                     stats: fans.slice(0, 6).map(function (v, i) { var nm = (yp.fan_names || [])[i]
                         return stat(nm ? Tr.line(Tr.rtl ? Tr.t("fan") + " " + Tr.t(nm) : nm + " " + Tr.t("fan"))
                                       : Tr.line(Tr.t("Fan") + " " + (i + 1)), F.rpm(v)) }),
-                    tip: !fans.length ? Tr.t("This PC does not report its fan speeds to Windows, so the fans turn at an even pace here.")
+                    tip: laptop && (hw.chassis || {}).level === "estimate" && !fans.length
+                         ? Tr.t("This laptop reports neither its fans nor their speeds, and its model is not in Lmonitor's list: the fans in the drawing are a guess.")
+                         : !fans.length ? Tr.t("This PC does not report its fan speeds to Windows, so the fans turn at an even pace here.")
                          : F.avg(fans) <= 0 ? Tr.t("The fans are stopped: the laptop is cool enough without them.")
                          : F.known(cpu.temp) && cpu.temp >= 85 ? Tr.t("Hot and the fans are busy: more room for air under the laptop helps.")
                          : Tr.t("The fans follow the temperature on their own."),
                     spark: null}
         }
         if (p === "psu") {
-            return {kicker: Tr.t("Power"), kc: Tokens.accent,
-                    title: F.known(yp.power) ? Tr.line("≈ " + Math.round(yp.power) + Tr.t(" W by CPU + GPU")) : Tr.t("Power"),
-                    context: Tr.t("Estimated from the CPU and GPU sensors"),
-                    stats: [stat(Tr.t("GPU"), F.watts(gpu.power), Tokens.ypHot), stat(Tr.t("CPU"), F.watts(cpu.power), Tokens.ypHeat)],
-                    tip: Tr.t("No program can read the power supply itself, so this is what the CPU and the GPU report. The rest of the PC adds a little on top."),
+            // the power supply as a part: what it reports about itself (a few models do, over USB),
+            // else what the PC's firmware describes, else plainly that no program can tell. Never
+            // the CPU + GPU power in its place (that is on the CPU and GPU panels).
+            var PL = yp.psu || null, PS = hw.psu || null
+            var pname = PL && PL.name ? PL.name : PS ? [PS.maker || "", PS.model || PS.name || ""].filter(function (x) { return x }).join(" ") : ""
+            var pst = []
+            if (PL) {
+                pst = [stat(Tr.t("Output now"), F.known(PL.out_w) ? PL.out_w + " W" : F.DASH, Tokens.accent),
+                       stat(Tr.t("Input now"), F.known(PL.in_w) ? PL.in_w + " W" : F.DASH),
+                       stat(Tr.t("Temperature"), F.temp(PL.temp), Tokens.ypTemp(PL.temp)),
+                       stat(Tr.t("Fan"), F.known(PL.fan) ? F.rpm(PL.fan) : F.DASH),
+                       stat(Tr.t("Efficiency"), F.known(PL.eff) ? PL.eff + "%" : F.DASH)]
+            }
+            pst.push(stat(Tr.t("Rated power"), PS && PS.watts ? PS.watts + " W" : Tr.t("Not reported")))
+            return {kicker: Tr.t("Power supply"), kc: Tokens.accent,
+                    title: pname || Tr.t("Model not detectable"),
+                    context: PL ? Tr.t("Read from the power supply itself (it reports over USB)")
+                           : PS ? Tr.t("From the PC's firmware (SMBIOS)")
+                           : Tr.t("No sensor or firmware entry describes this power supply"),
+                    stats: pst,
+                    tip: PL ? Tr.t("These are the power supply's own readings.")
+                         : Tr.t("Most power supplies have no data connection to the PC, so Windows and every monitoring program cannot read their model or wattage. The label on the power supply shows both."),
+                    spark: null}
+        }
+        if (p === "board") {
+            var S = hw.system || {}, st0 = hw.ram ? hw.ram.sticks || [] : []
+            var nv = (hw.drives || []).filter(function (d) { return d.kind === "nvme" }).length
+            var size = ((hw.chassis || {}).key || "")
+            return {kicker: Tr.t("Motherboard"), kc: Tokens.accent,
+                    title: S.board || Tr.t("Model not reported"),
+                    context: F.join([S.maker || "", size === "itx" ? "Mini-ITX" : size === "matx" ? "Micro-ATX" : size === "atx" ? "ATX" : ""]),
+                    stats: [stat(Tr.t("Memory slots"), hw.ram && hw.ram.slots ? Tr.line(st0.length + " / " + hw.ram.slots + Tr.t(" used")) : F.DASH),
+                            stat(Tr.t("M.2 drives"), String(nv)),
+                            stat(Tr.t("Graphics"), G.discrete ? F.shortGpu(G.name) : Tr.t("Integrated graphics")),
+                            stat(Tr.t("Processor"), cpuTitle())],
+                    tip: size ? Tr.t("The size (ATX / Micro-ATX / Mini-ITX) is read from the board's model name.") : "",
                     spark: null}
         }
         // ---- the whole PC
@@ -161,9 +213,9 @@ Item {
         var s = laptop
             ? [stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("GPU"), G.discrete ? F.temp(gpu.temp) : F.DASH, Tokens.ypTemp(gpu.temp)),
                stat(Tr.t("Battery"), bat ? F.pct(bat.pct) : F.DASH, Tokens.accent), stat(Tr.t("Fans"), fans.length ? F.rpm(F.avg(fans)) : F.DASH),
-               stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("Power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH)]
+               stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH)]
             : [stat("FPS", g ? String(g.fps) : F.DASH, Tokens.accent), stat(Tr.t("1% low"), g && g.low ? String(g.low) : F.DASH),
-               stat(Tr.t("Power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH),
+               stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH),
                stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("GPU"), F.temp(gpu.temp), Tokens.ypTemp(gpu.temp)),
                stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH)]
         var tipT = gpu.limit === "thermal" ? Tr.t("The graphics card is slowing down because of heat right now.")

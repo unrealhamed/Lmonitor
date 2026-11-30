@@ -18,6 +18,8 @@ Item {
     property real dim: dimmed && !selected ? 1 : 0
     Behavior on dim { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
     property real enter: 1                      // 0 = not shown yet (intro)
+    property real ox: 0                         // moved out of place (the launch intro's exploded view)
+    property real oy: 0
     // the area the part's drawing covers (scene coordinates); the children are drawn in scene
     // coordinates too (they sit in `content`, moved back by the box corner)
     property var box: [0, 0, 10, 10]
@@ -28,7 +30,7 @@ Item {
     x: box[0]; y: box[1]; width: box[2]; height: box[3]
     Item { id: content; x: -p.box[0]; y: -p.box[1] }
     opacity: enter * (1 - 0.88 * dim)
-    transform: Translate { y: 14 * (1 - p.enter) - 4 * p.lift }
+    transform: Translate { x: p.ox; y: 14 * (1 - p.enter) - 4 * p.lift + p.oy }
 
     // light: brighter + a soft accent glow while pointed at or open. The extra layer exists only
     // then (one part at a time), drawn at the zoomed size so it stays sharp. Stepping back is a

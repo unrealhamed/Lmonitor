@@ -2,17 +2,21 @@ import QtQuick
 import QtQuick.Window
 import Lmonitor
 import "../components"
+import "../yourpc/parts"
 
-// Network usage (opened from the Network card on Home): how much was downloaded / uploaded
-// in the last 1 / 15 / 30 days, per day, per hour and per program. The numbers are Windows'
-// own records (written about once an hour); Lmonitor reads them only while this page is open.
+// Network usage (opened from the Network section on Home): right now - both speeds with their
+// last minute, the connection (adapter, type, link speed, IPv4) and the totals since start-up and
+// today, live every second; below, how much was downloaded / uploaded in the last 1 / 15 / 30
+// days, per day, per hour and per program. Those numbers are Windows' own records (written about
+// once an hour); Lmonitor reads them only while this page is open.
 Item {
     id: page
     readonly property var d: backend.netUsage
     readonly property bool ready: d.state === "ready"
     readonly property var ranges: [1, 15, 30]
-    readonly property color cDown: Tokens.cyan
-    readonly property color cUp: Tokens.violet
+    readonly property color cDown: Tokens.ypIn
+    readonly property color cUp: Tokens.ypOut
+    readonly property var n: backend.dashboard && backend.dashboard.network ? backend.dashboard.network : ({})
     readonly property int g: Tokens.gap
     Component.onCompleted: backend.setNetUsageOpen(true)
     Component.onDestruction: backend.setNetUsageOpen(false)
@@ -20,7 +24,7 @@ Item {
     PageHeader {
         id: head
         width: parent.width
-        kicker: Tr.t("From Windows' own records")
+        kicker: Tr.t("Live, and from Windows' own records")
         title: Tr.t("Network usage")
         Segmented { width: 300; model: ["1 day", "15 days", "30 days"]
                     index: Math.max(0, page.ranges.indexOf(page.d.days || 1))
@@ -29,10 +33,53 @@ Item {
         Pill { label: Tr.t("Back"); onClicked: Window.window.goTo("Home") }
     }
 
+    // ---- right now: speeds, their last minute, the connection, totals (every second)
+    Card {
+        id: liveCard
+        x: 0; y: head.height + 12; width: page.width; height: 150
+        readonly property real colW: (width - 36) / 3
+        Row { x: 18; y: 12; spacing: 8
+              Text { text: Tr.t("Right now"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.bold: true }
+              Rectangle { width: 6; height: 6; radius: 3; y: 7; color: Tokens.accent } }
+        Column {                                        // both speeds
+            x: 18; y: 44; width: liveCard.colW - 12; spacing: 10
+            Repeater {
+                model: [[Tr.t("Download"), "↓ ", page.n.down, page.cDown], [Tr.t("Upload"), "↑ ", page.n.up, page.cUp]]
+                Item { width: parent.width; height: 38
+                       Text { text: modelData[0]; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: Tokens.fsSmall }
+                       Text { y: 14; text: modelData[1] + (page.n.connected === false ? "--" : (modelData[2] || "--")); color: modelData[3]
+                              font.family: Tokens.font; font.pixelSize: 20; font.bold: true } }
+            }
+        }
+        MirrorSpark {                                   // the last minute: download above the line, upload below
+            x: 18 + liveCard.colW; y: 44; width: liveCard.colW - 12; height: 86
+            down: page.n.hist || []; up: page.n.hist_up || []
+            downColor: page.cDown; upColor: page.cUp
+        }
+        Text { x: 18 + liveCard.colW; y: 132; text: Tr.t("Last minute"); color: Tokens.dim
+               font.family: Tokens.font; font.pixelSize: 11 }
+        Column {                                        // the connection and the totals
+            x: 18 + 2 * liveCard.colW + 12; y: 40; width: liveCard.colW - 12; spacing: 6
+            Repeater {
+                model: [[Tr.t("Adapter"), page.n.connected === false ? Tr.t("Not connected")
+                                                : [page.n.adapter || "--", page.n.kind || ""].filter(function (x) { return x !== "" }).join(" · ")],
+                        [Tr.t("Link speed"), page.n.link ? (page.n.link >= 1000 ? (page.n.link / 1000) + " Gbit/s" : page.n.link + " Mbit/s") : "--"],
+                        [Tr.t("IPv4 address"), page.n.ipv4 || "--"],
+                        [Tr.t("Since start-up"), page.n.rx ? Tr.line("↓ " + page.n.rx + "   ↑ " + page.n.tx) : "--"],
+                        [Tr.t("Today"), page.n.today_down ? Tr.line("↓ " + page.n.today_down + "   ↑ " + page.n.today_up) : "--"]]
+                Item { width: parent.width; height: 16       // label, then its value right next to it (any language)
+                       Text { id: lbl; width: 104; elide: Text.ElideRight; text: modelData[0]; color: Tokens.dim
+                              font.family: Tokens.font; font.pixelSize: 12 }
+                       Text { x: 112; width: parent.width - 112; elide: Text.ElideMiddle; text: modelData[1]; color: Tokens.text
+                              font.family: Tokens.font; font.pixelSize: 12; font.bold: true } }
+            }
+        }
+    }
+
     // ---- not ready: reading / needs admin / error
     Card {
         visible: !page.ready
-        x: 0; y: head.height + 12; width: page.width; height: 180
+        x: 0; y: liveCard.y + liveCard.height + page.g; width: page.width; height: 180
         Column {
             anchors.centerIn: parent; width: parent.width - 80; spacing: 10
             Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
@@ -44,13 +91,13 @@ Item {
             Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                    color: Tokens.sub; font.family: Tokens.font; font.pixelSize: Tokens.fsBody
                    text: page.d.state === "admin" ? Tr.t("Windows keeps these records where only administrators can read them. Start Lmonitor normally (it asks for administrator rights).")
-                         : page.d.state === "error" ? (page.d.error || "")
+                         : page.d.state === "error" ? Tr.t(page.d.error || "")
                          : Tr.t("This takes a few seconds. Windows writes these records about once an hour, for the last 30 to 60 days.") }
         }
     }
 
     // ---- totals of the chosen time span
-    readonly property real y1: head.height + 12
+    readonly property real y1: liveCard.y + liveCard.height + page.g
     Row {
         id: totals
         visible: page.ready
@@ -72,10 +119,15 @@ Item {
         Item {
             width: (page.width - 3 * page.g) / 4; height: 78
             Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width; wrapMode: Text.WordWrap
-                   color: Tokens.dim; font.family: Tokens.font; font.pixelSize: Tokens.fsSmall
-                   text: Tr.line(Tr.t("Newest record from Windows: ") + (page.d.updated || "--"))
-                         + "\n" + Tr.t("After that: measured by Lmonitor (totals only).")
-                         + "\n" + Tr.t("Only real adapters (Wi-Fi, Ethernet) are counted.") }
+                   color: page.d.partial ? Tokens.warn : Tokens.dim; font.family: Tokens.font; font.pixelSize: Tokens.fsSmall
+                   // Windows' records could not be read: the numbers are Lmonitor's own count
+                   text: page.d.partial
+                         ? (page.d.partial === "admin" ? Tr.t("Windows' records need administrator rights.")
+                                                       : Tr.t("Windows' records could not be read") + (page.d.error ? ": " + Tr.t(page.d.error) : "."))
+                           + "\n" + Tr.t("Shown: what Lmonitor measured itself (totals only, no programs).")
+                         : Tr.line(Tr.t("Newest record from Windows: ") + (page.d.updated || "--"))
+                           + "\n" + Tr.t("After that: measured by Lmonitor (totals only).")
+                           + "\n" + Tr.t("Only real adapters (Wi-Fi, Ethernet) are counted.") }
         }
     }
 

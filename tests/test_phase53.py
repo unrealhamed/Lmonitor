@@ -47,11 +47,11 @@ chk("every detail picture is listed", all('"%s"' % n in host for n in
 page = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Esc closes a part", "Keys.onEscapePressed: close()" in page)
 chk("zoomed picture is drawn into one texture (no shapes past the stage edge)", "layer.enabled: cam.k > 0.001" in page)
-chk("tilt transform only while tilted", "[mirrorS, rotX, rotY] : [mirrorS]" in page)
+chk("no pointer tilt (1.28.0: a perspective redraw on every mouse move)", "rotX" not in page and "tiltHover" not in page)
 
 # ---- cost: no per-frame animations, no endless animators inside the page
 mo = read(*Q, "Lmonitor", "Motion.qml")
-chk("motion clock is a 50/s timer, not FrameAnimation", "property Timer ticker" in mo and "interval: m.lowEnd || m.slow ? 33 : 20" in mo and "FrameAnimation" not in mo)
+chk("motion clock is a 50/s timer, not FrameAnimation", "property Timer ticker" in mo and "interval: m.lowEnd ? 50 : 33" in mo and "FrameAnimation" not in mo)
 chk("chart clock is a timer too", "property Timer ticker" in read(*Q, "Lmonitor", "Clock.qml"))
 loops = []
 for f in glob.glob(_os.path.join(ROOT, *Q, "yourpc", "**", "*.qml"), recursive=True):
@@ -66,7 +66,8 @@ bat = read(*Q, "yourpc", "details", "BatteryCells.qml")
 chk("charging only with a reported charge rate", "b.plugged === true && F.known(b.rate_w) && b.rate_w > 0" in bat)
 fmt = read(*Q, "yourpc", "fmt.js")
 chk("unknown shows a dash", 'var DASH = "—"' in fmt and "function known(v)" in fmt)
-chk("power is CPU + GPU, labelled", "CPU + GPU, estimated" in read(*Q, "yourpc", "DesktopScene.qml"))
+chk("CPU + GPU power is labelled as such, never as the power supply", "CPU + GPU power" in read(*Q, "yourpc", "Panel.qml")
+    and "lv.power" not in read(*Q, "yourpc", "DesktopScene.qml"))
 
 # ---- per-core load from Windows' times
 from lmonitor import backend as BK

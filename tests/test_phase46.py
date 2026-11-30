@@ -49,7 +49,8 @@ chk("frame graph: at most 300 frames, oldest first", s[4] and len(s[4]) <= E.The
 m.procs[10].recent = E.deque((t - 3.0, ms) for t, ms in m.procs[10].recent)   # the next batch is 3 s late
 m.procs[10].last = now - 3.0
 s = m.snapshot(False)
-chk("a batch 3 s late: the last good number stays (no N/A)", s is not None and round(s[0]) == 144)
+chk("no new frame for 3 s: the number falls at once (1.28.2: no 5 s hold of an old number), no N/A",
+    s is not None and s[0] < 144)
 FG["pid"] = 99                                     # another window in front for a moment
 frames(10, "game.exe", time.time())
 s = m.snapshot(False)
@@ -68,7 +69,7 @@ m.procs[10].last = time.time() - 6
 chk("no frames for over 5 s: N/A (the game really stopped)", m.snapshot(False) is None)
 chk("frames up to 4.5 s late are waited for", E.FpsMonitor.LAG_MAX == 4.5)
 br = read("lmonitor", "qt", "bridge.py")
-chk("bar with FPS: 3 updates a second", "BAR_FPS_PERIOD = 0.33" in br)
+chk("bar with FPS: 5 updates a second (1.28.2)", "BAR_FPS_PERIOD = 0.2 " in br)
 bar = read("lmonitor", "qt", "qml", "components", "OverlayBar.qml")
 chk("bar graph scale follows the usual frame time (no jumping)", "v[Math.floor(v.length / 2)] * 2.2" in bar)
 chk("version 1.21.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 21, 2))

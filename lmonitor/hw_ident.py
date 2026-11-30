@@ -25,6 +25,7 @@ Fans (fan_census):
   once. Windows' "ACPI Fan" devices / Win32_Fan are NOT fans (they are cooling levels of thermal
   zones: 5 of them on a 2-fan laptop, measured) - they only tell that the PC has active cooling.
 """
+import os
 import re
 
 # ---------------------------------------------------------------- drives
@@ -189,4 +190,120 @@ def fan_census(asus=None, nvml_fans=None, sensor_fans=None, acpi_devices=0, lapt
         return out
     if nvml_fans:
         out.update(count=int(nvml_fans), source="gpu", sure=False)
+    return out
+
+
+# ---------------------------------------------------------------- the power supply (SMBIOS type 39)
+def _smbios_raw():
+    """The raw SMBIOS table (GetSystemFirmwareTable 'RSMB'), no admin rights needed; b"" when unreadable."""
+    if os.name != "nt":
+        return b""
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        sig = 0x52534D42                                    # 'RSMB'
+        n = k.GetSystemFirmwareTable(sig, 0, None, 0)
+        if n <= 8:
+            return b""
+        buf = ctypes.create_string_buffer(n)
+        if k.GetSystemFirmwareTable(sig, 0, buf, n) != n:
+            return b""
+        return buf.raw[8:]                                  # skip the RawSMBIOSData header
+    except Exception:
+        return b""
+
+
+def smbios_structs(raw):
+    """[(type, formatted bytes, [strings])] of an SMBIOS table."""
+    out, i = [], 0
+    while i + 4 <= len(raw):
+        t, ln = raw[i], raw[i + 1]
+        if ln < 4 or i + ln > len(raw):
+            break
+        fmt = raw[i:i + ln]
+        j = i + ln
+        strings = []
+        while j + 1 < len(raw) and not (raw[j] == 0 and raw[j + 1] == 0):
+            e = raw.index(b"\0", j)
+            strings.append(raw[j:e].decode("latin-1", "replace").strip())
+            j = e + 1
+            if j < len(raw) and raw[j] == 0:
+                break
+        j = max(j, i + ln) + (1 if j > i + ln and raw[j:j + 1] == b"\0" else 2)
+        out.append((t, fmt, strings))
+        if t == 127:                                        # end of table
+            break
+        i = j
+    return out
+
+
+GENERIC_PSU = ("to be filled by o.e.m.", "default string", "not specified", "o.e.m.", "oem", "none", "")
+
+
+def smbios_psus(raw=None):
+    """Power supplies the firmware describes (SMBIOS type 39 "System Power Supply"); most custom
+    desktops have none, some prebuilt ones do. -> [{maker, model, name, watts}] with only what is
+    filled in (watts None when the firmware says "unknown")."""
+    raw = _smbios_raw() if raw is None else raw
+    out = []
+    for t, fmt, strs in smbios_structs(raw):
+        if t != 39 or len(fmt) < 0x0E:
+            continue
+
+        def s(off):
+            n = fmt[off] if off < len(fmt) else 0
+            v = strs[n - 1] if 0 < n <= len(strs) else ""
+            return "" if v.lower() in GENERIC_PSU else v
+        watts = None
+        if len(fmt) >= 0x0E:
+            w = fmt[0x0C] | fmt[0x0D] << 8
+            if w and w != 0x8000:                           # 0x8000 = unknown; the value is in watts
+                watts = w
+        p = {"maker": s(0x07), "model": s(0x0A), "name": s(0x06), "watts": watts}
+        if p["maker"] or p["model"] or p["name"] or watts:
+            out.append(p)
+    return out
+
+
+# ---------------------------------------------------------------- fan channels (desktop map, 1.28.1)
+SAME_FAN_SAMPLES = 5          # readings in a row that must agree before two channels count as one fan
+
+
+def fan_channels(sensors, memo):
+    """Every fan channel the sensor library reads (motherboard / controller headers; not the graphics
+    card's own fans, not the power supply's), with what is known about it:
+      state "spinning"   - turning now
+            "stopped"    - turned earlier this run, stands still now (a real fan, e.g. 0 dB mode)
+            "idle"       - a channel that has never shown a speed: an empty header or a stopped fan,
+                           cannot be told apart - NOT counted as a fan
+            "unreadable" - the channel gave no value this time
+      confirmed - True once it has turned (a real fan on it)
+      dup_of    - the key of another channel that keeps reporting the same speed (the same physical
+                  fan read through two chips): drawn once.
+    sensors: [(hardware type, hardware name, sensor type, sensor name, value)]; memo: a dict kept
+    between calls (highest speed seen per channel, agreement counters)."""
+    seen = memo.setdefault("max", {})
+    agree = memo.setdefault("agree", {})
+    out = []
+    for kind, hw, st, sn, v in sensors:
+        if st != "Fan" or kind.startswith("Gpu") or kind == "Psu":
+            continue
+        key = "%s/%s/%s" % (kind, hw, sn)
+        if v is not None and v > 0:
+            seen[key] = max(seen.get(key, 0), v)
+        rpm = None if v is None else round(v)
+        state = "unreadable" if v is None else "spinning" if v > 0 else "stopped" if seen.get(key, 0) > 0 else "idle"
+        out.append({"key": key, "hw": hw, "name": sn, "rpm": rpm, "state": state,
+                    "confirmed": seen.get(key, 0) > 0, "dup_of": None})
+    # the same physical fan through two chips: different hardware, the same speed, again and again
+    for i, a in enumerate(out):
+        for b in out[i + 1:]:
+            if a["hw"] == b["hw"]:
+                continue
+            pk = a["key"] + "|" + b["key"]
+            ra, rb = a["rpm"], b["rpm"]
+            if ra and rb and ra > 300 and rb > 300:
+                agree[pk] = agree.get(pk, 0) + 1 if abs(ra - rb) <= max(15, 0.01 * max(ra, rb)) else 0
+            if agree.get(pk, 0) >= SAME_FAN_SAMPLES and b["dup_of"] is None:
+                b["dup_of"] = a["key"]
     return out

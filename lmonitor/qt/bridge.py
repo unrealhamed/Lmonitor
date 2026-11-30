@@ -40,6 +40,7 @@ class Bridge(QObject):
     _covered_seen = Signal(bool)
     updateChanged = Signal()
     updateFound = Signal(str)          # a new version was just found (tray message)
+    mandatoryShown = Signal()          # a mandatory update: the window must come up (app.py shows it)
     autostartChanged = Signal()
     _update_done = Signal(dict)
     _autostart_done = Signal(bool, str)
@@ -76,6 +77,9 @@ class Bridge(QObject):
         self._graph_fast = False                 # a page shows real-time charts
         self.tools = Tools(backend, self, self)
         self._stop = threading.Event()
+        # wakes the overlay thread at once when a chart / overlay starts (it may sleep 2 s):
+        # before, a real-time chart opened with a hole of up to 2 s
+        self._ov_wake = threading.Event()
         self._wake = threading.Event()
         self._sampled.connect(self._on_sampled)
         self._overlay_sampled.connect(self._on_overlay)
@@ -93,6 +97,8 @@ class Bridge(QObject):
         self._autostart_done.connect(self._on_autostart)
         self._upd = {"state": "idle", "text": ""}
         self._info = None
+        self.blocked = False                     # a mandatory update waits: overlays off (overlay.py)
+        self._mandatory_from_memory()
         self._threads = [
             threading.Thread(target=self._loop, name="sampler", daemon=True),
             threading.Thread(target=self._overlay_loop, name="overlay", daemon=True)]
@@ -138,26 +144,6 @@ class Bridge(QObject):
             self.checkUpdate()
 
     _intro = None
-    has3d = False           # set by app.py: Qt Quick 3D is there and a real graphics card draws
-    engine = None           # set by app.py (the 3D types are registered on it when first needed)
-    _ready3d = False
-
-    def _release3d(self, tries=0):
-        """After the 3D view was turned off and QML dropped its scene: free what Python kept of it
-        and give the freed memory back to Windows."""
-        if self._b.settings["view3d"]:
-            return
-        try:
-            import gc
-            from lmonitor.qt import intro3d, mesh3d
-            if not intro3d.release() and tries < 5:
-                QTimer.singleShot(1000, lambda: self._release3d(tries + 1))
-                return
-            mesh3d._CACHE.clear()
-            gc.collect()
-            WinApi.trim_memory()
-        except Exception:
-            Logger.error("3d release")
 
     _parts = None
 
@@ -177,31 +163,6 @@ class Bridge(QObject):
             Logger.error("partitions")
             return None
 
-    def prepare3d(self):
-        """Load Qt Quick 3D and register the 3D types (qml/intro3d, real3d/) the first time the 3D
-        view is turned on, and start drawing its textures on a worker thread. Home starts in 2D, so
-        a start in 2D never loads any of it (RAM, start time). False when it cannot work."""
-        if not Bridge.has3d:
-            return False
-        if not Bridge._ready3d:
-            try:
-                from lmonitor.qt import mesh3d, intro3d
-                ok = mesh3d.register() and intro3d.register(Bridge.engine)
-            except Exception:
-                Logger.error("3d view")
-                ok = False
-            if not ok:
-                Bridge.has3d = False
-                return False
-            Bridge._ready3d = True
-        from lmonitor.qt import intro3d
-        try:
-            p = self.introPlan or {}
-            intro3d.prewarm(p.get("brand") or p.get("family") or "LMONITOR", pc=p.get("laptop") is not True)
-        except Exception:
-            Logger.error("intro3d prewarm")
-        return True
-
     @Property(bool, constant=True)
     def lowEnd(self):
         """A weak PC: 4 logical processors or fewer, 4 GB of RAM or less, or no real graphics card
@@ -214,13 +175,9 @@ class Bridge(QObject):
         except Exception:
             return False
 
-    @Property(bool, constant=True)
-    def real3d(self):
-        return bool(Bridge.has3d)
-
     @Property("QVariantMap", constant=True)
     def introPlan(self):
-        """The launch intro to play now (qml/intro3d/Intro3D.qml); decided once per start."""
+        """The launch intro to play now (qml/intro2d/Intro2D.qml); decided once per start."""
         if self._intro is None:
             try:
                 self._intro = self._b.intro_plan("--startup" in sys.argv)
@@ -285,32 +242,127 @@ class Bridge(QObject):
         self.autostartChanged.emit()
         self._autostart_job(bool(on))
 
+    # ---- mandatory updates (signed manifest, see lmonitor/updater.py)
+    def _mandatory_from_memory(self):
+        """A mandatory update that was verified before is still mandatory at the next start, even
+        offline (the signed manifest is the proof, not the network); it is forgotten once this
+        version is new enough or the release is gone."""
+        doc = self._b.settings.get("mandatory_manifest")
+        m = updater.verify_manifest(doc) if isinstance(doc, dict) else None
+        if not (m and updater.is_mandatory(m, AppInfo.VERSION)):
+            if doc:
+                self._b.settings["mandatory_manifest"] = None
+                self._b.settings["mandatory_tries"] = None
+            return
+        info = updater.manifest_info(m)
+        info.update(mandatory=True, signed=True, manifest=doc)
+        self._info = info
+        self._upd = self._mandatory_state("available")
+        self.blocked = True
+
+    def _mandatory_state(self, state, **extra):
+        i = self._info or {}
+        tries = self._b.settings.get("mandatory_tries") or {}
+        d = {"state": state, "version": i.get("version", ""), "mandatory": True, "current": AppInfo.VERSION,
+             "reason_en": i.get("reason_en", ""), "reason_fa": i.get("reason_fa", ""),
+             "retried": tries.get("version") == i.get("version") and (tries.get("count") or 0) > 0}
+        d.update(extra)
+        return d
+
+    def _remember_mandatory(self, info):
+        if info and info.get("mandatory") and info.get("manifest"):
+            self._b.settings["mandatory_manifest"] = info["manifest"]
+        else:
+            self._b.settings["mandatory_manifest"] = None
+        self._save.start()
+
+    @Slot()
+    def quitApp(self):
+        """Close Lmonitor completely (window, overlays, tray): a refused mandatory update."""
+        QCoreApplication.quit()
+
     def _on_update(self, d):
+        if self._upd.get("mandatory") and not d.get("mandatory"):
+            if d.get("state") == "none":         # checked: nothing newer any more (release withdrawn)
+                self.blocked = False
+                self._remember_mandatory(None)
+            else:                                # a failed check never lifts a known mandatory update
+                return
         self._upd = d
         self.updateChanged.emit()
+        if d.get("mandatory") and not self.blocked:
+            self.blocked = True
+        if d.get("mandatory"):
+            self.mandatoryShown.emit()
+            for h in [getattr(self, "host", None)] + list(getattr(self, "hud_hosts", [])):
+                try:
+                    if h is not None:
+                        h.apply()
+                except Exception:
+                    pass
         if d["state"] == "available" and d.get("version") != self._told:
             self._told = d.get("version") or ""
             self.updateFound.emit(self._told)
         if d["state"] == "ready":                # installer downloaded and checked
+            i = self._info or {}
+            if i.get("mandatory") or i.get("signed"):
+                # checked once more right before it runs: never run a file that is not the signed one
+                if not updater.file_matches(d["path"], i.get("size"), i.get("sha256")):
+                    try:
+                        os.remove(d["path"])
+                    except OSError:
+                        pass
+                    self._upd = self._mandatory_state("error", text="The downloaded file did not match the signed update.") \
+                        if i.get("mandatory") else {"state": "error", "text": "The downloaded file did not match the signed update."}
+                    self.updateChanged.emit()
+                    return
+                if i.get("mandatory"):                # a later start sees that an install was tried
+                    t = self._b.settings.get("mandatory_tries") or {}
+                    n = (t.get("count") or 0) + 1 if t.get("version") == i.get("version") else 1
+                    self._b.settings["mandatory_tries"] = {"version": i.get("version"), "count": n}
+                    self._b.save_settings()
             subprocess.Popen('cmd /c "%s"' % updater.install_command(d["path"], sys.executable),
                              creationflags=0x08000000 | 0x00000008)    # no window, detached
             QCoreApplication.quit()
 
     def _update_job(self, download):
+        mand = bool((self._info or {}).get("mandatory"))
         try:
             if download:
-                d = {"state": "ready", "path": updater.download(self._info, tempfile.gettempdir())}
+                last = [0.0]
+
+                def progress(done, total):          # at most ~50 updates for the whole download
+                    k = done / total if total else 0
+                    if k - last[0] >= 0.02 or k >= 1:
+                        last[0] = k
+                        self._update_done.emit(self._mandatory_state("downloading", progress=k) if mand
+                                               else {"state": "downloading", "progress": k})
+                folder = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "Lmonitor", "updates")
+                path = updater.download(self._info, folder, progress=progress)
+                d = dict(self._mandatory_state("verifying") if mand else {}, state="ready", path=path)
             else:
-                self._info = updater.latest(AppInfo.VERSION)
-                d = ({"state": "available", "version": self._info["version"],
-                      "notes": self._info.get("notes", "")} if self._info
-                     else {"state": "none"})
+                info = updater.latest(AppInfo.VERSION)
+                if info is None and mand:
+                    d = {"state": "none"}
+                elif info is None:
+                    d = {"state": "none"}
+                else:
+                    self._info = info
+                    self._remember_mandatory(info)
+                    d = (self._mandatory_state("available") if info.get("mandatory")
+                         else {"state": "available", "version": info["version"], "notes": info.get("notes", "")})
+                if info is None:
+                    self._remember_mandatory(None)
         except Exception as e:
-            d = {"state": "error", "text": ("Download failed: " if download else "Could not check: ") + (str(e) or type(e).__name__)}
+            text = ("Download failed: " if download else "Could not check: ") + (str(e) or type(e).__name__)
+            d = self._mandatory_state("error", text=text) if (mand and download) else {"state": "error", "text": text}
         self._update_done.emit(d)
 
     @Slot()
     def checkUpdate(self):
+        if self._upd.get("mandatory"):            # a known mandatory update stays on screen while checking
+            threading.Thread(target=self._update_job, args=(False,), daemon=True).start()
+            return
         if self._upd["state"] not in ("checking", "downloading"):
             self._upd = {"state": "checking"}
             self.updateChanged.emit()
@@ -320,13 +372,14 @@ class Bridge(QObject):
     def installUpdate(self):
         if not getattr(sys, "frozen", False):            # from source: no installer run
             QDesktopServices.openUrl(QUrl(self._info["page"]))
-        elif self._upd["state"] == "available":
-            self._upd = dict(self._upd, state="downloading")
+        elif self._upd["state"] in ("available", "error") and self._info:
+            self._upd = dict(self._upd, state="downloading", progress=0)
             self.updateChanged.emit()
             threading.Thread(target=self._update_job, args=(True,), daemon=True).start()
 
     def stop(self):
         self._stop.set()
+        self._ov_wake.set()
         self._wake.set()
         for t in self._threads:
             t.join(timeout=3)
@@ -367,7 +420,7 @@ class Bridge(QObject):
             self._wake.wait(max(0.05, period - (time.monotonic() - started)))
             self._wake.clear()
 
-    BAR_FPS_PERIOD = 0.33
+    BAR_FPS_PERIOD = 0.2         # s; the bar's FPS 5 times a second (1.28.2: was 0.33)
 
     def _overlay_loop(self):
         """The bar's numbers (only while the bar is on screen) and, every 2 s,
@@ -398,7 +451,7 @@ class Bridge(QObject):
                     texts = b.overlay_read()
                     self._last_texts = texts
                     self._overlay_sampled.emit(b.overlay_view(texts))
-                    # FPS in the bar: 3 times a second, so the number and its graph move
+                    # FPS in the bar: 5 times a second, so the number and its graph move
                     # steadily (the reading itself is cheap - frames are already in memory)
                     wait = self.BAR_FPS_PERIOD if fps_in_bar else max(0.5, float(b.settings["refresh"]))
                 b.graph_fast = self._graph_fast and self._ui_visible and not self._covered
@@ -410,7 +463,8 @@ class Bridge(QObject):
                     wait = min(wait, b.hud_period() / 3)
             except Exception:
                 Logger.error("qt overlay sampler")
-            self._stop.wait(wait)
+            self._ov_wake.wait(wait)
+            self._ov_wake.clear()
 
     def _hud_wanted(self):
         return any(h.wanted() for h in self.hud_hosts)
@@ -464,6 +518,7 @@ class Bridge(QObject):
     def setHudPageOpen(self, on):
         """The settings page shows a live preview: read the HUD values while it is open."""
         self._hud_page = self._b.hud_page_open = bool(on)
+        self._ov_wake.set()
         if on:
             self._on_hud(self._hud_now())
 
@@ -712,6 +767,7 @@ class Bridge(QObject):
     def setGraphFast(self, on):
         """A page shows real-time charts (4 readings a second while it is visible)."""
         self._graph_fast = bool(on)
+        self._ov_wake.set()
 
     # ---- performance charts
     @Slot(int, result="QVariantMap")
@@ -815,6 +871,7 @@ class Bridge(QObject):
         return self.host.screen_names() if self.host else []
 
     def settingsTouched(self):
+        self._ov_wake.set()                      # an overlay / chart may have been switched on
         self._set_cache = self._prev_cache = self._ui_cache = None
         self.settingsChanged.emit()
         self._save.start()
@@ -884,11 +941,7 @@ class Bridge(QObject):
     def setSetting(self, key, value):
         if isinstance(value, float) and value.is_integer():
             value = int(value)
-        if key == "view3d" and value and not self.prepare3d():
-            return                      # no Qt Quick 3D / no real graphics card: stays 2D
         if self._b.set_setting(key, value):
-            if key == "view3d" and not value and Bridge._ready3d:
-                QTimer.singleShot(1500, self._release3d)
             self.settingsTouched()
 
     @Slot(str, bool)

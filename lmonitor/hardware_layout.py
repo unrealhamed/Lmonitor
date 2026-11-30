@@ -86,22 +86,75 @@ def board_size(product):
     return "atx"
 
 
-def chassis(kind, family, model, fans=None, table=None):
-    """The inside layout to draw: a laptop family's usual layout (from the model name), else by
-    fan count (ASUS reports it), else the common two-fan one. -> (key, template dict)."""
+def _mirror(t):
+    """A layout flipped left to right (the case spans x 20 .. 580, so x -> 600 - x)."""
+    import copy
+    t = copy.deepcopy(t)
+    for k in ("cpu", "gpu", "battery"):
+        if k in t:
+            x, y, w, h = t[k][:4]
+            t[k] = [600 - x - w, y] + t[k][2:]
+    for k in ("fins", "side_fins", "feet"):
+        t[k] = [[600 - r[0] - r[2], r[1], r[2], r[3]] for r in t.get(k, [])]
+    t["fans"] = [[600 - f[0], f[1], f[2]] for f in t.get("fans", [])]
+    t["board"] = [[600 - p[0], p[1]] for p in t.get("board", [])]
+    if "vents" in t:
+        t["vents"] = [600 - t["vents"][1], 600 - t["vents"][0]]
+    for k in ("ram", "m2"):                     # a 110 / 100 wide row of slots
+        if k in t:
+            t[k] = [600 - t[k][0] - (110 if k == "ram" else 100), t[k][1]]
+    flip = lambda d: re.sub(r"(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)", lambda m: "%g,%s" % (600 - float(m.group(1)), m.group(2)), d)
+    for k in ("pipes", "pipes_igpu", "air"):
+        t[k] = [flip(x) for x in t.get(k, [])]
+    return t
+
+
+def _template(lap, key):
+    t = lap.get(key)
+    if t and t.get("mirror"):
+        base = _mirror(lap[t["mirror"]])
+        base["name"] = t.get("name", base.get("name"))
+        return base
+    return t
+
+
+def _ident(*parts):
+    return " ".join(str(p or "") for p in parts).lower()
+
+
+def match_model(ident, table=None):
+    """The laptop family whose usual layout fits (maker, product name, model / version, SKU, board).
+    -> (layout key, family name) or (None, None)."""
+    t = load_chassis() if table is None else table
+    for m in (t.get("models") or {}).get("list", []):
+        if all(w in ident for w in m.get("all", [])) and                 (not m.get("any") or any(w in ident for w in m["any"])) and                 not any(w in ident for w in m.get("none", [])):
+            return m["layout"], m.get("name", "")
+    return None, None
+
+
+def chassis(kind, ident, fans=None, discrete=False, table=None):
+    """The inside layout to draw on a laptop, and how sure it is:
+    'family'   - the model was recognised: its family's usual layout (public teardowns);
+    'reported' - not recognised, or the family's fan count differs from what the PC itself reports:
+                 a layout with the reported number of fans (positions typical);
+    'estimate' - nothing known: two fans with a graphics card of its own, else one (a guess).
+    -> (key, template, level, family name). Desktops: (None, None, None, None)."""
     t = load_chassis() if table is None else table
     lap = t.get("laptop", {})
     if kind != "laptop":
-        return None, None
-    name = ("%s %s" % (family or "", model or "")).lower()
-    for f in t.get("families", []):
-        if f.get("match") and f["match"] in name and f.get("laptop") in lap:
-            return f["laptop"], lap[f["laptop"]]
-    if fans is not None:
-        key = {1: "one-fan", 3: "three-fan"}.get(fans, "two-fan")
-        if key in lap:
-            return key, lap[key]
-    return ("two-fan", lap["two-fan"]) if "two-fan" in lap else (None, None)
+        return None, None, None, None
+    by_count = {1: "one-fan", 2: "two-fan", 3: "three-fan"}
+    key, name = match_model(ident, t)
+    level = "family" if key in lap else None
+    if level:
+        n = len(_template(lap, key).get("fans", []))
+        if fans and fans != n and fans in by_count:
+            key, level = by_count[fans], "reported"
+    elif fans in by_count:
+        key, level = by_count[fans], "reported"
+    else:
+        key, level = ("two-fan" if discrete else "one-fan"), "estimate"
+    return key, _template(lap, key), level, name or ""
 
 
 def load_specs():
@@ -137,7 +190,8 @@ SCRIPT = (
     "$o.slots=@((Get-CimInstance Win32_PhysicalMemoryArray -EA SilentlyContinue).MemoryDevices);"
     "$o.cycles=@((Get-CimInstance -Namespace root\\wmi -ClassName BatteryCycleCount -EA SilentlyContinue).CycleCount);"
     "$o.cpu=@(Get-CimInstance Win32_Processor -EA SilentlyContinue | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors);"
-    "$o.sys=@(Get-CimInstance Win32_ComputerSystem -EA SilentlyContinue | Select-Object Manufacturer,Model,SystemFamily);"
+    "$o.sys=@(Get-CimInstance Win32_ComputerSystem -EA SilentlyContinue | Select-Object Manufacturer,Model,SystemFamily,SystemSKUNumber);"
+    "$o.prod=@(Get-CimInstance Win32_ComputerSystemProduct -EA SilentlyContinue | Select-Object Name,Version);"
     "$o.board=@(Get-CimInstance Win32_BaseBoard -EA SilentlyContinue | Select-Object Manufacturer,Product);"
     "$o.acpifans=@(Get-CimInstance Win32_PnPEntity -EA SilentlyContinue | Where-Object { $_.PNPDeviceID -like 'ACPI\\PNP0C0B*' }).Count;"
     "$o | ConvertTo-Json -Compress -Depth 4")
@@ -278,13 +332,27 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
                                          acpi_devices=acpi, laptop=kind == "laptop")
     model = str(sysrow.get("Model") or "").strip()
     family = str(sysrow.get("SystemFamily") or "").strip()
-    key, tpl = chassis(kind, family, model, asus_fans)
+    prow = (_list(inv.get("prod")) or [{}])[0] or {}
+    version = str(prow.get("Version") or "").strip()          # Lenovo: "Legion 5 15ACH6H" (Model is "82JU")
+    sku = str(sysrow.get("SystemSKUNumber") or "").strip()
+    ident = _ident(sysrow.get("Manufacturer"), family, model, version, prow.get("Name"), sku,
+                   brow.get("Manufacturer"), brow.get("Product"))
+    key, tpl, level, fam_name = chassis(kind, ident, asus_fans, discrete)
     size = board_size(brow.get("Product"))
     dtab = load_chassis().get("desktop", {})
     layout["system"] = {"maker": str(sysrow.get("Manufacturer") or "").strip(), "model": model, "family": family,
+                        "version": version, "sku": sku,
                         "board": str(brow.get("Product") or "").strip(), "fans_reported": asus_fans}
-    layout["chassis"] = ({"key": key, "laptop": tpl} if kind == "laptop" and tpl
+    layout["chassis"] = ({"key": key, "laptop": tpl, "level": level, "family": fam_name, "fans_reported": asus_fans}
+                         if kind == "laptop" and tpl
                          else {"key": size, "desktop": dtab.get(size)} if kind != "laptop" else None)
+    # the power supply: only what the firmware itself describes (SMBIOS type 39); a power supply
+    # that reports itself over USB is read live (backend: "psu"). Nothing else can identify one.
+    try:
+        psus = hw_ident.smbios_psus() if kind != "laptop" else []
+    except Exception:
+        psus = []
+    layout["psu"] = psus[0] if psus else None
     layout["summary"] = summary(layout)
     return layout
 

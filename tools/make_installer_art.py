@@ -31,14 +31,15 @@ def icon_font(px):
 
 
 def mark(p, cx, cy, size):
-    """The logo: a mint rounded square with the graph icon."""
-    r = QRectF(cx - size / 2, cy - size / 2, size, size)
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor(MINT))
-    p.drawRoundedRect(r, size * 0.24, size * 0.24)
-    p.setPen(QColor("#0B1015"))
-    p.setFont(icon_font(size * 0.56))
-    p.drawText(r, Qt.AlignCenter, ICON)
+    """The Lmonitor logo (tools/make_logo.py; the simple mark when small)."""
+    import importlib.util
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtSvg import QSvgRenderer
+    spec = importlib.util.spec_from_file_location("make_logo", os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_logo.py"))
+    ml = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ml)
+    svg = ml.SMALL if size < 48 else ml.LOGO
+    QSvgRenderer(QByteArray(svg.encode("utf-8"))).render(p, QRectF(cx - size / 2, cy - size / 2, size, size))
 
 
 def wizard(w, h):

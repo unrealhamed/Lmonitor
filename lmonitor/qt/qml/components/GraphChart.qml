@@ -1,5 +1,6 @@
 import QtQuick
 import Lmonitor
+import QtQuick.Window
 import "."                      // components/Text.qml: upright text in Persian
 
 // Graphs page chart: one or several lines that scroll at a constant speed.
@@ -30,6 +31,13 @@ Item {
     readonly property real plotW: Math.max(1, width - leftGap - rightGap)
     readonly property real step: slots > 1 ? plotW / (slots - 1) : 1
     property real drawnEnd: 0           // scrollEnd of the picture on screen
+    // the shared clock steps as often as this chart's line moves ~0.6 px (see Clock.qml)
+    property int clockKey: 0              // set once (a binding would call newKey again)
+    readonly property bool onScreen: visible && width > 0 && (Window.window ? Window.window.visible : true)
+    readonly property int needMs: onScreen && step > 0 ? Math.round(0.6 * slotMs / step) : 0
+    onNeedMsChanged: if (clockKey) needMs > 0 ? Clock.want(clockKey, needMs) : Clock.drop(clockKey)
+    Component.onCompleted: { clockKey = Clock.newKey(); if (needMs > 0) Clock.want(clockKey, needMs) }
+    Component.onDestruction: Clock.drop(clockKey)
 
     function repaint() { cv.requestPaint() }
     onSeriesChanged: repaint()

@@ -8,6 +8,7 @@ import getpass
 import json
 import math
 import platform
+import threading
 import time
 import psutil
 from copy import deepcopy
@@ -32,7 +33,6 @@ RANGES = (("Real time", 0), ("1 min", 60))     # time spans of every chart in th
 class Backend:
     def __init__(self):
         self.settings = Settings()
-        self.settings["view3d"] = False    # every start shows Home in 2D; the 3D view is turned on per run
         self.host = LibreHardwareHost()
         self.cpu = CpuReader(self.host)
         self.gpu = GpuReader(self.host)
@@ -48,6 +48,9 @@ class Backend:
         self.telemetry.driver_ok = lambda: True   # the UI may replace this
         self.overlay_model = OverlayModel(self.settings, self.cpu, self.gpu,
                                           self.memory, self.fps)
+        self.overlay_model.fan_source = lambda: self.fan_list(fast=True)
+        self._fl_memo = {}
+        self._graph_fan_t = 0.0             # read time of the fan speeds last put in the history
         self.session_store = SessionStore()
         self.session_store.clear_live()
         self.change_log = ChangeLog()
@@ -66,6 +69,9 @@ class Backend:
         # graph overlay: its own short history (5 min at most, 4 readings/s in real time)
         self.hud_hist = GraphHistory(keys=self.HUD_KEYS, keep=330)
         self._hud_t, self._hud_live = 0.0, {}
+        self._hud_fan_t = 0.0
+        # (_hud_snap: the once-a-second reading last put in the history; _hud_load: CPU usage
+        # with counters of its own, read 4 a second in real time - both class defaults below)
         self.net_meter = NetMeter()         # own count, once a minute (started by the UI)
         self.net_usage = NetUsage(self.net_meter)   # Windows' records: read only when its view is open
 
@@ -102,6 +108,7 @@ class Backend:
     yourpc_open = False
     _yp_io, _yp_io_t = None, 0.0
     _fan_max = {}           # sensor fan -> the highest RPM seen this run (a fan that turned once is real)
+    _fan_memo = {}          # fan channels: highest speed seen, which channels agree (hw_ident.fan_channels)
 
     def yourpc_live(self):
         """The numbers the Your PC page puts on the parts - real readings or None, never a guess.
@@ -113,8 +120,12 @@ class Backend:
             Logger.error("your pc: extras")
         sens = tel.sensors.read()
         fans, gfans, temps, bat_rate, bat_extra = [], [], {}, None, {}
+        psu = None                                  # a power supply that reports itself (rare)
         seen = self._fan_max
         for kind, name, st, sn, v in sens:
+            if kind == "Psu":
+                psu = self._psu_reading(psu, name, st, sn, v)
+                continue                            # its fan is not a case fan
             if st == "Fan":
                 key = "%s/%s/%s" % (kind, name, sn)
                 if v and v > 0:
@@ -157,6 +168,12 @@ class Backend:
                                   acpi_devices=(hl.get("fans") or {}).get("acpi", 0), laptop=hl.get("kind") == "laptop")
         except Exception:
             fan_info = None
+        try:                                    # every fan channel with its state (the desktop map, 1.28.1)
+            from lmonitor.hw_ident import fan_channels
+            fan_ch = fan_channels(sens, self._fan_memo)
+        except Exception:
+            Logger.error("your pc: fan channels")
+            fan_ch = None
         inf = tel.info
         # read / write per physical drive (psutil: PhysicalDriveN = Windows' disk number)
         rates = {}
@@ -240,6 +257,8 @@ class Backend:
                     "limit": limit},
             "ram": {"used": s["vm"].used / 1024 ** 3, "total": s["vm"].total / 1024 ** 3} if s.get("vm") else None,
             "fans": fans, "fan_names": fan_names, "fan_info": fan_info, "drives": drives, "battery": battery, "cores": cores,
+            "psu": psu,
+            "fan_channels": fan_ch,
             "network": network, "system_drive": sysd,
             # CPU + GPU only: the rest of the PC has no sensor (said so on the page)
             "power": (cp or 0) + (gp or 0) if (cp is not None or gp is not None) else None,
@@ -247,6 +266,25 @@ class Backend:
                      "down": [v for v in list(h["net_down"])[-62:]], "up": [v for v in list(h["net_up"])[-62:]],
                      "cuse": [v for v in list(h["c_use"])[-62:]], "guse": [v for v in list(h["g_use"])[-62:]]},
         }
+
+    @staticmethod
+    def _psu_reading(psu, name, st, sn, v):
+        """Collect one sensor of a power supply that reports itself (LibreHardwareMonitor's Psu
+        group): {"name", "out_w", "in_w", "temp", "fan", "eff"} - each a real reading or None."""
+        p = psu or {"name": name, "out_w": None, "in_w": None, "temp": None, "fan": None, "eff": None}
+        n = sn.lower()
+        if st == "Power" and v is not None:
+            if "in" in n.split() or "input" in n:
+                p["in_w"] = round(v)
+            elif "total" in n or "out" in n or p["out_w"] is None:
+                p["out_w"] = round(v)
+        elif st == "Temperature" and v is not None and p["temp"] is None:
+            p["temp"] = round(v)
+        elif st == "Fan" and v is not None:
+            p["fan"] = round(v)
+        elif st == "Level" and "effic" in n and v is not None:
+            p["eff"] = round(v)
+        return p
 
     _yp_ct = None
     _yp_today, _yp_today_t = None, 0.0
@@ -363,31 +401,62 @@ class Backend:
         # a real-time chart shows a line, not a hole
         if not self.hud_realtime():
             self.hud_tick(min_gap=0.4)
-        self.graphs.add(self.telemetry.snap, self._graph_fans(), time.time())
+        fans, ft = self.fan_list(with_time=True)
+        # a speed goes in once, when it is new (the sensors are read every 1-2 s, not every tick):
+        # before, the same reading went in twice and the line came out in steps
+        fresh = {n: float(r) for n, r in fans if r is not None} if ft > self._graph_fan_t else {}
+        if fresh:
+            self._graph_fan_t = ft
+        self.graphs.add(self.telemetry.snap, fresh, time.time())
 
     _asus_fans = None           # the ASUS driver answers (checked once)
 
-    def _graph_fans(self):
-        """Fan speeds for the fan graph, read EVERY tick (1.27.0: before, only while the Graphs page
-        was open, so each visit left a hole in the history and the line came out in pieces).
-        One source per PC, kept: the sensor library's fans that have turned at least once, else the
-        ASUS driver - never a mix that flips from tick to tick. A missing or invalid reading is left
-        out (a gap the graph joins only when short), never made up."""
-        out = {}
-        seen = self._fan_max
+    FAN_LIST_TTL = 0.2          # s; the bar, both graph overlays and the charts share one reading
+    _fl, _fl_t, _graph_fan_t = ([], 0.0), 0.0, 0.0
+    _hud_snap, _hud_fan_t, _hud_load = -1.0, 0.0, None
+
+    @property
+    def _fl_lock(self):
+        lk = self.__dict__.get("_fl_lock_")
+        if lk is None:
+            lk = self.__dict__["_fl_lock_"] = threading.Lock()
+        return lk
+
+    def fan_list(self, fast=False, with_time=False):
+        """Every fan this PC reports, each once, in a fixed order: [(name, rpm or None)].
+        - fan channels of the motherboard / fan controllers (hw_ident.fan_channels): those that
+          have turned at least once (a header that never did may be empty), the same fan read
+          through two chips once;
+        - the graphics card's own fans (the sensor library), named "GPU fan";
+        - none of those (ASUS laptops): the ASUS driver's fans ("CPU fan", "GPU fan").
+        None = the sensor gave no value right now ("--" on screen), never a made-up speed.
+        fast: a fan display is on screen - the sensors are read every second instead of every 2.
+        with_time: -> (list, time the speeds were read)."""
+        now = time.time()
+        with self._fl_lock:
+            if now - self._fl_t < self.FAN_LIST_TTL:
+                return self._fl if with_time else self._fl[0]
+            self._fl_t = now
+        out, t = [], 0.0
+        memo = self.__dict__.setdefault("_fl_memo", {})
         try:
-            # the board sensors are read on their own thread every 2 s (cached); the graph page or
-            # Home keeps them fresh, otherwise this is the cached list
-            for kind, name, st, sn, v in self.telemetry.sensors.read():
-                if st != "Fan":
-                    continue
-                key = "%s/%s/%s" % (kind, name, sn)
-                if v and v > 0:
-                    seen[key] = max(seen.get(key, 0), v)
-                if seen.get(key, 0) > 0 and v is not None:
-                    out[sn] = float(v)
+            from lmonitor.hw_ident import fan_channels
+            sens = self.telemetry.sensors.read(fast=fast)
+            t = getattr(self.telemetry.sensors, "t", 0.0) or now      # no read time known: now
+            for c in fan_channels(sens, memo):
+                if c["confirmed"] and not c["dup_of"]:
+                    out.append((c["name"], None if c["state"] == "unreadable" else c["rpm"]))
+            gpu = []
+            seen = memo.setdefault("gpu", {})
+            for kind, name, st, sn, v in sens:
+                if st == "Fan" and kind.startswith("Gpu"):
+                    if v and v > 0:
+                        seen[sn] = True
+                    if seen.get(sn):
+                        gpu.append(None if v is None else round(v))
+            out += [("GPU fan" + (" %d" % (i + 1) if len(gpu) > 1 else ""), r) for i, r in enumerate(gpu)]
         except Exception:
-            Logger.error("graph fans")
+            Logger.error("fan list")
         if not out:
             if Backend._asus_fans is None:
                 try:
@@ -396,10 +465,13 @@ class Backend:
                     Backend._asus_fans = False
             if Backend._asus_fans:
                 try:
-                    out.update({n + " fan": float(r) for n, r in AsusFans.read()})
+                    out = [(n + " fan", int(r)) for n, r in AsusFans.read()]     # ~1 ms: read every time
+                    t = now
                 except Exception:
                     pass
-        return out
+        with self._fl_lock:
+            self._fl = (out, t)
+        return (out, t) if with_time else out
 
     def _game_fps(self):
         """Frame rate of the game in front right now, or None (no game / not measured)."""
@@ -575,7 +647,7 @@ class Backend:
         extra = math.ceil(late / width) + 3
         latest = hist.latest() or time.time()
         s = hist.series(width * (n + extra), n + extra, latest, gap)
-        if hist is not self.graphs:                  # fan speeds are read once a second
+        if hist is not self.graphs and not s.get("fans"):    # no fast fan readings: the 1-2 s ones
             s["fans"] = self.graphs.series(width * (n + extra), n + extra, latest,
                                            max(GraphHistory.MAX_GAP, self.telemetry.interval * 2.2))["fans"]
         s["extra"], s["delay_ms"] = extra, (width + late) * 1000.0
@@ -633,11 +705,12 @@ class Backend:
         rx, tx = net.since_boot()
         return {
             "ready": True, "cards": cards, "pc": platform.node(), "user": self._user(),
-            "network": {"down": fmt_net(s["net_down"], self.settings["net_unit"]),
-                        "up": fmt_net(s["net_up"], self.settings["net_unit"]),
-                        "hist": [v for v in list(h["net_down"])[-HIST:]],
-                        "adapter": main[0] if main else "", "link": main[1] if main else 0,
-                        "since_boot": fmt_size(rx + tx) if rx is not None else ""},
+            "network": dict({"down": fmt_net(s["net_down"], self.settings["net_unit"]),
+                             "up": fmt_net(s["net_up"], self.settings["net_unit"]),
+                             "hist": [v for v in list(h["net_down"])[-HIST:]],
+                             "adapter": main[0] if main else "", "link": main[1] if main else 0,
+                             "since_boot": fmt_size(rx + tx) if rx is not None else ""},
+                            **self._net_details(net, main, h, rx, tx, s)),
             "pc_info": self.pc_info(sc),
             "insights": self.insights(),
             "status": {"score": sc["value"], "covered": sc["covered"],
@@ -649,6 +722,42 @@ class Backend:
             "now": self.now_box(),
             "yp": self._yp_safe() if self.yourpc_open else None,
         }
+
+    _net_x = None          # (time, adapter, ipv4, today down, today up)
+
+    def _net_details(self, net, main, h, rx, tx, s):
+        """What the Network usage page shows live (1.28.0): both speeds with their last minute,
+        the active adapter (type, link speed, IPv4 address), the totals since start-up and today.
+        The address and today's totals are read again every 30 s, not every second."""
+        name = main[0] if main else ""
+        now_t = time.time()
+        x = self._net_x
+        if x is None or now_t - x[0] > 30 or x[1] != name:
+            ip = ""
+            try:
+                import socket
+                for a in psutil.net_if_addrs().get(name, []):
+                    if a.family == socket.AF_INET:
+                        ip = a.address
+                        break
+            except Exception:
+                pass
+            td = tu = None
+            try:
+                lt = time.localtime(now_t)
+                midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+                sl = self.net_meter.slots(midnight)
+                td, tu = sum(d for _, d, _u in sl), sum(u for _, _d, u in sl)
+            except Exception:
+                Logger.error("network: today")
+            x = self._net_x = (now_t, name, ip, td, tu)
+        return {"down_bps": s.get("net_down"), "up_bps": s.get("net_up"),
+                "hist_up": [v for v in list(h["net_up"])[-HIST:]],
+                "kind": getattr(net, "kinds", {}).get(name, "") if name else "",
+                "ipv4": x[2], "connected": bool(name),
+                "rx": fmt_size(rx) if rx is not None else "", "tx": fmt_size(tx) if tx is not None else "",
+                "today_down": fmt_size(x[3]) if x[3] is not None else "",
+                "today_up": fmt_size(x[4]) if x[4] is not None else ""}
 
     def _yp_safe(self):
         try:
@@ -871,7 +980,7 @@ class Backend:
     def group_colors(self):
         cols = {"FPS": Theme.WHITE, "GPU": self.gpu.brand_color(),
                 "CPU": self.cpu.brand_color(), "RAM": Theme.GRAY,
-                "NET": Theme.NET_COLOR}
+                "NET": Theme.NET_COLOR, "FAN": Theme.FAN_COLOR}
         cols.update(Theme.palette(self.settings["palette"]) or {})
         return cols
 
@@ -972,23 +1081,68 @@ class Backend:
             return False
         since, self._hud_t = self._hud_t or now - period, now
         live = self.telemetry.snap or {}
-        vals = {k: live.get(k) for k in ("g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow",
-                                          "net_down", "net_up")}
+        # 1.28.2: a once-a-second value goes in once, when that reading is new. Before, in real time
+        # (4 readings a second) the same old value went in 4 times and the line came out in steps;
+        # now the line runs straight from one real reading to the next (GraphHistory joins short holes)
+        # the sampler puts a NEW dict in snap at the end of each reading (a stand-in without a
+        # sampler clock counts as new every time)
+        stamp = id(live) if hasattr(self.telemetry, "_last") else None
+        fresh = stamp is None or stamp != self._hud_snap
+        self._hud_snap = stamp
+        slow = ("g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow", "net_down", "net_up")
+        vals = {k: (live.get(k) if fresh else None) for k in slow}
         if self.hud_realtime():
             try:
                 use, temp, pw, _clk, _mem = self.gpu.read(self.HUD_FAST, nvml_only=True)
                 if self.gpu.available:
                     vals.update(g_use=use, g_temp=temp, g_pow=pw)
-                # CPU usage stays the once-a-second reading: asking Windows for it costs
-                # ~70 ms per call when every core is busy (measured with FurMark)
+                # CPU usage from GetSystemTimes (own counters, one cheap call: CpuLoad), RAM from
+                # one call too: both really read 4 times a second
+                if self._hud_load is None:
+                    self._hud_load = CpuLoad()
+                vals["c_use"] = self._hud_load.read()
                 vals["r_use"] = psutil.virtual_memory().percent
             except Exception:
                 Logger.error("hud fast read")
+        prev = self._hud_live or {}
         st = self.fps.recent_stats(since) if self.fps.alive else None
         vals["fps"], vals["ft"] = (st if st else (None, None))
-        self.hud_hist.add(vals, None, now)
-        self._hud_live = vals
+        fans = None
+        if self.hud_wants_fans():
+            fl, ft = self.fan_list(fast=True, with_time=True)
+            vals["fans"] = fl
+            if ft > self._hud_fan_t:            # a new reading only (no repeated old value)
+                self._hud_fan_t = ft
+                fans = {n: float(r) for n, r in fl if r is not None}
+        self.hud_hist.add(vals, fans, now)
+        # the numbers on screen: a value that was not read this time keeps the last reading
+        # (it is not old: the once-a-second reading); a sensor that gives nothing shows "--"
+        self._hud_live = {k: (v if v is not None or fresh or k in ("fps", "ft", "fans") else prev.get(k))
+                          for k, v in vals.items()}
         return True
+
+    def hud_wants_fans(self):
+        return self.graph_fast or any("fans" in self.settings[p + "items"] for p in self._hud_active())
+
+    def _hud_fans_item(self, s, raw, live, slots, colors, i):
+        """The graph overlay's fan chart: one line per fan (its own color), the speeds of all of
+        them as the value; a fan without a reading now shows "--"; no fans: "--" and no line."""
+        now_list = live.get("fans") or []
+        series = s.get("fans") or {}
+        names = [n for n, _ in now_list] or sorted(series)
+        lines, seen = [], []
+        for j, n in enumerate(names):
+            ser = list(series.get(n) or [None] * slots)
+            seen += [v for v in ser if v is not None]
+            lines.append({"name": OverlayModel.fan_label(n), "series": ser, "color": colors[(i + j) % len(colors)]})
+        cur = dict(now_list)
+        text = " / ".join("--" if cur.get(n) is None else "%d" % round(cur[n]) for n in names) if names else "--"
+        lo, hi = (min(seen), max(seen)) if seen else (None, None)
+        return {"key": "fans", "title": "Fans", "unit": "rpm", "text": text,
+                "series": lines[0]["series"] if lines else [None] * slots, "lines": lines,
+                "max": self._nice_max(seen, 1000),
+                "lo": "--" if lo is None else "%d" % lo, "hi": "--" if hi is None else "%d" % hi,
+                "color": colors[i % len(colors)]}
 
     @staticmethod
     def _nice_max(vals, floor):
@@ -1031,7 +1185,8 @@ class Backend:
         extra = math.ceil(late / w) + 2
         now = time.time()
         latest = self.hud_hist.latest() or now
-        gap = max(4 * period, 1.0) if realtime else GraphHistory.MAX_GAP
+        # a once-a-second value is joined to the next one (it is not read 4 times a second)
+        gap = max(4 * period, 2.5, self.telemetry.interval * 2.2) if realtime else GraphHistory.MAX_GAP
         s = self.hud_hist.series(w * (n + extra), n + extra, latest, gap)
         raw = self.hud_hist.raw(latest - sec)
         accent, colors = Hud.theme(S[prefix + "theme"])
@@ -1039,6 +1194,9 @@ class Backend:
         items = []
         for i, key in enumerate(S[prefix + "items"]):
             title, unit, fixed = Hud.ITEMS[key]
+            if key == "fans":
+                items.append(self._hud_fans_item(s, raw, live, n + extra, colors, i))
+                continue
             series = list(s.get(key) or [None] * (n + extra))
             seen = [v[key] for _, v in raw if v.get(key) is not None]
             items.append({"key": key, "title": title, "unit": unit,
@@ -1506,7 +1664,12 @@ class Backend:
                "updated": self._date_text(nu.newest, True) + time.strftime("  %H:%M", time.localtime(nu.newest))
                if nu.newest else ""}
         if not nu.loaded:
-            return out
+            # Windows' records cannot be read (no admin rights / a failed copy): still show what
+            # Lmonitor measured itself (totals per hour, no programs) instead of an empty page
+            own = nu.error and nu.meter is not None and nu.meter.slots(time.time() - days * 86400)
+            if not own:
+                return out
+            out.update(state="ready", partial="admin" if nu.error == "admin" else "error")
         ds = nu.days(days)
         top = max([d["down"] + d["up"] for d in ds] or [0]) or 1
         starts = [d["start"] for d in ds]

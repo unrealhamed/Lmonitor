@@ -40,7 +40,7 @@ Item {
     // window is redrawn only when it has moved about 1/3 pixel (16..100 ms) - not at the
     // screen's full refresh rate. Measured: same smoothness, far less work during a game.
     readonly property real pxPerMs: points > 1 ? (tileW / (points - 1)) / slotMs : 0
-    readonly property int tickMs: pxPerMs > 0 ? Math.max(16, Math.min(100, Math.round(0.5 / pxPerMs))) : 100
+    readonly property int tickMs: pxPerMs > 0 ? Math.max(16, Math.min(100, Math.round(0.7 / pxPerMs))) : 100
     Timer {
         interval: hud.tickMs; repeat: true
         running: hud.smooth && hud.visible
@@ -128,7 +128,18 @@ Item {
                 text: Tr.t(tile.it.title || "").toUpperCase()
                 color: Qt.rgba(1, 1, 1, 0.62)
                 font.family: hud.labelFont; font.pixelSize: hud.titlePx; font.bold: true
-                font.letterSpacing: 1.2
+                font.letterSpacing: Tr.lang === "fa" ? 0 : 1.2          // spacing pulls Persian letters apart
+            }
+            Row {                                // fans: which line is which fan
+                visible: !!(tile.it.lines && tile.it.lines.length > 1)
+                anchors.right: parent.right; y: hud.titlePx + 3 + Math.round(hud.valuePx * 0.15); spacing: 6
+                Repeater {
+                    model: tile.it.lines || []
+                    Row { spacing: 3
+                          Rectangle { width: 6; height: 6; radius: 3; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                          Text { text: modelData.name; color: Qt.rgba(1, 1, 1, 0.62); font.family: hud.labelFont
+                                 font.pixelSize: hud.titlePx } }
+                }
             }
             Text {                               // min / max of what the chart shows
                 anchors.right: parent.right; y: 0
@@ -141,7 +152,8 @@ Item {
                 Text {
                     text: tile.it.text
                     color: tile.it.text === "--" ? Qt.rgba(1, 1, 1, 0.4) : "white"
-                    font.family: hud.numFont; font.pixelSize: hud.valuePx; font.bold: true
+                    font.family: hud.numFont; font.bold: true
+                    font.pixelSize: tile.it.lines && tile.it.lines.length > 1 ? Math.round(hud.valuePx * 0.78) : hud.valuePx
                     style: hud.gaming ? Text.Outline : Text.Normal
                     styleColor: Qt.rgba(tile.c.r, tile.c.g, tile.c.b, 0.35)
                 }
@@ -175,7 +187,9 @@ Item {
                     width: plot.width + (hud.extra + 1) * plot.step; height: plot.height
                     renderStrategy: Canvas.Immediate   // picture and position change in the same frame
                     readonly property var vals: tile.it.series || []
+                    readonly property var lines: tile.it.lines || null     // fans: one line per fan
                     onValsChanged: requestPaint()
+                    onLinesChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
                     Connections { target: hud; function onGamingChanged() { cv.requestPaint() }
@@ -184,7 +198,13 @@ Item {
                         plot.drawnEnd = hud.endMs
                         var ctx = getContext("2d")
                         ctx.reset()
-                        var H = height, v = vals, n = v.length, st = plot.step, c = tile.c
+                        var all = lines && lines.length ? lines : [{series: vals, color: tile.c}]
+                        for (var L = 0; L < all.length; ++L)
+                            drawLine(ctx, all[L].series || [], all[L].color, all.length === 1)
+                    }
+                    function drawLine(ctx, v, c, area) {
+                        if (typeof c === "string") c = Qt.lighter(c, 1.0)     // a "#rrggbb" from Python
+                        var H = height, n = v.length, st = plot.step
                         var mx = tile.it.max > 0 ? tile.it.max : 100
                         if (n < 2) return
                         var pts = []
@@ -201,6 +221,7 @@ Item {
                         if (seg.length > 1) segs.push(seg)
                         for (var s = 0; s < segs.length; ++s) {
                             var sg = segs[s]
+                            if (area) {
                             ctx.beginPath(); ctx.moveTo(sg[0][0], H)              // area
                             for (var a = 0; a < sg.length; ++a) ctx.lineTo(sg[a][0], sg[a][1])
                             ctx.lineTo(sg[sg.length - 1][0], H); ctx.closePath()
@@ -208,6 +229,7 @@ Item {
                             gr.addColorStop(0, Qt.rgba(c.r, c.g, c.b, hud.gaming ? 0.32 : 0.22))
                             gr.addColorStop(1, Qt.rgba(c.r, c.g, c.b, 0))
                             ctx.fillStyle = gr; ctx.fill()
+                            }
                             var passes = hud.gaming ? [[5, 0.18], [1.8, 1]] : [[1.6, 1]]   // glow, line
                             for (var q = 0; q < passes.length; ++q) {
                                 ctx.beginPath(); ctx.moveTo(sg[0][0], sg[0][1])

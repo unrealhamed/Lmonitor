@@ -111,6 +111,7 @@ class Theme:
                             "CPU": "#ffd6a5", "RAM": "#caffbf",
                             "NET": "#9bf6ff"}))
     NET_COLOR = "#5ac8fa"
+    FAN_COLOR = "#3fd0c2"
 
     # ---- main window (colors that do not depend on the GPU vendor)
     C_BG, C_SIDE = "#17171b", "#111114"
@@ -213,6 +214,8 @@ class Metrics:
         ("RAM", [("r_use", "Usage", 5), ("r_amt", "Used", 12),
                  ("r_swap", "Swap", 16)]),
         ("NET", [("n_down", "Download", 11), ("n_up", "Upload", 11)]),
+        # 1.28.2: every fan the PC reports, each with its own name and speed
+        ("FAN", [("fans", "Fan speeds", 22)]),
     ]
     KEYS = [k for _, items in GROUPS for k, _, _ in items]
 
@@ -265,8 +268,8 @@ class Hud:
              "g_temp": ("GPU temp", "°C", 100), "c_temp": ("CPU temp", "°C", 100),
              "g_use": ("GPU usage", "%", 100), "c_use": ("CPU usage", "%", 100),
              "r_use": ("RAM usage", "%", 100), "g_pow": ("GPU power", "W", None),
-             "c_pow": ("CPU power", "W", None)}
-    ORDER = ["fps", "ft", "g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow"]
+             "c_pow": ("CPU power", "W", None), "fans": ("Fans", "rpm", None)}
+    ORDER = ["fps", "ft", "g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow", "fans"]
     MAX_ITEMS = 6
     POS = ("tl", "tr", "bl", "br", "custom")
     SIZES = ("s", "m", "l")
@@ -402,11 +405,12 @@ class Settings:
                 # Home page: "yourpc" (the drawing of this PC) or "classic" (the 1.22 cards);
                 # motion: "auto" follows Windows' "Animation effects", or "full" / "reduced"
                 "home_style": "yourpc", "motion": "auto",
-                # Home > Your PC drawn in 3D (heavier on the graphics card: off unless chosen)
-                "view3d": False,
                 # launch intro: "full" every time, "short" (the full one once after an update or
                 # the first start, then about one second), "off"; the version that played it in full
                 "intro": "short", "intro_version": "",
+                # a mandatory update that was verified (its signed manifest, lmonitor/updater.py) and
+                # how often its install was started - kept so it still applies offline
+                "mandatory_manifest": None, "mandatory_tries": None,
                 "order": Metrics.default_order(),
                 "show": {k: True for k in Metrics.KEYS}}
 
@@ -417,7 +421,8 @@ class Settings:
     DEFAULTS.update(hud2_pos="tl", hud2_items=["g_use", "c_use", "r_use"], hud2_theme="toxic")
     del _k
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "alerts_on", "profiles_on",
-                  "game_profiles", "autostart_on", "game_names", "home_style", "motion", "view3d", "intro", "intro_version")
+                  "game_profiles", "autostart_on", "game_names", "home_style", "motion", "intro", "intro_version",
+                  "mandatory_manifest", "mandatory_tries")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
@@ -487,6 +492,9 @@ class Settings:
 
     def __getitem__(self, key):
         return self.data[key]
+
+    def get(self, key, default=None):
+        return self.data.get(key, default)
 
     def __setitem__(self, key, value):
         self.data[key] = value
@@ -597,7 +605,11 @@ class Settings:
             cfg["home_style"] = "yourpc"
         if cfg.get("motion") not in ("auto", "full", "reduced"):
             cfg["motion"] = "auto"
-        cfg["view3d"] = cfg.get("view3d") is True
+        cfg.pop("view3d", None)              # the 3D view was removed in 1.28.0
+        if not isinstance(cfg.get("mandatory_manifest"), dict):
+            cfg["mandatory_manifest"] = None
+        if not isinstance(cfg.get("mandatory_tries"), dict):
+            cfg["mandatory_tries"] = None
         if cfg.get("intro") not in ("full", "short", "off"):
             cfg["intro"] = "short"
         if not isinstance(cfg.get("intro_version"), str):
@@ -1104,8 +1116,10 @@ class LibreHardwareHost:
             return
         self._extras_on = True
         c = self.computer
+        # IsPsuEnabled: power supplies that report themselves over USB (Corsair HXi / RMi / AXi,
+        # MSI MEG Ai): their model and readings. Others cannot be read by any program.
         for flag in ("IsMotherboardEnabled", "IsStorageEnabled",
-                     "IsControllerEnabled", "IsBatteryEnabled"):
+                     "IsControllerEnabled", "IsBatteryEnabled", "IsPsuEnabled"):
             try:
                 setattr(c, flag, True)
             except Exception:
@@ -1810,6 +1824,12 @@ class FpsMonitor:
     LAG_MAX = 4.5           # s; frames can arrive this late when the PC is very busy
     ALIVE = 5.0             # s without new frames before a program counts as "not drawing"
     HOLD = 5.0              # s the last good number stays when a batch of frames is late
+    # 1.28.2: the FPS number is measured over the NEWEST frames (the last FPS_WINDOW s of them).
+    # Before, it was the second ending at now - lag(), and lag() is the WORST delay of the last
+    # 4 s (up to 4.5 s): one late batch kept the number seconds behind the game, so a sudden drop
+    # showed up 2-5 s later; a game that stopped drawing kept its last number for HOLD (5 s).
+    FPS_WINDOW = 0.5        # s of the newest frames the FPS number is measured over
+    STALL_SLACK = 0.25      # s past the usual delivery delay before "no new frame" counts as a stall
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -1857,7 +1877,7 @@ class FpsMonitor:
             for name in sorted(self.IGNORE | self.NOT_GAMES):
                 skip += ["--exclude", name]
             self.proc = subprocess.Popen(
-                [Paths.PRESENTMON, "--output_stdout", "--no_console_stats",
+                [Paths.PRESENTMON, "--output_stdout", "--no_console_stats", "--qpc_time_ms",
                  "--stop_existing_session", "--no_track_gpu", "--no_track_input"] + skip,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
@@ -1884,7 +1904,7 @@ class FpsMonitor:
 
     # ---- reading the CSV that PresentMon prints
     def _reader(self, proc):
-        i_app = i_pid = i_ft = i_mode = None
+        i_app = i_pid = i_ft = i_mode = i_qpc = None
         for line in proc.stdout:
             if proc is not self.proc:
                 return
@@ -1894,6 +1914,9 @@ class FpsMonitor:
                 if "application" in low and "processid" in low:
                     i_app, i_pid = low.index("application"), low.index("processid")
                     i_mode = low.index("presentmode") if "presentmode" in low else None
+                    # --qpc_time_ms: when the frame really started (QPC in ms, the clock of
+                    # time.perf_counter) - the exact time of each frame, however late it arrives
+                    i_qpc = low.index("cpustartqpctime") if "cpustartqpctime" in low else None
                     for name in ("msbetweenpresents", "frametime"):
                         if name in low:
                             i_ft = low.index(name)
@@ -1929,9 +1952,21 @@ class FpsMonitor:
                 # frame's own time = the previous frame's time + its frame time (exact), never
                 # later than its arrival. (With arrival times a quarter second could have "no
                 # frames": the graph overlay showed "--" and holes at a steady 143 FPS.)
-                t = p.clock + ms / 1000.0 if p.clock else now
-                if t > now or t < now - 8.0:          # first frame / after a pause: start again
-                    t = now
+                t = None
+                if i_qpc is not None:
+                    try:
+                        # its end (= the next frame's start), moved from the QPC clock to time.time()
+                        t = (float(parts[i_qpc]) + ms) / 1000.0 + (now - time.perf_counter())
+                        if not (now - 8.0 <= t <= now + 0.05):              # not that clock: ignore it
+                            t = None
+                        elif t > now:
+                            t = now
+                    except (ValueError, IndexError):
+                        t = None
+                if t is None:
+                    t = p.clock + ms / 1000.0 if p.clock else now
+                    if t > now or t < now - 8.0:          # first frame / after a pause: start again
+                        t = now
                 p.clock = t
                 self._lags.append((now, now - t))
                 while self._lags and self._lags[0][0] < now - self.LAG_KEEP:
@@ -1974,28 +2009,44 @@ class FpsMonitor:
             worst = max((d for a, d in lags if a >= cut), default=0.0)
         return min(self.LAG_MAX, worst + 0.05) if worst > 0 else 0.0
 
+    def _newest(self, p, now, lag):
+        """(frames, their total ms, newest frame ms) of the newest FPS_WINDOW s of frames, ending
+        at the newest frame there is. When no new frame came for longer than frames usually take
+        to arrive (lag) plus a little, the game is stuck on a frame: that time counts as the frame
+        it is still drawing, so the number falls at once instead of keeping the old one.
+        Call with the lock held."""
+        if not p.recent:
+            return 0, 0.0, 0.0
+        newest = p.recent[-1][0]
+        cnt, total, last = 0, 0.0, p.recent[-1][1]
+        for t, ms in reversed(p.recent):
+            if newest - t >= self.FPS_WINDOW and cnt:
+                break
+            cnt += 1
+            total += ms
+        if now - newest - lag > self.STALL_SLACK:
+            total += (now - newest - lag) * 1000.0
+        return cnt, total, last
+
     def recent_stats(self, since, fps_window=1.0):
-        """Program in front: (FPS over the last `fps_window` s, worst frame time in ms since
-        `since`), or None when it draws no frames. Cheap: reads the kept frame list.
-        Measured on the frames' own clock, `lag()` back (see _reader)."""
+        """Program in front: (FPS of the newest frames, worst frame time in ms of the frames since
+        `since`), or None when it draws no frames. Cheap: reads the kept frame list. `since` is
+        moved back by the newest frame's age, onto the frames' own clock (see _reader)."""
         now = time.time()
         lag = self.lag()
-        end, since = now - lag, since - lag
         with self.lock:
             pid, p = self.target(now)
             if p is None:
                 return None
-            cnt, total, worst = 0, 0.0, None
-            for t, ms in reversed(p.recent):
-                if t > end:
-                    continue
-                if t < since and end - t > fps_window:
-                    break
-                if end - t <= fps_window:
-                    cnt += 1
-                    total += ms
-                if t >= since and (worst is None or ms > worst):
-                    worst = ms
+            cnt, total, _last = self._newest(p, now, lag)
+            worst = None
+            if p.recent:
+                since = since - (now - p.recent[-1][0])
+                for t, ms in reversed(p.recent):
+                    if t < since:
+                        break
+                    if worst is None or ms > worst:
+                        worst = ms
             if cnt:
                 p.held_hud = (now, 1000.0 * cnt / total, worst)
                 return 1000.0 * cnt / total, worst
@@ -2032,7 +2083,8 @@ class FpsMonitor:
     def snapshot(self, want_graph):
         """-> (fps, average, 1% low, last frametime, graph list) or None."""
         now = time.time()
-        end = now - self.lag()               # the frames' own clock (see _reader)
+        lag = self.lag()
+        end = now - lag                      # the graph scrolls on the frames' own clock (see _reader)
         times = None
         with self.lock:
             for k in [k for k, v in self.procs.items() if now - v.last > 10]:
@@ -2040,16 +2092,7 @@ class FpsMonitor:
             pid, p = self.target(now)
             if p is None:
                 return None
-            cnt, total, last = 0, 0.0, 0.0
-            for t, ms in reversed(p.recent):  # only the last second
-                if t > end:
-                    continue
-                if end - t > 1.0:
-                    break
-                if cnt == 0:
-                    last = ms
-                cnt += 1
-                total += ms
+            cnt, total, last = self._newest(p, now, lag)
             if cnt:
                 fps = 1000.0 * cnt / total
                 p.held = (now, fps, last)
@@ -2057,7 +2100,7 @@ class FpsMonitor:
                 _, fps, last = p.held           # frames are late: keep the last good number
             else:
                 return None
-            avg = 1000.0 * p.count / p.total_ms
+            avg = 1000.0 * p.count / p.total_ms if p.total_ms > 0 else fps
             if now - p.low_time > 2.0:
                 p.low_time = now
                 if len(p.recent) >= 100:
@@ -2094,18 +2137,48 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.28.2", "since": "1.28.1", "slides": (
+            {"art": "frametime", "kind": "fix", "title": "FPS that keeps up",
+             "text": "The FPS number now follows the newest frames, so a sudden drop shows up about as fast as Windows hands the frames over - not seconds later. A game that freezes shows it at once instead of keeping its last number."},
+            {"art": "meter", "kind": "new", "title": "Fan speeds in both overlays",
+             "text": "The overlay bar and the graph overlay can show every fan your PC reports, each with its name and speed. A fan whose sensor gives nothing shows \"--\", never a guess."},
+            {"art": "smooth", "kind": "fix", "title": "Smoother, lighter charts",
+             "text": "Charts no longer break up when they open or step in place: every value goes in once, at the time it was read, and CPU usage is really read four times a second in real time. Charts redraw only as often as their line moves, which halves the work of the 1-minute view."},),
+         },
+        {"version": "1.28.1", "since": "1.28.0", "slides": (
+            {"art": "simple", "kind": "new", "title": "A new look",
+             "text": "Lmonitor has a new logo: a chip with a live pulse running through it. You see it on the taskbar, the desktop shortcut, the installer and the start animation."},
+            {"art": "yourpc", "kind": "fix", "title": "Your real fans",
+             "text": "On desktop PCs the map draws the fans your motherboard actually reports turning - not a fixed number. A header that never turned is shown with a question mark, and the same fan read through two chips counts once. Every part, fans included, is now clicked exactly where it is drawn."},
+            {"art": "netusage", "kind": "fix", "title": "Network history that shows up",
+             "text": "The network usage page reads Windows' records even when Windows is writing to them at that moment. If they still cannot be read, it shows what Lmonitor measured itself instead of an empty page."},
+            {"art": "simple", "kind": "new", "title": "Signed updates",
+             "text": "Every update is now checked against a digital signature before it runs. When an update is important enough to be required, Lmonitor tells you why and installs it in one click."},),
+         },
+        {"version": "1.28.0", "since": "1.27.0", "slides": (
+            {"art": "yourpc", "kind": "new", "title": "A clearer desktop map",
+             "text": "The desktop PC on Home is built around the motherboard now: the processor, memory, M.2 drives and graphics card sit on it, the fans at the front, the power supply and drives in the bottom. Each part shows its own numbers; click one for everything about it."},
+            {"art": "yourpc", "kind": "new", "title": "Your laptop's own cooling",
+             "text": "The laptop drawing follows your model: one fan or two or three, where the fins and vents are, how the heat pipes run. Under the drawing it says how sure that is - your model's family, the fans your laptop reports, or a guess."},
+            {"art": "netusage", "kind": "new", "title": "Network details from Home",
+             "text": "Click Network on Home: both speeds live with the last minute, your connection (adapter, link speed, address), what was used today and since start-up, and the usage history per day, hour and program."},
+            {"art": "simple", "kind": "fix", "title": "The power supply, told straight",
+             "text": "The power supply is a part of its own now. Lmonitor shows its model only when the power supply or the PC's firmware really reports it, and otherwise says that it cannot be read - never the processor's and graphics card's power in its place."},
+            {"art": "intro", "kind": "fix", "title": "2D only: lighter and smoother",
+             "text": "The 3D view is gone, and with it about 20 MB of the program. The start animation of desktop PCs is 2D now, Home moves at 30 steps a second instead of 50, and on weak PCs the charts step 30 times a second: less work for old processors."},),
+         },
         {"version": "1.27.0", "since": "1.26.0", "slides": (
-            {"art": "intro", "kind": "new", "title": "A 3D start",
+            {"art": "intro", "kind": "new", "gone": True, "title": "A 3D start",
              "text": "Lmonitor now starts with your laptop in 3D: it flies in, opens, the keys lift away and the inside powers on - heat pipes glow, fans spin up - then it lands on Home. Esc or a click skips it; switch it off under Start animation in Personalize."},
-            {"art": "exploded", "kind": "new", "title": "Your laptop, live, on Home",
+            {"art": "exploded", "kind": "new", "gone": True, "title": "Your laptop, live, on Home",
              "text": "Home now shows the laptop itself in 3D with its real numbers next to each part: the chips glow with their temperature and the fans turn with their real speed. Drag to turn it, double-click to reset."},
-            {"art": "intro", "kind": "new", "title": "Desktop PCs in 3D too",
+            {"art": "intro", "kind": "new", "gone": True, "title": "Desktop PCs in 3D too",
              "text": "With 3D view on, a desktop PC gets its own 3D start: the case lands, powers on with its RGB, the glass door swings open, the parts come apart and it lands on Home with its live numbers. Click the processor, graphics card, RAM, NVMe drive, fans or power supply to open it."},),
          },
         {"version": "1.26.0", "since": "1.25.0", "slides": (
-            {"art": "exploded", "kind": "new", "title": "A real 3D view",
+            {"art": "exploded", "kind": "new", "gone": True, "title": "A real 3D view",
              "text": "3D view is now true 3D, lit like a product photo: heat pipes, blower fans, fin stacks, the board with its parts, RAM, drives and the battery, shaped from your laptop's model or your PC's motherboard. Fans turn at their real speed and the copper warms with the chips."},
-            {"art": "yourpc", "kind": "new", "title": "Parts open in 3D",
+            {"art": "yourpc", "kind": "new", "gone": True, "title": "Parts open in 3D",
              "text": "Click a part: the camera flies to it and it opens right there - the cooler lifts off the chips, RAM sticks pop up, the SSD tilts and its label peels off, the battery shows its cells, the graphics card turns to show its fans."},
             {"art": "meter", "kind": "fix", "title": "SSD temperature without admin",
              "text": "Your SSD's temperature now comes from Windows itself, so it shows even without administrator rights. The 3D view switch in Personalize works again."},),
@@ -2115,7 +2188,7 @@ class WhatsNew:
              "text": "When Lmonitor opens, your laptop or PC flies in, opens up and powers on, then lands right on the Home drawing. It is short after the first time; pick Full, Short or Off under Launch animation in Personalize. Any click or key skips it."},),
          },
         {"version": "1.24.0", "since": "1.23.2", "slides": (
-            {"art": "exploded", "kind": "new", "title": "Your PC in 3D",
+            {"art": "exploded", "kind": "new", "gone": True, "title": "Your PC in 3D",
              "text": "Turn on 3D view in Personalize: your laptop or PC in real 3D, laid out like your model. The cover lifts off, fans turn at their real speed, drag to turn it, and Take apart lifts the layers."},
             {"art": "yourpc", "kind": "new", "title": "Shaped like your model",
              "text": "Lmonitor reads your laptop's model (or your motherboard's size) and draws the inside the way that family is usually built: where the fans, vents and battery are."},
@@ -2223,15 +2296,15 @@ class WhatsNew:
         got = [e for e in cls.ENTRIES if s < cls.parse(e["version"]) <= c]
         if not got:
             return None
-        return {"version": got[0]["version"], "since": got[-1]["since"],
-                "slides": [dict(x) for e in got for x in e["slides"]]}
+        slides = [dict(x) for e in got for x in e["slides"] if not x.get("gone")]   # "gone": a feature removed later
+        return {"version": got[0]["version"], "since": got[-1]["since"], "slides": slides} if slides else None
 
 
 # =============================================================== App info
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.27.0"
+    VERSION = "1.28.2"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -2661,9 +2734,14 @@ class EseReader:
         sp(64, self.page_size(self.path), None)       # the file's page size
         self._ck(E.JetInit(ctypes.byref(self.inst)), "init")
         self._open = True
-        self._ck(E.JetBeginSessionW(self.inst, ctypes.byref(self.ses), None, None), "session")
-        self._ck(E.JetAttachDatabaseW(self.ses, self.path, ctypes.c_ulong(1)), "attach")   # read-only
-        self._ck(E.JetOpenDatabaseW(self.ses, self.path, None, ctypes.byref(self.db), ctypes.c_ulong(1)), "open")
+        try:
+            self._ck(E.JetBeginSessionW(self.inst, ctypes.byref(self.ses), None, None), "session")
+            self._ck(E.JetAttachDatabaseW(self.ses, self.path, ctypes.c_ulong(1)), "attach")   # read-only
+            self._ck(E.JetOpenDatabaseW(self.ses, self.path, None, ctypes.byref(self.db), ctypes.c_ulong(1)), "open")
+        except Exception:
+            E.JetTerm(self.inst)                      # let go of the copy (it may be recovered and read again)
+            self._open = False
+            raise
         return self
 
     def __exit__(self, *exc):
@@ -2952,14 +3030,52 @@ class NetUsage:
             raise OSError("Windows did not copy its usage database (%s)" % (out[-1] if out else r.returncode))
         return dst
 
+    def _recover(self, folder):
+        """The copy is in "dirty shutdown" state (-550: Windows was writing to it when the shadow
+        copy was taken). Copy its transaction logs too and let esentutl replay them into the copy
+        (soft recovery, the same thing Windows does at start-up); the original is never touched."""
+        import glob
+        src = os.path.dirname(self.SRUM)
+        names = [os.path.basename(f) for f in glob.glob(os.path.join(src, "SRU*.log")) + glob.glob(os.path.join(src, "SRU*.jrs"))
+                 + glob.glob(os.path.join(src, "SRU.chk"))]
+        for n in names:
+            subprocess.run(["esentutl.exe", "/y", os.path.join(src, n), "/vss", "/d", os.path.join(folder, n)],
+                           capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
+                           timeout=90, creationflags=0x08000000)
+        r = subprocess.run(["esentutl.exe", "/r", "SRU", "/l" + folder, "/s" + folder, "/d" + folder, "/i", "/o"],
+                           cwd=folder, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
+                           timeout=120, creationflags=0x08000000)
+        return r.returncode == 0
+
+    def _read_copy(self, path, folder):
+        with EseReader(path, folder) as db:
+            net = db.rows(self.TABLE, ["TimeStamp", "AppId", "InterfaceLuid", "BytesSent", "BytesRecvd"])
+            ids = db.rows("SruDbIdMapTable", ["IdType", "IdIndex", "IdBlob"])
+        return net, ids
+
     def _load(self):
         import shutil, tempfile
         folder = tempfile.mkdtemp(prefix="lmonitor_usage_")
         try:
             path = self._copy(folder)
-            with EseReader(path, folder) as db:
-                net = db.rows(self.TABLE, ["TimeStamp", "AppId", "InterfaceLuid", "BytesSent", "BytesRecvd"])
-                ids = db.rows("SruDbIdMapTable", ["IdType", "IdIndex", "IdBlob"])
+            try:
+                net, ids = self._read_copy(path, folder)
+            except OSError as e:
+                if "(-550)" not in str(e):
+                    raise
+                # dirty copy: replay its logs; if that does not work, a fresh copy a moment later
+                if not self._recover(folder):
+                    time.sleep(3)
+                    shutil.rmtree(folder, ignore_errors=True)
+                    os.makedirs(folder, exist_ok=True)
+                    path = self._copy(folder)
+                    self._recover(folder)
+                try:
+                    net, ids = self._read_copy(path, folder)
+                except OSError as e2:
+                    if "(-550)" in str(e2):
+                        raise OSError("Windows was busy writing its records. Try again in a minute.")
+                    raise
             rows, newest = self.parse(net, ids)
             with self._lock:
                 self.rows, self.newest, self.loaded, self.error = rows, newest, time.time(), ""
@@ -3194,15 +3310,19 @@ class SensorReader:
              "Control": " %", "Level": " %", "Load": " %", "Power": " W",
              "Clock": " MHz", "Current": " A"}
 
+    FAST = 1.0              # s between readings while a fan display (overlay, chart) is shown
+
     def __init__(self, host, gpu):
         self.host, self.gpu = host, gpu
         self._data = []
+        self.t = 0.0                # time.time() of the newest list (fan charts place it there)
         self._bg = BackgroundReader(self._read, self.TTL, "board sensors")
 
-    def read(self):
+    def read(self, fast=False):
         """[(hardware type, hardware name, sensor type, sensor name, value)].
-        Read on a background thread every TTL seconds; this returns the newest list."""
-        self._bg.poke()
+        Read on a background thread every TTL seconds (FAST while fan speeds are on screen);
+        this returns the newest list."""
+        self._bg.poke(self.FAST if fast else None)
         return self._data
 
     @hw_locked
@@ -3224,6 +3344,7 @@ class SensorReader:
             except Exception:
                 Logger.error("sensor read")
         self._data = out
+        self.t = time.time()
         return out
 
 
@@ -6922,6 +7043,22 @@ class OverlayModel:
         self.settings = settings
         self.cpu, self.gpu, self.memory, self.fps = cpu, gpu, memory, fps
         self.network = NetworkReader()      # its own counters
+        self.fan_source = None              # Backend.fan_list: [(name, rpm or None)]
+
+    @staticmethod
+    def fan_label(name):
+        """'CPU Fan' -> 'CPU', 'Fan #2' -> '#2', 'GPU fan 2' -> 'GPU 2': short, still telling."""
+        n = re.sub(r"(?i)\bfans?\b", "", str(name)).strip(" :-_")
+        return re.sub(r"\s+", " ", n) or str(name)
+
+    def fans_text(self):
+        """The bar's fan item: every fan with its speed ('CPU 2400 · GPU 2700 rpm'); a fan whose
+        sensor gave no value now shows '--'; no fans reported: 'N/A'."""
+        fans = self.fan_source() if self.fan_source else []
+        if not fans:
+            return "N/A"
+        parts = ["%s %s" % (self.fan_label(n), "--" if r is None else "%d" % round(r)) for n, r in fans]
+        return " · ".join(parts) + " rpm"
 
     def need(self):
         """group name -> is any item of it switched on"""
@@ -6968,6 +7105,12 @@ class OverlayModel:
                                      Thresholds.use(sw.percent))
                 else:
                     out["r_swap"] = ("Swap off", None)
+        if need.get("FAN"):
+            try:
+                out["fans"] = (self.fans_text(), None)
+            except Exception:
+                Logger.error("overlay fans")
+                out["fans"] = ("--", None)
         if need.get("NET"):
             self.network.read()
             down, up = self.network.total()

@@ -4,7 +4,6 @@ import QtQuick.Effects
 import Lmonitor
 import "components"
 import "pages"
-import "intro3d"
 import "intro2d"
 
 Window {
@@ -70,8 +69,7 @@ Window {
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
     Binding { target: Motion; property: "lowEnd"; value: backend.lowEnd === true }
-    // one clock for the whole window: two clocks out of step (3D 30/s + page 50/s) drew it ~100 times a second
-    Binding { target: Motion; property: "slow"; value: backend.settings.view3d === true && win.page === 0 }
+    Binding { target: Clock; property: "lowEnd"; value: backend.lowEnd === true }
     Binding { target: Motion; property: "active"
               value: win.shown && !backend.covered && win.page === 0 && backend.settings.home_style !== "classic" }
 
@@ -81,15 +79,12 @@ Window {
     // "What's new": once after an update that added something; again from About
     property var wnInfo: backend.whatsNew
     property bool wnDone: false
-    readonly property bool wnOpen: shown && !wnDone && !!wnInfo.slides && wnInfo.slides.length > 0 && !introOn
+    readonly property bool wnOpen: shown && !wnDone && !!wnInfo.slides && wnInfo.slides.length > 0 && !introOn && backend.update.mandatory !== true
 
-    // ---- the launch intro (intro3d/Intro3D.qml): over the window while the app loads behind it;
+    // ---- the launch intro (intro2d/Intro2D.qml): over the window while the app loads behind it;
     // Home waits with its own entrance until the handoff (introHolding)
     readonly property var introPlan: backend.introPlan
     property bool introOn: introPlan.mode === "full" || introPlan.mode === "short"
-    // the live 3D laptop (intro3d/): Qt Quick 3D there and drawn by the graphics card
-    readonly property bool real3dOk: backend.real3d === true && stage.GraphicsInfo.api !== GraphicsInfo.Software
-    property Item stageSlot: null                  // Home's 3D stage (intro3d/StageSlot.qml) while it is shown
     readonly property bool gaming: !!(backend.dashboard && backend.dashboard.now && backend.dashboard.now.game)
     property bool introHolding: introOn
     property real sideIn: introOn ? 0 : 1           // the sidebar slides in at the handoff
@@ -125,9 +120,8 @@ Window {
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Tokens.line }
         Row {
             x: 22; y: 22; spacing: 10
-            Rectangle { width: 28; height: 28; radius: 8; color: Tokens.accent
-                        Text { anchors.centerIn: parent; text: "\uE9D9"; color: Tokens.accentText
-                               font.family: Tokens.iconFont; font.pixelSize: 16 } }
+            Image { width: 28; height: 28; source: "Lmonitor/logo_small.png"; sourceSize.width: 56; sourceSize.height: 56
+                    smooth: true; mipmap: true }                       // the Lmonitor logo (1.28.1)
             Text { anchors.verticalCenter: parent.verticalCenter; text: "Lmonitor"; color: Tokens.text
                    font.family: Tokens.fontDisplay; font.pixelSize: 18; font.weight: Font.DemiBold }
         }
@@ -214,11 +208,10 @@ Window {
                font.family: "Consolas"; font.pixelSize: 11 }
     }
     }
-    // the startup intro: always 2D (Home starts in 2D): intro2d/Intro2D.qml, light enough for
-    // weak PCs; no Qt Quick 3D is loaded for it
+    // the startup intro (intro2d/Intro2D.qml): plain 2D items, light enough for weak PCs
     Loader {
         id: intro2dLoader
-        active: win.introOn || win.play2d
+        active: win.introOn
         anchors.fill: parent
         z: 100
         sourceComponent: Intro2D {
@@ -228,63 +221,23 @@ Window {
             shown: win.shown
             targetRect: function () { var it = content.item; return it && it.schematicRect ? it.schematicRect() : null }
             appReady: content.status === Loader.Ready && !!backend.dashboard && backend.dashboard.ready === true
-            onAppEntrance: { if (win.introOn) win.introHandoff(); else if (content.item && content.item.handoffEntrance) content.item.handoffEntrance() }
-            onIntroDone: { if (win.introOn) { backend.introPlayed(win.introPlan.mode); win.introOn = false } win.play2d = false }
+            onAppEntrance: win.introHandoff()
+            onIntroDone: { backend.introPlayed(win.introPlan.mode); win.introOn = false }
             Component.onCompleted: forceActiveFocus()
         }
     }
-    // the 3D intro and the live 3D laptop of Home (one View3D for both: intro3d/Intro3D.qml). Made
-    // only while the 3D view is on; turning it on plays the 3D intro (again), turning it off frees
-    // the whole 3D scene (its textures, meshes and the GPU memory).
-    readonly property bool view3dOn: real3dOk && backend.settings.view3d === true
-    property bool play3d: false                    // the 3D intro plays now (the 3D view was turned on)
-    // the mode switch plays the destination's own intro: to 3D the 3D one, back to 2D the 2D one
-    // (the 3D scene is freed at once - the two never draw together)
-    property bool play2d: false                    // the 2D intro plays now (the 3D view was turned off)
-    readonly property bool replayAllowed: !introOn && (introPlan.mode !== "none" || backend.settings.intro !== "off") && !Motion.reduced
-    onView3dOnChanged: {
-        if (!view3dOn) {
-            play3d = false
-            if (replayAllowed) { play2d = true; if (page !== 0) goTo("Home") }
-            return
-        }
-        play2d = false
-        if (replayAllowed) {
-            play3d = true
-            if (page !== 0) goTo("Home")           // it lands on Home's stage
-        }
-    }
-    Loader {
-        id: intro3dLoader
-        // by file: its 3D types exist only after backend.prepare3d() (the 3D view turned on)
-        source: win.view3dOn ? "intro3d/Intro3D.qml" : ""
-        anchors.fill: parent
-        z: item && item.playing ? 100 : 5
-        onLoaded: if (item.playing) item.forceActiveFocus()
-    }
-    QtObject {
-        id: i3
-        readonly property Item it: intro3dLoader.item
-    }
-    Binding { target: i3.it; property: "plan"; value: win.introPlan; when: i3.it !== null }
-    Binding { target: i3.it; property: "hw"; value: backend.hardwareLayout; when: i3.it !== null }
-    Binding { target: i3.it; property: "live"; value: backend.dashboard && backend.dashboard.yp ? backend.dashboard.yp : null; when: i3.it !== null }
-    Binding { target: i3.it; property: "slot"; value: win.stageSlot; when: i3.it !== null }
-    Binding { target: i3.it; property: "introOn"; value: win.play3d; when: i3.it !== null }
-    Binding { target: i3.it; property: "shown"; value: win.shown; when: i3.it !== null }
-    Binding { target: i3.it; property: "quiet"; value: backend.covered || win.gaming; when: i3.it !== null }
-    Binding { target: i3.it; property: "homeVisible"; value: win.page === 0; when: i3.it !== null }
-    Connections {
-        target: i3.it
-        ignoreUnknownSignals: true
-        function onAppEntrance() { if (content.item && content.item.handoffEntrance) content.item.handoffEntrance() }
-        function onIntroDone() { win.play3d = false }
-        function onPlayingChanged() { if (i3.it.playing) i3.it.forceActiveFocus() }
-    }
     // while an intro covers the whole window the app behind it is not drawn at all (it is still
     // laid out, so the intro can find Home's stage)
-    readonly property bool introCover: (intro2dLoader.item !== null && intro2dLoader.item.covering === true)
-                                       || (intro3dLoader.item !== null && intro3dLoader.item.covering === true)
+    readonly property bool introCover: intro2dLoader.item !== null && intro2dLoader.item.covering === true
+    // a mandatory update (1.28.1): above everything, nothing behind it can be used
+    MandatoryUpdate {
+        z: 300
+        width: win.width / win.zoom; height: win.height / win.zoom
+        transform: Scale { xScale: win.zoom; yScale: win.zoom }
+        u: backend.update
+    }
+    // closing the window while a mandatory update waits closes Lmonitor (not just to the tray)
+    onClosing: function (close) { if (backend.update.mandatory === true) backend.quitApp() }
     WhatsNew {
         z: 50
         width: win.width / win.zoom; height: win.height / win.zoom

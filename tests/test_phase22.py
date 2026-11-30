@@ -59,7 +59,7 @@ b = Backend()
 calls = []
 b.telemetry.sample = lambda: None
 b.telemetry.snap = {"c_temp": 50, "g_temp": 60, "c_use": 10, "g_use": 20}
-def fake_read():
+def fake_read(fast=False):
     calls.append(1)
     return [("SuperIO", "x", "Fan", "CPU Fan", 3100.0), ("SuperIO", "x", "Temperature", "T", 40)]
 b.telemetry.sensors.read = fake_read

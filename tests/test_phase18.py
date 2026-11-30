@@ -38,7 +38,7 @@ m.WinApi.setup()
 b.settings.reset(); b.sample()
 v = b.overlay_view(b.overlay_read())
 names = [g["name"] for g in v["groups"]]
-chk("overlay view: groups in the user's order, all items shown by default", names == ["FPS", "GPU", "CPU", "RAM", "NET"] and all(g["items"] for g in v["groups"]))
+chk("overlay view: groups in the user's order, all items shown by default", names == ["FPS", "GPU", "CPU", "RAM", "NET", "FAN"] and all(g["items"] for g in v["groups"]))
 b.set_show("g_temp", False); b.set_show("graph", False)
 b.set_order({"groups": ["NET", "CPU"], "items": {}})
 v = b.overlay_view(b.overlay_read())

@@ -42,7 +42,8 @@ p.recent.append((now - 3, 7.0)); p.last = now - 3; m.procs[10] = p
 p.held_hud = (now, 140.0, None)                  # the graph overlay had no frame time
 p.held = None
 snap = m.snapshot(False)
-chk("bar does not take the graph overlay's reading (no crash)", snap is None)
+chk("bar does not take the graph overlay's reading (no crash; 1.28.2: a 3 s old frame = a stall, a low number)",
+    snap is None or (snap[0] < 140 and snap[3] == 7.0))
 ov = read("lmonitor", "engine.py")
 chk("a missing frame time shows '-- ms'", '"ft": (f"{ft:.1f}ms" if ft else "-- ms", None)' in ov)
 chk("version 1.22.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 22, 2))

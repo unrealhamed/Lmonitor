@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+  <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17222E"/><stop offset="1" stop-color="#0A0F15"/></linearGradient>
+  <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2DD4A0"/><stop offset="1" stop-color="#3AB0FF"/></linearGradient>
+  <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3BE3B0"/><stop offset="1" stop-color="#4CB8FF"/></linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#4CB8FF" stop-opacity="0.85"/><stop offset="1" stop-color="#4CB8FF" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="4" y="4" width="248" height="248" rx="58" fill="url(#tile)"/>
+<rect x="9" y="9" width="238" height="238" rx="54" fill="none" stroke="url(#edge)" stroke-width="10"/>
+<path d="M78,62 V178 H112 L132,118 L154,196 L172,146 H190" fill="none" stroke="url(#beam)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="194" cy="146" r="16" fill="#E9FBFF"/>
+</svg>

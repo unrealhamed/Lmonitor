@@ -17,8 +17,6 @@ Item {
     onTestOpenChanged: if (testOpen) open(testOpen, -1, -1)
     property string testSwitch: ""          // the same: switch to another part inside
     onTestSwitchChanged: if (testSwitch) switchPart(testSwitch)
-    property bool testApart: false          // the same: take the 3D laptop apart
-    onTestApartChanged: if (sceneLoader.item && sceneLoader.item.is3d) sceneLoader.item.apart = testApart ? 1 : 0
     focus: true
     Keys.onEscapePressed: close()
 
@@ -38,14 +36,12 @@ Item {
         var it = sceneLoader.item
         if (it && openPart !== "" && part !== openPart && !busy) { pendingPart = part; close(); return }
         if (!it || openPart !== "" || busy) return
-        if (it.is3d) { open3d(it, part, sx, sy); return }
         if (!it.boxes[part]) return
         var b = it.boxes[part]
         if (sx < 0) { sx = b[0] + b[2] / 2; sy = b[1] + b[3] / 2 }
         openPart = part
         it.openPart = part
         it.hoverPart = ""
-        holder.leaving = true; holder.ax = 0; holder.ay = 0
         panel.part = part
         ripple.start(sx, sy)
         scan.start(b)
@@ -53,20 +49,6 @@ Item {
         var name = details[part] || ""
         var o = sceneLoader.mapToItem(stage, sx, sy)
         detail.show(name, part, o.x, o.y, Motion.reduced ? 0 : 620)
-        page.forceActiveFocus()
-    }
-    // the 3D view: its own camera flies to the part, then the inside opens like in 2D
-    function open3d(it, part, sx, sy) {
-        if (!details[part] && part !== "fans" && part !== "psu") return
-        if (sx < 0) { var a = it.anchorsAt[part] || [width / 3, height / 2]; sx = a[0]; sy = a[1] }
-        openPart = part
-        it.openPart = part
-        it.hoverPart = ""
-        panel.part = part
-        it.focusPart(part)
-        if (it.ownDetail === true) { backBtn.shown = true; page.forceActiveFocus(); return }   // real 3D: the part opens in place
-        var o = sceneLoader.mapToItem(stage, sx, sy)
-        detail.show(details[part] || "", part, o.x, o.y, Motion.reduced ? 0 : 620)
         page.forceActiveFocus()
     }
     // inside an opened part, go to another one that the same picture shows (laptop: CPU <-> GPU)
@@ -91,8 +73,7 @@ Item {
     Timer {
         id: closeTimer
         onTriggered: {
-            if (page.view3d && sceneLoader.item && sceneLoader.item.is3d) sceneLoader.item.focusPart("")
-            else cam.fly(null, Motion.reduced ? 250 : 850)
+            cam.fly(null, Motion.reduced ? 250 : 850)
             panel.part = ""
             var it = sceneLoader.item
             if (it) it.openPart = ""
@@ -113,10 +94,6 @@ Item {
     readonly property var st: ready && d.status ? d.status : ({})
     readonly property var game: now.game || null
     readonly property var cfg: backend.settings
-    // Personalize > 3D view (off by default); never with the software renderer (it cannot draw
-    // perspective)
-    readonly property bool view3d: cfg.view3d === true && GraphicsInfo.api !== GraphicsInfo.Software
-    Binding { target: Motion; property: "plainShapes"; value: page.view3d || (page.Window.window !== null && page.Window.window.introOn === true) }   // also while the launch intro shows this drawing in perspective
 
     Component.onCompleted: backend.setYourPcOpen(true)
     // the parts come in one after the other the first time the page is really seen (not
@@ -132,12 +109,13 @@ Item {
         panel.intro()
     }
     Connections { target: Motion; function onActiveChanged() { page.maybeIntro() } }
-    // the launch intro (1.25; the 3D intro of 1.27 uses StageSlot): where the drawing's case is on the window, so the
-    // intro's laptop / PC lands exactly on it
+    // the launch intro: where the drawing's case is on the window, so the intro's laptop / PC
+    // lands exactly on it
     function schematicRect() {
         var it = sceneLoader.item
-        if (!it || sceneLoader.own) return null
-        var c = page.laptop ? [20, 130, 580, 510] : [40, 20, 510, 580]
+        if (!it) return null
+        var c = it.caseRect ? [it.caseRect[0], it.caseRect[1], it.caseRect[0] + it.caseRect[2], it.caseRect[1] + it.caseRect[3]]
+                            : page.laptop ? [20, 130, 580, 510] : [40, 20, 510, 580]
         var a = it.mapToItem(null, c[0], c[1]), b = it.mapToItem(null, c[2], c[3])
         return {x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y)}
     }
@@ -270,34 +248,15 @@ Item {
         Item {
             id: holder
             anchors.fill: parent
-            // a gentle 3D tilt that follows the pointer (HANDOFF: +-5 / +-4 degrees)
-            property real ax: 0
-            property real ay: 0
-            Behavior on ax { NumberAnimation { duration: holder.leaving ? 400 : 260; easing.type: Easing.OutCubic } }
-            Behavior on ay { NumberAnimation { duration: holder.leaving ? 400 : 260; easing.type: Easing.OutCubic } }
-            property bool leaving: false
-            Scale { id: mirrorS; origin.x: holder.width / 2; xScale: Tr.rtl ? -1 : 1 }
-            Rotation { id: rotX; origin.x: holder.width / 2; origin.y: holder.height / 2
-                       axis { x: 1; y: 0; z: 0 } angle: holder.ax }
-            Rotation { id: rotY; origin.x: holder.width / 2; origin.y: holder.height / 2
-                       axis { x: 0; y: 1; z: 0 } angle: holder.ay }
-            transform: Math.abs(holder.ax) + Math.abs(holder.ay) > 0.01 && !page.view3d ? [mirrorS, rotX, rotY] : [mirrorS]
+            transform: Scale { origin.x: holder.width / 2; xScale: Tr.rtl ? -1 : 1 }
             // zoomed in, some shapes would be drawn past the stage edge (they ignore clipping when
             // scaled up): the picture is then drawn into one texture of exactly the stage's size
             layer.enabled: cam.k > 0.001
             layer.smooth: true
-            // layers inside a tilted (3D) item are not cut by the stage edge: the tilt is off
-            // while a part is open (it is flat then anyway)
             Loader {
                 id: sceneLoader
                 active: page.known
-                // desktop: the same live 3D view (intro3d/PcScene.qml) with 3D on, else the 2D drawing
-                // laptop: the 2D drawing unless Personalize > 3D view is on (off by default); then the
-                // live 3D view (intro3d/, drawn from the window's top layer) when it can be drawn
-                source: page.laptop ? (!page.view3d ? "LaptopScene.qml"
-                                       : page.Window.window && page.Window.window.real3dOk === true ? "../intro3d/StageSlot.qml"
-                                       : backend.real3d ? "real3d/RealLaptop.qml" : "Laptop3D.qml")
-                                    : (page.view3d && page.Window.window && page.Window.window.real3dOk === true ? "../intro3d/StageSlot.qml" : "DesktopScene.qml")
+                source: page.laptop ? "LaptopScene.qml" : "DesktopScene.qml"
                 // windowed: the drawing's tighter bounds (the label column only as wide as its texts)
                 readonly property var b: item ? (page.windowed && item.boundsTight ? item.boundsTight : item.bounds) : [0, 0, 820, 640]
                 readonly property real fit: Math.min(holder.width / b[2], holder.height / b[3])
@@ -305,11 +264,9 @@ Item {
                 readonly property real camX: b[0] + b[2] / 2 + (cam.x1 - b[0] - b[2] / 2) * cam.k
                 readonly property real camY: b[1] + b[3] / 2 + (cam.y1 - b[1] - b[3] / 2) * cam.k
                 readonly property real camS: fit * Math.pow(Math.max(0.01, cam.s1 / fit), cam.k)
-                // the 3D view fills the stage and has its own camera
-                readonly property bool own: item !== null && item.is3d === true
-                x: own ? 0 : holder.width / 2 - camX * camS
-                y: own ? 0 : holder.height / 2 - camY * camS
-                scale: own ? 1 : camS
+                x: holder.width / 2 - camX * camS
+                y: holder.height / 2 - camY * camS
+                scale: camS
                 transformOrigin: Item.TopLeft
                 Behavior on opacity { NumberAnimation { duration: 350 } }
                 onLoaded: page.maybeIntro()
@@ -387,8 +344,6 @@ Item {
                 ScriptAction { script: if (cam.k > 0.5) backBtn.shown = true }
             }
             Binding { target: sceneLoader.item; property: "hw"; value: page.hw; when: sceneLoader.item !== null }
-            Binding { target: sceneLoader.item; property: "width"; value: holder.width; when: sceneLoader.own }
-            Binding { target: sceneLoader.item; property: "height"; value: holder.height; when: sceneLoader.own }
             Binding { target: Motion; property: "sceneScale"; value: sceneLoader.camS * Screen.devicePixelRatio }
             Binding { target: sceneLoader.item; property: "live"; value: page.yp; when: sceneLoader.item !== null }
             Binding { target: sceneLoader.item; property: "cards"; value: page.cards; when: sceneLoader.item !== null }
@@ -398,7 +353,6 @@ Item {
                 ignoreUnknownSignals: true
                 function onHovered(part) { if (page.openPart === "") sceneLoader.item.hoverPart = part }
                 function onPicked(part, x, y) { page.open(part, x, y) }
-                function onCloseAsked() { page.close() }
             }
         }
 
@@ -438,20 +392,6 @@ Item {
                         onClicked: page.close() }
         }
 
-        HoverHandler {
-            id: tiltHover
-            enabled: !Motion.reduced && page.openPart === ""
-            onPointChanged: {
-                if (!hovered || stage.width <= 0) return
-                holder.leaving = false
-                var x = point.position.x / stage.width - 0.5, y = point.position.y / stage.height - 0.5
-                if (Tr.rtl) x = -x
-                holder.ax = -y * 4
-                holder.ay = x * 5
-            }
-            onHoveredChanged: if (!hovered) { holder.leaving = true; holder.ax = 0; holder.ay = 0 }
-        }
-
         Row {                                           // hint at the bottom
             anchors.left: parent.left; anchors.bottom: parent.bottom; spacing: 8
             visible: page.known
@@ -459,7 +399,7 @@ Item {
             Behavior on opacity { NumberAnimation { duration: 250 } }
             Text { text: ""; color: Tokens.dim; font.family: Tokens.iconFont; font.pixelSize: 13
                    anchors.verticalCenter: parent.verticalCenter }
-            Text { text: Tr.t(sceneLoader.item && sceneLoader.item.is3d === true ? "Click a part to look inside · drag to turn · wheel to zoom" : "Click any part to look inside"); color: Tokens.dim
+            Text { text: Tr.t("Click any part to look inside"); color: Tokens.dim
                    font.family: Tokens.font; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
         }
     }

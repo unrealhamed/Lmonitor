@@ -1,5 +1,6 @@
 import QtQuick
 import Lmonitor
+import QtQuick.Window
 
 // Smooth live lines. Drawing happens once per sample (in a render thread);
 // between samples the finished picture just slides left on the GPU, so the
@@ -12,7 +13,7 @@ Item {
     onUprightChanged: Tr.rev++                  // texts inside check their direction again
     function checkUpright() { root.upright = Tr.rtl && root.parent !== null && Tr.mirrored(root.parent) }
     transform: Scale { origin.x: root.width / 2; xScale: root.upright ? -1 : 1 }
-    Component.onCompleted: Qt.callLater(function () { root.checkUpright() })
+    Component.onCompleted: { Qt.callLater(function () { root.checkUpright() }); clockKey = Clock.newKey(); if (needMs > 0) Clock.want(clockKey, needMs) }
     Connections { target: Tr; function onLangChanged() { Qt.callLater(function () { root.checkUpright() }) } }
     property var series: []
     property var colors: []
@@ -23,6 +24,12 @@ Item {
     property int interval: 1000
     property real lineWidth: 2
     readonly property real step: slots > 1 && width > 0 ? width / (slots - 1) : 1
+    // the shared clock steps as often as this line moves ~0.6 px (see Clock.qml); none while hidden
+    property int clockKey: 0              // set once (a binding would call newKey again)
+    readonly property bool onScreen: slide && visible && width > 0 && (Window.window ? Window.window.visible : true)
+    readonly property int needMs: onScreen && interval > 0 ? Math.round(0.6 * interval / step) : 0
+    onNeedMsChanged: if (clockKey) needMs > 0 ? Clock.want(clockKey, needMs) : Clock.drop(clockKey)
+    Component.onDestruction: Clock.drop(clockKey)
     clip: true
 
     function repaint() { cv.requestPaint() }
