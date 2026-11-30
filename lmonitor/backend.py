@@ -5,6 +5,7 @@ and reads plain dictionaries from ``dashboard()``. Nothing here imports a UI
 toolkit, and nothing here blocks on the UI thread's behalf.
 """
 import getpass
+import json
 import math
 import platform
 import time
@@ -18,7 +19,8 @@ from lmonitor.engine import (AppInfo, BackgroundReader, CardStatus, ChangeLog, C
                              Logger, MemoryReader, ReportBuilder,
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, Profiles, NetUsage, NetMeter, WhatsNew,
-                             Alerts, SessionReport, windows_build, Paths, Baseline, Insights)
+                             Alerts, SessionReport, windows_build, Paths, Baseline, Insights, AsusFans,
+                             DriveTemps)
 
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
            ("Storage", "rows_storage"), ("Network", "rows_network"),
@@ -30,6 +32,7 @@ RANGES = (("Real time", 0), ("1 min", 60))     # time spans of every chart in th
 class Backend:
     def __init__(self):
         self.settings = Settings()
+        self.settings["view3d"] = False    # every start shows Home in 2D; the 3D view is turned on per run
         self.host = LibreHardwareHost()
         self.cpu = CpuReader(self.host)
         self.gpu = GpuReader(self.host)
@@ -65,6 +68,248 @@ class Backend:
         self._hud_t, self._hud_live = 0.0, {}
         self.net_meter = NetMeter()         # own count, once a minute (started by the UI)
         self.net_usage = NetUsage(self.net_meter)   # Windows' records: read only when its view is open
+
+    # ---- "Your PC" Home page: which parts this computer has (hardware_layout.py)
+    _layout, _layout_busy = None, False
+
+    def hardware_layout(self):
+        """The parts to draw, or {"ready": False} while detection runs (once, in the background:
+        Windows' inventory + what SystemInfo reads; the window never waits)."""
+        if self._layout is None and not self._layout_busy:
+            self._layout_busy = True
+            import threading
+
+            def work():
+                from lmonitor import hardware_layout as hl
+                try:
+                    inf = self.telemetry.info
+                    inf.start()
+                    inv = hl.inventory()
+                    t0 = time.monotonic()
+                    while not inf.ready and time.monotonic() - t0 < 60:
+                        time.sleep(0.25)
+                    lay = hl.build(inv, inf, self.host, self.gpu)
+                    Logger.note("your pc", lay["summary"])
+                    self._layout = lay
+                except Exception:
+                    Logger.error("your pc: detect")
+                    self._layout = {"ready": True, "kind": "desktop", "failed": True}
+                self._layout_busy = False
+            threading.Thread(target=work, name="hardware layout", daemon=True).start()
+        return self._layout or {"ready": False}
+
+    # live readings of the parts, only while the Your PC page is open (set by the window)
+    yourpc_open = False
+    _yp_io, _yp_io_t = None, 0.0
+    _fan_max = {}           # sensor fan -> the highest RPM seen this run (a fan that turned once is real)
+
+    def yourpc_live(self):
+        """The numbers the Your PC page puts on the parts - real readings or None, never a guess.
+        Runs on the sampler thread (the sensor library may be loaded here the first time)."""
+        tel, s = self.telemetry, self.telemetry.snap
+        try:
+            self.host.enable_extras()               # drive / board / battery sensors
+        except Exception:
+            Logger.error("your pc: extras")
+        sens = tel.sensors.read()
+        fans, gfans, temps, bat_rate, bat_extra = [], [], {}, None, {}
+        seen = self._fan_max
+        for kind, name, st, sn, v in sens:
+            if st == "Fan":
+                key = "%s/%s/%s" % (kind, name, sn)
+                if v and v > 0:
+                    seen[key] = max(seen.get(key, 0), v)
+                elif key not in seen:
+                    seen[key] = 0           # a header that has not turned (yet): no fan, or stopped
+                if seen[key] > 0:           # a fan that turned stays listed (0 = stopped now), no flicker
+                    (gfans if kind.startswith("Gpu") else fans).append(round(v or 0))
+            elif kind == "Storage" and st == "Temperature" and name not in temps:
+                temps[name] = v
+            elif kind == "Battery":
+                # the battery's own readings (LibreHardwareMonitor): mWh capacities, the rate in W.
+                # 0 is a real reading (plugged in and full: nothing flows); a missing sensor stays None
+                if st == "Power" and v is not None:
+                    bat_rate = abs(v)            # signed below from the plug (the sensor's name says both)
+                elif st == "Energy" and v:
+                    key = {"remaining capacity": "remaining_wh", "fully-charged capacity": "full_wh",
+                           "designed capacity": "design_wh"}.get(sn.lower())
+                    if key:
+                        bat_extra[key] = round(v / 1000, 1)
+                elif st == "Voltage" and v:
+                    bat_extra["volts"] = round(v, 2)
+                elif st == "Level" and "degradation" in sn.lower() and v is not None:
+                    bat_extra["health"] = round(100 - v)
+        fan_names = []
+        asus = None
+        if not fans:                            # the sensor library has none: ASUS laptops' own driver
+            try:
+                af = AsusFans.read()
+                asus = [n for n, _ in AsusFans.fans()] if AsusFans.available() else None
+            except Exception:
+                af = []
+            fans = [r for _, r in af]           # 0 = that fan stands still right now
+            fan_names = [n for n, _ in af]
+        try:
+            from lmonitor.hw_ident import fan_census
+            hl = self._layout or {}
+            fan_info = fan_census(asus=asus, nvml_fans=(hl.get("gpu") or {}).get("fans"),
+                                  sensor_fans={k: v for k, v in seen.items()},
+                                  acpi_devices=(hl.get("fans") or {}).get("acpi", 0), laptop=hl.get("kind") == "laptop")
+        except Exception:
+            fan_info = None
+        inf = tel.info
+        # read / write per physical drive (psutil: PhysicalDriveN = Windows' disk number)
+        rates = {}
+        try:
+            io, now = psutil.disk_io_counters(perdisk=True), time.monotonic()
+            if self._yp_io is not None and now > self._yp_io_t:
+                dt = now - self._yp_io_t
+                for k, c in io.items():
+                    o = self._yp_io.get(k)
+                    if o is not None and k.lower().startswith("physicaldrive"):
+                        rates[k[13:]] = (max(0, c.read_bytes - o.read_bytes) / dt / 1e6,
+                                         max(0, c.write_bytes - o.write_bytes) / dt / 1e6)
+            self._yp_io, self._yp_io_t = io, now
+        except Exception:
+            pass
+        free = {}
+        for r in tel.storage._rows:
+            num = inf.letter_disk.get(r["mount"][:1].upper())
+            if num is not None:
+                free[num] = free.get(num, 0) + r["free"] / 1e9
+        drives = {}
+        try:                                    # Windows' own reading: works without admin
+            wt = DriveTemps.read([d.get("id") for d in inf.disks if str(d.get("id", "")).isdigit()])
+        except Exception:
+            wt = {}
+        for d in inf.disks:
+            nm = d.get("name") or ""
+            t = temps.get(nm)
+            if t is None:
+                t = next((v for k, v in temps.items() if k and (k in nm or nm in k)), None)
+            w = wt.get(str(d.get("id")))
+            if t is None and w:
+                t = w[0]
+            r = rates.get(str(d.get("id")))
+            drives[str(d.get("id"))] = {"temp": t, "free_gb": free.get(str(d.get("id"))),
+                                        "read": r[0] if r else None, "write": r[1] if r else None,
+                                        "health": d.get("health") or ""}
+        try:
+            b = psutil.sensors_battery()
+        except Exception:
+            b = None
+        battery = None
+        if b is not None:
+            rate = None if bat_rate is None else (bat_rate if b.power_plugged else -bat_rate)
+            battery = {"pct": b.percent, "plugged": bool(b.power_plugged), "rate_w": rate,
+                       "secs_left": b.secsleft if isinstance(b.secsleft, int) and b.secsleft > 0 else None,
+                       # None = not reported by this battery (never 0 in its place)
+                       "remaining_wh": bat_extra.get("remaining_wh"), "full_wh": bat_extra.get("full_wh"),
+                       "design_wh": bat_extra.get("design_wh"), "health": bat_extra.get("health"),
+                       "volts": bat_extra.get("volts")}
+        mem = s.get("g_mem")
+        cp, gp = s.get("c_pow"), s.get("g_pow")
+        cores = self._yp_cores()
+        # network: the busiest real adapter, its kind, and today's total (Lmonitor's own count,
+        # kept in netmeter.db across restarts; read from there at most once a minute)
+        net = tel.network
+        main = net.main_adapter()
+        now_t = time.time()
+        if now_t - self._yp_today_t > 60 or not self._yp_today_t:
+            self._yp_today_t = now_t
+            try:
+                lt = time.localtime(now_t)
+                midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+                self._yp_today = sum(d + u for _, d, u in self.net_meter.slots(midnight))
+            except Exception:
+                Logger.error("your pc: today")
+                self._yp_today = None
+        network = {"down": s.get("net_down"), "up": s.get("net_up"),
+                   "adapter": main[0] if main else "",
+                   "kind": getattr(net, "kinds", {}).get(main[0], "") if main else "",
+                   "today": self._yp_today}
+        # the system drive (the one holding C:) for the disk row
+        sysd = str(inf.letter_disk.get("C", "")) if inf.letter_disk else ""
+        g = self.gpu
+        limit = "power" if g.power_limit else "thermal" if g.thermal else None
+        h = tel.history
+        return {
+            "cpu": {"temp": s.get("c_temp"), "use": s.get("c_use"), "clock": s.get("c_clk"), "power": cp},
+            "gpu": {"temp": s.get("g_temp"), "use": s.get("g_use"), "clock": s.get("g_clk"), "power": gp,
+                    "vram": list(mem) if mem else None, "fan_pct": s.get("g_fan"), "fans": gfans,
+                    "limit": limit},
+            "ram": {"used": s["vm"].used / 1024 ** 3, "total": s["vm"].total / 1024 ** 3} if s.get("vm") else None,
+            "fans": fans, "fan_names": fan_names, "fan_info": fan_info, "drives": drives, "battery": battery, "cores": cores,
+            "network": network, "system_drive": sysd,
+            # CPU + GPU only: the rest of the PC has no sensor (said so on the page)
+            "power": (cp or 0) + (gp or 0) if (cp is not None or gp is not None) else None,
+            "hist": {"cpu": [v for v in list(h["c_temp"])[-60:]], "gpu": [v for v in list(h["g_temp"])[-60:]],
+                     "down": [v for v in list(h["net_down"])[-62:]], "up": [v for v in list(h["net_up"])[-62:]],
+                     "cuse": [v for v in list(h["c_use"])[-62:]], "guse": [v for v in list(h["g_use"])[-62:]]},
+        }
+
+    _yp_ct = None
+    _yp_today, _yp_today_t = None, 0.0
+
+    def _yp_cores(self):
+        """Load of each physical core in % (its busiest thread), from Windows' per-processor times:
+        [{"load": 37, "kind": "P"}...]; Intel hybrid: P-cores first (2 threads), then E-cores."""
+        try:
+            ct = psutil.cpu_times(percpu=True)
+        except Exception:
+            return []
+        old, self._yp_ct = self._yp_ct, ct
+        if old is None or len(old) != len(ct):
+            return []
+        loads = []
+        for a, b in zip(old, ct):
+            busy = (b.user - a.user) + (b.system - a.system)
+            total = busy + (b.idle - a.idle)
+            loads.append(max(0.0, min(100.0, busy / total * 100)) if total > 0 else 0.0)
+        lay = self._layout or {}
+        c = lay.get("cpu") or {}
+        n, p = c.get("cores") or 0, c.get("p_cores")
+        out = []
+        if p and c.get("e_cores") and 2 * p + c["e_cores"] == len(loads):
+            for i in range(p):
+                out.append({"load": round(max(loads[2 * i], loads[2 * i + 1])), "kind": "P"})
+            for v in loads[2 * p:]:
+                out.append({"load": round(v), "kind": "E"})
+        elif n and len(loads) == 2 * n:                 # two threads per core, side by side
+            out = [{"load": round(max(loads[2 * i], loads[2 * i + 1])), "kind": ""} for i in range(n)]
+        else:
+            out = [{"load": round(v), "kind": ""} for v in loads]
+        return out
+
+    # ---- the launch intro (qml/intro): what to play and what it shows
+    def intro_plan(self, started_hidden=False):
+        """{"mode": "full" / "short" / "none", "brand", "family", "cpu", "gpu", "laptop"}.
+        None when started in the tray, when Windows' "Show animations" is off, or when it is
+        switched off. "short" plays the full one once after an update (or the first start)."""
+        from lmonitor import intro_info
+        s = self.settings
+        mode = s["intro"]
+        if started_hidden or mode == "off" or not self.windows_animations():
+            plan = "none"
+        else:
+            plan = "full"                       # "Start animation" on: every launch
+        try:
+            info = intro_info.read(self.gpu.display_name())
+        except Exception:
+            Logger.error("intro info")
+            info = {"brand": "", "family": "", "cpu": "", "gpu": "", "laptop": False}
+        info["mode"] = plan
+        return info
+
+    def intro_played(self, mode):
+        if mode == "full":
+            self.settings["intro_version"] = AppInfo.VERSION
+            self.settings.save()
+
+    def redetect_layout(self):
+        if not self._layout_busy:
+            self._layout = None
+            self.hardware_layout()
 
     # ---- anti-cheat safe mode (see engine.SafeMode)
     safe_active, safe_game, _safe_t = False, "", 0.0
@@ -118,9 +363,43 @@ class Backend:
         # a real-time chart shows a line, not a hole
         if not self.hud_realtime():
             self.hud_tick(min_gap=0.4)
-        fans = ({n: v for _, _, st, n, v in self.telemetry.sensors.read() if st == "Fan"}
-                if self.graph_fans else None)
-        self.graphs.add(self.telemetry.snap, fans, time.time())
+        self.graphs.add(self.telemetry.snap, self._graph_fans(), time.time())
+
+    _asus_fans = None           # the ASUS driver answers (checked once)
+
+    def _graph_fans(self):
+        """Fan speeds for the fan graph, read EVERY tick (1.27.0: before, only while the Graphs page
+        was open, so each visit left a hole in the history and the line came out in pieces).
+        One source per PC, kept: the sensor library's fans that have turned at least once, else the
+        ASUS driver - never a mix that flips from tick to tick. A missing or invalid reading is left
+        out (a gap the graph joins only when short), never made up."""
+        out = {}
+        seen = self._fan_max
+        try:
+            # the board sensors are read on their own thread every 2 s (cached); the graph page or
+            # Home keeps them fresh, otherwise this is the cached list
+            for kind, name, st, sn, v in self.telemetry.sensors.read():
+                if st != "Fan":
+                    continue
+                key = "%s/%s/%s" % (kind, name, sn)
+                if v and v > 0:
+                    seen[key] = max(seen.get(key, 0), v)
+                if seen.get(key, 0) > 0 and v is not None:
+                    out[sn] = float(v)
+        except Exception:
+            Logger.error("graph fans")
+        if not out:
+            if Backend._asus_fans is None:
+                try:
+                    Backend._asus_fans = bool(AsusFans.available())
+                except Exception:
+                    Backend._asus_fans = False
+            if Backend._asus_fans:
+                try:
+                    out.update({n + " fan": float(r) for n, r in AsusFans.read()})
+                except Exception:
+                    pass
+        return out
 
     def _game_fps(self):
         """Frame rate of the game in front right now, or None (no game / not measured)."""
@@ -368,7 +647,15 @@ class Backend:
                            "missing" if "not found" in (fps.status or "") else "idle")},
             "safe": {"active": self.safe_active, "game": self.safe_game},
             "now": self.now_box(),
+            "yp": self._yp_safe() if self.yourpc_open else None,
         }
+
+    def _yp_safe(self):
+        try:
+            return self.yourpc_live()
+        except Exception:
+            Logger.error("your pc live")
+            return None
 
     _last_sess, _last_sess_t = None, 0.0
     _boot = None
@@ -429,8 +716,10 @@ class Backend:
             try:
                 for it in self.session_store.list():
                     if not it["summary"].get("live"):
+                        sm = it["summary"]
                         self._last_sess = {"game": self.game_name(it["game"]), "when": self._when(it["start"]),
-                                           "avg_fps": it["summary"].get("avg_fps")}
+                                           "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
+                                           "duration": it.get("duration") or sm.get("duration"), "start": it.get("start")}
                         break
             except Exception:
                 Logger.error("now box last session")
@@ -493,7 +782,20 @@ class Backend:
         d = deepcopy(self.settings.data)
         d["value_hex"] = self.value_hex()
         d["group_colors"] = self.group_colors()
+        d["sys_anim"] = self.windows_animations()
         return d
+
+    @staticmethod
+    def windows_animations():
+        """Windows' "Animation effects" switch (Settings > Accessibility > Visual effects)."""
+        try:
+            import ctypes
+            v = ctypes.c_int(1)
+            if ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(v), 0):  # SPI_GETCLIENTAREAANIMATION
+                return bool(v.value)
+        except Exception:
+            pass
+        return True
 
     def set_setting(self, key, value):
         """Set one setting through the engine's validation. -> True if known."""
@@ -941,6 +1243,130 @@ class Backend:
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
                 "details": self.session_detail(sid)}
+
+    # ---- "Export for AI analysis": one plain text file with everything about one session
+    AI_COLS = (("t", "time (s)"), ("fps", "FPS"), ("c_use", "CPU %"), ("c_temp", "CPU °C"), ("c_clk", "CPU MHz"),
+               ("c_pow", "CPU W"), ("g_use", "GPU %"), ("g_temp", "GPU °C"), ("g_clk", "GPU MHz"), ("g_pow", "GPU W"),
+               ("vram", "VRAM GB"), ("ram", "RAM %"), ("avail", "RAM free GB"), ("g_plim", "GPU power-limited"))
+
+    def session_ai_text(self, sid, lang="en"):
+        """Markdown for an AI: a ready question, this PC, the session summary, what Lmonitor found,
+        earlier sessions of the same game and every reading (CSV). No user or PC name in it."""
+        it = next((x for x in self.session_store.list() if x["id"] == sid), None)
+        if it is None:
+            return ""
+        sm = it["summary"]
+        lay = self._layout or {}
+        inf = self.telemetry.info
+        L = []
+        ask = ("Answer in Persian (Farsi), in simple words. " if lang == "fa" else "Answer in simple words. ")
+        L += ["# Lmonitor game session - for AI analysis", "",
+              "## What I want from you",
+              ask + "You are a PC gaming performance expert. Below is one game session recorded by Lmonitor "
+              "(a Windows overlay and system monitor) on my PC: the hardware, the summary, what Lmonitor "
+              "already noticed, earlier sessions of the same game, and every reading taken every 2 seconds. "
+              "Please tell me: 1) how well the game ran (smoothness, stutters, 1% lows); 2) what limited the "
+              "frame rate (GPU, CPU, power limit, heat, memory, drive, background programs) with the evidence "
+              "from the numbers; 3) temperatures and power - normal or not for this hardware; 4) concrete "
+              "steps that would most likely help, most useful first (game settings, Windows / driver "
+              "settings, cooling, upgrades), and what each would probably change. Do not guess values that "
+              "are missing: empty cells mean the sensor gave no reading.", ""]
+        L += ["## This PC"]
+        c, g = lay.get("cpu") or {}, lay.get("gpu") or {}
+        L.append("- Type: " + ("laptop" if lay.get("kind") == "laptop" else "desktop PC"))
+        if c.get("name"):
+            L.append("- CPU: %s (%s cores, %s threads%s)" % (c["name"], c.get("cores"), c.get("threads"),
+                     ", %s P + %s E" % (c["p_cores"], c["e_cores"]) if c.get("p_cores") else ""))
+        if g.get("name"):
+            L.append("- Graphics: " + g["name"] + (" (+ " + ", ".join(g.get("integrated") or []) + ")" if g.get("integrated") else ""))
+        ram = lay.get("ram") or {}
+        if ram.get("sticks"):
+            s0 = ram["sticks"][0]
+            L.append("- RAM: %d x %s GB %s-%s %s (%s slots)" % (len(ram["sticks"]), s0.get("gb"), s0.get("type"), s0.get("speed"),
+                                                               s0.get("form"), ram.get("slots")))
+        for d in lay.get("drives") or []:
+            L.append("- Drive: %s, %s, %s GB %s" % (d.get("model"), d.get("kind"), d.get("size_gb"), " ".join(d.get("letters") or [])))
+        if inf.windows:
+            L.append("- Windows: " + inf.windows)
+        for k, label in (("driver", "Graphics driver"), ("plan", "Power plan"), ("windows_build", "Windows build")):
+            if sm.get(k):
+                L.append("- %s during the session: %s" % (label, sm[k]))
+        L.append("")
+        L += ["## Session", "- Game: %s (%s)" % (self.game_name(sm.get("game")), sm.get("game")),
+              "- When: " + self._when(sm.get("start")), "- Length: %.0f min" % ((sm.get("duration") or 0) / 60),
+              "- Benchmark run: " + ("yes" if sm.get("benchmark") else "no"), ""]
+        skip = {"apps", "start", "game"}
+        L += ["## Summary (Lmonitor's numbers)", "```json",
+              json.dumps({k: v for k, v in sm.items() if k not in skip}, ensure_ascii=False, indent=1, default=str), "```", ""]
+        try:
+            noticed = SessionReport.noticed(sm)
+            if noticed:
+                L.append("## What Lmonitor noticed")
+                for n in noticed:
+                    L.append("- [%s] %s%s%s" % (n.get("sev", ""), n.get("text", ""), (" Tip: " + n["tip"]) if n.get("tip") else "",
+                                                 (" (" + n["more"] + ")") if n.get("more") else ""))
+                L.append("")
+        except Exception:
+            Logger.error("ai export noticed")
+        if sm.get("apps"):
+            L += ["## Other programs during the session (CPU / memory / disk)", "```json",
+                  json.dumps(sm["apps"], ensure_ascii=False, indent=1, default=str), "```", ""]
+        earlier = [x for x in self.session_store.list() if x["game"] == sm.get("game") and x["id"] != sid
+                   and not x["summary"].get("live")][:5]
+        if earlier:
+            L.append("## Earlier sessions of the same game (newest first)")
+            L.append("| when | min | avg FPS | 1% low | CPU °C | GPU °C | GPU % |")
+            L.append("|---|---|---|---|---|---|---|")
+            for e in earlier:
+                es = e["summary"]
+
+                def f(k):
+                    v = es.get(k)
+                    return "" if v is None else ("%.0f" % v if isinstance(v, (int, float)) else str(v))
+                L.append("| %s | %.0f | %s | %s | %s | %s | %s |" % (self._when(e["start"]), (e.get("duration") or 0) / 60,
+                         f("avg_fps"), f("low1"), f("c_temp_avg") or f("c_temp"), f("g_temp_avg") or f("g_temp"), f("g_use_avg") or f("g_use")))
+            L.append("")
+        smp = self.session_store.samples(sid)
+        L.append("## Every reading (one row every 2 s)")
+        if not smp:
+            L += ["Not kept for this session (only the newest sessions keep their readings).", ""]
+        else:
+            cols = [(k, h) for k, h in self.AI_COLS if k in smp]
+            n = max(len(smp[k]) for k, _ in cols) if cols else 0
+            t0 = (smp.get("t") or [None])[0]
+            L += ["```csv", ",".join(h for _, h in cols)]
+            for i in range(n):
+                row = []
+                for k, _ in cols:
+                    v = smp[k][i] if i < len(smp[k]) else None
+                    if k == "t" and v is not None and t0 is not None:
+                        v = v - t0
+                    row.append("" if v is None else ("%d" % v if isinstance(v, bool) else
+                                                     ("%.1f" % v if isinstance(v, float) else str(v))))
+                L.append(",".join(row))
+            L += ["```", ""]
+        L.append("_Made by Lmonitor %s. Empty = no reading. No user name or PC name is included._" % AppInfo.VERSION)
+        return "\n".join(L)
+
+    def session_ai_export(self, sid, folder=None, lang="en"):
+        """Write the AI file to Documents\\Lmonitor\\AI (or `folder`) -> its path, or "" on failure."""
+        import os
+        import re
+        try:
+            text = self.session_ai_text(sid, lang)
+            if not text:
+                return ""
+            sm = self._summary(sid) or {}
+            folder = folder or os.path.join(os.path.expanduser("~"), "Documents", "Lmonitor", "AI")
+            os.makedirs(folder, exist_ok=True)
+            safe = re.sub(r'[\\/:*?"<>|]+', "_", self.game_name(sm.get("game")) or "session")[:60].strip() or "session"
+            path = os.path.join(folder, "%s %s.md" % (safe, time.strftime("%Y-%m-%d %H-%M-%S", time.localtime(sm.get("start") or time.time()))))
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            return path
+        except Exception:
+            Logger.error("ai export")
+            return ""
 
     def session_compare(self, a, b):
         sa, sb = self._summary(a), self._summary(b)

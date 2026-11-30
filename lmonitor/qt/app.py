@@ -33,6 +33,23 @@ def _fail(text):
         pass
 
 
+def pipeline_cache():
+    """Qt keeps the compiled shaders of the 3D view in a file and loads them at the next start
+    (QSG_RHI_PIPELINE_CACHE_*, Qt 6.5+): the first 3D intro compiles them (about 1 s of short
+    freezes), later ones do not. The user's own setting wins."""
+    try:
+        from lmonitor.engine import Paths
+        base = os.environ.get("LOCALAPPDATA") or os.path.dirname(Paths.CFG_DIR)
+        folder = os.path.join(base, "Lmonitor", "cache")
+        os.makedirs(folder, exist_ok=True)
+        f = os.path.join(folder, "qsg_pipelines.bin")
+        os.environ.setdefault("QSG_RHI_PIPELINE_CACHE_SAVE", f)
+        if os.path.isfile(f):
+            os.environ.setdefault("QSG_RHI_PIPELINE_CACHE_LOAD", f)
+    except Exception:
+        pass
+
+
 def main():
     try:
         return _run()
@@ -108,6 +125,15 @@ def _run():
         rt = RivaTuner.exclude(os.path.basename(sys.executable))
         if rt not in ("excluded", "already", "no rtss"):
             Logger.error("rivatuner profile", rt)
+    pipeline_cache()                   # Qt Quick 3D shaders compiled once, not at every start
+    # no real graphics card (only Windows' software adapter): Qt's own software renderer redraws
+    # only what changed - Direct3D on the software adapter redrew the whole window every frame
+    # (measured on 2 cores: both busy for a still Home page). The 3D view is off there anyway.
+    try:
+        if not os.environ.get("QT_QUICK_BACKEND") and not gpu_pick.real_gpu():
+            os.environ["QT_QUICK_BACKEND"] = "software"
+    except Exception:
+        pass
     app = QApplication(sys.argv)
     app.setApplicationName("Lmonitor")
     app.setQuitOnLastWindowClosed(False)   # closing the window keeps the overlay + tray
@@ -116,9 +142,17 @@ def _run():
     if not ico.isNull():
         app.setWindowIcon(ico)
     backend = Backend()
+    # the 3D view needs Qt Quick 3D and a real graphics card. Nothing of it is loaded at the start
+    # (Home starts in 2D): Bridge.prepare3d() loads it when the 3D view is turned on.
+    import importlib.util
+    try:
+        Bridge.has3d = importlib.util.find_spec("PySide6.QtQuick3D") is not None and gpu_pick.real_gpu()
+    except Exception:
+        Bridge.has3d = False
     bridge = Bridge(backend)
     engine = QQmlApplicationEngine()
     engine.addImportPath(qml_dir())
+    Bridge.engine = engine
     engine.warnings.connect(lambda errs: [bridge.addQmlError(e.toString()) for e in errs])
     engine.rootContext().setContextProperty("backend", bridge)
     engine.rootContext().setContextProperty("tools", bridge.tools)
@@ -177,6 +211,7 @@ def _run():
     # Started by Windows at sign-in, the taskbar is often not ready yet: then there was no
     # icon at all and Lmonitor ran invisibly ("it does not start with Windows"). Now it
     # tries again every 2 s for 3 minutes; if there is still no taskbar, the window opens.
+    bridge.tools.main_window = win             # "Save as picture" draws this window
     tray = _make_tray(app, win, bridge, backend, ico)
     if tray is not None:
         hook_tray(tray)

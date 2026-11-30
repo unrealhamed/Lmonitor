@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sqlite3
+import struct
 import subprocess
 import sys
 import textwrap
@@ -398,6 +399,14 @@ class Settings:
                 "autostart_on": None,
                 # your own names for programs in Sessions / Home: {"fortniteclient-win64-shipping.exe": "Fortnite"}
                 "game_names": {},
+                # Home page: "yourpc" (the drawing of this PC) or "classic" (the 1.22 cards);
+                # motion: "auto" follows Windows' "Animation effects", or "full" / "reduced"
+                "home_style": "yourpc", "motion": "auto",
+                # Home > Your PC drawn in 3D (heavier on the graphics card: off unless chosen)
+                "view3d": False,
+                # launch intro: "full" every time, "short" (the full one once after an update or
+                # the first start, then about one second), "off"; the version that played it in full
+                "intro": "short", "intro_version": "",
                 "order": Metrics.default_order(),
                 "show": {k: True for k in Metrics.KEYS}}
 
@@ -408,7 +417,7 @@ class Settings:
     DEFAULTS.update(hud2_pos="tl", hud2_items=["g_use", "c_use", "r_use"], hud2_theme="toxic")
     del _k
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "alerts_on", "profiles_on",
-                  "game_profiles", "autostart_on", "game_names")
+                  "game_profiles", "autostart_on", "game_names", "home_style", "motion", "view3d", "intro", "intro_version")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
@@ -584,6 +593,15 @@ class Settings:
             cfg["show_mode"] = "always"
         if cfg["hotkey_secs"] not in (3, 5, 10):
             cfg["hotkey_secs"] = 5
+        if cfg.get("home_style") not in ("yourpc", "classic"):
+            cfg["home_style"] = "yourpc"
+        if cfg.get("motion") not in ("auto", "full", "reduced"):
+            cfg["motion"] = "auto"
+        cfg["view3d"] = cfg.get("view3d") is True
+        if cfg.get("intro") not in ("full", "short", "off"):
+            cfg["intro"] = "short"
+        if not isinstance(cfg.get("intro_version"), str):
+            cfg["intro_version"] = ""
         # ---- graph overlays (1 and 2)
         for P in cls.HUD_PREFIXES:
             cfg[P + "on"] = bool(cfg[P + "on"])
@@ -1771,7 +1789,7 @@ class FpsMonitor:
 
     class ProcData:
         __slots__ = ("recent", "graph", "total_ms", "count", "last", "low",
-                     "low_time", "name", "hist", "clock", "held", "modes")
+                     "low_time", "name", "hist", "clock", "held", "held_hud", "modes")
 
         def __init__(self):
             self.recent = deque()  # (frame time, ms) of the last 60 seconds
@@ -1784,7 +1802,8 @@ class FpsMonitor:
             self.low_time = 0.0
             self.name = ""
             self.hist = [0] * 4001   # frame times in 0.25 ms steps (sessions)
-            self.held = None         # (time, fps, last frame ms): the last good reading
+            self.held = None         # (time, fps, last frame ms): the bar's last good reading
+            self.held_hud = None     # (time, fps, worst ms or None): the graph overlay's
             self.modes = {}          # how Windows showed the frames (PresentMode) -> frames
 
     LAG_KEEP = 4.0          # s of arrival delays looked at by lag()
@@ -1978,10 +1997,10 @@ class FpsMonitor:
                 if t >= since and (worst is None or ms > worst):
                     worst = ms
             if cnt:
-                p.held = (now, 1000.0 * cnt / total, worst)
+                p.held_hud = (now, 1000.0 * cnt / total, worst)
                 return 1000.0 * cnt / total, worst
-            if p.held and now - p.held[0] <= self.HOLD:
-                return p.held[1], None           # frames are late: keep the last good number
+            if p.held_hud and now - p.held_hud[0] <= self.HOLD:
+                return p.held_hud[1], None       # frames are late: keep the last good number
         return None
 
     def counters(self, pid):
@@ -2075,6 +2094,62 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.27.0", "since": "1.26.0", "slides": (
+            {"art": "intro", "kind": "new", "title": "A 3D start",
+             "text": "Lmonitor now starts with your laptop in 3D: it flies in, opens, the keys lift away and the inside powers on - heat pipes glow, fans spin up - then it lands on Home. Esc or a click skips it; switch it off under Start animation in Personalize."},
+            {"art": "exploded", "kind": "new", "title": "Your laptop, live, on Home",
+             "text": "Home now shows the laptop itself in 3D with its real numbers next to each part: the chips glow with their temperature and the fans turn with their real speed. Drag to turn it, double-click to reset."},
+            {"art": "intro", "kind": "new", "title": "Desktop PCs in 3D too",
+             "text": "With 3D view on, a desktop PC gets its own 3D start: the case lands, powers on with its RGB, the glass door swings open, the parts come apart and it lands on Home with its live numbers. Click the processor, graphics card, RAM, NVMe drive, fans or power supply to open it."},),
+         },
+        {"version": "1.26.0", "since": "1.25.0", "slides": (
+            {"art": "exploded", "kind": "new", "title": "A real 3D view",
+             "text": "3D view is now true 3D, lit like a product photo: heat pipes, blower fans, fin stacks, the board with its parts, RAM, drives and the battery, shaped from your laptop's model or your PC's motherboard. Fans turn at their real speed and the copper warms with the chips."},
+            {"art": "yourpc", "kind": "new", "title": "Parts open in 3D",
+             "text": "Click a part: the camera flies to it and it opens right there - the cooler lifts off the chips, RAM sticks pop up, the SSD tilts and its label peels off, the battery shows its cells, the graphics card turns to show its fans."},
+            {"art": "meter", "kind": "fix", "title": "SSD temperature without admin",
+             "text": "Your SSD's temperature now comes from Windows itself, so it shows even without administrator rights. The 3D view switch in Personalize works again."},),
+         },
+        {"version": "1.25.0", "since": "1.24.0", "slides": (
+            {"art": "intro", "kind": "new", "title": "A launch intro for your PC",
+             "text": "When Lmonitor opens, your laptop or PC flies in, opens up and powers on, then lands right on the Home drawing. It is short after the first time; pick Full, Short or Off under Launch animation in Personalize. Any click or key skips it."},),
+         },
+        {"version": "1.24.0", "since": "1.23.2", "slides": (
+            {"art": "exploded", "kind": "new", "title": "Your PC in 3D",
+             "text": "Turn on 3D view in Personalize: your laptop or PC in real 3D, laid out like your model. The cover lifts off, fans turn at their real speed, drag to turn it, and Take apart lifts the layers."},
+            {"art": "yourpc", "kind": "new", "title": "Shaped like your model",
+             "text": "Lmonitor reads your laptop's model (or your motherboard's size) and draws the inside the way that family is usually built: where the fans, vents and battery are."},
+            {"art": "dashboard", "kind": "new", "title": "Cleaner live cards",
+             "text": "CPU and GPU now show their load, temperature, clock and power with one clear line of the last minute. Storage took the place of video memory, and inside the laptop picture you can jump between CPU and GPU."},),
+         },
+        {"version": "1.23.2", "since": "1.23.1", "slides": (
+            {"art": "dashboard", "kind": "new", "title": "Live cards in your brand's colors",
+             "text": "CPU and GPU now show their load with a live chart of the last minute, in NVIDIA, AMD Radeon, Intel or Ryzen colors. The chart of an opened part moves live too."},
+            {"art": "exploded", "kind": "new", "title": "Heatsink temperature",
+             "text": "Open the CPU or the graphics card to see about how warm the heatsink is - estimated from the chips' temperature and power, and always marked as an estimate."},
+            {"art": "yourpc", "kind": "fix", "title": "A bigger, more real picture",
+             "text": "The drawing is larger in a normal-size window, the fans have real swept blades, and a click anywhere goes back from an opened part."},),
+         },
+        {"version": "1.23.1", "since": "1.23.0", "slides": (
+            {"art": "dashboard", "kind": "new", "title": "Live usage next to your PC",
+             "text": "Beside the drawing: CPU and GPU load, memory, video memory, network with a live 60-second chart and today's total, the system drive, and your last game session. The Overlay, Graph overlay and Start with Windows switches are back on Home."},
+            {"art": "yourpc", "kind": "new", "title": "Real fan speeds on ASUS laptops",
+             "text": "Lmonitor now reads the fans the way Armoury Crate does: the drawing turns them at their real speed, and they stand still when the laptop is cool enough to stop them."},
+            {"art": "report", "kind": "new", "title": "Ask an AI about your game",
+             "text": "Export for AI analysis saves one file with everything about a session - your hardware, the numbers, what Lmonitor noticed and every reading - plus a ready question. Give it to any AI chat for a full analysis. No user or PC name is in it."},),
+         },
+        {"version": "1.23.0", "since": "1.22.2", "slides": (
+            {"art": "yourpc", "kind": "new", "title": "Meet your PC",
+             "text": "Home now shows a live drawing of this computer, made from the parts Windows reports. Fans turn with their real speed, air and heat move, and every part shows its own reading."},
+            {"art": "exploded", "kind": "new", "title": "Look inside any part",
+             "text": "Click a part and the view flies in: the graphics card opens layer by layer, the processor shows every core, and memory, drives and the battery open up too. Back or Esc returns."},
+            {"art": "simple", "kind": "new", "title": "Your choice",
+             "text": "Prefer the cards? Personalize > Home page switches back to Classic. Motion follows Windows' animation setting, or pick Full or Reduced."},
+            {"art": "smooth", "kind": "fix", "title": "Lighter on your PC",
+             "text": "Moving pictures and charts are now drawn at most 50-60 times a second, also on 144 Hz screens: the same smooth look for about half the work."},
+            {"art": "report", "kind": "fix", "title": "Save as picture works again",
+             "text": "Saving a session report as a picture failed in the installed program. It works now, and it says where the picture went."},),
+         },
         {"version": "1.22.0", "since": "1.21.4", "slides": (
             {"art": "dashboard", "kind": "new", "title": "A smarter Home",
              "text": "Home now opens with the state of your PC in four lines and Smart insights: the few things that matter, each with its reason. Start with Windows sits next to the overlay switches."},
@@ -2156,7 +2231,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.22.0"
+    VERSION = "1.27.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -2213,6 +2288,7 @@ class SystemInfo:
         self.windows = ""           # "Windows 11 Pro 23H2 (build 22631.3007)"
         self.cpu_registry = ""      # CPU name from the registry
         self.gpu_drivers = []       # [(name, driver version)]
+        self.gpu_adapters = []      # [{name, pnp}] every display adapter (hw_ident.pick_gpu)
         self.battery_wmi = None     # (design mWh, full-charge mWh)
         self.nvidia_driver = ""
         self.disks = []             # physical drives (Windows storage API)
@@ -2251,11 +2327,10 @@ class SystemInfo:
 
     @staticmethod
     def disk_kind(d):
-        """'NVMe SSD' / 'SSD' / 'HDD' / '' (empty = Windows does not say)."""
-        media = d["media"] if d["media"] in ("SSD", "HDD") else ""
-        if d["bus"] == "NVMe":
-            return "NVMe SSD" if media in ("", "SSD") else "NVMe"
-        return media or ("USB" if d["bus"] == "USB" else "")
+        """'NVMe SSD' / 'SSD' / 'HDD' / 'eMMC' / 'USB' / '' (empty = Windows does not say)."""
+        from lmonitor.hw_ident import drive_kind
+        k = drive_kind(d.get("bus"), d.get("media"), d.get("name", ""), d.get("pnp", ""), d.get("spindle"))
+        return {"nvme": "NVMe SSD", "sata_ssd": "SSD", "hdd": "HDD", "emmc": "eMMC", "usb": "USB"}.get(k, "")
 
     def disk_for(self, mount):
         """The physical drive behind a mount point such as 'C:\\' (or None)."""
@@ -2278,11 +2353,12 @@ class SystemInfo:
             pass
         try:
             for d in self._json("Get-CimInstance Win32_VideoController | "
-                                "Select-Object Name,DriverVersion | "
+                                "Select-Object Name,DriverVersion,PNPDeviceID | "
                                 "ConvertTo-Json -Compress"):
                 if d.get("Name"):
                     self.gpu_drivers.append(
                         (str(d["Name"]), str(d.get("DriverVersion") or "")))
+                    self.gpu_adapters.append({"name": str(d["Name"]), "pnp": str(d.get("PNPDeviceID") or "")})
         except Exception:
             Logger.error("system info: video controllers")
         try:  # physical drives: type and the health Windows reports
@@ -2291,13 +2367,22 @@ class SystemInfo:
                     "@{n='Media';e={\"$($_.MediaType)\"}},"
                     "@{n='Bus';e={\"$($_.BusType)\"}},"
                     "@{n='Health';e={\"$($_.HealthStatus)\"}},"
-                    "@{n='State';e={\"$($_.OperationalStatus)\"}},Size | "
+                    "@{n='State';e={\"$($_.OperationalStatus)\"}},Size,SpindleSpeed,Model | "
                     "ConvertTo-Json -Compress"):
                 self.disks.append({
-                    "id": str(d.get("DeviceId")), "name": str(d.get("FriendlyName") or ""),
+                    "id": str(d.get("DeviceId")), "name": str(d.get("FriendlyName") or d.get("Model") or ""),
                     "media": str(d.get("Media") or ""), "bus": str(d.get("Bus") or ""),
                     "health": str(d.get("Health") or ""), "state": str(d.get("State") or ""),
-                    "size": d.get("Size")})
+                    "size": d.get("Size"), "spindle": d.get("SpindleSpeed"), "pnp": ""})
+            # the device path tells NVMe drives that sit behind Intel RST / VMD or an old vendor
+            # driver (their bus then reads "RAID" / "SCSI"): ...\DISK&VEN_NVME&...
+            try:
+                pnp = {str(x.get("Index")): str(x.get("PNPDeviceID") or "")
+                       for x in self._json("Get-CimInstance Win32_DiskDrive | Select-Object Index,PNPDeviceID | ConvertTo-Json -Compress")}
+                for d in self.disks:
+                    d["pnp"] = pnp.get(d["id"], "")
+            except Exception:
+                Logger.error("system info: disk drives")
             for p in self._json("Get-Partition | Where-Object DriveLetter | "
                                 "Select-Object DriveLetter,DiskNumber | "
                                 "ConvertTo-Json -Compress"):
@@ -2410,7 +2495,8 @@ class _IfRow2(ctypes.Structure):
                 ("out_octets", ctypes.c_uint64), ("_out", ctypes.c_uint64 * 8)]
 
 
-IfInfo = namedtuple("IfInfo", "name recv sent up speed hardware")
+IfInfo = namedtuple("IfInfo", "name recv sent up speed hardware kind", defaults=("",))
+IF_KIND = {71: "Wi-Fi", 6: "Ethernet", 243: "Mobile", 244: "Mobile"}     # MIB_IF_ROW2.Type
 
 
 def interface_table():
@@ -2436,7 +2522,8 @@ def interface_table():
                 continue
             old = out.get(name)                 # filter layers share the adapter's name
             info = IfInfo(name, r.in_octets, r.out_octets, r.oper == 1,
-                          int(max(r.rx_speed, r.tx_speed) // 1000000), bool(r.flags & 1))
+                          int(max(r.rx_speed, r.tx_speed) // 1000000), bool(r.flags & 1),
+                          IF_KIND.get(r.type, ""))
             if old is None or (info.hardware and not old.hardware) or info.recv > old.recv:
                 out[name] = info
     finally:
@@ -2479,6 +2566,7 @@ class NetworkReader:
             self._known = set(table)
             self.virtual = {n for n, t in table.items() if not t.hardware}
         self.info = {n: (t.up, t.speed) for n, t in table.items() if self._real(n)}
+        self.kinds = {n: t.kind for n, t in table.items()}
         counters = {n: (t.recv, t.sent) for n, t in table.items()}
         if self.prev is None:
             self.prev = (now, counters)
@@ -2957,6 +3045,137 @@ class NetUsage:
 
 
 # =============================================================== Battery
+class DriveTemps:
+    """Drive temperatures from Windows itself (no admin, no driver): IOCTL_STORAGE_QUERY_PROPERTY
+    with StorageDeviceTemperatureProperty on PhysicalDriveN opened with no access rights.
+    NVMe and most SATA SSDs answer; ~2 ms per drive. {disk number: (temp, warning, critical)}."""
+    IOCTL = 0x2D1400
+    PROP = 52                       # StorageDeviceTemperatureProperty
+    _cache, _t = {}, 0.0
+
+    @classmethod
+    def read(cls, numbers, max_age=5.0):
+        now = time.monotonic()
+        if cls._t and now - cls._t < max_age:
+            return cls._cache
+        out = {}
+        if os.name == "nt":
+            import struct
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.CreateFileW.restype = wintypes.HANDLE
+            k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                      wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+            k.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                                          wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID]
+            k.CloseHandle.argtypes = [wintypes.HANDLE]
+            for n in numbers:
+                try:
+                    h = k.CreateFileW(r"\\.\PhysicalDrive%d" % int(n), 0, 3, None, 3, 0, None)
+                    if not h or h == wintypes.HANDLE(-1).value:
+                        continue
+                    try:
+                        q = struct.pack("<II4x", cls.PROP, 0)
+                        buf = ctypes.create_string_buffer(512)
+                        got = wintypes.DWORD()
+                        if k.DeviceIoControl(h, cls.IOCTL, q, len(q), buf, 512, ctypes.byref(got), None):
+                            _v, _s, crit, warn, cnt = struct.unpack_from("<IIhhH", buf.raw, 0)
+                            if cnt:
+                                t = struct.unpack_from("<Hh", buf.raw, 24)[1]      # sensor 0: the drive's own
+                                if -40 < t < 150:
+                                    out[str(n)] = (float(t), warn if 0 < warn < 150 else None,
+                                                   crit if 0 < crit < 150 else None)
+                    finally:
+                        k.CloseHandle(h)
+                except Exception:
+                    continue
+        cls._cache, cls._t = out, now
+        return out
+
+
+class AsusFans:
+    """Fan speeds of ASUS laptops, read the way Armoury Crate reads them: the ASUS ACPI driver
+    (the ATKACPI device) answers a "device status" question (DSTS) per fan. Read only - nothing is set.
+    The answer has bit 16 = the fan exists, the low bits = speed in hundreds of RPM (0 = stopped,
+    common when the laptop is idle). Not an ASUS laptop / no driver: available() is False."""
+    DSTS = 0x53545344
+    IOCTL = 0x0022240C
+    FANS = (("CPU", 0x00110013), ("GPU", 0x00110014), ("Middle", 0x00110031))
+    _h = None
+    _tried = False
+    _present = None                     # the fans this laptop has (asked once)
+
+    @classmethod
+    def _open(cls):
+        if cls._tried:
+            return cls._h
+        cls._tried = True
+        if os.name != "nt":
+            return None
+        try:
+            from ctypes import wintypes
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.CreateFileW.restype = wintypes.HANDLE
+            k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                      wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+            k.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                          ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+            h = k.CreateFileW("\\\\.\\ATKACPI", 0xC0000000, 3, None, 3, 0x80, None)
+            if h is None or h in (0, -1, 0xFFFFFFFFFFFFFFFF, 0xFFFFFFFF):
+                return None
+            cls._k, cls._h = k, h
+        except Exception:
+            Logger.error("asus fans open")
+            cls._h = None
+        return cls._h
+
+    @classmethod
+    def _status(cls, dev):
+        from ctypes import wintypes
+        inb = struct.pack("<IIII", cls.DSTS, 8, dev, 0)
+        out = ctypes.create_string_buffer(16)
+        n = wintypes.DWORD()
+        if not cls._k.DeviceIoControl(cls._h, cls.IOCTL, inb, len(inb), out, 16, ctypes.byref(n), None):
+            return None
+        return struct.unpack("<I", out.raw[:4])[0]
+
+    @classmethod
+    def available(cls):
+        return cls._open() is not None and bool(cls.fans())
+
+    @classmethod
+    def fans(cls):
+        """[(name, device id)] of the fans this laptop reports."""
+        if cls._present is None:
+            cls._present = []
+            if cls._open() is not None:
+                for name, dev in cls.FANS:
+                    try:
+                        v = cls._status(dev)
+                    except Exception:
+                        v = None
+                    if v is not None and v & 0x10000:
+                        cls._present.append((name, dev))
+        return cls._present
+
+    @classmethod
+    def read(cls):
+        """[(name, RPM)] now (0 = the fan stands still), or [] when not available."""
+        out = []
+        if cls._open() is None:
+            return out
+        for name, dev in cls.fans():
+            try:
+                v = cls._status(dev)
+            except Exception:
+                v = None
+            if v is None or not v & 0x10000:
+                continue
+            speed = v & 0xFFFF
+            if speed <= 200:                    # hundreds of RPM (more would not be a fan speed)
+                out.append((name, speed * 100))
+        return out
+
+
 class BatteryReader:
     @staticmethod
     def read():
@@ -3101,6 +3320,20 @@ class SessionStore:
             con.commit()
         finally:
             con.close()
+
+    def samples(self, sid):
+        """The readings of one session ({key: [values every 2 s]}), or None (older sessions keep
+        only their summary)."""
+        try:
+            con = self._con()
+            try:
+                row = con.execute("SELECT samples FROM sessions WHERE id = ?", (sid,)).fetchone()
+            finally:
+                con.close()
+            return json.loads(zlib.decompress(row[0]).decode("utf-8")) if row and row[0] else None
+        except Exception:
+            Logger.error("session samples")
+            return None
 
     def list(self):
         """Newest first: [{'id', 'game', 'start', 'duration', 'summary'}]"""
@@ -3776,7 +4009,7 @@ class SessionRecorder:
             return (f"Recording {cur['name']}  {s // 3600:d}:{s % 3600 // 60:02d}"
                     f":{s % 60:02d}", True)
         if not self.fps.alive:
-            return "Waiting for PresentMon: " + (self.fps.status or "not started"), False
+            return "The frame counter (PresentMon) is not running", False
         return "Waiting for a game (a program drawing frames in front)", False
 
 
@@ -3880,8 +4113,9 @@ class SessionView:
                     ("row", "No heavy background apps were seen", "OK", Theme.C_OK)]
         rows = [("head", "Heavy background apps during the game")]
         for a in s["apps"]:
-            mem = f"{a['mb'] / 1024:.1f} GB" if a["mb"] >= 1024 else f"{a['mb']} MB"
-            rows.append(("row", a["name"], f"CPU {a['cpu']:.1f} %   RAM {mem}",
+            mb = a.get("mb", 0)
+            mem = f"{mb / 1024:.1f} GB" if mb >= 1024 else f"{mb} MB"
+            rows.append(("row", a["name"], f"CPU {a.get('cpu', 0):.1f} %   RAM {mem}",
                          Theme.YELLOW))
         rows.append(("row", "", ""))
         rows += cls.wrap(f"Listed: average over {SessionAnalyzer.HEAVY_CPU:.0f} % "
@@ -3939,7 +4173,10 @@ class Alerts:
                      "چیزی توان کامپیوتر را از بازی گرفت. بعد از بازی در «جلسه‌ها» ببین چه بود."),
     }
     CPU_HOT, GPU_HOT = 96, 88           # °C, held for the rule's time
-    JUMP, JUMP_SECS, JUMP_LOAD = 20, 20, 25   # +20 °C within 20 s while the load rose < 25 points
+    JUMP, JUMP_SECS, JUMP_LOAD = 25, 20, 15   # +25 °C within 20 s while the load rose < 15 points ...
+    # ... and ending this hot. A laptop processor jumps 20 °C in seconds from a short burst on one
+    # core (hardly visible in the total load) - that is normal and gave a false "fan stopped?".
+    JUMP_END = {1: 90, 2: 80}                 # °C at the end: processor (index 1), graphics card (2)
     VRAM_FULL, RAM_FULL = 0.95, 92
     FPS_MIN_USUAL, FPS_FALL = 40, 0.5    # usual FPS of the last minute at least 40; now under half
 
@@ -3964,7 +4201,8 @@ class Alerts:
             return False
         rise = last[i_temp] - first[i_temp]
         u0, u1 = first[i_use], last[i_use]
-        return rise >= self.JUMP and u0 is not None and u1 is not None and abs(u1 - u0) < self.JUMP_LOAD
+        return (rise >= self.JUMP and last[i_temp] >= self.JUMP_END.get(i_temp, 90)
+                and u0 is not None and u1 is not None and abs(u1 - u0) < self.JUMP_LOAD)
 
     def conditions(self, snap, fps, now, thermal=None):
         """Which problems are there right now. -> set of rule keys"""
@@ -4253,9 +4491,9 @@ class SessionReport:
         if s.get("apps"):
             def why(a):
                 w = []
-                if a["cpu"] >= SessionAnalyzer.HEAVY_CPU:
+                if a.get("cpu", 0) >= SessionAnalyzer.HEAVY_CPU:          # older sessions may lack a field
                     w.append("processor %.0f %%" % a["cpu"])
-                if a["mb"] >= SessionAnalyzer.HEAVY_MB:
+                if a.get("mb", 0) >= SessionAnalyzer.HEAVY_MB:
                     w.append("memory %.1f GB" % (a["mb"] / 1024))
                 if a.get("disk", 0) >= SessionAnalyzer.HEAVY_DISK:
                     w.append("disk %.0f MB/s" % a["disk"])
@@ -6748,5 +6986,5 @@ class OverlayModel:
         fps, avg, low, ft, graph = data
         return ({"fps": (f"{fps:.0f}", None), "avg": (f"Avg {avg:.0f}", None),
                  "low": (f"1%Low {low:.0f}" if low else "1%Low --", None),
-                 "ft": (f"{ft:.1f}ms", None)}, graph)
+                 "ft": (f"{ft:.1f}ms" if ft else "-- ms", None)}, graph)
 

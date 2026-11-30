@@ -4,7 +4,7 @@ Short version: change the version number, run the tests, build the installer, ta
 
 ## 1. Prepare
 1. Edit `lmonitor/engine.py`, class `AppInfo`: `VERSION = "1.15.2"` -> your new number (for example `1.15.3`). This one number is used by the program, the exe's version info, the installer and the *About* page.
-2. Update `docs/RELEASE_NOTES_vX.Y.Z.md` (copy the previous file and edit it) and the version line in `README.md` / `README.fa.md`.
+2. Update `docs/RELEASE_NOTES_vX.Y.Z.md` (copy the previous file and edit it) and the version lines in `README.md` (its English and Persian parts).
 3. Run `python tests/run_all.py`. Every line should say `ok`.
 
 ## 2. Build

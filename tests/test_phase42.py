@@ -199,7 +199,7 @@ q = lambda *p: read("lmonitor", "qt", "qml", *p)
 sess, ovl, hwp, about, main = q("pages", "SessionsPage.qml"), q("pages", "OverlayPage.qml"), q("pages", "HardwarePage.qml"), \
     q("pages", "About.qml"), q("Main.qml")
 chk("Sessions: report, compare, picture, details on request", all(x in sess for x in (
-    "tools.sessionReport(", "tools.sessionCompare(", "tools.saveWindowArea(", "page.details ?", '"Not measured"')))
+    "tools.sessionReport(", "tools.sessionCompare(", "tools.cropImage(", "page.details ?", '"Not measured"')))
 chk("Overlay: one card for per-game settings", "backend.gameProfile" in ovl and '"profiles_on"' in ovl)
 chk("Hardware: warnings switch and recent warnings", "backend.setAlertsOn" in hwp and "Recent warnings" in hwp)
 chk("About: update notes and privacy", "backend.update.notes" in about and "Your data and privacy" in about)

@@ -81,7 +81,8 @@ chk("Graphs chips are not rebuilt 4x a second", "fanKey" in graphs)
 # ---- 7. lighter animation
 chk("graph overlay: half-pixel steps", "Math.round(0.5 / pxPerMs)" in qml("components", "GraphHud.qml"))
 chk("hidden graph overlay: clock stops", "animate: w.visible" in qml("HudWindow.qml"))
-chk("high-refresh screens: at most ~70 chart steps a second", ">= 14" in qml("Lmonitor", "Clock.qml"))
+# 1.23.0: a 16 ms timer (a per-frame animation drew the window at the screen's full rate)
+chk("high-refresh screens: at most ~60 chart steps a second", "interval: 16" in qml("Lmonitor", "Clock.qml"))
 
 # ---- 8. dead code
 for name in ("Diagnostics", "Recorder", "Monitor"):

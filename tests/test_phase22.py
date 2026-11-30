@@ -64,7 +64,7 @@ def fake_read():
     return [("SuperIO", "x", "Fan", "CPU Fan", 3100.0), ("SuperIO", "x", "Temperature", "T", 40)]
 b.telemetry.sensors.read = fake_read
 b.sample()
-chk("Graphs closed: sensors are not read for fans", not calls and b.graph_series(60)["fans"] == {})
+chk("Graphs closed: the fans are still recorded (1.27.0: no holes in the fan history)", calls and "CPU Fan" in b.graph_series(60)["fans"])
 b.graph_fans = True
 b.sample()
 s = b.graph_series(60)

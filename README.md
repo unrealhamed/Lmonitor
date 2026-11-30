@@ -1,15 +1,43 @@
 # Lmonitor
 
-**A gaming overlay and system monitor for Windows.**
-It puts a small click-through bar over your game (FPS, 1% lows, CPU / GPU / RAM load, temperatures, power, clocks, network speed), can add a **graph overlay** with live charts in a gaming HUD style, and gives you a full dashboard window with charts, game sessions, a PC check and safe cleanup tools. It is built to stay out of your game's way (see *Light on your games* below).
+**A gaming overlay and system monitor for Windows - with your own PC on the Home page, in 2D or live 3D.**
 
-[فارسی](README.fa.md) · [Download](https://github.com/unrealhamed/Lmonitor/releases) · [Report a bug](https://github.com/unrealhamed/Lmonitor/issues/new?template=bug_report.md) · [Request a feature](https://github.com/unrealhamed/Lmonitor/issues/new?template=feature_request.md)
+[English](#english) · [فارسی](#فارسی) · [Download](https://github.com/unrealhamed/Lmonitor/releases) · [Report a bug](https://github.com/unrealhamed/Lmonitor/issues/new?template=bug_report.md) · [Request a feature](https://github.com/unrealhamed/Lmonitor/issues/new?template=feature_request.md)
 
-> **Status: early release (v1.22.0).** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+<p align="center"><img src="docs/screenshots/intro-desktop.gif" width="640" alt="The 3D intro of a desktop PC: the case lands, powers on with its RGB, the glass door swings open, the parts come apart and it lands on Home with its live numbers"></p>
 
-## Screenshots
+---
 
-![Lmonitor home page (dark): a welcome card with the state of the PC and Smart insights, processor, memory, storage, graphics card and network cards, the performance chart, Right now and This PC](docs/screenshots/dashboard.png)
+<a id="english"></a>
+## English
+
+Lmonitor puts a small click-through bar over your game (FPS, 1% lows, CPU / GPU / RAM load, temperatures, power, clocks, network speed), can add a **graph overlay** with live charts in a gaming HUD style, and gives you a full window with **your own laptop or desktop PC drawn on Home** - every part with its live numbers, in 2D or as a live 3D model you can turn and open. It also has charts, game sessions with reports, a PC check and safe cleanup tools, and it is built to stay out of your game's way.
+
+> **Status: v1.27.0.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop 3D view was tested with simulated desktop hardware, not yet on a real desktop PC. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+
+### What's new in 1.27
+
+- **"Your PC" Home:** your laptop or desktop drawn with its live numbers next to each part; click a part to look inside it. A live usage panel next to it (GPU, CPU, RAM, storage, disk, network, last game session).
+- **3D view** (Personalize > 3D view, off by default): a real-time 3D model of your PC. Drag to turn it, wheel to zoom, double-click to reset; click a part and it comes out, stays lit and shows its facts.
+- **3D intro** when you turn the 3D view on: the PC lands, powers on, opens up and lands on Home. A short 2D intro at every start (Personalize > Start animation).
+- **Drive partitions**, **battery health and capacities**, a continuous fan graph.
+- Full list: [docs/RELEASE_NOTES_v1.27.0.md](docs/RELEASE_NOTES_v1.27.0.md).
+
+### Screenshots
+
+| Desktop PC in 3D | A part opened (graphics card) |
+|---|---|
+| ![Home page in 3D: a desktop PC with RGB fans, its live numbers next to the CPU, graphics card, RAM, NVMe drive and fans, the live usage panel on the right](docs/screenshots/home-desktop-3d.png) | ![The graphics card opened: it slid out and turned its three fans to the camera, the rest of the case is dimmed, its details are in the side panel](docs/screenshots/desktop-part-open.png) |
+
+| Laptop in 3D | Laptop part opened |
+|---|---|
+| ![Home page in 3D: the inside of a gaming laptop with heat pipes, two fans, RAM, NVMe drive and battery, each with its live numbers](docs/screenshots/home-laptop-3d.png) | ![The laptop's graphics chip opened: the cooler hinged off, the chip glows, the details are in the side panel](docs/screenshots/laptop-part-open.png) |
+
+| Laptop in 2D (the default) | Desktop PC in 2D |
+|---|---|
+| ![Home page in 2D: a drawing of the laptop with fans, CPU, GPU, NVMe, memory and battery numbers](docs/screenshots/home-laptop-2d.png) | ![Home page in 2D: a drawing of a desktop PC with its parts and numbers](docs/screenshots/home-desktop-2d.png) |
+
+<p align="center"><img src="docs/screenshots/intro-laptop.gif" width="640" alt="The 3D intro of a laptop: it flies in, opens, the screen boots, the keys lift away and the inside powers on, then it lands on Home"></p>
 
 | Sessions (one row per game) | The overlay bar |
 |---|---|
@@ -23,24 +51,25 @@ It puts a small click-through bar over your game (FPS, 1% lows, CPU / GPU / RAM 
 |---|---|
 | ![Graphs page: CPU and GPU temperature, RAM, CPU and GPU usage, download and fan speed in real time](docs/screenshots/graphs.png) | ![Overlay page: live preview of the bar, density, position, appearance and the metrics it shows](docs/screenshots/overlay-settings.png) |
 
-| Personalize | Light mode |
-|---|---|
-| ![Personalize page: language, start with Windows, light or dark, six accent colors and interface size](docs/screenshots/personalize.png) | ![Home page in the light mode](docs/screenshots/dashboard-light.png) |
-
-| Setup | Setup options |
-|---|---|
-| ![Lmonitor setup: welcome page with Lmonitor's logo](docs/screenshots/setup-welcome.png) | ![Lmonitor setup: options page](docs/screenshots/setup-options.png) |
-
-## Download and install
+### Download and install
 
 1. Open the [**Releases**](https://github.com/unrealhamed/Lmonitor/releases) page and download `Lmonitor_Setup_x.y.z.exe` from the newest release.
-2. Run it and follow the wizard (it follows Windows' light or dark mode). Keep **Install the PawnIO driver** ticked: it installs the sensor driver that CPU temperature and power need on many CPUs. A Start menu entry is created; a desktop icon only if you tick it.
+2. Run it and follow the wizard. Keep **Install the PawnIO driver** ticked: it installs the sensor driver that CPU temperature and power need on many CPUs.
 3. Start **Lmonitor**. Windows asks for administrator rights (needed to read the sensors) - choose *Yes*.
 4. Uninstall from *Settings > Apps*. The uninstaller asks whether to delete your settings (default: keep them).
 
 > The installer is not code-signed, so Windows SmartScreen or your antivirus may show a warning. Choose *More info > Run anyway* only if you trust the download source (this repository's Releases page).
 
-## What the overlay can show
+### Home: "Your PC"
+
+- **Your PC, drawn:** a laptop (fans, heat pipes, CPU, GPU, RAM, NVMe drive, battery) or a desktop PC (case fans, cooler, motherboard, graphics card, RAM, drives, power supply), laid out like your model family or your motherboard size, with each part's live numbers next to it.
+- **Click a part** to look inside: its details, a live chart and a plain tip (for example "2 empty slots: you can add RAM later"). A drive also lists its **partitions**; the battery shows charge, rate, capacities, health and cycles (what the battery reports - *Not reported* instead of a made-up 0).
+- **Live usage** on the right: GPU and CPU cards with a live chart of the last minute, RAM, storage, disk read / write, network with today's total and the last game session.
+- **3D view** (Personalize > 3D view, off by default; it needs a graphics card): the same PC as a real-time 3D model. Chips glow with their temperature, fans turn at their real speed. **Drag** to turn it, **wheel** to zoom, **double-click** to reset. **Click a part** (on the model or its label): it comes out and stays lit, the rest dims and the camera closes in - the laptop's cooler hinges off its chip, RAM tilts out, the M.2 drive springs up, the battery shows its cells; the desktop's graphics card turns its fans to you, the cooler and the RAM slide out. Every start is 2D; turning 3D on plays the 3D intro, turning it off plays the 2D intro and frees the 3D scene.
+- **Start animation** (Personalize): a short intro at start - the Lmonitor mark, your PC's brand and what was detected ("Detected: Desktop · board · CPU · GPU"), then it lands on Home. A click or a key skips it.
+- The classic Home (welcome card, Smart insights, performance chart) is still available: Personalize > Home page.
+
+### What the overlay can show
 
 | Group | Items |
 |---|---|
@@ -50,125 +79,223 @@ It puts a small click-through bar over your game (FPS, 1% lows, CPU / GPU / RAM 
 | **RAM** | usage %, used / total, swap |
 | **NET** | download and upload speed (MB/s or Mbps) |
 
-Every item can be switched on or off. *Density* presets (Compact / Balanced / Detailed) change the whole set with one click.
+Every item can be switched on or off; *Density* presets (Compact / Balanced / Detailed) change the whole set with one click. Values turn yellow / red with load and temperature. Horizontal or vertical, drag it anywhere, choose the monitor, **F9 mode** (slides down for a few seconds when you press F9), click-through.
 
-Values turn from white to warning colors with load and temperature (these limits are Lmonitor's own choices, not Windows or vendor limits):
+### Graph overlay
 
-| Level | Usage (CPU / GPU / RAM / VRAM) | Temperature |
-|---|---|---|
-| Normal | below 30 % - white | below 40 °C - white |
-| Warm | 30 % and up - yellow | 40 °C and up - yellow |
-| High | 50 % and up - red | 60 °C and up - red |
-| Critical | 70 % and up - dark red | 75 °C and up - dark red |
+Small **live line charts** over your game - FPS, frame time, GPU / CPU temperature, usage and power, up to 6 per graph, two graphs. *Real time* (last 10 seconds) or *1 minute*, Gaming HUD or Clean style, 7 color themes, drag it by its top edge, **F10** shows and hides it. Checked against nvidia-smi and Windows counters (GPU temperature within 0.3 °C on average).
 
-### Customize the overlay
-- **One look, made to be read over any game:** a dark, see-through bar; set its **opacity** and **text size**. (The glass style, background and value colors and the regular / bold choices were removed in 1.19.0 to keep it simple.)
-- **Warnings stand out:** values turn yellow / red when temperatures or load get high.
-- **Layout:** horizontal or vertical. **Position:** Left, Center, Right or custom - drag the bar with the mouse; the position is saved and kept inside the screen.
-- **Order:** reorder the sections.
-- **F9 mode:** instead of staying on screen, the bar can slide down from the top edge when you press **F9** (it works while a game has focus), stay for 3 / 5 / 10 seconds, then slide back. F9 is not blocked, so a game that uses F9 still sees the key.
-- **Multi-monitor:** choose the display for the bar; if it is unplugged the bar falls back to the main display.
-- **Click-through:** the bar never blocks your game input (except while you are moving it).
+### Light on your games
 
-## Graph overlay
+Measured on the author's laptop (RTX 4070 Laptop + Intel Iris Xe, 144 Hz screen):
+- The window is drawn on the GPU that drives the screen, not on the game GPU, and stops completely while a full-screen game is in front.
+- With only the tray icon Lmonitor uses about 0.55 % of one CPU core, with the overlay bar about 0.9 %.
+- Home uses one clock for everything that moves: 2D Home about 21 % of one core, 3D Home about 35 - 39 % (62 fps), other pages 2 - 6 %. Nothing on Home is drawn while you play.
+- No freeze under full load, RivaTuner gets a *do not hook* profile, PresentMon tracks frame times only.
 
-Small **live line charts** over your game - for example GPU and CPU temperature next to FPS. Turn it on in **Graph overlay** (side menu, *Gaming*). There are **two** of them (*Graph 1* and *Graph 2*), each with its own charts, place and look.
+Not measured yet: the effect on FPS inside real games (please report what you see).
 
-- **Charts:** FPS, frame time, GPU / CPU temperature, GPU / CPU / RAM usage, GPU / CPU power - pick up to 6, in your own order. Each chart shows the live value and the lowest / highest value of the time span.
-- **Time span:** *Real time* (the last 10 seconds, read 4 times a second - frame time shows the worst frame of each moment, so stutters stand out) or *1 minute*. Real time is the default.
-- **Smooth motion:** the lines glide continuously instead of jumping once a second (or choose *Power saver*: one step per reading). Measured on the author's laptop: at most 0.3 px off a steady speed per frame.
-- **Real numbers:** checked against nvidia-smi and Windows performance counters - GPU temperature within 0.3 °C, GPU usage 0.25 %, GPU power 0.04 W, CPU usage under load 1.4 %, RAM 0.14 % (average differences). The small min / max numbers are the real lowest and highest readings.
-- **Look:** *Gaming HUD* (corner brackets, glowing lines) or *Clean*; 7 color themes (*Neon, Toxic, Crimson, Violet, Ice, Gold, Mono*); small / medium / large; column, row or grid; background opacity from 0 to 100 %.
-- **Position:** it floats - put the mouse on its **top edge and drag it**, no button and no key (the rest of the overlay lets clicks through; while a full-screen game is in front the edge does not take the mouse, hold **Ctrl** to drag it there). You can also drag it in the page's preview, pick a corner, and choose the monitor.
-- **Visibility:** always, or **F10** shows and hides it.
-- **Made for gaming:** it is redrawn only when the line has moved about half a pixel (not at the screen's full refresh rate), never changes its size by itself, and mouse clicks go through it. Measured on the author's laptop with only the graph overlay on (v1.18.0, % of one CPU core): 1.7 % (1 min span), 1.9 % (real time, *Power saver*), 8 % (real time, smooth - it moves 45 times a second). FPS and frame time need a game in front (PresentMon).
+### The window
 
-## Light on your games
+- **Graphs** and **Hardware:** live charts and detailed CPU, GPU, memory, storage, network and system information; **warnings** when a part gets very hot, slows down from heat or memory is almost full.
+- **Network usage:** downloads and uploads per day, hour and program (Windows' own records).
+- **Sessions:** one row per game; each session gets a report (average FPS, 1% / 0.1% lows, temperatures, power), what limited the frame rate, what would likely help, comparison with earlier sessions, *Run a benchmark*, *Save as picture* and *Export for AI analysis*.
+- **PC check:** a read-only scan with an explainable health score and HTML / JSON export.
+- **Optimizer:** safe, reversible changes (startup programs, power plans, presets, temp files) with **Undo**; no service tweaks, no registry sweeps, no overclocking.
+- **Storage:** what takes space; cleanup shows how much it frees before deleting anything.
+- **Personalize:** light or dark, accent colors, interface size, **English or Persian** (right-to-left), Home page style, 3D view, start animation, start with Windows.
+- **Updates:** checks GitHub Releases at start and every 3 hours.
 
-Versions 1.17.1 and 1.18.0 were performance releases. Measured on the author's laptop (RTX 4070 Laptop + Intel Iris Xe, 144 Hz screen):
+Everything is saved in `%APPDATA%\Lmonitor\settings.json`.
 
-- **The window is drawn on the GPU that drives the screen** (on most laptops the Intel / AMD integrated GPU), not on the game GPU. Before, Lmonitor's window used the NVIDIA GPU (about 20 % of its copy engine and ~300 MB of video memory); now it uses 0 % and ~8 MB there.
-- **A full-screen game in front stops the window completely:** no chart animation and no window updates while you play. Measured with the dashboard open behind a full-screen window: CPU 1.0 % → 0.2 %, GPU 16 % → 0.7 %.
-- **No freeze under full load (1.17.8):** when a benchmark or a game start keeps every core busy (tested with FurMark's CPU burner), the overlays kept updating: new numbers every 0.26 s and no pause longer than 0.45 s (before: pauses of 2 - 6 s). Slow Windows readings (network, program list) now run on their own threads without blocking the rest, and Lmonitor runs at *above normal* priority - it uses about 1 % of one core, so this takes nothing from the game, but at normal priority Windows gave its drawing no time while every core was busy.
-- **Lighter (1.18.0):** with only the tray icon, Lmonitor uses 0.55 % of one core (was 1.4 %); with the overlay bar 0.9 % (was 2.0 %). Overlays that are switched off no longer watch the keyboard, the window no longer rebuilds its rows on every reading, and charts draw at most ~70 steps a second on 120 / 144 / 165 Hz screens.
-- **MSI Afterburner / RivaTuner (1.17.8):** RivaTuner hooks every program that draws with DirectX, Lmonitor's windows too, and its overlay then misbehaved while Lmonitor was open. Lmonitor now gets the same *do not hook* profile RivaTuner ships for HWiNFO and Discord (`Profiles\Lmonitor.exe.cfg`); the uninstaller removes it.
-- **The overlay bar no longer resizes or restyles itself** every time a number gets one digit longer (each resize of an always-on-top window over a game cost frames).
-- **PresentMon** now only tracks frame times (no GPU-work or input tracking) and skips programs that are never games (browsers, Windows shell).
+### Requirements
 
-Not measured yet: the effect on FPS inside real games (please report what you see), and CPU temperature / power / clock reading costs with administrator rights.
+- Windows 10 / 11, 64-bit, **administrator rights** (for the hardware sensors).
+- **CPU temperature and power** need the [PawnIO](https://pawnio.eu) driver on many CPUs (the installer offers it). **FPS** comes from the bundled [PresentMon](https://github.com/GameTechDev/PresentMon).
+- The **3D view** needs a real graphics card (DirectX 11); without one, Lmonitor stays in 2D.
+- **Games with anti-cheat:** Lmonitor injects nothing and reads no game memory. CPU sensors use a kernel driver; **Anti-cheat safe mode** (on by default) stops using it while a known protected game runs. Use at your own risk.
+- No telemetry: Lmonitor only contacts GitHub Releases to look for updates.
 
-## The window
+### Run from source
 
-- **Home:** a welcome card with the state of your PC in four lines (temperatures, PC check, stability, graphics driver) and **Smart insights** - the few things that matter right now, each with its reason (a game running worse than usual, a hotter graphics card, almost-full graphics memory, a new graphics driver or Windows update and how your games ran before / after it - never blaming a change without evidence). Cards for the processor and graphics card (usage, clock, power, temperature gauge), memory, storage and the network; the performance chart (real time or 1 minute), *Right now* and **This PC**. Three quick switches at the top: **Overlay**, **Graph overlay** and **Start with Windows** (the same settings as on their own pages).
-- **Network usage** (click the *Network* card on Home): how much you downloaded and uploaded in the last 1, 15 or 30 days - a bar per day; click a day to see it hour by hour, click an hour to see which programs used how much. The numbers are Windows' own records (the same as Settings > Network > Data usage, kept 30 - 60 days, so days before Lmonitor was installed show too), read only while the page is open. Windows sometimes writes them hours late; for the time after its newest record Lmonitor shows its own count (*Measured by Lmonitor*, read once a minute from the network adapters - totals only). Only real adapters count, so traffic through a VPN is not counted twice.
-- **Graphs** and **Hardware:** live charts (real time or 1 minute; click one to enlarge it and put other lines on the same chart) and detailed CPU, GPU, memory, storage, network and system information. A sensor that stops answering is shown as not available - never with an old value. **Warnings** (switch on the Hardware page, on by default): Lmonitor tells you next to the clock when the processor or graphics card gets very hot, heats up fast without more work (a fan may have stopped), slows down because of heat (NVIDIA's own signal), when RAM or graphics memory is almost full or the frame rate drops a lot - in plain words, with what to do, once per problem (not again for 15 minutes).
-- **Overlay:** every overlay setting above, with a live preview. **Settings for each game** (on by default): change the overlays while a game runs and that game keeps them; next time it starts they come back by themselves, other games use the normal settings.
-- **Graph overlay:** the settings of the graph overlay, with a live preview that uses your real numbers.
-- **Sessions:** **one row per game** with how often and how long you played it and whether it runs as usual; the arrow opens its sessions, *Select* deletes several at once (asks first). One launch = one session, even when you alt-tab or minimize the game. Each report also tells you **what would likely help** (lower settings, more RAM, a faster processor) - directions from what your game measured, never made-up FPS numbers - and whether the game got slower the longer you played. Name a game once (pencil) and every session of it uses that name. Every game is recorded automatically (a program drawing frames in front, seen by PresentMon; browsers and players are ignored; sessions under 1 minute are dropped). Each session stores average FPS, 1% / 0.1% lows from real frame times, load, temperatures and clocks. Findings only appear when the sensors prove them; a missing sensor is shown as *Unknown*, never as "fine". Each session gets a **report**: the main numbers first (average FPS, 1% and 0.1% lows, hottest CPU / GPU, average CPU / GPU power, time played, frame times), what slowed the game down in plain words with what to do, every detail on request, and *Save as picture*. **Compare** two sessions of a game ("Your average FPS increased by 12 %", "Your average GPU temperature decreased by 7 °C"), with what changed in between when Lmonitor knows it (graphics driver, power plan, Optimizer changes). Each report also says **what limited the frame rate** (the graphics card at full power, its power limit - NVIDIA's own signal - or spare graphics power, so the processor, an FPS limit or the game itself), only as sure as the measurements allow, and how the game compares with your **earlier sessions of it** (FPS and temperatures: higher, lower or the same as usual). **Run a benchmark**: press it and go back to your game - one minute is recorded the same way every time; benchmarks are compared only with benchmarks. A Windows update between two sessions is listed under *what changed*. A value that was not measured says *Not measured*. Data stays in `%APPDATA%\Lmonitor\sessions.db` and can be switched off.
-- **PC check:** *Scan PC* looks at the PC (the scan only reads, it changes nothing) and lists what it found, worst first, each with the measured proof, a plain explanation and a shortcut to the right Windows page. It gives an explainable health score (every deduction is listed; checks Windows could not answer are never counted as healthy), compares your last two scans, and exports HTML / JSON to `Documents\Lmonitor Reports`. (This replaces the old *Diagnostics* and *Reports* pages.)
-- **Optimizer:** safe, reversible changes - nothing happens without a second confirming click. Startup programs, power plans, *Gaming* and *Daily* presets (they show what they would change first), and old files in the Windows temp folders. Every change shows before / after and has an **Undo** (temp cleaning cannot be undone and says so). Lmonitor does not disable services, edit the registry in bulk, or overclock.
-- **Storage:** shows what takes space. Cleanup measures known cache/temp folders and shows how much can be freed *before* deleting anything. Big folders and large files are only listed and shown in Explorer.
-- **Updates:** Lmonitor looks for a new version when it starts and every 3 hours. When one is out, a bar appears on every page (*Install now* / *Later*) and a message next to the clock - no need to press *Check for updates*.
-- **Personalize:** **Light or Dark** (one design, made for both), six accent colors, interface size (100 / 110 / 125 %), the language (**English** or **Persian / فارسی** - in Persian the whole window is right-to-left and Lmonitor's own texts are translated; numbers stay in Latin digits), and **Start with Windows**: Lmonitor starts when you sign in and waits in the tray with the overlays ready (it uses a Windows Task Scheduler task, so there is no administrator question at each start; uninstalling removes it). Settings of older versions move over by themselves.
-- **Tray icon:** closing the window keeps the overlay running; the tray icon opens the window, switches the overlay or exits.
-
-Everything is saved automatically in `%APPDATA%\Lmonitor\settings.json`.
-
-## Requirements
-
-- Windows 10 / 11, 64-bit.
-- **Administrator rights.** Lmonitor asks for them at start because the hardware sensors (especially CPU temperature) cannot be read without them.
-- **CPU temperature and power** need the [PawnIO](https://pawnio.eu) driver on many CPUs (the installer offers it).
-- **FPS** is captured with the bundled [PresentMon](https://github.com/GameTechDev/PresentMon).
-- **Games with anti-cheat.** Lmonitor never touches a game: it injects nothing and reads no game memory; the overlays are normal Windows windows. But CPU temperature and power are read through a kernel driver (PawnIO), and kernel anti-cheat systems can object to hardware-sensor drivers. **Anti-cheat safe mode** (*Overlay* page, on *Automatic* by default) stops using that driver while a known protected game runs (Call of Duty / Warzone, Valorant, Fortnite, Apex and others): CPU temperature, power and clock then show `--`; FPS, GPU, RAM and the overlays keep working. It hides nothing - Lmonitor simply does less. No tool can promise what an anti-cheat will accept: use at your own risk.
-- Lmonitor has no telemetry. It contacts the internet only to check GitHub Releases for a newer version (at start and when you press *Check for updates* in *About*) and, if you choose to update, to download the installer from there. The PawnIO download link is opened in your browser only if the bundled installer is missing.
-
-## Run from source
-
-You need Windows, 64-bit Python 3 and the sensor files described in [docs/BUILD.md](docs/BUILD.md) (LibreHardwareMonitor DLLs and PresentMon next to `build_qt.bat`).
+You need Windows, 64-bit Python 3 and the sensor files described in [docs/BUILD.md](docs/BUILD.md).
 
 ```bat
 git clone https://github.com/unrealhamed/Lmonitor.git
 cd Lmonitor
 python -m pip install -r requirements.txt
-
-:: new Qt interface (open the command prompt as Administrator for CPU temperature)
 python -m lmonitor.qt
-
 ```
 
-`run_qt_dev.bat` starts the Qt interface without administrator rights (useful to look at the UI; CPU temperature will be missing). `run_qt_admin.bat` starts it elevated.
+`run_qt_dev.bat` starts it without administrator rights (CPU temperature will be missing), `run_qt_admin.bat` starts it elevated. Tests: `python tests/run_all.py`.
 
-## Build the program and the installer
+### Build
 
-See [docs/BUILD.md](docs/BUILD.md). In short: `build_qt.bat` builds the program folder, `build_installer_qt.bat` also builds `Lmonitor_Setup_<version>.exe` (needs [Inno Setup 6.3+](https://jrsoftware.org/isdl.php)).
+See [docs/BUILD.md](docs/BUILD.md): `build_qt.bat` builds the program folder, `build_installer_qt.bat` also builds `Lmonitor_Setup_<version>.exe` (needs [Inno Setup 6.3+](https://jrsoftware.org/isdl.php)).
 
-## Project layout
+### Project layout
 
 | Path | What it is |
 |---|---|
-| `lmonitor/engine.py` | the data engine: sensors, settings, history, sessions, diagnostics, optimizer, storage, reports (no window code) |
-| `lmonitor/backend.py` | headless layer between the engine and the interfaces |
-| `lmonitor/graphs.py` | short history (10 minutes) for the Graphs page and the graph overlay |
-| `lmonitor/updater.py` | update check and download from GitHub Releases |
-| `lmonitor/qt/` | the Qt (PySide6 + QML) interface - the main interface from v1.15 |
-| `installer/` | Inno Setup script |
-| `tools/` | build helper (writes the version info of the exe) |
-| `tests/` | development tests (use stand-ins for drivers; run `python tests/run_all.py`) |
-| `docs/` | architecture, build, release and migration notes |
+| `lmonitor/engine.py` | the data engine: sensors, settings, history, sessions, PC check, optimizer, storage |
+| `lmonitor/backend.py` | headless layer between the engine and the interface |
+| `lmonitor/hardware_layout.py`, `hw_ident.py`, `partitions.py` | what is inside your PC: chassis, RAM sticks, drives, partitions, fans |
+| `lmonitor/qt/` | the Qt (PySide6 + QML) interface |
+| `lmonitor/qt/qml/yourpc/` | the "Your PC" Home page (2D) |
+| `lmonitor/qt/qml/intro3d/`, `lmonitor/qt/intro3d*.py` | the 3D intro and the live 3D model (Qt Quick 3D) |
+| `installer/`, `tools/`, `tests/`, `docs/` | installer script, build helpers, tests, notes |
 
-## Report a bug or suggest a feature
+### Report a bug / contribute
 
-Open an [issue](https://github.com/unrealhamed/Lmonitor/issues). For bugs please include your Windows version, GPU / CPU model, the Lmonitor version (sidebar or *About*) and, if they exist, the files `error.log` / `qt_error.log` in `%APPDATA%\Lmonitor`. For missing sensors, the *Hardware* page shows what Lmonitor could read.
+Open an [issue](https://github.com/unrealhamed/Lmonitor/issues) with your Windows version, GPU / CPU model, the Lmonitor version and, if they exist, `error.log` / `qt_error.log` from `%APPDATA%\Lmonitor`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Contributing
+### Credits
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Credits and third-party software
-
-[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (sensors, MPL-2.0), [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS, MIT), [PawnIO](https://pawnio.eu) (driver, GPL-2.0 with an exception), PySide6 / Qt, psutil, pythonnet and nvidia-ml-py. Details and notes: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md). Please read their licenses before redistributing.
+[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (sensors, MPL-2.0), [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS, MIT), [PawnIO](https://pawnio.eu) (driver, GPL-2.0 with an exception), PySide6 / Qt (including Qt Quick 3D), psutil, pythonnet and nvidia-ml-py. Details: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
 
 Made by a new developer named [unrealhamed](https://github.com/unrealhamed).
 
+---
 
+<a id="فارسی"></a>
+<div dir="rtl">
+
+## فارسی
+
+Lmonitor یک نوار کوچک و بدون مزاحمت روی بازی می‌گذارد (FPS، ۱٪ Low، مصرف CPU / GPU / RAM، دما، توان، کلاک، سرعت اینترنت)، می‌تواند یک **اورلی نمودار** با نمودارهای زنده به سبک HUD گیمینگ اضافه کند، و یک پنجره‌ی کامل دارد که در صفحه‌ی خانه‌اش **لپ‌تاپ یا رایانه‌ی رومیزی خودت** کشیده شده است - هر قطعه با عددهای زنده‌اش، به‌صورت دوبعدی یا یک مدل سه‌بعدی زنده که می‌شود چرخاندش و قطعه‌هایش را باز کرد. نمودارها، جلسه‌های بازی با گزارش، بررسی رایانه و ابزارهای پاک‌سازی امن هم دارد و طوری ساخته شده که سربار کمی روی بازی داشته باشد.
+
+> **وضعیت: نسخه‌ی ۱٫۲۷٫۰.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. نمای سه‌بعدی دسکتاپ با سخت‌افزار شبیه‌سازی‌شده‌ی دسکتاپ آزمایش شده و هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
+
+### چه چیزی در ۱٫۲۷ تازه است
+
+- **خانه‌ی «رایانه‌ی تو»:** لپ‌تاپ یا دسکتاپ تو با عددهای زنده کنار هر قطعه؛ روی هر قطعه کلیک کن تا داخلش را ببینی. کنارش پنل مصرف لحظه‌ای (GPU، CPU، رم، ذخیره‌سازی، دیسک، شبکه، آخرین جلسه‌ی بازی).
+- **نمای سه‌بعدی** (شخصی‌سازی > نمای سه‌بعدی، پیش‌فرض خاموش): مدل سه‌بعدی زنده‌ی رایانه‌ات. با کشیدن بچرخانش، با چرخ ماوس زوم کن، با دابل‌کلیک برگردان؛ روی یک قطعه کلیک کن تا بیرون بیاید، روشن بماند و مشخصاتش را ببینی.
+- **اینتروی سه‌بعدی** وقتی نمای سه‌بعدی را روشن می‌کنی: رایانه فرود می‌آید، روشن می‌شود، باز می‌شود و روی خانه می‌نشیند. یک اینتروی کوتاه دوبعدی هم در هر بار اجرا (شخصی‌سازی > انیمیشن شروع).
+- **پارتیشن‌های هر درایو**، **سلامت و ظرفیت باتری**، نمودار پیوسته‌ی فن‌ها.
+- فهرست کامل (انگلیسی): [docs/RELEASE_NOTES_v1.27.0.md](docs/RELEASE_NOTES_v1.27.0.md).
+
+### تصاویر
+
+| دسکتاپ به‌صورت سه‌بعدی | یک قطعه‌ی باز (کارت گرافیک) |
+|---|---|
+| ![خانه به‌صورت سه‌بعدی: رایانه‌ی رومیزی با فن‌های RGB و عددهای زنده کنار پردازنده، کارت گرافیک، رم، درایو NVMe و فن‌ها](docs/screenshots/home-desktop-3d-fa.png) | ![کارت گرافیک باز شده: بیرون آمده و فن‌هایش را به سمت دوربین چرخانده، بقیه‌ی کیس کم‌نور شده و مشخصاتش در پنل کناری است](docs/screenshots/desktop-part-open-fa.png) |
+
+| لپ‌تاپ به‌صورت سه‌بعدی | قطعه‌ی باز لپ‌تاپ |
+|---|---|
+| ![خانه به‌صورت سه‌بعدی: داخل یک لپ‌تاپ گیمینگ با لوله‌های حرارتی، دو فن، رم، درایو NVMe و باتری، هر کدام با عددهای زنده](docs/screenshots/home-laptop-3d-fa.png) | ![تراشه‌ی گرافیک لپ‌تاپ باز شده: خنک‌کننده کنار رفته، تراشه می‌درخشد و مشخصات در پنل کناری است](docs/screenshots/laptop-part-open-fa.png) |
+
+| لپ‌تاپ دوبعدی (پیش‌فرض) | دسکتاپ دوبعدی |
+|---|---|
+| ![خانه به‌صورت دوبعدی: نقشه‌ی لپ‌تاپ با عددهای فن، CPU، GPU، NVMe، حافظه و باتری](docs/screenshots/home-laptop-2d-fa.png) | ![خانه به‌صورت دوبعدی: نقشه‌ی رایانه‌ی رومیزی با قطعه‌ها و عددهایشان](docs/screenshots/home-desktop-2d-fa.png) |
+
+اینتروی سه‌بعدی دسکتاپ و لپ‌تاپ در گیف‌های بخش انگلیسی (بالای همین صفحه و بخش Screenshots) دیده می‌شود.
+
+### دانلود و نصب
+
+۱. به صفحه‌ی [**Releases**](https://github.com/unrealhamed/Lmonitor/releases) برو و از جدیدترین نسخه فایل `Lmonitor_Setup_x.y.z.exe` را دانلود کن.<br>
+۲. اجرایش کن و مراحل نصب را برو. تیک **Install the PawnIO driver** را نگه دار: درایور سنسوری را نصب می‌کند که دما و توان CPU روی بسیاری از پردازنده‌ها به آن نیاز دارد.<br>
+۳. **Lmonitor** را باز کن. ویندوز دسترسی ادمین می‌خواهد (برای خواندن سنسورها لازم است) - *Yes* را بزن.<br>
+۴. حذف از *Settings > Apps*. هنگام حذف می‌پرسد تنظیمات هم پاک شود یا نه (پیش‌فرض: نگه داشتن).
+
+> فایل نصبی امضای دیجیتال ندارد؛ پس ممکن است SmartScreen یا آنتی‌ویروس هشدار بدهد. فقط اگر به منبع دانلود (همین صفحه‌ی Releases) اعتماد داری *More info > Run anyway* را بزن.
+
+### خانه: «رایانه‌ی تو»
+
+- **رایانه‌ی خودت، کشیده‌شده:** لپ‌تاپ (فن‌ها، لوله‌های حرارتی، CPU، GPU، رم، درایو NVMe، باتری) یا رایانه‌ی رومیزی (فن‌های کیس، خنک‌کننده، مادربرد، کارت گرافیک، رم، درایوها، منبع تغذیه)، با چیدمانی مثل خانواده‌ی مدل یا اندازه‌ی مادربردت، و عددهای زنده‌ی هر قطعه کنارش.
+- **روی هر قطعه کلیک کن** تا داخلش را ببینی: مشخصات، نمودار زنده و یک نکته‌ی ساده (مثلاً «۲ اسلات خالی است؛ بعداً می‌توانی رم اضافه کنی»). برای درایو **پارتیشن‌هایش** هم فهرست می‌شود؛ باتری شارژ، نرخ شارژ/دشارژ، ظرفیت‌ها، سلامت و تعداد چرخه را نشان می‌دهد (همان چیزی که خود باتری گزارش می‌دهد - به‌جای ۰ ساختگی «گزارش نشده» نوشته می‌شود).
+- **مصرف لحظه‌ای** در سمت دیگر: کارت‌های GPU و CPU با نمودار زنده‌ی یک دقیقه‌ی آخر، رم، ذخیره‌سازی، خواندن/نوشتن دیسک، شبکه با مصرف امروز و آخرین جلسه‌ی بازی.
+- **نمای سه‌بعدی** (شخصی‌سازی > نمای سه‌بعدی، پیش‌فرض خاموش؛ کارت گرافیک لازم دارد): همان رایانه به‌صورت مدل سه‌بعدی زنده. تراشه‌ها با دمایشان می‌درخشند و فن‌ها با دور واقعی‌شان می‌چرخند. **بکش** تا بچرخد، با **چرخ ماوس** زوم کن، با **دابل‌کلیک** برگردان. **روی یک قطعه کلیک کن** (روی مدل یا برچسبش): بیرون می‌آید و روشن می‌ماند، بقیه کم‌نور می‌شوند و دوربین نزدیک می‌شود - در لپ‌تاپ خنک‌کننده از روی تراشه کنار می‌رود، رم کج و بیرون می‌آید، درایو M.2 بالا می‌پرد و باتری سلول‌هایش را نشان می‌دهد؛ در دسکتاپ کارت گرافیک فن‌هایش را به سمت تو می‌چرخاند و خنک‌کننده و رم بیرون می‌آیند. هر بار اجرا با نمای دوبعدی شروع می‌شود؛ روشن کردن سه‌بعدی اینتروی سه‌بعدی را پخش می‌کند و خاموش کردنش اینتروی دوبعدی را پخش می‌کند و صحنه‌ی سه‌بعدی را از حافظه آزاد می‌کند.
+- **انیمیشن شروع** (شخصی‌سازی): یک اینتروی کوتاه موقع اجرا - نشان Lmonitor، برند رایانه‌ات و آنچه شناسایی شد («شناسایی شد: دسکتاپ · مادربرد · CPU · GPU»)، بعد روی خانه می‌نشیند. یک کلیک یا یک کلید ردش می‌کند.
+- خانه‌ی کلاسیک (کارت خوش‌آمد، نکته‌های هوشمند، نمودار عملکرد) هنوز هست: شخصی‌سازی > صفحه‌ی خانه.
+
+### اورلی چه چیزهایی نشان می‌دهد
+
+| گروه | موارد |
+|---|---|
+| **FPS** | FPS، میانگین، ۱٪ Low، فریم‌تایم، نمودار زنده‌ی فریم‌تایم |
+| **GPU** | مصرف، دما، توان، کلاک، VRAM |
+| **CPU** | مصرف، دما، توان، کلاک |
+| **RAM** | درصد مصرف، مقدار مصرفی / کل، Swap |
+| **NET** | سرعت دانلود و آپلود (MB/s یا Mbps) |
+
+هر مورد جداگانه روشن یا خاموش می‌شود؛ پیش‌تنظیم‌های *Density* (Compact / Balanced / Detailed) کل مجموعه را با یک کلیک عوض می‌کنند. عددها با بار و دما زرد / قرمز می‌شوند. افقی یا عمودی، هر جای صفحه با کشیدن، انتخاب مانیتور، **حالت F9** (با زدن F9 چند ثانیه پایین می‌آید)، و کلیک از رویش رد می‌شود.
+
+### اورلی نمودار
+
+**نمودارهای خطی زنده** روی بازی - FPS، فریم‌تایم، دما، مصرف و توان GPU / CPU، تا ۶ تا در هر نمودار و دو نمودار جدا. *لحظه‌ای* (۱۰ ثانیه‌ی آخر) یا *۱ دقیقه*، ظاهر HUD گیمینگ یا ساده، ۷ تم رنگی، جابه‌جایی با کشیدن لبه‌ی بالا، و **F10** برای نمایش / پنهان. با nvidia-smi و شمارنده‌های ویندوز مقایسه شده (میانگین اختلاف دمای GPU ۰٫۳ درجه).
+
+### سبک روی بازی
+
+اندازه‌گیری روی لپ‌تاپ سازنده (RTX 4070 Laptop + Intel Iris Xe، صفحه‌ی ۱۴۴ هرتز):
+- پنجره روی کارت گرافیکی کشیده می‌شود که به صفحه وصل است، نه کارت گرافیک بازی، و وقتی بازی تمام‌صفحه جلوست کاملاً متوقف می‌شود.
+- وقتی فقط آیکن کنار ساعت باز است حدود ۰٫۵۵٪ یک هسته‌ی CPU و با نوار اورلی حدود ۰٫۹٪ مصرف می‌کند.
+- خانه برای هر چیزی که حرکت می‌کند فقط یک ساعت دارد: خانه‌ی دوبعدی حدود ۲۱٪ یک هسته، خانه‌ی سه‌بعدی حدود ۳۵ تا ۳۹٪ (۶۲ فریم در ثانیه)، صفحه‌های دیگر ۲ تا ۶٪. هنگام بازی هیچ چیزی از خانه کشیده نمی‌شود.
+- زیر بار کامل فریز نمی‌کند، RivaTuner پروفایل «وصل نشو» می‌گیرد و PresentMon فقط فریم‌تایم را دنبال می‌کند.
+
+هنوز اندازه‌گیری نشده: اثر روی FPS در بازی‌های واقعی (لطفاً تجربه‌ات را گزارش کن).
+
+### پنجره‌ی برنامه
+
+- **نمودارها** و **سخت‌افزار:** نمودارهای زنده و اطلاعات کامل CPU، GPU، حافظه، ذخیره‌سازی، شبکه و سیستم؛ **هشدار** وقتی قطعه‌ای خیلی داغ می‌شود، از گرما کند می‌شود یا حافظه تقریباً پر است.
+- **مصرف اینترنت:** دانلود و آپلود هر روز، هر ساعت و هر برنامه (از سوابق خود ویندوز).
+- **جلسه‌ها:** یک ردیف برای هر بازی؛ هر جلسه یک گزارش دارد (میانگین FPS، ۱٪ / ۰٫۱٪ Low، دما، توان)، اینکه چه چیزی نرخ فریم را محدود کرد، چه چیزی احتمالاً کمک می‌کند، مقایسه با جلسه‌های قبلی، *اجرای بنچمارک*، *ذخیره به‌صورت عکس* و *خروجی برای تحلیل هوش مصنوعی*.
+- **بررسی رایانه:** اسکن فقط‌خواندنی با امتیاز سلامت قابل‌توضیح و خروجی HTML / JSON.
+- **بهینه‌ساز:** تغییرهای امن و برگشت‌پذیر (برنامه‌های استارتاپ، طرح برق، پیش‌تنظیم‌ها، فایل‌های موقت) با **Undo**؛ بدون دست‌کاری سرویس‌ها، پاک‌سازی دسته‌جمعی رجیستری یا اورکلاک.
+- **ذخیره‌سازی:** چه چیزی فضا گرفته؛ پاک‌سازی قبل از حذف نشان می‌دهد چقدر آزاد می‌شود.
+- **شخصی‌سازی:** روشن یا تیره، رنگ اصلی، اندازه‌ی رابط، **انگلیسی یا فارسی** (راست‌به‌چپ)، سبک صفحه‌ی خانه، نمای سه‌بعدی، انیمیشن شروع و اجرا با ویندوز.
+- **آپدیت:** موقع اجرا و هر ۳ ساعت در GitHub Releases دنبال نسخه‌ی جدید می‌گردد.
+
+همه‌چیز در `%APPDATA%\Lmonitor\settings.json` ذخیره می‌شود.
+
+### نیازمندی‌ها
+
+- ویندوز ۱۰ / ۱۱، ۶۴ بیتی، با **دسترسی ادمین** (برای سنسورهای سخت‌افزار).
+- **دما و توان CPU** روی بسیاری از پردازنده‌ها به درایور [PawnIO](https://pawnio.eu) نیاز دارد (نصب‌کننده پیشنهادش می‌دهد). **FPS** با [PresentMon](https://github.com/GameTechDev/PresentMon) همراه برنامه گرفته می‌شود.
+- **نمای سه‌بعدی** یک کارت گرافیک واقعی (DirectX 11) لازم دارد؛ بدون آن Lmonitor دوبعدی می‌ماند.
+- **بازی‌های دارای ضدتقلب:** Lmonitor چیزی تزریق نمی‌کند و حافظه‌ی بازی را نمی‌خواند. سنسورهای CPU از یک درایور سطح کرنل خوانده می‌شوند؛ **حالت امن ضدتقلب** (پیش‌فرض روشن) تا وقتی یک بازی محافظت‌شده‌ی شناخته‌شده باز است از آن استفاده نمی‌کند. مسئولیت استفاده با خودت است.
+- بدون تله‌متری: Lmonitor فقط برای پیدا کردن آپدیت به GitHub Releases وصل می‌شود.
+
+### اجرا از روی سورس
+
+به ویندوز، Python ۳ ۶۴ بیتی و فایل‌های سنسوری که در [docs/BUILD.md](docs/BUILD.md) آمده نیاز داری.
+
+</div>
+
+```bat
+git clone https://github.com/unrealhamed/Lmonitor.git
+cd Lmonitor
+python -m pip install -r requirements.txt
+python -m lmonitor.qt
+```
+
+<div dir="rtl">
+
+`run_qt_dev.bat` آن را بدون دسترسی ادمین اجرا می‌کند (دمای CPU نمایش داده نمی‌شود) و `run_qt_admin.bat` با ادمین. تست‌ها: `python tests/run_all.py`.
+
+### ساخت
+
+[docs/BUILD.md](docs/BUILD.md) را ببین: `build_qt.bat` پوشه‌ی برنامه را می‌سازد و `build_installer_qt.bat` فایل `Lmonitor_Setup_<version>.exe` را هم می‌سازد (به [Inno Setup 6.3+](https://jrsoftware.org/isdl.php) نیاز دارد).
+
+### ساختار پروژه
+
+| مسیر | توضیح |
+|---|---|
+| `lmonitor/engine.py` | موتور داده: سنسورها، تنظیمات، تاریخچه، جلسه‌ها، بررسی رایانه، بهینه‌ساز، ذخیره‌سازی |
+| `lmonitor/backend.py` | لایه‌ی بدون رابط بین موتور و رابط کاربری |
+| `lmonitor/hardware_layout.py`، `hw_ident.py`، `partitions.py` | داخل رایانه‌ات چه هست: بدنه، ماژول‌های رم، درایوها، پارتیشن‌ها، فن‌ها |
+| `lmonitor/qt/` | رابط Qt (PySide6 + QML) |
+| `lmonitor/qt/qml/yourpc/` | صفحه‌ی خانه‌ی «رایانه‌ی تو» (دوبعدی) |
+| `lmonitor/qt/qml/intro3d/`، `lmonitor/qt/intro3d*.py` | اینتروی سه‌بعدی و مدل سه‌بعدی زنده (Qt Quick 3D) |
+| `installer/`، `tools/`، `tests/`، `docs/` | اسکریپت نصب، ابزار ساخت، تست‌ها، یادداشت‌ها |
+
+### گزارش باگ و مشارکت
+
+یک [Issue](https://github.com/unrealhamed/Lmonitor/issues) باز کن و نسخه‌ی ویندوز، مدل GPU / CPU، نسخه‌ی Lmonitor و اگر وجود دارند فایل‌های `error.log` / `qt_error.log` از `%APPDATA%\Lmonitor` را بنویس. [CONTRIBUTING.md](CONTRIBUTING.md) را ببین.
+
+### منابع
+
+[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (سنسورها، MPL-2.0)، [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS، MIT)، [PawnIO](https://pawnio.eu) (درایور، GPL-2.0 با یک استثنا)، PySide6 / Qt (همراه با Qt Quick 3D)، psutil، pythonnet و nvidia-ml-py. جزئیات: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+
+ساخته‌شده توسط یک توسعه‌دهنده‌ی تازه‌کار به نام [unrealhamed](https://github.com/unrealhamed).
+
+</div>

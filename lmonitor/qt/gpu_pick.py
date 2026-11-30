@@ -126,3 +126,52 @@ def apply():
         return "gpu pick: no adapter with a screen"
     os.environ["QT_D3D_ADAPTER_INDEX"] = str(i)
     return "gpu pick: adapter %d" % i
+
+
+def real_gpu():
+    """False when Qt would draw on no real graphics card: only Microsoft's software adapter
+    ("Microsoft Basic Render Driver", WARP: a PC without a working GPU driver, some virtual
+    machines), or QT_D3D_ADAPTER_INDEX points at it. There the 3D view would be drawn by the
+    CPU (measured: 27 fps and a 4 s freeze in the intro), so Lmonitor stays 2D.
+    Any error: True (Qt's own checks still apply)."""
+    try:
+        ads = adapters()
+    except Exception:
+        return True
+    if not ads:
+        return True
+    def hw(a):
+        return not a[4] and a[2] != 0x1414            # 0x1414 = Microsoft (Basic Render / WARP)
+    want = os.environ.get("QT_D3D_ADAPTER_INDEX")
+    if want and want.isdigit():
+        for a in ads:
+            if a[0] == int(want):
+                return hw(a)
+    return any(hw(a) for a in ads)
+
+
+def adapter_memory():
+    """{adapter name: dedicated video memory in MB} from DXGI (64-bit; WMI's AdapterRAM stops at
+    4 GB). Used to tell a discrete card from an integrated one when its name does not say."""
+    out = {}
+    factory = ctypes.c_void_p()
+    try:
+        if ctypes.windll.dxgi.CreateDXGIFactory1(ctypes.byref(_IID_FACTORY1), ctypes.byref(factory)) != 0:
+            return out
+    except Exception:
+        return out
+    try:
+        enum1 = _method(factory, 12, ctypes.c_long, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p))
+        for i in range(16):
+            ad = ctypes.c_void_p()
+            if enum1(factory, i, ctypes.byref(ad)) != 0:
+                break
+            try:
+                desc = _Desc1()
+                _method(ad, 10, ctypes.c_long, ctypes.POINTER(_Desc1))(ad, ctypes.byref(desc))
+                out[desc.Description.strip()] = int(desc.DedicatedVideoMemory // (1024 * 1024))
+            finally:
+                _release(ad)
+    finally:
+        _release(factory)
+    return out

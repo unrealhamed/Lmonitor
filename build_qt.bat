@@ -54,7 +54,7 @@ if defined MISSING (
 echo Checking Python libraries...
 rem PySide6-Essentials holds every Qt part Lmonitor uses (the full PySide6 adds ~200 MB
 rem of add-ons it never loads). Already installed = no download.
-%PY% -m pip install --quiet pyinstaller psutil pythonnet nvidia-ml-py PySide6-Essentials
+%PY% -m pip install --quiet pyinstaller psutil pythonnet nvidia-ml-py PySide6-Essentials PySide6-Addons
 if errorlevel 1 (
     echo pip failed - check your internet connection.
     if not "%1"=="nopause" pause
@@ -87,8 +87,8 @@ echo Building. This takes a few minutes...
  --name Lmonitor --icon "%ROOT%Lmonitor.ico" --version-file "%BUILD%\version_info.txt" ^
  --distpath "%BUILD%\dist" --workpath "%BUILD%\work" --specpath "%BUILD%" ^
  --paths "%ROOT%." ^
- --hidden-import PySide6.QtWidgets --hidden-import PySide6.QtQml --hidden-import PySide6.QtQuick --exclude-module tkinter ^
- --add-data "%ROOT%lmonitor\qt\qml;lmonitor\qt\qml" --add-data "%ROOT%Lmonitor.ico;." ^
+ --hidden-import PySide6.QtWidgets --hidden-import PySide6.QtQml --hidden-import PySide6.QtQuick --hidden-import PySide6.QtQuick3D --hidden-import lmonitor.qt.mesh3d --hidden-import lmonitor.qt.intro3d --exclude-module tkinter ^
+ --add-data "%ROOT%lmonitor\qt\qml;lmonitor\qt\qml" --add-data "%ROOT%Lmonitor.ico;." --add-data "%ROOT%lmonitor\data;lmonitor\data" --hidden-import lmonitor.hardware_layout ^
  --add-binary "%ROOT%LibreHardwareMonitorLib.dll;." --add-binary "%ROOT%HidSharp.dll;." ^
  --add-binary "%ROOT%System.Memory.dll;." --add-binary "%ROOT%System.Buffers.dll;." ^
  --add-binary "%ROOT%System.Numerics.Vectors.dll;." --add-binary "%ROOT%System.Runtime.CompilerServices.Unsafe.dll;." ^

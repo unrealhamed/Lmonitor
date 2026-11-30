@@ -1,0 +1,285 @@
+import QtQuick
+import Lmonitor
+import "../components"
+import "parts"
+import "fmt.js" as F
+
+// The panel next to the picture (HANDOFF section 8): a headline, one line of context, up to
+// six readings, one tip that comes from the readings (never a made-up one) and the last
+// minutes of a temperature. `part` = "" for the whole PC, else the part that is open.
+Item {
+    id: pn
+    property var page
+    property string part: ""
+    property string shown: ""               // what is on screen (changes after the fade-out)
+    property bool wide: false               // under the picture (small window): two columns
+    readonly property real colW: wide ? (width - 28) / 2 : width
+    readonly property real contentHeight: body.height
+    readonly property var c: content(shown)
+    function intro() { body.enterAll() }
+    property real count: 1                  // the readings count up when the panel changes (0..1)
+    SequentialAnimation { id: countUp
+        ScriptAction { script: pn.count = Motion.reduced ? 1 : 0 }
+        PauseAnimation { duration: 60 }
+        NumberAnimation { target: pn; property: "count"; to: 1; duration: Motion.reduced ? 1 : 900 } }
+
+    onPartChanged: { swapOut.restart() }
+    SequentialAnimation {
+        id: swapOut
+        NumberAnimation { target: body; property: "opacity"; to: 0; duration: 180; easing.type: Easing.InQuad }
+        ScriptAction { script: { pn.shown = pn.part; body.enterAll() } }
+    }
+
+    readonly property var hw: page ? page.hw : ({})
+    readonly property var yp: page && page.yp ? page.yp : ({})
+    readonly property bool laptop: page ? page.laptop : false
+
+    function cpuTitle() { var c = hw.cpu || {}; return c.model ? (c.brand === "RYZEN" ? "Ryzen " : "Core ") + c.model : (c.name || Tr.t("Processor")) }
+    function stat(label, value, color) { return {label: label, value: value, color: color || Tokens.ypText} }
+    function maxT(a, b) { return F.known(a) && F.known(b) ? Math.max(a, b) : F.known(a) ? a : b }
+    function channels(st) {
+        var ch = {}
+        st.forEach(function (s) { var m = /Channel\s*([A-Z])/i.exec(s.slot) || /Controller\s*(\d)/i.exec(s.slot); if (m) ch[m[1]] = 1 })
+        return Object.keys(ch).length
+    }
+
+    function content(p) {
+        var cpu = yp.cpu || {}, gpu = yp.gpu || {}, ram = yp.ram, bat = yp.battery, fans = yp.fans || []
+        var hist = yp.hist || {cpu: [], gpu: []}
+        var G = hw.gpu || {}, C = hw.cpu || {}
+        if (p === "cpu") {
+            var cores = C.p_cores ? Tr.line(C.cores + Tr.t(" cores") + " (" + C.p_cores + " P + " + C.e_cores + " E)")
+                                  : (C.cores ? Tr.line(C.cores + Tr.t(" cores")) : "")
+            var tip = F.known(cpu.temp) && cpu.temp >= 90 ? Tr.t("Very hot. Check that the fans turn and that warm air can get out.")
+                    : laptop && G.discrete ? Tr.t("On most laptops the CPU and the GPU share one cooler: when the GPU works hard in a game, the CPU warms up too.")
+                    : Tr.t("The temperature is in the normal range.")
+            return {kicker: Tr.t("Processor"), kc: Tokens.ypHeat, title: cpuTitle(),
+                    context: F.join([cores, C.threads ? Tr.line(C.threads + Tr.t(" threads")) : ""]),
+                    stats: [stat(Tr.t("Temperature"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("Load"), F.pct(cpu.use)),
+                            stat(Tr.t("Power"), F.watts(cpu.power)), stat(Tr.t("Clock"), F.ghz(cpu.clock) || F.DASH),
+                            stat(Tr.t("Heatsink, est."),
+                                 F.known(F.heatsink(cpu.temp, cpu.power, laptop && G.discrete ? gpu.temp : null, laptop && G.discrete ? gpu.power : null))
+                                 ? "≈ " + F.heatsink(cpu.temp, cpu.power, laptop && G.discrete ? gpu.temp : null, laptop && G.discrete ? gpu.power : null) + " °C" : F.DASH)],
+                    tip: tip, spark: hist.cpu, sc: Tokens.ypHeat, sl: Tr.t("CPU temperature")}
+        }
+        if (p === "gpu") {
+            var vr = gpu.vram
+            var lim = gpu.limit === "power" ? Tr.t("Held back by its power limit, not by heat: this is normal under full load.")
+                    : gpu.limit === "thermal" ? Tr.t("Slowing down because of heat. Check the fans and the air flow.")
+                    : F.known(gpu.use) && gpu.use < 30 && page.game ? Tr.t("The graphics card has room to spare: the game is limited by something else (often the CPU or a frame cap).")
+                    : Tr.t("Running without limits right now.")
+            return {kicker: Tr.t(laptop ? "Graphics" : "Graphics card"), kc: laptop ? Tokens.ypWarm : Tokens.ypHot,
+                    title: F.shortGpu(G.name) || Tr.t("Graphics"),
+                    context: F.join([vr ? Math.round(vr[1]) + " GB" : "", G.spec && G.spec.known ? G.spec.slots + Tr.t(" slots") + " · " + G.spec.length + " mm" : ""]),
+                    stats: [stat(Tr.t("Temperature"), F.temp(gpu.temp), Tokens.ypTemp(gpu.temp)), stat(Tr.t("Load"), F.pct(gpu.use)),
+                            stat(Tr.t("Clock"), F.ghz(gpu.clock) || F.DASH), stat(Tr.t("Power"), F.watts(gpu.power)),
+                            stat(Tr.t("Video memory"), vr ? vr[0].toFixed(1) + " / " + Math.round(vr[1]) + " GB" : F.DASH),
+                            stat(Tr.t("Fan"), F.known(gpu.fan_pct) ? F.pct(gpu.fan_pct) : gpu.fans && gpu.fans.length ? F.rpm(gpu.fans[0]) : F.DASH)],
+                    tip: lim, spark: hist.gpu, sc: laptop ? Tokens.ypWarm : Tokens.ypHot, sl: Tr.t("GPU temperature")}
+        }
+        if (p === "ram") {
+            var stv = (hw.ram || {}).sticks || [], s0 = stv[0] || {}
+            var total = stv.reduce(function (a, s) { return a + (s.gb || 0) }, 0) || (hw.ram || {}).total_gb
+            var empty = Math.max(0, ((hw.ram || {}).slots || 0) - stv.length)
+            var full = ram && ram.used / ram.total > 0.85
+            return {kicker: Tr.t("Memory"), kc: Tokens.ypWrite,
+                    title: F.join([total + " GB", s0.type && s0.speed ? s0.type + "-" + s0.speed : s0.type || ""]),
+                    context: F.join([stv.length ? stv.length + " × " + s0.gb + " GB" : "", s0.form || "",
+                                     stv.length > 1 && channels(stv) > 1 ? Tr.t("dual channel") : ""]),
+                    stats: [stat(Tr.t("In use"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("Free"), ram ? F.gb(ram.total - ram.used) : F.DASH, Tokens.accent),
+                            stat(Tr.t("Speed"), s0.speed ? s0.speed + " MT/s" : F.DASH)],
+                    tip: full ? Tr.t("Memory is almost full: closing programs you do not use frees some for the game.")
+                         : empty > 0 ? Tr.line(empty + Tr.t(empty === 1 ? " slot is empty: you can add memory later." : " slots are empty: you can add memory later."))
+                         : Tr.t("Plenty of free memory right now."),
+                    spark: null}
+        }
+        if (p === "nvme" || p === "ssd" || p === "hdd" || p === "nvme2") {
+            var dv = (hw.drives || []).filter(function (x) { return x.kind !== "usb" })
+            var list = dv.filter(function (x) { return p === "ssd" ? x.kind !== "nvme" && x.kind !== "hdd" : x.kind === (p === "hdd" ? "hdd" : "nvme") })
+            var dd = (p === "nvme2" ? list[1] : list[0]) || dv[0] || {}
+            var dl = yp.drives && dd.id !== undefined ? yp.drives[dd.id] || {} : {}
+            var low = F.known(dl.free_gb) && dd.size_gb && dl.free_gb / dd.size_gb < 0.1
+            var kind = dd.kind === "nvme" ? "NVMe" : dd.kind === "hdd" ? Tr.t("Hard drive") : dd.kind === "sata_ssd" ? "SATA SSD" : Tr.t(F.driveLabel(dd.kind))
+            return {disk: dd.id,
+                    kicker: Tr.line(Tr.t(dd.letters && dd.letters.indexOf("C:") >= 0 ? "System drive" : "Drive") + (dd.letters && dd.letters.length ? " · " + dd.letters.join(" ") : "")),
+                    kc: Tokens.ypRead, title: dd.model || kind,
+                    context: F.join([kind, F.size(dd.size_gb)]),
+                    stats: [stat(Tr.t("Temperature"), F.temp(dl.temp), Tokens.ypTemp(dl.temp)), stat(Tr.t("Free"), F.known(dl.free_gb) ? F.size(dl.free_gb) : F.DASH, low ? Tokens.ypRed : Tokens.accent),
+                            stat(Tr.t("Health"), dl.health ? Tr.t(dl.health) : F.DASH, dl.health === "Healthy" ? Tokens.accent : Tokens.ypText),
+                            stat(Tr.t("Read"), F.mbs(dl.read), Tokens.ypRead), stat(Tr.t("Write"), F.mbs(dl.write), Tokens.ypWrite)],
+                    tip: low ? Tr.t("Less than a tenth is free. Windows and games slow down on a full drive: Storage can find what to clean.")
+                         : dd.kind === "hdd" ? Tr.t("A hard drive is much slower than an SSD: games load faster from an SSD.")
+                         : Tr.t("Enough free space."),
+                    spark: null}
+        }
+        if (p === "battery") {
+            var B = hw.battery || {}, b = bat || {}, hb = F.batHealth(b, B)
+            return {kicker: Tr.t("Battery"), kc: Tokens.accent,
+                    title: b.plugged ? Tr.t(F.known(b.rate_w) && b.rate_w > 0 ? "Plugged in · charging" : "Plugged in") : Tr.t("On battery"),
+                    context: !b.plugged && b.secs_left ? Tr.line(F.duration(b.secs_left) + Tr.t(" left")) : "",
+                    stats: [stat(Tr.t("Charge"), F.pct(b.pct), Tokens.accent),
+                            stat(Tr.t("Rate"), F.rateW(b.rate_w)),
+                            stat(Tr.t("Now"), F.wh(b.remaining_wh)),
+                            stat(Tr.t("Health"), F.known(hb) ? hb + "%" : F.DASH, F.known(hb) && hb < 80 ? Tokens.ypWarm : Tokens.accent),
+                            stat(Tr.t("Full charge"), F.wh(F.known(b.full_wh) ? b.full_wh : B.full_wh)),
+                            stat(Tr.t("Design"), F.wh(F.known(b.design_wh) ? b.design_wh : B.design_wh)),
+                            stat(Tr.t("Cycles"), F.known(B.cycles) ? String(B.cycles) : Tr.t("Not reported"))],
+                    tip: F.known(hb) ? (hb >= 80 ? Tr.t("Health is good. Keeping the charge between 20% and 80% day to day slows wear.")
+                                                 : Tr.line(Tr.t("The battery holds ") + hb + Tr.t("% of the charge it held when new.")))
+                         : Tr.t("Windows does not report this battery's health without admin rights."),
+                    spark: null}
+        }
+        if (p === "fans") {
+            var fi = yp.fan_info || {}
+            var n = fans.length || (F.known(fi.count) ? fi.count : 0)   // the count can be known without the speeds
+            return {kicker: Tr.t("Cooling"), kc: Tokens.ypRead,
+                    title: n ? Tr.line(n + Tr.t(n === 1 ? " fan" : " fans") + (fans.length ? " · " + F.rpm(F.avg(fans)) : "")) : Tr.t("Fans"),
+                    context: laptop ? Tr.t("Air in from the bottom, out through the back vents") : Tr.t("Air in at the front, out at the back and top"),
+                    stats: fans.slice(0, 6).map(function (v, i) { var nm = (yp.fan_names || [])[i]
+                        return stat(nm ? Tr.line(Tr.rtl ? Tr.t("fan") + " " + Tr.t(nm) : nm + " " + Tr.t("fan"))
+                                      : Tr.line(Tr.t("Fan") + " " + (i + 1)), F.rpm(v)) }),
+                    tip: !fans.length ? Tr.t("This PC does not report its fan speeds to Windows, so the fans turn at an even pace here.")
+                         : F.avg(fans) <= 0 ? Tr.t("The fans are stopped: the laptop is cool enough without them.")
+                         : F.known(cpu.temp) && cpu.temp >= 85 ? Tr.t("Hot and the fans are busy: more room for air under the laptop helps.")
+                         : Tr.t("The fans follow the temperature on their own."),
+                    spark: null}
+        }
+        if (p === "psu") {
+            return {kicker: Tr.t("Power"), kc: Tokens.accent,
+                    title: F.known(yp.power) ? Tr.line("≈ " + Math.round(yp.power) + Tr.t(" W by CPU + GPU")) : Tr.t("Power"),
+                    context: Tr.t("Estimated from the CPU and GPU sensors"),
+                    stats: [stat(Tr.t("GPU"), F.watts(gpu.power), Tokens.ypHot), stat(Tr.t("CPU"), F.watts(cpu.power), Tokens.ypHeat)],
+                    tip: Tr.t("No program can read the power supply itself, so this is what the CPU and the GPU report. The rest of the PC adds a little on top."),
+                    spark: null}
+        }
+        // ---- the whole PC
+        var hot = maxT(cpu.temp, gpu.temp)
+        var g = page ? page.game : null
+        var title = !F.known(hot) ? Tr.t("Watching your PC") : hot >= 88 ? Tr.t("Running hot") : hot >= 75 ? Tr.t("Warm, but fine") : Tr.t("Running cool and steady")
+        var ctx = g ? F.join([g.name, g.fps + " FPS", page.now.recording ? Tr.t("recording session") : ""])
+                : laptop && bat ? Tr.t(bat.plugged ? "Idle · plugged in" : "Idle · on battery") : Tr.t("Idle")
+        var s = laptop
+            ? [stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("GPU"), G.discrete ? F.temp(gpu.temp) : F.DASH, Tokens.ypTemp(gpu.temp)),
+               stat(Tr.t("Battery"), bat ? F.pct(bat.pct) : F.DASH, Tokens.accent), stat(Tr.t("Fans"), fans.length ? F.rpm(F.avg(fans)) : F.DASH),
+               stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("Power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH)]
+            : [stat("FPS", g ? String(g.fps) : F.DASH, Tokens.accent), stat(Tr.t("1% low"), g && g.low ? String(g.low) : F.DASH),
+               stat(Tr.t("Power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH),
+               stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("GPU"), F.temp(gpu.temp), Tokens.ypTemp(gpu.temp)),
+               stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH)]
+        var tipT = gpu.limit === "thermal" ? Tr.t("The graphics card is slowing down because of heat right now.")
+                 : F.known(hot) && hot >= 88 ? Tr.t("Something is running hot: open the hottest part to see why.")
+                 : laptop && G.discrete ? Tr.t("CPU and GPU share one cooler here: click either one to see how.")
+                 : Tr.t("Click any part: the graphics card opens layer by layer.")
+        return {kicker: Tr.t("Right now"), kc: Tokens.accent, title: title, context: ctx, stats: s, tip: tipT,
+                spark: laptop ? hist.cpu : hist.gpu, sc: laptop ? Tokens.ypHeat : Tokens.ypHot,
+                sl: laptop ? Tr.t("CPU temperature") : Tr.t("GPU temperature")}
+    }
+
+    Grid {
+        id: body
+        width: parent.width
+        y: pn.wide ? 0 : Math.max(0, (pn.height - height) / 2)
+        columns: pn.wide ? 2 : 1
+        columnSpacing: 28; rowSpacing: pn.wide ? 16 : 20
+        // each line rises into place one after the other when the panel changes
+        function enterAll() {
+            opacity = 1
+            for (var i = 0; i < children.length; ++i) if (children[i].rise) children[i].rise(i * 60)
+            countUp.restart()
+        }
+
+        component Rise: Item {
+            id: ri
+            property real k: 1
+            opacity: k
+            transform: Translate { y: 12 * (1 - ri.k) }
+            function rise(delay) { k = 0; rp.duration = delay; ra.restart() }
+            SequentialAnimation { id: ra
+                PauseAnimation { id: rp; duration: 0 }
+                NumberAnimation { target: ri; property: "k"; to: 1; duration: 450; easing.type: Easing.OutCubic } }
+        }
+
+        Rise {                                              // headline
+            width: pn.colW; height: hcol.height
+            Column {
+                id: hcol; width: parent.width; spacing: 5
+                Text { text: Tr.rtl ? pn.c.kicker : pn.c.kicker.toUpperCase(); color: pn.c.kc
+                       font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: Tr.rtl ? 0 : 0.9 }
+                Text { width: parent.width; text: pn.c.title; color: Tokens.text; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                       font.family: Tokens.fontDisplay; font.pixelSize: 22; font.weight: Font.Bold }
+                Text { width: parent.width; text: pn.c.context; color: Tokens.sub; visible: text !== ""; wrapMode: Text.WordWrap
+                       font.family: Tokens.font; font.pointSize: 9.375 }
+            }
+        }
+        Rise {                                              // the readings, three a row
+            width: pn.colW; height: grid.height
+            Grid {
+                id: grid; width: parent.width; columns: 3; rowSpacing: 14; columnSpacing: 10
+                Repeater {
+                    model: pn.c.stats
+                    Column {
+                        width: (grid.width - 20) / 3; spacing: 3
+                        Text { width: parent.width; text: modelData.label; color: Tokens.ypDim; elide: Text.ElideRight
+                               font.family: Tokens.font; font.pixelSize: 11 }
+                        Text { width: parent.width; text: F.counted(modelData.value, pn.count); color: modelData.color; elide: Text.ElideRight
+                               font.family: Tokens.font; font.pixelSize: 15; font.weight: Font.Bold
+                               Behavior on color { ColorAnimation { duration: 400 } } }
+                    }
+                }
+            }
+        }
+        Rise {                                              // a drive: its partitions (1.27.0)
+            id: partsR
+            // asked again with every reading (once a second): the free space stays current
+            readonly property var parts: { var tick = pn.yp; return pn.c && pn.c.disk !== undefined ? backend.partitionsOf(pn.c.disk) : null }
+            readonly property bool drive: pn.c !== null && pn.c.disk !== undefined
+            function bsize(b) { return b === null || b === undefined ? F.DASH : b < 1e9 ? Math.round(b / 1e6) + " MB" : F.size(b / 1e9) }
+            function pname(p) {
+                if (p.letter) return p.letter + (p.label ? "  " + p.label : "")
+                return Tr.t(p.kind === "efi" ? "EFI system" : p.kind === "msr" ? "Microsoft reserved" : p.kind === "recovery" ? "Recovery" : "Not mounted")
+            }
+            width: pn.colW; height: partsCol.height; visible: drive
+            Column {
+                id: partsCol; width: parent.width; spacing: 6
+                Text { text: !partsR.parts ? Tr.t("Reading partitions...")
+                             : Tr.line(Tr.t("Partitions") + " · " + partsR.parts.length)
+                       color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.Bold }
+                Repeater {
+                    model: partsR.parts || []
+                    Item {
+                        width: partsCol.width; height: 38
+                        Text { y: 0; width: parent.width * 0.5; elide: Text.ElideRight; text: partsR.pname(modelData)
+                               color: modelData.letter ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        // used / total and the share used; a dash = Windows does not report it (not 0)
+                        Text { anchors.right: parent.right; y: 0; LayoutMirroring.enabled: false
+                               text: (F.known(modelData.used) ? partsR.bsize(modelData.used) + " / " : F.DASH + " / ") + partsR.bsize(modelData.size)
+                                     + (F.known(modelData.pct) ? "  ·  " + modelData.pct + "%" : "")
+                               color: Tokens.ypText; font.family: Tokens.font; font.pixelSize: 12 }
+                        Rectangle { y: 20; width: parent.width; height: 4; radius: 2; color: Tokens.ypPartHi
+                                    Rectangle { height: 4; radius: 2; width: parent.width * (F.known(modelData.pct) ? modelData.pct / 100 : 0)
+                                                color: modelData.pct >= 90 ? Tokens.ypRed : Tokens.ypRead } }
+                        Text { y: 26; text: F.known(modelData.free) ? Tr.line(partsR.bsize(modelData.free) + " " + Tr.t("free")) : (modelData.fs ? "" : Tr.t("no readable volume"))
+                               color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 10 }
+                    }
+                }
+            }
+        }
+        Rise {                                              // the tip
+            width: pn.colW; height: tipBox.height; visible: pn.c.tip !== ""
+            Rectangle {
+                id: tipBox; width: parent.width; height: tipText.implicitHeight + 24; radius: 12
+                color: Tokens.light ? "#F1F4F8" : "#12161D"; border.width: 1; border.color: Tokens.line
+                Text { id: tipText; x: 14; y: 12; width: parent.width - 28; text: pn.c.tip; wrapMode: Text.WordWrap
+                       color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.375; lineHeight: 1.25 }
+            }
+        }
+        Rise {                                              // a temperature over the last minute
+            readonly property var vals: (pn.c.spark || []).filter(function (v) { return F.known(v) })
+            width: pn.colW; height: 66; visible: vals.length > 1
+            Text { text: pn.c.sl || ""; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11 }
+            Text { anchors.right: parent.right; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11
+                   text: parent.vals.length ? Math.round(Math.min.apply(null, parent.vals)) + " – " + Math.round(Math.max.apply(null, parent.vals)) + " °C" : "" }
+            LiveSpark { y: 20; width: parent.width; height: 46; values: pn.c.spark || []; color: pn.c.sc || Tokens.accent; maxValue: 0 }
+        }
+    }
+}

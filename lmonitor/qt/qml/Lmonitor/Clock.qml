@@ -8,10 +8,12 @@ QtObject {
     id: clk
     property real now: Date.now()
     property bool active: true
-    // At most ~70 steps a second: on a 120 / 144 / 165 Hz screen every frame was redrawn,
-    // which looks the same as every other frame but costs twice the work.
-    property FrameAnimation ticker: FrameAnimation {
+    // A plain ~60-a-second timer, not a per-frame animation: a per-frame animation makes Qt draw
+    // the window at the screen's full refresh rate (144 / 165 Hz laptops) - twice the work for
+    // the same picture. (Was a FrameAnimation capped at ~70 steps, which still drew every frame.)
+    property Timer ticker: Timer {
+        interval: 16; repeat: true
         running: clk.active
-        onTriggered: { var t = Date.now(); if (t - clk.now >= 14) clk.now = t }
+        onTriggered: clk.now = Date.now()
     }
 }

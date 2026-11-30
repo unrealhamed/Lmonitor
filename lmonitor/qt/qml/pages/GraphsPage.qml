@@ -177,7 +177,7 @@ Item {
             Text { visible: page.fanNames.length === 0; anchors.centerIn: parent; width: parent.width - 60
                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: Tokens.dim
                    font.family: Tokens.font; font.pixelSize: Tokens.fsBody
-                   text: Tr.t("No fan speed sensor was found. Fan RPM needs administrator rights, and some laptops do not expose their fans to software. The graph starts when you open this page.") }
+                   text: Tr.t("No fan speed sensor was found. Fan RPM needs administrator rights, and some laptops do not expose their fans to software.") }
             Rectangle { anchors.fill: parent; radius: Tokens.radius; color: "transparent"
                         border.width: 1; border.color: Tokens.accent; visible: fanMouse.containsMouse }
             MouseArea { id: fanMouse; anchors.fill: parent; enabled: page.fanNames.length > 0

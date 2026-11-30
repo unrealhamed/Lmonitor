@@ -15,8 +15,74 @@ Item {
                     onPicked: function (i) { backend.setSetting("language", i === 1 ? "fa" : "en") } }
     }
 
+    Flickable {                                         // scrolls when the window is small
+        id: flick
+        y: head.height + 12; width: parent.width; height: parent.height - y
+        contentHeight: col.height; clip: true
+        boundsBehavior: Flickable.StopAtBounds
     Column {
-        y: head.height + 12; width: parent.width; spacing: page.g
+        id: col
+        width: parent.width; spacing: page.g
+
+        Row {
+            width: parent.width; spacing: page.g
+            Card {                                      // ---- which Home page
+                width: (parent.width - page.g) / 2; height: 148
+                Text { x: 20; y: 18; text: Tr.t("Home page"); color: Tokens.text
+                       font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
+                Text { x: 20; y: 42; width: parent.width - 40; elide: Text.ElideRight
+                       text: Tr.t("Your PC: a live drawing of this computer. Classic: the cards.")
+                       color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12 }
+                Segmented { x: 20; y: 80; width: parent.width - 40
+                            model: [Tr.t("Your PC"), Tr.t("Classic")]
+                            index: page.s.home_style === "classic" ? 1 : 0
+                            onPicked: function (i) { backend.setSetting("home_style", i === 1 ? "classic" : "yourpc") } }
+            }
+            Card {                                      // ---- motion
+                width: (parent.width - page.g) / 2; height: 148
+                Text { x: 20; y: 18; text: Tr.t("Motion"); color: Tokens.text
+                       font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
+                Text { x: 20; y: 42; width: parent.width - 40; elide: Text.ElideRight
+                       text: page.s.motion === "auto" ? Tr.t(page.s.sys_anim === false ? "Like Windows: animations are off there, so reduced here."
+                                                                                       : "Like Windows: fans turn, air and heat move.")
+                             : page.s.motion === "reduced" ? Tr.t("Reduced: nothing moves on its own; changes are quick fades.")
+                             : Tr.t("Full: fans turn, air and heat move.")
+                       color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12 }
+                Segmented { x: 20; y: 80; width: parent.width - 40
+                            model: [Tr.t("Like Windows"), Tr.t("Full"), Tr.t("Reduced")]
+                            index: ["auto", "full", "reduced"].indexOf(page.s.motion || "auto")
+                            onPicked: function (i) { backend.setSetting("motion", ["auto", "full", "reduced"][i]) } }
+            }
+        }
+
+        Card {                                          // ---- 3D view
+            id: card3d
+            width: parent.width; height: 78
+            // the children sit in the card's inner item, so they ask the card by its id
+            readonly property bool can: GraphicsInfo.api !== GraphicsInfo.Software
+            Text { x: 20; y: 18; text: Tr.t("3D view"); color: Tokens.text
+                   font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
+            Text { x: 20; y: 42; width: parent.width - 120; elide: Text.ElideRight
+                   color: card3d.can ? Tokens.sub : Tokens.warn; font.family: Tokens.font; font.pixelSize: 12
+                   text: card3d.can ? Tr.t("Your PC drawn in 3D, laid out like your model: turn it, take it apart. Uses more of the graphics card.")
+                                    : Tr.t("Not available: Windows is drawing Lmonitor without the graphics card.") }
+            ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
+                           enabled: card3d.can; checked: page.s.view3d === true
+                           onToggled: function (v) { backend.setSetting("view3d", v) } }
+        }
+
+        Card {                                          // ---- the start animation
+            width: parent.width; height: 78
+            Text { x: 20; y: 18; text: Tr.t("Start animation"); color: Tokens.text
+                   font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
+            Text { x: 20; y: 42; width: parent.width - 120; elide: Text.ElideRight
+                   color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12
+                   text: page.s.sys_anim === false ? Tr.t("Off while Windows' animations are off.")
+                         : Tr.t("Your PC in 3D at every start, then Home. Esc or a click skips it.") }
+            ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
+                           checked: page.s.intro !== "off"
+                           onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } }
+        }
 
         Card {                                          // ---- start with Windows
             width: parent.width; height: 78
@@ -123,5 +189,6 @@ Item {
                             onPicked: function (i) { backend.setSetting("ui_scale", backend.uiScales[i]) } }
             }
         }
+    }
     }
 }

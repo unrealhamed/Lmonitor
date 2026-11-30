@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Lmonitor
 import "../components"
 
@@ -18,6 +19,7 @@ Item {
     property int other: -1
     property var cmp: ({})
     property string saved: ""
+    property string savedKind: "picture"        // what the box above the report talks about: picture / ai
     property bool renaming: false
     // the name belongs to the program: every session of it, now and later, shows it
     function saveName() { tools.programRename(page.rep.exe || "", nameEdit.text); page.renaming = false }
@@ -48,9 +50,18 @@ Item {
         Qt.callLater(function () {
             var a = report.mapToItem(null, 0, 0), b = report.mapToItem(null, report.width, report.height)
             var path = tools.sessionImagePath(page.rep.game || "session")
-            // then it says at the top where the picture is
-            page.saved = tools.saveWindowArea(a.x, a.y, b.x, b.y, path) ? path : "!"
-            flick.contentY = 0
+            // The whole window content is drawn into a picture by Qt itself (exactly what is shown,
+            // also in Persian), then the report part is cut out of it. (Before, Python asked
+            // Windows for the window, and the installed program got an object that cannot draw
+            // itself: "The picture could not be saved.")
+            var root = page.Window.window ? page.Window.window.contentItem : null
+            var ok = root && root.grabToImage(function (res) {
+                var tmp = tools.tempImagePath()
+                var good = res.saveToFile(tmp) && tools.cropImage(tmp, a.x, a.y, b.x, b.y, root.width, path)
+                page.saved = good ? path : "!"           // then it says at the top where the picture is
+                flick.contentY = 0
+            })
+            if (!ok) page.saved = "!"
         })
     }
 
@@ -239,7 +250,9 @@ Item {
                 border.width: 1; border.color: page.saved === "!" ? Tokens.danger : Tokens.accent
                 Column {
                     id: savedCol; x: 14; y: 12; width: parent.width - 28 - (openPic.visible ? openPic.width + 12 : 0); spacing: 4
-                    Text { text: page.saved === "!" ? Tr.t("The picture could not be saved.") : Tr.t("Picture saved here:")
+                    Text { text: page.savedKind === "ai"
+                                 ? (page.saved === "!" ? Tr.t("The file could not be saved.") : Tr.t("File for AI analysis saved here:"))
+                                 : (page.saved === "!" ? Tr.t("The picture could not be saved.") : Tr.t("Picture saved here:"))
                            color: page.saved === "!" ? Tokens.danger : Tokens.text
                            font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
                     TextEdit { visible: page.saved !== "!"; width: parent.width; wrapMode: TextEdit.WrapAnywhere
@@ -400,7 +413,9 @@ Item {
                 Pill { label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare with another session")
                        primary: !page.comparing
                        onClicked: { page.comparing = !page.comparing; page.other = -1; page.reload() } }
-                Pill { label: Tr.t("Save as picture"); onClicked: page.savePicture() }
+                Pill { label: Tr.t("Save as picture"); onClicked: { page.savedKind = "picture"; page.savePicture() } }
+                Pill { label: Tr.t("Export for AI analysis")
+                       onClicked: { page.savedKind = "ai"; var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!" } }
                 Pill { label: page.details ? Tr.t("Hide details") : Tr.t("Show all details"); onClicked: page.details = !page.details }
                 ConfirmButton { danger: true; label: Tr.t("Delete this session"); question: Tr.t("Delete it?")
                                 onConfirmed: tools.sessionDelete(page.sel) }

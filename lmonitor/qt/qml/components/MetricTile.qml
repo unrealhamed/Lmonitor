@@ -37,7 +37,8 @@ Card {
         anchors.right: parent.right; anchors.rightMargin: 18; y: 20
         readonly property color c: root.status === "none" ? Tokens.dim : Tokens.statusColor(root.status)
         // narrow cards: only the colored dot, so the name is not cut off
-        width: root.width >= 250 ? badgeRow.width + 16 : 22; height: 22; radius: 6; color: Tokens.tint(c, 0.13)
+        visible: root.width >= 200
+        width: !visible ? 0 : root.width >= 250 ? badgeRow.width + 16 : 22; height: 22; radius: 6; color: Tokens.tint(c, 0.13)
         Row { id: badgeRow; anchors.centerIn: parent; spacing: 6
               Rectangle { width: 7; height: 7; radius: 4; color: badge.c; anchors.verticalCenter: parent.verticalCenter }
               Text { visible: root.width >= 250; text: Tokens.statusText(root.status); color: badge.c
@@ -67,7 +68,8 @@ Card {
         visible: root.bar >= 0
         x: 18; y: parent.height - 24; width: parent.width - 36; height: 6; radius: 3; color: Tokens.lineStrong
         Rectangle { height: parent.height; radius: 3; color: root.tone
-                    width: parent.width * Math.max(0, Math.min(1, root.bar))
+                    // in 2 % steps: an animation on every small change each second drew the window at full rate
+                    width: parent.width * Math.round(Math.max(0, Math.min(1, root.bar)) * 50) / 50
                     Behavior on width { NumberAnimation { duration: 250 } } }
     }
 }

@@ -50,6 +50,7 @@ class Bridge(QObject):
     _game_switched = Signal()          # a game started / ended: its own overlay settings
     _bench_finished = Signal(str)      # worker thread -> UI thread
     trayInfo = Signal(str, str)        # a calm message next to the clock (title, text)
+    layoutChanged = Signal()           # Your PC: the detected parts
 
     HUD_EMPTY = {"items": [], "accent": "#35d6ff", "window": 60}
     FALLBACK_FONTS = ("Consolas", "Cascadia Mono", "Courier New")
@@ -135,6 +136,105 @@ class Bridge(QObject):
     def _auto_check(self):
         if self._upd["state"] in ("none", "error", "idle"):
             self.checkUpdate()
+
+    _intro = None
+    has3d = False           # set by app.py: Qt Quick 3D is there and a real graphics card draws
+    engine = None           # set by app.py (the 3D types are registered on it when first needed)
+    _ready3d = False
+
+    def _release3d(self, tries=0):
+        """After the 3D view was turned off and QML dropped its scene: free what Python kept of it
+        and give the freed memory back to Windows."""
+        if self._b.settings["view3d"]:
+            return
+        try:
+            import gc
+            from lmonitor.qt import intro3d, mesh3d
+            if not intro3d.release() and tries < 5:
+                QTimer.singleShot(1000, lambda: self._release3d(tries + 1))
+                return
+            mesh3d._CACHE.clear()
+            gc.collect()
+            WinApi.trim_memory()
+        except Exception:
+            Logger.error("3d release")
+
+    _parts = None
+
+    @Slot(str, result="QVariant")
+    def partitionsOf(self, disk):
+        """The partitions of one physical drive (Windows' disk number) with their used / free space,
+        or None while the first read runs. Asking reads them again on a thread when the list is
+        older than 15 s (a drive's panel asks once a second while it is open)."""
+        try:
+            if Bridge._parts is None:
+                from lmonitor.partitions import Partitions
+                Bridge._parts = Partitions()
+            Bridge._parts.refresh()
+            a = Bridge._parts.all()
+            return None if a is None else a.get(str(disk), [])
+        except Exception:
+            Logger.error("partitions")
+            return None
+
+    def prepare3d(self):
+        """Load Qt Quick 3D and register the 3D types (qml/intro3d, real3d/) the first time the 3D
+        view is turned on, and start drawing its textures on a worker thread. Home starts in 2D, so
+        a start in 2D never loads any of it (RAM, start time). False when it cannot work."""
+        if not Bridge.has3d:
+            return False
+        if not Bridge._ready3d:
+            try:
+                from lmonitor.qt import mesh3d, intro3d
+                ok = mesh3d.register() and intro3d.register(Bridge.engine)
+            except Exception:
+                Logger.error("3d view")
+                ok = False
+            if not ok:
+                Bridge.has3d = False
+                return False
+            Bridge._ready3d = True
+        from lmonitor.qt import intro3d
+        try:
+            p = self.introPlan or {}
+            intro3d.prewarm(p.get("brand") or p.get("family") or "LMONITOR", pc=p.get("laptop") is not True)
+        except Exception:
+            Logger.error("intro3d prewarm")
+        return True
+
+    @Property(bool, constant=True)
+    def lowEnd(self):
+        """A weak PC: 4 logical processors or fewer, 4 GB of RAM or less, or no real graphics card
+        (Windows draws with the CPU). The Home drawing then moves 30 times a second, not 50."""
+        try:
+            import psutil
+            from lmonitor.qt import gpu_pick
+            return bool((psutil.cpu_count() or 8) <= 4 or psutil.virtual_memory().total <= 4.2 * 1024 ** 3
+                        or not gpu_pick.real_gpu())
+        except Exception:
+            return False
+
+    @Property(bool, constant=True)
+    def real3d(self):
+        return bool(Bridge.has3d)
+
+    @Property("QVariantMap", constant=True)
+    def introPlan(self):
+        """The launch intro to play now (qml/intro3d/Intro3D.qml); decided once per start."""
+        if self._intro is None:
+            try:
+                self._intro = self._b.intro_plan("--startup" in sys.argv)
+            except Exception:
+                Logger.error("intro plan")
+                self._intro = {"mode": "none"}
+        return self._intro
+
+    @Slot(str)
+    def introPlayed(self, mode):
+        try:
+            self._b.intro_played(mode)
+        except Exception:
+            Logger.error("intro played")
 
     @Property(bool, constant=True)
     def startHidden(self):
@@ -438,6 +538,50 @@ class Bridge(QObject):
                 self._b.set_setting(k, v)
         self.settingsTouched()
 
+    # ---- Your PC (Home): which parts this PC has. Detected once on a worker thread; this
+    # only looks every second until it is there (then the timer stops).
+    _layout_v, _layout_timer = None, None
+
+    @Property("QVariantMap", notify=layoutChanged)
+    def hardwareLayout(self):
+        if self._layout_v is None:
+            self._layout_v = {"ready": False}
+            self._layout_poll()
+        return self._layout_v
+
+    def _layout_poll(self):
+        try:
+            v = self._b.hardware_layout()
+        except Exception:
+            Logger.error("qt hardware layout")
+            v = {"ready": True, "kind": "desktop", "failed": True}
+        if v.get("ready"):
+            if self._layout_timer is not None:
+                self._layout_timer.stop()
+            if v is not self._layout_v:
+                self._layout_v = v
+                self.layoutChanged.emit()
+            return
+        if self._layout_timer is None:
+            self._layout_timer = QTimer(self)
+            self._layout_timer.setInterval(500)
+            self._layout_timer.timeout.connect(self._layout_poll)
+        self._layout_timer.start()
+
+    @Slot(bool)
+    def setYourPcOpen(self, on):
+        """The Your PC page is on screen: its live part readings are added to the data."""
+        self._b.yourpc_open = bool(on)
+        if on:
+            self._wake.set()
+
+    @Slot()
+    def redetectLayout(self):
+        self._b.redetect_layout()
+        self._layout_v = {"ready": False}
+        self.layoutChanged.emit()
+        self._layout_poll()
+
     # ---- What's new: shown once after an update (components/WhatsNew.qml)
     _wn = None
 
@@ -534,7 +678,10 @@ class Bridge(QObject):
     def addQmlError(self, text):
         """QML load / runtime errors: shown in the window and kept in qt_error.log."""
         self._qml_errors = (self._qml_errors + [text])[-8:]
-        self.qmlErrorsChanged.emit()
+        try:
+            self.qmlErrorsChanged.emit()
+        except RuntimeError:                # the program is closing: the bridge is already gone
+            return
         Logger.error("qml", text)
 
     @Property(str, notify=qmlErrorsChanged)
@@ -737,7 +884,11 @@ class Bridge(QObject):
     def setSetting(self, key, value):
         if isinstance(value, float) and value.is_integer():
             value = int(value)
+        if key == "view3d" and value and not self.prepare3d():
+            return                      # no Qt Quick 3D / no real graphics card: stays 2D
         if self._b.set_setting(key, value):
+            if key == "view3d" and not value and Bridge._ready3d:
+                QTimer.singleShot(1500, self._release3d)
             self.settingsTouched()
 
     @Slot(str, bool)

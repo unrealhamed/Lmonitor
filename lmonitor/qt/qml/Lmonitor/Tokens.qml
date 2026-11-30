@@ -35,6 +35,42 @@ QtObject {
     readonly property color ram: green
     readonly property color disk: orange
     readonly property color track: lineStrong          // empty part of a bar or ring
+    // ---- "Your PC" drawing (docs/design/your-pc/HANDOFF.md section 1): the hardware is drawn
+    // in these colors; the light mode keeps the same parts on a pale stage
+    readonly property color ypCase: light ? "#F4F6F9" : "#11151B"
+    readonly property color ypInner: light ? "#E3E7ED" : "#1A1F27"
+    readonly property color ypBoard: light ? "#E9EDF2" : "#141922"
+    readonly property color ypTrace: light ? "#D8DEE6" : "#19202A"
+    readonly property color ypLine: light ? "#C3CAD4" : "#2B323D"
+    readonly property color ypLineHi: light ? "#A8B1BD" : "#3A4250"
+    readonly property color ypHole: light ? "#D5DBE3" : "#0A0D11"
+    readonly property color ypPart: light ? "#DCE1E8" : "#1B2029"
+    readonly property color ypPartHi: light ? "#CBD2DB" : "#262C36"
+    readonly property color ypChip: light ? "#C4CBD5" : "#2A303A"
+    readonly property color ypSlot: light ? "#EEF1F5" : "#0F1318"
+    readonly property color ypBlade: light ? "#B9C1CC" : "#3A4250"
+    readonly property color ypHub: light ? "#D0D6DE" : "#1B2028"
+    readonly property color ypShroudTop: light ? "#E4E8EE" : "#2A303A"
+    readonly property color ypShroudBot: light ? "#D3D9E1" : "#171B22"
+    readonly property color ypPcb: light ? "#CFE7DD" : "#0F2620"
+    readonly property color ypPcbLine: light ? "#8CC2AE" : "#2A5446"
+    readonly property color ypText: light ? "#1D2430" : "#E8EBF0"
+    readonly property color ypSub: light ? "#5B6574" : "#8A93A3"
+    readonly property color ypDim: light ? "#7A8494" : "#5F6878"
+    readonly property color ypCaps: light ? "#677181" : "#7D8696"
+    readonly property color ypHeat: light ? "#E08A1E" : "#FFA94D"
+    readonly property color ypHot: light ? "#E2562B" : "#FF7A45"
+    readonly property color ypWarm: light ? "#C99A12" : "#F5C451"
+    readonly property color ypRed: light ? "#D93C3C" : "#FF5D5D"
+    readonly property color ypRead: light ? "#1F86D6" : "#5AB8FF"
+    readonly property color ypWrite: light ? "#7B55D6" : "#B18CFF"
+    readonly property color ypCopperA: "#C9824A"
+    readonly property color ypCopperB: "#8E5A33"
+    readonly property color ypDash: "#FFC08A"
+    function ypTemp(v) {                 // temperature -> color (the design's heat scale)
+        return v === null || v === undefined ? ypText : v >= 85 ? ypRed : v >= 75 ? ypHot
+             : v >= 60 ? ypHeat : v >= 45 ? ypWarm : accent
+    }
     function fg(a) { return Qt.rgba(text.r, text.g, text.b, a) }
     function accentA(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
     function tint(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }

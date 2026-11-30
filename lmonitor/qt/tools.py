@@ -277,27 +277,75 @@ class Tools(QObject):
         safe = re.sub(r'[\\/:*?"<>|]+', "_", game or "session")[:60].strip() or "session"
         return os.path.join(pics, "%s %s.png" % (safe, _t.strftime("%Y-%m-%d %H-%M-%S")))
 
+    main_window = None          # the QML main window (set by app.py)
+
+    @Slot(result=str)
+    def tempImagePath(self):
+        import tempfile
+        return os.path.join(tempfile.gettempdir(), "lmonitor_window.png")
+
+    @Slot(str, float, float, float, float, float, str, result=bool)
+    def cropImage(self, src, x1, y1, x2, y2, full_w, dst):
+        """Cut the area (window coordinates) out of a picture of the whole window and save it."""
+        try:
+            from PySide6.QtGui import QImage
+            img = QImage(src)
+            if img.isNull():
+                return False
+            k = img.width() / max(1.0, full_w)          # picture pixels per window unit
+            left, top = min(x1, x2), min(y1, y2)
+            w, h = abs(x2 - x1), abs(y2 - y1)
+            from PySide6.QtCore import QRect
+            # only what is really in the window (a long report goes on below it: no black band)
+            r = QRect(int(left * k), int(top * k), int(w * k), int(h * k)).intersected(img.rect())
+            part = img.copy(r)
+            ok = not part.isNull() and part.width() > 1 and bool(part.save(dst, "PNG"))
+            try:
+                os.remove(src)
+            except OSError:
+                pass
+            return ok
+        except Exception:
+            Logger.error("save report picture")
+            return False
+
     @Slot(float, float, float, float, str, result=bool)
     def saveWindowArea(self, x1, y1, x2, y2, path):
         """Save a part of the main window as a picture (exactly what is on screen, so a
         Persian report looks the same as in the window)."""
         try:
-            import shiboken6
             from PySide6.QtGui import QGuiApplication
-            from PySide6.QtQuick import QQuickWindow
-            win = next((w for w in QGuiApplication.topLevelWindows() if w.title() == "Lmonitor"), None)
-            if win is None:
-                return False
-            qw = shiboken6.wrapInstance(shiboken6.getCppPointer(win)[0], QQuickWindow)
-            img = qw.grabWindow()
-            k = img.width() / max(1, qw.width())
             left, top = min(x1, x2), min(y1, y2)
             w, h = abs(x2 - x1), abs(y2 - y1)
-            part = img.copy(int(left * k), int(top * k), int(w * k), int(h * k))
+            win = self.main_window
+            if win is None:
+                win = next((x for x in QGuiApplication.topLevelWindows() if x.title() == "Lmonitor"), None)
+            if win is None:
+                return False
+            if hasattr(win, "grabWindow"):            # the QML window itself: draws exactly what is shown
+                img = win.grabWindow()
+                k = img.width() / max(1, win.width())
+                part = img.copy(int(left * k), int(top * k), int(w * k), int(h * k))
+            else:
+                # a plain QWindow object (seen in the installed program: "no attribute grabWindow"):
+                # take that area of the screen instead
+                g = win.geometry()
+                part = win.screen().grabWindow(0, int(g.x() + left), int(g.y() + top), int(w), int(h))
+            if part.isNull() or part.width() < 2:
+                return False
             return bool(part.save(path, "PNG"))
         except Exception:
             Logger.error("save report picture")
             return False
+
+    @Slot(int, result=str)
+    def sessionAiExport(self, sid):
+        """Write the "for AI analysis" file of one session -> its path ("" = failed)."""
+        try:
+            return self._b.session_ai_export(sid, lang=self._b.settings["language"])
+        except Exception:
+            Logger.error("qt ai export")
+            return ""
 
     @Slot(str)
     def showFile(self, path):

@@ -70,10 +70,11 @@ Item {
     // ---- layout
     readonly property real y0: head.height + 12
     readonly property real tileH: 158
-    readonly property real leftW: Math.round((width - 2 * g) * 0.31)
+    readonly property bool narrow: width < 980
+    readonly property real leftW: Math.round((width - 2 * g) * (narrow ? 0.27 : 0.31))
     readonly property real rx: leftW + g                         // the right part
     readonly property real rw: width - rx
-    readonly property real bigW: Math.round((rw - 2 * g) * 0.40)  // CPU / GPU
+    readonly property real bigW: Math.round((rw - 2 * g) * (narrow ? 0.36 : 0.40))  // CPU / GPU
     readonly property real smallW: (rw - bigW - 2 * g) / 2         // memory / storage
     readonly property real y1: y0 + 2 * tileH + 2 * g              // the bottom row
     readonly property real botH: height - y1
@@ -122,6 +123,9 @@ Item {
                     id: insItem
                     property bool open: false
                     width: parent.width; height: insCol.height + 8
+                    // shown only when it fits in the card completely (a small window has room for
+                    // fewer insights; before, the last ones ran over the card's edge)
+                    visible: 16 + y + height <= insCard.height - 8
                     Rectangle { y: 6; width: 7; height: 7; radius: 4; color: page.sevColor(modelData.sev) }
                     Column {
                         id: insCol; x: 16; width: parent.width - 16; spacing: 2
@@ -222,7 +226,7 @@ Item {
         Text { x: 20; y: 16; text: Tr.t("Performance"); color: Tokens.text
                font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
         Row {
-            x: 20; y: 42; spacing: 16
+            x: 20; y: 50; spacing: 16
             Repeater {
                 model: 3
                 Row {
@@ -235,11 +239,11 @@ Item {
                 }
             }
         }
-        Segmented { anchors.right: parent.right; anchors.rightMargin: 18; y: 14; width: 170
+        Segmented { anchors.right: parent.right; anchors.rightMargin: 18; y: 12; width: 170; height: 32
                     model: backend.rangeNames; index: backend.rangeIndex
                     onPicked: function (i) { backend.setRange(i) } }
         GraphChart {
-            x: 14; y: 70; width: parent.width - 30; height: parent.height - 70 - 14
+            x: 14; y: 76; width: parent.width - 30; height: parent.height - 76 - 14
             series: [page.pd.c_use || [], page.pd.r_use || [], page.pd.g_use || []]
             colors: [Tokens.cpu, Tokens.ram, Tokens.gpu]; fill: false; maxValue: 100; unit: "%"
             slots: page.pd.points || 60; slotMs: page.pd.slot_ms || 1000

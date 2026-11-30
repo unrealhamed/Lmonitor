@@ -329,8 +329,114 @@ Item {
     // ---- anything else: a calm pulse
     Rectangle {
         visible: ["netusage", "hours", "meter", "frametime", "smooth", "design", "lightdark", "dashboard", "simple",
-                  "report", "alerts", "profiles"].indexOf(art.kind) < 0
+                  "report", "alerts", "profiles", "intro"].indexOf(art.kind) < 0
         anchors.centerIn: parent; width: 60 + 20 * Math.sin(art.t * 2 * Math.PI); height: width; radius: width / 2
         color: Tokens.accentA(0.25); border.width: 2; border.color: Tokens.accent
+    }
+
+    // ---- Your PC: a small laptop drawn from below - parts rise in, fans turn, heat moves,
+    // then one part is circled and its label draws itself
+    Item {
+        visible: art.kind === "yourpc"
+        anchors.centerIn: parent; width: 300; height: 150
+        Rectangle { x: 20; y: 12; width: 190; height: 126; radius: 14; color: Tokens.ypCase; border.width: 1; border.color: Tokens.ypLine
+                    opacity: art.step(0, 0.12) }
+        Repeater {
+            model: [40, 150]
+            Item {
+                x: modelData; y: 30; width: 40; height: 40
+                opacity: art.step(0.08 + index * 0.06, 0.25 + index * 0.06)
+                Rectangle { anchors.fill: parent; radius: 20; color: Tokens.ypHole; border.width: 1; border.color: Tokens.ypLine }
+                Repeater { model: 7
+                           Rectangle { x: 18; y: 4; width: 4; height: 16; radius: 2; color: Tokens.ypBlade
+                                       transformOrigin: Item.Bottom; rotation: index * 360 / 7 + art.t * 720 } }
+                Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: Tokens.ypHub }
+            }
+        }
+        Repeater {
+            model: [[84, 38, 26, 28], [118, 36, 30, 32]]
+            Rectangle { x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; radius: 4
+                        color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLineHi
+                        opacity: art.step(0.2 + index * 0.06, 0.35 + index * 0.06)
+                        transform: Translate { y: 8 * (1 - parent.opacity) } }
+        }
+        Rectangle { x: 80; y: 76; width: 70; height: 7; radius: 3; color: "#B0703F"; opacity: art.step(0.3, 0.42) }
+        Rectangle { x: 80 + 70 * ((art.t * 3) % 1); y: 77; width: 8; height: 5; radius: 2; color: Tokens.ypDash; opacity: art.step(0.42, 0.5) }
+        Rectangle { x: 50; y: 96; width: 130; height: 30; radius: 6; color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLineHi
+                    opacity: art.step(0.32, 0.45)
+                    Rectangle { x: 6; y: 22; height: 3; radius: 1.5; color: Tokens.accent; width: 118 * art.step(0.4, 0.7) } }
+        Rectangle { x: 92 - 22; y: 52 - 22; width: 44; height: 44; radius: 22; color: "transparent"; border.width: 2; border.color: Tokens.accent
+                    opacity: art.step(0.55, 0.65); scale: 0.6 + 0.4 * art.step(0.55, 0.7) }
+        Rectangle { x: 114; y: 51; height: 1.5; color: Tokens.ypLineHi; width: 110 * art.step(0.62, 0.78) }
+        Text { x: 230; y: 34; text: "CPU"; color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: 10; font.weight: Font.Bold
+               opacity: art.step(0.74, 0.84) }
+        Text { x: 230; y: 48; text: Math.round(58 * art.step(0.74, 0.95)) + " °C"; color: Tokens.ypHeat
+               font.family: Tokens.font; font.pixelSize: 17; font.weight: Font.Bold; opacity: art.step(0.74, 0.84) }
+    }
+
+    // ---- the launch intro: the name rises letter by letter, a laptop flies in and its lid
+    // opens, the screen lights up, then it settles into the small Home drawing
+    Item {
+        visible: art.kind === "intro"
+        anchors.centerIn: parent; width: 300; height: 150
+        readonly property real nameOut: art.step(0.3, 0.38)
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter; y: 52
+            opacity: 1 - parent.nameOut
+            Repeater {
+                model: ["L", "M", "O", "N", "I", "T", "O", "R"]
+                Text { text: modelData; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 28; font.weight: Font.ExtraBold
+                       readonly property real k: art.step(0.02 + index * 0.025, 0.12 + index * 0.025)
+                       opacity: k; transform: Translate { y: 14 * (1 - k) } }
+            }
+        }
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 92; height: 2; radius: 1; color: Tokens.accent
+                    width: 150 * art.step(0.14, 0.28); opacity: 1 - parent.nameOut }
+        Item {                                  // the laptop: flies in, the lid opens, then it settles
+            id: lap
+            readonly property real fly: art.step(0.36, 0.5)
+            readonly property real lid: art.step(0.5, 0.64)
+            readonly property real settle: art.step(0.8, 0.95)
+            x: 150; y: 104
+            opacity: fly
+            scale: (0.4 + 0.6 * fly) * (1 - 0.25 * settle)
+            Rectangle { x: -80; y: -6; width: 160; height: 12; radius: 4; color: Tokens.ypCase; border.width: 1; border.color: Tokens.ypLine }
+            Rectangle {                         // the lid, hinged at the deck
+                x: -74; y: -6 - 86; width: 148; height: 86; radius: 6
+                color: Tokens.light ? "#E4E8EE" : "#151920"; border.width: 1; border.color: Tokens.ypLineHi
+                transform: Scale { origin.y: 86; yScale: Math.max(0.04, lap.lid) }
+                Rectangle { anchors.fill: parent; anchors.margins: 7; radius: 3; color: Tokens.accent
+                            opacity: 0.18 + 0.5 * art.step(0.62, 0.72) * (1 - 0.5 * lap.settle) }
+            }
+            Rectangle {                         // the power-on wave
+                anchors.centerIn: parent; width: 60 + 260 * art.step(0.68, 0.85); height: width; radius: width / 2
+                color: "transparent"; border.width: 2; border.color: Tokens.accent; opacity: 1 - art.step(0.68, 0.85)
+                visible: art.t > 0.68 && art.t < 0.85
+            }
+        }
+    }
+
+    // ---- look inside: the layers of a graphics card fly apart and settle back
+    Item {
+        visible: art.kind === "exploded"
+        anchors.centerIn: parent; width: 300; height: 150
+        readonly property real open: art.step(0.1, 0.45) * (1 - art.step(0.8, 0.98))
+        Repeater {
+            model: [{c: Tokens.light ? "#DDE2E8" : "#1E232B", d: 42}, {c: Tokens.ypPcb, d: 14},
+                    {c: Tokens.light ? "#E4E8EE" : "#151920", d: -14}, {c: Tokens.light ? "#E8ECF1" : "#2E3540", d: -42}]
+            Item {
+                x: 150; y: 75 + modelData.d * parent.open
+                Item {
+                    transform: Matrix4x4 { matrix: Qt.matrix4x4(0.866, -0.866, 0, 0, 0.5, 0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                    Rectangle { x: -70; y: -30; width: 140; height: 60; radius: 6; color: modelData.c; border.width: 1; border.color: Tokens.ypLineHi }
+                    Rectangle { visible: index === 1; x: -12; y: -12; width: 24; height: 24; radius: 3; color: Tokens.ypHot }
+                    Repeater { model: index === 2 ? 4 : 0
+                               Rectangle { x: -66; y: -22 + index * 14; width: 132; height: 4; radius: 2; color: "#B0703F" } }
+                    Repeater { model: index === 3 ? 2 : 0
+                               Rectangle { x: -50 + index * 54; y: -22; width: 44; height: 44; radius: 22; color: Tokens.ypHole
+                                           border.width: 1; border.color: Tokens.ypLine } }
+                }
+            }
+        }
     }
 }
