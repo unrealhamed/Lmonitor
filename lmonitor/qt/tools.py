@@ -90,7 +90,7 @@ class Tools(QObject):
             return (s.busy, s.progress, s.version, id(s.last))
         if name == "reports":
             return (b.reports.busy, b.reports.version, id(b.reports.last),
-                    b.scanner.running, b.scanner.progress, b.scanner.version)
+                    b.scanner.running, b.scanner.progress, b.scanner.version, b.slowdown.version)
         return (b.sessions.version, b.sessions.status()[0], b.settings["sessions_on"], self._sess_gen)
 
     _sess_gen = 0
@@ -117,10 +117,6 @@ class Tools(QObject):
         self._poll()
 
     # ---- Diagnostics
-    @Slot()
-    def diagScan(self):
-        self._b.scanner.start()
-        self._bump("diag")
 
     @Slot(str)
     def diagOpen(self, target):
@@ -227,9 +223,9 @@ class Tools(QObject):
         self._bump("reports")
 
     @Slot()
-    def repBuild(self):
-        r = self._b.reports
-        r.run(r.build)
+    def slowCheck(self):
+        """PC check: watch the PC for a few seconds and say what slows it down right now."""
+        self._b.slowdown_start()
         self._bump("reports")
 
     @Slot(str)
@@ -309,34 +305,6 @@ class Tools(QObject):
             Logger.error("save report picture")
             return False
 
-    @Slot(float, float, float, float, str, result=bool)
-    def saveWindowArea(self, x1, y1, x2, y2, path):
-        """Save a part of the main window as a picture (exactly what is on screen, so a
-        Persian report looks the same as in the window)."""
-        try:
-            from PySide6.QtGui import QGuiApplication
-            left, top = min(x1, x2), min(y1, y2)
-            w, h = abs(x2 - x1), abs(y2 - y1)
-            win = self.main_window
-            if win is None:
-                win = next((x for x in QGuiApplication.topLevelWindows() if x.title() == "Lmonitor"), None)
-            if win is None:
-                return False
-            if hasattr(win, "grabWindow"):            # the QML window itself: draws exactly what is shown
-                img = win.grabWindow()
-                k = img.width() / max(1, win.width())
-                part = img.copy(int(left * k), int(top * k), int(w * k), int(h * k))
-            else:
-                # a plain QWindow object (seen in the installed program: "no attribute grabWindow"):
-                # take that area of the screen instead
-                g = win.geometry()
-                part = win.screen().grabWindow(0, int(g.x() + left), int(g.y() + top), int(w), int(h))
-            if part.isNull() or part.width() < 2:
-                return False
-            return bool(part.save(path, "PNG"))
-        except Exception:
-            Logger.error("save report picture")
-            return False
 
     @Slot(int, result=str)
     def sessionAiExport(self, sid):
@@ -357,13 +325,6 @@ class Tools(QObject):
         except Exception:
             Logger.error("show file")
 
-    @Slot(int, result="QVariantList")
-    def sessionDetail(self, sid):
-        try:
-            return self._b.session_detail(sid)
-        except Exception:
-            Logger.error("qt session detail")
-            return []
 
     @Slot("QVariantList")
     def sessionsDelete(self, ids):
@@ -394,14 +355,6 @@ class Tools(QObject):
         Tools._sess_gen += 1
         self._bump("sessions")
 
-    @Slot(int, str)
-    def sessionRename(self, sid, title):
-        try:
-            self._b.session_store.rename(sid, title)
-        except Exception:
-            Logger.error("qt session rename")
-        Tools._sess_gen += 1
-        self._bump("sessions")
 
     @Slot()
     def benchStart(self):

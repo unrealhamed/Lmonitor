@@ -40,6 +40,7 @@ class Bridge(QObject):
     _covered_seen = Signal(bool)
     updateChanged = Signal()
     updateFound = Signal(str)          # a new version was just found (tray message)
+    pageRequested = Signal(str)        # open a page of the window by its label (tray menu)
     mandatoryShown = Signal()          # a mandatory update: the window must come up (app.py shows it)
     autostartChanged = Signal()
     _update_done = Signal(dict)
@@ -415,6 +416,7 @@ class Bridge(QObject):
             # behind a full-screen game the window is not drawn, but the readings go on
             # at their normal pace, so the charts have no holes when you come back
             busy = self._ui_visible or (self.host is not None and self.host.wanted()) or self._hud_wanted()
+            self._b.idle = not busy and not self._hud_page and not getattr(self._b, "graph_fast", False)
             period = self._b.telemetry.interval if busy else self.HIDDEN_PERIOD
             # the time spent reading counts, so the readings stay evenly spaced
             self._wake.wait(max(0.05, period - (time.monotonic() - started)))
@@ -451,9 +453,12 @@ class Bridge(QObject):
                     texts = b.overlay_read()
                     self._last_texts = texts
                     self._overlay_sampled.emit(b.overlay_view(texts))
-                    # FPS in the bar: 5 times a second, so the number and its graph move
-                    # steadily (the reading itself is cheap - frames are already in memory)
-                    wait = self.BAR_FPS_PERIOD if fps_in_bar else max(0.5, float(b.settings["refresh"]))
+                    # FPS in the bar: 5 times a second while a game draws frames, so the number and
+                    # its graph move steadily (the reading itself is cheap - frames are already in
+                    # memory). No game (FPS "N/A"): at the normal pace (1.29.0: it was 5 times a
+                    # second all day long for a bar that only said N/A)
+                    game = fps_in_bar and (texts.get("fps") or ("N/A",))[0] != "N/A"
+                    wait = self.BAR_FPS_PERIOD if game else max(0.5, float(b.settings["refresh"]))
                 b.graph_fast = self._graph_fast and self._ui_visible and not self._covered
                 if hud or self._hud_page or b.graph_fast:
                     # the graph overlay (or its settings page): new data once per reading -
@@ -494,6 +499,8 @@ class Bridge(QObject):
             self._load_hw()
 
     def _on_overlay(self, data):
+        if data == self._ov:            # 1.29.0: the same numbers - the bar is not laid out and drawn again
+            return
         self._ov = data
         self.overlayChanged.emit()
 
@@ -630,12 +637,6 @@ class Bridge(QObject):
         if on:
             self._wake.set()
 
-    @Slot()
-    def redetectLayout(self):
-        self._b.redetect_layout()
-        self._layout_v = {"ready": False}
-        self.layoutChanged.emit()
-        self._layout_poll()
 
     # ---- What's new: shown once after an update (components/WhatsNew.qml)
     _wn = None

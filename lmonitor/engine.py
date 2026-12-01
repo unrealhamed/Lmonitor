@@ -24,7 +24,6 @@ from collections import deque, namedtuple
 from copy import deepcopy
 from ctypes import wintypes
 
-import clr
 import psutil
 
 try:
@@ -972,10 +971,26 @@ class LibreHardwareHost:
         self.gpu_hw = None   # AMD / Intel GPU, or NVIDIA when NVML has gaps
         self.gpu_type = ""
         self.gpu = {}        # role -> sensor
+        # 1.29.0: opened on its own thread. Opening it (.NET, the driver, every CPU / GPU sensor)
+        # took ~0.55 s on the window's thread before the window could appear; until it is open
+        # every reader sees "not loaded yet" - the same state as anti-cheat safe mode.
+        self.loading = True
+        if getattr(LibreHardwareHost, "SYNC", False):
+            self._open_now()
+        else:
+            threading.Thread(target=self._open_now, name="sensor library open", daemon=True).start()
+
+    SYNC = False            # tests: open on the calling thread
+
+    def _open_now(self):
         try:
-            self._open()
+            with HW_LOCK:
+                if not self.suspended:
+                    self._open()
         except Exception:
             Logger.error("init LibreHardwareMonitor")
+        finally:
+            self.loading = False
 
     # ---- small helpers
     @staticmethod
@@ -1013,6 +1028,7 @@ class LibreHardwareHost:
 
     # ---- start-up
     def _open(self):
+        import clr          # .NET (~0.2 s to load): only here, on the sensor library's own thread
         clr.AddReference(Paths.LHM_DLL)
         from LibreHardwareMonitor.Hardware import Computer
         self.computer = Computer()
@@ -1401,6 +1417,26 @@ class GpuReader:
     power_limit = None      # NVIDIA: the clock is held down by the power limit (None = unknown)
     POWER_BITS = 0x04 | 0x80                          # SW power cap / HW power brake (NVML)
     _lhm = False                                      # the sensor library is needed too
+    fan_rpms = ()                                     # NVIDIA: each fan's RPM (NVML), () = none reported
+
+    def _nvml_fan_rpms(self):
+        """Each fan's speed in RPM straight from the driver (one cheap call per fan), or ()."""
+        nv = pynvml
+        fn = getattr(nv, "nvmlDeviceGetNumFans", None)
+        n = self._q(fn) if fn is not None else None
+        if not n:
+            return ()
+        out = []
+        try:
+            get = nv._nvmlGetFunctionPointer("nvmlDeviceGetFanSpeedRPM")
+            for i in range(int(n)):
+                info = nv.c_nvmlFanSpeedInfo_t()
+                info.version, info.fan = nv.nvmlFanSpeedInfo_v1, i
+                if get(self.handle, ctypes.byref(info)) == 0:
+                    out.append(int(info.speed))
+        except Exception as e:
+            self.errors["fan rpm"] = repr(e)[:90]
+        return tuple(out)
 
     def _reader(self):
         if self._bg is None:
@@ -1427,6 +1463,7 @@ class GpuReader:
                 mem = (m.used / 1024**3, m.total / 1024**3)
             fn = getattr(nv, "nvmlDeviceGetFanSpeed", None)
             fan = self._q(fn) if fn is not None else None
+            self.fan_rpms = self._nvml_fan_rpms()
             # the driver's own answer to "is the clock held down because of heat?"
             # (software or hardware thermal slowdown); None when the driver does not say
             fn = (getattr(nv, "nvmlDeviceGetCurrentClocksEventReasons", None)
@@ -2137,6 +2174,14 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.29.0", "since": "1.28.2", "slides": (
+            {"art": "simple", "kind": "new", "title": "Why is my PC slow?",
+             "text": "PC check can now tell you what slows your PC down right now: the programs that keep the processor, memory or drives busy, Windows' own background work, heat limits and the power state - each in plain words with what you can do. It is also in the tray menu."},
+            {"art": "smooth", "kind": "fix", "title": "Lighter and quicker to start",
+             "text": "The window opens about half a second sooner, and Lmonitor uses 40 - 50 % less processor time in the background: an NVIDIA graphics card is no longer read twice."},
+            {"art": "simple", "kind": "fix", "title": "Clearer pages",
+             "text": "PC check counts only what needs your attention and lists the rest as good to know. The Hardware page shows your real network card instead of every virtual layer, and every fan Lmonitor can read. The tray menu speaks your language."},),
+         },
         {"version": "1.28.2", "since": "1.28.1", "slides": (
             {"art": "frametime", "kind": "fix", "title": "FPS that keeps up",
              "text": "The FPS number now follows the newest frames, so a sudden drop shows up about as fast as Windows hands the frames over - not seconds later. A game that freezes shows it at once instead of keeping its last number."},
@@ -2304,7 +2349,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.28.2"
+    VERSION = "1.29.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -3325,13 +3370,25 @@ class SensorReader:
         self._bg.poke(self.FAST if fast else None)
         return self._data
 
+    def _gpu_by_library(self):
+        """Read the graphics card through the sensor library too? Not for an NVIDIA card that NVML
+        reads (1.29.0): updating it there cost ~50 ms every 2 s on the author's RTX 4070 Laptop,
+        all the time, for nothing NVML does not give (its fan speeds come from NVML below)."""
+        g = self.gpu
+        return not (g is not None and getattr(g, "available", False) and not getattr(g, "_lhm", False))
+
     @hw_locked
     def _read(self):
         h = self.host
         hardware = list(h.extra_hw)
-        if h.gpu_hw is not None:
+        if h.gpu_hw is not None and self._gpu_by_library():
             hardware.append(h.gpu_hw)
         out = []
+        if not self._gpu_by_library():       # NVIDIA via NVML: its fans in the same list
+            name = getattr(self.gpu, "name", "") or "NVIDIA GPU"
+            rpms = getattr(self.gpu, "fan_rpms", ()) or ()
+            for i, r in enumerate(rpms):
+                out.append(("GpuNvidia", name, "Fan", "GPU Fan" + (" %d" % (i + 1) if len(rpms) > 1 else ""), float(r)))
         for hw in hardware:
             try:
                 hw.Update()
@@ -6285,6 +6342,235 @@ class Storage:
             return None
 
 
+# =============================================================== Slowdown check
+class SlowdownCheck:
+    """"Is something slowing my PC right now?" (PC check page, 1.29.0).
+
+    Measures for a few seconds - which programs keep the processor, the memory and the drives
+    busy, known Windows background work (virus scan, updates, search indexing), heat limits and
+    the power state - and explains what it found in plain words, with the programs by name.
+    It only reads. Nothing is closed or changed; the findings say what the user can do.
+
+    measure() takes two snapshots `seconds` apart; analyze() is pure (tests feed it numbers)."""
+    SECONDS = 4.0
+    CPU_BUSY = 85.0          # % of the whole processor, averaged over the measurement
+    PROC_CPU = 25.0          # % of the whole processor for one program to be named as the cause
+    RAM_FULL = 90.0          # % of memory in use
+    RAM_LOW_GB = 1.0         # available memory
+    COMMIT_FULL = 90.0       # % of the commit limit (memory + page file) in use
+    PROC_IO_MB = 20.0        # MB/s read + written by one program
+    DISK_BUSY_MB = 60.0      # MB/s on all drives together
+    CPU_HOT = 95.0           # °C: most processors slow themselves down from about here
+    GPU_HOT = 87.0
+    # Windows' own background work, by process name -> what it is
+    BACKGROUND = {"msmpeng.exe": "Microsoft Defender (virus scan)",
+                  "mpdefendercoreservice.exe": "Microsoft Defender (virus scan)",
+                  "tiworker.exe": "Windows Update (installing)",
+                  "trustedinstaller.exe": "Windows Update (installing)",
+                  "mousocoreworker.exe": "Windows Update",
+                  "wuauclt.exe": "Windows Update",
+                  "searchindexer.exe": "Windows Search (indexing files)",
+                  "searchprotocolhost.exe": "Windows Search (indexing files)",
+                  "compattelrunner.exe": "Windows compatibility check",
+                  "onedrive.exe": "OneDrive (syncing files)",
+                  "sdxhelper.exe": "Microsoft Office (updating)",
+                  "officeclicktorun.exe": "Microsoft Office (updating)"}
+    BACKGROUND_CPU = 8.0     # % of the whole processor
+    BACKGROUND_IO_MB = 5.0
+
+    def __init__(self):
+        self.busy = False
+        self.result = None       # the last analyze() output
+        self.version = 0
+        self.when = 0.0
+
+    # ---- reading
+    @staticmethod
+    def _snapshot():
+        """{pid: (name, cpu seconds, working set bytes, io bytes)} of every program, in one Windows
+        call (process_usage: a few ms, and it sees protected ones like the virus scanner too -
+        asking each program through psutil took ~0.4 s and was refused for those)."""
+        return {pid: (name, cpu / 1e7, ws, io) for pid, (name, cpu, ws, io) in process_usage().items()}
+
+    @staticmethod
+    def _commit():
+        """(% of the commit limit in use) from GetPerformanceInfo, or None."""
+        class PI(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("CommitTotal", ctypes.c_size_t), ("CommitLimit", ctypes.c_size_t),
+                        ("CommitPeak", ctypes.c_size_t), ("PhysicalTotal", ctypes.c_size_t),
+                        ("PhysicalAvailable", ctypes.c_size_t), ("SystemCache", ctypes.c_size_t),
+                        ("KernelTotal", ctypes.c_size_t), ("KernelPaged", ctypes.c_size_t),
+                        ("KernelNonpaged", ctypes.c_size_t), ("PageSize", ctypes.c_size_t),
+                        ("HandleCount", wintypes.DWORD), ("ProcessCount", wintypes.DWORD),
+                        ("ThreadCount", wintypes.DWORD)]
+        try:
+            pi = PI()
+            pi.cb = ctypes.sizeof(pi)
+            if ctypes.windll.psapi.GetPerformanceInfo(ctypes.byref(pi), pi.cb) and pi.CommitLimit:
+                return pi.CommitTotal / pi.CommitLimit * 100.0
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
+    def _power():
+        """(on battery?, Windows battery saver on?) - (None, None) when unknown."""
+        class SPS(ctypes.Structure):
+            _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
+                        ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
+                        ("BatteryLifeTime", wintypes.DWORD), ("BatteryFullLifeTime", wintypes.DWORD)]
+        try:
+            s = SPS()
+            if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)):
+                no_battery = s.BatteryFlag == 128
+                on_batt = None if s.ACLineStatus == 255 or no_battery else s.ACLineStatus == 0
+                return on_batt, bool(s.SystemStatusFlag & 1)
+        except Exception:
+            pass
+        return None, None
+
+    def measure(self, sensors=None, seconds=None):
+        """Two snapshots `seconds` apart -> the numbers analyze() needs. sensors() -> {c_temp, g_temp,
+        g_use, gpu_thermal, gpu_power_limit, plan} from the readings Lmonitor already has."""
+        seconds = self.SECONDS if seconds is None else seconds
+        load = CpuLoad()
+        disk0 = psutil.disk_io_counters()
+        a, t0 = self._snapshot(), time.perf_counter()
+        time.sleep(seconds)
+        b, dt = self._snapshot(), time.perf_counter() - t0
+        cpu = load.read()
+        disk1 = psutil.disk_io_counters()
+        n = psutil.cpu_count() or 1
+        procs = []
+        for pid, (name, cs, rss, io) in b.items():
+            old = a.get(pid)
+            if old is None or old[0] != name or pid == 0:      # pid 0 = "System Idle Process"
+                continue
+            cpu_p = max(0.0, (cs - old[1]) / dt / n * 100.0)
+            io_mb = (io - old[3]) / dt / 2**20 if io is not None and old[3] is not None else None
+            procs.append({"name": name, "cpu": cpu_p, "rss_gb": rss / 2**30, "io_mb": io_mb})
+        vm = psutil.virtual_memory()
+        disk_mb = None
+        if disk0 and disk1:
+            disk_mb = ((disk1.read_bytes - disk0.read_bytes) + (disk1.write_bytes - disk0.write_bytes)) / dt / 2**20
+        on_batt, saver = self._power()
+        s = {}
+        try:
+            s = sensors() if sensors else {}
+        except Exception:
+            Logger.error("slowdown sensors")
+        return {"cpu": cpu, "procs": procs, "ram_pct": vm.percent, "ram_avail_gb": vm.available / 2**30,
+                "ram_total_gb": vm.total / 2**30, "commit_pct": self._commit(), "disk_mb": disk_mb,
+                "on_battery": on_batt, "saver": saver, "seconds": dt, **s}
+
+    # ---- explaining
+    @classmethod
+    def _top(cls, procs, key, n=3, floor=0.0):
+        """The n programs with the most `key`, the same program's copies added up (chrome.exe x 20)."""
+        agg = {}
+        for p in procs:
+            v = p.get(key)
+            if v is None:
+                continue
+            k = p["name"]
+            agg[k] = agg.get(k, 0.0) + v
+        rows = sorted(agg.items(), key=lambda x: -x[1])
+        return [(k, v) for k, v in rows[:n] if v > floor]
+
+    @classmethod
+    def analyze(cls, m):
+        """-> {"ok": bool, "findings": [{sev, kind, title, items: [[name, value text]], explain, fix}],
+        "summary": [[label, value text]]}. Plain data; texts are English (fa.js translates)."""
+        f = []
+        procs = m.get("procs") or []
+        # windows' background work first: it explains much of what follows
+        bg = {}
+        for p in procs:
+            what = cls.BACKGROUND.get(p["name"].lower())
+            if what and (p["cpu"] >= cls.BACKGROUND_CPU or (p.get("io_mb") or 0) >= cls.BACKGROUND_IO_MB):
+                a = bg.setdefault(what, [0.0, 0.0])
+                a[0] += p["cpu"]
+                a[1] += p.get("io_mb") or 0.0
+        if bg:
+            f.append({"sev": "notice", "kind": "background", "title": "Windows is working in the background",
+                      "items": [[k, "%d%% CPU · %.0f MB/s" % (round(v[0]), v[1])] for k, v in sorted(bg.items(), key=lambda x: -x[1][0])],
+                      "explain": "Windows runs these by itself now and then. They take processor time and drive speed while they run, so games and programs can feel slower.",
+                      "fix": "Usually it is done within minutes - let it finish, ideally not while you play. Windows Update and virus scans can be scheduled for times you are away."})
+        cpu = m.get("cpu")
+        if cpu is not None and cpu >= cls.CPU_BUSY:
+            top = cls._top(procs, "cpu", floor=1.0)
+            f.append({"sev": "warn", "kind": "cpu", "title": "The processor is almost fully busy",
+                      "items": [[k, "%d%%" % round(v)] for k, v in top],
+                      "explain": "The processor was almost fully in use. Everything else has to wait for it, which feels like lag and stutter.",
+                      "fix": "Close what you do not need from the list (Task Manager: Ctrl + Shift + Esc). If it is a game or a video export, that is simply its work."})
+        else:
+            hog = cls._top(procs, "cpu", n=1, floor=cls.PROC_CPU)
+            if hog:
+                f.append({"sev": "notice", "kind": "cpu_one", "title": "One program uses a lot of the processor",
+                          "items": [[hog[0][0], "%d%%" % round(hog[0][1])]],
+                          "explain": "It keeps a large part of the processor busy even though the processor as a whole still has room.",
+                          "fix": "If you are not using it right now, closing it frees that time for your game or work."})
+        ram, avail, commit = m.get("ram_pct"), m.get("ram_avail_gb"), m.get("commit_pct")
+        if (ram is not None and ram >= cls.RAM_FULL) or (avail is not None and avail < cls.RAM_LOW_GB) \
+                or (commit is not None and commit >= cls.COMMIT_FULL):
+            top = cls._top(procs, "rss_gb", floor=0.05)
+            f.append({"sev": "warn", "kind": "ram", "title": "Memory is almost full",
+                      "items": [[k, "%.1f GB" % v] for k, v in top],
+                      "explain": "When memory runs out, Windows moves data to the drive, which is much slower - programs pause and games stutter.",
+                      "fix": "Close programs you are not using, starting with the biggest in the list. Many browser tabs add up too."})
+        top_io = cls._top(procs, "io_mb", floor=cls.PROC_IO_MB)
+        disk = m.get("disk_mb")
+        if top_io or (disk is not None and disk >= cls.DISK_BUSY_MB):
+            f.append({"sev": "notice", "kind": "disk", "title": "The drives are very busy",
+                      "items": [[k, "%.0f MB/s" % v] for k, v in (top_io or cls._top(procs, "io_mb", floor=1.0))],
+                      "explain": "While a drive is this busy, opening programs and loading games takes longer - especially on a hard drive.",
+                      "fix": "Downloads, game updates, copies and backups do this. Let them finish, or pause them while you play."})
+        ct, gt = m.get("c_temp"), m.get("g_temp")
+        if ct is not None and ct >= cls.CPU_HOT:
+            f.append({"sev": "warn", "kind": "cpu_hot", "title": "The processor is at its heat limit",
+                      "items": [["CPU", "%d °C" % round(ct)]],
+                      "explain": "At this temperature the processor slows itself down to protect itself, so you lose performance.",
+                      "fix": "Make sure the vents are free (a laptop on a bed or a lap blocks them), clean dust from the fans, and check that the fans run."})
+        if m.get("gpu_thermal") or (gt is not None and gt >= cls.GPU_HOT):
+            f.append({"sev": "warn", "kind": "gpu_hot", "title": "The graphics card is slowing down from heat",
+                      "items": [["GPU", "%d °C" % round(gt)]] if gt is not None else [],
+                      "explain": "The graphics driver reports that it holds the card's speed down because it is hot (or it is close to that).",
+                      "fix": "Give the PC more air, clean the card's fans, or cap the frame rate in the game so the card works less."})
+        if m.get("saver"):
+            f.append({"sev": "notice", "kind": "saver", "title": "Battery saver is on",
+                      "items": [],
+                      "explain": "Windows limits the processor and background activity to make the battery last longer.",
+                      "fix": "Plug the laptop in, or turn Battery saver off in Settings > System > Power & battery."})
+        elif m.get("on_battery"):
+            f.append({"sev": "info", "kind": "battery", "title": "Running on battery",
+                      "items": [],
+                      "explain": "Most laptops run slower on battery - the processor and graphics card get less power.",
+                      "fix": "Plug it in for full speed when you play."})
+        g_use = m.get("g_use")
+        summary = [["Processor", "--" if cpu is None else "%d%%" % round(cpu)],
+                   ["Memory", "--" if ram is None else "%d%%" % round(ram)],
+                   ["Drives", "--" if disk is None else "%.0f MB/s" % disk],
+                   ["CPU temperature", "--" if ct is None else "%d °C" % round(ct)],
+                   ["GPU", ("--" if g_use is None else "%d%%" % round(g_use)) + ("" if gt is None else " · %d °C" % round(gt))]]
+        order = {"warn": 0, "notice": 1, "info": 2}
+        f.sort(key=lambda x: order.get(x["sev"], 3))
+        return {"ok": not any(x["sev"] in ("warn", "notice") for x in f), "findings": f, "summary": summary}
+
+    def run(self, sensors=None):
+        """measure + analyze on the calling thread (the UI starts a thread)."""
+        self.busy = True
+        self.version += 1
+        try:
+            self.result = self.analyze(self.measure(sensors))
+            self.when = time.time()
+        except Exception:
+            Logger.error("slowdown check")
+            self.result = {"ok": None, "findings": [], "summary": [], "error": True}
+        finally:
+            self.busy = False
+            self.version += 1
+
+
 # =============================================================== Reports
 class ReportBuilder:
     """Builds one report from what was measured: the last Diagnostics scans,
@@ -6664,6 +6950,7 @@ class Telemetry:
         self._last = 0.0
         self.driver_ok = lambda: True   # the App connects these two
         self.is_admin = lambda: True
+        self.fan_source = None          # Backend.fan_list (the Sensors tab lists every fan it knows)
 
     # ---- sampling
     def set_interval(self, seconds):
@@ -6707,6 +6994,8 @@ class Telemetry:
             return self.STOPPED
         if self.cpu.available and not self.driver_ok():
             return "n/a (PawnIO driver missing)"
+        if not self.cpu.available and getattr(self.host, "loading", False):
+            return "reading..."
         if not self.cpu.available:
             return "n/a (sensor library not loaded)"
         return "n/a"
@@ -6840,12 +7129,19 @@ class Telemetry:
         d, u = net.total()
         rows.append(("row", "Total", f"↓ {fmt_rate(d)}   ↑ {fmt_rate(u)}"))
         items = net.interfaces()
+        # 1.29.0: the network cards themselves. Windows also lists every filter layer (QoS, WFP,
+        # VPN drivers...) as an adapter of its own with the same traffic - those are counted, not listed
+        real = [it for it in items if it[0] not in net.virtual]
+        hidden = len(items) - len(real) if real else 0
         if not items:
             rows.append(("row", "Interfaces", "none connected"))
-        for name, speed, down, up in items:
+        for name, speed, down, up in (real or items):
             link = f"{speed} Mbit/s" if speed else "link speed n/a"
             rows.append(("head", f"{name[:36]}  ({link})"))
             rows.append(("row", "Speed", f"↓ {fmt_rate(down)}   ↑ {fmt_rate(up)}"))
+        if hidden:
+            rows.append(("head", "Other adapters"))
+            rows.append(("row", "Virtual / VPN / filter layers", f"{hidden} (not listed)"))
         return rows
 
     def rows_sensors(self):
@@ -6878,6 +7174,13 @@ class Telemetry:
             if st == "Fan":
                 rows.append(("row", f"{name[:28]}", f"{v:.0f} RPM"))
                 shown += 1
+        if not shown and self.fan_source is not None:        # e.g. ASUS laptops' own fan driver
+            try:
+                for name, v in self.fan_source():
+                    rows.append(("row", f"{name[:28]}", "--" if v is None else f"{v:.0f} RPM"))
+                    shown += 1
+            except Exception:
+                Logger.error("sensors tab fans")
         if not shown and fan is None:
             rows.append(("row", "Fans", "n/a (no readable fan sensor)"))
         board = [x for x in data if x[0] in ("Motherboard", "SuperIO",
@@ -6929,7 +7232,6 @@ class Telemetry:
                   else "missing"),
                  ("head", AppInfo.NAME),
                  ("row", "Version", AppInfo.VERSION),
-                 ("row", "Publisher", AppInfo.PUBLISHER or "Not set"),
                  ("row", "Python", sys.version.split()[0])]
         return rows
 

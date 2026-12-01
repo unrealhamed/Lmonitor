@@ -114,7 +114,7 @@ chk("Home clock 30 / s (20 on a weak PC); charts 30 / s on a weak PC", "interval
 chk("no pointer tilt of the drawing", "rotX" not in page)
 
 # ---- version, What's new, Persian
-chk("version 1.28.x", E.AppInfo.VERSION.startswith("1.28."))
+chk("version 1.28.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 28, 0))
 w = E.WhatsNew.pending("1.23.2", "1.28.0")
 chk("What's new: 1.28.0 first; retired 3D slides never shown", w["slides"][0]["title"] == "A clearer desktop map" and not any("3D" in s["title"] for s in w["slides"]))
 fa = read(*Q, "Lmonitor", "fa.js")

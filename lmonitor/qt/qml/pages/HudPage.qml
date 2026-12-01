@@ -279,7 +279,7 @@ Item {
                            font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
                            font.family: Tokens.font; font.pixelSize: Tokens.fsSmall
-                           text: Tr.t("The charts update once a second and do not animate in between, and the overlay never changes its size by itself. Mouse clicks go through it to the game.") }
+                           text: Tr.t("The charts redraw only as often as their line really moves, the overlay never changes its size by itself, and mouse clicks go through it to the game.") }
                 }
             }
             Pill { danger: true; label: Tr.t("Reset graph overlay settings"); onClicked: backend.resetHud(page.n) }

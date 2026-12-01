@@ -14,7 +14,7 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
@@ -46,6 +46,7 @@ class Backend:
         self.telemetry.set_interval(self.settings["refresh"])
         self.telemetry.is_admin = lambda: WinApi.admin
         self.telemetry.driver_ok = lambda: True   # the UI may replace this
+        self.telemetry.fan_source = lambda: self.fan_list()
         self.overlay_model = OverlayModel(self.settings, self.cpu, self.gpu,
                                           self.memory, self.fps)
         self.overlay_model.fan_source = lambda: self.fan_list(fast=True)
@@ -62,6 +63,7 @@ class Backend:
                                         lambda: self.settings["sessions_on"])
         self.sessions.extra = self.session_extra
         self.alerts = Alerts()
+        self.slowdown = SlowdownCheck()     # PC check: "is something slowing my PC right now?"
         self.baseline = Baseline()
         self._ins, self._ins_t, self._base_t = None, 0.0, 0.0
         self.game, self._game_cand = None, None     # (pid, name) of the game that runs now
@@ -344,11 +346,6 @@ class Backend:
             self.settings["intro_version"] = AppInfo.VERSION
             self.settings.save()
 
-    def redetect_layout(self):
-        if not self._layout_busy:
-            self._layout = None
-            self.hardware_layout()
-
     # ---- anti-cheat safe mode (see engine.SafeMode)
     safe_active, safe_game, _safe_t = False, "", 0.0
     _safe_bg, _safe_found = None, ""
@@ -386,9 +383,13 @@ class Backend:
         snap = self.telemetry.sample()
         game_fps = self._game_fps()
         # Reading the CPU sensors makes the sensor library visit every CPU core, which a game
-        # can feel; while a game runs it is done every 2 s instead of every second.
+        # can feel; while a game runs it is done every 2 s instead of every second. With nothing
+        # on screen (idle, 1.29.0) it follows this reading's own pace (every 3.5 s): with
+        # administrator rights the reads go through the driver and kept the closed app at 3 - 7 %
+        # of a core on the author's laptop.
         try:
-            self.cpu._bg.period = CpuReader.GAME_PERIOD if game_fps is not None else 1.0
+            self.cpu._bg.period = (CpuReader.GAME_PERIOD if game_fps is not None
+                                   else self.IDLE_PERIOD if self.idle else 1.0)
         except Exception:
             pass
         if self.settings["alerts_on"]:
@@ -401,6 +402,11 @@ class Backend:
         # a real-time chart shows a line, not a hole
         if not self.hud_realtime():
             self.hud_tick(min_gap=0.4)
+        if self.idle:
+            # nothing on screen shows fans: the board / drive sensors are not woken for the history
+            # (the fan chart shows a hole for that time instead of keeping them busy all day)
+            self.graphs.add(self.telemetry.snap, {}, time.time())
+            return
         fans, ft = self.fan_list(with_time=True)
         # a speed goes in once, when it is new (the sensors are read every 1-2 s, not every tick):
         # before, the same reading went in twice and the line came out in steps
@@ -410,6 +416,8 @@ class Backend:
         self.graphs.add(self.telemetry.snap, fresh, time.time())
 
     _asus_fans = None           # the ASUS driver answers (checked once)
+    idle = False                # nothing of Lmonitor on screen (set by the sampler: no window, no overlay)
+    IDLE_PERIOD = 3.5           # s; the CPU sensors' pace while idle (= the sampler's)
 
     FAN_LIST_TTL = 0.2          # s; the bar, both graph overlays and the charts share one reading
     _fl, _fl_t, _graph_fan_t = ([], 0.0), 0.0, 0.0
@@ -1305,15 +1313,36 @@ class Backend:
                 "folders": fol, "large": big, "folders_done": st.folders is not None,
                 "large_done": st.large is not None, "last": st.last}
 
+
+    def slowdown_sensors(self):
+        """What the slowdown check takes from the readings Lmonitor already has (no extra reads)."""
+        s = self.telemetry.snap or {}
+        return {"c_temp": s.get("c_temp"), "g_temp": s.get("g_temp"), "g_use": s.get("g_use"),
+                "gpu_thermal": self.gpu.thermal}
+
+    def slowdown_start(self):
+        sd = self.slowdown
+        if sd.busy:
+            return False
+        sd.busy = True
+        sd.version += 1
+        threading.Thread(target=sd.run, args=(self.slowdown_sensors,), name="slowdown check", daemon=True).start()
+        return True
+
     def tools_reports(self):
         rp = self.reports
         rep = rp.report
-        out = {"busy": rp.busy, "last": rp.last, "folder": rp.folder(), "built": rep is not None}
+        sd = self.slowdown
+        out = {"busy": rp.busy, "last": rp.last, "folder": rp.folder(), "built": rep is not None,
+               "slow": dict(sd.result or {}, busy=sd.busy, has=sd.result is not None, when=self._when(sd.when))}
         if rep:
             sc = rep["score"]
             out.update({"score": sc["value"], "covered": sc["covered"], "total": sc["total"],
                         "generated": self._when(rep["generated"]),
-                        "scan_time": self._when(rep["scan_time"]), "issues": len(rep["issues"]),
+                        "scan_time": self._when(rep["scan_time"]),
+                        # "to look at" = warnings and notices; information is counted apart
+                        "issues": sum(1 for i in rep["issues"] if i.get("sev") in ("warn", "notice")),
+                        "info_count": sum(1 for i in rep["issues"] if i.get("sev") not in ("warn", "notice")),
                         "ok_count": rep["ok_count"], "sessions": len(rep["sessions"]),
                         "changes": len(rep["changes"])})
         return out

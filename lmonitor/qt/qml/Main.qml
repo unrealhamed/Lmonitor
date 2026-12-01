@@ -52,6 +52,7 @@ Window {
         for (var i = 0; i < pages.length; ++i) if (pages[i].label === name) return i
         return -1
     }
+    Connections { target: backend; function onPageRequested(name) { win.goTo(name) } }
     function goTo(name) {
         for (var i = 0; i < pages.length; ++i) if (pages[i].label === name) { page = i; return }
     }

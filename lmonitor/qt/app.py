@@ -72,11 +72,22 @@ def _make_tray(app, win, bridge, backend, ico):
     a_open = QAction("Open Lmonitor", menu)
     a_ovl = QAction("Show overlay", menu)
     a_ovl.setCheckable(True)
+    a_slow = QAction("Why is my PC slow?", menu)
     a_exit = QAction("Exit", menu)
     menu.addAction(a_open)
     menu.addAction(a_ovl)
+    menu.addAction(a_slow)
     menu.addSeparator()
     menu.addAction(a_exit)
+    # the menu speaks the window's language (1.29.0; it was English only)
+    TEXTS = {"fa": ("باز کردن Lmonitor", "نمایش اورلی", "چرا رایانه‌ام کند است؟", "خروج"),
+             "en": ("Open Lmonitor", "Show overlay", "Why is my PC slow?", "Exit")}
+
+    def menu_texts():
+        t = TEXTS.get(backend.settings["language"], TEXTS["en"])
+        for a, s in zip((a_open, a_ovl, a_slow, a_exit), t):
+            a.setText(s)
+        a_ovl.setChecked(bool(backend.settings["on"]))
 
     def show_window():
         if win.visibility() == QWindow.Visibility.Minimized:
@@ -89,7 +100,13 @@ def _make_tray(app, win, bridge, backend, ico):
     a_open.triggered.connect(show_window)
     a_ovl.triggered.connect(lambda on: bridge.setSetting("on", bool(on)))
     a_exit.triggered.connect(app.quit)
-    menu.aboutToShow.connect(lambda: a_ovl.setChecked(bool(backend.settings["on"])))
+
+    def why_slow():                    # the PC check's "right now" check, started at once
+        show_window()
+        bridge.pageRequested.emit("PC check")
+        bridge.tools.slowCheck()
+    a_slow.triggered.connect(why_slow)
+    menu.aboutToShow.connect(menu_texts)
     tray.activated.connect(lambda r: show_window() if r in (
         QSystemTrayIcon.ActivationReason.Trigger,
         QSystemTrayIcon.ActivationReason.DoubleClick) else None)

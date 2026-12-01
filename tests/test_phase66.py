@@ -124,8 +124,8 @@ chk("charts: ~0.6 px per step, dropped when hidden", "0.6 * slotMs / step" in gc
 chk("graph overlay: ~0.7 px per redraw over a game", "Math.round(0.7 / pxPerMs)" in hud)
 chk("Persian titles of the graph overlay without letter spacing", 'font.letterSpacing: Tr.lang === "fa" ? 0 : 1.2' in hud)
 
-chk("version 1.28.2", E.AppInfo.VERSION == "1.28.2")
-chk("What's new 1.28.2", E.WhatsNew.ENTRIES[0]["version"] == "1.28.2")
+chk("version 1.28.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 28, 2))
+chk("What's new 1.28.2", any(e["version"] == "1.28.2" for e in E.WhatsNew.ENTRIES))
 fa = read(*Q, "Lmonitor", "fa.js")
 for k in ("FPS that keeps up", "Fan speeds in both overlays", "Smoother, lighter charts", "Fan speeds"):
     chk("fa: " + k, '"%s":' % k in fa)

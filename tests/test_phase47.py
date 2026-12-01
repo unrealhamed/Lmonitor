@@ -45,7 +45,7 @@ chk("the scan is light (%.0f ms of CPU, was ~700)" % cost, cost < 100)
 chk("scan every 20 s during a game (was 10)", E.SessionRecorder.SCAN_EVERY * E.SessionRecorder.STEP == 20)
 chk("Windows' own memory processes are skipped", "memory compression" in E.SessionRecorder.SKIP_APPS)
 chk("CPU sensors every 2 s while a game runs", E.CpuReader.GAME_PERIOD == 2.0
-    and "self.cpu._bg.period = CpuReader.GAME_PERIOD if game_fps is not None else 1.0" in read("lmonitor", "backend.py"))
+    and "self.cpu._bg.period = (CpuReader.GAME_PERIOD if game_fps is not None" in read("lmonitor", "backend.py"))
 ov = read("lmonitor", "qt", "overlay.py")
 chk("overlays put on top again only when covered", ov.count("if WinApi.covered(h):") == 2)
 chk("covered() answers without error", E.WinApi.covered(0) in (True, False))
