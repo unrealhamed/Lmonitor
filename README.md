@@ -1,6 +1,6 @@
 # Lmonitor
 
-**A gaming overlay and system monitor for Windows - with your own PC drawn on the Home page.**
+**A overlay and system monitor for Windows - with your own PC drawn on the Home page.**
 
 [English](#english) · [فارسی](#فارسی) · [Download](https://github.com/unrealhamed/Lmonitor/releases) · [Report a bug](https://github.com/unrealhamed/Lmonitor/issues/new?template=bug_report.md) · [Request a feature](https://github.com/unrealhamed/Lmonitor/issues/new?template=feature_request.md)
 
