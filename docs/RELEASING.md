@@ -35,6 +35,21 @@ Every release should carry a signed manifest, `lmonitor-update.json`. With it, t
    - Never attach it to a release.
    - If it is lost, versions that trust this key can no longer receive mandatory updates. Optional updates still work.
 
+**Rules the updater relies on (checked in 1.29.0: breaking them broke the update)**
+- The tag is `vX.Y.Z` (with the `v`), the same version as `AppInfo.VERSION`. Lmonitor 1.29.0 and newer also read a tag without the `v`. 1.28.1 / 1.28.2 do not: with a tag like `1.29.0`, they look for the download at `/download/v1.29.0/`, which does not exist.
+- The installer attached is **`Lmonitor_Setup_X.Y.Z.exe` of exactly that version**.
+  - A release `v1.29.0` that carries `Lmonitor_Setup_1.28.2.exe` makes 1.28.2 install itself again and again.
+  - 1.29.0 and newer ignore such a release (no update offered).
+- `lmonitor-update.json` (signed, see below) is attached to the same release. Without it an update can never be mandatory.
+- Lmonitor installs an update like this:
+  1. It closes.
+  2. A small script waits until it has really exited (up to 60 s).
+  3. The script runs the installer with `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG`.
+  4. It writes the installer's exit code to `%LOCALAPPDATA%\Lmonitor\updates\install_result.txt`.
+  5. It starts Lmonitor again.
+
+  At the next start, Lmonitor reads that file. If the install failed, the update screen says so (with the installer's code) and offers *Try again*. After three failed tries it also offers the release page. The installer's own log is `install_log.txt` in the same folder.
+
 **Each release**
 1. Build the installer as usual (section 2).
 2. Sign it. For a normal (optional) update:

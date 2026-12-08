@@ -74,9 +74,13 @@ Item {
     // read through two chips is drawn once. A channel named CPU / pump / AIO is the cooler's fan; the
     // others are case fans, placed where case fans usually sit (front, then back) - the drawing says so.
     readonly property var chs: (lv.fan_channels || []).filter(function (c) { return !c.dup_of })
-    readonly property var cpuCh: { for (var i = 0; i < chs.length; ++i) if (/cpu|pump|aio/i.test(chs[i].name)) return chs[i]
-                                   return null }
-    readonly property var caseChs: chs.filter(function (c) { return c !== sc.cpuCh })
+    // 1.29.0: EVERY cooler channel (CPU fan, CPU_OPT, pump, W_PUMP+, AIO) belongs to the cooler. Before, only
+    // the first one did: a pump counted as a case fan and its 2700 rpm went into the case fans' average.
+    readonly property var coolerChs: chs.filter(function (c) { return sc.isCooler(c.name) })
+    function isCooler(n) { return /cpu|pump|aio|opt|liquid|water/i.test(n || "") }
+    readonly property var cpuCh: { for (var i = 0; i < coolerChs.length; ++i) if (/cpu/i.test(coolerChs[i].name) && !/opt/i.test(coolerChs[i].name)) return coolerChs[i]
+                                   return coolerChs.length ? coolerChs[0] : null }
+    readonly property var caseChs: chs.filter(function (c) { return !sc.isCooler(c.name) })
     readonly property var caseConf: caseChs.filter(function (c) { return c.confirmed })
     readonly property var caseOpen: caseChs.filter(function (c) { return !c.confirmed })
     readonly property var caseFans: caseConf.map(function (c) { return c.rpm || 0 })      // speeds of the confirmed case fans
@@ -271,6 +275,15 @@ Item {
             value: F.known(dl.temp) ? F.temp(dl.temp) : F.DASH
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
+        Text {                         // 1.29.0: the second M.2 drive (below the graphics card) says which it is
+            visible: sc.nvmes.length > 1; opacity: sc.tagK
+            x: 214 + sc.m2B[2] + 8; y: 406 + sc.m2B[3] / 2 - height / 2
+            readonly property var dd: sc.nvmes.length > 1 ? sc.nvmes[1] : ({})
+            readonly property var dl: sc.driveLive(dd)
+            text: "NVMe" + (dd.letters && dd.letters.length ? " " + dd.letters[0] : "")
+                  + (F.known(dl.temp) ? "  " + F.temp(dl.temp) : "") + (sc.nvmes.length > 2 ? "  (+" + (sc.nvmes.length - 2) + ")" : "")
+            color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: sc.fsSub; font.weight: Font.Bold
+        }
     }
 
     // ---------------------------------------------------------------- the graphics card in its slot
@@ -315,7 +328,7 @@ Item {
                       bladeColor: Tokens.light ? "#B0B9C4" : "#323A46"; rps: sc.fanRps(parent.ch.rpm); hover: frontFans.lift }
             }
         }
-        Tag { x: 54; y: 456 - height; width: 96; align: Text.AlignHCenter
+        Tag { id: caseTag; x: 54; y: 456 - height; width: 96; align: Text.AlignHCenter
               name: "Case fans"
               value: sc.caseFans.length ? F.rpm(F.avg(sc.caseFans)) : ""
               sub: sc.caseConf.length ? Tr.line(sc.caseConf.length + Tr.t(sc.caseConf.length === 1 ? " fan" : " fans")
@@ -399,7 +412,8 @@ Item {
                 // each fan / mount: exactly its visible size (a framed fan is 72 x 72, a dashed mount 64 x 64)
                 ["fans", 102 - 36, 150 - 36, 72, 72, sc.mountCh.length > 0], ["fans", 102 - 36, 268 - 36, 72, 72, sc.mountCh.length > 1],
                 ["fans", 102 - 36, 386 - 36, 72, 72, sc.mountCh.length > 2], ["fans", 600 - 36, 150 - 36, 72, 72, sc.mountCh.length > 3],
-                ["fans", 58, 416, 88, 44, true],          // the "Case fans" tag (also when none is reported)
+                ["fans", caseTag.x, caseTag.y, caseTag.width, caseTag.height, true],   // the "Case fans" tag (also when none is reported)
+                ["nvme", 214 - 4, 400, sc.m2B[2] + 8 + 90, 30, sc.nvmes.length > 1],     // the second M.2 drive
                 ["psu", 376, 476, 278, 128, true],
                 ["ssd", 64, 478, 222, 44, sc.ssds.length > 0], ["hdd", 64, 536, 222, 62, sc.hdds.length > 0],
                 ["gpu", sc.gpuX0, 300, sc.gpuW + 12, 82, sc.hasGpu],

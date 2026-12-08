@@ -100,6 +100,10 @@ class Bridge(QObject):
         self._info = None
         self.blocked = False                     # a mandatory update waits: overlays off (overlay.py)
         self._mandatory_from_memory()
+        try:
+            self._install_outcome()
+        except Exception:
+            Logger.error("update install result")
         self._threads = [
             threading.Thread(target=self._loop, name="sampler", daemon=True),
             threading.Thread(target=self._overlay_loop, name="overlay", daemon=True)]
@@ -255,18 +259,61 @@ class Bridge(QObject):
                 self._b.settings["mandatory_manifest"] = None
                 self._b.settings["mandatory_tries"] = None
             return
-        info = updater.manifest_info(m)
+        info = updater.manifest_info(m, doc.get("tag"))
         info.update(mandatory=True, signed=True, manifest=doc)
         self._info = info
         self._upd = self._mandatory_state("available")
         self.blocked = True
 
+    @staticmethod
+    def _updates_folder():
+        return os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "Lmonitor", "updates")
+
+    def _install_outcome(self):
+        """What became of the last update install (written by the install script, read once):
+        installed -> the leftovers are removed; failed -> said on the update screen (with setup's
+        exit code), the current version keeps working; after MAX_TRIES failed tries the screen also
+        offers the release page to install it by hand - never an endless try-restart loop."""
+        folder = self._updates_folder()
+        res = updater.read_install_result(folder)
+        if res is None:
+            return
+        rc, ver = res
+        cur, want = updater.parse_version(AppInfo.VERSION), updater.parse_version(ver)
+        if rc == 0 and cur and want and cur >= want:
+            Logger.note("update", "installed %s" % AppInfo.VERSION)
+            self._b.settings["mandatory_tries"] = None
+            try:
+                for f in os.listdir(folder):
+                    if f.lower().endswith((".exe", ".cmd", ".part")):
+                        os.remove(os.path.join(folder, f))
+            except OSError:
+                pass
+            return
+        Logger.note("update", "install of %s failed: setup exit code %s, still %s" % (ver, rc, AppInfo.VERSION))
+        self._install_failed = rc          # 0 = setup said fine, yet this is still the old version
+        if self._upd.get("mandatory"):
+            self._upd = self._mandatory_state("available")        # -> the error, with setup's code
+        else:
+            self._upd = {"state": "error", "text": self._failed_text() + " (setup code %s)" % self._install_failed}
+
+    _install_failed = None
+    MAX_TRIES = 3
+
+    def _failed_text(self):
+        if self._install_failed == 0:
+            return "The installer finished, but Lmonitor is still the old version."
+        return "The update could not be installed."
+
     def _mandatory_state(self, state, **extra):
         i = self._info or {}
         tries = self._b.settings.get("mandatory_tries") or {}
+        n = (tries.get("count") or 0) if tries.get("version") == i.get("version") else 0
         d = {"state": state, "version": i.get("version", ""), "mandatory": True, "current": AppInfo.VERSION,
              "reason_en": i.get("reason_en", ""), "reason_fa": i.get("reason_fa", ""),
-             "retried": tries.get("version") == i.get("version") and (tries.get("count") or 0) > 0}
+             "retried": n > 0, "manual": n >= self.MAX_TRIES, "page": i.get("page", "")}
+        if self._install_failed is not None and state == "available":     # the last install did not work
+            d.update(state="error", text=self._failed_text(), code=self._install_failed or None)
         d.update(extra)
         return d
 
@@ -276,6 +323,12 @@ class Bridge(QObject):
         else:
             self._b.settings["mandatory_manifest"] = None
         self._save.start()
+
+    @Slot()
+    def openUpdatePage(self):
+        """The release page, to install by hand (offered after repeated failed installs)."""
+        page = (self._info or {}).get("page") or "https://github.com/%s/releases/latest" % updater.REPO
+        QDesktopServices.openUrl(QUrl(page))
 
     @Slot()
     def quitApp(self):
@@ -322,8 +375,17 @@ class Bridge(QObject):
                     n = (t.get("count") or 0) + 1 if t.get("version") == i.get("version") else 1
                     self._b.settings["mandatory_tries"] = {"version": i.get("version"), "count": n}
                     self._b.save_settings()
-            subprocess.Popen('cmd /c "%s"' % updater.install_command(d["path"], sys.executable),
-                             creationflags=0x08000000 | 0x00000008)    # no window, detached
+            try:
+                script = updater.write_install_script(d["path"], sys.executable, os.getpid(),
+                                                      i.get("version", ""), os.path.dirname(d["path"]))
+                subprocess.Popen(["cmd.exe", "/c", script], close_fds=True,
+                                 creationflags=updater.START_FLAGS)        # no window (see updater)
+            except Exception as e:                    # nothing was started: stay, say so
+                Logger.error("update install start")
+                text = "The installer could not be started: " + (str(e) or type(e).__name__)
+                self._upd = self._mandatory_state("error", text=text) if i.get("mandatory") else {"state": "error", "text": text}
+                self.updateChanged.emit()
+                return
             QCoreApplication.quit()
 
     def _update_job(self, download):
@@ -374,6 +436,7 @@ class Bridge(QObject):
         if not getattr(sys, "frozen", False):            # from source: no installer run
             QDesktopServices.openUrl(QUrl(self._info["page"]))
         elif self._upd["state"] in ("available", "error") and self._info:
+            self._install_failed = None
             self._upd = dict(self._upd, state="downloading", progress=0)
             self.updateChanged.emit()
             threading.Thread(target=self._update_job, args=(True,), daemon=True).start()

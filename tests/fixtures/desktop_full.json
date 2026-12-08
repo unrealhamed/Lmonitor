@@ -1,0 +1,173 @@
+{
+ "about": "Simulated desktop (MSI B650 ATX, Ryzen 7 7800X3D, RTX 4070 SUPER, 2 x 16 GB of 4 slots, NVMe + SATA SSD + HDD, 4 case fans + CPU fan).",
+ "layout": {
+  "kind": "desktop",
+  "cpu": {
+   "name": "AMD Ryzen 7 7800X3D 8-Core Processor",
+   "brand": "RYZEN",
+   "model": "7 7800X3D",
+   "cores": 8,
+   "threads": 16,
+   "p_cores": null,
+   "e_cores": null
+  },
+  "ram": {
+   "slots": 4,
+   "total_gb": 32,
+   "sticks": [
+    {
+     "slot": "DIMM_A2",
+     "gb": 16,
+     "speed": 6000,
+     "form": "DIMM",
+     "type": "DDR5",
+     "maker": "G.Skill"
+    },
+    {
+     "slot": "DIMM_B2",
+     "gb": 16,
+     "speed": 6000,
+     "form": "DIMM",
+     "type": "DDR5",
+     "maker": "G.Skill"
+    }
+   ]
+  },
+  "drives": [
+   {
+    "id": "0",
+    "model": "Samsung SSD 990 PRO 1TB",
+    "kind": "nvme",
+    "size_gb": 1000,
+    "letters": [
+     "C:"
+    ]
+   },
+   {
+    "id": "1",
+    "model": "Samsung SSD 870 EVO 2TB",
+    "kind": "sata_ssd",
+    "size_gb": 2000,
+    "letters": [
+     "D:"
+    ]
+   },
+   {
+    "id": "2",
+    "model": "WDC WD40EZAZ-00SF3B0",
+    "kind": "hdd",
+    "size_gb": 4000,
+    "letters": [
+     "E:"
+    ]
+   }
+  ],
+  "battery": null,
+  "chassis": null,
+  "psu": null,
+  "system": {
+   "maker": "Micro-Star International Co., Ltd.",
+   "model": "MS-7E26",
+   "family": "",
+   "board": "MAG B650 TOMAHAWK WIFI",
+   "fans_reported": 4
+  }
+ },
+ "gpu": {
+  "name": "NVIDIA GeForce RTX 4070 SUPER",
+  "discrete": true,
+  "vendor": "nvidia",
+  "vram_mb": 12282
+ },
+ "live": {
+  "cpu": {
+   "temp": 52.0,
+   "use": 9.0,
+   "clock": 4.2,
+   "power": 38.0
+  },
+  "gpu": {
+   "temp": 44.0,
+   "use": 14.0,
+   "clock": 0.8,
+   "power": 31.0,
+   "vram": [
+    1.4,
+    12.0
+   ],
+   "fan_pct": 0,
+   "fans": [],
+   "limit": null
+  },
+  "drives": {
+   "0": {
+    "temp": 41.0,
+    "free_gb": 612,
+    "read": 0.2,
+    "write": 1.1,
+    "health": "Healthy"
+   },
+   "1": {
+    "temp": 34.0,
+    "free_gb": 1240,
+    "read": 0,
+    "write": 0,
+    "health": "Healthy"
+   },
+   "2": {
+    "temp": 36.0,
+    "free_gb": 2610,
+    "read": 0,
+    "write": 0,
+    "health": "Healthy"
+   }
+  },
+  "fan_channels": [
+   {
+    "key": "Nuvoton NCT6799D/CPU Fan",
+    "hw": "Nuvoton NCT6799D",
+    "name": "CPU Fan",
+    "rpm": 1150,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/System Fan #1",
+    "hw": "Nuvoton NCT6799D",
+    "name": "System Fan #1",
+    "rpm": 880,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/System Fan #2",
+    "hw": "Nuvoton NCT6799D",
+    "name": "System Fan #2",
+    "rpm": 860,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/System Fan #3",
+    "hw": "Nuvoton NCT6799D",
+    "name": "System Fan #3",
+    "rpm": 910,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/System Fan #4",
+    "hw": "Nuvoton NCT6799D",
+    "name": "System Fan #4",
+    "rpm": 940,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   }
+  ]
+ }
+}

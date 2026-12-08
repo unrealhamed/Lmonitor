@@ -89,9 +89,11 @@ def is_mandatory(m, current):
     return bool(floor and cur < floor)
 
 
-def manifest_info(m):
-    """The download info of a verified manifest (also usable offline, from the remembered one)."""
-    tag = "v" + m["version"]
+def manifest_info(m, tag=None):
+    """The download info of a verified manifest (also usable offline, from the remembered one).
+    tag: the release's real tag (1.29.0 fix: a release tagged "1.29.0" instead of "v1.29.0" gave
+    a download link that did not exist)."""
+    tag = tag or "v" + m["version"]
     return {"version": m["version"], "name": m["installer"], "size": m["size"], "sha256": m["sha256"],
             "url": "https://github.com/%s/releases/download/%s/%s" % (REPO, tag, m["installer"]),
             "page": "https://github.com/%s/releases/tag/%s" % (REPO, tag), "notes": "",
@@ -125,16 +127,22 @@ def latest(current, opener=urllib.request.urlopen):
     if rel.get("draft") or rel.get("prerelease") or not new or not old or new <= old:
         return None
     # the signed manifest, when the release has one: exact size / SHA-256, mandatory or not
-    doc = fetch_manifest(rel.get("tag_name", ""), opener)
+    tag = rel.get("tag_name", "")
+    doc = fetch_manifest(tag, opener)
     m = verify_manifest(doc) if doc else None
     if m and parse_version(m["version"]) == new:
-        info = manifest_info(m)
+        doc = dict(doc, tag=tag)                     # remembered with it: the download link offline too
+        info = manifest_info(m, tag)
         info.update(page=rel.get("html_url", "") or info["page"], notes=clean_notes(rel.get("body") or ""),
                     mandatory=is_mandatory(m, current), manifest=doc, signed=True)
         return info
+    # no signed manifest: an optional update, and only with the installer OF THIS VERSION. (1.29.0
+    # fix: a release tagged 1.29.0 that carried Lmonitor_Setup_1.28.2.exe was offered to 1.28.2,
+    # which installed 1.28.2 again and was offered the same update again - an endless loop.)
+    want = "Lmonitor_Setup_%s.exe" % ".".join(map(str, new))
     for a in rel.get("assets", []):
         url = a.get("browser_download_url", "")
-        if re.fullmatch(r"Lmonitor_Setup_.+\.exe", a.get("name", "")) and urlparse(url).hostname == "github.com":
+        if a.get("name", "") == want and urlparse(url).hostname == "github.com":
             digest = a.get("digest") or ""
             return {"version": ".".join(map(str, new)), "url": url, "name": a["name"],
                     "size": a.get("size"), "page": rel.get("html_url", ""),
@@ -194,5 +202,62 @@ def download(info, folder, opener=urllib.request.urlopen, progress=None):
 
 
 def install_command(setup, exe):
-    """One cmd line: wait for Lmonitor to exit, install silently, start it again."""
+    """One cmd line: wait for Lmonitor to exit, install silently, start it again. (Kept for old
+    callers; the app uses write_install_script, which waits for the real exit and keeps the result.)"""
     return 'ping -n 3 127.0.0.1 >nul & "%s" /SILENT /SUPPRESSMSGBOXES /NORESTART & start "" "%s"' % (setup, exe)
+
+
+START_FLAGS = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP (not DETACHED)
+RESULT = "install_result.txt"         # next to the downloaded installer: "<exit code> <version>"
+WAIT_EXIT_S = 60                      # how long the script waits for Lmonitor to close
+
+
+def write_install_script(setup, exe, pid, version, folder):
+    """The installer run, as a small .cmd next to the download (1.29.0). It
+    1. waits until THIS Lmonitor (pid) has really exited - up to WAIT_EXIT_S s. Before, a fixed 2 s
+       wait was used; Lmonitor needs longer to close (sensor driver, threads), and the installer,
+       which refuses to run while Lmonitor's mutex exists, then quietly gave up in silent mode,
+    2. runs the installer silently with a log,
+    The app starts it with CREATE_NO_WINDOW only (START_FLAGS): as a DETACHED process, cmd has
+    no console and tasklist answers nothing, so the wait ended at once.
+    3. writes its exit code and the version to RESULT (the next start reads it: installed, or
+       "the update could not be installed" - never a silent loop),
+    4. starts Lmonitor again (the new one, or the untouched old one when setup failed).
+    -> the script's path."""
+    os.makedirs(folder, exist_ok=True)
+    script = os.path.join(folder, "install_update.cmd")
+    log = os.path.join(folder, "install_log.txt")
+    result = os.path.join(folder, RESULT)
+    image = os.path.basename(exe)
+    seen = os.path.join(folder, "running.txt")
+    lines = ["@echo off", "setlocal", "set /a n=0", ":wait",
+             # is that Lmonitor still running? Into a file, not through a pipe: a pipe ends the whole
+             # script when cmd runs without a console (the wait was skipped and nothing installed)
+             r'%%SystemRoot%%\System32\tasklist.exe /FI "PID eq %d" /NH > "%s" 2>nul' % (int(pid), seen),
+             r'%%SystemRoot%%\System32\findstr.exe /I /C:"%s" "%s" >nul' % (image, seen),
+             "if errorlevel 1 goto run",
+             "set /a n+=1",
+             "if %%n%% geq %d goto run" % WAIT_EXIT_S,
+             r'%SystemRoot%\System32\ping.exe -n 2 127.0.0.1 >nul',
+             "goto wait",
+             ":run",
+             'del "%s" >nul 2>&1' % seen,
+             r'%SystemRoot%\System32\ping.exe -n 2 127.0.0.1 >nul',
+             '"%s" /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG="%s"' % (setup, log),
+             '> "%s" echo %%errorlevel%% %s' % (result, version),
+             'start "" "%s"' % exe]
+    with open(script, "w", encoding="ascii", errors="replace", newline="\r\n") as f:
+        f.write("\n".join(lines) + "\n")
+    return script
+
+
+def read_install_result(folder):
+    """(exit code, version) of the last update install, or None; the file is removed (read once)."""
+    path = os.path.join(folder, RESULT)
+    try:
+        with open(path, encoding="ascii", errors="replace") as f:
+            parts = f.read().split()
+        os.remove(path)
+        return int(parts[0]), parts[1] if len(parts) > 1 else ""
+    except (OSError, ValueError, IndexError):
+        return None

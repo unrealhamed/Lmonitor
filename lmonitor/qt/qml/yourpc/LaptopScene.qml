@@ -331,11 +331,14 @@ Item {
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
         LeaderLabel {
-            visible: sc.slots > 0
+            // 1.29.0: also with no slots reported (memory built onto the board, common in thin laptops):
+            // before, the memory had no label at all there
+            visible: sc.slots > 0 || !!lv.ram
             px: sc.lay.ram[0] + 110; py: sc.lay.ram[1] + 34; ly: g.ly[4]; lx: 606; ex: 588; name: "Memory"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: ramP.lift
             value: lv.ram ? lv.ram.used.toFixed(1) + " / " + Math.round(lv.ram.total) + " GB" : F.DASH
-            sub: sc.sticks.length ? F.join([sc.sticks.length + " × " + sc.sticks[0].gb + " GB", sc.sticks[0].form || ""]) : ""
+            sub: sc.sticks.length ? F.join([sc.sticks.length + " × " + sc.sticks[0].gb + " GB", sc.sticks[0].form || ""])
+                 : sc.slots === 0 ? Tr.t("no memory slots reported") : ""
         }
         LeaderLabel {
             visible: sc.bat !== null

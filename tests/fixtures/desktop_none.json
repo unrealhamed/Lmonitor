@@ -1,0 +1,84 @@
+{
+ "about": "Simulated small desktop with nothing optional reported: no fan channels, no board name, integrated graphics only, 1 stick of 2 slots, one NVMe, no temperatures.",
+ "layout": {
+  "kind": "desktop",
+  "cpu": {
+   "name": "Intel Core i5-12400",
+   "brand": "CORE",
+   "model": "i5-12400",
+   "cores": 6,
+   "threads": 12,
+   "p_cores": null,
+   "e_cores": null
+  },
+  "ram": {
+   "slots": 2,
+   "total_gb": 8,
+   "sticks": [
+    {
+     "slot": "DIMM1",
+     "gb": 8,
+     "speed": 3200,
+     "form": "DIMM",
+     "type": "DDR4",
+     "maker": ""
+    }
+   ]
+  },
+  "drives": [
+   {
+    "id": "0",
+    "model": "Generic NVMe",
+    "kind": "nvme",
+    "size_gb": 512,
+    "letters": [
+     "C:"
+    ]
+   }
+  ],
+  "battery": null,
+  "chassis": null,
+  "psu": null,
+  "system": {
+   "maker": "",
+   "model": "",
+   "family": "",
+   "board": "",
+   "fans_reported": 0
+  }
+ },
+ "gpu": {
+  "name": "Intel UHD Graphics 730",
+  "discrete": false,
+  "vendor": "intel",
+  "vram_mb": null
+ },
+ "live": {
+  "cpu": {
+   "temp": null,
+   "use": 5.0,
+   "clock": null,
+   "power": null
+  },
+  "gpu": {
+   "temp": null,
+   "use": null,
+   "clock": null,
+   "power": null,
+   "vram": null,
+   "fan_pct": null,
+   "fans": [],
+   "limit": null
+  },
+  "drives": {
+   "0": {
+    "temp": null,
+    "free_gb": null,
+    "read": null,
+    "write": null,
+    "health": null
+   }
+  },
+  "fan_channels": []
+ }
+}

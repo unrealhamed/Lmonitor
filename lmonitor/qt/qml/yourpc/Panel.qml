@@ -133,8 +133,10 @@ Item {
             // the desktop (1.28.1): every fan channel, what it reads, and how sure that a fan is on it
             var all = yp.fan_channels.filter(function (c) { return !c.dup_of })
             var conf = all.filter(function (c) { return c.confirmed }), dups = yp.fan_channels.length - all.length
+            var cool = /cpu|pump|aio|opt|liquid|water/i
             var st2 = all.slice(0, 6).map(function (c) {
-                return stat(c.name, c.state === "spinning" ? F.rpm(c.rpm) : c.state === "stopped" ? Tr.t("stopped")
+                return stat(c.name + (cool.test(c.name) ? Tr.t(" (cooler)") : ""),
+                            c.state === "spinning" ? F.rpm(c.rpm) : c.state === "stopped" ? Tr.t("stopped")
                                   : c.state === "unreadable" ? Tr.t("unreadable") : Tr.t("no speed yet"),
                             c.confirmed ? Tokens.ypText : Tokens.ypDim) })
             return {kicker: Tr.t("Cooling"), kc: Tokens.ypRead,

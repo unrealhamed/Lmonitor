@@ -109,16 +109,13 @@ for n in ("def diagScan", "def saveWindowArea", "def sessionDetail", "def sessio
 chk("removed: redetectLayout / redetect_layout", "def redetectLayout" not in br and "def redetect_layout" not in be)
 chk("kept: tools_reports (called by name)", "def tools_reports(self)" in be)
 
-# ---- 6. the 2D maps are untouched (same as 1.28.2)
+# ---- 6. the 2D maps: changed on purpose in the last 1.29.0 round (test_phase68 checks what changed);
+# the layout data (chassis.json) is still the same
 arch = _os.path.join(ROOT, "archive", "Lmonitor_v1.28.2_sources.zip")
 if _os.path.exists(arch):
-    z = zipfile.ZipFile(arch)
-    for f in ("lmonitor/qt/qml/yourpc/LaptopScene.qml", "lmonitor/qt/qml/yourpc/DesktopScene.qml", "lmonitor/data/chassis.json"):
-        old = z.read(f).replace(b"\r\n", b"\n")
-        new = open(_os.path.join(ROOT, *f.split("/")), "rb").read().replace(b"\r\n", b"\n")
-        chk("map unchanged: " + f.split("/")[-1], old == new)
-else:
-    print("(1.28.2 archive not here: map comparison skipped)")
+    old = zipfile.ZipFile(arch).read("lmonitor/data/chassis.json").replace(b"\r\n", b"\n")
+    new = open(_os.path.join(ROOT, "lmonitor", "data", "chassis.json"), "rb").read().replace(b"\r\n", b"\n")
+    chk("layout data unchanged: chassis.json", old == new)
 
 chk("version 1.29.0", E.AppInfo.VERSION == "1.29.0" and E.WhatsNew.ENTRIES[0]["version"] == "1.29.0")
 fa = read(*Q, "Lmonitor", "fa.js")

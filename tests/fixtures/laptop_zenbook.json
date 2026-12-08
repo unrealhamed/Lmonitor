@@ -1,0 +1,102 @@
+{
+ "about": "Simulated ASUS Zenbook (one-fan family layout), integrated graphics only, soldered 16 GB, no fan speed reported.",
+ "chassis_ident": "asustek zenbook 14 ux3405",
+ "chassis_fans": null,
+ "layout": {
+  "kind": "laptop",
+  "cpu": {
+   "name": "Intel Core Ultra 7 155H",
+   "brand": "CORE",
+   "model": "Ultra 7 155H",
+   "cores": 16,
+   "threads": 22,
+   "p_cores": 6,
+   "e_cores": 10
+  },
+  "ram": {
+   "slots": 0,
+   "total_gb": 16,
+   "sticks": []
+  },
+  "drives": [
+   {
+    "id": "0",
+    "model": "Micron 2400 1TB",
+    "kind": "nvme",
+    "size_gb": 1000,
+    "letters": [
+     "C:"
+    ]
+   }
+  ],
+  "battery": {
+   "design_wh": 75,
+   "full_wh": null,
+   "health": null,
+   "cycles": null
+  },
+  "system": {
+   "maker": "ASUSTeK COMPUTER INC.",
+   "model": "Zenbook 14 UX3405MA",
+   "family": "Zenbook",
+   "board": "UX3405MA",
+   "fans_reported": null
+  },
+  "fans": {
+   "count": 0,
+   "source": "",
+   "sure": false
+  }
+ },
+ "gpu": {
+  "name": "Intel Arc Graphics",
+  "discrete": false,
+  "vendor": "intel",
+  "vram_mb": null
+ },
+ "live": {
+  "cpu": {
+   "temp": null,
+   "use": 7.0,
+   "clock": null,
+   "power": null
+  },
+  "gpu": {
+   "temp": null,
+   "use": null,
+   "clock": null,
+   "power": null,
+   "vram": null,
+   "fan_pct": null,
+   "fans": [],
+   "limit": null
+  },
+  "fans": [],
+  "fan_names": [],
+  "drives": {
+   "0": {
+    "temp": 38.0,
+    "free_gb": 600,
+    "read": 0,
+    "write": 0,
+    "health": "Healthy"
+   }
+  },
+  "battery": {
+   "pct": 92,
+   "plugged": false,
+   "rate_w": 6.5,
+   "secs_left": 36000,
+   "remaining_wh": 68.0,
+   "full_wh": null,
+   "design_wh": 75.0,
+   "health": null,
+   "volts": 15.4
+  },
+  "fan_info": {
+   "count": 0,
+   "source": "",
+   "sure": false
+  }
+ }
+}

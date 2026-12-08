@@ -1,0 +1,146 @@
+{
+ "about": "Simulated ASUS ROG Strix SCAR (three-fan family layout), RTX 4090 Laptop, 2 x 16 GB, 2 NVMe.",
+ "chassis_ident": "asustek rog strix scar 18 g834jy",
+ "chassis_fans": 3,
+ "layout": {
+  "kind": "laptop",
+  "cpu": {
+   "name": "Intel Core i9-13980HX",
+   "brand": "CORE",
+   "model": "i9-13980HX",
+   "cores": 24,
+   "threads": 32,
+   "p_cores": 8,
+   "e_cores": 16
+  },
+  "ram": {
+   "slots": 2,
+   "total_gb": 32,
+   "sticks": [
+    {
+     "slot": "A",
+     "gb": 16,
+     "speed": 5600,
+     "form": "SO-DIMM",
+     "type": "DDR5",
+     "maker": "Micron"
+    },
+    {
+     "slot": "B",
+     "gb": 16,
+     "speed": 5600,
+     "form": "SO-DIMM",
+     "type": "DDR5",
+     "maker": "Micron"
+    }
+   ]
+  },
+  "drives": [
+   {
+    "id": "0",
+    "model": "Samsung PM9A1 1TB",
+    "kind": "nvme",
+    "size_gb": 1000,
+    "letters": [
+     "C:"
+    ]
+   },
+   {
+    "id": "1",
+    "model": "Samsung PM9A1 1TB",
+    "kind": "nvme",
+    "size_gb": 1000,
+    "letters": [
+     "D:"
+    ]
+   }
+  ],
+  "battery": {
+   "design_wh": 90,
+   "full_wh": 86,
+   "health": 96,
+   "cycles": 41
+  },
+  "system": {
+   "maker": "ASUSTeK COMPUTER INC.",
+   "model": "ROG Strix SCAR 18 G834JY",
+   "family": "ROG Strix SCAR",
+   "board": "G834JY",
+   "fans_reported": 3
+  },
+  "fans": {
+   "count": 3,
+   "source": "asus",
+   "sure": true
+  }
+ },
+ "gpu": {
+  "name": "NVIDIA GeForce RTX 4090 Laptop GPU",
+  "discrete": true,
+  "vendor": "nvidia",
+  "vram_mb": 16376
+ },
+ "live": {
+  "cpu": {
+   "temp": 78.0,
+   "use": 41.0,
+   "clock": 4.6,
+   "power": 95.0
+  },
+  "gpu": {
+   "temp": 71.0,
+   "use": 92.0,
+   "clock": 2.1,
+   "power": 165.0,
+   "vram": [
+    9.8,
+    16.0
+   ],
+   "fan_pct": null,
+   "fans": [],
+   "limit": null
+  },
+  "fans": [
+   4200,
+   4400,
+   3900
+  ],
+  "fan_names": [
+   "CPU",
+   "GPU",
+   "Mid"
+  ],
+  "drives": {
+   "0": {
+    "temp": 44.0,
+    "free_gb": 410,
+    "read": 2.0,
+    "write": 0.5,
+    "health": "Healthy"
+   },
+   "1": {
+    "temp": 39.0,
+    "free_gb": 720,
+    "read": 0,
+    "write": 0,
+    "health": "Healthy"
+   }
+  },
+  "battery": {
+   "pct": 64,
+   "plugged": true,
+   "rate_w": 12.0,
+   "secs_left": null,
+   "remaining_wh": 55.0,
+   "full_wh": 86.0,
+   "design_wh": 90.0,
+   "health": 96,
+   "volts": 16.4
+  },
+  "fan_info": {
+   "count": 3,
+   "source": "asus",
+   "sure": true
+  }
+ }
+}

@@ -57,6 +57,11 @@ Item {
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 13; lineHeight: 1.25
                 text: Tr.t("Update now and we're back in business in about a minute. If you'd rather not, Lmonitor will close - it can't keep running on the old version.")
             }
+            Text {                       // the install failed several times: the release page, to do it by hand
+                visible: mu.u.manual === true && !mu.busy
+                width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12
+                text: Tr.t("It did not install several times. You can also download the installer from the release page and run it yourself.")
+            }
             Text {
                 visible: mu.u.retried === true && mu.st === "available"
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.warn; font.family: Tokens.font; font.pixelSize: 12
@@ -72,7 +77,8 @@ Item {
                     text: mu.st === "downloading" ? Tr.line(Tr.t("Fetching version ") + (mu.u.version || "") + " · " + Math.round((mu.u.progress || 0) * 100) + "%")
                         : mu.st === "verifying" ? Tr.t("Checking the signature...")
                         : mu.st === "ready" ? Tr.t("Installing - Lmonitor will be right back.")
-                        : Tr.line(Tr.t("That did not work: ") + Tr.t(mu.u.text || "") + " " + Tr.t("Your current version is untouched."))
+                        : Tr.line(Tr.t("That did not work: ") + Tr.t(mu.u.text || "") + (mu.u.code !== undefined && mu.u.code !== null ? " (" + Tr.t("setup code") + " " + mu.u.code + ")" : "")
+                                  + " " + Tr.t("Your current version is untouched."))
                 }
                 Rectangle {
                     visible: mu.busy
@@ -86,6 +92,8 @@ Item {
                 spacing: 10
                 Pill { primary: true; enabled: !mu.busy; opacity: enabled ? 1 : 0.5
                        label: mu.st === "error" ? Tr.t("Try again") : Tr.t("Update now"); onClicked: backend.installUpdate() }
+                Pill { visible: mu.u.manual === true && !mu.busy
+                       label: Tr.t("Open the download page"); onClicked: backend.openUpdatePage() }
                 Pill { enabled: !mu.busy || mu.st === "downloading"; opacity: enabled ? 1 : 0.5
                        label: Tr.t("Close Lmonitor"); onClicked: backend.quitApp() }
             }

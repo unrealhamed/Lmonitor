@@ -1,0 +1,114 @@
+{
+ "about": "Simulated laptop of an unknown model with a graphics card (layout = an estimate).",
+ "chassis_ident": "acme computing notebook x15 pro",
+ "chassis_fans": null,
+ "layout": {
+  "kind": "laptop",
+  "cpu": {
+   "name": "AMD Ryzen 7 7840HS",
+   "brand": "RYZEN",
+   "model": "7 7840HS",
+   "cores": 8,
+   "threads": 16,
+   "p_cores": null,
+   "e_cores": null
+  },
+  "ram": {
+   "slots": 2,
+   "total_gb": 16,
+   "sticks": [
+    {
+     "slot": "A",
+     "gb": 16,
+     "speed": 5600,
+     "form": "SO-DIMM",
+     "type": "DDR5",
+     "maker": "Hynix"
+    }
+   ]
+  },
+  "drives": [
+   {
+    "id": "0",
+    "model": "Kingston NV2 1TB",
+    "kind": "nvme",
+    "size_gb": 1000,
+    "letters": [
+     "C:"
+    ]
+   }
+  ],
+  "battery": {
+   "design_wh": null,
+   "full_wh": null,
+   "health": null,
+   "cycles": null
+  },
+  "system": {
+   "maker": "Acme",
+   "model": "Notebook X15 Pro",
+   "family": "",
+   "board": "X15P",
+   "fans_reported": null
+  },
+  "fans": {
+   "count": 0,
+   "source": "",
+   "sure": false
+  }
+ },
+ "gpu": {
+  "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "discrete": true,
+  "vendor": "nvidia",
+  "vram_mb": 8188
+ },
+ "live": {
+  "cpu": {
+   "temp": 66.0,
+   "use": 22.0,
+   "clock": 3.9,
+   "power": 35.0
+  },
+  "gpu": {
+   "temp": 58.0,
+   "use": 40.0,
+   "clock": 1.8,
+   "power": 60.0,
+   "vram": [
+    3.1,
+    8.0
+   ],
+   "fan_pct": null,
+   "fans": [],
+   "limit": null
+  },
+  "fans": [],
+  "fan_names": [],
+  "drives": {
+   "0": {
+    "temp": null,
+    "free_gb": null,
+    "read": null,
+    "write": null,
+    "health": null
+   }
+  },
+  "battery": {
+   "pct": 55,
+   "plugged": true,
+   "rate_w": null,
+   "secs_left": null,
+   "remaining_wh": null,
+   "full_wh": null,
+   "design_wh": null,
+   "health": null,
+   "volts": null
+  },
+  "fan_info": {
+   "count": 2,
+   "source": "",
+   "sure": false
+  }
+ }
+}

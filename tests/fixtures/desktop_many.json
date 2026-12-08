@@ -1,0 +1,206 @@
+{
+ "about": "Simulated big desktop: 4 of 4 slots, 7 fan channels (one never turned, one read through two chips), a power supply that reports itself over USB, 2 NVMe.",
+ "layout": {
+  "kind": "desktop",
+  "cpu": {
+   "name": "Intel Core i9-14900K",
+   "brand": "CORE",
+   "model": "i9-14900K",
+   "cores": 24,
+   "threads": 32,
+   "p_cores": 8,
+   "e_cores": 16
+  },
+  "ram": {
+   "slots": 4,
+   "total_gb": 64,
+   "sticks": [
+    {
+     "slot": "DIMM_A1",
+     "gb": 16,
+     "speed": 6000,
+     "form": "DIMM",
+     "type": "DDR5",
+     "maker": "G.Skill"
+    },
+    {
+     "slot": "DIMM_A2",
+     "gb": 16,
+     "speed": 6000,
+     "form": "DIMM",
+     "type": "DDR5",
+     "maker": "G.Skill"
+    },
+    {
+     "slot": "DIMM_B1",
+     "gb": 16,
+     "speed": 6000,
+     "form": "DIMM",
+     "type": "DDR5",
+     "maker": "G.Skill"
+    },
+    {
+     "slot": "DIMM_B2",
+     "gb": 16,
+     "speed": 6000,
+     "form": "DIMM",
+     "type": "DDR5",
+     "maker": "G.Skill"
+    }
+   ]
+  },
+  "drives": [
+   {
+    "id": "0",
+    "model": "Samsung SSD 990 PRO 2TB",
+    "kind": "nvme",
+    "size_gb": 2000,
+    "letters": [
+     "C:"
+    ]
+   },
+   {
+    "id": "1",
+    "model": "WD_BLACK SN850X 4000GB",
+    "kind": "nvme",
+    "size_gb": 4000,
+    "letters": [
+     "G:"
+    ]
+   }
+  ],
+  "battery": null,
+  "chassis": null,
+  "psu": {
+   "maker": "Corsair",
+   "model": "HX1000i",
+   "watts": 1000
+  },
+  "system": {
+   "maker": "ASUSTeK COMPUTER INC.",
+   "model": "System Product Name",
+   "family": "",
+   "board": "ROG STRIX Z790-E GAMING WIFI",
+   "fans_reported": 6
+  }
+ },
+ "gpu": {
+  "name": "NVIDIA GeForce RTX 4090",
+  "discrete": true,
+  "vendor": "nvidia",
+  "vram_mb": 24564
+ },
+ "live": {
+  "cpu": {
+   "temp": 71.0,
+   "use": 34.0,
+   "clock": 5.3,
+   "power": 145.0
+  },
+  "gpu": {
+   "temp": 63.0,
+   "use": 88.0,
+   "clock": 2.6,
+   "power": 380.0,
+   "vram": [
+    14.2,
+    24.0
+   ],
+   "fan_pct": 54,
+   "fans": [
+    1650,
+    1640
+   ],
+   "limit": null
+  },
+  "drives": {
+   "0": {
+    "temp": 46.0,
+    "free_gb": 900,
+    "read": 120.0,
+    "write": 20.0,
+    "health": "Healthy"
+   },
+   "1": {
+    "temp": 43.0,
+    "free_gb": 2900,
+    "read": 0,
+    "write": 0,
+    "health": "Healthy"
+   }
+  },
+  "psu": {
+   "name": "Corsair HX1000i",
+   "out_w": 512,
+   "in_w": 560,
+   "temp": 41,
+   "fan": 0,
+   "eff": 91
+  },
+  "fan_channels": [
+   {
+    "key": "Nuvoton NCT6799D/CPU Fan",
+    "hw": "Nuvoton NCT6799D",
+    "name": "CPU Fan",
+    "rpm": 1600,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/Pump",
+    "hw": "Nuvoton NCT6799D",
+    "name": "Pump",
+    "rpm": 2700,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/Chassis Fan 1",
+    "hw": "Nuvoton NCT6799D",
+    "name": "Chassis Fan 1",
+    "rpm": 1100,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/Chassis Fan 2",
+    "hw": "Nuvoton NCT6799D",
+    "name": "Chassis Fan 2",
+    "rpm": 1080,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/Chassis Fan 3",
+    "hw": "Nuvoton NCT6799D",
+    "name": "Chassis Fan 3",
+    "rpm": 1120,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   },
+   {
+    "key": "Nuvoton NCT6799D/Chassis Fan 4",
+    "hw": "Nuvoton NCT6799D",
+    "name": "Chassis Fan 4",
+    "rpm": 0,
+    "state": "idle",
+    "confirmed": false,
+    "dup_of": null
+   },
+   {
+    "key": "EC/W_PUMP+",
+    "hw": "EC",
+    "name": "W_PUMP+",
+    "rpm": 1101,
+    "state": "spinning",
+    "confirmed": true,
+    "dup_of": null
+   }
+  ]
+ }
+}
