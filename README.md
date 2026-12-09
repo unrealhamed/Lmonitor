@@ -19,10 +19,14 @@ Lmonitor shows your system over your games and gives you a full window for the d
 
 It is built to stay out of your game's way.
 
-> **Status: v1.29.0.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+> **Status: v1.30.0.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
 
 ### What's new
 
+- **FPS in real time (1.30.0):** the overlay's FPS and frame time follow the game within about 0.2 s. Windows handed the frames over once a second; Lmonitor now asks for them every tenth of a second while an overlay shows them.
+- **GPU hot spot (1.30.0):** the hottest point of the graphics chip next to the GPU temperature in the overlays, Graphs, Your PC and the dashboard, when the card reports it.
+- **A cleaner overlay (1.30.0):** big, bold group names and values, quieter units, thin separators - no longer than before. Your chosen font is now applied to the bar.
+- **Sensible temperature colors (1.30.0):** white normal, yellow warm, red hot, dark red at the limit - with limits for each part (CPU, GPU, hot spot, drive, board).
 - **Why is my PC slow? (1.29.0):** PC check (and the tray menu) watches your PC for a few seconds and says what slows it down right now - busy programs by name, Windows' own background work (virus scan, updates, indexing), heat limits, battery saver - in plain words with what you can do.
 - **Lighter and quicker (1.29.0):** an NVIDIA card is read once instead of twice (background CPU about halved), and the window appears about half a second sooner.
 - **FPS that keeps up (1.28.2):** the overlay's FPS follows the newest frames, so a sudden drop shows up about as fast as Windows hands the frames over. A game that freezes shows it at once instead of keeping its old number.
@@ -31,7 +35,7 @@ It is built to stay out of your game's way.
 - **Your real fans (1.28.1):** the desktop map draws the fans your motherboard actually reports turning, not a fixed number. Every part is clicked exactly where it is drawn.
 - **New logo, signed updates (1.28.1):** every update is checked against a digital signature before it runs. A release can be marked as required.
 - **2D only (1.28.0):** the 3D view is gone. The desktop map was redesigned around the motherboard, the laptop drawing follows your model's cooling layout, and the power supply is shown only as far as it can really be read.
-- Full lists: [1.29.0](docs/RELEASE_NOTES_v1.29.0.md) · [1.28.2](docs/RELEASE_NOTES_v1.28.2.md) · [1.28.1](docs/RELEASE_NOTES_v1.28.1.md) · [1.28.0](docs/RELEASE_NOTES_v1.28.0.md).
+- Full lists: [1.30.0](docs/RELEASE_NOTES_v1.30.0.md) · [1.29.0](docs/RELEASE_NOTES_v1.29.0.md) · [1.28.2](docs/RELEASE_NOTES_v1.28.2.md) · [1.28.1](docs/RELEASE_NOTES_v1.28.1.md) · [1.28.0](docs/RELEASE_NOTES_v1.28.0.md).
 
 ### Screenshots
 
@@ -191,10 +195,14 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 
 طوری ساخته شده که سربار کمی روی بازی داشته باشد.
 
-> **وضعیت: نسخه‌ی ۱٫۲۹٫۰.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
+> **وضعیت: نسخه‌ی ۱٫۳۰٫۰.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
 
 ### چه چیزی تازه است
 
+- **FPS لحظه‌ای (۱٫۳۰٫۰):** FPS و زمان فریم اورلی در حدود ۰٫۲ ثانیه بازی را دنبال می‌کنند. ویندوز فریم‌ها را ثانیه‌ای یک بار می‌داد؛ حالا Lmonitor تا وقتی اورلی آن‌ها را نشان می‌دهد هر یک‌دهم ثانیه آن‌ها را می‌گیرد.
+- **نقطه‌ی داغ GPU (۱٫۳۰٫۰):** داغ‌ترین نقطه‌ی تراشه‌ی گرافیک کنار دمای GPU در اورلی‌ها، نمودارها، رایانه‌ی شما و داشبورد، اگر کارت آن را گزارش کند.
+- **اورلی تمیزتر (۱٫۳۰٫۰):** نام گروه‌ها و عددها درشت و پررنگ، واحدها کم‌رنگ‌تر، جداکننده‌های نازک - و نه بلندتر از قبل. فونت انتخابی شما حالا روی نوار اعمال می‌شود.
+- **رنگ منطقی دما (۱٫۳۰٫۰):** سفید عادی، زرد گرم، قرمز داغ، قرمز تیره در مرز تحمل - با مرز جدا برای هر قطعه (CPU، GPU، نقطه‌ی داغ، درایو، برد).
 - **چرا رایانه‌ام کند است؟ (۱٫۲۹٫۰):** بررسی رایانه (و منوی آیکن کنار ساعت) چند ثانیه رایانه را زیر نظر می‌گیرد و می‌گوید همین حالا چه چیزی آن را کند کرده - برنامه‌های پرمصرف با نام، کارهای پس‌زمینه‌ی ویندوز (اسکن ویروس، به‌روزرسانی، فهرست‌کردن فایل‌ها)، محدودیت دما، صرفه‌جویی باتری - به زبان ساده و همراه با کاری که می‌شود کرد.
 - **سبک‌تر و سریع‌تر (۱٫۲۹٫۰):** کارت NVIDIA یک بار خوانده می‌شود نه دو بار (مصرف پس‌زمینه تقریباً نصف شد) و پنجره حدود نیم ثانیه زودتر باز می‌شود.
 - **FPS که عقب نمی‌ماند (۱٫۲۸٫۲):** عدد FPS اورلی تازه‌ترین فریم‌ها را دنبال می‌کند، پس افت ناگهانی تقریباً به همان سرعتی دیده می‌شود که ویندوز فریم‌ها را می‌رساند. بازی‌ای که هنگ کند همان لحظه نشان داده می‌شود، نه با عدد قبلی‌اش.
@@ -203,7 +211,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 - **فن‌های واقعی تو (۱٫۲۸٫۱):** نقشه‌ی رومیزی فن‌هایی را می‌کشد که مادربرد واقعاً در حال چرخش گزارش می‌دهد، نه یک عدد ثابت. هر قطعه دقیقاً همان جایی کلیک می‌خورد که کشیده شده.
 - **لوگوی تازه و به‌روزرسانی امضاشده (۱٫۲۸٫۱):** هر به‌روزرسانی پیش از اجرا با امضای دیجیتال بررسی می‌شود و یک نسخه می‌تواند «ضروری» علامت بخورد.
 - **فقط دوبعدی (۱٫۲۸٫۰):** نمای سه‌بعدی حذف شد. نقشه‌ی رومیزی دور مادربرد از نو طراحی شد، نقشه‌ی لپ‌تاپ از چیدمان خنک‌کاری مدلت پیروی می‌کند، و منبع تغذیه فقط تا جایی نشان داده می‌شود که واقعاً خواندنی است.
-- فهرست کامل: [۱٫۲۹٫۰](docs/RELEASE_NOTES_v1.29.0.md) · [۱٫۲۸٫۲](docs/RELEASE_NOTES_v1.28.2.md) · [۱٫۲۸٫۱](docs/RELEASE_NOTES_v1.28.1.md) · [۱٫۲۸٫۰](docs/RELEASE_NOTES_v1.28.0.md).
+- فهرست کامل: [۱٫۳۰٫۰](docs/RELEASE_NOTES_v1.30.0.md) · [۱٫۲۹٫۰](docs/RELEASE_NOTES_v1.29.0.md) · [۱٫۲۸٫۲](docs/RELEASE_NOTES_v1.28.2.md) · [۱٫۲۸٫۱](docs/RELEASE_NOTES_v1.28.1.md) · [۱٫۲۸٫۰](docs/RELEASE_NOTES_v1.28.0.md).
 
 ### تصاویر
 

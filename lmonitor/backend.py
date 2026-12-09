@@ -8,6 +8,7 @@ import getpass
 import json
 import math
 import platform
+import re
 import threading
 import time
 import psutil
@@ -254,7 +255,7 @@ class Backend:
         h = tel.history
         return {
             "cpu": {"temp": s.get("c_temp"), "use": s.get("c_use"), "clock": s.get("c_clk"), "power": cp},
-            "gpu": {"temp": s.get("g_temp"), "use": s.get("g_use"), "clock": s.get("g_clk"), "power": gp,
+            "gpu": {"temp": s.get("g_temp"), "hot": s.get("g_hot"), "use": s.get("g_use"), "clock": s.get("g_clk"), "power": gp,
                     "vram": list(mem) if mem else None, "fan_pct": s.get("g_fan"), "fans": gfans,
                     "limit": limit},
             "ram": {"used": s["vm"].used / 1024 ** 3, "total": s["vm"].total / 1024 ** 3} if s.get("vm") else None,
@@ -685,7 +686,7 @@ class Backend:
                     "status": CardStatus.heat(s["c_use"], t, SessionAnalyzer.CPU_HOT),
                     "clock_mhz": c, "approx": bool(s["c_approx"]),
                     "power_w": s["c_pow"], "hist": last("c_use")},
-            "gpu": {"use": s["g_use"], "temp": gt,
+            "gpu": {"use": s["g_use"], "temp": gt, "hot": s.get("g_hot"),
                     "status": CardStatus.heat(s["g_use"], gt, SessionAnalyzer.GPU_HOT),
                     "clock_mhz": gclk, "power_w": s["g_pow"], "hist": last("g_use")},
             "ram": {"use": s["r_use"], "used_gb": vm.used / 1024 ** 3,
@@ -1026,6 +1027,29 @@ class Backend:
         elif not want and self.fps.alive:
             self.fps.stop()
 
+    OVERLAY_TAGS = {"avg": "avg", "low": "1% low", "g_hot": "hot", "r_swap": "swap"}
+    OVERLAY_PREFIX = ("Avg ", "1%Low ", "Swap ")
+    _OVERLAY_NUM = re.compile(r"^([\u2193\u2191]\s*)?(--|N/A|~?\d[\d.]*(?:/\d[\d.]*)?)\s*(.*)$")
+
+    @classmethod
+    def overlay_parts(cls, key, text):
+        """'62°C' -> ('', '62', '°C'); 'Avg 118' -> ('avg', '118', ''); '1%Low 90' -> ('1% low', '90', '');
+        '↓ 1.2 MB/s' -> ('↓', '1.2', 'MB/s'). The bar draws the number big, the rest small (1.30.0).
+        Text it cannot split (the fan list) stays whole in value."""
+        t = str(text)
+        for p in cls.OVERLAY_PREFIX:
+            if t.startswith(p):
+                t = t[len(p):]
+                break
+        tag = cls.OVERLAY_TAGS.get(key, "")
+        m = cls._OVERLAY_NUM.match(t)
+        if not m:
+            return tag, t, ""
+        arrow, value, unit = m.groups()
+        if arrow:
+            tag = arrow.strip()
+        return tag, value, unit.strip()
+
     def overlay_view(self, texts):
         """Compose what the bar draws: groups in the user's order, only the
         items that are switched on. Plain data (no colors resolved by the UI)."""
@@ -1040,8 +1064,14 @@ class Backend:
                 if key == "graph":
                     continue
                 text, color = texts.get(key, ("--", None))
+                if key == "g_hot" and text == "--":
+                    continue                    # a card without a hot spot: nothing to show
+                tag, value, unit = self.overlay_parts(key, text)
                 rows.append({"key": key, "label": label, "text": text,
+                             "tag": tag, "value": value, "unit": unit,
                              "color": color if color and color != Theme.WHITE else vh})
+            if not rows and not any(it[0] == "graph" for it in vis):
+                continue
             groups.append({"name": gname, "color": gc.get(gname, Theme.WHITE),
                            "items": rows,
                            "graph": any(it[0] == "graph" for it in vis)})
@@ -1052,7 +1082,7 @@ class Backend:
     HUD_FLOOR = {"fps": 60, "ft": 20, "g_pow": 40, "c_pow": 30}   # smallest scale top
 
     HUD_KEYS = ("fps", "ft", "g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow",
-                "net_down", "net_up")
+                "net_down", "net_up", "g_hot")
     HUD_FAST = {"g_use": True, "g_temp": True, "g_pow": True, "g_clk": False, "g_mem": False}
 
     hud_page_open = False               # the settings page shows a live preview
@@ -1097,13 +1127,13 @@ class Backend:
         stamp = id(live) if hasattr(self.telemetry, "_last") else None
         fresh = stamp is None or stamp != self._hud_snap
         self._hud_snap = stamp
-        slow = ("g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow", "net_down", "net_up")
+        slow = ("g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow", "net_down", "net_up", "g_hot")
         vals = {k: (live.get(k) if fresh else None) for k in slow}
         if self.hud_realtime():
             try:
                 use, temp, pw, _clk, _mem = self.gpu.read(self.HUD_FAST, nvml_only=True)
                 if self.gpu.available:
-                    vals.update(g_use=use, g_temp=temp, g_pow=pw)
+                    vals.update(g_use=use, g_temp=temp, g_pow=pw, g_hot=self.gpu.hot())
                 # CPU usage from GetSystemTimes (own counters, one cheap call: CpuLoad), RAM from
                 # one call too: both really read 4 times a second
                 if self._hud_load is None:
@@ -1131,6 +1161,27 @@ class Backend:
 
     def hud_wants_fans(self):
         return self.graph_fast or any("fans" in self.settings[p + "items"] for p in self._hud_active())
+
+    HOT_COLOR = "#ff5a4e"
+
+    def _hud_gpu_temp_item(self, s, raw, live, slots, colors, i):
+        """GPU temperature (1.30.0): the core and the hot spot (the hottest point of the chip) as two
+        lines and two numbers, "57 / 68"; a card that reports no hot spot keeps one line."""
+        core = list(s.get("g_temp") or [None] * slots)
+        hot = list(s.get("g_hot") or [None] * slots)
+        seen = [v["g_temp"] for _, v in raw if v.get("g_temp") is not None]
+        seen_h = [v["g_hot"] for _, v in raw if v.get("g_hot") is not None]
+        c = colors[i % len(colors)]
+        item = {"key": "g_temp", "title": "GPU temp", "unit": "°C", "series": core, "max": 100, "color": c,
+                "text": self._hud_text("g_temp", live.get("g_temp")),
+                "lo": self._hud_text("g_temp", min(seen)) if seen else "--",
+                "hi": self._hud_text("g_temp", max(seen + seen_h)) if seen else "--"}
+        if seen_h or live.get("g_hot") is not None:
+            item["text"] = "%s / %s" % (self._hud_text("g_temp", live.get("g_temp")), self._hud_text("g_temp", live.get("g_hot")))
+            item["lines"] = [{"name": "core", "series": core, "color": c},
+                             {"name": "hot spot", "series": hot, "color": self.HOT_COLOR}]
+            item["max"] = 110 if max(seen_h or [0]) > 95 else 100
+        return item
 
     def _hud_fans_item(self, s, raw, live, slots, colors, i):
         """The graph overlay's fan chart: one line per fan (its own color), the speeds of all of
@@ -1204,6 +1255,9 @@ class Backend:
             title, unit, fixed = Hud.ITEMS[key]
             if key == "fans":
                 items.append(self._hud_fans_item(s, raw, live, n + extra, colors, i))
+                continue
+            if key == "g_temp":
+                items.append(self._hud_gpu_temp_item(s, raw, live, n + extra, colors, i))
                 continue
             series = list(s.get(key) or [None] * (n + extra))
             seen = [v[key] for _, v in raw if v.get(key) is not None]

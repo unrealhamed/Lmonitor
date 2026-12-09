@@ -309,16 +309,17 @@ Item {
         }
         LeaderLabel {
             px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] / 2; ly: g.ly[1]; lx: 606; ex: 588; name: "CPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
-            hover: cpuP.lift; valueColor: Tokens.ypHeat
+            hover: cpuP.lift; valueColor: Tokens.ypTemp(sc.cpuL.temp)
             value: F.temp(sc.cpuL.temp)
             sub: F.join([F.cpuModel(sc.cpuD), F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : ""])
         }
         LeaderLabel {
             visible: sc.hasGpu
             px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.ly[2]; lx: 606; ex: 588; name: "GPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
-            hover: gpuP.lift; valueColor: Tokens.ypWarm
+            hover: gpuP.lift; valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
             value: F.temp(sc.gpuL.temp)
-            sub: F.join([F.shortGpu(sc.gpuD.name), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : ""])
+            sub: F.join([F.known(sc.gpuL.hot) ? Tr.t("hot spot") + " " + F.temp(sc.gpuL.hot) : "",
+                         F.shortGpu(sc.gpuD.name), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : ""])
         }
         LeaderLabel {
             visible: sc.drives.length > 0

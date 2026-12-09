@@ -205,7 +205,7 @@ class Metrics:
         ("FPS", [("fps", "FPS", 5), ("avg", "Average", 8),
                  ("low", "1% Low", 9), ("ft", "Frametime", 8),
                  ("graph", "Graph", 0)]),
-        ("GPU", [("g_use", "Usage", 5), ("g_temp", "Temp", 6),
+        ("GPU", [("g_use", "Usage", 5), ("g_temp", "Temp", 6), ("g_hot", "Hot spot", 6),
                  ("g_pow", "Power", 5), ("g_clk", "Clock", 8),
                  ("g_mem", "VRAM", 11)]),
         ("CPU", [("c_use", "Usage", 5), ("c_temp", "Temp", 6),
@@ -234,18 +234,26 @@ class Metrics:
         if not isinstance(raw, dict):
             return out
 
-        def merge(saved, default):
+        def merge(saved, default, near=False):
             keep = []
             for k in saved if isinstance(saved, list) else []:
                 if k in default and k not in keep:
                     keep.append(k)
-            return keep + [k for k in default if k not in keep]
+            if not near:
+                return keep + [k for k in default if k not in keep]
+            # an item the saved order lacks (new in this version: the hot spot) goes right after the
+            # one before it in the default order - not at the end (1.30.0: "hot" showed after VRAM)
+            for i, k in enumerate(default):
+                if k not in keep:
+                    prev = default[i - 1] if i else None
+                    keep.insert(keep.index(prev) + 1 if prev in keep else len(keep), k)
+            return keep
 
         out["groups"] = merge(raw.get("groups"), out["groups"])
         saved_items = raw.get("items")
         saved_items = saved_items if isinstance(saved_items, dict) else {}
         for n in out["items"]:
-            out["items"][n] = merge(saved_items.get(n), out["items"][n])
+            out["items"][n] = merge(saved_items.get(n), out["items"][n], near=True)
         return out
 
     @classmethod
@@ -306,8 +314,22 @@ class Hud:
 
 # =============================================================== Thresholds
 class Thresholds:
-    """(limit, color): the first limit the value reaches wins, else white."""
-    TEMP = ((75, Theme.DARKRED), (60, Theme.RED), (40, Theme.YELLOW))
+    """(limit, color): the first limit the value reaches wins, else white.
+
+    Temperatures (1.30.0) per kind of part, from where that hardware really works and slows down;
+    white = normal, yellow = warm, red = hot, dark red = at its limit (it slows itself down).
+    Before, one rule for everything turned a normal 41 °C yellow and 60 °C red.
+      cpu   Intel slows down at 100 °C, Ryzen 7000 runs up to 95 °C by design
+      gpu   NVIDIA / AMD cards start to hold their clocks down at about 83 - 87 °C
+      hot   the GPU's hot spot, normally 10 - 20 °C above the core; AMD's limit is 110 °C
+      drive NVMe / SSDs slow down at about 70 - 80 °C
+      board motherboard / VRM / other sensors"""
+    TEMPS = {"cpu": ((95, Theme.DARKRED), (88, Theme.RED), (75, Theme.YELLOW)),
+             "gpu": ((87, Theme.DARKRED), (81, Theme.RED), (72, Theme.YELLOW)),
+             "hot": ((105, Theme.DARKRED), (95, Theme.RED), (85, Theme.YELLOW)),
+             "drive": ((75, Theme.DARKRED), (65, Theme.RED), (55, Theme.YELLOW)),
+             "board": ((95, Theme.DARKRED), (85, Theme.RED), (70, Theme.YELLOW))}
+    TEMP = TEMPS["cpu"]
     USE = ((70, Theme.DARKRED), (50, Theme.RED), (30, Theme.YELLOW))
 
     @staticmethod
@@ -320,8 +342,8 @@ class Thresholds:
         return Theme.WHITE
 
     @classmethod
-    def temp(cls, v):
-        return cls._pick(v, cls.TEMP)
+    def temp(cls, v, kind="cpu"):
+        return cls._pick(v, cls.TEMPS.get(kind, cls.TEMPS["board"]))
 
     @classmethod
     def use(cls, v):
@@ -1078,6 +1100,8 @@ class LibreHardwareHost:
                             ("Memory", "Video", "Bus"))
         self.gpu["temp"] = f(hw, "Temperature", ("GPU Core", "Core"),
                              ("Hot Spot", "Memory", "VR", "Junction"))
+        # 1.30.0: the hot spot (the hottest point of the chip), when the card reports one
+        self.gpu["hot"] = self.named(hw, ("GPU Hot Spot", "Hot Spot", "GPU Hotspot"))
         self.gpu["pw"] = f(hw, "Power", ("Package", "Core"))
         self.gpu["clk"] = f(hw, "Clock", ("Core",), ("Memory",))
         self.gpu["mem_used"] = self.named(
@@ -1370,6 +1394,20 @@ class GpuReader:
             self.errors[fn.__name__] = repr(e)[:90]
             return None
 
+    hot_c = None            # NVIDIA: the hot spot read with the NVML reading (nvhot)
+
+    def hot(self):
+        """GPU hot spot temperature in °C, or None (the card / driver does not report it). NVIDIA:
+        from the driver (NVAPI); AMD and others: the sensor library's "GPU Hot Spot"."""
+        if self.available:
+            self._reader().poke()
+            return None if self._bg.stale() else self.hot_c
+        h = self.host
+        try:
+            return h.positive(h.value(h.gpu.get("hot"))) if h.gpu_hw is not None else None
+        except Exception:
+            return None
+
     def fan(self):
         """GPU fan speed in % (NVIDIA only), else None. From the last background reading."""
         if not self.available:
@@ -1464,6 +1502,12 @@ class GpuReader:
             fn = getattr(nv, "nvmlDeviceGetFanSpeed", None)
             fan = self._q(fn) if fn is not None else None
             self.fan_rpms = self._nvml_fan_rpms()
+            # 1.30.0: the hot spot - NVML has none; NVAPI gives it in one cheap call (~0.3 ms)
+            try:
+                from lmonitor import nvhot
+                self.hot_c = nvhot.hot_spot()
+            except Exception:
+                self.hot_c = None
             # the driver's own answer to "is the clock held down because of heat?"
             # (software or hardware thermal slowdown); None when the driver does not say
             fn = (getattr(nv, "nvmlDeviceGetCurrentClocksEventReasons", None)
@@ -1840,7 +1884,8 @@ class FpsMonitor:
 
     class ProcData:
         __slots__ = ("recent", "graph", "total_ms", "count", "last", "low",
-                     "low_time", "name", "hist", "clock", "held", "held_hud", "modes")
+                     "low_time", "name", "hist", "clock", "held", "held_hud", "modes",
+                     "chain", "chain_n", "chain_t")
 
         def __init__(self):
             self.recent = deque()  # (frame time, ms) of the last 60 seconds
@@ -1856,6 +1901,9 @@ class FpsMonitor:
             self.held = None         # (time, fps, last frame ms): the bar's last good reading
             self.held_hud = None     # (time, fps, worst ms or None): the graph overlay's
             self.modes = {}          # how Windows showed the frames (PresentMode) -> frames
+            self.chain = None        # 1.30.0: the swap chain the numbers follow (the game's main one)
+            self.chain_n = {}        # swap chain -> frames in the current second
+            self.chain_t = 0.0       # start of that second
 
     LAG_KEEP = 4.0          # s of arrival delays looked at by lag()
     LAG_MAX = 4.5           # s; frames can arrive this late when the PC is very busy
@@ -1865,8 +1913,18 @@ class FpsMonitor:
     # Before, it was the second ending at now - lag(), and lag() is the WORST delay of the last
     # 4 s (up to 4.5 s): one late batch kept the number seconds behind the game, so a sudden drop
     # showed up 2-5 s later; a game that stopped drawing kept its last number for HOLD (5 s).
-    FPS_WINDOW = 0.5        # s of the newest frames the FPS number is measured over
+    FPS_WINDOW = 0.25       # s of the newest frames the FPS number is measured over (1.30.0: was 0.5,
+                            # set for frames that came once a second; now they come every ~0.1 s)
     STALL_SLACK = 0.25      # s past the usual delivery delay before "no new frame" counts as a stall
+    # 1.30.0, the real cause of the late numbers: PresentMon's Windows trace session (ETW) has no
+    # flush timer and 64 KB buffers, so Windows handed the frames over only when a buffer was full
+    # or once a second - the overlay was always ~1 s (a whole batch) behind the game. While an
+    # overlay shows a game's frames, Lmonitor now asks Windows to hand over the session's buffers
+    # every FLUSH_PERIOD (one cheap system call); PresentMon itself writes out what it got every
+    # 100 ms. Frames then arrive ~0.1 - 0.2 s after they were drawn instead of up to ~1 s.
+    SESSION = "PresentMon"  # PresentMon's default trace session name
+    FLUSH_PERIOD = 0.1      # s
+    FLUSH_WANTED = 1.5      # s after the last overlay reading the flushing stops (nothing shows FPS)
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -1875,6 +1933,8 @@ class FpsMonitor:
         self.status = ""
         self._lags = deque()   # (arrival time, how late the frame arrived)
         self._target = None    # the game the overlays follow (see target())
+        self._want_t = 0.0     # last time an overlay asked for the numbers (flushing, see _flusher)
+        self.flushes = 0       # successful flushes (tests, diagnostics)
         atexit.register(self.stop)
 
     def target(self, now=None):
@@ -1927,6 +1987,44 @@ class FpsMonitor:
         self.status = "PresentMon: waiting for data"
         threading.Thread(target=self._reader, args=(self.proc,),
                          daemon=True).start()
+        threading.Thread(target=self._flusher, args=(self.proc,), daemon=True).start()
+
+    @classmethod
+    def flush_session(cls, name=None):
+        """Ask Windows to hand over the trace session's buffers now (ControlTraceW, FLUSH).
+        -> the Windows error code (0 = done). Needs the same rights PresentMon has (admin)."""
+        import ctypes
+        size = 120 + 2 * 1024                       # EVENT_TRACE_PROPERTIES + room for the names
+        buf = ctypes.create_string_buffer(size)
+        ctypes.c_uint32.from_buffer(buf, 0).value = size       # Wnode.BufferSize
+        ctypes.c_uint32.from_buffer(buf, 116).value = 120      # LoggerNameOffset
+        ctypes.c_uint32.from_buffer(buf, 112).value = 120 + 1024   # LogFileNameOffset
+        fn = ctypes.windll.advapi32.ControlTraceW
+        fn.argtypes = [ctypes.c_uint64, ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_uint32]
+        fn.restype = ctypes.c_uint32
+        return fn(0, name or cls.SESSION, buf, 3)              # 3 = EVENT_TRACE_CONTROL_FLUSH
+
+    def _flusher(self, proc):
+        """While an overlay shows a game's frames: flush the trace session every FLUSH_PERIOD.
+        Nothing on screen asks for FPS, or no program draws frames: it only checks twice a second."""
+        fails = 0
+        while proc is self.proc and proc.poll() is None:
+            now = time.time()
+            busy = now - self._want_t <= self.FLUSH_WANTED and any(
+                now - p.last <= self.ALIVE for p in list(self.procs.values()))
+            if busy and fails < 20:
+                try:
+                    rc = self.flush_session()
+                except Exception:
+                    rc = -1
+                if rc == 0:
+                    self.flushes += 1
+                    fails = 0
+                else:
+                    fails += 1                      # no rights / no session: stop trying after a while
+                time.sleep(self.FLUSH_PERIOD)
+            else:
+                time.sleep(0.5)
 
     def stop(self):
         p, self.proc = self.proc, None
@@ -1941,7 +2039,7 @@ class FpsMonitor:
 
     # ---- reading the CSV that PresentMon prints
     def _reader(self, proc):
-        i_app = i_pid = i_ft = i_mode = i_qpc = None
+        i_app = i_pid = i_ft = i_mode = i_qpc = i_sc = None
         for line in proc.stdout:
             if proc is not self.proc:
                 return
@@ -1954,6 +2052,7 @@ class FpsMonitor:
                     # --qpc_time_ms: when the frame really started (QPC in ms, the clock of
                     # time.perf_counter) - the exact time of each frame, however late it arrives
                     i_qpc = low.index("cpustartqpctime") if "cpustartqpctime" in low else None
+                    i_sc = low.index("swapchainaddress") if "swapchainaddress" in low else None
                     for name in ("msbetweenpresents", "frametime"):
                         if name in low:
                             i_ft = low.index(name)
@@ -1980,6 +2079,13 @@ class FpsMonitor:
                 if p is None:
                     p = self.procs[pid] = self.ProcData()
                 p.name = parts[i_app].strip()
+                p.last = now
+                # 1.30.0: a program can draw to more than one swap chain (a second window, a
+                # launcher, a video layer). Each has its own frame times; mixed together they gave
+                # a wrong FPS (two chains at 60 = "120") and a jumpy frame time. The numbers follow
+                # the chain with the most frames in the last second; the others are left out.
+                if i_sc is not None and i_sc < len(parts) and not self._main_chain(p, parts[i_sc].strip(), now):
+                    continue
                 p.hist[min(4000, int(ms * 4))] += 1
                 if i_mode is not None and i_mode < len(parts):
                     mode = parts[i_mode].strip()[:40]
@@ -2018,6 +2124,21 @@ class FpsMonitor:
                     p.recent.popleft()
         if proc is self.proc:
             self.status = "PresentMon: stopped"
+
+    @staticmethod
+    def _main_chain(p, sc, now):
+        """Count this frame for its swap chain; -> True if it belongs to the main one."""
+        if now - p.chain_t >= 1.0:                  # a new second: the busiest chain leads
+            if p.chain_n:
+                best = max(p.chain_n, key=p.chain_n.get)
+                if p.chain is None or p.chain_n[best] > p.chain_n.get(p.chain, 0):
+                    p.chain = best
+            p.chain_n = {}
+            p.chain_t = now
+        p.chain_n[sc] = p.chain_n.get(sc, 0) + 1
+        if p.chain is None:
+            p.chain = sc
+        return sc == p.chain
 
     # ---- for game sessions
     def current(self):
@@ -2070,6 +2191,7 @@ class FpsMonitor:
         `since`), or None when it draws no frames. Cheap: reads the kept frame list. `since` is
         moved back by the newest frame's age, onto the frames' own clock (see _reader)."""
         now = time.time()
+        self._want_t = now
         lag = self.lag()
         with self.lock:
             pid, p = self.target(now)
@@ -2120,6 +2242,7 @@ class FpsMonitor:
     def snapshot(self, want_graph):
         """-> (fps, average, 1% low, last frametime, graph list) or None."""
         now = time.time()
+        self._want_t = now                   # FPS is shown: keep the frames coming quickly
         lag = self.lag()
         end = now - lag                      # the graph scrolls on the frames' own clock (see _reader)
         times = None
@@ -2132,6 +2255,9 @@ class FpsMonitor:
             cnt, total, last = self._newest(p, now, lag)
             if cnt:
                 fps = 1000.0 * cnt / total
+                # 1.30.0: the frame time of the same newest frames (it was the single last frame:
+                # a number that jumped every reading and did not match the FPS next to it)
+                last = total / cnt
                 p.held = (now, fps, last)
             elif p.held and now - p.held[0] <= self.HOLD:
                 _, fps, last = p.held           # frames are late: keep the last good number
@@ -2174,6 +2300,16 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.30.0", "since": "1.29.0", "slides": (
+            {"art": "frametime", "kind": "fix", "title": "FPS in real time",
+             "text": "The overlay's FPS and frame time now follow the game within about 0.2 s. Windows used to hand the frames over once a second; Lmonitor now asks for them every tenth of a second while an overlay shows them. A program that draws to two windows no longer shows double the FPS."},
+            {"art": "meter", "kind": "new", "title": "GPU hot spot",
+             "text": "Next to the GPU temperature you now see the hot spot - the hottest point of the graphics chip - in the overlay, the graph overlay, the Graphs page, Your PC and the dashboard, when the card reports it."},
+            {"art": "design", "kind": "new", "title": "A cleaner overlay",
+             "text": "The overlay bar is redrawn: the numbers are big and bold, units and labels are small and quiet, and thin lines replace the separators. FPS stands out, and it reads at a glance."},
+            {"art": "simple", "kind": "fix", "title": "Sensible temperature colors",
+             "text": "Temperatures are colored by what each part can really take: white is normal, yellow warm, red hot and dark red at the part's limit. A processor, a graphics card, its hot spot and a drive each have their own limits - 60 °C is no longer red."},),
+         },
         {"version": "1.29.0", "since": "1.28.2", "slides": (
             {"art": "simple", "kind": "new", "title": "Why is my PC slow?",
              "text": "PC check can now tell you what slows your PC down right now: the programs that keep the processor, memory or drives busy, Windows' own background work, heat limits and the power state - each in plain words with what you can do. It is also in the tray menu."},
@@ -2349,7 +2485,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.29.0"
+    VERSION = "1.30.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -6932,7 +7068,7 @@ class Telemetry:
     """
     HISTORY = 120                       # samples kept per chart
     CHARTS = ("g_use", "c_use", "r_use", "g_temp", "c_temp", "net_down",
-              "net_up")
+              "net_up", "g_hot")
     ALL = {k: True for k in Metrics.KEYS}
 
     def __init__(self, host, cpu, gpu, memory):
@@ -6973,7 +7109,7 @@ class Telemetry:
         self.storage.read()   # cached; read here so the window never waits
         vm, sw = self.memory.ram(), self.memory.swap()
         s = {"g_use": use, "g_temp": temp, "g_pow": pw, "g_clk": clk,
-             "g_mem": mem, "g_fan": self.gpu.fan(),
+             "g_mem": mem, "g_fan": self.gpu.fan(), "g_hot": self.gpu.hot(),
              "c_use": self.load.read(), "c_temp": t, "c_pow": p, "c_clk": c,
              "c_approx": approx, "vm": vm, "sw": sw, "r_use": vm.percent,
              "net_down": down, "net_up": up}
@@ -7034,7 +7170,9 @@ class Telemetry:
                 ("row", "Usage", fmt_value(s.get("g_use"), ".0f", " %"),
                  Thresholds.use(s.get("g_use"))),
                 ("row", "Temperature", self._gpu_hint(s.get("g_temp")) or fmt_value(s.get("g_temp"), ".0f", " °C"),
-                 Thresholds.temp(s.get("g_temp"))),
+                 Thresholds.temp(s.get("g_temp"), "gpu")),
+                ("row", "Hot spot", fmt_value(s.get("g_hot"), ".0f", " °C") if s.get("g_hot") is not None
+                 else "n/a (not reported by this card)", Thresholds.temp(s.get("g_hot"), "hot")),
                 ("row", "Clock", fmt_value(s.get("g_clk"), ".0f", " MHz")),
                 ("row", "Power", fmt_value(s.get("g_pow"), ".0f", " W"))]
         mem = s.get("g_mem")
@@ -7117,7 +7255,7 @@ class Telemetry:
                 if st == "Temperature" or any(w in name.lower() for w in self.WEAR):
                     unit = SensorReader.UNITS.get(st, "")
                     rows.append(("row", f"  {name[:26]}", f"{v:.0f}{unit}",
-                                 Thresholds.temp(v) if st == "Temperature" else None))
+                                 Thresholds.temp(v, "drive") if st == "Temperature" else None))
                     shown += 1
             if not shown:
                 rows.append(("row", "  Wear / SMART", "not provided by this drive"))
@@ -7188,11 +7326,11 @@ class Telemetry:
         temps = [x for x in board if x[2] == "Temperature"][:5]
         for kind, hw, st, name, v in temps:
             rows.append(("row", f"Board · {name[:24]}", f"{v:.0f} °C",
-                         Thresholds.temp(v)))
+                         Thresholds.temp(v, "board")))
         for kind, hw, st, name, v in [x for x in data if x[0] == "Storage"
                                       and x[2] == "Temperature"][:4]:
             rows.append(("row", f"Drive · {hw[:18]}", f"{v:.0f} °C",
-                         Thresholds.temp(v)))
+                         Thresholds.temp(v, "drive")))
         for kind, hw, st, name, v in [x for x in board
                                       if x[2] == "Voltage"][:4]:
             rows.append(("row", f"Voltage · {name[:22]}", f"{v:.2f} V"))
@@ -7376,7 +7514,10 @@ class OverlayModel:
         if need.get("GPU"):
             use, temp, pw, clk, mem = self.gpu.read(show)
             out["g_use"] = (f"{use:.0f}%" if use is not None else "--", Thresholds.use(use))
-            out["g_temp"] = (f"{temp:.0f}°C" if temp is not None else "--", Thresholds.temp(temp))
+            out["g_temp"] = (f"{temp:.0f}°C" if temp is not None else "--", Thresholds.temp(temp, "gpu"))
+            if show.get("g_hot"):
+                hot = self.gpu.hot()
+                out["g_hot"] = (f"{hot:.0f}°C" if hot is not None else "--", Thresholds.temp(hot, "hot"))
             out["g_pow"] = (f"{pw:.0f}W" if pw is not None else "--", None)
             out["g_clk"] = (f"{clk:.0f}MHz" if clk is not None else "--", None)
             if mem is not None:

@@ -18,7 +18,7 @@ Item {
     readonly property int g: Tokens.gap
     readonly property var metrics: [
         {key: "c_temp", title: Tr.t("CPU temperature"), unit: "°C", color: Tokens.orange},
-        {key: "g_temp", title: Tr.t("GPU temperature"), unit: "°C", color: "#ff7eb6"},
+        {key: "g_temp", title: Tr.t("GPU temperature"), unit: "°C", color: "#ff7eb6", also: "g_hot", alsoColor: "#ff5a4e"},
         {key: "r_use", title: Tr.t("RAM usage"), unit: "%", color: Tokens.ram},
         {key: "c_use", title: Tr.t("CPU usage"), unit: "%", color: Tokens.cpu},
         {key: "g_use", title: Tr.t("GPU usage"), unit: "%", color: Tokens.gpu},
@@ -124,17 +124,25 @@ Item {
                 width: page.cardW; height: page.cardH
                 readonly property var vals: page.values(modelData.key)
                 readonly property var now: page.last(vals)
+                // 1.30.0: GPU temperature also shows the hot spot (a second line), when the card reports it
+                readonly property var alsoVals: modelData.also ? page.values(modelData.also) : []
+                readonly property var alsoNow: modelData.also ? page.last(alsoVals) : null
                 Text { x: 20; y: 14; text: Tr.t(modelData.title); color: Tokens.sub
                        font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
                 Text { anchors.right: parent.right; anchors.rightMargin: 20; y: 14; color: Tokens.dim
                        text: tileMouse.containsMouse ? Tr.t("Click to enlarge") : page.names[page.range]
                        font.family: Tokens.font; font.pixelSize: Tokens.fsSmall }
-                Text { x: 20; y: 34; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 28; font.bold: true
+                Text { id: bigVal; x: 20; y: 34; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 28; font.bold: true
                        text: page.valueText(modelData) }
+                Text { visible: tile.alsoNow !== null; x: bigVal.x + bigVal.width + 12; anchors.baseline: bigVal.baseline
+                       color: modelData.alsoColor || Tokens.sub; font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true
+                       text: Tr.line(Tr.t("hot spot") + " " + Math.round(tile.alsoNow || 0) + " °C") }
                 GraphChart {
                     visible: tile.now !== null
                     x: 16; y: 78; width: parent.width - 32; height: parent.height - 78 - 14
-                    series: [tile.vals]; colors: [modelData.color]
+                    series: tile.alsoNow !== null ? [tile.vals, tile.alsoVals] : [tile.vals]
+                    colors: tile.alsoNow !== null ? [modelData.color, modelData.alsoColor] : [modelData.color]
+                    fill: tile.alsoNow === null
                     maxValue: modelData.unit === "net" ? page.netMax : 100
                     fmtKind: modelData.unit === "net" ? "net" : ""
                     unit: modelData.unit === "°C" ? "°" : modelData.unit === "%" ? "%" : ""

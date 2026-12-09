@@ -72,9 +72,18 @@ QtObject {
     readonly property color ypCopperA: "#C9824A"
     readonly property color ypCopperB: "#8E5A33"
     readonly property color ypDash: "#FFC08A"
-    function ypTemp(v) {                 // temperature -> color (the design's heat scale)
-        return v === null || v === undefined ? ypText : v >= 85 ? ypRed : v >= 75 ? ypHot
-             : v >= 60 ? ypHeat : v >= 45 ? ypWarm : accent
+    // temperature colors (1.30.0): normal = the text color (white on dark), warm = yellow,
+    // hot = red, at the part's limit = dark red. Limits per kind of part, from where that hardware
+    // really runs and slows itself down (the same table as engine.Thresholds.TEMPS).
+    readonly property color tempWarm: light ? "#A87900" : "#FFD400"
+    readonly property color tempHot: light ? "#D92D20" : "#FF3B30"
+    readonly property color tempMax: light ? "#8E0F1F" : "#C8102E"
+    readonly property var tempLimits: ({cpu: [95, 88, 75], gpu: [87, 81, 72], hot: [105, 95, 85],
+                                        drive: [75, 65, 55], board: [95, 85, 70]})
+    function ypTemp(v, kind) {           // temperature -> color; kind: cpu (default), gpu, hot, drive, board
+        if (v === null || v === undefined || isNaN(v)) return ypText
+        var l = tempLimits[kind || "cpu"] || tempLimits.board
+        return v >= l[0] ? tempMax : v >= l[1] ? tempHot : v >= l[2] ? tempWarm : ypText
     }
     function fg(a) { return Qt.rgba(text.r, text.g, text.b, a) }
     function accentA(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }

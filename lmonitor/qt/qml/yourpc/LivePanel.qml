@@ -130,6 +130,8 @@ Item {
         property bool known: false
         property color tone: Tokens.accent
         property var temp: null
+        property string kind: "cpu"              // which temperature limits color it
+        property var hot: null                   // GPU hot spot (1.30.0)
         property var clock: null                 // MHz
         property var power: null
         property var hist: []
@@ -141,8 +143,10 @@ Item {
                font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.DemiBold }
         Row {                                     // temperature · clock · power (what is known)
             x: 16; y: 32; spacing: 10
-            Text { visible: F.known(uc.temp); text: Math.round(uc.temp || 0) + "\u00b0C"; color: Tokens.ypTemp(uc.temp)
+            Text { visible: F.known(uc.temp); text: Math.round(uc.temp || 0) + "\u00b0C"; color: Tokens.ypTemp(uc.temp, uc.kind)
                    font.family: Tokens.font; font.pixelSize: 12 }
+            Text { visible: F.known(uc.hot); text: Tr.line(Tr.t("hot spot") + " " + Math.round(uc.hot || 0) + "\u00b0C")
+                   color: Tokens.ypTemp(uc.hot, "hot"); font.family: Tokens.font; font.pixelSize: 12 }
             Text { visible: F.known(uc.clock) && uc.clock > 0; text: ((uc.clock || 0) / 1000).toFixed(2) + " GHz"; color: Tokens.dim
                    font.family: Tokens.font; font.pixelSize: 12 }
             Text { visible: F.known(uc.power); text: Math.round(uc.power || 0) + " W"; color: Tokens.dim
@@ -177,7 +181,7 @@ Item {
             UseCard { width: parent.width; name: "GPU"; tone: lp.gpuC
                       model: F.shortGpu(lp.hw.gpu ? lp.hw.gpu.name : "")
                       use: lp.gpu.use || 0; known: F.known(lp.gpu.use); hist: (lp.lv.hist || {}).guse || []
-                      temp: lp.gpu.temp; clock: lp.gpu.clock; power: lp.gpu.power }
+                      temp: lp.gpu.temp; kind: "gpu"; hot: lp.gpu.hot; clock: lp.gpu.clock; power: lp.gpu.power }
             UseCard { width: parent.width; name: "CPU"; tone: lp.cpuC
                       model: F.cpuModel(lp.hw.cpu)
                       use: lp.cpu.use || 0; known: F.known(lp.cpu.use); hist: (lp.lv.hist || {}).cuse || []

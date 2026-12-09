@@ -117,7 +117,8 @@ if _os.path.exists(arch):
     new = open(_os.path.join(ROOT, "lmonitor", "data", "chassis.json"), "rb").read().replace(b"\r\n", b"\n")
     chk("layout data unchanged: chassis.json", old == new)
 
-chk("version 1.29.0", E.AppInfo.VERSION == "1.29.0" and E.WhatsNew.ENTRIES[0]["version"] == "1.29.0")
+chk("version 1.29.0 or later, with its What's new", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 29, 0)
+    and any(e["version"] == "1.29.0" for e in E.WhatsNew.ENTRIES))
 fa = read(*Q, "Lmonitor", "fa.js")
 for k in ("Is something slowing your PC right now?", "Nothing is slowing your PC right now.", "Why is my PC slow?",
           "Microsoft Defender (virus scan)", "Needs attention"):

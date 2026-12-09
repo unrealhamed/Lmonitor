@@ -179,6 +179,7 @@ Item {
         big: page.num(page.gpuC.use); bigUnit: "%"
         line1: page.join([page.ghz(page.gpuC.clock_mhz),
                           page.gpuC.power_w !== null && page.gpuC.power_w !== undefined ? Math.round(page.gpuC.power_w) + " W" : ""])
+        line2: page.gpuC.hot !== null && page.gpuC.hot !== undefined ? Tr.t("Hot spot") + " " + Math.round(page.gpuC.hot) + " °C" : ""
         gauge: true; gaugeValue: page.gpuC.temp !== undefined ? page.gpuC.temp : null
         bar: page.gpuC.use !== null && page.gpuC.use !== undefined ? page.gpuC.use / 100 : -1
     }

@@ -71,10 +71,12 @@ Item {
             return {kicker: Tr.t(laptop ? "Graphics" : "Graphics card"), kc: laptop ? Tokens.ypWarm : Tokens.ypHot,
                     title: F.shortGpu(G.name) || Tr.t("Graphics"),
                     context: F.join([vr ? Math.round(vr[1]) + " GB" : "", G.spec && G.spec.known ? G.spec.slots + Tr.t(" slots") + " · " + G.spec.length + " mm" : ""]),
-                    stats: [stat(Tr.t("Temperature"), F.temp(gpu.temp), Tokens.ypTemp(gpu.temp)), stat(Tr.t("Load"), F.pct(gpu.use)),
+                    stats: [stat(Tr.t("Temperature"), F.temp(gpu.temp), Tokens.ypTemp(gpu.temp, "gpu"))].concat(
+                            F.known(gpu.hot) ? [stat(Tr.t("Hot spot"), F.temp(gpu.hot), Tokens.ypTemp(gpu.hot, "hot"))] : []).concat([
+                            stat(Tr.t("Load"), F.pct(gpu.use)),
                             stat(Tr.t("Clock"), F.ghz(gpu.clock) || F.DASH), stat(Tr.t("Power"), F.watts(gpu.power)),
                             stat(Tr.t("Video memory"), vr ? vr[0].toFixed(1) + " / " + Math.round(vr[1]) + " GB" : F.DASH),
-                            stat(Tr.t("Fan"), F.known(gpu.fan_pct) ? F.pct(gpu.fan_pct) : gpu.fans && gpu.fans.length ? F.rpm(gpu.fans[0]) : F.DASH)],
+                            stat(Tr.t("Fan"), F.known(gpu.fan_pct) ? F.pct(gpu.fan_pct) : gpu.fans && gpu.fans.length ? F.rpm(gpu.fans[0]) : F.DASH)]),
                     tip: lim, spark: hist.gpu, sc: laptop ? Tokens.ypWarm : Tokens.ypHot, sl: Tr.t("GPU temperature")}
         }
         if (p === "ram") {
@@ -104,7 +106,7 @@ Item {
                     kicker: Tr.line(Tr.t(dd.letters && dd.letters.indexOf("C:") >= 0 ? "System drive" : "Drive") + (dd.letters && dd.letters.length ? " · " + dd.letters.join(" ") : "")),
                     kc: Tokens.ypRead, title: dd.model || kind,
                     context: F.join([kind, F.size(dd.size_gb)]),
-                    stats: [stat(Tr.t("Temperature"), F.temp(dl.temp), Tokens.ypTemp(dl.temp)), stat(Tr.t("Free"), F.known(dl.free_gb) ? F.size(dl.free_gb) : F.DASH, low ? Tokens.ypRed : Tokens.accent),
+                    stats: [stat(Tr.t("Temperature"), F.temp(dl.temp), Tokens.ypTemp(dl.temp, "drive")), stat(Tr.t("Free"), F.known(dl.free_gb) ? F.size(dl.free_gb) : F.DASH, low ? Tokens.ypRed : Tokens.accent),
                             stat(Tr.t("Health"), dl.health ? Tr.t(dl.health) : F.DASH, dl.health === "Healthy" ? Tokens.accent : Tokens.ypText),
                             stat(Tr.t("Read"), F.mbs(dl.read), Tokens.ypRead), stat(Tr.t("Write"), F.mbs(dl.write), Tokens.ypWrite)],
                     tip: low ? Tr.t("Less than a tenth is free. Windows and games slow down on a full drive: Storage can find what to clean.")
@@ -177,7 +179,7 @@ Item {
             if (PL) {
                 pst = [stat(Tr.t("Output now"), F.known(PL.out_w) ? PL.out_w + " W" : F.DASH, Tokens.accent),
                        stat(Tr.t("Input now"), F.known(PL.in_w) ? PL.in_w + " W" : F.DASH),
-                       stat(Tr.t("Temperature"), F.temp(PL.temp), Tokens.ypTemp(PL.temp)),
+                       stat(Tr.t("Temperature"), F.temp(PL.temp), Tokens.ypTemp(PL.temp, "board")),
                        stat(Tr.t("Fan"), F.known(PL.fan) ? F.rpm(PL.fan) : F.DASH),
                        stat(Tr.t("Efficiency"), F.known(PL.eff) ? PL.eff + "%" : F.DASH)]
             }
@@ -212,13 +214,19 @@ Item {
         var title = !F.known(hot) ? Tr.t("Watching your PC") : hot >= 88 ? Tr.t("Running hot") : hot >= 75 ? Tr.t("Warm, but fine") : Tr.t("Running cool and steady")
         var ctx = g ? F.join([g.name, g.fps + " FPS", page.now.recording ? Tr.t("recording session") : ""])
                 : laptop && bat ? Tr.t(bat.plugged ? "Idle · plugged in" : "Idle · on battery") : Tr.t("Idle")
+        function gpuStat(on) {          // GPU temperature, with the hot spot when the card reports it
+            if (on && F.known(gpu.hot) && F.known(gpu.temp))
+                return stat(Tr.t("GPU / hot spot"), Math.round(gpu.temp) + " / " + Math.round(gpu.hot) + " °C",
+                            Tokens.ypTemp(gpu.hot, "hot") === Tokens.ypText ? Tokens.ypTemp(gpu.temp, "gpu") : Tokens.ypTemp(gpu.hot, "hot"))
+            return stat(Tr.t("GPU"), on ? F.temp(gpu.temp) : F.DASH, Tokens.ypTemp(gpu.temp, "gpu"))
+        }
         var s = laptop
-            ? [stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("GPU"), G.discrete ? F.temp(gpu.temp) : F.DASH, Tokens.ypTemp(gpu.temp)),
+            ? [stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), gpuStat(G.discrete),
                stat(Tr.t("Battery"), bat ? F.pct(bat.pct) : F.DASH, Tokens.accent), stat(Tr.t("Fans"), fans.length ? F.rpm(F.avg(fans)) : F.DASH),
                stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH)]
             : [stat("FPS", g ? String(g.fps) : F.DASH, Tokens.accent), stat(Tr.t("1% low"), g && g.low ? String(g.low) : F.DASH),
                stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH),
-               stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("GPU"), F.temp(gpu.temp), Tokens.ypTemp(gpu.temp)),
+               stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), gpuStat(true),
                stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH)]
         var tipT = gpu.limit === "thermal" ? Tr.t("The graphics card is slowing down because of heat right now.")
                  : F.known(hot) && hot >= 88 ? Tr.t("Something is running hot: open the hottest part to see why.")

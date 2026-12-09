@@ -147,7 +147,7 @@ Item {
                                   : Tr.line(dv.fans.map(function (v) { return Math.round(v) }).join(" / ") + " rpm") }
     // the heatsink has no sensor: estimated from the chips (fmt.js heatsink), always marked so
     readonly property var sinkT: F.heatsink(c.temp, c.power, hasGpu ? g.temp : null, hasGpu ? g.power : null)
-    DLabel { id: lPipes; ly: 170; px: 322; py: 209; delay: 1000; name: "Heatsink"; valueColor: Tokens.ypTemp(dv.sinkT)
+    DLabel { id: lPipes; ly: 170; px: 322; py: 209; delay: 1000; name: "Heatsink"; valueColor: Tokens.ypTemp(dv.sinkT, "gpu")
              value: F.known(dv.sinkT) ? "≈ " + dv.sinkT + " °C" : F.DASH
              sub: Tr.line(Tr.t("estimated") + " · " + Tr.t(dv.hasGpu ? "one cooler for both chips" : "one cooler")) }
     DLabel { id: lCpu; ly: 360; px: 272; py: 363; delay: 1100; valueColor: Tokens.ypHeat

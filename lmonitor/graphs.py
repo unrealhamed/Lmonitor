@@ -6,7 +6,7 @@ from collections import deque
 
 class GraphHistory:
     KEEP = 600.0
-    KEYS = ("c_temp", "g_temp", "c_use", "g_use", "r_use", "net_down", "net_up", "g_pow", "c_pow")
+    KEYS = ("c_temp", "g_temp", "c_use", "g_use", "r_use", "net_down", "net_up", "g_pow", "c_pow", "g_hot")
     MAX_GAP = 4.5                                # s; a longer hole is real and stays visible
 
     def __init__(self, keys=None, keep=None):

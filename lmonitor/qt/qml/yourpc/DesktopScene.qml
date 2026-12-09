@@ -224,7 +224,7 @@ Item {
         Text { x: sc.cpuB[0] + 18; y: sc.cpuB[1] + 27; width: 68; horizontalAlignment: Text.AlignHCenter; text: (sc.cpuD.model || "").toUpperCase(); elide: Text.ElideRight
                color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 7; font.letterSpacing: 0.6 }
         Tag { x: sc.cpuB[0] + 6; y: sc.cpuB[1] + sc.cpuB[3] - height - 4; width: sc.cpuB[2] - 12; align: Text.AlignHCenter
-              name: "CPU"; value: F.temp(sc.cpuL.temp); valueColor: Tokens.ypHeat
+              name: "CPU"; value: F.temp(sc.cpuL.temp); valueColor: Tokens.ypTemp(sc.cpuL.temp)
               sub: F.join([F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : "", sc.cpuCh && sc.cpuCh.confirmed ? F.rpm(sc.cpuCh.rpm) : ""]) }
     }
 
@@ -306,8 +306,9 @@ Item {
         }
         Rectangle { x: sc.gpuX0 + sc.gpuW; y: 296; width: 12; height: 88; radius: 2; color: Tokens.ypChip; border.width: 1; border.color: Tokens.ypLineHi }  // bracket at the back
         Tag { x: sc.gpuX0 + sc.gpuW - 104; y: 316; width: 96; align: Text.AlignRight
-              name: "GPU"; value: F.temp(sc.gpuL.temp); valueColor: Tokens.ypHot
-              sub: F.join([F.shortGpu(sc.gpuD.name), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : ""]) }
+              name: "GPU"; value: F.temp(sc.gpuL.temp); valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
+              sub: F.join([F.known(sc.gpuL.hot) ? Tr.t("hot spot") + " " + F.temp(sc.gpuL.hot) : "",
+                           F.shortGpu(sc.gpuD.name), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : ""]) }
     }
 
     // ---------------------------------------------------------------- fans: the front intakes and the back exhaust

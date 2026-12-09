@@ -136,7 +136,7 @@ Item {
 
     DLabel { id: lDet; ly: 190; px: 380; py: 230; lx: 600; delay: 1000; name: "Detected"; valueColor: Tokens.ypRead
              value: dv.drive.model || F.DASH; sub: F.join([F.size(dv.drive.size_gb), Tr.t("Hard drive"), dv.drive.letters ? dv.drive.letters.join(" ") : ""]) }
-    DLabel { id: lTemp; ly: 330; px: 486; py: 330; lx: 600; delay: 1100; name: "Temperature"; valueColor: Tokens.ypTemp(dv.dl.temp)
+    DLabel { id: lTemp; ly: 330; px: 486; py: 330; lx: 600; delay: 1100; name: "Temperature"; valueColor: Tokens.ypTemp(dv.dl.temp, "drive")
              value: F.temp(dv.dl.temp)
              sub: dv.busy ? Tr.t("the head is reading / writing") : Tr.t("idle: the head is parked") }
 }

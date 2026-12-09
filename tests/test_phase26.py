@@ -46,6 +46,7 @@ class FakeGpu:
     def read(self, want, nvml_only=False):
         self.calls.append(nvml_only)
         return 77.0, 66.0, 111.0, None, None
+    def hot(self): return None          # 1.30.0: the hot spot (this card reports none)
 
 
 class FakeFps:
@@ -118,7 +119,7 @@ from lmonitor.engine import WinApi
 real_fg = WinApi.foreground_pid
 WinApi.foreground_pid = classmethod(lambda cls: 4242)
 st = fm.recent_stats(now - 0.25)
-chk("FPS over the last second", st is not None and 90 < st[0] < 100)
+chk("FPS of the newest frames (1.30.0: 0.25 s, the 40 ms frame inside)", st is not None and 85 < st[0] < 100)
 chk("worst frame of the last moment found (stutter)", st is not None and st[1] == 40.0)
 st2 = fm.recent_stats(now - 0.02)
 chk("a moment without the slow frame does not report it", st2 is not None and st2[1] == 10.0)

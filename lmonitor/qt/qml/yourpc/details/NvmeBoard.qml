@@ -99,7 +99,7 @@ Item {
         }
     }
 
-    DLabel { id: lCtrl; ly: 296; px: 455; py: 296; delay: 1000; name: "Controller"; valueColor: Tokens.ypTemp(dv.dl.temp)
+    DLabel { id: lCtrl; ly: 296; px: 455; py: 296; delay: 1000; name: "Controller"; valueColor: Tokens.ypTemp(dv.dl.temp, "drive")
              value: F.temp(dv.dl.temp); sub: dv.dl.health ? Tr.line(Tr.t("health: ") + Tr.t(dv.dl.health)) : "" }
     DLabel { id: lNand; ly: 220; px: 276; py: 272; delay: 1100; name: "Storage"
              value: F.size(dv.drive.size_gb) || F.DASH

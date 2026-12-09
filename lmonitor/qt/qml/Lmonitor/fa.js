@@ -29,7 +29,7 @@ var strings = {
 
     // ---- graphs
     "Live while this window is open": "زنده تا وقتی این پنجره باز است", "CPU temperature": "دمای CPU",
-    "GPU temperature": "دمای GPU", "CPU usage": "مصرف CPU", "GPU usage": "مصرف GPU", "RAM usage": "مصرف RAM",
+    "GPU temperature": "دمای GPU", "Hot spot": "نقطه داغ", "hot spot": "نقطه داغ", "GPU / hot spot": "GPU / نقطه داغ", "CPU usage": "مصرف CPU", "GPU usage": "مصرف GPU", "RAM usage": "مصرف RAM",
     "Download": "دانلود", "Upload": "آپلود", "last ": "", "Click to enlarge": "برای بزرگ‌نمایی کلیک کن",
     "No sensor data": "داده‌ای از سنسور نیست", "Fan speed (RPM)": "سرعت فن (RPM)",
     "Click a name to add it to this graph or remove it": "روی هر نام بزن تا به این نمودار اضافه یا از آن حذف شود",
@@ -513,6 +513,14 @@ var strings = {
     "Open the download page": "باز کردن صفحه‌ی دانلود",
     "It did not install several times. You can also download the installer from the release page and run it yourself.": "چند بار نصب نشد. می‌توانی نصب‌کننده را از صفحه‌ی انتشار دانلود کنی و خودت اجرایش کنی.",
     "The installer could not be started: ": "نصب‌کننده اجرا نشد: ",
+    "FPS in real time": "FPS واقعاً لحظه‌ای",
+    "The overlay's FPS and frame time now follow the game within about 0.2 s. Windows used to hand the frames over once a second; Lmonitor now asks for them every tenth of a second while an overlay shows them. A program that draws to two windows no longer shows double the FPS.": "FPS و زمان فریم در اورلی حالا با حدود ۰٫۲ ثانیه فاصله از بازی به‌روز می‌شوند. ویندوز فریم‌ها را ثانیه‌ای یک بار تحویل می‌داد؛ حالا تا وقتی اورلی آن‌ها را نشان می‌دهد، Lmonitor هر یک‌دهم ثانیه آن‌ها را می‌گیرد. برنامه‌ای که در دو پنجره رسم می‌کند دیگر FPS دوبرابر نشان نمی‌دهد.",
+    "GPU hot spot": "نقطه‌ی داغ GPU",
+    "Next to the GPU temperature you now see the hot spot - the hottest point of the graphics chip - in the overlay, the graph overlay, the Graphs page, Your PC and the dashboard, when the card reports it.": "کنار دمای GPU حالا نقطه‌ی داغ - داغ‌ترین نقطه‌ی تراشه‌ی گرافیک - هم دیده می‌شود: در اورلی، اورلی نموداری، صفحه‌ی نمودارها، رایانه‌ی من و داشبورد، اگر کارت آن را گزارش کند.",
+    "A cleaner overlay": "اورلی تمیزتر",
+    "The overlay bar is redrawn: the numbers are big and bold, units and labels are small and quiet, and thin lines replace the separators. FPS stands out, and it reads at a glance.": "نوار اورلی از نو طراحی شد: عددها درشت و پررنگ‌اند، واحدها و برچسب‌ها کوچک و کم‌رنگ، و خط‌های نازک جای جداکننده‌ها را گرفته‌اند. FPS برجسته است و با یک نگاه خوانده می‌شود.",
+    "Sensible temperature colors": "رنگ‌های منطقی برای دما",
+    "Temperatures are colored by what each part can really take: white is normal, yellow warm, red hot and dark red at the part's limit. A processor, a graphics card, its hot spot and a drive each have their own limits - 60 °C is no longer red.": "دماها بر اساس تحمل واقعی هر قطعه رنگ می‌گیرند: سفید یعنی عادی، زرد گرم، قرمز داغ و قرمز تیره در حد مجاز قطعه. پردازنده، کارت گرافیک، نقطه‌ی داغ آن و درایوها هر کدام حد خودشان را دارند - ۶۰ درجه دیگر قرمز نیست.",
     "Why is my PC slow?": "چرا رایانه‌ام کند است؟",
     "PC check can now tell you what slows your PC down right now: the programs that keep the processor, memory or drives busy, Windows' own background work, heat limits and the power state - each in plain words with what you can do. It is also in the tray menu.": "بررسی رایانه حالا می‌تواند بگوید همین حالا چه چیزی رایانه‌ات را کند کرده: برنامه‌هایی که پردازنده، حافظه یا درایوها را مشغول کرده‌اند، کارهای پس‌زمینه‌ی خود ویندوز، محدودیت دما و وضعیت برق - هر کدام به زبان ساده و همراه با کاری که می‌توانی بکنی. از منوی آیکن کنار ساعت هم در دسترس است.",
     "Lighter and quicker to start": "سبک‌تر و سریع‌تر در شروع",

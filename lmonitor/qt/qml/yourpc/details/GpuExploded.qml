@@ -112,7 +112,7 @@ Item {
              value: dv.g.fans && dv.g.fans.length ? F.rpm(dv.g.fans[0]) : F.known(dv.g.fan_pct) ? F.pct(dv.g.fan_pct) : F.DASH
              sub: Tr.line(dv.nf + Tr.t(dv.nf === 1 ? " fan" : " fans") + (dv.g.fans && dv.g.fans.length && F.known(dv.g.fan_pct) ? " · " + F.pct(dv.g.fan_pct) : "")) }
     readonly property var sinkT: F.heatsink(null, null, g.temp, g.power)
-    DLabel { id: lSink; ly: 280; px: 391; py: 352; delay: 950; name: "Heatsink"; valueColor: Tokens.ypTemp(dv.sinkT)
+    DLabel { id: lSink; ly: 280; px: 391; py: 352; delay: 950; name: "Heatsink"; valueColor: Tokens.ypTemp(dv.sinkT, "gpu")
              value: F.known(dv.sinkT) ? "≈ " + dv.sinkT + " °C" : F.DASH
              sub: Tr.line(Tr.t("estimated") + " · " + Tr.t(dv.g.limit === "power" ? "Power limit" : dv.g.limit === "thermal" ? "Heat limit" : "No limit now")) }
     DLabel { id: lDie; ly: 370; px: 320; py: 381; delay: 1050; name: "GPU chip"; valueColor: Tokens.ypHot

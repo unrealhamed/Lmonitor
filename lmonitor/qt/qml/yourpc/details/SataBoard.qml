@@ -99,6 +99,6 @@ Item {
 
     DLabel { id: lDet; ly: 150; px: 365; py: 246; lx: 600; delay: 1000; name: "Detected"; valueColor: Tokens.ypRead
              value: dv.drive.model || F.DASH; sub: F.join([F.size(dv.drive.size_gb), "SATA", dv.drive.letters ? dv.drive.letters.join(" ") : ""]) }
-    DLabel { id: lCtrl; ly: 420; px: 400; py: 300; lx: 600; delay: 1100; name: "Controller"; valueColor: Tokens.ypTemp(dv.dl.temp)
+    DLabel { id: lCtrl; ly: 420; px: 400; py: 300; lx: 600; delay: 1100; name: "Controller"; valueColor: Tokens.ypTemp(dv.dl.temp, "drive")
              value: F.temp(dv.dl.temp); sub: dv.dl.health ? Tr.line(Tr.t("health: ") + Tr.t(dv.dl.health)) : "" }
 }
