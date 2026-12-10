@@ -117,19 +117,21 @@ if r is not None:
 
 # ---- 4. no other operating system named anywhere
 import re
+# the names of another operating system and its font, spelled so they do not appear in this file
+BANNED = re.compile("|".join(["m" + "ac ?" + "os", "s" + "an fr" + "ancisco"]), re.I)
 hits = []
 for base in ("lmonitor", "tests", "tools", "installer", "docs"):
     for dp, dn, fn in _os.walk(_os.path.join(ROOT, base)):
         dn[:] = [d for d in dn if d not in ("__pycache__", "design", "intro3d")]
         for f in fn:
-            if f.endswith((".py", ".qml", ".js", ".md", ".iss", ".txt", ".json")) and f != "test_phase75.py":
+            if f.endswith((".py", ".qml", ".js", ".md", ".iss", ".txt", ".json")) :
                 txt = open(_os.path.join(dp, f), encoding="utf-8", errors="ignore").read()
-                if re.search(r"mac ?os|san francisco", txt, re.I):
+                if BANNED.search(txt):
                     hits.append(f)
 for f in ("README.md", "CONTRIBUTING.md"):
-    if re.search(r"mac ?os|san francisco", read(f), re.I):
+    if BANNED.search(read(f)):
         hits.append(f)
-chk("no 'macOS' in the app, tests, docs or README", not hits)
+chk("no other operating system named in the app, tests, docs or README", not hits)
 
 # ---- 5. version and What's new
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
