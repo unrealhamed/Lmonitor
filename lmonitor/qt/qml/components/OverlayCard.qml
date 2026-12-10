@@ -4,13 +4,13 @@ import Lmonitor
 import "."                      // components/Text.qml: upright text inside the mirrored (Persian) window
 
 // The "Card" design of the overlay (Overlay > Design). 1.31.4: design "B - Widget" (picked by the
-// user from three macOS-style mockups): a small dark see-through panel like a macOS widget -
+// user from three mockups): a small dark see-through widget -
 //   120  FPS           ~~~^~~~~^~     the FPS number, frame time, the frame-time line
 //        8.3 ms
 //   (o) 88%    (o) 69%    (o) 4.3G   CPU / GPU load and RAM used, each with a small ring
 //   CPU 67°    GPU 63°    RAM        and the CPU / GPU temperature next to the name
-// macOS rules: one quiet material (dark, see-through, a hairline light edge and a dark outer edge),
-// the macOS dark system colors, grey names, white numbers with fixed-width digits (they do not
+// Look: one quiet material (dark, see-through, a hairline light edge and a dark outer edge),
+// calm system colors, grey names, white numbers with fixed-width digits (they do not
 // jump while they change), an 8 px grid. 176 x 104 px at 100%; Overlay > Card look sets the size
 // (card_size %) and the background (card_alpha %).
 // Data: backend.overlay.card (OverlayModel.CARD_KEYS, read whatever the bar shows) + .graph.
@@ -40,8 +40,8 @@ Item {
     readonly property int cardW: px(176)
     readonly property int cardH: px(104)
 
-    // ---- macOS (dark) look
-    readonly property string face: "Segoe UI Variable"     // the Windows 11 relative of San Francisco
+    // ---- the look
+    readonly property string face: "Segoe UI Variable"     // the Windows 11 system font
     readonly property color cLabel: Qt.rgba(1, 1, 1, 0.92)
     readonly property color cSecondary: Qt.rgba(235 / 255, 235 / 255, 245 / 255, 0.60)
     readonly property color cTertiary: Qt.rgba(235 / 255, 235 / 255, 245 / 255, 0.36)
@@ -113,16 +113,13 @@ Item {
             text: card.num(card.d.ft) !== null ? card.split(card.d.ft).n + " ms" : "-- ms"
             color: card.cTertiary; font.pixelSize: card.px(10)
         }
-        Sparkline {                                 // the frame-time line (only from real frames)
+        FrameGraph {                                // the frame-time line (only from real frames)
             readonly property int x0: Math.max(card.px(104), fpsLab.x + card.px(46))
             visible: !!card.graph && card.graph.length > 1 && card.cardW - card.px(14) - x0 > card.px(24)
             x: x0; y: card.px(13); width: card.cardW - card.px(14) - x0; height: card.px(22)
             values: card.graph || []
-            // the scale follows the usual frame time (as the bar's line): spikes stand out
-            maxValue: { var v = (values || []).slice().sort(function (a, b) { return a - b })
-                        return v.length ? Math.max(1, v[Math.floor(v.length / 2)] * 2.2) : 1 }
-            slots: Math.max(2, values.length)
-            slide: false; fill: false; lineWidth: Math.max(1, 1.2 * card.k)
+            gap: (card.model && card.model.graph_gap) || 0
+            lineWidth: Math.max(1, 1.2 * card.k)
             color: Qt.rgba(1, 1, 1, 0.75)
         }
 
@@ -152,11 +149,80 @@ Item {
         }
     }
 
-    // ---- a small ring (macOS activity style) and its value next to it
+    // ---- 1.31.5: the frame-time line on a fixed time scale (the newest FrameGraph.secs seconds).
+    // Every frame sits where it really was in time, so the line does not stretch with the FPS; a
+    // new picture is drawn once per reading (5 times a second in a game) and between readings it
+    // slides left at the real speed of time (a GPU move, ~30 times a second, only while sliding),
+    // so it scrolls evenly instead of jumping. The right edge is the reading's own delay plus
+    // `lead` behind real time. The height scale snaps to fixed steps, so it does not jump either.
+    component FrameGraph: Item {
+        id: fg
+        property var values: []                    // frame times (ms), oldest first
+        property real gap: 0                       // s from the newest frame to the reading
+        property real secs: 2.0                    // = OverlayModel.CARD_GRAPH_SECS
+        property real lead: 0.25                   // s drawn past the right edge, slid in until the next reading
+        property color color: "white"
+        property real lineWidth: 1.2
+        readonly property real pps: width > 0 ? width / secs : 1      // px per second
+        clip: true
+        readonly property var steps: [10, 16.7, 25, 33.3, 50, 75, 100, 150, 250, 500, 1000]
+        property real topMs: 25                    // ms at the top
+        function pickTop() {
+            var v = (values || []).slice().sort(function (a, b) { return a - b })
+            if (!v.length) return
+            var want = Math.max(4, v[Math.floor(v.length / 2)] * 2.2)
+            for (var i = 0; i < steps.length; ++i)
+                if (steps[i] >= want) { topMs = steps[i]; return }
+            topMs = steps[steps.length - 1]
+        }
+        onValuesChanged: { pickTop(); cv.requestPaint() }
+        onTopMsChanged: cv.requestPaint()
+        onWidthChanged: cv.requestPaint()
+        onHeightChanged: cv.requestPaint()
+        onGapChanged: cv.requestPaint()
+        property real t0: 0                        // when the picture on screen was drawn
+        property real slid: 0                      // px it has moved since
+        readonly property real slideMax: lead * pps
+        Timer {
+            interval: 33; repeat: true
+            running: fg.visible && fg.t0 > 0 && fg.slid < fg.slideMax
+            onTriggered: fg.slid = Math.min(fg.slideMax, (Date.now() - fg.t0) / 1000 * fg.pps)
+        }
+        Canvas {
+            id: cv
+            x: -fg.slid
+            width: fg.width + Math.ceil(fg.slideMax); height: fg.height
+            renderStrategy: Canvas.Threaded
+            renderTarget: Canvas.FramebufferObject
+            onPainted: { fg.t0 = Date.now(); fg.slid = 0 }
+            onPaint: {
+                var c = getContext("2d")
+                c.reset()
+                var v = fg.values || [], n = v.length
+                if (n < 2 || width <= 0 || height <= 0) return
+                var H = height, top = fg.topMs, pxMs = fg.pps / 1000
+                var x = width - fg.gap * fg.pps     // where the newest frame ended
+                c.beginPath()
+                for (var i = n - 1; i >= 0; --i) {
+                    var y = H - 1 - Math.min(Math.max(v[i], 0), top) / top * (H - 2)
+                    if (i === n - 1) c.moveTo(x, y); else c.lineTo(x, y)
+                    x -= v[i] * pxMs
+                    if (x < -2) break
+                }
+                c.strokeStyle = fg.color; c.lineWidth = fg.lineWidth; c.lineJoin = "round"
+                c.stroke()
+            }
+        }
+    }
+
+    // ---- a small ring and its value next to it
     component Reading: Item {
         id: rd
         property string text: "--"
         property real frac: -1
+        // 1.31.5: the arc moves smoothly to a new reading (the number next to it is the measured one)
+        property real shown: Math.max(0, frac)
+        Behavior on shown { enabled: !Motion.reduced; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
         property color tone: "white"
         property bool missing: false
         readonly property int dd: card.px(14)
@@ -176,7 +242,7 @@ Item {
                 strokeWidth: rd.sw; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                 PathAngleArc { centerX: rd.dd / 2; centerY: rd.dd / 2
                                radiusX: (rd.dd - rd.sw) / 2; radiusY: radiusX
-                               startAngle: -90; sweepAngle: 360 * Math.max(0, rd.frac) }
+                               startAngle: -90; sweepAngle: 360 * rd.shown }
             }
         }
         Label {

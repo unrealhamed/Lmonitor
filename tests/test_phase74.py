@@ -1,4 +1,4 @@
-"""v1.31.4 - the Card redrawn as design "B - Widget" (macOS style, picked by the user from three
+"""v1.31.4 - the Card redrawn as design "B - Widget" (picked by the user from three
 mockups), and the Persian title of the required-update window kept inside its box."""
 import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -12,11 +12,11 @@ def chk(name, cond):
 def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 import lmonitor.engine as E
 
-# ---- 1. the card: macOS look
+# ---- 1. the card: its look
 src = read("lmonitor", "qt", "qml", "components", "OverlayCard.qml")
-chk("macOS dark system colors", all(c in src for c in ('"#30D158"', '"#FFD60A"', '"#FF9F0A"', '"#FF453A"')))
+chk("calm system colors", all(c in src for c in ('"#30D158"', '"#FFD60A"', '"#FF9F0A"', '"#FF453A"')))
 chk("fixed-width digits (numbers do not jump)", 'font.features: {"tnum": text.indexOf("--") < 0 ? 1 : 0}' in src)
-chk("Segoe UI Variable (the Windows relative of San Francisco)", '"Segoe UI Variable"' in src)
+chk("Segoe UI Variable (the Windows 11 system font)", '"Segoe UI Variable"' in src)
 chk("hairline light edge + dark outer edge", "0.13 * card.edgeK" in src and "0.45 * card.edgeK" in src)
 
 _os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -77,9 +77,9 @@ fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 chk("Persian title is short", '"Update Lmonitor to keep using it": "برای ادامه، Lmonitor را به‌روز کنید"' in fa)
 
 # ---- 3. version and What's new
-chk("version 1.31.4", E.AppInfo.VERSION == "1.31.4")
-e = E.WhatsNew.ENTRIES[0]
-chk("What's new 1.31.4 first", e["version"] == "1.31.4" and len(e["slides"]) == 2)
+chk("version 1.31.4 or later", tuple(int(x) for x in E.AppInfo.VERSION.split(".")) >= (1, 31, 4))
+e = [x for x in E.WhatsNew.ENTRIES if x["version"] == "1.31.4"][0]
+chk("What's new 1.31.4", len(e["slides"]) == 2)
 chk("What's new in Persian", all('"%s":' % sl["title"] in fa and '"%s":' % sl["text"] in fa for sl in e["slides"]))
 
 print("\n%d passed, %d failed" % (ok, bad))

@@ -2254,8 +2254,15 @@ class FpsMonitor:
         return out
 
     # ---- numbers for the program in front (the game)
-    def snapshot(self, want_graph):
-        """-> (fps, average, 1% low, last frametime, graph list) or None."""
+    GRAPH_MAX = 4000        # frames at most in a time-window graph (graph_secs)
+    graph_gap = 0.0         # 1.31.5: s from the newest graphed frame to the graph's right edge
+
+    def snapshot(self, want_graph, graph_secs=None):
+        """-> (fps, average, 1% low, last frametime, graph list) or None.
+        graph_secs (1.31.5, the Card): the graph holds every frame of the newest graph_secs seconds
+        (on the frames' own clock, up to GRAPH_MAX) instead of the newest GRAPH_POINTS frames, and
+        graph_gap is set to how long ago (s) the newest of them ended - so a graph with a fixed time
+        scale can place them exactly. Without it nothing changes."""
         now = time.time()
         self._want_t = now                   # FPS is shown: keep the frames coming quickly
         lag = self.lag()
@@ -2292,11 +2299,23 @@ class FpsMonitor:
             graph = None
             if want_graph:
                 graph = []
-                for t, ms in reversed(p.recent):
-                    if t <= end:
-                        graph.append(ms)
-                        if len(graph) >= Theme.GRAPH_POINTS:
+                if graph_secs:
+                    newest_t = None
+                    for t, ms in reversed(p.recent):
+                        if t > end:
+                            continue
+                        if newest_t is None:
+                            newest_t = t
+                        if end - t > graph_secs or len(graph) >= self.GRAPH_MAX:
                             break
+                        graph.append(ms)
+                    self.graph_gap = max(0.0, end - newest_t) if newest_t is not None else 0.0
+                else:
+                    for t, ms in reversed(p.recent):
+                        if t <= end:
+                            graph.append(ms)
+                            if len(graph) >= Theme.GRAPH_POINTS:
+                                break
                 graph.reverse()
         # 1% low = the average FPS of the slowest 1 % of those frames (outside the lock; at least
         # 100 frames so the slowest "1 %" is a real frame, not a guess)
@@ -2320,9 +2339,13 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.31.5", "since": "1.31.4", "slides": (
+            {"art": "frametime", "kind": "fix", "title": "A smooth, true frame-time line",
+             "text": "The Card's frame-time line now shows the last two seconds of real frames on a fixed time scale. It glides along smoothly instead of jumping several times a second, and its height scale stays steady. The rings move smoothly to each new reading."},),
+         },
         {"version": "1.31.4", "since": "1.31.3", "slides": (
-            {"art": "card", "kind": "new", "title": "The Card, the macOS way",
-             "text": "The Card overlay was drawn again in the style of a macOS widget: the FPS number and its frame-time line on top, CPU, GPU and RAM side by side with small rings below, and the temperatures next to their names. It is smaller and quieter, and its size and background are still yours to set."},
+            {"art": "card", "kind": "new", "title": "The Card, redrawn",
+             "text": "The Card overlay was drawn again as a small, quiet widget: the FPS number and its frame-time line on top, CPU, GPU and RAM side by side with small rings below, and the temperatures next to their names. It is smaller and quieter, and its size and background are still yours to set."},
             {"art": "meter", "kind": "fix", "title": "The update window fits",
              "text": "In Persian the title of the required-update window ran out of its box. It fits now."},),
          },
@@ -2535,7 +2558,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.31.4"
+    VERSION = "1.31.5"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -7645,15 +7668,21 @@ class OverlayModel:
             out["n_up"] = ("↑ " + fmt_net(up, unit), None)
         return out
 
-    def frames(self, want_graph):
+    CARD_GRAPH_SECS = 2.0   # s of frames in the Card's frame-time graph (1.31.5: a fixed time scale)
+
+    def frames(self, want_graph, graph_secs=None):
         """FPS items -> ({key: (text, color|None)}, graph list | None).
-        graph is None when there is nothing to draw."""
-        data = self.fps.snapshot(want_graph)
+        graph is None when there is nothing to draw. graph_secs: see FpsMonitor.snapshot; the
+        items then also hold "__graph_gap" (s)."""
+        data = self.fps.snapshot(want_graph, graph_secs) if graph_secs else self.fps.snapshot(want_graph)
         if data is None:
             return ({"fps": ("N/A", None), "avg": ("Avg N/A", None),
                      "low": ("1%Low N/A", None), "ft": ("-- ms", None)}, None)
         fps, avg, low, ft, graph = data
-        return ({"fps": (f"{fps:.0f}", None), "avg": (f"Avg {avg:.0f}", None),
+        items = {"fps": (f"{fps:.0f}", None), "avg": (f"Avg {avg:.0f}", None),
                  "low": (f"1%Low {low:.0f}" if low else "1%Low --", None),
-                 "ft": (f"{ft:.1f}ms" if ft else "-- ms", None)}, graph)
+                 "ft": (f"{ft:.1f}ms" if ft else "-- ms", None)}
+        if graph_secs and graph is not None:
+            items["__graph_gap"] = getattr(self.fps, "graph_gap", 0.0)
+        return items, graph
 

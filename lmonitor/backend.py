@@ -1007,7 +1007,12 @@ class Backend:
             self._sys_t = now
         out = dict(self._sys_cache)
         if need.get("FPS"):
-            items, graph = self.overlay_model.frames(self.overlay_model.show.get("graph", False))
+            om = self.overlay_model
+            if self.settings.get("ov_design") == "card":
+                # 1.31.5: the Card's graph has a fixed time scale (the newest CARD_GRAPH_SECS s)
+                items, graph = om.frames(True, OverlayModel.CARD_GRAPH_SECS)
+            else:
+                items, graph = om.frames(om.show.get("graph", False))
             out.update(items)
             out["__graph"] = graph
         return out
@@ -1079,7 +1084,8 @@ class Backend:
                            "graph": any(it[0] == "graph" for it in vis)})
         # 1.31.2: the Card design's fixed values (plain texts; the card draws them its own way)
         card = {k: texts.get(k, ("--", None))[0] for k in OverlayModel.CARD_KEYS if k != "graph"}
-        return {"groups": groups, "graph": texts.get("__graph"), "card": card}
+        return {"groups": groups, "graph": texts.get("__graph"), "card": card,
+                "graph_gap": texts.get("__graph_gap", 0.0)}
 
     # ================================================= graph overlay (HUD)
     HUD_POINTS = 60                       # points per chart (the frame-time chart: 2x)

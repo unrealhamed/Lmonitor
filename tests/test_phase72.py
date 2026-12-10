@@ -97,7 +97,7 @@ if r is not None:
     fr = sorted(round(f, 2) for f, _, _ in rings)
     chk("ring fills: loads, RAM as % of all memory", fr == [0.27, 0.69, 0.88])
     tones = {round(f, 2): c for f, c, _ in rings}
-    chk("colors (macOS): high load red, load green",
+    chk("colors: high load red, load green",
         tones[0.88] == "#ff453a" and tones[0.69] == "#30d158" and tones[0.27] == "#30d158")
     chk("English only", not any(any("؀" <= ch <= "ۿ" for ch in t) for t in texts))
 v2, r2, errs2, texts2, rings2 = render(Backend.overlay_view(fake, {}))

@@ -19,11 +19,12 @@ Lmonitor shows your system over your games and gives you a full window for the d
 
 It is built to stay out of your game's way.
 
-> **Status: v1.31.4.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+> **Status: v1.31.5.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
 
 ### What's new
 
-- **The Card, the macOS way (1.31.4):** redrawn like a macOS widget (176 x 104 px): the FPS number and frame-time line on top, CPU / GPU load and RAM side by side with small rings, the temperatures next to their names; macOS system colors and fixed-width digits. In Persian the required-update title no longer runs out of its box.
+- **A smooth, true frame-time line (1.31.5):** the Card's line shows the last 2 seconds of real frames on a fixed time scale and glides along instead of jumping; its height scale stays steady and the rings move smoothly to each reading.
+- **The Card, redrawn (1.31.4):** a small, quiet widget (176 x 104 px): the FPS number and frame-time line on top, CPU / GPU load and RAM side by side with small rings, the temperatures next to their names; calm colors and fixed-width digits. In Persian the required-update title no longer runs out of its box.
 - **A smaller Card (1.31.3):** the Card is much smaller and simpler (200 x 158 px). *Overlay > Card look* sets its size (80-160 %) and its background (0-100 %, down to no background).
 - **The Card, final look (1.31.2):** one fixed vertical card, the same for everyone: FPS with its frame time and frame-time line, CPU and GPU temperature and load, RAM in use - each with a ring (temperature yellow, load green, red when high). No options of its own for now.
 - **A clearer update (1.31.2):** the download bar shows the real percent, megabytes, speed and time left; the required-update window says plainly what happens and that settings and game history are kept.
@@ -111,7 +112,7 @@ It is built to stay out of your game's way.
 
 Every item can be switched on or off; *Density* presets (Compact / Balanced / Detailed) change the whole set with one click. Values turn yellow / red with load and temperature. Horizontal or vertical, drag it anywhere, choose the monitor, **F9 mode** (slides down for a few seconds when you press F9), click-through.
 
-**Two designs** (*Overlay > Design*): the classic **Bar** (one slim line, the default) or the **Card** (a small macOS-style widget: FPS with frame time and the frame-time line, CPU / GPU load and temperature, RAM in use, with small rings; its size and background are set in *Overlay > Card look*). A sensor without a reading shows `--` and an empty ring - never an old or guessed value.
+**Two designs** (*Overlay > Design*): the classic **Bar** (one slim line, the default) or the **Card** (a small widget: FPS with frame time and the frame-time line, CPU / GPU load and temperature, RAM in use, with small rings; its size and background are set in *Overlay > Card look*). A sensor without a reading shows `--` and an empty ring - never an old or guessed value.
 
 ### Graph overlay
 
@@ -207,11 +208,12 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 
 طوری ساخته شده که سربار کمی روی بازی داشته باشد.
 
-> **وضعیت: نسخه‌ی ۱٫۳۱٫۴.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
+> **وضعیت: نسخه‌ی ۱٫۳۱٫۵.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
 
 ### چه چیزی تازه است
 
-- **کارت به سبک macOS (۱٫۳۱٫۴):** مثل یک ویجت macOS از نو کشیده شد (۱۷۶ × ۱۰۴ پیکسل): عدد FPS و خط فریم‌تایم بالا، بار CPU / GPU و RAM کنار هم با حلقه‌های کوچک، و دماها کنار اسمشان؛ با رنگ‌های سیستمی macOS. عنوان پنجره‌ی به‌روزرسانی اجباری در فارسی دیگر از کادرش بیرون نمی‌زند.
+- **خط فریم‌تایم روان و واقعی (۱٫۳۱٫۵):** خط کارت دو ثانیه‌ی آخرِ فریم‌های واقعی را با مقیاس زمانی ثابت نشان می‌دهد و به جای پرش، نرم حرکت می‌کند؛ مقیاس ارتفاعش ثابت می‌ماند و حلقه‌ها نرم به عدد تازه می‌رسند.
+- **کارت، از نو (۱٫۳۱٫۴):** یک ویجت کوچک و آرام (۱۷۶ × ۱۰۴ پیکسل): عدد FPS و خط فریم‌تایم بالا، بار CPU / GPU و RAM کنار هم با حلقه‌های کوچک، و دماها کنار اسمشان؛ با رنگ‌های آرام. عنوان پنجره‌ی به‌روزرسانی اجباری در فارسی دیگر از کادرش بیرون نمی‌زند.
 - **کارت کوچک‌تر (۱٫۳۱٫۳):** کارت خیلی کوچک‌تر و ساده‌تر شد (۲۰۰ × ۱۵۸ پیکسل). در *اورلی > ظاهر کارت* اندازه‌اش (۸۰ تا ۱۶۰٪) و پس‌زمینه‌اش (۰ تا ۱۰۰٪، تا بدون پس‌زمینه) را تنظیم کن.
 - **کارت، ظاهر نهایی (۱٫۳۱٫۲):** یک کارت عمودی ثابت و یکسان برای همه: FPS با فریم‌تایم و خط فریم‌تایم، دما و بار CPU و GPU، و RAM مصرفی - هر کدام با یک حلقه (دما زرد، بار سبز، قرمز وقتی بالاست). فعلاً تنظیم جداگانه‌ای ندارد.
 - **به‌روزرسانی روشن‌تر (۱٫۳۱٫۲):** نوار دانلود درصد، مگابایت، سرعت و زمان باقی‌مانده‌ی واقعی را نشان می‌دهد؛ پنجره‌ی به‌روزرسانی اجباری ساده می‌گوید چه می‌شود و تنظیمات و تاریخچه‌ی بازی‌ها حفظ می‌شوند.
@@ -284,7 +286,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 
 هر مورد جداگانه روشن یا خاموش می‌شود؛ پیش‌تنظیم‌های *Density* کل مجموعه را با یک کلیک عوض می‌کنند. عددها با بار و دما زرد / قرمز می‌شوند. افقی یا عمودی، هر جای صفحه با کشیدن، انتخاب مانیتور، **حالت F9** و کلیک از رویش رد می‌شود.
 
-**دو طرح** (*اورلی > طراحی*): **نوار** کلاسیک (یک خط باریک، پیش‌فرض) یا **کارت** (یک ویجت کوچک به سبک macOS: FPS با فریم‌تایم و خط فریم‌تایم، بار و دمای CPU و GPU، و RAM مصرفی، با حلقه‌های کوچک؛ اندازه و پس‌زمینه‌اش در *اورلی > ظاهر کارت* تنظیم می‌شود). حسگری که عددی ندارد `--` و یک حلقه‌ی خالی نشان می‌دهد - هرگز عدد قدیمی یا حدسی.
+**دو طرح** (*اورلی > طراحی*): **نوار** کلاسیک (یک خط باریک، پیش‌فرض) یا **کارت** (یک ویجت کوچک: FPS با فریم‌تایم و خط فریم‌تایم، بار و دمای CPU و GPU، و RAM مصرفی، با حلقه‌های کوچک؛ اندازه و پس‌زمینه‌اش در *اورلی > ظاهر کارت* تنظیم می‌شود). حسگری که عددی ندارد `--` و یک حلقه‌ی خالی نشان می‌دهد - هرگز عدد قدیمی یا حدسی.
 
 <p align="center"><img src="docs/screenshots/overlay-card.png" width="264" alt="اورلی کارت (عددهای نمونه): FPS ۱۲۰ با ۸٫۳ میلی‌ثانیه و خط فریم‌تایم، CPU و GPU با دما و بار، RAM ۴٫۳ گیگابایت"></p>
 
