@@ -400,6 +400,8 @@ class Settings:
                 "refresh": 1, "layout": "h",
                 # 1.31.0: the overlay's design: "bar" (the classic bar) or "card" (tiles with rings)
                 "ov_design": "bar",
+                # 1.31.3: the card's size (% of its small base size) and its background (% opacity)
+                "card_size": 100, "card_alpha": 70,
                 "text": 11, "graph": 100, "alpha": 80, "on": True,
                 "driver_asked": False, "look": "dark", "bg": "black",
                 "palette": "auto", "net_unit": "bytes",
@@ -449,7 +451,7 @@ class Settings:
                   "game_profiles", "autostart_on", "game_names", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries")
     # what a game's own settings may hold: how the overlays look and what they show
-    PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "text", "graph", "alpha", "show",
+    PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
     MAX_PROFILES = 50
     game = ""               # the game whose own settings are in use (see begin_game)
@@ -542,7 +544,7 @@ class Settings:
         try:
             with open(Paths.CFG_FILE, "r", encoding="utf-8") as f:
                 raw = json.load(f)
-            for k in ("pos", "x", "y", "layout", "ov_design", "text", "graph", "alpha", "on",
+            for k in ("pos", "x", "y", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "on",
                       "driver_asked", "look", "bg", "monitor", "refresh",
                       "palette", "net_unit",
                       "sessions_on", "show_mode", "hotkey_secs", "font", "weight",
@@ -621,6 +623,8 @@ class Settings:
         cfg["text"] = cls._num(cfg["text"], 8, 18, 11)
         cfg["graph"] = cls._num(cfg["graph"], 50, 200, 100, 10)
         cfg["alpha"] = cls._num(cfg["alpha"], 40, 100, 80, 5)
+        cfg["card_size"] = cls._num(cfg["card_size"], 80, 160, 100, 5)
+        cfg["card_alpha"] = cls._num(cfg["card_alpha"], 0, 100, 70, 5)
         cfg["on"] = bool(cfg["on"])
         cfg["driver_asked"] = bool(cfg["driver_asked"])
         cfg["sessions_on"] = bool(cfg["sessions_on"])
@@ -2316,6 +2320,26 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.31.4", "since": "1.31.3", "slides": (
+            {"art": "card", "kind": "new", "title": "The Card, the macOS way",
+             "text": "The Card overlay was drawn again in the style of a macOS widget: the FPS number and its frame-time line on top, CPU, GPU and RAM side by side with small rings below, and the temperatures next to their names. It is smaller and quieter, and its size and background are still yours to set."},
+            {"art": "meter", "kind": "fix", "title": "The update window fits",
+             "text": "In Persian the title of the required-update window ran out of its box. It fits now."},),
+         },
+        {"version": "1.31.3", "since": "1.31.2", "slides": (
+            {"art": "card", "kind": "new", "title": "A smaller Card, your size",
+             "text": "The Card overlay is much smaller and simpler now. Overlay > Card look sets its size and how see-through its background is - down to no background at all."},),
+         },
+        {"version": "1.31.2", "since": "1.31.1", "slides": (
+            {"art": "card", "kind": "new", "title": "The Card, as it was meant to look",
+             "text": "The Card overlay is now one fixed vertical card: FPS with its frame time and frame-time line, CPU and GPU temperature and load, and the RAM in use - each with a small ring. It has no options of its own for now."},
+            {"art": "meter", "kind": "fix", "title": "A clearer update",
+             "text": "The update bar now shows the real download: percent, megabytes, speed and the time left. The required-update window says plainly what happens and that your settings and game history are kept."},),
+         },
+        {"version": "1.31.1", "since": "1.31.0", "slides": (
+            {"art": "card", "kind": "fix", "title": "The card, redesigned",
+             "text": "The Card overlay now has one calm look: one typeface, white numbers, the same small name in every tile, blue rings for load and mint rings for temperature - amber or red only when a part is really warm or hot. The overlay is always in English, so no letters break over your game."},),
+         },
         {"version": "1.31.0", "since": "1.30.1", "slides": (
             {"art": "card", "kind": "new", "title": "A new overlay design: Card",
              "text": "Overlay > Design > Card: a tile per group - a big FPS number with its frame time and frame-time line, rings for CPU and GPU load and temperature, RAM with its ring. It shows the same live numbers and warning colors as the bar; the bar stays the default."},
@@ -2511,7 +2535,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.31.0"
+    VERSION = "1.31.4"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -7529,9 +7553,20 @@ class OverlayModel:
         parts = ["%s %s" % (self.fan_label(n), "--" if r is None else "%d" % round(r)) for n, r in fans]
         return " · ".join(parts) + " rpm"
 
+    # 1.31.2: the Card design shows a fixed set (no choosing): FPS + frame time + its line, CPU / GPU
+    # temperature and load, RAM used. These are read whatever the bar's own choice is.
+    CARD_KEYS = ("fps", "ft", "graph", "c_temp", "c_use", "g_temp", "g_use", "r_use", "r_amt")
+    CARD_SHOW = dict.fromkeys(Metrics.KEYS, False)
+    CARD_SHOW.update(dict.fromkeys(CARD_KEYS, True))
+
+    @property
+    def show(self):
+        """What is read: the user's items for the bar; the fixed set for the card."""
+        return self.CARD_SHOW if self.settings.get("ov_design") == "card" else self.settings.show
+
     def need(self):
         """group name -> is any item of it switched on"""
-        show = self.settings.show
+        show = self.show
         return {g: any(show.get(k) for k, _, _ in items)
                 for g, items in Metrics.GROUPS}
 
@@ -7542,7 +7577,7 @@ class OverlayModel:
         """GPU / CPU / RAM / NET items -> {key: (text, color|None)}.
         fast (a game draws, the bar shows it): the NVIDIA card and the network are read every FAST s
         instead of every second, so the bar is never more than about half a second behind."""
-        show = self.settings.show
+        show = self.show
         need = self.need() if need is None else need
         out = {}
         if fast:

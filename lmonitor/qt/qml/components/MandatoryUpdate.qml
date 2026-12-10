@@ -28,25 +28,26 @@ Item {
             id: col
             x: 28; y: 28; width: parent.width - 56; spacing: 14
             Item {
-                width: parent.width; height: 72
+                width: parent.width; height: Math.max(72, head.implicitHeight)   // 1.31.4: a long (Persian) title wraps
                 Image { id: logo; width: 64; height: 64; source: "../Lmonitor/logo.png"; sourceSize.width: 128; sourceSize.height: 128
                         smooth: true; mipmap: true
-                        // a small nudge every few seconds: "come on, update me"
-                        SequentialAnimation on rotation {
+                                        SequentialAnimation on rotation {
                             running: mu.visible && !mu.busy && !Motion.reduced; loops: Animation.Infinite
                             PauseAnimation { duration: 2600 }
                             NumberAnimation { to: -8; duration: 120 } NumberAnimation { to: 8; duration: 160 }
                             NumberAnimation { to: -4; duration: 140 } NumberAnimation { to: 0; duration: 120 }
                         } }
                 Column {
-                    x: 80; anchors.verticalCenter: logo.verticalCenter; spacing: 3
+                    id: head
+                    x: 80; width: parent.width - 80; anchors.verticalCenter: logo.verticalCenter; spacing: 3
                     Text { text: Tr.t("Required update"); color: Tokens.warn; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.Bold }
-                    Text { text: Tr.t("Hold on, time traveller!"); color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 24; font.weight: Font.Bold }
+                    Text { text: Tr.t("Update Lmonitor to keep using it"); color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 24; font.weight: Font.Bold
+                           width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2 }
                 }
             }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 14; lineHeight: 1.25
-                text: Tr.line(Tr.t("Your PC lives in the present, but this Lmonitor (version ") + (mu.u.current || "") + Tr.t(") is stuck in the past."))
+                text: Tr.line(Tr.t("You have version ") + (mu.u.current || "") + Tr.t(". It can no longer be used: the new version must be installed first."))
             }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 14; lineHeight: 1.25
@@ -55,7 +56,7 @@ Item {
             }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 13; lineHeight: 1.25
-                text: Tr.t("Update now and we're back in business in about a minute. If you'd rather not, Lmonitor will close - it can't keep running on the old version.")
+                text: Tr.t("The update takes about a minute and Lmonitor restarts by itself. Your settings and game history are kept. If you close Lmonitor instead, this window comes back the next time it starts.")
             }
             Text {                       // the install failed several times: the release page, to do it by hand
                 visible: mu.u.manual === true && !mu.busy
@@ -65,28 +66,20 @@ Item {
             Text {
                 visible: mu.u.retried === true && mu.st === "available"
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.warn; font.family: Tokens.font; font.pixelSize: 12
-                text: Tr.t("The last try did not finish installing. Let's give it another go.")
+                text: Tr.t("The last try did not finish installing. Please try again.")
             }
             // ---- progress / state
             Column {
                 visible: mu.busy || mu.st === "error"
                 width: parent.width; spacing: 8
                 Text {
+                    visible: mu.st === "error"
                     width: parent.width; wrapMode: Text.WordWrap; font.family: Tokens.font; font.pixelSize: 13
-                    color: mu.st === "error" ? Tokens.danger : Tokens.text
-                    text: mu.st === "downloading" ? Tr.line(Tr.t("Fetching version ") + (mu.u.version || "") + " · " + Math.round((mu.u.progress || 0) * 100) + "%")
-                        : mu.st === "verifying" ? Tr.t("Checking the signature...")
-                        : mu.st === "ready" ? Tr.t("Installing - Lmonitor will be right back.")
-                        : Tr.line(Tr.t("That did not work: ") + Tr.t(mu.u.text || "") + (mu.u.code !== undefined && mu.u.code !== null ? " (" + Tr.t("setup code") + " " + mu.u.code + ")" : "")
+                    color: Tokens.danger
+                    text: Tr.line(Tr.t("That did not work: ") + Tr.t(mu.u.text || "") + (mu.u.code !== undefined && mu.u.code !== null ? " (" + Tr.t("setup code") + " " + mu.u.code + ")" : "")
                                   + " " + Tr.t("Your current version is untouched."))
                 }
-                Rectangle {
-                    visible: mu.busy
-                    width: parent.width; height: 6; radius: 3; color: Tokens.track
-                    Rectangle { height: parent.height; radius: 3; color: Tokens.accent
-                                width: parent.width * (mu.st === "downloading" ? (mu.u.progress || 0) : 1)
-                                Behavior on width { NumberAnimation { duration: 200 } } }
-                }
+                UpdateProgress { visible: mu.busy; width: parent.width; u: mu.u }
             }
             Row {
                 spacing: 10

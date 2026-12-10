@@ -8,6 +8,7 @@ import "../components"
 Item {
     id: page
     readonly property var s: backend.settings
+    readonly property bool isCard: s.ov_design === "card"     // 1.31.2: the card has no options of its own
     readonly property var posNames: ["left", "center", "right"]
     readonly property int g: Tokens.gap
     readonly property real colW: (width - g) / 2
@@ -51,7 +52,7 @@ Item {
         id: prev
         y: head.height + 12; width: parent.width; tint: true
         readonly property bool card: page.s.ov_design === "card"
-        height: !card ? 118 : page.s.layout === "v" ? 300 : 168
+        height: !card ? 118 : Math.round(104 * (page.s.card_size || 100) / 100) + 84   // 1.31.3: the card's own size
         Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Text { x: 20; y: 14; text: Tr.t("Live preview"); color: Tokens.text
                font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
@@ -72,7 +73,7 @@ Item {
             FitBar { model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview
                      style: backend.settings } }
         Component { id: fitCard
-            FitCard { model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview
+            FitCard { model: backend.overlay.card ? backend.overlay : backend.preview
                       style: backend.settings } }
     }
 
@@ -96,10 +97,11 @@ Item {
                 Text { x: 20; y: 100; width: parent.width - 40; wrapMode: Text.WordWrap
                        color: Tokens.sub; font.family: Tokens.font; font.pixelSize: Tokens.fsSmall
                        text: page.s.ov_design === "card"
-                             ? Tr.t("Card: a tile per group with rings for load and temperature. Vertical layout stacks the tiles.")
+                             ? Tr.t("Card: FPS, CPU, GPU and RAM in one small vertical card. Its size and background are below.")
                              : Tr.t("Bar: one slim line of numbers - the least space over your game.") }
             }
             Card {
+                visible: !page.isCard                  // the card shows a fixed set
                 width: parent.width; height: 168
                 Text { x: 20; y: 16; text: Tr.t("Density"); color: Tokens.text
                        font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
@@ -115,22 +117,35 @@ Item {
                                "": Tr.t("Custom: you picked the metrics yourself (What the bar shows).")})[backend.density] || "" }
             }
             Card {
-                width: parent.width; height: 214
+                width: parent.width; height: page.isCard ? 100 : 214
                 Text { x: 20; y: 16; text: Tr.t("Position and layout"); color: Tokens.text
                        font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
                 Segmented { x: 20; y: 52; width: parent.width - 40
                             model: ["Left", Tr.t("Center"), Tr.t("Right")]
                             index: page.posNames.indexOf(s.pos)
                             onPicked: function (i) { backend.setSetting("pos", page.posNames[i]) } }
-                Segmented { x: 20; y: 100; width: parent.width - 40
+                Segmented { visible: !page.isCard; x: 20; y: 100; width: parent.width - 40
                             model: ["Horizontal", Tr.t("Vertical")]
                             index: s.layout === "v" ? 1 : 0
                             onPicked: function (i) { backend.setSetting("layout", i === 1 ? "v" : "h") } }
-                SliderRow { x: 20; y: 150; width: parent.width - 40; label: Tr.t("TEXT SIZE"); unit: " pt"
+                SliderRow { visible: !page.isCard; x: 20; y: 150; width: parent.width - 40; label: Tr.t("TEXT SIZE"); unit: " pt"
                             from: 8; to: 18; step: 1; value: s.text
                             onMoved: function (v) { backend.setSetting("text", v) } }
             }
+            Card {                                 // 1.31.3: the card's only two options
+                visible: page.isCard
+                width: parent.width; height: 176
+                Text { x: 20; y: 18; text: Tr.t("Card look"); color: Tokens.text
+                       font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
+                SliderRow { x: 20; y: 56; width: parent.width - 40; label: Tr.t("CARD SIZE"); unit: "%"
+                            from: 80; to: 160; step: 5; value: s.card_size
+                            onMoved: function (v) { backend.setSetting("card_size", v) } }
+                SliderRow { x: 20; y: 112; width: parent.width - 40; label: Tr.t("BACKGROUND"); unit: "%"
+                            from: 0; to: 100; step: 5; value: s.card_alpha
+                            onMoved: function (v) { backend.setSetting("card_alpha", v) } }
+            }
             Card {
+                visible: !page.isCard
                 width: parent.width; height: 132
                 Text { x: 20; y: 18; text: Tr.t("Appearance"); color: Tokens.text
                        font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
@@ -171,6 +186,7 @@ Item {
         Column {                                   // ---- column B
             id: colB; x: page.colW + page.g; width: page.colW; spacing: page.g
             Card {
+                visible: !page.isCard
                 width: parent.width; height: 70 + page.groupTotal
                 Text { x: 20; y: 16; text: Tr.t("What the bar shows"); color: Tokens.text
                        font.family: Tokens.font; font.pixelSize: 16; font.bold: true }

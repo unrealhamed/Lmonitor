@@ -98,7 +98,7 @@ class OverlayHost(QObject):
         S = self.b.settings
         if not S["on"]:
             return False
-        if not any(S.show.values()):
+        if not any(self.b.overlay_model.show.values()):    # 1.31.3: the card's fixed set counts
             return False
         return S["show_mode"] == "always" or self.moving or self.state != "hidden"
 

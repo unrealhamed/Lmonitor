@@ -191,13 +191,12 @@ Window {
             Pill { label: Tr.t("Later"); onClicked: stage.laterVersion = backend.update.version }
         }
     }
-    Rectangle {                              // while it downloads
-        visible: backend.update.state === "downloading"
+    Rectangle {                              // while it downloads (1.31.2: the real progress, size and speed)
+        visible: !backend.update.mandatory && ["downloading", "verifying", "ready"].indexOf(backend.update.state) >= 0
         z: 10; x: content.x; y: stage.height - height - 16
-        width: content.width; height: 56; radius: Tokens.radius
+        width: content.width; height: upg.implicitHeight + 32; radius: Tokens.radius
         color: Tokens.card; border.width: 1; border.color: Tokens.accentA(0.6)
-        Text { x: 22; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Downloading...")
-               color: Tokens.text; font.family: Tokens.font; font.pixelSize: 14; font.bold: true }
+        UpdateProgress { id: upg; x: 22; y: 16; width: parent.width - 44; u: backend.update; visible: parent.visible }
     }
     Card {                                  // shown instead of a blank page when a page cannot load
         visible: content.status === Loader.Error

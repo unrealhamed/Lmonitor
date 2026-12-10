@@ -1007,7 +1007,7 @@ class Backend:
             self._sys_t = now
         out = dict(self._sys_cache)
         if need.get("FPS"):
-            items, graph = self.overlay_model.frames(self.settings.show.get("graph", False))
+            items, graph = self.overlay_model.frames(self.overlay_model.show.get("graph", False))
             out.update(items)
             out["__graph"] = graph
         return out
@@ -1077,7 +1077,9 @@ class Backend:
             groups.append({"name": gname, "color": gc.get(gname, Theme.WHITE),
                            "items": rows,
                            "graph": any(it[0] == "graph" for it in vis)})
-        return {"groups": groups, "graph": texts.get("__graph")}
+        # 1.31.2: the Card design's fixed values (plain texts; the card draws them its own way)
+        card = {k: texts.get(k, ("--", None))[0] for k in OverlayModel.CARD_KEYS if k != "graph"}
+        return {"groups": groups, "graph": texts.get("__graph"), "card": card}
 
     # ================================================= graph overlay (HUD)
     HUD_POINTS = 60                       # points per chart (the frame-time chart: 2x)

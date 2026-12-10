@@ -1,4 +1,20 @@
-# Lmonitor v1.31.0
+# Lmonitor v1.31.0 - v1.31.4
+
+**1.31.4:** the Card redrawn as design "B - Widget", picked from three macOS-style mockups: a dark see-through panel with a hairline light edge, the FPS number with its frame time and frame-time line on top, CPU / GPU load and RAM side by side with small rings, the temperatures next to their names (green / yellow / orange / red); macOS dark system colors, Segoe UI Variable, fixed-width digits. 176 x 104 px at 100 %; size and background as in 1.31.3. The Persian title of the required-update window now stays inside its box (it wraps if needed, and is shorter).
+
+**۱٫۳۱٫۴:** کارت با طرح «B - ویجت» از نو کشیده شد که از بین سه طرح به سبک macOS انتخاب شد: پنل تیره‌ی نیمه‌شفاف با لبه‌ی روشن خیلی نازک، عدد FPS با فریم‌تایم و خط فریم‌تایم بالا، بار CPU / GPU و RAM کنار هم با حلقه‌های کوچک، و دماها کنار اسمشان؛ با رنگ‌های سیستمی macOS. ۱۷۶ × ۱۰۴ پیکسل در اندازه‌ی ۱۰۰٪. عنوان فارسی پنجره‌ی به‌روزرسانی اجباری حالا داخل کادرش می‌ماند.
+
+**1.31.3:** the Card is much smaller and minimal: 200 x 158 px at 100% (was 330 x 309). *Overlay > Card look* has two sliders: size 80-160 % and background 0-100 % (a see-through card outlines its text so it stays readable). The overlay also shows for the card when every bar item is switched off.
+
+**۱٫۳۱٫۳:** کارت خیلی کوچک‌تر و مینیمال شد: ۲۰۰ × ۱۵۸ پیکسل در اندازه‌ی ۱۰۰٪ (قبلاً ۳۳۰ × ۳۰۹). در *اورلی > ظاهر کارت* دو اسلایدر هست: اندازه ۸۰ تا ۱۶۰٪ و پس‌زمینه ۰ تا ۱۰۰٪ (کارت شفاف دور نوشته‌هایش سایه می‌گیرد تا خوانا بماند).
+
+**1.31.2:** the Card is now one fixed vertical card (330 x 309 px) drawn after a reference picture: FPS with its frame time and frame-time line, CPU and GPU temperature and load, RAM in use, each with a ring (temperature yellow, load green, red when high). It shows only these, whatever the bar is set to show, and has no options of its own for now (Settings hides density, opacity, contents, orientation and text size for it). The horizontal card is gone. The update download bar shows the real percent, MB done / total, speed and time left (the first speed sample was also counted); the required-update window got plain, meaningful text.
+
+**۱٫۳۱٫۲:** کارت حالا یک کارت عمودی ثابت (۳۳۰ × ۳۰۹ پیکسل) است که از روی یک عکس نمونه کشیده شده: FPS با فریم‌تایم و خط فریم‌تایم، دما و بار CPU و GPU، و RAM مصرفی، هر کدام با یک حلقه (دما زرد، بار سبز، قرمز وقتی بالاست). فقط همین‌ها را نشان می‌دهد و فعلاً تنظیم جداگانه‌ای ندارد. کارت افقی حذف شد. نوار دانلود به‌روزرسانی درصد، مگابایت، سرعت و زمان باقی‌مانده‌ی واقعی را نشان می‌دهد و متن پنجره‌ی به‌روزرسانی اجباری ساده و روشن شد.
+
+**1.31.1:** the Card design was redrawn after feedback ("no harmony"): one typeface (Bahnschrift), white numbers, the same small grey name in every tile, blue rings for load and mint rings for temperature - amber / red only when a part is really warm / hot (usage is never painted as a warning). The overlay is always in English: Persian captions broke under letter spacing.
+
+**۱٫۳۱٫۱:** طرح کارت پس از بازخورد («هارمونی ندارد») از نو کشیده شد: یک فونت (Bahnschrift)، عددهای سفید، همان نام کوچک خاکستری در همه‌ی کاشی‌ها، حلقه‌های آبی برای بار و نعنایی برای دما - زرد / قرمز فقط وقتی قطعه واقعاً گرم / داغ است (مصرف هیچ‌وقت هشدار رنگی نمی‌گیرد). اورلی همیشه انگلیسی است: زیرنویس‌های فارسی با فاصله‌ی حروف به‌هم می‌ریختند.
 
 A second overlay design (Card) and a real-time / bug audit of the path from the sensors to the overlay. The classic bar is unchanged and stays the default.
 

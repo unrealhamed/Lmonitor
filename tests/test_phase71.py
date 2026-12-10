@@ -121,102 +121,7 @@ sp = read("lmonitor", "qt", "qml", "pages", "SessionsPage.qml")
 chk("Sessions: the row keeps what it needs before the list is rebuilt",
     "var pg = page, g = row.gr" in sp and "pg.pick(newest)" in sp)
 
-# ---- 6. the card drawn (off-screen), with real overlay data
-_os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-_os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
-from PySide6.QtCore import QUrl, QObject, Property, Signal, QCoreApplication
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtQml import QQmlComponent, QQmlEngine
-from PySide6.QtQuick import QQuickItem, QQuickWindow
-app = QGuiApplication.instance() or QGuiApplication([])
-from lmonitor.backend import Backend
-
-
-class Fake(QObject):
-    changed = Signal()
-
-    @Property(int, notify=changed)
-    def interval(self):
-        return 1000
-
-
-def view(t, show=None):
-    sh = {k: True for k in E.Metrics.KEYS}
-    sh.update(show or {})
-    s = St(order=E.Metrics.default_order()); s.show = sh
-    fk = types.SimpleNamespace(settings=s, value_hex=Backend.value_hex, overlay_parts=Backend.overlay_parts,
-                               group_colors=lambda: {"FPS": "#ffffff", "GPU": "#76b900", "CPU": "#0071c5",
-                                                     "RAM": "#9e9e9e", "NET": "#62c8ff", "FAN": "#a0e0a0"})
-    return Backend.overlay_view(fk, t)
-
-
-W = None
-live = {"fps": ("120", W), "avg": ("Avg 118", W), "low": ("1%Low 92", W), "ft": ("8.3 ms", W),
-        "c_use": ("88%", "#ff5252"), "c_temp": ("67°C", "#ffd54f"), "c_pow": ("--", W), "c_clk": ("4200MHz", W),
-        "g_use": ("69%", W), "g_temp": ("63°C", W), "g_hot": ("--", W), "g_pow": ("98W", W), "g_clk": ("2310MHz", W),
-        "g_mem": ("5.2/8GB", W), "r_use": ("54%", W), "r_amt": ("8.6/16GB", W), "r_swap": ("Swap 4% 0.7GB", W),
-        "n_down": ("↓ 1.2MB/s", W), "n_up": ("↑ 85KB/s", W), "fans": ("CPU 3900 · GPU 4100 rpm", W),
-        "__graph": [8.3, 8.4, 17.0, 8.2, 8.3]}
-eng = QQmlEngine()
-eng.addImportPath(_os.path.join(ROOT, "lmonitor", "qt", "qml"))
-eng.rootContext().setContextProperty("backend", Fake())
-comp = QQmlComponent(eng, QUrl.fromLocalFile(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", "OverlayCard.qml")))
-card = comp.create()
-chk("OverlayCard loads without QML errors (%s)" % [e.toString() for e in comp.errors()], card is not None and not comp.errors())
-def walk(it):
-    """every item below `it` in the visual tree (delegates are not QObject children)"""
-    out = []
-    for c in it.childItems():
-        out.append(c); out += walk(c)
-    return out
-
-
-if card is not None:
-    # positioners lay out only inside a window (off-screen platform; far off any screen anyway)
-    qw = QQuickWindow()
-    qw.setPosition(-9000, -9000); qw.resize(900, 700)
-    card.setParentItem(qw.contentItem())
-    qw.show()
-    card.setProperty("style", {"text": 11, "alpha": 80, "layout": "v", "value_hex": "#ffffff", "font_resolved": "Consolas"})
-    card.setProperty("model", view(live))
-    for _ in range(10):
-        app.processEvents()
-    tiles = [c for c in walk(card) if c.property("kind") in ("fps", "ring", "text")]
-    chk("one tile per group (%d)" % len(tiles), len(tiles) == 6)
-    w1, h1 = card.property("implicitWidth"), card.property("implicitHeight")
-    chk("vertical: a tall card (%dx%d)" % (w1, h1), h1 > w1 > 100)
-    rings = [c for c in walk(card) if c.property("caption") not in (None, "")
-             and c.property("frac") is not None]
-    fr = sorted(round(r.property("frac"), 2) for r in rings)
-    chk("rings: GPU load/temp, CPU load/temp, RAM - no ring for the missing hot spot (%s)" % fr,
-        fr == [0.54, 0.63, 0.67, 0.69, 0.88])
-    first = [r for r in rings if abs(r.property("frac") - 0.88) < 0.01][0]
-    chk("a warning color comes from the bar's colors (CPU load red)", first.property("tone").name() == "#ff5252")
-    chk("a missing reading names its unit (CPU power '-- W')",
-        card.line([{"key": "c_pow", "value": "--", "unit": ""}]) == "-- W")
-    gen = len(tiles)
-    for i, t in enumerate(tiles):
-        t.setProperty("lmMark", i + 1)                 # a mark on the very objects
-    t2 = dict(live, fps=("121", W), c_use=("40%", W))
-    card.setProperty("model", view(t2))
-    for _ in range(3):
-        app.processEvents()
-    tiles2 = [c for c in walk(card) if c.property("kind") in ("fps", "ring", "text")]
-    chk("a new reading reuses the tiles (no rebuild)", [t.property("lmMark") for t in tiles2] == list(range(1, gen + 1)))
-    rings2 = [c for c in walk(card) if c.property("caption") not in (None, "") and c.property("frac") is not None]
-    chk("and moves the ring to the new reading (40%)", any(abs(r.property("frac") - 0.40) < 0.01 for r in rings2))
-    t3 = dict(live, c_temp=("--", W))
-    card.setProperty("model", view(t3))
-    for _ in range(3):
-        app.processEvents()
-    rings3 = [c for c in walk(card) if c.property("caption") not in (None, "") and c.property("frac") is not None]
-    chk("a sensor without a reading: an empty ring and '--' (never an old value)",
-        any(r.property("frac") < 0 and r.property("value") == "--" for r in rings3))
-    card.setProperty("style", {"text": 11, "alpha": 80, "layout": "h", "value_hex": "#ffffff", "font_resolved": "Consolas"})
-    for _ in range(3):
-        app.processEvents()
-    chk("horizontal: a wide card (%dx%d)" % (card.property("implicitWidth"), card.property("implicitHeight")),
-        card.property("implicitWidth") > 3 * card.property("implicitHeight"))
+# ---- 6. the card itself is drawn and checked in test_phase72 (1.31.2: redrawn after the user's picture)
 
 # ---- 7. version and What's new
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
@@ -225,7 +130,7 @@ chk("version 1.31.0 with What's new in Persian too", tuple(map(int, E.AppInfo.VE
     and all(json.dumps(x["title"])[1:-1] in fa and json.dumps(x["text"], ensure_ascii=False)[1:-1] in fa for x in wn["slides"]))
 art = read("lmonitor", "qt", "qml", "components", "WhatsNewArt.qml")
 chk("its own animation (card)", wn["slides"][0]["art"] == "card" and 'visible: art.kind === "card"' in art)
-for k in ("Bar", "Card", "LOAD", "TEMP", "HOT SPOT", "USED", "AVG", "1% LOW", "Design"):
+for k in ("Bar", "Card", "Design"):
     if '"%s":' % k not in fa:
         chk("Persian for %s" % k, False)
 

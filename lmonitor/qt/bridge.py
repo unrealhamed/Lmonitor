@@ -399,11 +399,14 @@ class Bridge(QObject):
                     k = done / total if total else 0
                     if k - last[0] >= 0.02 or k >= 1:
                         last[0] = k
-                        self._update_done.emit(self._mandatory_state("downloading", progress=k) if mand
-                                               else {"state": "downloading", "progress": k})
+                        # 1.31.2: the bytes too - the bar shows the real size, speed and time left
+                        extra = {"progress": k, "done": int(done), "total": int(total or 0)}
+                        self._update_done.emit(self._mandatory_state("downloading", **extra) if mand
+                                               else dict(extra, state="downloading", version=(self._info or {}).get("version", "")))
                 folder = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "Lmonitor", "updates")
                 path = updater.download(self._info, folder, progress=progress)
-                d = dict(self._mandatory_state("verifying") if mand else {}, state="ready", path=path)
+                d = dict(self._mandatory_state("verifying") if mand else {"version": (self._info or {}).get("version", "")},
+                         state="ready", path=path)
             else:
                 info = updater.latest(AppInfo.VERSION)
                 if info is None and mand:

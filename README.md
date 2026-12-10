@@ -12,17 +12,22 @@
 ## English
 
 Lmonitor shows your system over your games and gives you a full window for the details:
-- **Overlay:** a small click-through bar over your game with FPS, 1% lows, CPU / GPU / RAM load, temperatures, power, clocks, network speed and **fan speeds** - or the new **Card** design with rings for load and temperature.
+- **Overlay:** a small click-through bar over your game with FPS, 1% lows, CPU / GPU / RAM load, temperatures, power, clocks, network speed and **fan speeds** - or the **Card**: one fixed vertical card with FPS, CPU, GPU and RAM.
 - **Graph overlay:** live charts in a gaming HUD style.
 - **Home:** your own **laptop or desktop PC drawn**, every part with its live numbers.
 - **More in the window:** charts, game sessions with reports, a PC check and safe cleanup tools.
 
 It is built to stay out of your game's way.
 
-> **Status: v1.31.0.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+> **Status: v1.31.4.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
 
 ### What's new
 
+- **The Card, the macOS way (1.31.4):** redrawn like a macOS widget (176 x 104 px): the FPS number and frame-time line on top, CPU / GPU load and RAM side by side with small rings, the temperatures next to their names; macOS system colors and fixed-width digits. In Persian the required-update title no longer runs out of its box.
+- **A smaller Card (1.31.3):** the Card is much smaller and simpler (200 x 158 px). *Overlay > Card look* sets its size (80-160 %) and its background (0-100 %, down to no background).
+- **The Card, final look (1.31.2):** one fixed vertical card, the same for everyone: FPS with its frame time and frame-time line, CPU and GPU temperature and load, RAM in use - each with a ring (temperature yellow, load green, red when high). No options of its own for now.
+- **A clearer update (1.31.2):** the download bar shows the real percent, megabytes, speed and time left; the required-update window says plainly what happens and that settings and game history are kept.
+- **The card, redesigned (1.31.1):** one calm look - one typeface, white numbers, blue rings for load, mint rings for temperature (amber / red only when really warm / hot). The overlay is always in English.
 - **A new overlay design: Card (1.31.0):** *Overlay > Design > Card*: a tile per group - a big FPS number with its frame time and frame-time line, rings for CPU / GPU load and temperature, RAM with its ring. The same live numbers and warning colors as the bar; the classic bar stays the default.
 - **Steadier, more honest numbers (1.31.0):** in a game the overlay's CPU temperature, power and clock are read every second (were every two); Avg and 1% low cover the newest 10 s on every reading (1.30.1); network speeds no longer freeze when Windows sets the clock back and show `--` instead of old speeds when they can't be read. "Later" on the update bar and opening a game in Sessions work again.
 - **FPS in real time (1.30.0):** the overlay's FPS and frame time follow the game within about 0.2 s. Windows handed the frames over once a second; Lmonitor now asks for them every tenth of a second while an overlay shows them.
@@ -55,9 +60,7 @@ It is built to stay out of your game's way.
 |---|---|
 | ![The overlay bar: FPS, GPU, CPU, RAM, network and the FAN group with every fan's speed](docs/screenshots/overlay-bar.png) | ![Graph overlay: FPS, frame time, GPU temperature, CPU usage and the fans chart with one line per fan](docs/screenshots/graph-overlay-hud.png) |
 
-| The Card design (vertical, sample values) | The Card design (horizontal, sample values) |
-|---|---|
-| ![Card overlay: FPS 120 with 8.3 ms and the frame-time line, GPU and CPU tiles with rings for load and temperature, RAM with its ring and 8.6/16 GB](docs/screenshots/overlay-card.png) | ![Card overlay side by side: FPS, GPU, CPU and RAM tiles in one row](docs/screenshots/overlay-card-wide.png) |
+<p align="center"><img src="docs/screenshots/overlay-card.png" width="264" alt="The Card overlay (sample values): FPS 120, 8.3 ms and the frame-time line; CPU 88% and 67°; GPU 69% and 63°; RAM 4.3 GB, with small rings"></p>
 
 | Sessions (sample data) | Graphs (real time) |
 |---|---|
@@ -108,7 +111,7 @@ It is built to stay out of your game's way.
 
 Every item can be switched on or off; *Density* presets (Compact / Balanced / Detailed) change the whole set with one click. Values turn yellow / red with load and temperature. Horizontal or vertical, drag it anywhere, choose the monitor, **F9 mode** (slides down for a few seconds when you press F9), click-through.
 
-**Two designs** (*Overlay > Design*): the classic **Bar** (one slim line, the default) or the **Card** (a tile per group; rings for load and temperature, the FPS number with its frame-time line). Both show the same items in the same order with the same colors. A sensor without a reading shows `--` and an empty ring - never an old or guessed value.
+**Two designs** (*Overlay > Design*): the classic **Bar** (one slim line, the default) or the **Card** (a small macOS-style widget: FPS with frame time and the frame-time line, CPU / GPU load and temperature, RAM in use, with small rings; its size and background are set in *Overlay > Card look*). A sensor without a reading shows `--` and an empty ring - never an old or guessed value.
 
 ### Graph overlay
 
@@ -197,17 +200,22 @@ Made by a new developer named [unrealhamed](https://github.com/unrealhamed).
 ## فارسی
 
 Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و برای جزئیات یک پنجره‌ی کامل دارد:
-- **اورلی:** یک نوار کوچک و بدون مزاحمت روی بازی با FPS، ۱٪ Low، مصرف CPU / GPU / RAM، دما، توان، کلاک، سرعت اینترنت و **دور فن‌ها** - یا طرح تازه‌ی **کارت** با حلقه‌های بار و دما.
+- **اورلی:** یک نوار کوچک و بدون مزاحمت روی بازی با FPS، ۱٪ Low، مصرف CPU / GPU / RAM، دما، توان، کلاک، سرعت اینترنت و **دور فن‌ها** - یا **کارت**: یک کارت عمودی ثابت با FPS، CPU، GPU و RAM.
 - **اورلی نمودار:** نمودارهای زنده به سبک HUD گیمینگ.
 - **خانه:** **لپ‌تاپ یا رایانه‌ی رومیزی خودت** کشیده شده است، هر قطعه با عددهای زنده‌اش.
 - **بقیه‌ی پنجره:** نمودارها، جلسه‌های بازی با گزارش، بررسی رایانه و ابزارهای پاک‌سازی امن.
 
 طوری ساخته شده که سربار کمی روی بازی داشته باشد.
 
-> **وضعیت: نسخه‌ی ۱٫۳۱٫۰.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
+> **وضعیت: نسخه‌ی ۱٫۳۱٫۴.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
 
 ### چه چیزی تازه است
 
+- **کارت به سبک macOS (۱٫۳۱٫۴):** مثل یک ویجت macOS از نو کشیده شد (۱۷۶ × ۱۰۴ پیکسل): عدد FPS و خط فریم‌تایم بالا، بار CPU / GPU و RAM کنار هم با حلقه‌های کوچک، و دماها کنار اسمشان؛ با رنگ‌های سیستمی macOS. عنوان پنجره‌ی به‌روزرسانی اجباری در فارسی دیگر از کادرش بیرون نمی‌زند.
+- **کارت کوچک‌تر (۱٫۳۱٫۳):** کارت خیلی کوچک‌تر و ساده‌تر شد (۲۰۰ × ۱۵۸ پیکسل). در *اورلی > ظاهر کارت* اندازه‌اش (۸۰ تا ۱۶۰٪) و پس‌زمینه‌اش (۰ تا ۱۰۰٪، تا بدون پس‌زمینه) را تنظیم کن.
+- **کارت، ظاهر نهایی (۱٫۳۱٫۲):** یک کارت عمودی ثابت و یکسان برای همه: FPS با فریم‌تایم و خط فریم‌تایم، دما و بار CPU و GPU، و RAM مصرفی - هر کدام با یک حلقه (دما زرد، بار سبز، قرمز وقتی بالاست). فعلاً تنظیم جداگانه‌ای ندارد.
+- **به‌روزرسانی روشن‌تر (۱٫۳۱٫۲):** نوار دانلود درصد، مگابایت، سرعت و زمان باقی‌مانده‌ی واقعی را نشان می‌دهد؛ پنجره‌ی به‌روزرسانی اجباری ساده می‌گوید چه می‌شود و تنظیمات و تاریخچه‌ی بازی‌ها حفظ می‌شوند.
+- **کارت، از نو طراحی شد (۱٫۳۱٫۱):** یک ظاهر یکدست - یک فونت، عددهای سفید، حلقه‌های آبی برای بار و نعنایی برای دما (زرد / قرمز فقط وقتی واقعاً گرم / داغ است). اورلی همیشه انگلیسی است.
 - **طرح تازه‌ی اورلی: کارت (۱٫۳۱٫۰):** *اورلی > طراحی > کارت*: برای هر گروه یک کاشی - عدد بزرگ FPS با فریم‌تایم و خط فریم‌تایم، حلقه‌های بار و دمای CPU / GPU، و RAM با حلقه‌اش. همان عددهای زنده و رنگ‌های هشدار نوار؛ نوار کلاسیک همچنان پیش‌فرض است.
 - **عددهای پایدارتر و صادق‌تر (۱٫۳۱٫۰):** در بازی دما، توان و کلاک CPU در اورلی هر ثانیه خوانده می‌شوند (قبلاً هر دو ثانیه)؛ میانگین و ۱٪ Low در هر خوانش روی ۱۰ ثانیه‌ی اخیر حساب می‌شوند (۱٫۳۰٫۱)؛ سرعت شبکه با عقب رفتن ساعت ویندوز یخ نمی‌زند و وقتی خوانده نشود `--` نشان می‌دهد نه سرعت قدیمی. دکمه‌ی «بعداً» در نوار به‌روزرسانی و باز کردن یک بازی در Sessions دوباره درست کار می‌کنند.
 - **FPS لحظه‌ای (۱٫۳۰٫۰):** FPS و زمان فریم اورلی در حدود ۰٫۲ ثانیه بازی را دنبال می‌کنند. ویندوز فریم‌ها را ثانیه‌ای یک بار می‌داد؛ حالا Lmonitor تا وقتی اورلی آن‌ها را نشان می‌دهد هر یک‌دهم ثانیه آن‌ها را می‌گیرد.
@@ -276,9 +284,9 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 
 هر مورد جداگانه روشن یا خاموش می‌شود؛ پیش‌تنظیم‌های *Density* کل مجموعه را با یک کلیک عوض می‌کنند. عددها با بار و دما زرد / قرمز می‌شوند. افقی یا عمودی، هر جای صفحه با کشیدن، انتخاب مانیتور، **حالت F9** و کلیک از رویش رد می‌شود.
 
-**دو طرح** (*اورلی > طراحی*): **نوار** کلاسیک (یک خط باریک، پیش‌فرض) یا **کارت** (برای هر گروه یک کاشی؛ حلقه‌های بار و دما، عدد FPS با خط فریم‌تایم). هر دو همان موارد را با همان ترتیب و رنگ نشان می‌دهند. حسگری که عددی ندارد `--` و یک حلقه‌ی خالی نشان می‌دهد - هرگز عدد قدیمی یا حدسی.
+**دو طرح** (*اورلی > طراحی*): **نوار** کلاسیک (یک خط باریک، پیش‌فرض) یا **کارت** (یک ویجت کوچک به سبک macOS: FPS با فریم‌تایم و خط فریم‌تایم، بار و دمای CPU و GPU، و RAM مصرفی، با حلقه‌های کوچک؛ اندازه و پس‌زمینه‌اش در *اورلی > ظاهر کارت* تنظیم می‌شود). حسگری که عددی ندارد `--` و یک حلقه‌ی خالی نشان می‌دهد - هرگز عدد قدیمی یا حدسی.
 
-<p align="center"><img src="docs/screenshots/overlay-card.png" width="249" alt="اورلی کارتی: FPS با فریم‌تایم، کاشی‌های GPU و CPU با حلقه‌های بار و دما، و RAM (عددهای نمونه)"></p>
+<p align="center"><img src="docs/screenshots/overlay-card.png" width="264" alt="اورلی کارت (عددهای نمونه): FPS ۱۲۰ با ۸٫۳ میلی‌ثانیه و خط فریم‌تایم، CPU و GPU با دما و بار، RAM ۴٫۳ گیگابایت"></p>
 
 ### اورلی نمودار
 
