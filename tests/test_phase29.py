@@ -50,7 +50,7 @@ chk("option on the Personalize page", "backend.setAutostart(v)" in read("lmonito
 chk("checked at start and every 3 hours", "self._upd_timer.timeout.connect(self._auto_check)" in br and "UPDATE_EVERY_MS = 3 * 3600 * 1000" in br)
 chk("a found version is announced once", "d.get(\"version\") != self._told" in br and "self.updateFound.emit(self._told)" in br)
 chk("banner on every page with Install / Later", "id: updBar" in main and "backend.installUpdate()" in main and 'Tr.t("Later")' in main)
-chk("Later hides it only for that version", "backend.update.version !== win.laterVersion" in main)
+chk("Later hides it only for that version", "backend.update.version !== stage.laterVersion" in main)
 chk("message next to the clock", "bridge.updateFound.connect(told)" in read("lmonitor", "qt", "app.py"))
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 for s in ("Start with Windows", "Install now", "A new version is available: "):

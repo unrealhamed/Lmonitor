@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Lmonitor
 import "."                      // components/Text.qml
 
@@ -326,10 +327,54 @@ Item {
         }
     }
 
+    // ---- 1.31.0 the card overlay: tiles slide in one after the other, their rings fill up
+    Item {
+        visible: art.kind === "card"
+        anchors.centerIn: parent; width: 300; height: 150
+        Rectangle { x: 70; width: 160; height: 150; radius: 12; color: Qt.rgba(0.06, 0.07, 0.09, 0.92)
+                    border.width: 1; border.color: Tokens.fg(0.10) }
+        Repeater {
+            model: [["FPS", "white", 0], ["GPU", Tokens.green, 0.69], ["CPU", Tokens.cyan, 0.88]]
+            Rectangle {
+                id: cardTile
+                readonly property var row: modelData
+                readonly property real g: art.step(0.08 + index * 0.1, 0.3 + index * 0.1)
+                x: 78 + (1 - g) * 30; y: 8 + index * 46; width: 144; height: 40; radius: 8
+                opacity: g; color: Tokens.fg(0.06)
+                Text { x: 8; anchors.verticalCenter: parent.verticalCenter; text: modelData[0]; color: modelData[1]
+                       font.family: Tokens.font; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1 }
+                Text { visible: index === 0; x: 40; anchors.verticalCenter: parent.verticalCenter
+                       text: Math.round(60 + 60 * art.step(0.3, 0.6)); color: "white"
+                       font.family: Tokens.font; font.pixelSize: 20 }
+                Canvas {                          // the frame-time line drawing itself
+                    visible: index === 0; x: 82; y: 12; width: 56; height: 16
+                    readonly property real p: art.step(0.35, 0.8)
+                    onPChanged: requestPaint()
+                    onPaint: { var c = getContext("2d"); c.reset(); c.strokeStyle = "white"; c.lineWidth = 1.2; c.beginPath()
+                               for (var x = 0; x <= 56 * p; x += 3) { var y = 10 - (x > 30 && x < 34 ? 8 : Math.sin(x) * 1.5)
+                                   if (x === 0) c.moveTo(x, y); else c.lineTo(x, y) } c.stroke() }
+                }
+                Repeater {
+                    model: index === 0 ? 0 : 2
+                    Shape {
+                        readonly property real f: cardTile.row[2] * (index === 0 ? 1 : 0.8) * art.step(0.4, 0.75)
+                        x: 52 + index * 44; y: 5; width: 30; height: 30
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath { strokeColor: Tokens.fg(0.14); strokeWidth: 3; fillColor: "transparent"
+                            PathAngleArc { centerX: 15; centerY: 15; radiusX: 13; radiusY: 13; startAngle: 0; sweepAngle: 360 } }
+                        ShapePath { strokeColor: index === 0 ? cardTile.row[1] : "#ffd54f"; strokeWidth: 3
+                                    fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                            PathAngleArc { centerX: 15; centerY: 15; radiusX: 13; radiusY: 13; startAngle: -90; sweepAngle: 360 * f } }
+                    }
+                }
+            }
+        }
+    }
+
     // ---- anything else: a calm pulse
     Rectangle {
         visible: ["netusage", "hours", "meter", "frametime", "smooth", "design", "lightdark", "dashboard", "simple",
-                  "report", "alerts", "profiles", "intro"].indexOf(art.kind) < 0
+                  "report", "alerts", "profiles", "intro", "card"].indexOf(art.kind) < 0
         anchors.centerIn: parent; width: 60 + 20 * Math.sin(art.t * 2 * Math.PI); height: width; radius: width / 2
         color: Tokens.accentA(0.25); border.width: 2; border.color: Tokens.accent
     }

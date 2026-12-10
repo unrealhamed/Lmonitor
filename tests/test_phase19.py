@@ -20,7 +20,7 @@ chk("no unused 24-hour recorder any more", not hasattr(b, "recorder") and not ha
 # --- overlay readings are throttled to the refresh interval
 calls = []
 orig = b.overlay_model.system
-b.overlay_model.system = lambda need=None: (calls.append(1), orig(need))[1]
+b.overlay_model.system = lambda need=None, fast=False: (calls.append(1), orig(need, fast))[1]
 b.settings.data["show"]["g_use"] = True
 b.overlay_model.need = lambda: {"GPU": True}      # no PresentMon on this machine
 b.overlay_changed()

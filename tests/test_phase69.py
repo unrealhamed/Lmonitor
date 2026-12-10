@@ -173,9 +173,11 @@ finally:
     E.time = real_time
 
 # ---- 5. version
-chk("version 1.30.0 with its What's new (4 slides) in Persian too", E.AppInfo.VERSION == "1.30.0"
-    and E.WhatsNew.ENTRIES[0]["version"] == "1.30.0" and len(E.WhatsNew.ENTRIES[0]["slides"]) == 4
-    and all(s["title"] in fa and s["text"] in fa for s in E.WhatsNew.ENTRIES[0]["slides"]))
+_e130 = [e for e in E.WhatsNew.ENTRIES if e["version"] == "1.30.0"]
+chk("version 1.30.0 or later with its What's new (4 slides) in Persian too",
+    tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 30, 0)
+    and len(_e130) == 1 and len(_e130[0]["slides"]) == 4
+    and all(s["title"] in fa and s["text"] in fa for s in _e130[0]["slides"]))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

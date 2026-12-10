@@ -71,6 +71,7 @@ class Bridge(QObject):
         self._qml_errors = []
         self._set_cache = self._prev_cache = self._fonts = self._ui_cache = None
         self._last_texts = {}
+        self._bar_game = False                   # the bar showed a game's FPS last time (fast readings)
         self.host = None                         # OverlayHost (set by app.py)
         self.hud_hosts = []                      # HudHost x2: the graph overlays (set by app.py)
         self._hud = [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
@@ -513,7 +514,8 @@ class Bridge(QObject):
                         done, b.sessions.bench_done = b.sessions.bench_done, None
                         self._bench_finished.emit(done[1])
                 if wanted:
-                    texts = b.overlay_read()
+                    # 1.30.1: while a game draws, the sensors of the bar are read every 0.5 s too
+                    texts = b.overlay_read(game=bool(fps_in_bar and self._bar_game))
                     self._last_texts = texts
                     self._overlay_sampled.emit(b.overlay_view(texts))
                     # FPS in the bar: 5 times a second while a game draws frames, so the number and
@@ -521,6 +523,7 @@ class Bridge(QObject):
                     # memory). No game (FPS "N/A"): at the normal pace (1.29.0: it was 5 times a
                     # second all day long for a bar that only said N/A)
                     game = fps_in_bar and (texts.get("fps") or ("N/A",))[0] != "N/A"
+                    self._bar_game = bool(game)
                     wait = self.BAR_FPS_PERIOD if game else max(0.5, float(b.settings["refresh"]))
                 b.graph_fast = self._graph_fast and self._ui_visible and not self._covered
                 if hud or self._hud_page or b.graph_fast:

@@ -211,11 +211,14 @@ Item {
                 MouseArea {
                     id: rma; anchors.fill: parent; z: -1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (page.selecting) { page.togglePick(row.pk); return }
+                        // opening a game rebuilds the list and deletes this row mid-click: keep what is needed
+                        var pg = page, g = row.gr, se = row.se, pk = row.pk
+                        if (pg.selecting) { pg.togglePick(pk); return }
                         if (row.isG) {
-                            if (!row.opened) page.toggleOpen(row.gr)
-                            if (row.gr.sessions.length) page.pick(row.gr.sessions[0].id)   // its newest session
-                        } else page.pick(row.se.id)
+                            var newest = g.sessions.length ? g.sessions[0].id : null
+                            if (!row.opened) pg.toggleOpen(g)
+                            if (newest !== null) pg.pick(newest)   // its newest session
+                        } else pg.pick(se.id)
                     }
                 }
             }

@@ -1,6 +1,6 @@
 # Lmonitor
 
-**A overlay and system monitor for Windows - with your own PC drawn on the Home page.**
+**An overlay and system monitor for Windows - with your own PC drawn on the Home page.**
 
 [English](#english) · [فارسی](#فارسی) · [Download](https://github.com/unrealhamed/Lmonitor/releases) · [Report a bug](https://github.com/unrealhamed/Lmonitor/issues/new?template=bug_report.md) · [Request a feature](https://github.com/unrealhamed/Lmonitor/issues/new?template=feature_request.md)
 
@@ -12,17 +12,19 @@
 ## English
 
 Lmonitor shows your system over your games and gives you a full window for the details:
-- **Overlay bar:** a small click-through bar over your game with FPS, 1% lows, CPU / GPU / RAM load, temperatures, power, clocks, network speed and **fan speeds**.
+- **Overlay:** a small click-through bar over your game with FPS, 1% lows, CPU / GPU / RAM load, temperatures, power, clocks, network speed and **fan speeds** - or the new **Card** design with rings for load and temperature.
 - **Graph overlay:** live charts in a gaming HUD style.
 - **Home:** your own **laptop or desktop PC drawn**, every part with its live numbers.
 - **More in the window:** charts, game sessions with reports, a PC check and safe cleanup tools.
 
 It is built to stay out of your game's way.
 
-> **Status: v1.30.0.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+> **Status: v1.31.0.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
 
 ### What's new
 
+- **A new overlay design: Card (1.31.0):** *Overlay > Design > Card*: a tile per group - a big FPS number with its frame time and frame-time line, rings for CPU / GPU load and temperature, RAM with its ring. The same live numbers and warning colors as the bar; the classic bar stays the default.
+- **Steadier, more honest numbers (1.31.0):** in a game the overlay's CPU temperature, power and clock are read every second (were every two); Avg and 1% low cover the newest 10 s on every reading (1.30.1); network speeds no longer freeze when Windows sets the clock back and show `--` instead of old speeds when they can't be read. "Later" on the update bar and opening a game in Sessions work again.
 - **FPS in real time (1.30.0):** the overlay's FPS and frame time follow the game within about 0.2 s. Windows handed the frames over once a second; Lmonitor now asks for them every tenth of a second while an overlay shows them.
 - **GPU hot spot (1.30.0):** the hottest point of the graphics chip next to the GPU temperature in the overlays, Graphs, Your PC and the dashboard, when the card reports it.
 - **A cleaner overlay (1.30.0):** big, bold group names and values, quieter units, thin separators - no longer than before. Your chosen font is now applied to the bar.
@@ -35,7 +37,7 @@ It is built to stay out of your game's way.
 - **Your real fans (1.28.1):** the desktop map draws the fans your motherboard actually reports turning, not a fixed number. Every part is clicked exactly where it is drawn.
 - **New logo, signed updates (1.28.1):** every update is checked against a digital signature before it runs. A release can be marked as required.
 - **2D only (1.28.0):** the 3D view is gone. The desktop map was redesigned around the motherboard, the laptop drawing follows your model's cooling layout, and the power supply is shown only as far as it can really be read.
-- Full lists: [1.30.0](docs/RELEASE_NOTES_v1.30.0.md) · [1.29.0](docs/RELEASE_NOTES_v1.29.0.md) · [1.28.2](docs/RELEASE_NOTES_v1.28.2.md) · [1.28.1](docs/RELEASE_NOTES_v1.28.1.md) · [1.28.0](docs/RELEASE_NOTES_v1.28.0.md).
+- Full lists: [1.31.0](docs/RELEASE_NOTES_v1.31.0.md) · [1.30.0](docs/RELEASE_NOTES_v1.30.0.md) · [1.29.0](docs/RELEASE_NOTES_v1.29.0.md) · [1.28.2](docs/RELEASE_NOTES_v1.28.2.md) · [1.28.1](docs/RELEASE_NOTES_v1.28.1.md) · [1.28.0](docs/RELEASE_NOTES_v1.28.0.md).
 
 ### Screenshots
 
@@ -53,6 +55,10 @@ It is built to stay out of your game's way.
 |---|---|
 | ![The overlay bar: FPS, GPU, CPU, RAM, network and the FAN group with every fan's speed](docs/screenshots/overlay-bar.png) | ![Graph overlay: FPS, frame time, GPU temperature, CPU usage and the fans chart with one line per fan](docs/screenshots/graph-overlay-hud.png) |
 
+| The Card design (vertical, sample values) | The Card design (horizontal, sample values) |
+|---|---|
+| ![Card overlay: FPS 120 with 8.3 ms and the frame-time line, GPU and CPU tiles with rings for load and temperature, RAM with its ring and 8.6/16 GB](docs/screenshots/overlay-card.png) | ![Card overlay side by side: FPS, GPU, CPU and RAM tiles in one row](docs/screenshots/overlay-card-wide.png) |
+
 | Sessions (sample data) | Graphs (real time) |
 |---|---|
 | ![Sessions page: games grouped with their sessions, the report of a session with its main numbers, comparison with earlier sessions, what was noticed and what would likely help](docs/screenshots/sessions.png) | ![Graphs page: CPU and GPU temperature, RAM, CPU and GPU usage, download and every fan's speed in real time](docs/screenshots/graphs.png) |
@@ -68,9 +74,10 @@ It is built to stay out of your game's way.
 ### Download and install
 
 1. Open the [**Releases**](https://github.com/unrealhamed/Lmonitor/releases) page and download `Lmonitor_Setup_x.y.z.exe` from the newest release.
-2. Run it and follow the wizard. Keep **Install the PawnIO driver** ticked: it installs the sensor driver that CPU temperature and power need on many CPUs.
+2. Run it and follow the wizard. Keep **Install the PawnIO driver** ticked: it installs the sensor driver that CPU temperature and power need on many CPUs (the box is only shown when PawnIO is not installed yet).
 3. Start **Lmonitor**. Windows asks for administrator rights (needed to read the sensors) - choose *Yes*.
-4. Uninstall from *Settings > Apps*. The uninstaller asks whether to delete your settings (default: keep them).
+4. **Updating:** Lmonitor tells you when a new version is out (*Install now* or *Later*); or download the newest installer and run it over the old version. Your settings and game history are kept.
+5. Uninstall from *Settings > Apps*. The uninstaller asks whether to delete your settings and game history (default: keep them).
 
 > The installer is not code-signed, so Windows SmartScreen or your antivirus may show a warning. Choose *More info > Run anyway* only if you trust the download source (this repository's Releases page). Updates downloaded by Lmonitor itself are checked against a digital signature and the installer's SHA-256 before they run.
 
@@ -100,6 +107,8 @@ It is built to stay out of your game's way.
 | **FAN** | every fan the PC reports, each with its name and speed (`--` when its sensor gives nothing) |
 
 Every item can be switched on or off; *Density* presets (Compact / Balanced / Detailed) change the whole set with one click. Values turn yellow / red with load and temperature. Horizontal or vertical, drag it anywhere, choose the monitor, **F9 mode** (slides down for a few seconds when you press F9), click-through.
+
+**Two designs** (*Overlay > Design*): the classic **Bar** (one slim line, the default) or the **Card** (a tile per group; rings for load and temperature, the FPS number with its frame-time line). Both show the same items in the same order with the same colors. A sensor without a reading shows `--` and an empty ring - never an old or guessed value.
 
 ### Graph overlay
 
@@ -188,17 +197,19 @@ Made by a new developer named [unrealhamed](https://github.com/unrealhamed).
 ## فارسی
 
 Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و برای جزئیات یک پنجره‌ی کامل دارد:
-- **نوار اورلی:** یک نوار کوچک و بدون مزاحمت روی بازی با FPS، ۱٪ Low، مصرف CPU / GPU / RAM، دما، توان، کلاک، سرعت اینترنت و **دور فن‌ها**.
+- **اورلی:** یک نوار کوچک و بدون مزاحمت روی بازی با FPS، ۱٪ Low، مصرف CPU / GPU / RAM، دما، توان، کلاک، سرعت اینترنت و **دور فن‌ها** - یا طرح تازه‌ی **کارت** با حلقه‌های بار و دما.
 - **اورلی نمودار:** نمودارهای زنده به سبک HUD گیمینگ.
 - **خانه:** **لپ‌تاپ یا رایانه‌ی رومیزی خودت** کشیده شده است، هر قطعه با عددهای زنده‌اش.
 - **بقیه‌ی پنجره:** نمودارها، جلسه‌های بازی با گزارش، بررسی رایانه و ابزارهای پاک‌سازی امن.
 
 طوری ساخته شده که سربار کمی روی بازی داشته باشد.
 
-> **وضعیت: نسخه‌ی ۱٫۳۰٫۰.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
+> **وضعیت: نسخه‌ی ۱٫۳۱٫۰.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
 
 ### چه چیزی تازه است
 
+- **طرح تازه‌ی اورلی: کارت (۱٫۳۱٫۰):** *اورلی > طراحی > کارت*: برای هر گروه یک کاشی - عدد بزرگ FPS با فریم‌تایم و خط فریم‌تایم، حلقه‌های بار و دمای CPU / GPU، و RAM با حلقه‌اش. همان عددهای زنده و رنگ‌های هشدار نوار؛ نوار کلاسیک همچنان پیش‌فرض است.
+- **عددهای پایدارتر و صادق‌تر (۱٫۳۱٫۰):** در بازی دما، توان و کلاک CPU در اورلی هر ثانیه خوانده می‌شوند (قبلاً هر دو ثانیه)؛ میانگین و ۱٪ Low در هر خوانش روی ۱۰ ثانیه‌ی اخیر حساب می‌شوند (۱٫۳۰٫۱)؛ سرعت شبکه با عقب رفتن ساعت ویندوز یخ نمی‌زند و وقتی خوانده نشود `--` نشان می‌دهد نه سرعت قدیمی. دکمه‌ی «بعداً» در نوار به‌روزرسانی و باز کردن یک بازی در Sessions دوباره درست کار می‌کنند.
 - **FPS لحظه‌ای (۱٫۳۰٫۰):** FPS و زمان فریم اورلی در حدود ۰٫۲ ثانیه بازی را دنبال می‌کنند. ویندوز فریم‌ها را ثانیه‌ای یک بار می‌داد؛ حالا Lmonitor تا وقتی اورلی آن‌ها را نشان می‌دهد هر یک‌دهم ثانیه آن‌ها را می‌گیرد.
 - **نقطه‌ی داغ GPU (۱٫۳۰٫۰):** داغ‌ترین نقطه‌ی تراشه‌ی گرافیک کنار دمای GPU در اورلی‌ها، نمودارها، رایانه‌ی شما و داشبورد، اگر کارت آن را گزارش کند.
 - **اورلی تمیزتر (۱٫۳۰٫۰):** نام گروه‌ها و عددها درشت و پررنگ، واحدها کم‌رنگ‌تر، جداکننده‌های نازک - و نه بلندتر از قبل. فونت انتخابی شما حالا روی نوار اعمال می‌شود.
@@ -211,7 +222,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 - **فن‌های واقعی تو (۱٫۲۸٫۱):** نقشه‌ی رومیزی فن‌هایی را می‌کشد که مادربرد واقعاً در حال چرخش گزارش می‌دهد، نه یک عدد ثابت. هر قطعه دقیقاً همان جایی کلیک می‌خورد که کشیده شده.
 - **لوگوی تازه و به‌روزرسانی امضاشده (۱٫۲۸٫۱):** هر به‌روزرسانی پیش از اجرا با امضای دیجیتال بررسی می‌شود و یک نسخه می‌تواند «ضروری» علامت بخورد.
 - **فقط دوبعدی (۱٫۲۸٫۰):** نمای سه‌بعدی حذف شد. نقشه‌ی رومیزی دور مادربرد از نو طراحی شد، نقشه‌ی لپ‌تاپ از چیدمان خنک‌کاری مدلت پیروی می‌کند، و منبع تغذیه فقط تا جایی نشان داده می‌شود که واقعاً خواندنی است.
-- فهرست کامل: [۱٫۳۰٫۰](docs/RELEASE_NOTES_v1.30.0.md) · [۱٫۲۹٫۰](docs/RELEASE_NOTES_v1.29.0.md) · [۱٫۲۸٫۲](docs/RELEASE_NOTES_v1.28.2.md) · [۱٫۲۸٫۱](docs/RELEASE_NOTES_v1.28.1.md) · [۱٫۲۸٫۰](docs/RELEASE_NOTES_v1.28.0.md).
+- فهرست کامل: [۱٫۳۱٫۰](docs/RELEASE_NOTES_v1.31.0.md) · [۱٫۳۰٫۰](docs/RELEASE_NOTES_v1.30.0.md) · [۱٫۲۹٫۰](docs/RELEASE_NOTES_v1.29.0.md) · [۱٫۲۸٫۲](docs/RELEASE_NOTES_v1.28.2.md) · [۱٫۲۸٫۱](docs/RELEASE_NOTES_v1.28.1.md) · [۱٫۲۸٫۰](docs/RELEASE_NOTES_v1.28.0.md).
 
 ### تصاویر
 
@@ -228,9 +239,10 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 ### دانلود و نصب
 
 ۱. به صفحه‌ی [**Releases**](https://github.com/unrealhamed/Lmonitor/releases) برو و از جدیدترین نسخه فایل `Lmonitor_Setup_x.y.z.exe` را دانلود کن.<br>
-۲. اجرایش کن و مراحل نصب را برو. تیک **Install the PawnIO driver** را نگه دار: درایور سنسوری را نصب می‌کند که دما و توان CPU روی بسیاری از پردازنده‌ها به آن نیاز دارد.<br>
+۲. اجرایش کن و مراحل نصب را برو. تیک **Install the PawnIO driver** را نگه دار: درایور سنسوری را نصب می‌کند که دما و توان CPU روی بسیاری از پردازنده‌ها به آن نیاز دارد (این گزینه فقط وقتی دیده می‌شود که PawnIO هنوز نصب نشده باشد).<br>
 ۳. **Lmonitor** را باز کن. ویندوز دسترسی ادمین می‌خواهد (برای خواندن سنسورها لازم است) - *Yes* را بزن.<br>
-۴. حذف از *Settings > Apps*. هنگام حذف می‌پرسد تنظیمات هم پاک شود یا نه (پیش‌فرض: نگه داشتن).
+۴. **به‌روزرسانی:** وقتی نسخه‌ی تازه بیاید خود Lmonitor خبر می‌دهد (*Install now* یا *Later*)؛ یا جدیدترین فایل نصبی را دانلود کن و روی نسخه‌ی قبلی نصب کن. تنظیمات و تاریخچه‌ی بازی‌ها می‌مانند.<br>
+۵. حذف از *Settings > Apps*. هنگام حذف می‌پرسد تنظیمات و تاریخچه‌ی بازی‌ها هم پاک شوند یا نه (پیش‌فرض: نگه داشتن).
 
 > فایل نصبی امضای دیجیتال ندارد؛ پس ممکن است SmartScreen یا آنتی‌ویروس هشدار بدهد. فقط اگر به منبع دانلود (همین صفحه‌ی Releases) اعتماد داری *More info > Run anyway* را بزن. به‌روزرسانی‌هایی که خود Lmonitor دانلود می‌کند پیش از اجرا با امضای دیجیتال و SHA-256 نصب‌کننده بررسی می‌شوند.
 
@@ -263,6 +275,10 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 | **FAN** | همه‌ی فن‌هایی که رایانه گزارش می‌دهد، هر کدام با نام و دورش (وقتی سنسورش چیزی نمی‌دهد `--`) |
 
 هر مورد جداگانه روشن یا خاموش می‌شود؛ پیش‌تنظیم‌های *Density* کل مجموعه را با یک کلیک عوض می‌کنند. عددها با بار و دما زرد / قرمز می‌شوند. افقی یا عمودی، هر جای صفحه با کشیدن، انتخاب مانیتور، **حالت F9** و کلیک از رویش رد می‌شود.
+
+**دو طرح** (*اورلی > طراحی*): **نوار** کلاسیک (یک خط باریک، پیش‌فرض) یا **کارت** (برای هر گروه یک کاشی؛ حلقه‌های بار و دما، عدد FPS با خط فریم‌تایم). هر دو همان موارد را با همان ترتیب و رنگ نشان می‌دهند. حسگری که عددی ندارد `--` و یک حلقه‌ی خالی نشان می‌دهد - هرگز عدد قدیمی یا حدسی.
+
+<p align="center"><img src="docs/screenshots/overlay-card.png" width="249" alt="اورلی کارتی: FPS با فریم‌تایم، کاشی‌های GPU و CPU با حلقه‌های بار و دما، و RAM (عددهای نمونه)"></p>
 
 ### اورلی نمودار
 

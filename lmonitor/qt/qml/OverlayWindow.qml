@@ -17,19 +17,23 @@ Window {
     property real keepH: 1
     width: keepW
     height: keepH
+    // 1.31.0: two designs - the classic bar or the card (Overlay > Design); only one exists at a time
+    readonly property bool card: backend.settings.ov_design === "card"
+    readonly property Item bar: ld.item
     function grow() {
+        if (!bar) return
         if (bar.implicitWidth > keepW) keepW = bar.implicitWidth
         if (bar.implicitHeight > keepH) keepH = bar.implicitHeight
     }
-    function fit() { keepW = Math.max(1, bar.implicitWidth); keepH = Math.max(1, bar.implicitHeight) }
+    function fit() { if (bar) { keepW = Math.max(1, bar.implicitWidth); keepH = Math.max(1, bar.implicitHeight) } }
     // the content stayed clearly smaller for a while (a metric switched off, "N/A" -> a number):
     // the window gets smaller again, once - not with every changing digit
     Timer {
         interval: 8000; repeat: true; running: w.visible
-        onTriggered: if (w.keepW > bar.implicitWidth + 24 || w.keepH > bar.implicitHeight + 8) w.fit()
+        onTriggered: if (w.bar && (w.keepW > w.bar.implicitWidth + 24 || w.keepH > w.bar.implicitHeight + 8)) w.fit()
     }
     Connections {
-        target: bar
+        target: w.bar
         function onImplicitWidthChanged() { w.grow() }
         function onImplicitHeightChanged() { w.grow() }
     }
@@ -40,16 +44,24 @@ Window {
     Component.onCompleted: fit()
     title: Tr.t("Lmonitor overlay")
 
-    OverlayBar {
-        id: bar
+    readonly property string edge: ({left: "left", right: "right", center: "center"})[backend.settings.pos] || ""
+    Loader {
+        id: ld
         anchors.fill: parent
-        model: backend.overlay
-        style: backend.settings
-        edge: ({left: "left", right: "right", center: "center"})[backend.settings.pos] || ""
+        sourceComponent: w.card ? cardDesign : barDesign
+        onLoaded: w.fit()
+    }
+    Component {
+        id: barDesign
+        OverlayBar { objectName: "ovBar"; model: backend.overlay; style: backend.settings; edge: w.edge }
+    }
+    Component {
+        id: cardDesign
+        OverlayCard { objectName: "ovCard"; model: backend.overlay; style: backend.settings; edge: w.edge }
     }
     Rectangle {                         // move-mode outline
         visible: backend.moving
-        x: bar.cx; width: bar.implicitWidth; height: bar.implicitHeight
+        x: w.bar ? w.bar.cx : 0; width: w.bar ? w.bar.implicitWidth : 0; height: w.bar ? w.bar.implicitHeight : 0
         color: "transparent"
         radius: 10
         border.width: 2

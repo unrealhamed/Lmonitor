@@ -994,14 +994,16 @@ class Backend:
         return cols
 
     # ---- overlay
-    def overlay_read(self):
+    def overlay_read(self, game=False):
         """One reading of the bar's items (worker thread). -> {key: (text, color)}.
-        The sensors are read at most once per Refresh interval; the FPS items
-        (cheap, from memory) are refreshed on every call."""
+        The sensors are read at most once per Refresh interval - while a game draws (game=True,
+        1.30.1) every OverlayModel.FAST s, with the card and network read that often too; the FPS
+        items (cheap, from memory) are refreshed on every call."""
         need = self.overlay_model.need()
         now = time.monotonic()
-        if now - self._sys_t >= max(0.5, float(self.settings["refresh"])) - 0.05 or not self._sys_cache:
-            self._sys_cache = self.overlay_model.system(need)
+        period = OverlayModel.FAST if game else max(0.5, float(self.settings["refresh"]))
+        if now - self._sys_t >= period - 0.05 or not self._sys_cache:
+            self._sys_cache = self.overlay_model.system(need, fast=game)
             self._sys_t = now
         out = dict(self._sys_cache)
         if need.get("FPS"):

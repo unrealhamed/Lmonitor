@@ -15,6 +15,7 @@ import struct
 import subprocess
 import sys
 import textwrap
+import heapq
 import threading
 import time
 import traceback
@@ -393,9 +394,12 @@ class Logger:
 class Settings:
     POS = ["left", "center", "right", "custom"]
     LOOKS = ["dark", "glass"]
+    DESIGNS = ("bar", "card")      # 1.31.0: the overlay's design (see OverlayCard.qml)
     REFRESH = (1, 2, 5)    # seconds: how often the window's live data updates
     DEFAULTS = {"pos": "left", "x": None, "y": None, "monitor": "primary",
                 "refresh": 1, "layout": "h",
+                # 1.31.0: the overlay's design: "bar" (the classic bar) or "card" (tiles with rings)
+                "ov_design": "bar",
                 "text": 11, "graph": 100, "alpha": 80, "on": True,
                 "driver_asked": False, "look": "dark", "bg": "black",
                 "palette": "auto", "net_unit": "bytes",
@@ -445,7 +449,7 @@ class Settings:
                   "game_profiles", "autostart_on", "game_names", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries")
     # what a game's own settings may hold: how the overlays look and what they show
-    PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "text", "graph", "alpha", "show",
+    PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
     MAX_PROFILES = 50
     game = ""               # the game whose own settings are in use (see begin_game)
@@ -538,7 +542,7 @@ class Settings:
         try:
             with open(Paths.CFG_FILE, "r", encoding="utf-8") as f:
                 raw = json.load(f)
-            for k in ("pos", "x", "y", "layout", "text", "graph", "alpha", "on",
+            for k in ("pos", "x", "y", "layout", "ov_design", "text", "graph", "alpha", "on",
                       "driver_asked", "look", "bg", "monitor", "refresh",
                       "palette", "net_unit",
                       "sessions_on", "show_mode", "hotkey_secs", "font", "weight",
@@ -576,6 +580,8 @@ class Settings:
             cfg["pos"] = "left"
         if cfg["layout"] not in ("h", "v"):
             cfg["layout"] = "h"
+        if cfg.get("ov_design") not in cls.DESIGNS:
+            cfg["ov_design"] = "bar"
         if not isinstance(cfg["monitor"], str) or not cfg["monitor"] \
                 or len(cfg["monitor"]) > 64:
             cfg["monitor"] = "primary"
@@ -1922,6 +1928,11 @@ class FpsMonitor:
     # overlay shows a game's frames, Lmonitor now asks Windows to hand over the session's buffers
     # every FLUSH_PERIOD (one cheap system call); PresentMon itself writes out what it got every
     # 100 ms. Frames then arrive ~0.1 - 0.2 s after they were drawn instead of up to ~1 s.
+    # 1.30.1: Avg and 1% low follow the game too: both are measured over the newest STATS_WINDOW s
+    # of frames, on every reading. Before, Avg was the average of EVERY frame since PresentMon
+    # first saw the program (menus, loading screens, alt-tab - it hardly moved after a few
+    # minutes), and 1% low was worked out only every 2 s over the last 60 s.
+    STATS_WINDOW = 10.0     # s
     SESSION = "PresentMon"  # PresentMon's default trace session name
     FLUSH_PERIOD = 0.1      # s
     FLUSH_WANTED = 1.5      # s after the last overlay reading the flushing stops (nothing shows FPS)
@@ -2263,13 +2274,15 @@ class FpsMonitor:
                 _, fps, last = p.held           # frames are late: keep the last good number
             else:
                 return None
-            avg = 1000.0 * p.count / p.total_ms if p.total_ms > 0 else fps
-            if now - p.low_time > 2.0:
-                p.low_time = now
-                if len(p.recent) >= 100:
-                    times = [ms for _, ms in p.recent]
-                else:
-                    p.low = None
+            # Avg and 1% low of the newest STATS_WINDOW s of frames (on the frames' own clock)
+            newest = p.recent[-1][0] if p.recent else now
+            times = []
+            for t, ms in reversed(p.recent):
+                if newest - t > self.STATS_WINDOW:
+                    break
+                times.append(ms)
+            tot = sum(times)
+            avg = 1000.0 * len(times) / tot if tot > 0 else fps
             # the graph moves on the frames' own clock too, so it scrolls evenly instead
             # of jumping a whole second at a time when a batch of frames arrives
             graph = None
@@ -2281,13 +2294,16 @@ class FpsMonitor:
                         if len(graph) >= Theme.GRAPH_POINTS:
                             break
                 graph.reverse()
-        if times is not None:  # sort outside the lock
-            times.sort(reverse=True)
+        # 1% low = the average FPS of the slowest 1 % of those frames (outside the lock; at least
+        # 100 frames so the slowest "1 %" is a real frame, not a guess)
+        low = None
+        if len(times) >= 100:
             k = max(1, len(times) // 100)
-            low = 1000.0 / (sum(times[:k]) / k)
-            with self.lock:
-                p.low = low
-        return fps, avg, p.low, last, graph
+            worst = heapq.nlargest(k, times)
+            low = 1000.0 / (sum(worst) / k)
+        with self.lock:
+            p.low = low
+        return fps, avg, low, last, graph
 
 
 # =============================================================== What's new
@@ -2300,6 +2316,16 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.31.0", "since": "1.30.1", "slides": (
+            {"art": "card", "kind": "new", "title": "A new overlay design: Card",
+             "text": "Overlay > Design > Card: a tile per group - a big FPS number with its frame time and frame-time line, rings for CPU and GPU load and temperature, RAM with its ring. It shows the same live numbers and warning colors as the bar; the bar stays the default."},
+            {"art": "frametime", "kind": "fix", "title": "Steadier, more honest numbers",
+             "text": "While you play, the CPU temperature, power and clock in the overlay are read every second instead of every two. Network speeds no longer freeze when Windows sets the clock back, and they show -- instead of old speeds when the network can't be read. \"Later\" on the update bar works again, and opening a game in Sessions picks its newest session without an error."},),
+         },
+        {"version": "1.30.1", "since": "1.30.0", "slides": (
+            {"art": "frametime", "kind": "fix", "title": "Every number keeps up",
+             "text": "Avg and 1% low now follow the game: both are measured over the last 10 seconds and updated with every reading - Avg used to include every frame since the game started, menus and loading screens too. While you play, the bar reads the graphics card and the network every half second."},),
+         },
         {"version": "1.30.0", "since": "1.29.0", "slides": (
             {"art": "frametime", "kind": "fix", "title": "FPS in real time",
              "text": "The overlay's FPS and frame time now follow the game within about 0.2 s. Windows used to hand the frames over once a second; Lmonitor now asks for them every tenth of a second while an overlay shows them. A program that draws to two windows no longer shows double the FPS."},
@@ -2485,7 +2511,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.30.0"
+    VERSION = "1.31.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -2808,13 +2834,16 @@ class NetworkReader:
         self._bg.poke()
 
     def _read(self):
-        now = time.time()
+        # 1.31.0: the steady clock. With the wall clock (time.time) a clock set back (time sync,
+        # time zone) gave a negative gap and the speeds froze until the clock caught up
+        now = time.monotonic()
         try:
             table = interface_table()
         except Exception:
             Logger.error("network table")
-            return
-        if not table:
+            table = None
+        if not table:                   # 1.31.0: no old speeds shown as live: "--" until it answers
+            self.speeds, self.prev = {}, None
             return
         if set(table) != self._known:            # adapters came or went
             self._known = set(table)
@@ -2838,7 +2867,7 @@ class NetworkReader:
         """(down, up) in bytes/s of the real adapters that are up. A VPN's traffic also
         passes through a real adapter, so adding the virtual ones would count it twice.
         Virtual adapters only count when no real adapter is up."""
-        if not self.speeds:
+        if not self.speeds or self._bg.stale():   # the reading stopped: its last speeds are old
             return None, None
         up_now = [n for n in self.speeds if self.info.get(n, (False, 0))[0]]
         use = [n for n in up_now if n not in self.virtual] or up_now
@@ -7506,11 +7535,30 @@ class OverlayModel:
         return {g: any(show.get(k) for k, _, _ in items)
                 for g, items in Metrics.GROUPS}
 
-    def system(self, need=None):
-        """GPU / CPU / RAM / NET items -> {key: (text, color|None)}."""
+    FAST = 0.5      # s; 1.30.1: the graphics card / network readings while a game draws (see system)
+    CPU_FAST = 1.0  # s; 1.31.0: the CPU sensors while a game draws and the bar shows them
+
+    def system(self, need=None, fast=False):
+        """GPU / CPU / RAM / NET items -> {key: (text, color|None)}.
+        fast (a game draws, the bar shows it): the NVIDIA card and the network are read every FAST s
+        instead of every second, so the bar is never more than about half a second behind."""
         show = self.settings.show
         need = self.need() if need is None else need
         out = {}
+        if fast:
+            try:
+                if need.get("GPU") and self.gpu.available and not self.gpu._lhm:   # NVML only: cheap
+                    self.gpu._reader().poke(self.FAST)
+                if need.get("NET"):
+                    self.network._bg.poke(self.FAST)
+                # 1.31.0: the CPU sensors stayed at the game pace (every 2 s): a CPU temperature,
+                # power or clock in the bar could be 2 s old. While the bar shows one of them they
+                # are read every CPU_FAST s (one visit of the CPU cores per second, as outside a game).
+                if (need.get("CPU") and getattr(self.cpu, "available", False)
+                        and any(show.get(k) for k in ("c_temp", "c_pow", "c_clk"))):
+                    self.cpu._bg.poke(self.CPU_FAST)
+            except Exception:
+                Logger.error("overlay fast readings")
         if need.get("GPU"):
             use, temp, pw, clk, mem = self.gpu.read(show)
             out["g_use"] = (f"{use:.0f}%" if use is not None else "--", Thresholds.use(use))

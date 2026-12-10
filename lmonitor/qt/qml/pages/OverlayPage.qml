@@ -49,7 +49,10 @@ Item {
 
     Card {                                         // live preview + move
         id: prev
-        y: head.height + 12; width: parent.width; height: 118; tint: true
+        y: head.height + 12; width: parent.width; tint: true
+        readonly property bool card: page.s.ov_design === "card"
+        height: !card ? 118 : page.s.layout === "v" ? 300 : 168
+        Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Text { x: 20; y: 14; text: Tr.t("Live preview"); color: Tokens.text
                font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
         Row {
@@ -61,9 +64,16 @@ Item {
             Pill { primary: backend.moving; label: backend.moving ? Tr.t("Done") : Tr.t("Move with mouse")
                    onClicked: backend.setMoving(!backend.moving) }
         }
-        FitBar { x: 16; y: 54; width: parent.width - 32; height: parent.height - 68
-                 model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview
-                 style: backend.settings }
+        Loader {                                   // the design the game shows (1.31.0: bar or card)
+            x: 16; y: 54; width: parent.width - 32; height: parent.height - 68
+            sourceComponent: prev.card ? fitCard : fitBar
+        }
+        Component { id: fitBar
+            FitBar { model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview
+                     style: backend.settings } }
+        Component { id: fitCard
+            FitCard { model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview
+                      style: backend.settings } }
     }
 
     Flickable {
@@ -75,6 +85,20 @@ Item {
 
         Column {                                   // ---- column A
             id: colA; width: page.colW; spacing: page.g
+            Card {                                 // 1.31.0: the classic bar or the card
+                width: parent.width; height: 150
+                Text { x: 20; y: 16; text: Tr.t("Design"); color: Tokens.text
+                       font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
+                Segmented { x: 20; y: 50; width: parent.width - 40
+                            model: [Tr.t("Bar"), Tr.t("Card")]
+                            index: page.s.ov_design === "card" ? 1 : 0
+                            onPicked: function (i) { backend.setSetting("ov_design", i === 1 ? "card" : "bar") } }
+                Text { x: 20; y: 100; width: parent.width - 40; wrapMode: Text.WordWrap
+                       color: Tokens.sub; font.family: Tokens.font; font.pixelSize: Tokens.fsSmall
+                       text: page.s.ov_design === "card"
+                             ? Tr.t("Card: a tile per group with rings for load and temperature. Vertical layout stacks the tiles.")
+                             : Tr.t("Bar: one slim line of numbers - the least space over your game.") }
+            }
             Card {
                 width: parent.width; height: 168
                 Text { x: 20; y: 16; text: Tr.t("Density"); color: Tokens.text

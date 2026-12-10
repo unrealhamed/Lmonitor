@@ -31,7 +31,7 @@ bar, win, ov = q("components", "OverlayBar.qml"), q("OverlayWindow.qml"), read("
 chk("background as big as the content, at the chosen side of the window",
     "x: bar.cx; width: bar.implicitWidth; height: bar.implicitHeight" in bar and 'edge === "right" ? width - implicitWidth' in bar)
 chk("square corners on the screen-edge side", "topLeftRadius:" in bar and "bottomRightRadius:" in bar)
-chk("window gets smaller again when the content stayed smaller", "w.keepW > bar.implicitWidth + 24" in win)
+chk("window gets smaller again when the content stayed smaller", "w.keepW > w.bar.implicitWidth + 24" in win)
 chk("left / right flush with the screen edge (no margin)", "x, y = g.x() + g.width() - ww, g.y()" in ov and "x, y = g.x(), g.y()" in ov
     and "Theme.MARGIN" not in ov)
 

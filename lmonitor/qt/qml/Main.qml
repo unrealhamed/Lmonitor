@@ -175,7 +175,7 @@ Window {
     property string laterVersion: ""
     Rectangle {
         id: updBar
-        readonly property bool on: backend.update.state === "available" && backend.update.version !== win.laterVersion
+        readonly property bool on: backend.update.state === "available" && backend.update.version !== stage.laterVersion
         visible: on
         z: 10
         x: content.x; y: stage.height - height - 16
@@ -188,7 +188,7 @@ Window {
         Row {
             anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 8
             Pill { primary: true; label: Tr.t("Install now"); onClicked: backend.installUpdate() }
-            Pill { label: Tr.t("Later"); onClicked: win.laterVersion = backend.update.version }
+            Pill { label: Tr.t("Later"); onClicked: stage.laterVersion = backend.update.version }
         }
     }
     Rectangle {                              // while it downloads
