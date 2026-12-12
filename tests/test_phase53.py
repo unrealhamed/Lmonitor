@@ -28,7 +28,9 @@ chk("classic / reduced are kept", cfg["home_style"] == "classic" and cfg["motion
 chk("both are saved", "home_style" in E.Settings.EXTRA_KEYS and "motion" in E.Settings.EXTRA_KEYS)
 
 main = read(*Q, "Main.qml")
-chk("Home loads Your PC or Classic", 'home_style === "classic" ? "pages/Dashboard.qml" : "yourpc/YourPcPage.qml"' in main)
+# 1.40.0: both are pages of the Home group; the setting picks the one that opens first
+chk("Home loads Your PC or Classic", 'src: "yourpc/YourPcPage.qml", group: "home"' in main and 'src: "pages/Dashboard.qml", group: "home"' in main
+    and 'property int page: classicHome ? 1 : 0' in main)
 chk("motion clock only while Home is on screen", 'target: Motion; property: "active"' in main and "win.shown && !backend.covered && win.page === 0" in main)
 pers = read(*Q, "pages", "PersonalizePage.qml")
 chk("Personalize: Home page switch", 'backend.setSetting("home_style"' in pers)
@@ -51,7 +53,7 @@ chk("no pointer tilt (1.28.0: a perspective redraw on every mouse move)", "rotX"
 
 # ---- cost: no per-frame animations, no endless animators inside the page
 mo = read(*Q, "Lmonitor", "Motion.qml")
-chk("motion clock is a 50/s timer, not FrameAnimation", "property Timer ticker" in mo and "interval: m.lowEnd ? 50 : 33" in mo and "FrameAnimation" not in mo)
+chk("motion clock: every frame while the page is open, 30/s on a weak PC (1.40.0)", "property FrameAnimation frames" in mo and "running: m.active && !m.reduced && !m.lowEnd" in mo and "interval: 33" in mo)
 chk("chart clock is a timer too", "property Timer ticker" in read(*Q, "Lmonitor", "Clock.qml"))
 loops = []
 for f in glob.glob(_os.path.join(ROOT, *Q, "yourpc", "**", "*.qml"), recursive=True):

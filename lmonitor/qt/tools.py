@@ -142,10 +142,13 @@ class Tools(QObject):
         o.run(o.set_power, guid)
         self._bump("opt")
 
-    @Slot(str)
-    def optSetting(self, sid):
+    @Slot(str, bool)
+    def optSettingTo(self, sid, on):
+        """The switch of a Windows game setting: the feature on or off (both can be undone)."""
+        from lmonitor.engine import GameSettings
+        good = (not on) if GameSettings.ITEMS[sid].get("good_is_off") else bool(on)
         o = self._b.optimizer
-        o.run(o.set_setting, sid)
+        o.run(o.set_setting, sid, "", good)
         self._bump("opt")
 
     @Slot(str)
@@ -321,7 +324,7 @@ class Tools(QObject):
         import subprocess
         try:
             if os.path.exists(path):
-                subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+                subprocess.Popen([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe"), "/select,", os.path.normpath(path)])
         except Exception:
             Logger.error("show file")
 

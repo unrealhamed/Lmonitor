@@ -7,6 +7,7 @@ import "keys.js" as K
 // laptop that lands on a light grid, its lid opens and the screen boots, the keyboard lights up,
 // the keys fly off, the inside (the Home drawing itself) powers on and moves exactly onto Home's
 // schematic; then a light wave and the app's own entrance.
+// The stage is the app's own background in light and dark, so the handoff changes nothing behind it.
 // Built to be light on weak PCs: plain rectangles, text and one cached grid picture - no layers,
 // effects, shaders or 3D. One clock t (FrameAnimation, only while the window shows); every part
 // reads its own clamped copy of it (flyT, openT, keyT, ...) so it is re-evaluated only while that
@@ -28,15 +29,19 @@ Item {
     signal introDone()
 
     readonly property bool laptop: plan.laptop === true
-    readonly property real handoffAt: laptop ? 6.65 : 7.4
-    readonly property real endAt: laptop ? 7.3 : 8.05
+    readonly property bool lt: Tokens.light          // light mode: a light stage and a light computer, no black anywhere
+    readonly property real handoffAt: laptop ? 6.76 : 7.66
+    readonly property real endAt: laptop ? 7.75 : 8.65
     property real t: 0
     readonly property bool playing: t < endAt
     readonly property bool covering: t < handoffAt   // the app behind is hidden (not drawn)
+    // the swap: the stage is the app's own background and the drawing lies exactly on Home's, so both
+    // just go - no fade that would dim the drawing (the app is drawn under them for a few frames first)
+    readonly property bool gone: t >= handoffAt + 0.06
     property bool entered: false
     property bool doneSent: false
 
-    // the clock waits on the dark background until the app behind has built Home with its first
+    // the clock waits on the empty background until the app behind has built Home with its first
     // data and frames come smoothly again (measured: the first ~0.5 s of a start is one busy
     // stretch - the animation started in it stuttered), at most 1.5 s
     property bool started: false
@@ -80,7 +85,7 @@ Item {
     readonly property real keyT: E.clamp(t, 3.9, 6.45)
     readonly property real inT: E.clamp(t, 5.0, 6.3)
     readonly property real camT: E.clamp(t, 5.9, 6.8)
-    readonly property real endT: E.clamp(t, 6.6, 7.7)
+    readonly property real endT: E.clamp(t, 6.6, 7.8)
 
     // ---- the background, the mark and the brand (without effects)
     IntroOverlay2D {
@@ -89,7 +94,7 @@ Item {
         t: root.ovT
         plan: root.plan
         laptop: root.laptop
-        fadeK: root.laptop ? E.prog(root.endT, 6.65, 0.6, "ease") : E.prog(root.dEndT, 7.4, 0.6, "ease")
+        fadeK: root.gone ? 1 : 0
         fadeMark: 1
     }
 
@@ -105,7 +110,7 @@ Item {
     readonly property real dInT: E.clamp(t, 5.0, 6.4)
     readonly property real dApartT: E.clamp(t, 5.9, 7.3)
     readonly property real dCamT: E.clamp(t, 6.8, 7.75)
-    readonly property real dEndT: E.clamp(t, 7.3, 8.4)
+    readonly property real dEndT: E.clamp(t, 7.3, 8.7)
     // fly in (2.35 .. 3.6), landing shake, the camera backs off while the lid opens and then goes
     // over the keyboard (3.4 .. 5.9), then it moves the case onto Home's schematic (5.95 .. 6.75)
     readonly property real flyK: E.prog(flyT, 2.35, 1.25, "fly")
@@ -129,6 +134,10 @@ Item {
     readonly property real lapX: hasTarget ? E.lerp(restX, target.x + target.w / 2, camK) : restX
     readonly property real lapY: hasTarget ? E.lerp(restY, target.y + target.h / 2, camK) : restY
 
+    // what is behind the drawing goes while the camera lands, so at the handoff the copy looks exactly
+    // like Home's own drawing under it
+    readonly property real backK: 1 - (laptop ? E.prog(camT, 5.95, 0.65, "ease") : E.prog(dCamT, 6.85, 0.5, "ease"))
+
     // the lid: hinge on the rear edge; 0 = closed, 90 = upright, 178 = flat open
     readonly property real lidA: E.frames([[0, 0], [0.06, 6], [0.42, 102], [0.58, 104], [1, 178]], E.clamp((openT - 3.4) / 1.65, 0, 1), "open")
     readonly property real lidC: Math.cos(lidA * Math.PI / 180)
@@ -136,7 +145,7 @@ Item {
     // the grid floor and the two light rings of the landing (window coordinates, under the laptop)
     Image {
         id: floor
-        source: "floor.png"
+        source: root.lt ? "floor_light.png" : "floor.png"
         asynchronous: true
         width: 1300 * root.lapS; height: width
         x: root.lapX - width / 2; y: root.lapY - height / 2
@@ -144,7 +153,8 @@ Item {
         visible: opacity > 0.01
     }
     Repeater {
-        model: [{at: 3.28, c: Qt.rgba(0.47, 0.78, 1, 0.7)}, {at: 3.42, c: Qt.rgba(0.69, 0.55, 1, 0.5)}]
+        model: root.lt ? [{at: 3.28, c: Qt.rgba(0.12, 0.55, 0.9, 0.55)}, {at: 3.42, c: Qt.rgba(0.55, 0.39, 0.9, 0.4)}]
+                       : [{at: 3.28, c: Qt.rgba(0.47, 0.78, 1, 0.7)}, {at: 3.42, c: Qt.rgba(0.69, 0.55, 1, 0.5)}]
         Rectangle {
             readonly property real k: E.prog(root.ringT, modelData.at, 1.1, "ring")
             visible: root.t >= modelData.at && k < 1
@@ -158,7 +168,7 @@ Item {
 
     Item {
         id: lap
-        visible: root.laptop && root.t >= 2.35 && root.t < root.endAt
+        visible: root.laptop && root.t >= 2.35 && !root.gone
         width: root.bw; height: root.bh
         x: root.lapX - root.bw / 2; y: root.lapY - root.bh / 2
         transformOrigin: Item.Center
@@ -167,12 +177,12 @@ Item {
         opacity: Math.min(1, root.flyK * 2)
 
         // ---- the base
-        Rectangle { x: 0; y: 8; width: root.bw; height: root.bh; radius: 18; color: "#07090C"; opacity: 0.7 }   // its edge below
+        Rectangle { x: 0; y: 8; width: root.bw; height: root.bh; radius: 18; color: root.lt ? "#9AA3B0" : "#07090C"; opacity: (root.lt ? 0.45 : 0.7) * root.backK }   // its edge below
         Item {
             id: innards                        // the inside: the Home drawing itself, dark until it powers on
             width: root.bw; height: root.bh; clip: true
             visible: root.t >= 5.15
-            Rectangle { anchors.fill: parent; radius: 18; color: "#0E1217" }
+            Rectangle { anchors.fill: parent; radius: 26; color: root.lt ? "#EEF2F7" : "#0E1217"; opacity: root.backK }
             Loader {
                 id: scene
                 active: root.laptop && root.started
@@ -184,7 +194,7 @@ Item {
             }
             Binding { target: scene.item; property: "hw"; value: root.hw; when: scene.item !== null }
             Binding { target: scene.item; property: "live"; value: root.live; when: scene.item !== null }
-            Rectangle { anchors.fill: parent; color: "#05070A"; opacity: 0.85 * (1 - E.prog(root.inT, 5.35, 0.9, "ease")) }
+            Rectangle { anchors.fill: parent; radius: 18; color: root.lt ? "#C7CED8" : "#05070A"; opacity: 0.85 * (1 - E.prog(root.inT, 5.35, 0.9, "ease")) }
         }
         Item {
             id: deck
@@ -192,11 +202,11 @@ Item {
             visible: op > 0.01
             opacity: op
             width: root.bw; height: root.bh
-            Rectangle { anchors.fill: parent; radius: 18; border.width: 1; border.color: "#3A424E"
-                        gradient: Gradient { GradientStop { position: 0; color: "#272C34" } GradientStop { position: 1; color: "#1A1E24" } } }
-            Rectangle { x: 30; y: 20; width: 500; height: 10; radius: 5; color: "#0F1216" }            // hinge
+            Rectangle { anchors.fill: parent; radius: 18; border.width: 1; border.color: root.lt ? "#AFB7C3" : "#3A424E"
+                        gradient: Gradient { GradientStop { position: 0; color: root.lt ? "#DDE2E8" : "#272C34" } GradientStop { position: 1; color: root.lt ? "#C9CFD7" : "#1A1E24" } } }
+            Rectangle { x: 30; y: 20; width: 500; height: 10; radius: 5; color: root.lt ? "#AAB2BE" : "#0F1216" }            // hinge
             Repeater { model: [14, root.bw - 36]                                                     // speakers
-                       Column { x: modelData; y: 58; spacing: 3; Repeater { model: 30; Rectangle { width: 22; height: 2; color: "#0E1115" } } } }
+                       Column { x: modelData; y: 58; spacing: 3; Repeater { model: 30; Rectangle { width: 22; height: 2; color: root.lt ? "#9AA3AF" : "#0E1115" } } } }
             Rectangle { x: root.bw - 42; y: 20; width: 6; height: 6; radius: 3; color: "#2DD4A0"
                         opacity: E.prog(root.openT, 3.6, 0.2) }                                     // power LED
             // the keyboard well: its backlight is one moving rainbow band seen between the keys
@@ -204,7 +214,7 @@ Item {
                 id: well
                 x: 40; y: 46; width: 480; height: 196; clip: true
                 visible: root.t < 6.5
-                Rectangle { anchors.fill: parent; radius: 8; color: "#0B0D11" }
+                Rectangle { anchors.fill: parent; radius: 8; color: root.lt ? "#B9C0CA" : "#0B0D11" }
                 Rectangle {
                     readonly property real ph: root.keyT < 4.0 ? 0 : ((root.keyT - 4.0) / 2.2) % 1
                     opacity: E.prog(root.keyT, 4.0, 0.5, "ease") * 0.55
@@ -230,8 +240,8 @@ Item {
                 scale: 1 + d[6] / 520 * fk
                 rotation: d[10] * 0.35 * fk
                 opacity: 1 - fk
-                color: d[11] ? "#1D2229" : "#14181D"
-                border.width: 1; border.color: d[11] ? "#2C333D" : "#262C35"
+                color: d[11] ? (root.lt ? "#D6DBE2" : "#1D2229") : (root.lt ? "#EEF1F4" : "#14181D")
+                border.width: 1; border.color: d[11] ? (root.lt ? "#B3BAC5" : "#2C333D") : (root.lt ? "#B6BDC8" : "#262C35")
             }
         }
         // the scan line as the inside powers on
@@ -253,20 +263,20 @@ Item {
             width: root.bw; height: root.bh
             transform: Scale { origin.y: 0; yScale: Math.max(0.001, root.lidC) }
             Rectangle {
-                anchors.fill: parent; radius: 18; border.width: 1; border.color: "#4A5361"; clip: true
+                anchors.fill: parent; radius: 18; border.width: 1; border.color: root.lt ? "#AEB6C2" : "#4A5361"; clip: true
                 gradient: Gradient { orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#353C46" } GradientStop { position: 0.45; color: "#23282F" } GradientStop { position: 1; color: "#2E343D" } }
-                Text { anchors.centerIn: parent; text: root.plan.brand || ""; color: "#8F99A8"; opacity: 0.85
+                    GradientStop { position: 0; color: root.lt ? "#DCE1E7" : "#353C46" } GradientStop { position: 0.45; color: root.lt ? "#C6CCD5" : "#23282F" } GradientStop { position: 1; color: root.lt ? "#D5DAE1" : "#2E343D" } }
+                Text { anchors.centerIn: parent; text: root.plan.brand || ""; color: root.lt ? "#7C8696" : "#8F99A8"; opacity: 0.85
                        font.family: Tokens.font; font.pixelSize: 30; font.weight: Font.ExtraBold; font.letterSpacing: 10 }
                 Rectangle {                    // the light sweep over the lid
                     readonly property real k: E.prog(root.flyT, 2.9, 0.9, "ease")
                     visible: k > 0 && k < 1
                     x: -parent.width + 2 * parent.width * k; width: parent.width; height: parent.height
                     gradient: Gradient { orientation: Gradient.Horizontal
-                        GradientStop { position: 0.3; color: "transparent" } GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.18) } GradientStop { position: 0.7; color: "transparent" } }
+                        GradientStop { position: 0.3; color: "transparent" } GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, root.lt ? 0.6 : 0.18) } GradientStop { position: 0.7; color: "transparent" } }
                 }
             }
-            Rectangle { anchors.fill: parent; radius: 18; color: "black"; opacity: 0.55 * (1 - root.lidC) }   // turning away from the light
+            Rectangle { anchors.fill: parent; radius: 18; color: root.lt ? "#7F8998" : "black"; opacity: 0.55 * (1 - root.lidC) }   // turning away from the light
         }
         Item {
             id: lidIn                          // inside: the bezel and the screen, above the hinge
@@ -276,25 +286,26 @@ Item {
             y: -root.bh; width: root.bw; height: root.bh
             transform: Scale { origin.y: root.bh; yScale: Math.max(0.001, -root.lidC) }
             Rectangle {
-                anchors.fill: parent; radius: 18; color: "#06080B"; border.width: 1; border.color: "#2A313B"
+                anchors.fill: parent; radius: 18; color: root.lt ? "#C3CAD4" : "#06080B"; border.width: 1; border.color: root.lt ? "#AEB6C2" : "#2A313B"
                 Rectangle {
                     id: scr
-                    x: 14; y: 14; width: root.bw - 28; height: root.bh - 36; radius: 6; color: "#0E1217"; clip: true
+                    x: 14; y: 14; width: root.bw - 28; height: root.bh - 36; radius: 6; color: root.lt ? "#E9EDF2" : "#0E1217"; clip: true
                     readonly property real on: E.prog(root.openT, 3.95, 1.0, "ease")
                     readonly property real bright: on < 0.25 ? on / 0.25 * 2.4 : E.lerp(2.4, 1, (on - 0.25) / 0.75)
-                    Image { anchors.fill: parent; source: "screen.png"; asynchronous: true
+                    Image { anchors.fill: parent; asynchronous: true
+                            source: "screen_" + (root.lt ? "light" : "dark") + (Tr.rtl ? "_fa" : "_en") + ".png"
                             sourceSize.width: 532; fillMode: Image.PreserveAspectCrop }
                     Rectangle {                // the boot screen with the icon
-                        anchors.fill: parent; color: "#0B0E13"; opacity: 1 - E.prog(root.openT, 4.55, 0.35, "ease"); visible: opacity > 0.01
+                        anchors.fill: parent; color: root.lt ? "#F4F6F9" : "#0B0E13"; opacity: 1 - E.prog(root.openT, 4.55, 0.35, "ease"); visible: opacity > 0.01
                         Rectangle { anchors.centerIn: parent; width: 46; height: 46; radius: 13; color: Tokens.accent
                                     readonly property real k: E.prog(root.openT, 4.05, 0.4, "pop")
                                     scale: E.lerp(0.2, 1, k); opacity: Math.min(1, k * 3) }
                     }
                     Rectangle { anchors.fill: parent; color: "white"; opacity: Math.max(0, Math.min(0.75, scr.bright - 1)) * 0.6 }
-                    Rectangle { anchors.fill: parent; color: "black"; opacity: Math.max(0, 1 - Math.min(1, scr.bright)) }
+                    Rectangle { anchors.fill: parent; color: root.lt ? "#A9B2BF" : "black"; opacity: Math.max(0, 1 - Math.min(1, scr.bright)) }
                 }
             }
-            Rectangle { anchors.fill: parent; radius: 18; color: "black"; opacity: 0.5 * (1 + root.lidC) }   // still turning up
+            Rectangle { anchors.fill: parent; radius: 18; color: root.lt ? "#7F8998" : "black"; opacity: 0.5 * (1 + root.lidC) }   // still turning up
         }
         // the screen's light on the keyboard
         Rectangle {
@@ -309,7 +320,7 @@ Item {
     // (case coordinates 0..640 x 0..604 = the Home drawing's case; its inside IS that drawing)
     Item {
         id: desk
-        visible: !root.laptop && root.t >= 2.35 && root.t < root.endAt
+        visible: !root.laptop && root.t >= 2.35 && !root.gone
         width: root.bw; height: root.bh
         x: root.lapX - root.bw / 2; y: root.lapY - root.bh / 2
         transformOrigin: Item.Center
@@ -324,7 +335,7 @@ Item {
         readonly property real doorC: Math.cos(doorA * Math.PI / 180)
         readonly property real glassA: 1 - E.prog(root.dDoorT, 5.75, 0.5, "ease")
 
-        Rectangle { x: 6; y: 10; width: root.bw; height: root.bh; radius: 22; color: "#07090C"; opacity: 0.7 }   // its edge below
+        Rectangle { x: 6; y: 10; width: root.bw; height: root.bh; radius: 22; color: root.lt ? "#9AA3B0" : "#07090C"; opacity: (root.lt ? 0.45 : 0.7) * root.backK }   // its edge below
         // the inside: the Home drawing itself, dark until it powers on and the door is open
         Item {
             id: dInside
@@ -343,8 +354,8 @@ Item {
             // the parts come apart (6.0 .. 6.45) and go back (6.55 .. 6.95)
             Binding { target: dScene.item; property: "apart"; when: dScene.item !== null
                       value: 2.2 * E.prog(root.dApartT, 6.0, 0.45, "ease") * (1 - E.prog(root.dApartT, 6.55, 0.4, "ease")) }
-            Binding { target: dScene.item; property: "labelReveal"; when: dScene.item !== null; value: E.prog(root.dApartT, 6.9, 0.3, "ease") }
-            Rectangle { anchors.fill: parent; radius: 22; color: "#05070A"
+            Binding { target: dScene.item; property: "flowReveal"; when: dScene.item !== null; value: E.prog(root.dEndT, 7.3, 0.3, "ease") }
+            Rectangle { anchors.fill: parent; radius: 22; color: root.lt ? "#C7CED8" : "#05070A"
                         opacity: Math.max(0, 0.88 - 0.38 * desk.pw - 0.5 * E.prog(root.dInT, 5.2, 0.8, "ease")) }
         }
         // the RGB strip along the front edge: one moving rainbow band
@@ -362,7 +373,7 @@ Item {
             }
         }
         // the power button on the top, front: its LED lights at power-on
-        Rectangle { x: 70; y: -5; width: 34; height: 8; radius: 4; color: "#1A1D22"; border.width: 1; border.color: "#2A313B" }
+        Rectangle { x: 70; y: -5; width: 34; height: 8; radius: 4; color: root.lt ? "#C9CFD7" : "#1A1D22"; border.width: 1; border.color: root.lt ? "#AEB6C2" : "#2A313B" }
         Rectangle { x: 80; y: -3; width: 14; height: 4; radius: 2; color: "#3AB0FF"; opacity: E.prog(root.dOnT, 3.55, 0.2) }
         // the glass side panel: tinted, with its frame; seen edge-on as it swings toward the back
         Item {
@@ -372,11 +383,11 @@ Item {
             opacity: desk.glassA
             transform: Scale { origin.x: root.bw; xScale: Math.max(0.001, desk.doorC) }
             Rectangle {
-                anchors.fill: parent; radius: 22; border.width: 2; border.color: "#3A4250"
+                anchors.fill: parent; radius: 22; border.width: 2; border.color: root.lt ? "#AEB6C2" : "#3A4250"
                 gradient: Gradient { orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Qt.rgba(0.16, 0.2, 0.26, 0.62) }
-                    GradientStop { position: 0.55; color: Qt.rgba(0.08, 0.1, 0.14, 0.5) }
-                    GradientStop { position: 1; color: Qt.rgba(0.14, 0.18, 0.24, 0.6) } }
+                    GradientStop { position: 0; color: root.lt ? Qt.rgba(0.86, 0.89, 0.92, 0.62) : Qt.rgba(0.16, 0.2, 0.26, 0.62) }
+                    GradientStop { position: 0.55; color: root.lt ? Qt.rgba(0.78, 0.82, 0.86, 0.5) : Qt.rgba(0.08, 0.1, 0.14, 0.5) }
+                    GradientStop { position: 1; color: root.lt ? Qt.rgba(0.84, 0.86, 0.9, 0.6) : Qt.rgba(0.14, 0.18, 0.24, 0.6) } }
             }
             // the light band: resting on the back edge, then running to the front (4.55 .. 5.1)
             Rectangle {
@@ -388,7 +399,7 @@ Item {
                     GradientStop { position: 0; color: "transparent" } GradientStop { position: 0.5; color: Qt.rgba(0.85, 0.92, 1, 0.55) }
                     GradientStop { position: 1; color: "transparent" } }
             }
-            Rectangle { anchors.fill: parent; radius: 22; color: "black"; opacity: 0.6 * (1 - desk.doorC) }   // turning away from the light
+            Rectangle { anchors.fill: parent; radius: 22; color: root.lt ? "#7F8998" : "black"; opacity: 0.6 * (1 - desk.doorC) }   // turning away from the light
         }
         // the scan line as the inside powers on
         Rectangle {
@@ -405,7 +416,7 @@ Item {
 
     // ---- the light wave of the handoff, from the schematic's centre
     Rectangle {
-        readonly property real at: root.laptop ? 6.6 : 7.35
+        readonly property real at: root.laptop ? 6.71 : 7.61
         readonly property real k: E.prog(root.laptop ? root.endT : root.dEndT, at, 1.0, "out")
         readonly property real sz: 40 + k * 1100 * root.s
         visible: root.t >= at && k < 1

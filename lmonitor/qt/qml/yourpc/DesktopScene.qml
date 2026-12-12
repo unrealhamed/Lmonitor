@@ -21,6 +21,9 @@ Item {
     property var live: null
     property var cards: ({})
     property string hoverPart: ""
+    // Areas lie over each other (a chip on the cooler): the new one may say "entered" before the old one
+    // says "left", so leaving only clears the light when it is still that part's own.
+    function point(part, on) { if (on) hovered(part); else if (hoverPart === part) hovered("") }
     property string openPart: ""
     signal picked(string part, real x, real y)
     signal hovered(string part)
@@ -175,6 +178,13 @@ Item {
                     border.width: 1; border.color: Tokens.ypInner }
     }
 
+    // how sure this drawing is (never shown as a measurement), in the free strip under the board
+    Text {
+        x: 150; y: 448; width: 500; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; opacity: sc.tagK
+        text: Tr.t("Typical tower: only detected parts are shown, their places are not measured")
+        color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: sc.fsSub * 0.92
+    }
+
     // ---------------------------------------------------------------- the motherboard (the reference)
     Part {
         id: board; order: 1; part: "board"; box: [sc.boardB[0] - 2, sc.boardB[1] - 2, sc.boardB[2] + 4, sc.boardB[3] + 4]
@@ -247,7 +257,7 @@ Item {
         }
         Tag { x: sc.ramX - 30; y: 283 - height; width: sc.ramW + 60; align: Text.AlignHCenter
               name: "RAM"; value: sc.lv.ram ? sc.lv.ram.used.toFixed(1) + " / " + Math.round(sc.lv.ram.total) + " GB" : F.DASH
-              sub: sc.sticks.length ? sc.sticks.length + " × " + sc.sticks[0].gb + " GB" : "" }
+              sub: F.sticks(sc.sticks) }
     }
 
     // ---------------------------------------------------------------- M.2 drives on the board
@@ -425,7 +435,7 @@ Item {
             visible: modelData[5]
             x: modelData[1]; y: modelData[2]; width: modelData[3]; height: modelData[4]
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onContainsMouseChanged: sc.hovered(containsMouse ? modelData[0] : "")
+            onContainsMouseChanged: sc.point(modelData[0], containsMouse)
             onClicked: function (m) { var q = mapToItem(sc, m.x, m.y); sc.picked(modelData[0], q.x, q.y) }
         }
     }

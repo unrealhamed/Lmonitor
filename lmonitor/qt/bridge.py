@@ -9,7 +9,6 @@ the same Settings class as the classic window, so both windows share
 import os
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
@@ -17,9 +16,9 @@ from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QFontDatabase
 
-from lmonitor.backend import HW_TABS, RANGES, Backend
+from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
-from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Settings, Theme, WinApi
+from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Settings, Theme, WinApi, sys32
 from lmonitor.qt.tools import Tools
 
 
@@ -32,12 +31,15 @@ class Bridge(QObject):
     hardwareChanged = Signal()
     qmlErrorsChanged = Signal()
     coveredChanged = Signal()
+    powerChanged = Signal()            # Windows' battery saver went on / off
     hudChanged = Signal()
+    liveChanged = Signal()
     hudStateChanged = Signal()
     _sampled = Signal(dict)            # worker thread -> UI thread
     _overlay_sampled = Signal(dict)
-    _hud_sampled = Signal(list)
+    _hud_sampled = Signal(object)
     _covered_seen = Signal(bool)
+    _saver_seen = Signal(bool)
     updateChanged = Signal()
     updateFound = Signal(str)          # a new version was just found (tray message)
     pageRequested = Signal(str)        # open a page of the window by its label (tray menu)
@@ -75,6 +77,7 @@ class Bridge(QObject):
         self.host = None                         # OverlayHost (set by app.py)
         self.hud_hosts = []                      # HudHost x2: the graph overlays (set by app.py)
         self._hud = [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
+        self._live = {}                          # the window's small live charts (live_view)
         self._hud_page = False                   # the Graph overlay page is open (preview)
         self._graph_fast = False                 # a page shows real-time charts
         self.tools = Tools(backend, self, self)
@@ -87,11 +90,12 @@ class Bridge(QObject):
         self._overlay_sampled.connect(self._on_overlay)
         self._update_done.connect(self._on_update)
         self._covered_seen.connect(self._on_covered)
+        self._saver_seen.connect(lambda _on: self.powerChanged.emit())
         self._hud_sampled.connect(self._on_hud)
         self._alerts_new.connect(self._on_alerts)
         self._game_switched.connect(self.settingsTouched)
         self._bench_finished.connect(self._on_bench)
-        self._nu = {"days": 1, "day": None, "hour": -1, "seen": -1}
+        self._nu = {"days": 7, "day": None, "hour": -1, "part": -1, "seen": -1}
         self._nu_view = {"state": "idle"}
         self._nu_timer = QTimer(self)
         self._nu_timer.setInterval(400)
@@ -169,10 +173,19 @@ class Bridge(QObject):
             Logger.error("partitions")
             return None
 
-    @Property(bool, constant=True)
+    _saver = False
+    _weak = None
+
+    @Property(bool, notify=powerChanged)
     def lowEnd(self):
+        """Draw moving things 30 times a second: a weak PC, or Windows' battery saver is on."""
+        if self._weak is None:
+            self._weak = self._weak_pc()
+        return self._weak or self._saver
+
+    def _weak_pc(self):
         """A weak PC: 4 logical processors or fewer, 4 GB of RAM or less, or no real graphics card
-        (Windows draws with the CPU). The Home drawing then moves 30 times a second, not 50."""
+        (Windows draws with the CPU)."""
         try:
             import psutil
             from lmonitor.qt import gpu_pick
@@ -268,7 +281,7 @@ class Bridge(QObject):
 
     @staticmethod
     def _updates_folder():
-        return os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "Lmonitor", "updates")
+        return updater.updates_folder(os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else None)
 
     def _install_outcome(self):
         """What became of the last update install (written by the install script, read once):
@@ -277,6 +290,9 @@ class Bridge(QObject):
         offers the release page to install it by hand - never an endless try-restart loop."""
         folder = self._updates_folder()
         res = updater.read_install_result(folder)
+        old = updater.old_updates_folder()
+        if res is None and old != folder:           # started by a version that downloaded to the old place
+            folder, res = old, updater.read_install_result(old)
         if res is None:
             return
         rc, ver = res
@@ -360,7 +376,7 @@ class Bridge(QObject):
             self.updateFound.emit(self._told)
         if d["state"] == "ready":                # installer downloaded and checked
             i = self._info or {}
-            if i.get("mandatory") or i.get("signed"):
+            if i.get("sha256"):
                 # checked once more right before it runs: never run a file that is not the signed one
                 if not updater.file_matches(d["path"], i.get("size"), i.get("sha256")):
                     try:
@@ -379,7 +395,7 @@ class Bridge(QObject):
             try:
                 script = updater.write_install_script(d["path"], sys.executable, os.getpid(),
                                                       i.get("version", ""), os.path.dirname(d["path"]))
-                subprocess.Popen(["cmd.exe", "/c", script], close_fds=True,
+                subprocess.Popen([sys32("cmd.exe"), "/d", "/c", script], close_fds=True,
                                  creationflags=updater.START_FLAGS)        # no window (see updater)
             except Exception as e:                    # nothing was started: stay, say so
                 Logger.error("update install start")
@@ -403,8 +419,7 @@ class Bridge(QObject):
                         extra = {"progress": k, "done": int(done), "total": int(total or 0)}
                         self._update_done.emit(self._mandatory_state("downloading", **extra) if mand
                                                else dict(extra, state="downloading", version=(self._info or {}).get("version", "")))
-                folder = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "Lmonitor", "updates")
-                path = updater.download(self._info, folder, progress=progress)
+                path = updater.download(self._info, self._updates_folder(), progress=progress)
                 d = dict(self._mandatory_state("verifying") if mand else {"version": (self._info or {}).get("version", "")},
                          state="ready", path=path)
             else:
@@ -463,6 +478,10 @@ class Bridge(QObject):
         if covered != self._covered:
             self._covered = covered            # read by this thread right away
             self._covered_seen.emit(covered)   # the QML side on the UI thread
+        saver = WinApi.power_saver()
+        if saver != self._saver:
+            self._saver = saver
+            self._saver_seen.emit(saver)       # the QML side on the UI thread
         return covered
 
     def _loop(self):
@@ -480,6 +499,11 @@ class Bridge(QObject):
                     self._sampled.emit(self._b.dashboard(self._range))
             except Exception:
                 Logger.error("qt sampler")
+                if shown:                       # the readings failed: "--" on the page, not the last numbers
+                    try:
+                        self._sampled.emit(self._b.dashboard(self._range))
+                    except Exception:
+                        Logger.error("qt sampler page")
             # behind a full-screen game the window is not drawn, but the readings go on
             # at their normal pace, so the charts have no holes when you come back
             busy = self._ui_visible or (self.host is not None and self.host.wanted()) or self._hud_wanted()
@@ -489,7 +513,7 @@ class Bridge(QObject):
             self._wake.wait(max(0.05, period - (time.monotonic() - started)))
             self._wake.clear()
 
-    BAR_FPS_PERIOD = 0.2         # s; the bar's FPS 5 times a second (1.28.2: was 0.33)
+    BAR_FPS_PERIOD = 0.1         # s; the bar's FPS 10 times a second (1.40.0: was 0.2)
 
     def _overlay_loop(self):
         """The bar's numbers (only while the bar is on screen) and, every 2 s,
@@ -499,9 +523,10 @@ class Bridge(QObject):
             wait = 2.0
             try:
                 b = self._b
-                wanted = self.host is not None and self.host.wanted()
+                shown = self.host is not None and self.host.wanted()
+                wanted = shown or (self._ov_page and self._ui_visible and not self._covered)
                 hud = self._hud_wanted()
-                fps_in_bar = wanted and b.overlay_model.need().get("FPS")
+                fps_in_bar = shown and b.overlay_model.need().get("FPS")
                 now = time.monotonic()
                 if now - housekeeping >= 2.0:
                     housekeeping = now
@@ -533,8 +558,9 @@ class Bridge(QObject):
                     # the graph overlay (or its settings page): new data once per reading -
                     # once a second, or 4x a second in real time
                     if b.hud_tick():
-                        self._hud_sampled.emit(b.hud_views())
-                    wait = min(wait, b.hud_period() / 3)
+                        live = b.live_view() if b.graph_fast else None
+                        self._hud_sampled.emit({"views": b.hud_views() if hud or self._hud_page else None, "live": live})
+                    wait = min(wait, b.hud_period() / 5)
             except Exception:
                 Logger.error("qt overlay sampler")
             self._ov_wake.wait(wait)
@@ -575,8 +601,20 @@ class Bridge(QObject):
 
     # ---- graph overlays (HUD 1 and 2); n = 0 / 1
     def _on_hud(self, data):
-        self._hud = data
-        self.hudChanged.emit()
+        if isinstance(data, dict):
+            if data["live"] is not None:
+                self._live = data["live"]
+                self.liveChanged.emit()
+            data = data["views"]
+        if data is not None:
+            self._hud = data
+            self.hudChanged.emit()
+
+    @Property("QVariantMap", notify=liveChanged)
+    def live(self):
+        """The lines of the window's small live charts and the newest readings (4 times a second
+        while such a page is on screen, see Backend.live_view)."""
+        return self._live
 
     @Property("QVariantList", notify=hudChanged)
     def huds(self):
@@ -589,6 +627,14 @@ class Bridge(QObject):
         except Exception:
             Logger.error("hud preview")
             return [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
+
+    _ov_page = False                         # the Overlay page is open: its preview has live numbers
+
+    @Slot(bool)
+    def setOverlayPageOpen(self, on):
+        """The Overlay page shows the bar / card also while it is switched off: read its numbers."""
+        self._ov_page = bool(on)
+        self._ov_wake.set()
 
     @Slot(bool)
     def setHudPageOpen(self, on):
@@ -630,6 +676,24 @@ class Bridge(QObject):
         """Dragged in the preview: put the overlay at this place of its screen (0..1)."""
         if 0 <= n < len(self.hud_hosts):
             self.hud_hosts[n].place(fx, fy)
+
+    @Property("QVariantMap", notify=settingsChanged)
+    def overlayPlace(self):
+        """Where the game bar rests on its screen (0..1 across and down), for the preview."""
+        try:
+            if self.host is not None and getattr(self.host, "win", None) is not None:
+                return self.host.rel_place()
+        except Exception:
+            Logger.error("overlay place")
+        from lmonitor.qt.overlay import OverlayHost
+        fx, fy = OverlayHost.place_of(self._b.settings["pos"])
+        return {"x": fx, "y": fy}
+
+    @Slot(float, float)
+    def placeOverlay(self, fx, fy):
+        """Dragged in the preview: put the game bar at this place of its screen (0..1)."""
+        if self.host is not None:
+            self.host.place(fx, fy)
 
     @Property("QVariantList", constant=True)
     def hudCatalog(self):
@@ -699,10 +763,15 @@ class Bridge(QObject):
             self._layout_timer.timeout.connect(self._layout_poll)
         self._layout_timer.start()
 
+    _yp_pages = 0
+
     @Slot(bool)
     def setYourPcOpen(self, on):
         """The Your PC page is on screen: its live part readings are added to the data."""
-        self._b.yourpc_open = bool(on)
+        # counted: a page that is left is destroyed after the next one has opened (Home -> Hardware),
+        # so a plain switch was turned off again by the old page and the new one got no readings
+        self._yp_pages = max(0, self._yp_pages + (1 if on else -1))
+        self._b.yourpc_open = self._yp_pages > 0
         if on:
             self._wake.set()
 
@@ -739,7 +808,7 @@ class Bridge(QObject):
     def _nu_build(self):
         n = self._nu
         try:
-            self._nu_view = self._b.net_usage_view(n["days"], n["day"], n["hour"])
+            self._nu_view = self._b.net_usage_view(n["days"], n["day"], n["hour"], n.get("part", -1))
         except Exception:
             Logger.error("network usage view")
             self._nu_view = {"state": "error", "error": "See error.log"}
@@ -769,12 +838,18 @@ class Bridge(QObject):
 
     @Slot(int)
     def netUsageRange(self, days):
-        self._nu.update(days=days, day=None, hour=-1)
+        self._nu.update(days=days, day=None, hour=-1, part=-1)
         self._nu_build()
 
     @Slot(float)
     def netUsageDay(self, start):
-        self._nu.update(day=start, hour=-1)
+        self._nu.update(day=start, hour=-1, part=-1)
+        self._nu_build()
+
+    @Slot(int)
+    def netUsagePart(self, part):
+        """One part of the chosen day (0-3: Backend.DAY_PARTS); the same again = the whole day."""
+        self._nu.update(part=-1 if part == self._nu.get("part", -1) else part, hour=-1)
         self._nu_build()
 
     @Slot(int)
@@ -818,20 +893,9 @@ class Bridge(QObject):
         """Milliseconds between samples (the charts slide over this time)."""
         return self._b.interval_ms()
 
-    @Property("QStringList", constant=True)
-    def rangeNames(self):
-        return [n for n, _ in RANGES]
-
     @Property(int, notify=rangeChanged)
     def rangeIndex(self):
         return self._range
-
-    @Slot(int)
-    def setRange(self, i):
-        """Time span of the Home chart: 0 = real time, 1 = 1 minute."""
-        if 0 <= i < len(RANGES) and i != self._range:
-            self._range = i
-            self.rangeChanged.emit()
 
     @Slot(bool)
     def setGraphFast(self, on):
@@ -906,7 +970,7 @@ class Bridge(QObject):
     @Property("QVariantList", notify=settingsChanged)
     def uiAccents(self):
         """The accent choices in the colors of the current mode."""
-        light = self._b.settings["ui_mode"] == "light"
+        light = bool(self._b.ui_style().get("light", True))
         return [{"key": k, "name": n, "hex": lt if light else dk} for k, n, dk, lt in Theme.UI_ACCENTS]
 
     @Property(str, notify=settingsChanged)

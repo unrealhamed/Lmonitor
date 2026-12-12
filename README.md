@@ -19,61 +19,61 @@ Lmonitor shows your system over your games and gives you a full window for the d
 
 It is built to stay out of your game's way.
 
-> **Status: v1.31.5.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; the desktop map has not been tried on a real desktop PC yet. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+> **Status: v1.40.0.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; AMD and Intel graphics, other laptops and desktop PCs were only checked with simulated hardware. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
 
 ### What's new
 
-- **A smooth, true frame-time line (1.31.5):** the Card's line shows the last 2 seconds of real frames on a fixed time scale and glides along instead of jumping; its height scale stays steady and the rings move smoothly to each reading.
-- **The Card, redrawn (1.31.4):** a small, quiet widget (176 x 104 px): the FPS number and frame-time line on top, CPU / GPU load and RAM side by side with small rings, the temperatures next to their names; calm colors and fixed-width digits. In Persian the required-update title no longer runs out of its box.
-- **A smaller Card (1.31.3):** the Card is much smaller and simpler (200 x 158 px). *Overlay > Card look* sets its size (80-160 %) and its background (0-100 %, down to no background).
-- **The Card, final look (1.31.2):** one fixed vertical card, the same for everyone: FPS with its frame time and frame-time line, CPU and GPU temperature and load, RAM in use - each with a ring (temperature yellow, load green, red when high). No options of its own for now.
-- **A clearer update (1.31.2):** the download bar shows the real percent, megabytes, speed and time left; the required-update window says plainly what happens and that settings and game history are kept.
-- **The card, redesigned (1.31.1):** one calm look - one typeface, white numbers, blue rings for load, mint rings for temperature (amber / red only when really warm / hot). The overlay is always in English.
+- **A new look (1.40.0):** soft glass panels, a grouped sidebar, a Back button and Ctrl+K page search, Light / Dark / Like Windows, six accent colors with their own character (cobalt, lavender, blush, terracotta, mint, petrol) and *Reduce transparency*. Personalize is now **Settings**.
+- **Home (1.40.0):** your laptop's cooler drawn with its fin stacks, plates and heat pipes; every part, the cooler too, opens with a click. The CPU and the graphics card show the speed of their own fan.
+- **Your own chart (1.40.0):** on Graphs, add or hide temperature, usage, power, FPS, network and fan lines; each unit gets its own scale; the chart and range are remembered.
+- **Hardware, part by part (1.40.0):** every detected part with its live readings; a click opens its facts and shows it on the drawing.
+- **Network usage you can read (1.40.0):** a list of days; a day shows its total, its four parts and its programs; a part opens its hours (AM / PM).
+- **FPS that keeps up (1.40.0):** the overlay follows every frame, the charts glide, and the printed numbers change at most twice a second so you can read them. 1% low is the FPS that 99 % of the newest frames reach. When PresentMon gets no frames from Windows, Lmonitor reads them directly.
+- **Overlays (1.40.0):** the preview also works while an overlay is off; what the bar shows is grouped by part; nine places on the screen, or drag it in the preview.
+- **Safer (1.40.0):** a damaged settings file no longer loses your settings, updates are checked before they run, readings that stop show `--` instead of the last number, and a drawing that is only an estimate says so.
 - **A new overlay design: Card (1.31.0):** *Overlay > Design > Card*: a tile per group - a big FPS number with its frame time and frame-time line, rings for CPU / GPU load and temperature, RAM with its ring. The same live numbers and warning colors as the bar; the classic bar stays the default.
-- **Steadier, more honest numbers (1.31.0):** in a game the overlay's CPU temperature, power and clock are read every second (were every two); Avg and 1% low cover the newest 10 s on every reading (1.30.1); network speeds no longer freeze when Windows sets the clock back and show `--` instead of old speeds when they can't be read. "Later" on the update bar and opening a game in Sessions work again.
-- **FPS in real time (1.30.0):** the overlay's FPS and frame time follow the game within about 0.2 s. Windows handed the frames over once a second; Lmonitor now asks for them every tenth of a second while an overlay shows them.
 - **GPU hot spot (1.30.0):** the hottest point of the graphics chip next to the GPU temperature in the overlays, Graphs, Your PC and the dashboard, when the card reports it.
-- **A cleaner overlay (1.30.0):** big, bold group names and values, quieter units, thin separators - no longer than before. Your chosen font is now applied to the bar.
-- **Sensible temperature colors (1.30.0):** white normal, yellow warm, red hot, dark red at the limit - with limits for each part (CPU, GPU, hot spot, drive, board).
 - **Why is my PC slow? (1.29.0):** PC check (and the tray menu) watches your PC for a few seconds and says what slows it down right now - busy programs by name, Windows' own background work (virus scan, updates, indexing), heat limits, battery saver - in plain words with what you can do.
-- **Lighter and quicker (1.29.0):** an NVIDIA card is read once instead of twice (background CPU about halved), and the window appears about half a second sooner.
-- **FPS that keeps up (1.28.2):** the overlay's FPS follows the newest frames, so a sudden drop shows up about as fast as Windows hands the frames over. A game that freezes shows it at once instead of keeping its old number.
-- **Fan speeds in both overlays (1.28.2):** every fan your PC reports, each with its name and speed, in the bar and as a chart with one line per fan.
-- **Smoother, lighter charts (1.28.2):** no holes when a chart opens, no steps from repeated values, and charts redraw only as often as their line moves.
-- **Your real fans (1.28.1):** the desktop map draws the fans your motherboard actually reports turning, not a fixed number. Every part is clicked exactly where it is drawn.
 - **New logo, signed updates (1.28.1):** every update is checked against a digital signature before it runs. A release can be marked as required.
-- **2D only (1.28.0):** the 3D view is gone. The desktop map was redesigned around the motherboard, the laptop drawing follows your model's cooling layout, and the power supply is shown only as far as it can really be read.
-- Full lists: [1.31.0](docs/RELEASE_NOTES_v1.31.0.md) · [1.30.0](docs/RELEASE_NOTES_v1.30.0.md) · [1.29.0](docs/RELEASE_NOTES_v1.29.0.md) · [1.28.2](docs/RELEASE_NOTES_v1.28.2.md) · [1.28.1](docs/RELEASE_NOTES_v1.28.1.md) · [1.28.0](docs/RELEASE_NOTES_v1.28.0.md).
+- Full lists: [1.40.0](docs/RELEASE_NOTES_v1.40.0.md) · [1.31.0](docs/RELEASE_NOTES_v1.31.0.md) · [1.30.0](docs/RELEASE_NOTES_v1.30.0.md) · [1.29.0](docs/RELEASE_NOTES_v1.29.0.md) · [1.28.2](docs/RELEASE_NOTES_v1.28.2.md) · [1.28.1](docs/RELEASE_NOTES_v1.28.1.md) · [1.28.0](docs/RELEASE_NOTES_v1.28.0.md).
 
 ### Screenshots
 
 | Laptop | A part opened (graphics) |
 |---|---|
-| ![Home page: a drawing of the laptop with its two fans, heat pipes, CPU, GPU, NVMe drive, memory and battery numbers, the live usage panel on the right](docs/screenshots/home-laptop.png) | ![The laptop's graphics chip opened: the cooler and the board apart, each layer with its numbers, the details in the side panel](docs/screenshots/laptop-part-open.png) |
+| ![Home page: the laptop drawn with its two fans, heat pipes, CPU, GPU, memory, NVMe drive and battery, each with its number, and the live panel on the right](docs/screenshots/home-laptop.png) | ![The laptop's graphics chip opened: the cooler and the board apart, each layer with its numbers, the details in the side panel](docs/screenshots/laptop-part-open.png) |
 
-| Desktop PC | A part opened (graphics card) |
+| Desktop PC (simulated hardware) | A part opened (graphics card) |
 |---|---|
-| ![Home page: a desktop PC built around the motherboard, with the CPU, RAM, NVMe drive, graphics card, case fans, drives and power supply, each with its value](docs/screenshots/home-desktop.png) | ![The graphics card opened: its fans, heatsink, chip, video memory and power, the details in the side panel](docs/screenshots/desktop-part-open.png) |
+| ![Home page: a desktop PC built around the motherboard, with the CPU, RAM, NVMe drive, graphics card, case fans, drives and power supply](docs/screenshots/home-desktop.png) | ![The graphics card opened: its fans, heatsink, chip, video memory and power](docs/screenshots/desktop-part-open.png) |
 
-<p align="center"><img src="docs/screenshots/intro-laptop.gif" width="640" alt="The start animation of a laptop: the logo, then the laptop comes in, opens and powers on, then lands on Home"></p>
+<p align="center"><img src="docs/screenshots/intro-laptop.gif" width="640" alt="The start animation of a laptop: the logo, the brand, the laptop comes in, opens and powers on, then lands on Home"></p>
 
-| The overlay bar (with fan speeds) | The graph overlay (with the fan chart) |
+| Light mode | Settings |
 |---|---|
-| ![The overlay bar: FPS, GPU, CPU, RAM, network and the FAN group with every fan's speed](docs/screenshots/overlay-bar.png) | ![Graph overlay: FPS, frame time, GPU temperature, CPU usage and the fans chart with one line per fan](docs/screenshots/graph-overlay-hud.png) |
+| ![Home in light mode](docs/screenshots/home-laptop-light.png) | ![Settings: language, start page, light or dark, accent colors, transparency, interface size, animations](docs/screenshots/settings.png) |
 
-<p align="center"><img src="docs/screenshots/overlay-card.png" width="264" alt="The Card overlay (sample values): FPS 120, 8.3 ms and the frame-time line; CPU 88% and 67°; GPU 69% and 63°; RAM 4.3 GB, with small rings"></p>
+<p align="center"><img src="docs/screenshots/overlay-bar.png" alt="The overlay bar: FPS, average, 1% low and frame time, GPU, CPU, RAM, network, every fan and the frame-time line"></p>
 
-| Sessions (sample data) | Graphs (real time) |
+| The Card | The graph overlay |
 |---|---|
-| ![Sessions page: games grouped with their sessions, the report of a session with its main numbers, comparison with earlier sessions, what was noticed and what would likely help](docs/screenshots/sessions.png) | ![Graphs page: CPU and GPU temperature, RAM, CPU and GPU usage, download and every fan's speed in real time](docs/screenshots/graphs.png) |
+| <img src="docs/screenshots/overlay-card.png" width="302" alt="The Card overlay: FPS, frame time and its line; CPU, GPU and RAM with small rings"> | <img src="docs/screenshots/graph-overlay-hud.png" width="200" alt="Graph overlay: FPS, frame time, GPU temperature with the hot spot, CPU usage and the fans"> |
 
-| PC check: "Is something slowing your PC right now?" and the full scan | Overlay settings |
+| Graphs (real time) | Hardware |
 |---|---|
-| ![PC check: the right-now check with the processor, memory, drives, CPU temperature and GPU numbers and "Nothing is slowing your PC right now", the health score 100, the full scan with what needs attention and what is good to know](docs/screenshots/pc-check.png) | ![Overlay page: live preview of the bar, density, position, appearance and the metrics it shows, including the fan speeds](docs/screenshots/overlay-settings.png) |
+| ![Graphs: temperatures, usage and FPS, each unit on its own scale](docs/screenshots/graphs.png) | ![Hardware: every part with its live readings, and the warnings you can switch off one by one](docs/screenshots/hardware.png) |
 
-| Graph overlay settings | |
+| Network usage (sample data) | Sessions (sample data) |
 |---|---|
-| ![Graph overlay page: live preview, chart picker, time span, motion, color themes, size and layout](docs/screenshots/graph-overlay.png) | |
+| ![Network usage: the days, the parts of the chosen day, its hours and its programs](docs/screenshots/network-usage.png) | ![Sessions: the list of games, the report of a session with its chart, what was noticed and what would likely help](docs/screenshots/sessions.png) |
+
+| Overlay | Graph overlay |
+|---|---|
+| ![Overlay page: the preview, design, density and place on the screen](docs/screenshots/overlay-settings.png) | ![Graph overlay page: the preview, the charts to show, style, color and size](docs/screenshots/graph-overlay.png) |
+
+<p align="center"><img src="docs/screenshots/pc-check.png" width="660" alt="PC check: is something slowing your PC right now, and the full scan"></p>
+
+CPU temperature, CPU power and FPS in these pictures are sample values (they were taken without administrator rights and without a game).
 
 ### Download and install
 
@@ -96,8 +96,8 @@ It is built to stay out of your game's way.
   - The battery shows charge, rate, capacities, health and cycles, as far as the battery reports them - *Not reported* instead of a made-up 0.
 - **Live usage** on the right: GPU and CPU cards with a live chart, RAM, storage, disk read / write, network (click it for the usage history) and the last game session.
 - **Fans, honestly:** a fan is drawn once its channel has shown a speed; a header that never turned is a dashed mount with "?". The same fan read through two chips counts once. With no channels reported, no fans are drawn.
-- **Start animation** (Personalize): the Lmonitor logo, your PC's brand and what was detected, then the PC comes in and lands on Home. A click or a key skips it.
-- The classic Home (welcome card, Smart insights, performance chart) is still available: Personalize > Home page.
+- **Start animation** (Settings): the Lmonitor logo, your PC's brand and what was detected, then the PC comes in and lands on Home. A click or a key skips it.
+- The classic Home (welcome card, Smart insights, performance chart) is still available: the *Classic* tab of Home, or *Settings > Open with*.
 
 ### What the overlay can show
 
@@ -116,31 +116,28 @@ Every item can be switched on or off; *Density* presets (Compact / Balanced / De
 
 ### Graph overlay
 
-Small **live line charts** over your game - FPS, frame time, GPU / CPU temperature, usage and power, and **fans** (one line per fan), up to 6 per graph, two graphs. *Real time* (last 10 seconds, 4 readings a second) or *1 minute*, Gaming HUD or Clean style, 7 color themes, drag it by its top edge, **F10** shows and hides it.
+Small **live line charts** over your game - FPS, frame time, GPU / CPU temperature, usage and power, and **fans** (one line per fan), up to 6 per graph, two graphs. *Real time* (last 10 seconds; FPS 8 and everything else 4 readings a second) or *1 minute*, Gaming HUD or Clean style, 7 color themes, drag it by its top edge, **F10** shows and hides it.
 
 ### Light on your games
 
 Measured on the author's laptop (RTX 4070 Laptop + Intel Iris Xe, 144 Hz screen):
 - The window is drawn on the GPU that drives the screen, not on the game GPU, and stops completely while a full-screen game is in front.
-- With the window closed Lmonitor uses about 0.5 - 0.9 % of one CPU core (v1.29.0; an NVIDIA card is read once, not also through the sensor library). The window appears about 1.1 s after start.
-- The window (as % of one CPU core):
-  - Home: about 15 - 19 %.
-  - Graphs page: about 10 % in the 1-minute view, about 20 % in real time.
-  - Pages without moving parts: about 1 %.
-  - Charts redraw only as often as their line moves. Nothing on Home is drawn while you play.
+- With the window closed Lmonitor uses about 1 % of one CPU core, 2 - 4 % with the bar on (v1.40.0).
+- The window draws its moving parts with every frame of the screen since 1.40.0: on a 144 Hz screen Home takes about 60 - 70 % of one core and the live charts about 45 % (most of it is what any 144 Hz window costs here). Pages without moving parts: about 1 - 5 %. Windows' battery saver brings the movement down to 30 steps a second.
+- Nothing of the window is drawn while you play.
 - No freeze under full load, RivaTuner gets a *do not hook* profile, PresentMon tracks frame times only.
 
 Not measured yet: the effect on FPS inside real games (please report what you see).
 
 ### The window
 
-- **Graphs** and **Hardware:** live charts (including every fan's speed) and detailed CPU, GPU, memory, storage, network and system information; **warnings** when a part gets very hot, slows down from heat or memory is almost full.
-- **Network usage:** live speeds, your connection and downloads / uploads per day, hour and program (Windows' own records). If those records cannot be read, Lmonitor's own measurements are shown instead of an empty page.
+- **Graphs** and **Hardware:** live charts (including every fan's speed) and every part with its facts; **warnings** when a part gets very hot, memory or a drive is almost full, the battery is worn or the frame rate drops - each can be switched off.
+- **Network usage:** live speeds, your connection and downloads / uploads per day, part of the day, hour and program (Windows' own records). If those records cannot be read, Lmonitor's own measurements are shown instead of an empty page.
 - **Sessions:** one row per game; each session gets a report (average FPS, 1% / 0.1% lows, temperatures, power), what limited the frame rate, what would likely help, comparison with earlier sessions, *Run a benchmark*, *Save as picture* and *Export for AI analysis*.
 - **PC check:** *Is something slowing your PC right now?* - a few seconds of watching that names what slows the PC down at this moment (also in the tray menu as *Why is my PC slow?*) - and a full read-only scan with an explainable health score, *Needs attention* and *Good to know* apart, and HTML / JSON export.
 - **Optimizer:** safe, reversible changes (startup programs, power plans, presets, temp files) with **Undo**; no service tweaks, no registry sweeps, no overclocking.
 - **Storage:** what takes space; cleanup shows how much it frees before deleting anything.
-- **Personalize:** light or dark, accent colors, interface size, **English or Persian** (right-to-left), Home page style, start animation, start with Windows.
+- **Settings:** light or dark, accent colors, transparency, interface size, animations, **English or Persian** (right-to-left), Home page style, start animation, start with Windows.
 - **Updates:**
   - Lmonitor checks GitHub Releases at start and every 3 hours.
   - Before it runs an update, it checks the update's Ed25519 signature and the installer's SHA-256. How to publish one: [docs/RELEASING.md](docs/RELEASING.md).
@@ -149,7 +146,7 @@ Everything is saved in `%APPDATA%\Lmonitor\settings.json`.
 
 ### Requirements
 
-- Windows 10 / 11, 64-bit, **administrator rights** (for the hardware sensors).
+- Windows 10 (version 1809 or newer) / 11, 64-bit, **administrator rights** (for the hardware sensors).
 - **CPU temperature and power** need the [PawnIO](https://pawnio.eu) driver on many CPUs (the installer offers it). **FPS** comes from the bundled [PresentMon](https://github.com/GameTechDev/PresentMon).
 - **Games with anti-cheat:** Lmonitor injects nothing and reads no game memory. CPU sensors use a kernel driver; **Anti-cheat safe mode** (on by default) stops using it while a known protected game runs. Use at your own risk.
 - No telemetry: Lmonitor only contacts GitHub Releases to look for updates.
@@ -208,31 +205,23 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 
 طوری ساخته شده که سربار کمی روی بازی داشته باشد.
 
-> **وضعیت: نسخه‌ی ۱٫۳۱٫۵.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند و نقشه‌ی رومیزی هنوز روی یک رایانه‌ی رومیزی واقعی امتحان نشده است. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
+> **وضعیت: نسخه‌ی ۱٫۴۰٫۰.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند؛ گرافیک‌های AMD و Intel، لپ‌تاپ‌های دیگر و رایانه‌های رومیزی فقط با سخت‌افزار شبیه‌سازی‌شده بررسی شده‌اند. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
 
 ### چه چیزی تازه است
 
-- **خط فریم‌تایم روان و واقعی (۱٫۳۱٫۵):** خط کارت دو ثانیه‌ی آخرِ فریم‌های واقعی را با مقیاس زمانی ثابت نشان می‌دهد و به جای پرش، نرم حرکت می‌کند؛ مقیاس ارتفاعش ثابت می‌ماند و حلقه‌ها نرم به عدد تازه می‌رسند.
-- **کارت، از نو (۱٫۳۱٫۴):** یک ویجت کوچک و آرام (۱۷۶ × ۱۰۴ پیکسل): عدد FPS و خط فریم‌تایم بالا، بار CPU / GPU و RAM کنار هم با حلقه‌های کوچک، و دماها کنار اسمشان؛ با رنگ‌های آرام. عنوان پنجره‌ی به‌روزرسانی اجباری در فارسی دیگر از کادرش بیرون نمی‌زند.
-- **کارت کوچک‌تر (۱٫۳۱٫۳):** کارت خیلی کوچک‌تر و ساده‌تر شد (۲۰۰ × ۱۵۸ پیکسل). در *اورلی > ظاهر کارت* اندازه‌اش (۸۰ تا ۱۶۰٪) و پس‌زمینه‌اش (۰ تا ۱۰۰٪، تا بدون پس‌زمینه) را تنظیم کن.
-- **کارت، ظاهر نهایی (۱٫۳۱٫۲):** یک کارت عمودی ثابت و یکسان برای همه: FPS با فریم‌تایم و خط فریم‌تایم، دما و بار CPU و GPU، و RAM مصرفی - هر کدام با یک حلقه (دما زرد، بار سبز، قرمز وقتی بالاست). فعلاً تنظیم جداگانه‌ای ندارد.
-- **به‌روزرسانی روشن‌تر (۱٫۳۱٫۲):** نوار دانلود درصد، مگابایت، سرعت و زمان باقی‌مانده‌ی واقعی را نشان می‌دهد؛ پنجره‌ی به‌روزرسانی اجباری ساده می‌گوید چه می‌شود و تنظیمات و تاریخچه‌ی بازی‌ها حفظ می‌شوند.
-- **کارت، از نو طراحی شد (۱٫۳۱٫۱):** یک ظاهر یکدست - یک فونت، عددهای سفید، حلقه‌های آبی برای بار و نعنایی برای دما (زرد / قرمز فقط وقتی واقعاً گرم / داغ است). اورلی همیشه انگلیسی است.
+- **ظاهر تازه (۱٫۴۰٫۰):** پنل‌های شیشه‌ای، نوار کناری گروه‌بندی‌شده، دکمه‌ی برگشت و جستجوی صفحه‌ها با Ctrl+K، روشن / تیره / مثل ویندوز، شش رنگ خاص (آبی کبالتی، بنفش اسطوخودوسی، گلبهی، آجری مسی، سبز نعنایی، آبی نفتی) و *کاهش شفافیت*. «شخصی‌سازی» حالا **تنظیمات** است.
+- **خانه (۱٫۴۰٫۰):** خنک‌کننده‌ی لپ‌تاپ با پره‌ها و لوله‌های حرارتی کشیده شده و همه‌ی قطعه‌ها، خود هیت‌سینک هم، با یک کلیک باز می‌شوند. CPU و کارت گرافیک سرعت فن خودشان را نشان می‌دهند.
+- **نمودار خودت (۱٫۴۰٫۰):** در نمودارها خط دما، مصرف، توان، FPS، شبکه و فن را اضافه یا پنهان کن؛ هر واحد مقیاس خودش را دارد.
+- **سخت‌افزار، قطعه به قطعه (۱٫۴۰٫۰):** هر قطعه با عددهای زنده‌اش؛ با یک کلیک جزئیاتش باز می‌شود و روی نقشه نشانش می‌دهد.
+- **مصرف اینترنت خوانا (۱٫۴۰٫۰):** فهرست روزها؛ هر روز مجموع، چهار بخش و برنامه‌هایش را نشان می‌دهد و هر بخش ساعت‌هایش را.
+- **FPS که عقب نمی‌ماند (۱٫۴۰٫۰):** اورلی هر فریم را دنبال می‌کند و نمودارها روان حرکت می‌کنند، ولی رقم‌ها حداکثر دو بار در ثانیه عوض می‌شوند تا خوانا باشند. وقتی PresentMon از ویندوز فریمی نگیرد، Lmonitor خودش مستقیم می‌خواند.
+- **اورلی‌ها (۱٫۴۰٫۰):** پیش‌نمایش وقتی اورلی خاموش است هم کار می‌کند؛ موارد نوار دسته‌بندی شده‌اند؛ نُه جای آماده روی صفحه، یا کشیدن در پیش‌نمایش.
+- **امن‌تر (۱٫۴۰٫۰):** خراب شدن فایل تنظیمات دیگر تنظیماتت را از بین نمی‌برد، به‌روزرسانی پیش از اجرا بررسی می‌شود و حسگری که قطع شود `--` نشان می‌دهد.
 - **طرح تازه‌ی اورلی: کارت (۱٫۳۱٫۰):** *اورلی > طراحی > کارت*: برای هر گروه یک کاشی - عدد بزرگ FPS با فریم‌تایم و خط فریم‌تایم، حلقه‌های بار و دمای CPU / GPU، و RAM با حلقه‌اش. همان عددهای زنده و رنگ‌های هشدار نوار؛ نوار کلاسیک همچنان پیش‌فرض است.
-- **عددهای پایدارتر و صادق‌تر (۱٫۳۱٫۰):** در بازی دما، توان و کلاک CPU در اورلی هر ثانیه خوانده می‌شوند (قبلاً هر دو ثانیه)؛ میانگین و ۱٪ Low در هر خوانش روی ۱۰ ثانیه‌ی اخیر حساب می‌شوند (۱٫۳۰٫۱)؛ سرعت شبکه با عقب رفتن ساعت ویندوز یخ نمی‌زند و وقتی خوانده نشود `--` نشان می‌دهد نه سرعت قدیمی. دکمه‌ی «بعداً» در نوار به‌روزرسانی و باز کردن یک بازی در Sessions دوباره درست کار می‌کنند.
-- **FPS لحظه‌ای (۱٫۳۰٫۰):** FPS و زمان فریم اورلی در حدود ۰٫۲ ثانیه بازی را دنبال می‌کنند. ویندوز فریم‌ها را ثانیه‌ای یک بار می‌داد؛ حالا Lmonitor تا وقتی اورلی آن‌ها را نشان می‌دهد هر یک‌دهم ثانیه آن‌ها را می‌گیرد.
 - **نقطه‌ی داغ GPU (۱٫۳۰٫۰):** داغ‌ترین نقطه‌ی تراشه‌ی گرافیک کنار دمای GPU در اورلی‌ها، نمودارها، رایانه‌ی شما و داشبورد، اگر کارت آن را گزارش کند.
-- **اورلی تمیزتر (۱٫۳۰٫۰):** نام گروه‌ها و عددها درشت و پررنگ، واحدها کم‌رنگ‌تر، جداکننده‌های نازک - و نه بلندتر از قبل. فونت انتخابی شما حالا روی نوار اعمال می‌شود.
-- **رنگ منطقی دما (۱٫۳۰٫۰):** سفید عادی، زرد گرم، قرمز داغ، قرمز تیره در مرز تحمل - با مرز جدا برای هر قطعه (CPU، GPU، نقطه‌ی داغ، درایو، برد).
 - **چرا رایانه‌ام کند است؟ (۱٫۲۹٫۰):** بررسی رایانه (و منوی آیکن کنار ساعت) چند ثانیه رایانه را زیر نظر می‌گیرد و می‌گوید همین حالا چه چیزی آن را کند کرده - برنامه‌های پرمصرف با نام، کارهای پس‌زمینه‌ی ویندوز (اسکن ویروس، به‌روزرسانی، فهرست‌کردن فایل‌ها)، محدودیت دما، صرفه‌جویی باتری - به زبان ساده و همراه با کاری که می‌شود کرد.
-- **سبک‌تر و سریع‌تر (۱٫۲۹٫۰):** کارت NVIDIA یک بار خوانده می‌شود نه دو بار (مصرف پس‌زمینه تقریباً نصف شد) و پنجره حدود نیم ثانیه زودتر باز می‌شود.
-- **FPS که عقب نمی‌ماند (۱٫۲۸٫۲):** عدد FPS اورلی تازه‌ترین فریم‌ها را دنبال می‌کند، پس افت ناگهانی تقریباً به همان سرعتی دیده می‌شود که ویندوز فریم‌ها را می‌رساند. بازی‌ای که هنگ کند همان لحظه نشان داده می‌شود، نه با عدد قبلی‌اش.
-- **دور فن‌ها در هر دو اورلی (۱٫۲۸٫۲):** همه‌ی فن‌هایی که رایانه گزارش می‌دهد، هر کدام با نام و دورش، در نوار و به‌صورت نموداری با یک خط برای هر فن.
-- **نمودارهای روان‌تر و سبک‌تر (۱٫۲۸٫۲):** بدون جای خالی هنگام باز شدن و بدون پله‌ی عددهای تکراری، و نمودارها فقط به اندازه‌ی حرکت خطشان دوباره کشیده می‌شوند.
-- **فن‌های واقعی تو (۱٫۲۸٫۱):** نقشه‌ی رومیزی فن‌هایی را می‌کشد که مادربرد واقعاً در حال چرخش گزارش می‌دهد، نه یک عدد ثابت. هر قطعه دقیقاً همان جایی کلیک می‌خورد که کشیده شده.
 - **لوگوی تازه و به‌روزرسانی امضاشده (۱٫۲۸٫۱):** هر به‌روزرسانی پیش از اجرا با امضای دیجیتال بررسی می‌شود و یک نسخه می‌تواند «ضروری» علامت بخورد.
-- **فقط دوبعدی (۱٫۲۸٫۰):** نمای سه‌بعدی حذف شد. نقشه‌ی رومیزی دور مادربرد از نو طراحی شد، نقشه‌ی لپ‌تاپ از چیدمان خنک‌کاری مدلت پیروی می‌کند، و منبع تغذیه فقط تا جایی نشان داده می‌شود که واقعاً خواندنی است.
-- فهرست کامل: [۱٫۳۱٫۰](docs/RELEASE_NOTES_v1.31.0.md) · [۱٫۳۰٫۰](docs/RELEASE_NOTES_v1.30.0.md) · [۱٫۲۹٫۰](docs/RELEASE_NOTES_v1.29.0.md) · [۱٫۲۸٫۲](docs/RELEASE_NOTES_v1.28.2.md) · [۱٫۲۸٫۱](docs/RELEASE_NOTES_v1.28.1.md) · [۱٫۲۸٫۰](docs/RELEASE_NOTES_v1.28.0.md).
+- فهرست کامل: [۱٫۴۰٫۰](docs/RELEASE_NOTES_v1.40.0.md) · [۱٫۳۱٫۰](docs/RELEASE_NOTES_v1.31.0.md) · [۱٫۳۰٫۰](docs/RELEASE_NOTES_v1.30.0.md) · [۱٫۲۹٫۰](docs/RELEASE_NOTES_v1.29.0.md) · [۱٫۲۸٫۲](docs/RELEASE_NOTES_v1.28.2.md) · [۱٫۲۸٫۱](docs/RELEASE_NOTES_v1.28.1.md) · [۱٫۲۸٫۰](docs/RELEASE_NOTES_v1.28.0.md).
 
 ### تصاویر
 
@@ -244,7 +233,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 |---|---|
 | ![صفحه‌ی خانه: رایانه‌ی رومیزی دور مادربرد، با CPU، رم، درایو NVMe، کارت گرافیک، فن‌های کیس، درایوها و منبع تغذیه، هر کدام با عددش](docs/screenshots/home-desktop-fa.png) | ![کارت گرافیک باز شده: فن‌ها، هیت‌سینک، تراشه، حافظه‌ی گرافیک و توان، مشخصات در پنل کناری](docs/screenshots/desktop-part-open-fa.png) |
 
-گیف انیمیشن شروع و تصاویر اورلی‌ها، نمودارها و جلسه‌ها در بخش انگلیسی (بالای همین صفحه) هستند.
+گیف انیمیشن شروع و تصاویر اورلی‌ها، نمودارها، سخت‌افزار و جلسه‌ها در بخش انگلیسی (بالای همین صفحه) هستند. دما و توان CPU و FPS در تصاویر عددهای نمونه‌اند.
 
 ### دانلود و نصب
 
@@ -270,8 +259,8 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
   - فن وقتی کشیده می‌شود که کانالش دست‌کم یک بار دور نشان داده باشد.
   - کانکتوری که هرگز نچرخیده با «?» نشان داده می‌شود.
   - فنی که از دو تراشه خوانده شود یک بار حساب می‌شود.
-- **انیمیشن شروع** (شخصی‌سازی): لوگوی Lmonitor، برند رایانه‌ات و آنچه شناسایی شد، بعد رایانه وارد می‌شود و روی خانه می‌نشیند. یک کلیک یا یک کلید ردش می‌کند.
-- خانه‌ی کلاسیک هنوز هست: شخصی‌سازی > صفحه‌ی خانه.
+- **انیمیشن شروع** (تنظیمات): لوگوی Lmonitor، برند رایانه‌ات و آنچه شناسایی شد، بعد رایانه وارد می‌شود و روی خانه می‌نشیند. یک کلیک یا یک کلید ردش می‌کند.
+- خانه‌ی کلاسیک هنوز هست: زبانه‌ی *کلاسیک* در خانه، یا تنظیمات > باز شدن با.
 
 ### اورلی چه چیزهایی نشان می‌دهد
 
@@ -292,18 +281,15 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 
 ### اورلی نمودار
 
-**نمودارهای خطی زنده** روی بازی - FPS، فریم‌تایم، دما، مصرف و توان GPU / CPU و **فن‌ها** (یک خط برای هر فن)، تا ۶ تا در هر نمودار و دو نمودار جدا. *لحظه‌ای* (۱۰ ثانیه‌ی آخر، ۴ خواندن در ثانیه) یا *۱ دقیقه*، ظاهر HUD گیمینگ یا ساده، ۷ تم رنگی، جابه‌جایی با کشیدن لبه‌ی بالا، و **F10** برای نمایش / پنهان.
+**نمودارهای خطی زنده** روی بازی - FPS، فریم‌تایم، دما، مصرف و توان GPU / CPU و **فن‌ها** (یک خط برای هر فن)، تا ۶ تا در هر نمودار و دو نمودار جدا. *لحظه‌ای* (۱۰ ثانیه‌ی آخر؛ FPS هشت بار و بقیه چهار بار در ثانیه) یا *۱ دقیقه*، ظاهر HUD گیمینگ یا ساده، ۷ تم رنگی، جابه‌جایی با کشیدن لبه‌ی بالا، و **F10** برای نمایش / پنهان.
 
 ### سبک روی بازی
 
 اندازه‌گیری روی لپ‌تاپ سازنده (RTX 4070 Laptop + Intel Iris Xe، صفحه‌ی ۱۴۴ هرتز):
 - پنجره روی کارت گرافیکی کشیده می‌شود که به صفحه وصل است، نه کارت گرافیک بازی، و وقتی بازی تمام‌صفحه جلوست کاملاً متوقف می‌شود.
-- وقتی پنجره بسته است حدود ۰٫۵ تا ۰٫۹٪ یک هسته‌ی CPU مصرف می‌کند (نسخه‌ی ۱٫۲۹٫۰). پنجره حدود ۱٫۱ ثانیه پس از اجرا دیده می‌شود.
-- پنجره (درصد یک هسته‌ی CPU):
-  - خانه: حدود ۱۵ تا ۱۹٪.
-  - صفحه‌ی نمودارها: حدود ۱۰٪ در نمای یک‌دقیقه‌ای و حدود ۲۰٪ در حالت لحظه‌ای.
-  - صفحه‌های بی‌حرکت: حدود ۱٪.
-  - نمودارها فقط به اندازه‌ی حرکت خطشان دوباره کشیده می‌شوند و هنگام بازی هیچ چیزی از خانه کشیده نمی‌شود.
+- وقتی پنجره بسته است حدود ۱٪ یک هسته‌ی CPU مصرف می‌کند و با نوار روشن ۲ تا ۴٪ (نسخه‌ی ۱٫۴۰٫۰).
+- از ۱٫۴۰٫۰ بخش‌های متحرک پنجره با هر فریم صفحه کشیده می‌شوند: روی صفحه‌ی ۱۴۴ هرتز، خانه حدود ۶۰ تا ۷۰٪ یک هسته و نمودارهای زنده حدود ۴۵٪ می‌گیرند. صفحه‌های بی‌حرکت حدود ۱ تا ۵٪. ذخیره‌ی باتری ویندوز حرکت‌ها را به ۳۰ گام در ثانیه می‌رساند.
+- هنگام بازی هیچ چیزی از پنجره کشیده نمی‌شود.
 - زیر بار کامل فریز نمی‌کند، RivaTuner پروفایل «وصل نشو» می‌گیرد و PresentMon فقط فریم‌تایم را دنبال می‌کند.
 
 هنوز اندازه‌گیری نشده: اثر روی FPS در بازی‌های واقعی (لطفاً تجربه‌ات را گزارش کن).
@@ -316,7 +302,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 - **بررسی رایانه:** «آیا چیزی همین حالا رایانه‌ات را کند کرده است؟» - چند ثانیه زیر نظر گرفتن که می‌گوید در این لحظه چه چیزی رایانه را کند کرده (در منوی آیکن کنار ساعت هم هست) - و یک اسکن کامل فقط‌خواندنی با امتیاز سلامت قابل‌توضیح، «نیاز به توجه» و «خوب است بدانی» جدا، و خروجی HTML / JSON.
 - **بهینه‌ساز:** تغییرهای امن و برگشت‌پذیر با **Undo**؛ بدون دست‌کاری سرویس‌ها، پاک‌سازی دسته‌جمعی رجیستری یا اورکلاک.
 - **ذخیره‌سازی:** چه چیزی فضا گرفته؛ پاک‌سازی قبل از حذف نشان می‌دهد چقدر آزاد می‌شود.
-- **شخصی‌سازی:** روشن یا تیره، رنگ اصلی، اندازه‌ی رابط، **انگلیسی یا فارسی** (راست‌به‌چپ)، سبک صفحه‌ی خانه، انیمیشن شروع و اجرا با ویندوز.
+- **تنظیمات:** روشن یا تیره، رنگ اصلی، شفافیت، اندازه‌ی رابط، انیمیشن‌ها، **انگلیسی یا فارسی** (راست‌به‌چپ)، سبک صفحه‌ی خانه، انیمیشن شروع و اجرا با ویندوز.
 - **آپدیت:**
   - موقع اجرا و هر ۳ ساعت در GitHub Releases دنبال نسخه‌ی جدید می‌گردد.
   - پیش از اجرای هر به‌روزرسانی، امضای Ed25519 آن و SHA-256 نصب‌کننده را بررسی می‌کند.
@@ -325,7 +311,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 
 ### نیازمندی‌ها
 
-- ویندوز ۱۰ / ۱۱، ۶۴ بیتی، با **دسترسی ادمین** (برای سنسورهای سخت‌افزار).
+- ویندوز ۱۰ (نسخه‌ی ۱۸۰۹ یا جدیدتر) / ۱۱، ۶۴ بیتی، با **دسترسی ادمین** (برای سنسورهای سخت‌افزار).
 - **دما و توان CPU** روی بسیاری از پردازنده‌ها به درایور [PawnIO](https://pawnio.eu) نیاز دارد (نصب‌کننده پیشنهادش می‌دهد). **FPS** با [PresentMon](https://github.com/GameTechDev/PresentMon) همراه برنامه گرفته می‌شود.
 - **بازی‌های دارای ضدتقلب:** Lmonitor چیزی تزریق نمی‌کند و حافظه‌ی بازی را نمی‌خواند. سنسورهای CPU از یک درایور سطح کرنل خوانده می‌شوند؛ **حالت امن ضدتقلب** (پیش‌فرض روشن) تا وقتی یک بازی محافظت‌شده‌ی شناخته‌شده باز است از آن استفاده نمی‌کند. مسئولیت استفاده با خودت است.
 - بدون تله‌متری: Lmonitor فقط برای پیدا کردن آپدیت به GitHub Releases وصل می‌شود.

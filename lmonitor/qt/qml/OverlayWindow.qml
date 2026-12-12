@@ -44,7 +44,7 @@ Window {
     Component.onCompleted: fit()
     title: Tr.t("Lmonitor overlay")
 
-    readonly property string edge: ({left: "left", right: "right", center: "center"})[backend.settings.pos] || ""
+    readonly property string edge: ({left: "left", right: "right", center: "center", ml: "left", mc: "center", mr: "right", bl: "left", bc: "center", br: "right"})[backend.settings.pos] || ""
     Loader {
         id: ld
         anchors.fill: parent

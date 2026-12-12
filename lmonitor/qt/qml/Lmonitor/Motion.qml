@@ -10,7 +10,7 @@ QtObject {
     property bool reduced: false        // "Reduced motion": no ambient movement at all
     property real t: 0                  // seconds, only grows while running
     property real sceneScale: 1         // screen pixels per drawing unit (sharp highlight layers)
-    property bool lowEnd: false         // a weak PC (backend.lowEnd): the clock steps 30 times a second, not 50
+    property bool lowEnd: false         // a weak PC (backend.lowEnd): 30 steps a second instead of every frame
     signal stepped(real dt)
     // -1..1 slow wave (period in seconds); 0 while motion is reduced
     function wave(period, phase) { return reduced ? 0 : Math.sin((t / period + (phase || 0)) * 2 * Math.PI) }
@@ -18,20 +18,24 @@ QtObject {
     function breathe(period, phase) { return reduced ? 0 : 0.5 - 0.5 * Math.cos((t / period + (phase || 0)) * 2 * Math.PI) }
     function mix(a, b, k) { return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k) }
     property real _last: 0
-    // A plain timer, not a per-frame animation: a per-frame animation makes Qt draw the window
-    // at the screen's full refresh rate (144 Hz on many laptops) even when nothing changed;
-    // with the timer the window is drawn at most 50 times a second.
+    function step(dt) { m.t += dt; m.stepped(dt) }
+    // One step for every frame of the window (1.40.0): 30 steps a second on a 144 Hz screen made the
+    // fans, the air and the heat move in visible jerks. The live lines of the page draw every frame
+    // anyway, and what moves here is only moved or turned, never drawn again (see HeatDash).
+    property FrameAnimation frames: FrameAnimation {
+        running: m.active && !m.reduced && !m.lowEnd
+        onTriggered: m.step(Math.min(smoothFrameTime, 0.05))          // after a hiccup: no jump
+    }
     property Timer ticker: Timer {
-        interval: m.lowEnd ? 50 : 33; repeat: true
-        running: m.active && !m.reduced
+        interval: 33; repeat: true
+        running: m.active && !m.reduced && m.lowEnd
         onRunningChanged: m._last = 0
         onTriggered: {
             var now = Date.now() / 1000
             if (m._last === 0) { m._last = now; return }
             var dt = Math.min(now - m._last, 0.1)          // after a hiccup: no jump
             m._last = now
-            m.t += dt
-            m.stepped(dt)
+            m.step(dt)
         }
     }
 }

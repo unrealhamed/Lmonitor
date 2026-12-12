@@ -3,30 +3,50 @@ import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
 // Choice of a few options. model: list of strings; `index` is the selected one (-1 = none).
-// The track is sunk into the card; the chosen option is a raised tile.
+// A sunk well with the chosen option as a raised glass tile that slides between options. Each
+// option is as wide as its text; given another width, the options share the difference.
 Rectangle {
     id: root
     property var model: []
     property int index: 0
     signal picked(int i)
-    height: 36; radius: 9
-    color: Tokens.bg0
-    border.width: 1; border.color: Tokens.line
+    implicitWidth: natural + 6
+    width: implicitWidth
+    height: 32; radius: 10
+    color: Tokens.well
+    property real natural: 0
+    readonly property real extra: (width - 6 - natural) / Math.max(1, model.length)
+    function measure() {
+        var w = 0
+        for (var i = 0; i < rep.count; ++i) { var it = rep.itemAt(i); if (it) w += it.need }
+        natural = w + 2 * Math.max(0, rep.count - 1)
+    }
+    readonly property Item at: { rep.count; natural; return index >= 0 ? rep.itemAt(index) : null }
+    Rectangle {                                   // the raised tile under the chosen option
+        visible: root.at !== null
+        x: root.at ? root.at.x + 3 : 3; y: 3; width: root.at ? root.at.width : 0; height: root.height - 6
+        radius: 7; color: Tokens.raised
+        border.width: 1; border.color: Tokens.line
+        Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Rectangle { x: 6; y: 1; width: parent.width - 12; height: 1; color: Tokens.glassHi }
+    }
     Row {
-        anchors.fill: parent; anchors.margins: 3; spacing: 2
+        x: 3; y: 3; height: root.height - 6; spacing: 2
         Repeater {
+            id: rep
             model: root.model
-            Rectangle {
+            onItemAdded: Qt.callLater(root.measure)
+            onItemRemoved: Qt.callLater(root.measure)
+            Item {
                 readonly property bool on: index === root.index
-                width: (root.width - 6 - 2 * (root.model.length - 1)) / root.model.length; height: parent.height
-                radius: 7
-                color: on ? (Tokens.light ? Tokens.card : Tokens.raised)
-                          : (segMouse.containsMouse ? Tokens.fg(0.04) : "transparent")
-                border.width: on ? 1 : 0; border.color: Tokens.line
-                Text { anchors.centerIn: parent; text: Tr.t(modelData)
-                       color: parent.on ? Tokens.text : Tokens.sub
-                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody
-                       font.weight: parent.on ? Font.DemiBold : Font.Medium }
+                readonly property real need: txt.implicitWidth + 24
+                onNeedChanged: Qt.callLater(root.measure)
+                width: Math.max(10, need + root.extra); height: parent.height
+                Text { id: txt; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 8); horizontalAlignment: Text.AlignHCenter
+                       elide: Text.ElideRight; text: Tr.t(modelData)
+                       color: parent.on || segMouse.containsMouse ? Tokens.text : Tokens.sub
+                       font.family: Tokens.font; font.pointSize: 8.7
+                       font.weight: parent.on ? Font.DemiBold : Font.Normal }
                 MouseArea { id: segMouse; anchors.fill: parent; hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor; onClicked: root.picked(index) }
             }

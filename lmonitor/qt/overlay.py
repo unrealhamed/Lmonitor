@@ -11,7 +11,7 @@ import time
 from PySide6.QtCore import QObject, Qt, QTimer, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
 
-from lmonitor.engine import Logger, Settings, Theme, WinApi
+from lmonitor.engine import Logger, Settings, WinApi
 
 VK_F9 = 0x78
 SLIDE = 0.35            # seconds for one slide
@@ -74,21 +74,46 @@ class OverlayHost(QObject):
         ww, wh = int(w.width()), int(w.height())
         if S["pos"] == "custom" and S["x"] is not None and S["y"] is not None:
             x, y = g.x() + S["x"] / dpr, g.y() + S["y"] / dpr
-        elif S["pos"] == "center":
-            x, y = g.x() + (g.width() - ww) / 2, g.y()
-        elif S["pos"] == "right":                     # flush with the right edge
-            x, y = g.x() + g.width() - ww, g.y()
-        else:                                         # flush with the left edge
-            x, y = g.x(), g.y()
+        else:                                         # one of nine places, flush with the edges
+            fx, fy = self.place_of(S["pos"])
+            x, y = g.x() + (g.width() - ww) * fx, g.y() + (g.height() - wh) * fy
         x = max(g.x(), min(g.x() + g.width() - ww, x))      # stay on the display
         y = max(g.y(), min(g.y() + g.height() - wh, y))
         return int(x), int(y)
 
+    @staticmethod
+    def place_of(pos):
+        """A named place -> (across, down) as fractions of the free room."""
+        pos = {"left": "tl", "center": "tc", "right": "tr"}.get(pos, pos)
+        return ({"l": 0.0, "c": 0.5, "r": 1.0}.get(pos[1:], 0.0), {"t": 0.0, "m": 0.5, "b": 1.0}.get(pos[:1], 0.0))
+
+    def place(self, fx, fy):
+        """Put it at a place of its screen given as fractions (0..1), from the settings page's preview."""
+        sc, w = self.screen(), self.win
+        if w is None:
+            return
+        g, dpr = sc.geometry(), sc.devicePixelRatio()
+        fx, fy = max(0.0, min(1.0, fx)), max(0.0, min(1.0, fy))
+        self.b.set_many({"x": int(fx * max(0, g.width() - w.width()) * dpr), "y": int(fy * max(0, g.height() - w.height()) * dpr),
+                         "pos": "custom"})
+        self.bridge.settingsTouched()
+        self.apply()
+
+    def rel_place(self):
+        """Where it rests now, as fractions of its screen's free room (the preview shows it there)."""
+        if self.win is None:
+            return {"x": 0.0, "y": 0.0}
+        x, y = self._target()
+        g = self.screen().geometry()
+        fw, fh = max(1, g.width() - self.win.width()), max(1, g.height() - self.win.height())
+        return {"x": max(0.0, min(1.0, (x - g.x()) / fw)), "y": max(0.0, min(1.0, (y - g.y()) / fh))}
+
     def _slide_y(self, y, h):
-        """F9 mode: 0 = just above the display's top edge, 1 = resting place."""
+        """F9 mode: 0 = just past the display's nearest edge (top, or bottom for a low place), 1 = resting place."""
         if self.b.settings["show_mode"] != "hotkey" or self.moving:
             return y
-        y0 = self.screen().geometry().y() - h - 6
+        g = self.screen().geometry()
+        y0 = g.y() + g.height() + 6 if y + h / 2 > g.y() + g.height() * 0.66 else g.y() - h - 6
         return int(y0 + (y - y0) * ease(max(0.0, min(1.0, self.r))))
 
     def wanted(self):
@@ -292,8 +317,9 @@ class HudHost(QObject):
         if pos == "custom" and self.S("x") is not None and self.S("y") is not None:
             x, y = g.x() + self.S("x") / dpr, g.y() + self.S("y") / dpr
         else:
-            x = g.x() + HUD_MARGIN if pos in ("tl", "bl") else g.x() + g.width() - ww - HUD_MARGIN
-            y = g.y() + HUD_MARGIN if pos in ("tl", "tr") else g.y() + g.height() - wh - HUD_MARGIN
+            fx, fy = OverlayHost.place_of(pos)
+            x = g.x() + HUD_MARGIN + (g.width() - ww - 2 * HUD_MARGIN) * fx
+            y = g.y() + HUD_MARGIN + (g.height() - wh - 2 * HUD_MARGIN) * fy
         x = max(g.x(), min(g.x() + g.width() - ww, x))
         y = max(g.y(), min(g.y() + g.height() - wh, y))
         return int(x), int(y)

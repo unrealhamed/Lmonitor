@@ -10,8 +10,12 @@ Item {
     id: host
     property var page
     property string shownName: ""
+    property string ready: ""            // the picture that is being loaded for the next opening
     property string part: ""
     signal revealed()                    // the detail covers the stage: the picture can rest
+    property bool covered: false
+    onRevealed: covered = true
+    onHiding: covered = false
     signal hiding()                      // the picture should come back now
 
     // the detail scenes that exist (others: the part is only zoomed)
@@ -27,13 +31,14 @@ Item {
     function show(name, p, x, y, delay) {
         if (available.indexOf(name) < 0) return
         openTimer.name = name; openTimer.p = p
+        ready = name
         ox = x; oy = y
         openTimer.interval = Math.max(1, delay)
         openTimer.start()
     }
     function hide() {
         openTimer.stop()
-        if (shownName === "") return
+        if (shownName === "") { ready = ""; return }
         irisIn.stop()
         if (loader.item && loader.item.leave) loader.item.leave()
         closeSeq.restart()
@@ -44,6 +49,7 @@ Item {
         property string p: ""
         onTriggered: {
             if (host.page.openPart !== p) return
+            if (loader.status === Loader.Loading) { interval = 16; start(); return }      // a slow drive: a moment later
             host.part = p
             host.shownName = name
             host.opacity = 1
@@ -69,7 +75,7 @@ Item {
         PauseAnimation { duration: Motion.reduced ? 0 : 430 }
         ScriptAction { script: host.hiding() }
         NumberAnimation { target: host; property: "opacity"; to: 0; duration: 300; easing.type: Easing.InQuad }
-        ScriptAction { script: { host.shownName = ""; host.part = ""; host.iris = 0 } }
+        ScriptAction { script: { host.shownName = ""; host.ready = ""; host.part = ""; host.iris = 0 } }
     }
 
     // ---- the content (masked by a growing circle while the iris opens)
@@ -83,7 +89,9 @@ Item {
             maskThresholdMin: 0.5
             maskSpreadAtMin: 0.02
         }
-        Rectangle { anchors.fill: parent; color: Tokens.bg0 }
+        // covers the drawing while the iris opens or closes; once the drawing rests the wallpaper shows through
+        Rectangle { anchors.fill: parent; color: Tokens.bg0; opacity: host.covered ? 0 : 1; visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 250 } } }
         Item {                               // the detail is a picture: the same in Persian
             id: upright
             anchors.fill: parent
@@ -91,17 +99,17 @@ Item {
                         Scale { origin.x: upright.width / 2; origin.y: upright.height / 2; xScale: host.cam; yScale: host.cam }]
             Loader {
                 id: loader
-                active: host.shownName !== ""
-                source: active ? "details/" + host.shownName + ".qml" : ""
+                active: host.ready !== ""; asynchronous: true
+                source: active ? "details/" + host.ready + ".qml" : ""
                 readonly property var b: item && item.bounds ? item.bounds : [0, 0, 820, 640]
                 readonly property real fit: Math.min(upright.width / b[2], upright.height / b[3])
                 x: upright.width / 2 - (b[0] + b[2] / 2) * fit
                 y: upright.height / 2 - (b[1] + b[3] / 2) * fit
                 scale: fit
                 transformOrigin: Item.TopLeft
-                onLoaded: { item.page = host.page; item.part = host.part }
+                onLoaded: { item.page = host.page; item.part = host.part || openTimer.p }
             }
-            Binding { target: loader.item; property: "part"; value: host.part; when: loader.item !== null }
+            Binding { target: loader.item; property: "part"; value: host.part; when: loader.item !== null && host.part !== "" }
             Connections {
                 target: loader.item
                 ignoreUnknownSignals: true

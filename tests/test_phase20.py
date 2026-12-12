@@ -22,15 +22,15 @@ b.set_show("fps", False)
 chk("manual change -> custom", b.density() == "")
 # 1.19: one design ("Slate") in two modes
 d = b.ui_style("dark", "mint")
-chk("dark mode + mint", d["bg0"] == "#0E1014" and d["accent"] == "#2DD4A0" and d["light"] is False)
+chk("dark mode + mint", d["bg0"] == "#0E1014" and d["accent"] == "#4FD1B0" and d["light"] is False)
 for m in ("dark", "light"):
     u = b.ui_style(m, "blue")
     chk(m + " mode complete + blue accent", all(k in u for k in ("bg0","bg1","card","raised","line","lineStrong","text","sub",
                                                              "dim","accent","accentHover","accentText","warn","danger","info","light")))
-chk("light mode is light, accent darker for white", b.ui_style("light", "mint")["light"] is True
-    and b.ui_style("light", "mint")["accent"] == "#047857")
+chk("light mode is light, its accent", b.ui_style("light", "mint")["light"] is True
+    and b.ui_style("light", "mint")["accent"] == "#17A084")
 b.set_setting("ui_mode", "light"); b.set_setting("ui_accent", "pink")
 chk("settings stored", b.settings["ui_mode"] == "light" and b.settings["ui_accent"] == "pink")
 b.set_setting("ui_mode", "sepia"); b.set_setting("ui_accent", "gold")
-chk("unknown mode / accent fall back", b.settings["ui_mode"] == "dark" and b.settings["ui_accent"] == "mint")
+chk("unknown mode / accent fall back", b.settings["ui_mode"] == "dark" and b.settings["ui_accent"] == "blue")
 print("phase20: %d ok, %d failed" % (ok, bad))

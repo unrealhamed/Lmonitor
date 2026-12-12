@@ -85,7 +85,7 @@ Item {
                            text: st.s.type || "DIMM"; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.ExtraBold; font.letterSpacing: 4 }
                     Rectangle { visible: dv.laptop; x: dv.x0 + dv.sw * 0.08; y: st.yy + dv.sh * 0.15; width: dv.sw * 0.5; height: dv.sh * 0.5; radius: 3; color: "#D8DCE3" }
                     Text { visible: dv.laptop; x: dv.x0 + dv.sw * 0.08; y: st.yy + dv.sh * 0.33; width: dv.sw * 0.5; horizontalAlignment: Text.AlignHCenter
-                           text: (st.s.form || "SO-DIMM") + " " + (st.s.gb || "") + "GB"; color: "#2A303A"; font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.ExtraBold }
+                           text: Tr.t(st.s.form || "RAM") + " " + (st.s.gb || "") + "GB"; color: "#2A303A"; font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.ExtraBold }
                 }
             }
             DLabel {
@@ -93,7 +93,7 @@ Item {
                 ly: st.yy + dv.sh * 0.45; px: dv.x0 + dv.sw; py: st.yy + dv.sh * 0.45; delay: 1000 + index * 100
                 name: Tr.line(Tr.t("Slot") + " " + dv.slotName(st.s.slot) + " · " + (st.s.gb || "?") + " GB")
                 value: st.s.maker || F.DASH
-                sub: F.join([st.s.type && st.s.speed ? st.s.type + "-" + st.s.speed : st.s.type || "", st.s.form || ""])
+                sub: F.join([st.s.type && st.s.speed ? st.s.type + "-" + st.s.speed : st.s.type || "", Tr.t(st.s.form || "")])
             }
         }
     }

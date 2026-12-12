@@ -1,5 +1,6 @@
 """v1.17.7 - every chart: only "Real time" and "1 min" (real time first); Home page:
 graph overlay switch and a "Right now" box instead of overlay settings."""
+import re
 import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -43,12 +44,12 @@ for i in range(80):                                   # 20 s of 4-a-second readi
 for i in range(70):
     b.graphs.add({"c_use": 20.0, "r_use": 40.0, "g_use": 50.0}, {"Fan 1": 2000.0}, now - 70 + i)
 rt = b.graph_series(0)
-chk("real time: 40 points of 250 ms (the last 10 s)", rt["points"] == 40 and abs(rt["slot_ms"] - 250.0) < 1e-6)
+chk("real time: 80 points of 125 ms (the last 10 s)", rt["points"] == 80 and abs(rt["slot_ms"] - 125.0) < 1e-6)
 chk("real time lines come from the fast readings", rt["c_use"][-1] in (10.0, 11.0, 12.0, 13.0) and None not in rt["c_use"][-30:])
 chk("real time has the network line too", rt["net_down"][-1] == 5.0)
 chk("fan speeds (read once a second) are still there in real time", "Fan 1" in rt["fans"])
 m1 = b.graph_series(60)
-chk("1 minute: 60 points of 1 s", m1["points"] == 60 and abs(m1["slot_ms"] - 1000.0) < 1e-6 and m1["c_use"][-1] == 20.0)
+chk("1 minute: 120 points of 0.5 s from the fast readings", m1["points"] == 120 and abs(m1["slot_ms"] - 500.0) < 1e-6 and 10.0 <= m1["c_use"][-1] <= 13.0)
 chk("both carry the scroll data", all(k in rt and k in m1 for k in ("end_ms", "extra", "delay_ms")))
 chk("fast readings only while a real-time chart is on screen", b.hud_realtime() is False)
 b.graph_fast = True
@@ -59,20 +60,18 @@ br = read("lmonitor", "qt", "bridge.py")
 chk("fast readings stop when the window is hidden or a game covers it",
     "b.graph_fast = self._graph_fast and self._ui_visible and not self._covered" in br)
 main = read("lmonitor", "qt", "qml", "Main.qml")
-chk("leaving the chart pages stops the fast readings", "backend.setGraphFast(false)" in main)
+chk("leaving the chart pages stops the fast readings", "backend.setGraphFast(pages[page].live === true)" in main)
 gp = read("lmonitor", "qt", "qml", "pages", "GraphsPage.qml")
-chk("Graphs page: two spans, real time first", "property int range: 0" in gp and "readonly property var secs: [0, 60]" in gp
-    and "5 min" not in gp and "10 min" not in gp)
+chk("Graphs page: real time and 1 minute only", '[{s: 0, n: "Real time"}, {s: 60, n: "1 min"}]' in gp and "5 min" not in gp)
+chk("every page with live charts gets 4 readings a second", all(re.search(r'label: "%s"[^}]*live: true' % p, main) for p in ("Your PC", "Classic", "Graphs", "Network usage")))
 hp = read("lmonitor", "qt", "qml", "pages", "HudPage.qml")
-chk("Graph overlay page: two spans", 'model: ["Real time", "1 min"]' in hp and "5 min" not in hp)
+chk("Graph overlay page: two spans", 'model: ["10 s", "1 min"]' in hp and "5 min" not in hp)
 dash = read("lmonitor", "qt", "qml", "pages", "Dashboard.qml")
 chk("Home: no overlay settings in the box any more", "Liquid glass look" not in dash and "Show the overlay in games" not in dash
     and "Show only when I press F9" not in dash)
-chk("Home: graph overlay switch at the top", 'backend.setHudSetting(0, "hud_on", v)' in dash)
-chk("Home: 'Right now' box with game, frame rate, session", 'Tr.t("Right now")' in dash and "page.now.game" in dash
-    and "page.now.last" in dash)
-chk("Home chart uses the smooth chart with both spans", "GraphChart {" in dash
-    and "backend.graphs(spans[backend.rangeIndex])" in dash)
+chk("Home: graph overlay switch at the top (1.40.0: on Your PC's toolbar)", 'backend.setHudSetting(0, "hud_on", v)' in read("lmonitor", "qt", "qml", "yourpc", "YourPcPage.qml"))
+# 1.40.0 Classic: the game in front is the state line, the last session a row; the chart lives on Graphs
+chk("Home: game in front and last session", "page.now.game" in dash and "page.now.last" in dash)
 
 
 class FakeFps:

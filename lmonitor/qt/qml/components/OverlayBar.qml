@@ -133,16 +133,10 @@ Item {
             width: visible ? sp.width + Math.round(bar.px * 0.9) : 0; height: bar.px + 4
             Rectangle { width: 1; height: Math.round(bar.px * 0.9); anchors.verticalCenter: parent.verticalCenter
                         color: Qt.rgba(1, 1, 1, 0.16) }
-            Sparkline {
+            FrameGraph {
                 id: sp
                 x: Math.round(bar.px * 0.65); width: Math.round(bar.px * 5.5); height: parent.height
-                values: bar.model.graph || []
-                // the scale follows the usual frame time (not the biggest spike), so it does not
-                // jump up and down every time a slow frame comes or goes; spikes reach the top
-                maxValue: { var v = (values || []).slice().sort(function (a, b) { return a - b })
-                            return v.length ? Math.max(1, v[Math.floor(v.length / 2)] * 2.2) : 1 }
-                slots: Math.max(2, values.length)
-                slide: false
+                values: bar.model.graph || []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
                 color: bar.style.value_hex || Tokens.cyan
             }
         }

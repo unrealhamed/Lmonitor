@@ -10,6 +10,9 @@ Item {
     property real r: 28
     property int blades: 11
     property color bladeColor: Tokens.ypBlade
+    property color disc: Tokens.ypHole
+    property color edge: Tokens.ypLine
+    property color hub: Tokens.ypHub
     property bool frame: false              // square case fan frame with screw holes
     property real rps: 0.8
     property real hover: 0                  // 0..1 lit when the part is pointed at
@@ -30,7 +33,7 @@ Item {
     }
     Rectangle {
         anchors.centerIn: parent; width: 2 * f.r; height: width; radius: f.r
-        color: Tokens.ypHole; border.width: 1.2; border.color: Tokens.ypLine
+        color: f.disc; border.width: 1.2; border.color: f.edge
     }
     Sketch {
         id: rotor
@@ -41,7 +44,7 @@ Item {
         rotation: f.angle
     }
     Rectangle { anchors.centerIn: parent; width: f.r * 0.58; height: width; radius: width / 2
-                color: Tokens.ypHub; border.width: 1; border.color: Tokens.ypLine }
+                color: f.hub; border.width: 1; border.color: f.edge }
     Rectangle { anchors.centerIn: parent; width: f.r * 0.24; height: width; radius: width / 2
                 color: "transparent"; border.width: 1; border.color: Tokens.ypLineHi }
 

@@ -77,9 +77,9 @@ chk("GPU in real time: NVML only (never the slow sensor library)", FakeGpu.calls
 chk("real time GPU values are fresh (not the 1 s reading)", b._hud_live["g_use"] == 77.0)
 chk("CPU temperature stays the 1 s sensor reading", b._hud_live["c_temp"] == 70.0)
 v = b.hud_view()
-chk("real time shows the last 10 s in 40 points", v["window"] == 10 and v["points"] == 40 and v["realtime"])
+chk("real time shows the last 10 s in 80 points (1.40.0)", v["window"] == 10 and v["points"] == 80 and v["realtime"])
 chk("scroll data present", all(k in v for k in ("end_ms", "slot_ms", "delay_ms", "extra")))
-chk("slot = 250 ms", abs(v["slot_ms"] - 250.0) < 1e-6)
+chk("slot = 125 ms", abs(v["slot_ms"] - 125.0) < 1e-6)
 chk("the newest slot holds the newest reading", v["items"][2]["series"][-1] == 77.0)
 chk("no hole in a steady 4/s stream", None not in v["items"][2]["series"][-30:])
 
@@ -136,7 +136,7 @@ WinApi.foreground_pid = real_fg
 hud = read("lmonitor", "qt", "qml", "components", "GraphHud.qml")
 chk("one sliding picture per chart (painted only on new data)", "renderStrategy: Canvas.Immediate" in hud
     and "plot.drawnEnd = hud.endMs" in hud)
-chk("clock throttled to 16..100 ms (not every screen refresh)", "Math.max(16, Math.min(100" in hud
+chk("about 60 steps a second (30 on a weak PC), not every screen refresh", "Clock.lowEnd ? 33 : 16" in hud
     and "FrameAnimation" not in hud)
 chk("power saver: nothing moves", 'readonly property bool smooth: (style.hud_motion || "smooth") === "smooth"' in hud)
 ov = read("lmonitor", "qt", "overlay.py")
@@ -147,7 +147,7 @@ win = read("lmonitor", "qt", "qml", "HudWindow.qml")
 chk("the window takes the mouse only while it is grabbed", "enabled: w.st.grab" in win)
 page = read("lmonitor", "qt", "qml", "pages", "HudPage.qml")
 chk("drag in the preview", "backend.placeHud(" in page)
-chk("real time in the time-span choice", '"Real time"' in page)
+chk("real time in the time-span choice", 'model: ["10 s", "1 min"]' in page and "readonly property var windows: [0, 60]" in page)
 chk("preview reads only while the page is open", "setHudPageOpen(true)" in page and "setHudPageOpen(false)" in page)
 
 # ---- the place math (HudHost.place / relative) without a screen

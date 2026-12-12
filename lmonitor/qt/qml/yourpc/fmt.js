@@ -3,6 +3,7 @@
 var DASH = "—"
 function known(v) { return v !== null && v !== undefined && !isNaN(v) }
 function temp(v) { return known(v) ? Math.round(v) + " °C" : DASH }
+function deg(v) { return known(v) ? Math.round(v) + "°" : DASH }        // on the drawing: short
 function pct(v) { return known(v) ? Math.round(v) + "%" : DASH }
 function watts(v) { return known(v) ? Math.round(v) + " W" : DASH }
 function ghz(mhz) { return known(mhz) && mhz > 0 ? (mhz / 1000).toFixed(2) + " GHz" : "" }
@@ -48,4 +49,10 @@ function heatsink(cpuT, cpuW, gpuT, gpuW) {
     var b = known(gpuT) ? gpuT - (known(gpuW) ? gpuW * 0.14 : 0) : null
     var v = a === null ? b : b === null ? a : Math.max(a, b)
     return v === null ? null : Math.round(v)
+}
+// the memory modules as they are: "2 × 8 GB", or "8 + 16 GB" when they differ; "" when a size is not reported
+function sticks(list) {
+    var g = (list || []).map(function (s) { return s.gb })
+    if (!g.length || g.some(function (v) { return !known(v) })) return g.length ? g.length + " ×" : ""
+    return g.every(function (v) { return v === g[0] }) ? g.length + " × " + g[0] + " GB" : g.join(" + ") + " GB"
 }

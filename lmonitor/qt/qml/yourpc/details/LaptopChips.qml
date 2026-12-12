@@ -23,6 +23,11 @@ Item {
     readonly property bool hasGpu: gd.discrete === true
     readonly property var fans: lv.fans || []
     function rpsOf(v) { return v === undefined ? 0.55 : v <= 0 ? 0 : Math.max(0.5, Math.min(2, v / 2400 * 1.6)) }
+    // as many fans as this laptop's layout has (one, two, or two and a small one between them); a
+    // layout that is only a guess shows dashed places until a speed is read
+    readonly property var ch: hw.chassis || ({})
+    readonly property int fanN: ch.laptop && ch.laptop.fans ? ch.laptop.fans.length : 2
+    readonly property bool fansSure: ch.level !== "estimate" || fans.length > 0
     readonly property real plL: 330
     readonly property real plW: 170
 
@@ -60,16 +65,21 @@ Item {
         id: cool; cx: 320; cy: 320; dy: -110; thick: 0; plateW: dv.plL; plateH: dv.plW
         Sketch { d: D.rect(-dv.plL / 2, -dv.plW / 2, dv.plL, dv.plW); stroke: Tokens.ypChip; dash: [4, 5] }
         Repeater {
-            model: [-125, 125]
+            model: dv.fanN === 1 ? [125] : [-125, 125]
             Item {
                 Rectangle { x: modelData - 45; y: -82; width: 90; height: 16; radius: 3; color: Tokens.light ? "#D3D9E0" : "#232A35" }
                 Sketch { d: D.fins(modelData - 43, -81, 88, 14, 4, 1.5, true); fill: Tokens.light ? "#AEB7C3" : "#4A5260" }
-                Fan { x: modelData - fr; y: -15 - fr; r: 42; blades: 13; bladeColor: Tokens.light ? "#A9B2BE" : "#4A5363"
+                Sketch { visible: !dv.fansSure; d: D.circle(modelData, -15, 40); stroke: Tokens.ypLineHi; dash: [4, 4] }
+                Fan { visible: dv.fansSure; x: modelData - fr; y: -15 - fr; r: 42; blades: 13; bladeColor: Tokens.light ? "#A9B2BE" : "#4A5363"
                       rps: dv.rpsOf(dv.fans.length ? dv.fans[Math.min(index, dv.fans.length - 1)] : undefined) }
             }
         }
+        Fan { visible: dv.fanN >= 3 && dv.fansSure; x: -fr; y: -62 - fr; r: 18; blades: 9; bladeColor: Tokens.light ? "#A9B2BE" : "#4A5363"
+              rps: dv.rpsOf(dv.fans.length > 2 ? dv.fans[2] : dv.fans.length ? dv.fans[0] : undefined) }
         Repeater {
-            model: dv.hasGpu ? ["M-120,-60 C-90,-60 -80,-10 -55,-2 L40,-2 C80,-2 90,-60 120,-60",
+            model: dv.fanN === 1 ? (dv.hasGpu ? ["M-55,-2 L40,-2 C80,-2 90,-60 120,-60", "M-55,10 L40,10 C85,10 95,-48 120,-48"]
+                                              : ["M-55,-2 C0,-2 80,-60 120,-60", "M-55,10 C0,10 85,-48 120,-48"])
+                 : dv.hasGpu ? ["M-120,-60 C-90,-60 -80,-10 -55,-2 L40,-2 C80,-2 90,-60 120,-60",
                                 "M-120,-48 C-95,-48 -85,8 -55,10 L40,10 C85,10 95,-48 120,-48",
                                 "M-118,-36 C-100,-36 -90,24 -50,24 C0,24 20,20 40,20"]
                              : ["M-120,-60 C-90,-60 -80,-10 -55,-2 C0,-2 80,-60 120,-60",
@@ -97,7 +107,7 @@ Item {
         // along a small arc between the two chips (lifts up on the way)
         x: dv.cpuAt[0] + (dv.gpuAt[0] - dv.cpuAt[0]) * dv.travel
         y: dv.cpuAt[1] + (dv.gpuAt[1] - dv.cpuAt[1]) * dv.travel - 46 * Math.sin(Math.PI * dv.travel)
-        opacity: dv.ring
+        opacity: dv.ring; visible: dv.part !== "pipes"        // the cooler itself: no chip is marked
         Sketch {
             id: ringS
             readonly property real r: 30 + 4 * dv.travel + 6 * Math.sin(Math.PI * dv.travel)
@@ -116,7 +126,7 @@ Item {
         x: at[0] - width / 2; y: at[1] - height / 2
         color: "transparent"; border.width: 2; border.color: dv.onGpu ? Tokens.ypWarm : Tokens.ypHeat
         opacity: (1 - k) * 0.9 * dv.ring
-        visible: opacity > 0.01
+        visible: opacity > 0.01 && dv.part !== "pipes"
     }
     SequentialAnimation {
         id: pulseAnim

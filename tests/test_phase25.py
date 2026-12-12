@@ -108,7 +108,7 @@ chk("window size comes from the settings (never from the numbers)",
 hud = read("lmonitor", "qt", "qml", "components", "GraphHud.qml")
 size_part = hud.split("implicitWidth:")[1].split("\n")[0] + hud.split("implicitHeight:")[1].split("\n")[0]
 chk("HUD size depends on settings only", "info" not in size_part and "series" not in size_part)
-chk("no frame-rate animation in the HUD (throttled clock)", "FrameAnimation" not in hud and "Clock." not in hud)
+chk("no frame-rate animation in the HUD (throttled clock)", "FrameAnimation" not in hud and "Clock.now" not in hud)
 br = read("lmonitor", "qt", "bridge.py")
 chk("HUD data once per reading (not per loop)", "if b.hud_tick():" in br)
 chk("PresentMon starts when the HUD shows FPS", "hud and b.hud_wants_fps()" in br)

@@ -35,7 +35,7 @@ chk("unknown keys are refused", b.set_many({"nope": 1}) is False)
 b.set_many({"x": 50, "y": 60, "pos": "custom"})
 chk("the bar's dragged place is kept too", (b.settings["pos"], b.settings["x"], b.settings["y"]) == ("custom", 50, 60))
 ov = read("lmonitor", "qt", "overlay.py")
-chk("both overlays and the bar save their place in one go", ov.count("set_many(") == 2 and 'set_setting(p + "x"' not in ov)
+chk("both overlays and the bar save their place in one go", ov.count("set_many(") == 3 and 'set_setting(p + "x"' not in ov)
 
 # ---- two graph overlays
 chk("second overlay has its own settings", all(("hud2_" + k[4:]) in Settings.DEFAULTS for k in cfg if k.startswith("hud_")))
@@ -123,13 +123,13 @@ chk("nothing is hidden or disguised (plain statement in the code)", "Nothing is 
 
 # ---- Personalize
 # 1.19: light / dark, 6 accents, 3 sizes (themes, corners, fonts and own hue were removed)
-chk("two modes, six accents, three sizes", Theme.UI_MODES == ("dark", "light") and len(Theme.UI_ACCENTS) == 6
-    and Theme.UI_SCALES == (100, 110, 125))
+chk("three modes, six accents, sizes 90 - 130 %", Theme.UI_MODES == ("dark", "light", "auto") and len(Theme.UI_ACCENTS) == 6
+    and Theme.UI_SCALES == (90, 95, 100, 105, 110, 115, 120, 125, 130))
 c = Settings._clean(dict(deepcopy(cfg), ui_scale=300, ui_accent="custom", ui_mode="x"))
-chk("bad look values fall back", (c["ui_scale"], c["ui_accent"], c["ui_mode"]) == (100, "mint", "dark"))
+chk("bad look values fall back", (c["ui_scale"], c["ui_accent"], c["ui_mode"]) == (100, "blue", "dark"))
 b.settings.data = Settings._clean(dict(deepcopy(cfg), ui_scale=125, ui_accent="violet", ui_mode="light"))
 st = b.ui_style()
-chk("style carries size, mode and accent", st["zoom"] == 1.25 and st["light"] is True and st["accent"] == "#7C3AED")
+chk("style carries size, mode and accent", st["zoom"] == 1.25 and st["light"] is True and st["accent"] == "#7B68CF")
 main = read("lmonitor", "qt", "qml", "Main.qml")
 chk("the window background follows the theme (was a fixed dark color)", '"#0a0a0d"' not in main and "color: Tokens.bg0" in main)
 chk("interface size scales the whole window", "Scale { xScale: win.zoom; yScale: win.zoom }" in main)

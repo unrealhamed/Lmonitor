@@ -13,18 +13,10 @@ def read(*p): return open(_os.path.join(QML, *p), encoding="utf-8").read()
 
 # ---- bug: clicking another app stops the shared Clock, its `now` becomes older than the
 # chart's start time and the slide offset goes negative (the graph jumps backwards).
-# The expression is taken from LiveCanvas.qml itself and run with Qt's JS engine.
-m = re.search(r"readonly property real progress:(.*?)\n    Canvas \{", read("components", "LiveCanvas.qml"), re.S)
-expr = m.group(1).strip() if m else "0"
-from PySide6.QtCore import QCoreApplication
-from PySide6.QtQml import QJSEngine
-_qt = QCoreApplication.instance() or QCoreApplication([])
-def progress(now, t0, interval=1000):
-    v = QJSEngine().evaluate("const slide=true,t0=%d,interval=%d,Clock={now:%d};(%s)" % (t0, interval, now, expr))
-    return None if v.isError() else v.toNumber()
-chk("slide offset is 0 when the clock is older than the picture (app not in front)", progress(1000, 5000) == 0)
-chk("slide offset stays between 0 and 1", all(0 <= progress(5000 + d, 5000) <= 1 for d in (-9000, -1, 0, 400, 5000)))
-chk("normal slide still works", abs(progress(5500, 5000) - 500 / 1000) < 1e-9)
+# 1.40.0: the place depends on the time of the reading alone and is held between both ends
+ll = read("components", "LiveLine.qml")
+chk("line held between its two ends (a stopped clock never moves it backwards out of the plot)",
+    "Math.min(0, Math.max(minX, -root.step * ((Clock.now - root.delayMs - root.drawnEnd) / root.slotMs + root.extra)))" in ll)
 chk("clock keeps running while another app has focus",
     "ApplicationActive" not in re.search(r'Binding \{ target: Clock.*', read("Main.qml")).group(0))
 
@@ -36,7 +28,7 @@ from lmonitor.graphs import GraphHistory
 g = GraphHistory()
 for t in range(10):
     g.add({"c_temp": 40 + t, "g_temp": None, "c_use": 10, "g_use": 5}, {"CPU Fan": 3000 + t}, now=float(t))
-s = g.series(10, points=5, now=10.0)
+s = g.series(10, points=5, now=9.9)
 chk("buckets are averaged", s["c_temp"] == [40.5, 42.5, 44.5, 46.5, 48.5])
 chk("no reading stays None (never a made-up 0)", s["g_temp"] == [None] * 5)
 chk("fan RPM per fan name", s["fans"]["CPU Fan"][0] == 3000.5 and len(s["fans"]["CPU Fan"]) == 5)

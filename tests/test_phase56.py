@@ -48,8 +48,8 @@ for f in ("m3d.js", "Laptop3D.qml", "Desktop3D.qml", "parts3d", "real3d"):
 
 # ---- design M cards
 lp = read(*Q, "LivePanel.qml")
-chk("design M: name + model, readings, big load, a plain line", "fillTop: 0" in lp and "F.join([uc.name, uc.model])" in lp)
-chk("the last-session card only when it fits", "colA.height + colB.height + 8 + height <= lp.height" in lp)
+chk("design M: name + model, readings, big load, a plain line", "fillTop: 0" in lp and "text: uc.model" in lp and "text: uc.name" in lp)
+chk("the panel scrolls when it does not fit; the last session only when there is one", "contentHeight > height" in lp and "visible: lp.last !== null" in lp)
 
 e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.24.0")
 chk("What's new 1.24.0 (its 3D slide retired in 1.28.0)", len(e["slides"]) == 3 and e["slides"][0].get("gone") is True)

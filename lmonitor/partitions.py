@@ -8,8 +8,6 @@ number the drive list uses - so another drive's partitions never mix in.
 Unknown values are None (shown as a dash), never 0: an EFI or reserved partition often has no
 readable volume, which is "not reported", not "empty"."""
 import json
-import os
-import subprocess
 import threading
 import time
 
@@ -54,10 +52,8 @@ def parse(rows):
 
 def read(timeout=20):
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", SCRIPT],
-                           capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=timeout,
-                           creationflags=0x08000000 if os.name == "nt" else 0)
-        data = json.loads(r.stdout.strip() or "[]")
+        from lmonitor.engine import powershell
+        data = json.loads(powershell(SCRIPT, timeout) or "[]")
         return parse(data if isinstance(data, list) else [data])
     except Exception:
         return None

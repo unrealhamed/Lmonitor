@@ -1,35 +1,30 @@
 pragma Singleton
 import QtQuick
 
-// One shared clock for every moving chart (instead of one animation per chart).
-// 1.28.2: each chart on screen asks for the step it needs (want / drop): the time its line
-// takes to move about 0.6 px. The clock ticks at the fastest of those, and not at all while no
-// chart is on screen. Before, it ticked 62 times a second always - also under the overlay bar's
-// small FPS graph over a game and for 1-minute charts that move 5 px a second.
+// One shared clock for every moving chart of the window. While a chart is on screen it steps with
+// the window's own frames, so each frame shows the line where it belongs at that moment (1.40.0;
+// before, a timer as slow as 10 steps a second moved the slow lines in visible jerks). It does not
+// run at all while no chart is on screen, the window is hidden or a full-screen game is in front.
 QtObject {
     id: clk
     property real now: Date.now()
     property bool active: true
-    property bool lowEnd: false     // a weak PC: never faster than 30 steps a second
+    property bool lowEnd: false     // a weak PC: 30 steps a second
+    property var live: ({})         // backend.live: the small live charts read it here (set by Main.qml)
     property var _req: ({})
     property int _n: 0
     property int _seq: 0
-    property int stepMs: 100
     function newKey() { return ++_seq }
-    function want(key, ms) { _req[key] = Math.max(1, ms); _update() }
-    function drop(key) { if (_req[key] !== undefined) { delete _req[key]; _update() } }
-    function _update() {
-        var m = 1e9, n = 0
-        for (var k in _req) { n++; m = Math.min(m, _req[k]) }
-        _n = n
-        stepMs = n ? Math.max(lowEnd ? 33 : 16, Math.min(100, Math.round(m))) : 100
+    function want(key) { if (!_req[key]) { _req[key] = 1; _n++ } }
+    function drop(key) { if (_req[key]) { delete _req[key]; _n-- } }
+    readonly property bool running: active && _n > 0
+    property FrameAnimation frames: FrameAnimation {
+        running: clk.running && !clk.lowEnd
+        onTriggered: clk.now = Date.now()
     }
-    onLowEndChanged: _update()
-    // A plain timer, not a per-frame animation: a per-frame animation makes Qt draw the window
-    // at the screen's full refresh rate (144 / 165 Hz laptops) - twice the work for the same picture.
     property Timer ticker: Timer {
-        interval: clk.stepMs; repeat: true
-        running: clk.active && clk._n > 0
+        interval: 33; repeat: true
+        running: clk.running && clk.lowEnd
         onTriggered: clk.now = Date.now()
     }
 }

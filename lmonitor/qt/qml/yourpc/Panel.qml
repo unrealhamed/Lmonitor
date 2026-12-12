@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Lmonitor
 import "../components"
 import "parts"
@@ -12,8 +13,7 @@ Item {
     property var page
     property string part: ""
     property string shown: ""               // what is on screen (changes after the fade-out)
-    property bool wide: false               // under the picture (small window): two columns
-    readonly property real colW: wide ? (width - 28) / 2 : width
+    readonly property real colW: width
     readonly property real contentHeight: body.height
     readonly property var c: content(shown)
     function intro() { body.enterAll() }
@@ -37,6 +37,15 @@ Item {
     function cpuTitle() { var c = hw.cpu || {}; return c.model ? (c.brand === "RYZEN" ? "Ryzen " : "Core ") + c.model : (c.name || Tr.t("Processor")) }
     function stat(label, value, color) { return {label: label, value: value, color: color || Tokens.ypText} }
     function maxT(a, b) { return F.known(a) && F.known(b) ? Math.max(a, b) : F.known(a) ? a : b }
+    // the fan of one chip: its own name ("CPU" / "GPU", laptops), the graphics card's own reading, or the
+    // motherboard's CPU fan channel; "—" when no fan says whose it is
+    function chipFan(chip) {
+        var i = (yp.fan_names || []).indexOf(chip), g = yp.gpu || {}
+        if (i >= 0 && F.known((yp.fans || [])[i])) return F.rpm(yp.fans[i])
+        if (chip === "GPU") return g.fans && g.fans.length ? F.rpm(g.fans[0]) : F.known(g.fan_pct) ? F.pct(g.fan_pct) : F.DASH
+        var ch = (yp.fan_channels || []).filter(function (c) { return /cpu/i.test(c.name) && !/opt/i.test(c.name) && c.confirmed && !c.dup_of })
+        return ch.length ? F.rpm(ch[0].rpm) : F.DASH
+    }
     function channels(st) {
         var ch = {}
         st.forEach(function (s) { var m = /Channel\s*([A-Z])/i.exec(s.slot) || /Controller\s*(\d)/i.exec(s.slot); if (m) ch[m[1]] = 1 })
@@ -47,27 +56,43 @@ Item {
         var cpu = yp.cpu || {}, gpu = yp.gpu || {}, ram = yp.ram, bat = yp.battery, fans = yp.fans || []
         var hist = yp.hist || {cpu: [], gpu: []}
         var G = hw.gpu || {}, C = hw.cpu || {}
+        if (p === "pipes") {                                // the laptop's cooler (nothing measures it: worked out)
+            var sink = F.heatsink(cpu.temp, cpu.power, G.discrete ? gpu.temp : null, G.discrete ? gpu.power : null)
+            return {kicker: Tr.t("Heatsink"), kc: Tokens.ypWarm, title: Tr.t("Heat pipes"),
+                    context: Tr.t(G.discrete ? "Shared by the CPU and the GPU" : "Cools the CPU"),
+                    stats: [stat(Tr.t("Heatsink, est."), F.known(sink) ? "≈ " + sink + " °C" : F.DASH),
+                            stat(Tr.t("Fans"), fans.length ? F.rpm(F.avg(fans)) : F.DASH),
+                            stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)),
+                            stat(Tr.t("GPU"), G.discrete ? F.temp(gpu.temp) : F.DASH, Tokens.ypTemp(gpu.temp, "gpu")),
+                            stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH)],
+                    tip: Tr.t("No sensor reads the heatsink. It is estimated from the temperature and the power of the chips on it: a rough guide only."),
+                    spark: [F.known(cpu.temp) ? "c_temp" : "g_temp"], sc: Tokens.ypWarm,
+                    sl: F.known(cpu.temp) ? Tr.t("CPU temperature") : Tr.t("GPU temperature")}
+        }
         if (p === "cpu") {
             var cores = C.p_cores ? Tr.line(C.cores + Tr.t(" cores") + " (" + C.p_cores + " P + " + C.e_cores + " E)")
                                   : (C.cores ? Tr.line(C.cores + Tr.t(" cores")) : "")
-            var tip = F.known(cpu.temp) && cpu.temp >= 90 ? Tr.t("Very hot. Check that the fans turn and that warm air can get out.")
+            var tip = !F.known(cpu.temp) ? Tr.t("The processor's temperature cannot be read right now.")
+                    : cpu.temp >= 90 ? Tr.t("Very hot. Check that the fans turn and that warm air can get out.")
                     : laptop && G.discrete ? Tr.t("On most laptops the CPU and the GPU share one cooler: when the GPU works hard in a game, the CPU warms up too.")
                     : Tr.t("The temperature is in the normal range.")
             return {kicker: Tr.t("Processor"), kc: Tokens.ypHeat, title: cpuTitle(),
                     context: F.join([cores, C.threads ? Tr.line(C.threads + Tr.t(" threads")) : ""]),
                     stats: [stat(Tr.t("Temperature"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("Load"), F.pct(cpu.use)),
                             stat(Tr.t("Power"), F.watts(cpu.power)), stat(Tr.t("Clock"), F.ghz(cpu.clock) || F.DASH),
+                            stat(Tr.t("CPU fan"), chipFan("CPU")),
                             stat(Tr.t("Heatsink, est."),
                                  F.known(F.heatsink(cpu.temp, cpu.power, laptop && G.discrete ? gpu.temp : null, laptop && G.discrete ? gpu.power : null))
                                  ? "≈ " + F.heatsink(cpu.temp, cpu.power, laptop && G.discrete ? gpu.temp : null, laptop && G.discrete ? gpu.power : null) + " °C" : F.DASH)],
-                    tip: tip, spark: hist.cpu, sc: Tokens.ypHeat, sl: Tr.t("CPU temperature")}
+                    tip: tip, spark: ["c_temp"], sc: Tokens.ypHeat, sl: Tr.t("CPU temperature")}
         }
         if (p === "gpu") {
             var vr = gpu.vram
             var lim = gpu.limit === "power" ? Tr.t("Held back by its power limit, not by heat: this is normal under full load.")
                     : gpu.limit === "thermal" ? Tr.t("Slowing down because of heat. Check the fans and the air flow.")
                     : F.known(gpu.use) && gpu.use < 30 && page.game ? Tr.t("The graphics card has room to spare: the game is limited by something else (often the CPU or a frame cap).")
-                    : Tr.t("Running without limits right now.")
+                    : gpu.limit === "none" ? Tr.t("Running without limits right now.")
+                    : Tr.t("This graphics card does not report what limits its speed.")
             return {kicker: Tr.t(laptop ? "Graphics" : "Graphics card"), kc: laptop ? Tokens.ypWarm : Tokens.ypHot,
                     title: F.shortGpu(G.name) || Tr.t("Graphics"),
                     context: F.join([vr ? Math.round(vr[1]) + " GB" : "", G.spec && G.spec.known ? G.spec.slots + Tr.t(" slots") + " · " + G.spec.length + " mm" : ""]),
@@ -76,8 +101,8 @@ Item {
                             stat(Tr.t("Load"), F.pct(gpu.use)),
                             stat(Tr.t("Clock"), F.ghz(gpu.clock) || F.DASH), stat(Tr.t("Power"), F.watts(gpu.power)),
                             stat(Tr.t("Video memory"), vr ? vr[0].toFixed(1) + " / " + Math.round(vr[1]) + " GB" : F.DASH),
-                            stat(Tr.t("Fan"), F.known(gpu.fan_pct) ? F.pct(gpu.fan_pct) : gpu.fans && gpu.fans.length ? F.rpm(gpu.fans[0]) : F.DASH)]),
-                    tip: lim, spark: hist.gpu, sc: laptop ? Tokens.ypWarm : Tokens.ypHot, sl: Tr.t("GPU temperature")}
+                            stat(Tr.t("GPU fan"), chipFan("GPU"))]),
+                    tip: lim, spark: ["g_temp"], sc: laptop ? Tokens.ypWarm : Tokens.ypHot, sl: Tr.t("GPU temperature")}
         }
         if (p === "ram") {
             var stv = (hw.ram || {}).sticks || [], s0 = stv[0] || {}
@@ -86,7 +111,7 @@ Item {
             var full = ram && ram.used / ram.total > 0.85
             return {kicker: Tr.t("Memory"), kc: Tokens.ypWrite,
                     title: F.join([total + " GB", s0.type && s0.speed ? s0.type + "-" + s0.speed : s0.type || ""]),
-                    context: F.join([stv.length ? stv.length + " × " + s0.gb + " GB" : "", s0.form || "",
+                    context: F.join([F.sticks(stv), Tr.t(s0.form || ""),
                                      stv.length > 1 && channels(stv) > 1 ? Tr.t("dual channel") : ""]),
                     stats: [stat(Tr.t("In use"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("Free"), ram ? F.gb(ram.total - ram.used) : F.DASH, Tokens.accent),
                             stat(Tr.t("Speed"), s0.speed ? s0.speed + " MT/s" : F.DASH)],
@@ -233,16 +258,21 @@ Item {
                  : laptop && G.discrete ? Tr.t("CPU and GPU share one cooler here: click either one to see how.")
                  : Tr.t("Click any part: the graphics card opens layer by layer.")
         return {kicker: Tr.t("Right now"), kc: Tokens.accent, title: title, context: ctx, stats: s, tip: tipT,
-                spark: laptop ? hist.cpu : hist.gpu, sc: laptop ? Tokens.ypHeat : Tokens.ypHot,
+                spark: laptop ? ["c_temp"] : ["g_temp"], sc: laptop ? Tokens.ypHeat : Tokens.ypHot,
                 sl: laptop ? Tr.t("CPU temperature") : Tr.t("GPU temperature")}
     }
 
-    Grid {
+    readonly property var icons: ({cpu: "chip", gpu: "gpu", ram: "ram", nvme: "disk", nvme2: "disk", ssd: "disk", hdd: "hdd", battery: "battery",
+                                   fans: "fan", pipes: "thermo", board: "board", psu: "psu"})
+    readonly property var goal: ({cpu: ["Graphs", "Open graphs"], gpu: ["Graphs", "Open graphs"], ram: ["Graphs", "Open graphs"], fans: ["Graphs", "Open graphs"], pipes: ["Graphs", "Open graphs"],
+                                  nvme: ["Storage", "Open Storage"], nvme2: ["Storage", "Open Storage"], ssd: ["Storage", "Open Storage"], hdd: ["Storage", "Open Storage"]})[shown]
+                                 || ["Hardware", "Hardware details"]
+    Flickable {
+        anchors.fill: parent; contentHeight: body.height + 8; clip: true
+        interactive: contentHeight > height; boundsBehavior: Flickable.StopAtBounds
+    Column {
         id: body
-        width: parent.width
-        y: pn.wide ? 0 : Math.max(0, (pn.height - height) / 2)
-        columns: pn.wide ? 2 : 1
-        columnSpacing: 28; rowSpacing: pn.wide ? 16 : 20
+        width: parent.width; spacing: 20
         // each line rises into place one after the other when the panel changes
         function enterAll() {
             opacity = 1
@@ -261,30 +291,30 @@ Item {
                 NumberAnimation { target: ri; property: "k"; to: 1; duration: 450; easing.type: Easing.OutCubic } }
         }
 
-        Rise {                                              // headline
-            width: pn.colW; height: hcol.height
+        Rise {                                              // the part: its icon, name and one line
+            width: pn.colW; height: Math.max(46, hcol.height)
+            Rectangle { width: 46; height: 46; radius: 12; color: Tokens.accentA(0.12)
+                        Icon { anchors.centerIn: parent; size: 23; name: pn.icons[pn.shown] || "info"; color: Tokens.accent } }
             Column {
-                id: hcol; width: parent.width; spacing: 5
-                Text { text: Tr.rtl ? pn.c.kicker : pn.c.kicker.toUpperCase(); color: pn.c.kc
-                       font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: Tr.rtl ? 0 : 0.9 }
+                id: hcol; x: 60; width: parent.width - 60; spacing: 4
                 Text { width: parent.width; text: pn.c.title; color: Tokens.text; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                       font.family: Tokens.fontDisplay; font.pixelSize: 22; font.weight: Font.Bold }
-                Text { width: parent.width; text: pn.c.context; color: Tokens.sub; visible: text !== ""; wrapMode: Text.WordWrap
-                       font.family: Tokens.font; font.pointSize: 9.375 }
+                       font.family: Tokens.fontDisplay; font.pixelSize: 21; font.weight: Font.DemiBold }
+                Text { width: parent.width; text: pn.c.context || pn.c.kicker; color: Tokens.sub; visible: text !== ""; wrapMode: Text.WordWrap
+                       font.family: Tokens.font; font.pixelSize: 15 }
             }
         }
-        Rise {                                              // the readings, three a row
+        Rise {                                              // the readings, two a row
             width: pn.colW; height: grid.height
             Grid {
-                id: grid; width: parent.width; columns: 3; rowSpacing: 14; columnSpacing: 10
+                id: grid; width: parent.width; columns: 2; rowSpacing: 10; columnSpacing: 10
                 Repeater {
                     model: pn.c.stats
-                    Column {
-                        width: (grid.width - 20) / 3; spacing: 3
-                        Text { width: parent.width; text: modelData.label; color: Tokens.ypDim; elide: Text.ElideRight
-                               font.family: Tokens.font; font.pixelSize: 11 }
-                        Text { width: parent.width; text: F.counted(modelData.value, pn.count); color: modelData.color; elide: Text.ElideRight
-                               font.family: Tokens.font; font.pixelSize: 15; font.weight: Font.Bold
+                    Rectangle {
+                        width: (grid.width - 10) / 2; height: 62; radius: 12; color: Tokens.well
+                        Text { x: 13; y: 10; width: parent.width - 26; text: modelData.label; color: Tokens.sub; elide: Text.ElideRight
+                               font.family: Tokens.font; font.pixelSize: 14 }
+                        Text { x: 13; y: 31; width: parent.width - 26; text: F.counted(modelData.value, pn.count); color: modelData.color; elide: Text.ElideRight
+                               font.family: Tokens.fontDisplay; font.pixelSize: 18; font.weight: Font.DemiBold
                                Behavior on color { ColorAnimation { duration: 400 } } }
                     }
                 }
@@ -326,22 +356,23 @@ Item {
                 }
             }
         }
-        Rise {                                              // the tip
-            width: pn.colW; height: tipBox.height; visible: pn.c.tip !== ""
-            Rectangle {
-                id: tipBox; width: parent.width; height: tipText.implicitHeight + 24; radius: 12
-                color: Tokens.light ? "#F1F4F8" : "#12161D"; border.width: 1; border.color: Tokens.line
-                Text { id: tipText; x: 14; y: 12; width: parent.width - 28; text: pn.c.tip; wrapMode: Text.WordWrap
-                       color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.375; lineHeight: 1.25 }
-            }
-        }
         Rise {                                              // a temperature over the last minute
-            readonly property var vals: (pn.c.spark || []).filter(function (v) { return F.known(v) })
-            width: pn.colW; height: 66; visible: vals.length > 1
-            Text { text: pn.c.sl || ""; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11 }
-            Text { anchors.right: parent.right; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11
+            readonly property var vals: { var k = pn.c.spark; return k ? (Clock.live[k[0]] || []).filter(function (v) { return F.known(v) }) : [] }
+            width: pn.colW; height: 124; visible: vals.length > 1
+            Text { text: pn.c.sl || ""; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Text { anchors.right: parent.right; color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 13
                    text: parent.vals.length ? Math.round(Math.min.apply(null, parent.vals)) + " – " + Math.round(Math.max.apply(null, parent.vals)) + " °C" : "" }
-            LiveSpark { y: 20; width: parent.width; height: 46; values: pn.c.spark || []; color: pn.c.sc || Tokens.accent; maxValue: 0 }
+            LiveTrace { y: 28; width: parent.width; height: 96; keys: pn.c.spark || []; colors: [pn.c.sc || Tokens.accent]; fit: true }
         }
+        Rise {                                              // what it means (from the readings)
+            width: pn.colW; height: tipText.implicitHeight; visible: pn.c.tip !== ""
+            Text { id: tipText; width: parent.width; text: pn.c.tip; wrapMode: Text.WordWrap
+                   color: Tokens.text; font.family: Tokens.font; font.pixelSize: 15; lineHeight: 1.35 }
+        }
+        Rise {
+            width: pn.colW; height: 34
+            Pill { height: 34; label: pn.goal[1]; onClicked: pn.Window.window.goTo(pn.goal[0]) }
+        }
+    }
     }
 }

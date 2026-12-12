@@ -10,13 +10,12 @@ Sources: Windows' own inventory (CIM / WMI, one PowerShell call), what Lmonitor 
 import json
 import os
 import re
-import subprocess
 
 import psutil
 
 PORTABLE = {8, 9, 10, 14, 30, 31, 32}      # Win32_SystemEnclosure.ChassisTypes: laptop-type cases
-FORM = {8: "DIMM", 12: "SO-DIMM"}          # Win32_PhysicalMemory.FormFactor
-MEMTYPE = {20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5", 35: "LPDDR5", 30: "LPDDR4"}
+FORM = {8: "DIMM", 12: "SO-DIMM", 16: "CAMM"}          # Win32_PhysicalMemory.FormFactor
+MEMTYPE = {20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5", 35: "LPDDR5", 30: "LPDDR4", 29: "LPDDR3", 28: "LPDDR2"}
 BUS = {"17": "NVMe", "11": "SATA", "7": "USB", "8": "RAID"}
 MEDIA = {"4": "SSD", "3": "HDD"}
 
@@ -25,15 +24,23 @@ CHASSIS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", 
 
 
 # ---------------------------------------------------------------- small rules (unit-tested)
-def chassis_kind(types, has_battery=False, gpu_name=""):
-    """'laptop' or 'desktop'. Laptop when the case type says so, or when there is a battery and
-    the graphics card is a laptop one. Default: desktop."""
-    try:
-        if any(int(t) in PORTABLE for t in (types or [])):
-            return "laptop"
-    except (TypeError, ValueError):
-        pass
+def chassis_kind(types, has_battery=False, gpu_name="", mobile=False):
+    """'laptop' or 'desktop'. Laptop when the case type says so, or when there is a battery and the
+    graphics card is a laptop one, or the maker left the case type open ("Other" / "Unknown") but
+    Windows calls it a mobile PC (mobile: Win32_ComputerSystem.PCSystemType 2, 1.40.0: such laptops
+    without a graphics card of their own were drawn as a tower). A desktop with a UPS battery stays a
+    desktop: its case type is known. Default: desktop."""
+    known = []
+    for t in types or []:
+        try:
+            known.append(int(t))
+        except (TypeError, ValueError):
+            pass
+    if any(t in PORTABLE for t in known):
+        return "laptop"
     if has_battery and "laptop" in (gpu_name or "").lower():
+        return "laptop"
+    if has_battery and mobile and not any(t > 2 for t in known):
         return "laptop"
     return "desktop"
 
@@ -190,7 +197,7 @@ SCRIPT = (
     "$o.slots=@((Get-CimInstance Win32_PhysicalMemoryArray -EA SilentlyContinue).MemoryDevices);"
     "$o.cycles=@((Get-CimInstance -Namespace root\\wmi -ClassName BatteryCycleCount -EA SilentlyContinue).CycleCount);"
     "$o.cpu=@(Get-CimInstance Win32_Processor -EA SilentlyContinue | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors);"
-    "$o.sys=@(Get-CimInstance Win32_ComputerSystem -EA SilentlyContinue | Select-Object Manufacturer,Model,SystemFamily,SystemSKUNumber);"
+    "$o.sys=@(Get-CimInstance Win32_ComputerSystem -EA SilentlyContinue | Select-Object Manufacturer,Model,SystemFamily,SystemSKUNumber,PCSystemType);"
     "$o.prod=@(Get-CimInstance Win32_ComputerSystemProduct -EA SilentlyContinue | Select-Object Name,Version);"
     "$o.board=@(Get-CimInstance Win32_BaseBoard -EA SilentlyContinue | Select-Object Manufacturer,Product);"
     "$o.acpifans=@(Get-CimInstance Win32_PnPEntity -EA SilentlyContinue | Where-Object { $_.PNPDeviceID -like 'ACPI\\PNP0C0B*' }).Count;"
@@ -199,10 +206,9 @@ SCRIPT = (
 
 def inventory(timeout=25):
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", SCRIPT],
-                           capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=timeout,
-                           creationflags=0x08000000 if os.name == "nt" else 0)
-        return json.loads(r.stdout.strip() or "{}")
+        from lmonitor.engine import powershell
+        d = json.loads(powershell(SCRIPT, timeout) or "{}")
+        return d if isinstance(d, dict) else {}
     except Exception:
         return {}
 
@@ -256,7 +262,8 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
 
     bat = battery if battery is not None else psutil.sensors_battery()
     bat = bat or None                   # battery=False: "no battery" (tests)
-    kind = chassis_kind(_list(inv.get("chassis")), bat is not None, gname)
+    sysrow = (_list(inv.get("sys")) or [{}])[0] or {}
+    kind = chassis_kind(_list(inv.get("chassis")), bat is not None, gname, str(sysrow.get("PCSystemType")) == "2")
 
     sticks = []
     for i, m in enumerate(_list(inv.get("ram"))):
@@ -264,11 +271,13 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
             gb = round(int(m.get("Capacity") or 0) / 1024 ** 3)
         except (TypeError, ValueError):
             gb = None
+        mtype = MEMTYPE.get(m.get("SMBIOSMemoryType"), "")
         sticks.append({"slot": str(m.get("DeviceLocator") or m.get("BankLabel") or "Slot %d" % (i + 1)).strip(),
                        "gb": gb or None,
                        "speed": m.get("ConfiguredClockSpeed") or m.get("Speed") or None,
-                       "form": FORM.get(m.get("FormFactor"), ""),
-                       "type": MEMTYPE.get(m.get("SMBIOSMemoryType"), ""),
+                       # LPDDR chips are soldered to the board unless the firmware names a module
+                       "form": FORM.get(m.get("FormFactor"), "") or ("soldered" if mtype.startswith("LPDDR") else ""),
+                       "type": mtype,
                        "maker": str(m.get("Manufacturer") or "").strip()})
     slots = sum(int(x or 0) for x in _list(inv.get("slots"))) or len(sticks)
     slots = max(slots, len(sticks))
@@ -293,7 +302,7 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
     if bat is not None:
         battery_d = {"design_wh": round(bw[0] / 1000, 1) if bw and bw[0] else None,
                      "full_wh": round(bw[1] / 1000, 1) if bw and bw[1] else None,
-                     "health": round(bw[1] / bw[0] * 100) if bw and bw[0] else None,
+                     "health": min(100, round(bw[1] / bw[0] * 100)) if bw and bw[0] else None,
                      "cycles": int(cyc[0]) if cyc else None}       # 0 = not reported: hidden
 
     spec = gpu_spec(gname) if discrete and kind == "desktop" else None
@@ -313,7 +322,6 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
         "battery": battery_d,
     }
     # the shape: laptop family -> its usual inside layout; desktop -> case size from the board
-    sysrow = (_list(inv.get("sys")) or [{}])[0] or {}
     brow = (_list(inv.get("board")) or [{}])[0] or {}
     asus_fans = None
     asus_names = None

@@ -72,7 +72,7 @@ Item {
         Text { x: l.lx; y: l.ly - 2; width: 230
                text: l.counted(l.value, l.count)
                color: l.valueColor; font.family: Tokens.font; font.pixelSize: 16; font.weight: Font.Bold }
-        Text { x: l.lx; y: l.ly + 18; width: 230; elide: Text.ElideRight
-               text: l.sub; color: Tokens.ypDim; font.family: Tokens.font; font.pointSize: 7.875 }
+        Text { x: l.lx; y: l.ly + 18; width: 230; elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6
+               text: Tr.line(l.sub); color: Tokens.ypDim; font.family: Tokens.font; font.pointSize: 7.875 }
     }
 }

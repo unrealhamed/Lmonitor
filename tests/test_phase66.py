@@ -99,13 +99,13 @@ try:
 finally:
     E.time = real_time
 br = read("lmonitor", "qt", "bridge.py")
-chk("bar FPS 5 times a second", "BAR_FPS_PERIOD = 0.2 " in br)
+chk("bar FPS 10 times a second", "BAR_FPS_PERIOD = 0.1 " in br)
 
 # ---- 4. charts: no holes when they open, no steps from repeated values
 chk("overlay thread woken at once when a chart / overlay opens", "self._ov_wake.wait(wait)" in br and br.count("self._ov_wake.set()") >= 4)
 chk("history: a once-a-second value goes in once (no 4x repeats in real time)", "fresh = stamp is None or stamp != self._hud_snap" in be
     and "(live.get(k) if fresh else None)" in be)
-chk("real time: CPU usage really read 4x a second (own counters, one cheap call)", "vals[\"c_use\"] = self._hud_load.read()" in be)
+chk("real time: CPU usage really read 4x a second (own counters, one cheap call)", "self._hud_cpu.append(self._hud_load.read())" in be)
 chk("fan history: only new readings, at their read time", "if ft > self._graph_fan_t else {}" in be)
 from lmonitor.graphs import GraphHistory
 h = GraphHistory(keys=["a"])
@@ -116,12 +116,10 @@ chk("history: a slow value between two readings is a straight line, not steps", 
 
 # ---- 5. animations: the chart clock steps only as often as a line moves
 clkq = read(*Q, "Lmonitor", "Clock.qml")
-chk("clock: charts ask for the step they need; no chart on screen -> no ticks", "function want(key, ms)" in clkq
-    and "running: clk.active && clk._n > 0" in clkq)
-gc, lc = read(*Q, "components", "GraphChart.qml"), read(*Q, "components", "LiveCanvas.qml")
-chk("charts: ~0.6 px per step, dropped when hidden", "0.6 * slotMs / step" in gc and "0.6 * interval / step" in lc
-    and "Clock.drop(clockKey)" in gc and "Clock.drop(clockKey)" in lc)
-chk("graph overlay: ~0.7 px per redraw over a game", "Math.round(0.7 / pxPerMs)" in hud)
+chk("clock: no chart on screen -> no ticks", "running: active && _n > 0" in clkq)
+lc = read(*Q, "components", "LiveLine.qml")
+chk("charts: dropped from the clock when hidden", "onScreen ? Clock.want(key) : Clock.drop(key)" in lc)
+chk("graph overlay: ~60 steps a second over a game (1.40.0)", "Clock.lowEnd ? 33 : 16" in hud)
 chk("Persian titles of the graph overlay without letter spacing", 'font.letterSpacing: Tr.lang === "fa" ? 0 : 1.2' in hud)
 
 chk("version 1.28.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 28, 2))

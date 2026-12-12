@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
@@ -113,7 +114,7 @@ def fetch_manifest(tag, opener=urllib.request.urlopen):
 def latest(current, opener=urllib.request.urlopen):
     try:
         with _get(API, opener) as r:
-            rel = json.loads(r.read().decode("utf-8"))
+            rel = json.loads(r.read(4 << 20).decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code not in (403, 429):                 # API limit (60/hour per IP): use the web redirect
             raise
@@ -172,6 +173,9 @@ def download(info, folder, opener=urllib.request.urlopen, progress=None):
     leaves nothing behind (the .part file is removed)."""
     if info.get("mandatory") and not (info.get("signed") and info.get("sha256") and info.get("size")):
         raise UpdateError("A mandatory update needs a signed manifest")
+    # 1.40.0: never an installer that cannot be checked (it will run with administrator rights)
+    if not re.fullmatch(r"[0-9a-f]{64}", str(info.get("sha256") or "").lower()):
+        raise UpdateError("This release cannot be checked. Download it from the release page.")
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, info["name"])
     part, h = path + ".part", hashlib.sha256()
@@ -199,6 +203,29 @@ def download(info, folder, opener=urllib.request.urlopen, progress=None):
     finally:
         if os.path.exists(part):
             os.remove(part)
+
+
+def updates_folder(exe_dir=None):
+    """Where the installer is downloaded to. Next to the installed program: under Program Files only
+    administrators can write there, so nobody can swap the checked installer before it runs (it was in
+    the user's own AppData, where any program can). Not writable: the old place."""
+    old = old_updates_folder()
+    if not exe_dir:
+        return old
+    folder = os.path.join(exe_dir, "updates")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        probe = os.path.join(folder, ".write")
+        with open(probe, "w"):
+            pass
+        os.remove(probe)
+        return folder
+    except OSError:
+        return old
+
+
+def old_updates_folder():
+    return os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "Lmonitor", "updates")
 
 
 def install_command(setup, exe):
@@ -229,8 +256,11 @@ def write_install_script(setup, exe, pid, version, folder):
     log = os.path.join(folder, "install_log.txt")
     result = os.path.join(folder, RESULT)
     image = os.path.basename(exe)
-    seen = os.path.join(folder, "running.txt")
-    lines = ["@echo off", "setlocal", "set /a n=0", ":wait",
+    q = lambda p: p.replace("%", "%%")            # a "%" in a folder name is only a "%"
+    setup, log, result, seen, exe, image = map(q, (setup, log, result, os.path.join(folder, "running.txt"), exe, image))
+    # UTF-8: a Windows user name or folder in Persian, Russian ... was written as "????" and the update
+    # could not find its own files (1.40.0)
+    lines = ["@echo off", r"%SystemRoot%\System32\chcp.com 65001 >nul", "setlocal DisableDelayedExpansion", "set /a n=0", ":wait",
              # is that Lmonitor still running? Into a file, not through a pipe: a pipe ends the whole
              # script when cmd runs without a console (the wait was skipped and nothing installed)
              r'%%SystemRoot%%\System32\tasklist.exe /FI "PID eq %d" /NH > "%s" 2>nul' % (int(pid), seen),
@@ -246,7 +276,7 @@ def write_install_script(setup, exe, pid, version, folder):
              '"%s" /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG="%s"' % (setup, log),
              '> "%s" echo %%errorlevel%% %s' % (result, version),
              'start "" "%s"' % exe]
-    with open(script, "w", encoding="ascii", errors="replace", newline="\r\n") as f:
+    with open(script, "w", encoding="utf-8", newline="\r\n") as f:
         f.write("\n".join(lines) + "\n")
     return script
 

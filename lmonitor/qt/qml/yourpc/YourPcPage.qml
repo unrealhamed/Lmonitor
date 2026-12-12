@@ -26,7 +26,7 @@ Item {
     // detail picture opens like an iris from the click; Back / Esc plays it all backwards.
     property string openPart: ""
     property bool busy: false
-    readonly property var details: laptop ? ({cpu: "LaptopChips", gpu: "LaptopChips", ram: "RamSticks", nvme: "NvmeBoard",
+    readonly property var details: laptop ? ({cpu: "LaptopChips", gpu: "LaptopChips", pipes: "LaptopChips", ram: "RamSticks", nvme: "NvmeBoard",
                                               battery: "BatteryCells"})
                                           : ({gpu: "GpuExploded", cpu: "CpuCores", ram: "RamSticks", nvme: "NvmeBoard",
                                               ssd: "SataBoard", hdd: "HddPlatter"})
@@ -48,7 +48,7 @@ Item {
         cam.fly(b, Motion.reduced ? 250 : 950)
         var name = details[part] || ""
         var o = sceneLoader.mapToItem(stage, sx, sy)
-        detail.show(name, part, o.x, o.y, Motion.reduced ? 0 : 620)
+        detail.show(name, part, o.x, o.y, Motion.reduced ? 0 : 620)          // (its picture is loaded meanwhile)
         page.forceActiveFocus()
     }
     // inside an opened part, go to another one that the same picture shows (laptop: CPU <-> GPU)
@@ -85,6 +85,7 @@ Item {
     Timer { id: switchOpen; property string part: ""; interval: 60; onTriggered: page.open(part, -1, -1) }
     readonly property var d: backend.dashboard
     readonly property bool ready: d && d.ready === true
+    readonly property bool sceneReady: sceneLoader.status === Loader.Ready && sceneLoader.item !== null && !!sceneLoader.item.boxes
     readonly property var hw: backend.hardwareLayout
     readonly property bool known: hw && hw.ready === true && !hw.failed
     readonly property bool laptop: known && hw.kind === "laptop"
@@ -143,86 +144,71 @@ Item {
     Binding { target: Motion; property: "reduced"
               value: page.cfg.motion === "reduced" || (page.cfg.motion !== "full" && page.cfg.sys_anim === false) }
 
-    // "Laptop · Core i7-12700H · RTX 4070 Laptop · 2 × 8 GB"
-    readonly property string summary: {
-        if (!known) return ""
-        var parts = [Tr.t(laptop ? "Laptop" : "Desktop PC"), F.cpuModel(hw.cpu)]
-        if (hw.gpu.discrete && hw.gpu.name) parts.push(F.shortGpu(hw.gpu.name))
-        else parts.push(Tr.t("Integrated graphics"))
-        var stv = hw.ram.sticks
-        if (stv.length && stv.every(function (s) { return s.gb === stv[0].gb }) && stv[0].gb)
-            parts.push(stv.length + " × " + stv[0].gb + " GB")
-        else if (hw.ram.total_gb) parts.push(hw.ram.total_gb + " GB")
-        if (hw.drives.length > 1) parts.push(Tr.line(hw.drives.length + Tr.t(" drives")))
-        return F.join(parts)
+    // ---------------------------------------------------------------- on the window's toolbar
+    component Sw: Row {                                  // a switch with its name
+        id: sw
+        property string label: ""
+        property bool on: false
+        signal toggled(bool v)
+        spacing: 8
+        Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t(sw.label); color: Tokens.sub
+               font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
+        ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: sw.on; onToggled: function (v) { sw.toggled(v) } }
     }
-
-    // ---------------------------------------------------------------- header
-    Item {
-        id: head
-        width: parent.width; height: 62
-        opacity: page.headIn
-        transform: Translate { y: 14 * (1 - page.headIn) }
+    property Component acts: Component {
         Column {
-            anchors.verticalCenter: parent.verticalCenter; spacing: 2
-            Text { text: Tr.t("Your PC"); color: Tokens.text
-                   font.family: Tokens.fontDisplay; font.pixelSize: Tokens.fsTitle; font.weight: Font.DemiBold }
-            Text { text: page.known ? Tr.line(page.summary) : Tr.t("Looking at your PC...")
-                   color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 13 }
-        }
-        Row {                                           // the same three switches as the Classic Home
-            id: switches
-            anchors.right: parent.right; y: 0; spacing: 8
-            QuickSwitch { label: "Overlay"; on: backend.settings.on === true
-                          onToggled: function (v) { backend.setSetting("on", v) } }
-            QuickSwitch { label: "Graph overlay"; on: (backend.hudStyles[0] || ({})).hud_on === true
-                          onToggled: function (v) { backend.setHudSetting(0, "hud_on", v) } }
-            QuickSwitch { label: "Start with Windows"; on: backend.autostart === true
-                          onToggled: function (v) { backend.setAutostart(v) } }
-        }
-        Row {
-            anchors.right: parent.right; y: switches.height + 8; spacing: 18
-            Row {                                       // the game in front, or idle
-                spacing: 7; anchors.verticalCenter: parent.verticalCenter
-                Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
-                            color: page.game ? Tokens.ypHot : Tokens.dim }
-                Text { text: page.game ? Tr.line(page.game.name + " · " + page.game.fps + " FPS") : Tr.t("Idle")
-                       color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.375; font.weight: Font.DemiBold }
+            spacing: 6; opacity: page.headIn
+            Row {                                       // the three switches
+                anchors.right: parent.right; spacing: 16
+                Sw { label: "Overlay"; on: backend.settings.on === true
+                     onToggled: function (v) { backend.setSetting("on", v) } }
+                Sw { label: "Graph overlay"; on: (backend.hudStyles[0] || ({})).hud_on === true
+                     onToggled: function (v) { backend.setHudSetting(0, "hud_on", v) } }
+                Sw { label: "Start with Windows"; on: backend.autostart === true
+                     onToggled: function (v) { backend.setAutostart(v) } }
             }
-            Text {                                      // laptop: on the charger / battery
-                visible: page.laptop && page.yp !== null && page.yp.battery !== null
-                anchors.verticalCenter: parent.verticalCenter
-                readonly property var b: page.yp && page.yp.battery ? page.yp.battery : ({})
-                text: Tr.line(Tr.t(b.plugged ? "Plugged in" : "On battery") + " · " + F.pct(b.pct))
-                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.375
-            }
-            Text {                                      // the overlay (desktop)
-                visible: !page.laptop
-                anchors.verticalCenter: parent.verticalCenter
-                text: Tr.line(Tr.t("Overlay") + " " + Tr.t(page.cfg.on ? "on" : "off"))
-                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.375
-            }
-            Text {                                      // the last PC check
-                visible: (page.st.covered || 0) > 0
-                anchors.verticalCenter: parent.verticalCenter
-                text: Tr.line(Tr.t("Health") + " " + page.st.score)
-                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.375
+            Row {
+                anchors.right: parent.right; spacing: 16
+                Row {                                   // the game in front, or idle
+                    spacing: 7
+                    Rectangle { width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
+                                color: page.game ? Tokens.ypHot : Tokens.dim }
+                    Text { text: page.game ? Tr.line(page.game.name + " · " + page.game.fps + " FPS") : Tr.t("Idle")
+                           color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
+                }
+                Text {                                  // laptop: on the charger / battery
+                    visible: page.laptop && page.yp !== null && page.yp.battery !== null
+                    readonly property var b: page.yp && page.yp.battery ? page.yp.battery : ({})
+                    text: Tr.line(Tr.t(b.plugged ? "Plugged in" : "On battery") + " · " + F.pct(b.pct))
+                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+                }
+                Text {                                  // the overlay (desktop)
+                    visible: !page.laptop
+                    text: Tr.line(Tr.t("Overlay") + " " + Tr.t(page.cfg.on ? "on" : "off"))
+                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+                }
+                Text {                                  // the last PC check
+                    visible: (page.st.covered || 0) > 0
+                    text: Tr.line(Tr.t("Health") + " " + page.st.score)
+                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+                }
             }
         }
     }
 
     // ---------------------------------------------------------------- the picture
     // small window: the panel goes under the picture, so the picture keeps the whole width
-    readonly property bool narrow: width < 980
+    readonly property bool narrow: width < 760
     // a smaller window: the panel a little narrower, so the hardware picture gets the room (1.27.0)
     readonly property bool windowed: width < 1300
-    readonly property real panelW: narrow ? width : windowed ? Math.max(288, Math.min(390, width * 0.27)) : Math.max(300, Math.min(390, width * 0.29))
+    // 1.40.0: live usage and the parts next to the drawing; wider for an opened part, to read it easily
+    readonly property real panelW: narrow ? width : openPart !== "" ? 340 : windowed ? 284 : 320
     // small window: the picture keeps the whole width and the panel follows below it (this
     // part then scrolls); otherwise the panel stands beside the picture
     Flickable {
         id: scroller
-        y: head.height + 12
-        width: page.width; height: page.height - y
+        y: 0
+        width: page.width; height: page.height
         contentWidth: width
         contentHeight: page.narrow ? stage.height + 28 + side.contentHeight + 8 : height
         interactive: page.narrow
@@ -231,7 +217,7 @@ Item {
     Item {
         id: stage
         x: 0; y: 0
-        width: page.narrow ? page.width : page.width - page.panelW - (page.windowed ? 18 : 24)
+        width: page.narrow ? page.width : page.width - page.panelW - 40
         height: page.narrow ? Math.max(300, Math.min(page.width * 0.56, scroller.height - 120)) : scroller.height
         clip: true
 
@@ -378,16 +364,14 @@ Item {
         Rectangle {
             id: backBtn
             property bool shown: false
-            z: 20; x: 0; y: 0; height: 38; width: backRow.width + 26; radius: 10
-            color: backMouse.containsMouse ? Tokens.raised : Tokens.card
-            border.width: 1; border.color: backBtn.activeFocus ? Tokens.accent : Tokens.lineStrong
+            z: 20; x: 4; y: 4; height: 38; width: backRow.width + 30; radius: 12
+            color: backMouse.containsMouse ? Tokens.accentHover : Tokens.accent
             opacity: shown ? 1 : 0; visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 220 } }
-            Row { id: backRow; anchors.centerIn: parent; spacing: 8
-                  Text { text: "\uE72B"; color: Tokens.text; font.family: Tokens.iconFont; font.pixelSize: 13
-                         anchors.verticalCenter: parent.verticalCenter }
-                  Text { text: Tr.t("Your PC"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 13
-                         font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }
+            Row { id: backRow; anchors.centerIn: parent; spacing: 6
+                  Icon { name: "back"; size: 20; stroke: 3; color: Tokens.accentText; anchors.verticalCenter: parent.verticalCenter }
+                  Text { text: Tr.t("All parts"); color: Tokens.accentText; font.family: Tokens.font; font.pointSize: 10.5
+                         font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter } }
             MouseArea { id: backMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: page.close() }
         }
@@ -395,37 +379,37 @@ Item {
         Row {                                           // hint at the bottom
             anchors.left: parent.left; anchors.bottom: parent.bottom; spacing: 8
             visible: page.known
-            opacity: page.openPart === "" ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 250 } }
-            Text { text: ""; color: Tokens.dim; font.family: Tokens.iconFont; font.pixelSize: 13
-                   anchors.verticalCenter: parent.verticalCenter }
+            property real openK: page.openPart === "" ? 1 : 0
+            Behavior on openK { NumberAnimation { duration: 250 } }
+            opacity: openK * page.headIn
+            Icon { name: "search"; size: 13; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter }
             Text { text: Tr.t("Click any part to look inside"); color: Tokens.dim
                    font.family: Tokens.font; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 
     // ---------------------------------------------------------------- the panel
-    Rectangle { x: page.narrow ? 0 : stage.width + (page.windowed ? 9 : 12); y: page.narrow ? stage.height + 12 : 0
-                width: page.narrow ? page.width : 1; height: page.narrow ? 1 : stage.height; color: Tokens.line }
-    // the panel: live usage while nothing is open, the opened part's details otherwise
+    Rectangle { x: page.narrow ? 0 : stage.width + 20; y: page.narrow ? stage.height + 12 : 0
+                width: page.narrow ? page.width : 1; height: page.narrow ? 1 : stage.height; color: Tokens.line; opacity: page.headIn }
+    // the panel: live usage and the parts while nothing is open, the opened part's details otherwise
     Item {
         id: side
-        x: page.narrow ? 0 : stage.width + (page.windowed ? 18 : 24); y: page.narrow ? stage.height + 28 : 0
+        x: page.narrow ? 0 : stage.width + 40; y: page.narrow ? stage.height + 28 : 0
         width: page.panelW; height: page.narrow ? contentHeight : stage.height
         readonly property bool showLive: page.openPart === ""
         readonly property real contentHeight: showLive ? live.contentHeight : panel.contentHeight
         LivePanel {
             id: live
+            objectName: "ypLive"
+            page: page
             wide: page.narrow
             width: parent.width; height: page.narrow ? contentHeight : parent.height
-            page: page
             opacity: side.showLive ? 1 : 0; visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.InOutQuad } }
         }
         Panel {
             id: panel
             objectName: "ypPanel"
-            wide: page.narrow
             width: parent.width; height: page.narrow ? contentHeight : parent.height
             page: page
             opacity: side.showLive ? 0 : 1; visible: opacity > 0.01

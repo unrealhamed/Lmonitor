@@ -46,7 +46,7 @@ chk("high FPS: the window is still 2 s (not 300 frames)", len(g3) > 900)
 
 # ---- 2. the backend asks for it only for the card
 src = read("lmonitor", "backend.py")
-chk("overlay_read: the card asks for CARD_GRAPH_SECS", "om.frames(True, OverlayModel.CARD_GRAPH_SECS)" in src
+chk("overlay_read: the card asks for CARD_GRAPH_SECS", "om.frames(card or om.show.get(\"graph\", False), OverlayModel.CARD_GRAPH_SECS)" in src
     and E.OverlayModel.CARD_GRAPH_SECS == 2.0)
 chk("overlay_view passes graph_gap", '"graph_gap": texts.get("__graph_gap", 0.0)' in src)
 om = E.OverlayModel.__new__(E.OverlayModel)
@@ -86,7 +86,7 @@ if r is not None:
             "r_use": "27%", "r_amt": "4.3/16GB"}
     r.setProperty("model", {"groups": [], "graph": [8.3] * 240, "graph_gap": 0.1, "card": card})
     settle(0.5)
-    fg = [i for i in walk(r) if i.property("slideMax") is not None]
+    fg = [i for i in walk(r) if i.property("pps") is not None]
     chk("the card has the frame graph", len(fg) == 1 and fg[0].isVisible())
     if fg:
         fg = fg[0]
@@ -98,12 +98,12 @@ if r is not None:
         cv = [c for c in fg.childItems() if c.metaObject().className().startswith("QQuickCanvas")][0]
         settle(0.08); x1 = cv.x(); settle(0.12); x2 = cv.x()
         chk("between readings the line slides left", x2 < x1 <= 0)
-        settle(0.4)
+        settle(0.6)
         chk("...and stops at the next reading's distance (never runs past it)",
-            abs(cv.x() + fg.property("slideMax")) < 1.0)
+            abs(cv.x() + fg.property("room")) < 1.0)
         r.setProperty("model", {"groups": [], "graph": [8.3] * 240, "graph_gap": 0.1, "card": card})
         settle(0.08)
-        chk("a new reading: a new picture, the slide starts again", cv.x() > -fg.property("slideMax") * 0.8)
+        chk("a new reading: a new picture, the slide starts again", cv.x() > -fg.property("room") * 0.8)
         r.setProperty("model", {"groups": [], "graph": [16.6] * 120, "graph_gap": 0.1, "card": card})
         settle(0.1)
         chk("60 FPS: the scale moves one step up (50 ms)", abs(fg.property("topMs") - 50) < 0.01)
@@ -135,9 +135,9 @@ chk("no other operating system named in the app, tests, docs or README", not hit
 
 # ---- 5. version and What's new
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("version 1.31.5", E.AppInfo.VERSION == "1.31.5")
-e = E.WhatsNew.ENTRIES[0]
-chk("What's new 1.31.5 first", e["version"] == "1.31.5")
+chk("version 1.31.5 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 31, 5))
+e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.31.5")
+chk("What's new 1.31.5 kept", e["version"] == "1.31.5")
 chk("What's new in Persian", all('"%s":' % sl["title"] in fa and '"%s":' % sl["text"] in fa for sl in e["slides"]))
 
 print("\n%d passed, %d failed" % (ok, bad))

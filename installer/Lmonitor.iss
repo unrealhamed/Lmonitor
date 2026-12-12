@@ -33,6 +33,8 @@ DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
+; the oldest Windows Qt 6 runs on: Windows 10 version 1809
+MinVersion=10.0.17763
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\_output
@@ -90,6 +92,11 @@ Name: "desktopicon"; Description: "Put a Lmonitor icon on the desktop"; GroupDes
 ; the driver is shared with other tools and is never removed by our uninstaller
 Name: "pawnio"; Description: "Install the PawnIO driver - needed to show CPU temperature and power (recommended)"; GroupDescription: "Sensors:"; Check: not PawnIoInstalled
 
+[InstallDelete]
+; the pages of the version that was installed before: a page file this version no longer has would stay
+; and could be loaded instead of the new one (1.40.0). Only program files; settings live in AppData.
+Type: filesandordirs; Name: "{app}\_internal\lmonitor\qt\qml"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; official PawnIO installer (run silently below, then removed from the temp folder)
@@ -107,6 +114,10 @@ Filename: "{app}\{#AppExe}"; Description: "Open Lmonitor now"; Flags: nowait pos
 #else
 Filename: "{app}\{#AppExe}"; Description: "Open Lmonitor now"; Flags: nowait postinstall skipifsilent shellexec
 #endif
+
+[UninstallDelete]
+; the installer of a downloaded update (kept next to the program, where only administrators can write)
+Type: filesandordirs; Name: "{app}\updates"
 
 #ifndef TestBuild
 ; (a test build - installed next to the real Lmonitor to check this installer - leaves the real

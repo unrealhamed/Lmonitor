@@ -118,7 +118,7 @@ Item {
             visible: !!card.graph && card.graph.length > 1 && card.cardW - card.px(14) - x0 > card.px(24)
             x: x0; y: card.px(13); width: card.cardW - card.px(14) - x0; height: card.px(22)
             values: card.graph || []
-            gap: (card.model && card.model.graph_gap) || 0
+            gap: (card.model && card.model.graph_gap) || 0; atMs: (card.model && card.model.graph_ms) || 0
             lineWidth: Math.max(1, 1.2 * card.k)
             color: Qt.rgba(1, 1, 1, 0.75)
         }
@@ -149,72 +149,6 @@ Item {
         }
     }
 
-    // ---- 1.31.5: the frame-time line on a fixed time scale (the newest FrameGraph.secs seconds).
-    // Every frame sits where it really was in time, so the line does not stretch with the FPS; a
-    // new picture is drawn once per reading (5 times a second in a game) and between readings it
-    // slides left at the real speed of time (a GPU move, ~30 times a second, only while sliding),
-    // so it scrolls evenly instead of jumping. The right edge is the reading's own delay plus
-    // `lead` behind real time. The height scale snaps to fixed steps, so it does not jump either.
-    component FrameGraph: Item {
-        id: fg
-        property var values: []                    // frame times (ms), oldest first
-        property real gap: 0                       // s from the newest frame to the reading
-        property real secs: 2.0                    // = OverlayModel.CARD_GRAPH_SECS
-        property real lead: 0.25                   // s drawn past the right edge, slid in until the next reading
-        property color color: "white"
-        property real lineWidth: 1.2
-        readonly property real pps: width > 0 ? width / secs : 1      // px per second
-        clip: true
-        readonly property var steps: [10, 16.7, 25, 33.3, 50, 75, 100, 150, 250, 500, 1000]
-        property real topMs: 25                    // ms at the top
-        function pickTop() {
-            var v = (values || []).slice().sort(function (a, b) { return a - b })
-            if (!v.length) return
-            var want = Math.max(4, v[Math.floor(v.length / 2)] * 2.2)
-            for (var i = 0; i < steps.length; ++i)
-                if (steps[i] >= want) { topMs = steps[i]; return }
-            topMs = steps[steps.length - 1]
-        }
-        onValuesChanged: { pickTop(); cv.requestPaint() }
-        onTopMsChanged: cv.requestPaint()
-        onWidthChanged: cv.requestPaint()
-        onHeightChanged: cv.requestPaint()
-        onGapChanged: cv.requestPaint()
-        property real t0: 0                        // when the picture on screen was drawn
-        property real slid: 0                      // px it has moved since
-        readonly property real slideMax: lead * pps
-        Timer {
-            interval: 33; repeat: true
-            running: fg.visible && fg.t0 > 0 && fg.slid < fg.slideMax
-            onTriggered: fg.slid = Math.min(fg.slideMax, (Date.now() - fg.t0) / 1000 * fg.pps)
-        }
-        Canvas {
-            id: cv
-            x: -fg.slid
-            width: fg.width + Math.ceil(fg.slideMax); height: fg.height
-            renderStrategy: Canvas.Threaded
-            renderTarget: Canvas.FramebufferObject
-            onPainted: { fg.t0 = Date.now(); fg.slid = 0 }
-            onPaint: {
-                var c = getContext("2d")
-                c.reset()
-                var v = fg.values || [], n = v.length
-                if (n < 2 || width <= 0 || height <= 0) return
-                var H = height, top = fg.topMs, pxMs = fg.pps / 1000
-                var x = width - fg.gap * fg.pps     // where the newest frame ended
-                c.beginPath()
-                for (var i = n - 1; i >= 0; --i) {
-                    var y = H - 1 - Math.min(Math.max(v[i], 0), top) / top * (H - 2)
-                    if (i === n - 1) c.moveTo(x, y); else c.lineTo(x, y)
-                    x -= v[i] * pxMs
-                    if (x < -2) break
-                }
-                c.strokeStyle = fg.color; c.lineWidth = fg.lineWidth; c.lineJoin = "round"
-                c.stroke()
-            }
-        }
-    }
-
     // ---- a small ring and its value next to it
     component Reading: Item {
         id: rd
@@ -222,7 +156,7 @@ Item {
         property real frac: -1
         // 1.31.5: the arc moves smoothly to a new reading (the number next to it is the measured one)
         property real shown: Math.max(0, frac)
-        Behavior on shown { enabled: !Motion.reduced; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        Behavior on shown { enabled: !Motion.reduced; NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
         property color tone: "white"
         property bool missing: false
         readonly property int dd: card.px(14)

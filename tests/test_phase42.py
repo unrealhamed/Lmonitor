@@ -201,10 +201,11 @@ sess, ovl, hwp, about, main = q("pages", "SessionsPage.qml"), q("pages", "Overla
 chk("Sessions: report, compare, picture, details on request", all(x in sess for x in (
     "tools.sessionReport(", "tools.sessionCompare(", "tools.cropImage(", "page.details ?", '"Not measured"')))
 chk("Overlay: one card for per-game settings", "backend.gameProfile" in ovl and '"profiles_on"' in ovl)
-chk("Hardware: warnings switch and recent warnings", "backend.setAlertsOn" in hwp and "Recent warnings" in hwp)
+chk("Hardware: warnings switch and recent warnings", "backend.setAlertsOn" in hwp and "backend.alerts.recent" in hwp)
 chk("About: update notes and privacy", "backend.update.notes" in about and "Your data and privacy" in about)
-chk("menu unchanged (11 items + hidden Network usage)", sum(1 for l in ("Home", "Graphs", "Hardware", "Overlay", "Graph overlay",
-    "Sessions", "Optimizer", "Storage", "PC check", "Personalize", "About") if ('label: "%s", icon:' % l) in main) == 11)
+# 1.40.0: pages in groups (sidebar) - every page is still there
+chk("every page is still in the window", all(('label: "%s", src:' % l) in main for l in ("Your PC", "Classic", "Graphs", "Network usage",
+    "Hardware", "Overlay", "Graph overlay", "Sessions", "Optimizer", "Storage", "PC check", "Settings", "About")))
 fa = q("Lmonitor", "fa.js")
 need = ("Settings for each game", "Warn me about problems", "Recent warnings", "What we noticed", "Not measured",
         "Compare with another session", "Save as picture", "Before and after", "Your data and privacy",
@@ -213,7 +214,7 @@ need = ("Settings for each game", "Warn me about problems", "Recent warnings", "
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("1.20.1: empty Sessions says when recording is off, with a button", "Turn on recording" in sess
-    and "tools.sessionsOn(true)" in sess and '"Turn on recording":' in fa and "visible: !!page.rep.ft" in sess)
+    and "tools.sessionsOn(true)" in sess and '"Turn on recording":' in fa and "page.rep.ft && page.known(page.rep.ft[0])" in sess)
 wn = E.WhatsNew.pending("1.19.1", "1.20.0")
 chk("What's new for 1.20.0", wn and wn["version"] == "1.20.0" and len(wn["slides"]) >= 3)
 chk("version 1.20.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 20, 0))

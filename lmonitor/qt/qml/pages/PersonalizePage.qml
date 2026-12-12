@@ -1,178 +1,102 @@
 import QtQuick
+import QtQuick.Window
 import Lmonitor
 import "../components"
 
-// How Lmonitor looks: language, start with Windows, light or dark, accent color, size.
+// Settings (1.40.0; was "Personalize"): grouped lists - General, Appearance, Motion.
+// Every switch is a real setting, saved at once (backend.setSetting).
 Item {
     id: page
     readonly property var s: backend.settings
-    readonly property int g: Tokens.gap
-    PageHeader {
-        id: head; width: parent.width; kicker: Tr.t("Look and feel"); title: Tr.t("Personalize")
-        Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Language"); color: Tokens.dim
-               font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-        Segmented { width: 200; model: ["English", "فارسی"]; index: page.s.language === "fa" ? 1 : 0
-                    onPicked: function (i) { backend.setSetting("language", i === 1 ? "fa" : "en") } }
-    }
-
+    property int pend: 0                                // the interface size being picked
+    Timer { id: sizeT; interval: 350; onTriggered: { backend.setSetting("ui_scale", page.pend); page.pend = 0 } }
     Flickable {                                         // scrolls when the window is small
         id: flick
-        y: head.height + 12; width: parent.width; height: parent.height - y
-        contentHeight: col.height; clip: true
+        anchors.fill: parent
+        contentHeight: col.height + 32
         boundsBehavior: Flickable.StopAtBounds
-    Column {
-        id: col
-        width: parent.width; spacing: page.g
-
-        Row {
-            width: parent.width; spacing: page.g
-            Card {                                      // ---- which Home page
-                width: (parent.width - page.g) / 2; height: 148
-                Text { x: 20; y: 18; text: Tr.t("Home page"); color: Tokens.text
-                       font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-                Text { x: 20; y: 42; width: parent.width - 40; elide: Text.ElideRight
-                       text: Tr.t("Your PC: a live drawing of this computer. Classic: the cards.")
-                       color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12 }
-                Segmented { x: 20; y: 80; width: parent.width - 40
-                            model: [Tr.t("Your PC"), Tr.t("Classic")]
-                            index: page.s.home_style === "classic" ? 1 : 0
-                            onPicked: function (i) { backend.setSetting("home_style", i === 1 ? "classic" : "yourpc") } }
+        Column {
+            id: col
+            width: Math.min(parent.width, 760); x: (parent.width - width) / 2; spacing: 28
+            ListGroup {
+                width: parent.width; title: "General"
+                ListRow { icon: "globe"; title: "Language"; note: "The window, the tray menu and the overlays."
+                          Segmented { model: ["English", "فارسی"]; index: page.s.language === "fa" ? 1 : 0
+                                      onPicked: function (i) { backend.setSetting("language", i === 1 ? "fa" : "en") } } }
+                ListRow { icon: "home"; title: "Open with"; note: "The page Lmonitor shows when it starts."
+                          Segmented { model: ["Your PC", "Classic"]; index: page.s.home_style === "classic" ? 1 : 0
+                                      onPicked: function (i) { backend.setSetting("home_style", i === 1 ? "classic" : "yourpc") } } }
+                ListRow { icon: "power"; title: "Start with Windows"
+                          note: backend.autostartError !== "" ? Tr.t("Could not change it: ") + Tr.t(backend.autostartError)
+                                : "Lmonitor starts when you sign in and waits in the tray with the overlays ready."
+                          noteColor: backend.autostartError !== "" ? Tokens.warn : Tokens.sub
+                          ToggleSwitch { checked: backend.autostart; onToggled: function (v) { backend.setAutostart(v) } } }
+                ListRow { icon: "spark"; title: "Start animation"
+                          note: page.s.sys_anim === false ? "Off while Windows' animations are off."
+                                : "Your PC lands on Home at every start. Esc or a click skips it."
+                          ToggleSwitch { checked: page.s.intro !== "off"
+                                         onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } } }
             }
-            Card {                                      // ---- motion
-                width: (parent.width - page.g) / 2; height: 148
-                Text { x: 20; y: 18; text: Tr.t("Motion"); color: Tokens.text
-                       font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-                Text { x: 20; y: 42; width: parent.width - 40; elide: Text.ElideRight
-                       text: page.s.motion === "auto" ? Tr.t(page.s.sys_anim === false ? "Like Windows: animations are off there, so reduced here."
-                                                                                       : "Like Windows: fans turn, air and heat move.")
-                             : page.s.motion === "reduced" ? Tr.t("Reduced: nothing moves on its own; changes are quick fades.")
-                             : Tr.t("Full: fans turn, air and heat move.")
-                       color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12 }
-                Segmented { x: 20; y: 80; width: parent.width - 40
-                            model: [Tr.t("Like Windows"), Tr.t("Full"), Tr.t("Reduced")]
-                            index: ["auto", "full", "reduced"].indexOf(page.s.motion || "auto")
-                            onPicked: function (i) { backend.setSetting("motion", ["auto", "full", "reduced"][i]) } }
-            }
-        }
-
-        Card {                                          // ---- the start animation
-            width: parent.width; height: 78
-            Text { x: 20; y: 18; text: Tr.t("Start animation"); color: Tokens.text
-                   font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-            Text { x: 20; y: 42; width: parent.width - 120; elide: Text.ElideRight
-                   color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12
-                   text: page.s.sys_anim === false ? Tr.t("Off while Windows' animations are off.")
-                         : Tr.t("Your PC lands on Home at every start. Esc or a click skips it.") }
-            ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
-                           checked: page.s.intro !== "off"
-                           onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } }
-        }
-
-        Card {                                          // ---- start with Windows
-            width: parent.width; height: 78
-            Text { x: 20; y: 18; text: Tr.t("Start with Windows"); color: Tokens.text
-                   font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-            Text { x: 20; y: 42; width: parent.width - 120; elide: Text.ElideRight
-                   color: backend.autostartError !== "" ? Tokens.warn : Tokens.sub
-                   font.family: Tokens.font; font.pixelSize: 12
-                   text: backend.autostartError !== "" ? Tr.t("Could not change it: ") + Tr.t(backend.autostartError)
-                         : Tr.t("Lmonitor starts when you sign in and waits in the tray with the overlays ready.") }
-            ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
-                           checked: backend.autostart; onToggled: function (v) { backend.setAutostart(v) } }
-        }
-
-        Card {                                          // ---- light / dark
-            width: parent.width; height: 254
-            Text { x: 20; y: 18; text: Tr.t("Appearance"); color: Tokens.text
-                   font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-            Text { x: 20; y: 42; text: Tr.t("The same design in two modes. The in-game overlays always stay dark.")
-                   color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12 }
-            Row {
-                x: 20; y: 72; width: parent.width - 40; spacing: page.g
-                Repeater {
-                    model: [{key: "light", name: "Light", icon: "", bg: "#F3F4F6", side: "#FFFFFF", card: "#FFFFFF",
-                             line: "#E3E6EA", bar: "#047857", dimc: "#D2D7DE"},
-                            {key: "dark", name: "Dark", icon: "", bg: "#0E1014", side: "#15181D", card: "#15181D",
-                             line: "#252A32", bar: "#2DD4A0", dimc: "#333944"}]
-                    Rectangle {
-                        id: mode
-                        readonly property bool on: page.s.ui_mode === modelData.key
-                        width: (parent.width - page.g) / 2; height: 162; radius: 12
-                        color: Tokens.bg0
-                        border.width: on ? 2 : 1; border.color: on ? Tokens.accent : (modeMouse.containsMouse ? Tokens.lineStrong : Tokens.line)
-                        Rectangle {                    // a small window in that mode
-                            x: 10; y: 10; width: parent.width - 20; height: 108; radius: 8
-                            color: modelData.bg; border.width: 1; border.color: modelData.line; clip: true
-                            Rectangle { x: 1; y: 1; width: parent.width * 0.3; height: parent.height - 2; color: modelData.side
-                                        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: modelData.line }
-                                        Column { x: 10; y: 12; spacing: 7
-                                                 Rectangle { width: 46; height: 6; radius: 3; color: modelData.bar }
-                                                 Rectangle { width: 36; height: 5; radius: 3; color: modelData.dimc }
-                                                 Rectangle { width: 42; height: 5; radius: 3; color: modelData.dimc } } }
-                            Column { x: parent.width * 0.3 + 10; y: 10; width: parent.width * 0.7 - 20; spacing: 8
-                                     Rectangle { width: parent.width; height: 40; radius: 6; color: modelData.card; border.width: 1; border.color: modelData.line }
-                                     Rectangle { width: parent.width; height: 40; radius: 6; color: modelData.card; border.width: 1; border.color: modelData.line } }
-                        }
-                        Row { x: 14; y: 130; spacing: 8
-                              Text { text: modelData.icon; color: Tokens.text; font.family: Tokens.iconFont; font.pixelSize: 15
-                                     anchors.verticalCenter: parent.verticalCenter }
-                              Text { text: Tr.t(modelData.name); color: Tokens.text; anchors.verticalCenter: parent.verticalCenter
-                                     font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.weight: Font.DemiBold } }
-                        Rectangle { anchors.right: parent.right; anchors.rightMargin: 14; y: 131; width: 18; height: 18; radius: 9
-                                    color: "transparent"; border.width: 2; border.color: mode.on ? Tokens.accent : Tokens.lineStrong
-                                    Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: Tokens.accent; visible: mode.on } }
-                        MouseArea { id: modeMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: backend.setSetting("ui_mode", modelData.key) }
-                    }
+            ListGroup {
+                width: parent.width; title: "Appearance"
+                ListRow { icon: "sun"; title: "Mode"; note: "The in-game overlays always stay dark."
+                          Segmented { model: ["Light", "Dark", "Like Windows"]
+                                      index: ["light", "dark", "auto"].indexOf(page.s.ui_mode)
+                                      onPicked: function (i) { backend.setSetting("ui_mode", ["light", "dark", "auto"][i]) } } }
+                ListRow { icon: "tag"; title: "Accent color"; note: Tr.t((backend.uiAccents.filter(function (a) { return a.key === page.s.ui_accent })[0] || ({name: ""})).name)
+                          Row {
+                              spacing: 12
+                              Repeater {
+                                  model: backend.uiAccents
+                                  Rectangle {
+                                      readonly property bool on: page.s.ui_accent === modelData.key
+                                      width: 26; height: 26; radius: 13; color: modelData.hex
+                                      Rectangle { anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: "transparent"
+                                                  border.width: 2; border.color: modelData.hex; visible: parent.on }
+                                      MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+                                                  onClicked: backend.setSetting("ui_accent", modelData.key) }
+                                  }
+                              }
+                          } }
+                ListRow { icon: "layers"; title: "Reduce transparency"; note: "Solid panels: easier to read, a little lighter for weak graphics."
+                          ToggleSwitch { checked: page.s.ui_solid === true; onToggled: function (v) { backend.setSetting("ui_solid", v) } } }
+                Item {                                  // interface size: a slider over the sizes there are
+                    width: parent.width; height: 74
+                    Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                    Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 7; color: Tokens.well
+                                Icon { anchors.centerIn: parent; name: "text" } }
+                    Text { x: 56; y: 10; text: Tr.t("Interface size"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
+                    Text { x: 56; y: 28; text: Tr.t("Makes all text and controls bigger, for high-resolution screens."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3 }
+                    SliderRow { x: 56; y: 46; width: parent.width - 72; unit: "%"; from: backend.uiScales[0]; to: backend.uiScales[backend.uiScales.length - 1]; step: 1
+                                value: page.pend || page.s.ui_scale
+                                onMoved: function (v) {          // the nearest size; applied when the pointer rests (the window is laid out again)
+                                    var best = backend.uiScales[0]
+                                    for (var i = 0; i < backend.uiScales.length; ++i) if (Math.abs(backend.uiScales[i] - v) < Math.abs(best - v)) best = backend.uiScales[i]
+                                    page.pend = best; sizeT.restart() } }
                 }
             }
-        }
-
-        Row {
-            width: parent.width; spacing: page.g
-            Card {                                      // ---- accent
-                width: (parent.width - page.g) / 2; height: 148
-                Text { x: 20; y: 18; text: Tr.t("Accent color"); color: Tokens.text
-                       font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-                Text { x: 20; y: 42; text: Tr.t("Used for switches, selections and main buttons."); color: Tokens.sub
-                       font.family: Tokens.font; font.pixelSize: 12 }
-                Row {
-                    x: 20; y: 74; spacing: 14
-                    Repeater {
-                        model: backend.uiAccents
-                        Column {
-                            spacing: 6
-                            readonly property bool on: page.s.ui_accent === modelData.key
-                            Rectangle {
-                                width: 36; height: 36; radius: 18; color: modelData.hex
-                                border.width: parent.on ? 2 : 0; border.color: Tokens.card
-                                Rectangle { anchors.fill: parent; anchors.margins: -3; radius: width / 2; color: "transparent"
-                                            border.width: 2; border.color: Tokens.text; visible: parent.parent.on }
-                                Text { anchors.centerIn: parent; visible: parent.parent.on; text: ""
-                                       color: Tokens.accentText; font.family: Tokens.iconFont; font.pixelSize: 14 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                            onClicked: backend.setSetting("ui_accent", modelData.key) }
-                            }
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(modelData.name)
-                                   color: parent.on ? Tokens.text : Tokens.dim
-                                   font.family: Tokens.font; font.pixelSize: 12 }
-                        }
-                    }
-                }
+            ListGroup {
+                width: parent.width; title: "Motion"
+                ListRow { icon: "motion"; title: "Animations"
+                          note: page.s.motion === "auto" ? (page.s.sys_anim === false ? "Like Windows: animations are off there, so reduced here."
+                                                                                     : "Like Windows: fans turn, air and heat move.")
+                                : page.s.motion === "reduced" ? "Reduced: nothing moves on its own; changes are quick fades."
+                                : "Full: fans turn, air and heat move."
+                          Segmented { model: ["Like Windows", "Full", "Reduced"]
+                                      index: ["auto", "full", "reduced"].indexOf(page.s.motion || "auto")
+                                      onPicked: function (i) { backend.setSetting("motion", ["auto", "full", "reduced"][i]) } } }
             }
-            Card {                                      // ---- interface size
-                width: (parent.width - page.g) / 2; height: 148
-                Text { x: 20; y: 18; text: Tr.t("Interface size"); color: Tokens.text
-                       font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-                Text { x: 20; y: 42; text: Tr.t("Makes all text and controls bigger, for high-resolution screens.")
-                       width: parent.width - 40; elide: Text.ElideRight
-                       color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12 }
-                Segmented { x: 20; y: 80; width: parent.width - 40
-                            model: backend.uiScales.map(function (v) { return v + "%" })
-                            index: backend.uiScales.indexOf(page.s.ui_scale)
-                            onPicked: function (i) { backend.setSetting("ui_scale", backend.uiScales[i]) } }
+            ListGroup {
+                width: parent.width; title: "Notifications"
+                ListRow { icon: "bell"; title: "Warnings about heat and space"; note: "Choose which problems Lmonitor tells you about"
+                          clickable: true; onClicked: Window.window.goTo("Hardware") }
+            }
+            ListGroup {
+                width: parent.width; title: "Keyboard"
+                ListRow { icon: "search"; title: "Search pages"; value: "Ctrl K" }
+                ListRow { icon: "overlay"; title: "Show or hide the game bar"; value: "F9" }
+                ListRow { icon: "back"; title: "Back"; value: "Alt ←" }
             }
         }
-    }
     }
 }

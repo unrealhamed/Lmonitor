@@ -114,7 +114,7 @@ Item {
     readonly property var sinkT: F.heatsink(null, null, g.temp, g.power)
     DLabel { id: lSink; ly: 280; px: 391; py: 352; delay: 950; name: "Heatsink"; valueColor: Tokens.ypTemp(dv.sinkT, "gpu")
              value: F.known(dv.sinkT) ? "≈ " + dv.sinkT + " °C" : F.DASH
-             sub: Tr.line(Tr.t("estimated") + " · " + Tr.t(dv.g.limit === "power" ? "Power limit" : dv.g.limit === "thermal" ? "Heat limit" : "No limit now")) }
+             sub: Tr.line(Tr.t("estimated") + " · " + Tr.t(dv.g.limit === "power" ? "Power limit" : dv.g.limit === "thermal" ? "Heat limit" : dv.g.limit === "none" ? "No limit now" : "")) }
     DLabel { id: lDie; ly: 370; px: 320; py: 381; delay: 1050; name: "GPU chip"; valueColor: Tokens.ypHot
              value: F.temp(dv.g.temp); sub: F.join([F.known(dv.g.use) ? F.pct(dv.g.use) : "", F.ghz(dv.g.clock)]) }
     DLabel { id: lMem; ly: 450; px: 333; py: 420; delay: 1150; name: "Video memory"; valueColor: Tokens.ypWrite

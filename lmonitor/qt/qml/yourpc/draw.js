@@ -64,6 +64,50 @@ function fins(x, y, w, h, step, t, vertical) {
     return out
 }
 
+// a small circle (pipe ends): a closed path of two arcs
+function circle(cx, cy, r) {
+    return "M" + f(cx - r) + "," + f(cy) + " a" + f(r) + "," + f(r) + " 0 1,0 " + f(2 * r) + ",0 a" + f(r) + "," + f(r) + " 0 1,0 " + f(-2 * r) + ",0 Z "
+}
+// a path (M L H V C Q, absolute or not) as its separate lines: [{d, len, pts: [[x, y], ...]}]
+function lines(d) {
+    var tok = String(d).match(/[a-zA-Z]|-?\d*\.?\d+/g) || [], out = [], cur = null, i = 0, x = 0, y = 0, cmd = ""
+    function num() { return +tok[i++] }
+    function to(px, py) { cur.len += Math.hypot(px - x, py - y); x = px; y = py; cur.pts.push([x, y]) }
+    while (i < tok.length) {
+        if (/[a-zA-Z]/.test(tok[i])) cmd = tok[i++]
+        var rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase(), ox = rel ? x : 0, oy = rel ? y : 0, from = i
+        if (C === "Z" || i >= tok.length) { if (C !== "Z") break; continue }
+        if (C === "M") { x = ox + num(); y = oy + num(); cur = {d: "M" + x + "," + y, len: 0, pts: [[x, y]]}; out.push(cur); cmd = rel ? "l" : "L"; continue }
+        var sx = x, sy = y, q = [], k, n = {L: 2, H: 1, V: 1, C: 6, Q: 4}[C]
+        if (!n || !cur) return out
+        for (k = 0; k < n; ++k) q.push(num())
+        if (C === "H") q = [ox + q[0], y]; else if (C === "V") q = [x, oy + q[0]]
+        else q = q.map(function (v, j) { return v + (j % 2 ? oy : ox) })
+        if (q.length === 2) { to(q[0], q[1]); cur.d += " L" + q.join(",") }
+        else {
+            for (k = 1; k <= 12; ++k) { var t = k / 12, u = 1 - t
+                if (C === "Q") to(u * u * sx + 2 * u * t * q[0] + t * t * q[2], u * u * sy + 2 * u * t * q[1] + t * t * q[3])
+                else to(u * u * u * sx + 3 * u * u * t * q[0] + 3 * u * t * t * q[2] + t * t * t * q[4],
+                        u * u * u * sy + 3 * u * u * t * q[1] + 3 * u * t * t * q[3] + t * t * t * q[5]) }
+            cur.d += " " + C + q.join(",")
+        }
+    }
+    return out
+}
+// is (x, y) closer than r to one of these lines?
+function near(ls, x, y, r) {
+    for (var a = 0; a < ls.length; ++a) for (var b = 1, p = ls[a].pts; b < p.length; ++b) {
+        var dx = p[b][0] - p[b - 1][0], dy = p[b][1] - p[b - 1][1], L = dx * dx + dy * dy
+        var t = L > 0 ? Math.max(0, Math.min(1, ((x - p[b - 1][0]) * dx + (y - p[b - 1][1]) * dy) / L)) : 0
+        if (Math.hypot(x - p[b - 1][0] - t * dx, y - p[b - 1][1] - t * dy) <= r) return true
+    }
+    return false
+}
+// the two ends of a path ("M x,y ... L x,y"): [[x, y], [x, y]]
+function ends(d) {
+    var n = String(d).match(/-?\d+(?:\.\d+)?/g) || []
+    return n.length < 4 ? [] : [[+n[0], +n[1]], [+n[n.length - 2], +n[n.length - 1]]]
+}
 function rect(x, y, w, h) {
     return "M" + f(x) + "," + f(y) + " h" + f(w) + " v" + f(h) + " h" + f(-w) + " Z "
 }

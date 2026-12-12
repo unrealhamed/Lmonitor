@@ -33,7 +33,7 @@ Item {
             x: pi.x; y: pi.y
             // fade in, travel, fade out; the color turns warm in the second half
             opacity: p < 0.15 ? p / 0.15 * 0.95 : p > 0.85 ? (1 - p) / 0.15 * 0.95 : 0.95
-            readonly property real w: Math.max(0, Math.min(1, (p - 0.45) / 0.3))
+            readonly property real w: Math.round(Math.max(0, Math.min(1, (p - 0.45) / 0.3)) * 10) / 10     // in steps: a color change costs more than a move
             readonly property color c: Qt.rgba(af.cool.r + (af.warm.r - af.cool.r) * w, af.cool.g + (af.warm.g - af.cool.g) * w,
                                                af.cool.b + (af.warm.b - af.cool.b) * w, 1)
             Rectangle { x: -5; y: -5; width: 10; height: 10; radius: 5; color: Qt.rgba(speck.c.r, speck.c.g, speck.c.b, 0.22) }

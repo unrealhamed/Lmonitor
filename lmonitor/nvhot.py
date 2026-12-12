@@ -56,6 +56,11 @@ def _open():
         return False
 
 
+def reset():
+    """The graphics driver was restarted: look the card up again at the next reading."""
+    _state["ok"] = None
+
+
 def hot_spot():
     if _state["ok"] is None:
         _state["ok"] = _open()

@@ -1,19 +1,22 @@
 import QtQuick
 import Lmonitor
 
+// On / off switch (1.40.0): the accent color when on, a white knob with a soft edge.
 Rectangle {
     id: root
     property bool checked: false
     signal toggled(bool on)
-    width: 40; height: 22; radius: 11
+    width: 38; height: 22; radius: 11
     opacity: enabled ? 1 : 0.45
-    color: checked ? (ma.containsMouse ? Tokens.accentHover : Tokens.accent) : Tokens.lineStrong
-    Behavior on color { ColorAnimation { duration: 120 } }
+    color: checked ? Tokens.accent : Tokens.lineStrong
+    Behavior on color { ColorAnimation { duration: 160 } }
+    Rectangle { y: 2.6; width: 18; height: 18.6; radius: 9; color: Qt.rgba(0, 0, 0, 0.14); x: knob.x }
     Rectangle {
-        y: 3; width: 16; height: 16; radius: 8; color: "white"
-        x: root.checked ? parent.width - width - 3 : 3
-        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        id: knob
+        y: 2; width: 18; height: 18; radius: 9; color: "white"
+        x: root.checked ? parent.width - width - 2 : 2
+        Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
-    MouseArea { id: ma; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; enabled: root.enabled
+    MouseArea { anchors.fill: parent; anchors.margins: -6; enabled: root.enabled
                 cursorShape: Qt.PointingHandCursor; onClicked: root.toggled(!root.checked) }
 }

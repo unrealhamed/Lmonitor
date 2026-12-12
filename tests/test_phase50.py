@@ -30,10 +30,8 @@ chk("preview: a box is scaled, not the bar", "OverlayBar { id: bar; model: root.
 chk("preview: readable (60 % or more), starts at the visible left in Persian", "Math.max(0.6," in fit
     and "x: Tr.rtl ? root.width - 10 - width * k : 10" in fit)
 dash = q("pages", "Dashboard.qml")
-chk("insights: only the ones that fit are shown", "visible: 16 + y + height <= insCard.height - 8" in dash)
-chk("small windows: more room for the cards", "readonly property bool narrow: width < 980" in dash)
-chk("chart legend below the range switch", "x: 20; y: 50; spacing: 16" in dash and "width: 170; height: 32" in dash)
-chk("narrow cards: no status badge", "visible: root.width >= 200" in q("components", "MetricTile.qml"))
+# 1.40.0 Classic scrolls, so nothing is cut off; at most three suggestions
+chk("insights: at most three, the page scrolls", "model: Math.min(3, (page.ins.items || []).length)" in dash and "Flickable {" in dash)
 chk("plain words when the frame counter is not running",
     "The frame counter (PresentMon) is not running" in read("lmonitor", "engine.py") and "Waiting for PresentMon: " not in read("lmonitor", "engine.py"))
 A = E.Alerts

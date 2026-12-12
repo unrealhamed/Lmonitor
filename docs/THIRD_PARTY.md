@@ -13,5 +13,5 @@ Lmonitor uses the following projects. **Their files are not stored in this repos
 
 ## What this means for you (the project owner)
 - Keep this file and a `LICENSE` file in the repository.
-- When you publish an installer that contains these files, include their license texts (for example in a `licenses` folder inside the installer) and mention them in the release notes. This is **not done yet**.
+- When you publish an installer that contains these files, include their license texts (for example in a `licenses` folder inside the installer) and mention them in the release notes. From 1.40.0 the build puts them in the `licenses` folder (`tools/collect_licenses.py`, `docs/NOTICES.txt`); the rows marked *Needs review* still need your own check.
 - If you are unsure about a file, remove it from the release and let users download it from the original project.

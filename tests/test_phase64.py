@@ -33,18 +33,17 @@ for d, _, fs in _os.walk(_os.path.join(ROOT, *Q)):
             qml += open(_os.path.join(d, f), encoding="utf-8").read()
 chk("no QML imports Qt Quick 3D, no 3D setting is read", "import QtQuick3D" not in qml and "view3d" not in qml and "real3dOk" not in qml)
 chk("an old settings file's 3D switch is dropped", "view3d" not in E.Settings._clean(dict(E.Settings.DEFAULTS, view3d=True)))
-chk("the 2D intro owns its overlay and helpers", all(exists(*Q, "intro2d", f) for f in ("IntroOverlay2D.qml", "ease.js", "screen.png")))
+chk("the 2D intro owns its overlay and helpers", all(exists(*Q, "intro2d", f) for f in ("IntroOverlay2D.qml", "ease.js", "screen_dark_fa.png")))
 
 # ---- 2. Disk / Network colours, the network details
 tok = read(*Q, "Lmonitor", "Tokens.qml")
 lp = read(*Q, "yourpc", "LivePanel.qml")
 chk("in = teal, out = amber, light and dark", "readonly property color ypIn: light ?" in tok and "readonly property color ypOut: light ?" in tok)
-chk("disk / network rows use them (no purple / blue left there)", "c: Tokens.ypIn}" in lp and "c: Tokens.ypOut}" in lp
-    and "downColor: Tokens.ypIn; upColor: Tokens.ypOut" in lp and "Tokens.ypWrite" not in lp.split('name: "Disk"')[1].split("// narrow")[0])
-chk("the Network row opens the Network usage page", 'goTo("Network usage")' in lp and "Usage history and details" in lp)
+chk("disk / network rows use them (no purple / blue left there)", lp.count("Io { a:") == 2 and "Tokens.ypWrite" not in lp.split("component Io")[1])
+chk("the Network row opens the Network usage page", 'goTo("Network usage")' in lp)
 nu = read(*Q, "pages", "NetUsagePage.qml")
 chk("network page: live speeds, last minute, adapter, link speed, IPv4, since start-up, today",
-    all(k in nu for k in ("id: liveCard", "MirrorSpark", '"Adapter"', '"Link speed"', '"IPv4 address"', '"Since start-up"', '"Today"')))
+    all(k in nu for k in ("id: liveCard", "LiveTrace", '"net_up"', "page.n.adapter", "page.n.link", "page.n.ipv4", '"Since start-up"', "page.d.dayName")))
 be = read("lmonitor", "backend.py")
 chk("backend: upload history, today split, IPv4 (read every 30 s)", "def _net_details(" in be and '"hist_up"' in be and '"ipv4"' in be and "now_t - x[0] > 30" in be)
 
@@ -65,8 +64,8 @@ m = hl._template(lap, "one-fan-left")
 chk("mirrored layout: fan and pipes flipped (x -> 600 - x)", m["fans"][0][0] == 600 - lap["one-fan"]["fans"][0][0] and m["pipes"][0].startswith("M270,144"))
 chk("inventory reads SKU and the product version too", "SystemSKUNumber" in hl.SCRIPT and "Win32_ComputerSystemProduct" in hl.SCRIPT)
 ls = read(*Q, "yourpc", "LaptopScene.qml")
-chk("2D laptop drawn from the layout (fans / pipes / chips / battery)", "model: sc.fanList" in ls and "sc.lay.pipes" in ls and "sc.cpuR[0]" in ls and "sc.batR[0]" in ls)
-chk("the drawing says how sure it is", "typical of this family, not measured" in ls and "positions are typical, not measured" in ls and "the fans shown are a guess" in ls)
+chk("2D laptop drawn from the layout (fans / pipes / chips / battery)", "model: sc.fanList" in ls and "lay.pipes" in ls and "sc.cpuR[0]" in ls and "sc.batR[0]" in ls)
+chk("the drawing says how sure it is", "typical of this family, not measured" in ls and "positions are typical, not measured" in ls and "the fan places (?) are a guess" in ls)
 
 # ---- 4. the power supply: real sources only
 def smbios(*structs):
@@ -109,8 +108,8 @@ chk("desktop intro: lands, powers on, glass door on its back hinge, scan, parts 
 chk("the desktop drawing can move its parts apart", "property real apart: 0" in ds and "ox: -60 * sc.apart" in ds and "property real ox: 0" in read(*Q, "yourpc", "parts", "Part.qml"))
 
 # ---- 7. lighter
-chk("Home clock 30 / s (20 on a weak PC); charts 30 / s on a weak PC", "interval: m.lowEnd ? 50 : 33" in read(*Q, "Lmonitor", "Motion.qml")
-    and "Math.max(lowEnd ? 33 : 16," in read(*Q, "Lmonitor", "Clock.qml"))
+chk("Home clock every frame (30 / s on a weak PC); charts 30 / s on a weak PC", "running: m.active && !m.reduced && !m.lowEnd" in read(*Q, "Lmonitor", "Motion.qml")
+    and "interval: 33" in read(*Q, "Lmonitor", "Clock.qml"))
 chk("no pointer tilt of the drawing", "rotX" not in page)
 
 # ---- version, What's new, Persian

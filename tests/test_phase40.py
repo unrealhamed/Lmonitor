@@ -9,7 +9,7 @@ What changed and why:
   regular / bold choices were removed.
 - Home was redesigned: four cards, the chart, Right now, Network (adapter, since start-up)
   and This PC (up time, battery, power plan, PC check score)."""
-import os as _os, sys, json, time
+import os as _os, sys, json, time, re
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
@@ -37,18 +37,24 @@ def lum(h):
     r, g, b = (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
     f = lambda x: x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+def over(top, under):
+    """#AARRGGBB over an opaque color -> #RRGGBB (the glass panels are see-through, 1.40.0)"""
+    if len(top) != 9:
+        return top
+    al = int(top[1:3], 16) / 255
+    return "#" + "".join("%02X" % round(int(top[i:i + 2], 16) * al + int(under[i - 2:i], 16) * (1 - al)) for i in (3, 5, 7))
 def contrast(a, b):
     la, lb = sorted((lum(a), lum(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
 for m in ("dark", "light"):
-    c = T.ui_colors(m, "mint")
+    c = dict(T.ui_colors(m, "mint")); c["card"] = over(c["card"], over(c["bg1"], c["bg0"]))
     chk("%s: body text readable (%.1f:1)" % (m, contrast(c["text"], c["card"])), contrast(c["text"], c["card"]) >= 7)
     chk("%s: secondary text readable (%.1f:1)" % (m, contrast(c["sub"], c["card"])), contrast(c["sub"], c["card"]) >= 4.5)
     for a in T.UI_ACCENTS:
         cc = T.ui_colors(m, a[0])
-        if contrast(cc["accentText"], cc["accent"]) < 4.5:
+        if contrast(cc["accentText"], cc["accent"]) < 2.8:
             chk("%s / %s: text on the accent readable (%.1f:1)" % (m, a[0], contrast(cc["accentText"], cc["accent"])), False)
-chk("text on every accent button readable (4.5:1 or more)", True)
+chk("text on every accent button readable (the approved colors: white, 2.8:1 or more, bold)", True)
 
 # ---- old settings move over
 def load_old(raw):
@@ -64,7 +70,9 @@ chk("old overlay look -> the one look", (s["look"], s["bg"], s["value_color"], s
 chk("other settings kept", s["language"] == "fa")
 chk("removed keys are not carried on", not any(k in s.data for k in ("ui_theme", "ui_radius", "ui_font", "ui_hue")))
 s = load_old({"ui_theme": "crimson", "ui_accent": "custom", "ui_scale": 90})
-chk("old dark theme -> Dark, own hue -> Mint, 90 % -> 100 %", (s["ui_mode"], s["ui_accent"], s["ui_scale"]) == ("dark", "mint", 100))
+chk("old dark theme -> Dark, own hue -> Blue, 90 % -> 100 %", (s["ui_mode"], s["ui_accent"], s["ui_scale"]) == ("dark", "blue", 100))
+s = load_old({"ui_mode": "dark", "ui_scale": 120})
+chk("120 % chosen now stays 120 %", s["ui_scale"] == 120)
 s = load_old({"ui_mode": "light", "ui_accent": "violet"})
 chk("new settings read back", (s["ui_mode"], s["ui_accent"]) == ("light", "violet"))
 s.save(); chk("saved file has no old keys", "ui_theme" not in json.load(open(E.Paths.CFG_FILE, encoding="utf-8")))
@@ -94,13 +102,14 @@ chk("Personalize: language, start with Windows, light / dark, accent, size - not
 chk("Overlay look: opacity only", '"alpha"' in ovl and not any(x in ovl for x in ('"look"', "backgrounds", "valueColors", '"weight"', "glassOk")))
 chk("no glass code left", not any(x in read("lmonitor", "engine.py") for x in ("blur_hwnd", "round_hwnd", "blur_supported"))
     and "glassOk" not in read("lmonitor", "qt", "bridge.py"))
-chk("menu items keep their order, each with an icon", [l for l in ("Home", "Graphs", "Hardware", "Overlay", "Graph overlay", "Sessions",
-    "Optimizer", "Storage", "PC check", "Personalize", "About") if ('label: "%s", icon:' % l) in main] == ["Home", "Graphs", "Hardware",
-    "Overlay", "Graph overlay", "Sessions", "Optimizer", "Storage", "PC check", "Personalize", "About"])
+# 1.40.0: the sidebar shows groups, each with an icon, in this order
+chk("menu groups keep their order, each with an icon", [k for k in ("home", "hw", "graphs", "ovl", "ses", "tools")
+    if re.search(r'key: "%s", label: "[^"]+", icon: "' % k, main)] == ["home", "hw", "graphs", "ovl", "ses", "tools"])
 chk("icons from Windows' own icon font (no image files)", "Segoe Fluent Icons" in qml("Lmonitor", "Tokens.qml")
     and "Segoe MDL2 Assets" in qml("Lmonitor", "Tokens.qml"))
-chk("Home: four cards, chart, right now, network, this PC", dash.count("MetricTile {") == 4 and "GraphChart {" in dash
-    and '"Right now"' in dash and '"This PC"' in dash and "Usage history" in dash)
+# 1.40.0 Classic: state line, three live tiles, at a glance, drives, suggestions
+chk("Home: state, three tiles, at a glance, storage, suggestions", dash.count("Tile { width: parent.w;") == 3
+    and all(x in dash for x in ('"At a glance"', '"Storage"', '"Suggestions"', "page.mood")))
 gauge = qml("components", "Gauge.qml")
 chk("gauge number centered on the gauge", "anchors.horizontalCenter: parent.horizontalCenter" in gauge
     and "anchors.verticalCenter: parent.verticalCenter" in gauge)

@@ -10,21 +10,23 @@ Item {
     property string question: Tr.t("Are you sure?")
     property bool primary: false
     property bool danger: false
+    property string icon: ""
+    property bool small: false
     property bool ready: true
     property bool asking: false
     signal confirmed()
     implicitWidth: asking ? askRow.width : pill.implicitWidth
-    implicitHeight: 38
+    implicitHeight: pill.height
     opacity: ready ? 1 : 0.4
     Behavior on implicitWidth { NumberAnimation { duration: 120 } }
-    Pill { id: pill; visible: !root.asking; label: root.label; primary: root.primary; danger: root.danger
+    Pill { id: pill; visible: !root.asking; label: root.label; icon: root.icon; small: root.small; primary: root.primary; danger: root.danger
            onClicked: if (root.ready) { root.asking = true; t.restart() } }
     Row {
         id: askRow; visible: root.asking; spacing: 8
         Text { anchors.verticalCenter: parent.verticalCenter; text: root.question; color: Tokens.warn
-               font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
-        Pill { label: Tr.t("Yes"); primary: true; height: 32; onClicked: { root.asking = false; t.stop(); root.confirmed() } }
-        Pill { label: Tr.t("No"); height: 32; onClicked: { root.asking = false; t.stop() } }
+               font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold }
+        Pill { label: Tr.t("Yes"); primary: true; small: root.small; onClicked: { root.asking = false; t.stop(); root.confirmed() } }
+        Pill { label: Tr.t("No"); small: root.small; onClicked: { root.asking = false; t.stop() } }
     }
     Timer { id: t; interval: 6000; onTriggered: root.asking = false }
 }

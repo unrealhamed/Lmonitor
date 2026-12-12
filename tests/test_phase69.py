@@ -64,12 +64,13 @@ be = read("lmonitor", "backend.py")
 chk("Your PC and the dashboard get the hot spot", '"hot": s.get("g_hot")' in be and be.count('"hot": s.get("g_hot")') >= 2)
 chk("graph overlay: GPU temperature as core + hot spot lines", "_hud_gpu_temp_item" in be and '"hot spot"' in be)
 gp = read(*Q, "pages", "GraphsPage.qml")
-chk("Graphs page: the hot spot as a second line", 'also: "g_hot"' in gp)
+# 1.40.0: the hot spot is a line of its own you can add (and part of the Temperatures preset)
+chk("Graphs page: the hot spot as a line", 'key: "g_hot"' in gp and '"c_temp", "g_temp", "g_hot"' in gp)
 pn, lp = read(*Q, "yourpc", "Panel.qml"), read(*Q, "yourpc", "LivePanel.qml")
-chk("Your PC: hot spot stat, overview and live card", 'Tr.t("Hot spot")' in pn and "gpuStat(" in pn and "hot: lp.gpu.hot" in lp)
+chk("Your PC: hot spot stat, overview and live card", 'Tr.t("Hot spot")' in pn and "gpuStat(" in pn and "Math.round(gpu.hot)" in pn)
 chk("maps: the GPU label names the hot spot", all('Tr.t("hot spot")' in read(*Q, "yourpc", f)
                                                    for f in ("LaptopScene.qml", "DesktopScene.qml")))
-chk("dashboard: GPU tile second line", 'Tr.t("Hot spot")' in read(*Q, "pages", "Dashboard.qml"))
+chk("Hardware: the hot spot among the card's facts (1.40.0)", '["Hot spot", page.n0(page.yg.hot' in read(*Q, "pages", "HardwarePage.qml"))
 fa = read(*Q, "Lmonitor", "fa.js")
 chk("Persian", '"Hot spot": "نقطه داغ"' in fa and '"hot spot": "نقطه داغ"' in fa)
 # a card without a hot spot: no empty item in the bar
@@ -104,8 +105,8 @@ chk("bar: group names as big as the numbers, one space between items (feedback: 
     "readonly property int labelPx: px" in ob and 'if (i > 0) s += "&nbsp;"' in ob)
 
 # ---- 4. FPS in real time
-chk("the trace session is flushed (ControlTraceW, FLUSH) every 0.1 s while FPS is shown",
-    "EVENT_TRACE_CONTROL_FLUSH" in src and E.FpsMonitor.FLUSH_PERIOD == 0.1 and "def _flusher" in src)
+chk("the trace session is flushed (ControlTraceW, FLUSH) every 0.02 s while FPS is shown",
+    "EVENT_TRACE_CONTROL_FLUSH" in src and E.FpsMonitor.FLUSH_PERIOD == 0.02 and "def _flusher" in src)
 rc = E.FpsMonitor.flush_session("LmonitorTestNoSuchSession")
 chk("flush call accepted by Windows (no such session -> 4201, not a crash): %s" % rc, rc in (4201, 5))
 

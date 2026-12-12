@@ -9,6 +9,7 @@ Card {
     id: sec
     property string title: ""
     property var rows: []
+    property real fs: Tokens.fsBody                // the size of its texts
     height: 60 + body.implicitHeight
     Text { x: 20; y: 16; visible: sec.title !== ""; text: Tr.t(sec.title); color: Tokens.accent
            width: parent.width - 40; elide: Text.ElideRight
@@ -24,15 +25,15 @@ Card {
                 Rectangle { visible: index > 0; width: parent.width; height: 1; color: Tokens.line }
                 Text { visible: modelData.b === ""; x: 0; y: 8; width: parent.width; wrapMode: Text.Wrap
                        text: Tr.t(modelData.a); color: Tokens.sub
-                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
+                       font.family: Tokens.font; font.pixelSize: sec.fs }
                 Text { visible: modelData.b !== ""; x: 0; y: 8; width: parent.width * 0.38; text: Tr.t(modelData.a)
                        color: Tokens.dim; elide: Text.ElideRight
-                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
+                       font.family: Tokens.font; font.pixelSize: sec.fs }
                 Text { id: val; visible: modelData.b !== ""; x: parent.width * 0.40; y: 8; width: parent.width * 0.60
                        horizontalAlignment: Text.AlignRight; wrapMode: Text.Wrap
                        text: Tr.t(modelData.b)
                        color: modelData.kind === "row" && typeof modelData.c === "string" && modelData.c.charAt(0) === "#" ? modelData.c : Tokens.text
-                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
+                       font.family: Tokens.font; font.pixelSize: sec.fs; font.bold: true }
                 Rectangle { visible: modelData.kind === "bar" && modelData.c !== null
                             x: 0; y: parent.height - 5; width: parent.width; height: 3; radius: 2; color: Tokens.track
                     Rectangle { height: parent.height; radius: 2; color: Tokens.accent

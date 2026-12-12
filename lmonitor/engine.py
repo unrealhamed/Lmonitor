@@ -6,7 +6,6 @@ Dependency rule: the engine never imports a UI module.
 import atexit
 import ctypes
 import functools
-import math
 import json
 import os
 import re
@@ -19,7 +18,6 @@ import heapq
 import threading
 import time
 import traceback
-import webbrowser
 import zlib
 from collections import deque, namedtuple
 from copy import deepcopy
@@ -44,10 +42,10 @@ class Paths:
     CFG_DIR = os.path.join(APPDATA, "Lmonitor")
     OLD_CFG_DIR = os.path.join(APPDATA, "SystemMonitor")  # before the rename
     CFG_FILE = os.path.join(CFG_DIR, "settings.json")
+    CFG_BACKUP = os.path.join(CFG_DIR, "settings.bak.json")
     LOG_FILE = os.path.join(CFG_DIR, "error.log")
     LHM_DLL = os.path.join(HERE, "LibreHardwareMonitorLib.dll")
     PRESENTMON = os.path.join(HERE, "PresentMon.exe")
-    PAWNIO_SETUP = os.path.join(HERE, "PawnIO_setup.exe")  # optional, bundled
     ICON = "Lmonitor.ico"
 
     @classmethod
@@ -75,8 +73,6 @@ class Theme:
     NVIDIA_GREEN = "#76b900"
     AMD_ORANGE = "#f26a21"
     INTEL_BLUE = "#2a9df4"
-    OVERLAY_FONT = "Consolas"
-    MARGIN = 20             # gap to the screen edge (left / right)
     GRAPH_POINTS = 300      # frames shown in the frametime graph
 
     # ---- overlay backgrounds: (key, menu name, color); None = from the accent
@@ -125,30 +121,35 @@ class Theme:
     NEUTRAL = {"accent": "#6f8cff", "hi": "#8ea5ff", "on": "#0a0d1c"}
     ACCENT, ACCENT_HI, C_ON = NVIDIA["accent"], NVIDIA["hi"], NVIDIA["on"]
     VENDOR = NVIDIA
-    LIGHT = False                        # True while a light app theme is used
 
     # ---- the window: one design ("Slate") in two modes; see lmonitor/qt/qml/Lmonitor/Tokens.qml
-    UI_MODES = ("dark", "light")
+    UI_MODES = ("dark", "light", "auto")                 # auto = the same as Windows (apps mode)
+    # 1.40.0 design: a still, soft wallpaper behind the window (bg0) and translucent "glass"
+    # panels over it (bg1 = sidebar, card = cards, raised = buttons / chosen segment). Colors with
+    # an alpha are #AARRGGBB (QML's order).
     UI_SURFACES = {
-        "dark": {"bg0": "#0E1014", "bg1": "#15181D", "card": "#15181D", "cardHi": "#15181D",
-                 "raised": "#232831", "line": "#252A32", "lineStrong": "#333944",
-                 "text": "#ECEFF3", "sub": "#A7AFBB", "dim": "#737B89",
-                 "warn": "#FBBF24", "danger": "#F87171", "info": "#60A5FA", "light": False},
-        "light": {"bg0": "#F3F4F6", "bg1": "#FFFFFF", "card": "#FFFFFF", "cardHi": "#FFFFFF",
-                  "raised": "#FFFFFF", "line": "#E3E6EA", "lineStrong": "#D2D7DE",
-                  "text": "#12151A", "sub": "#4A5361", "dim": "#737B89",
-                  "warn": "#B45309", "danger": "#DC2626", "info": "#2563EB", "light": True}}
-    # key, name, color in dark mode, color in light mode (darker: readable on white)
-    UI_ACCENTS = (("mint", "Mint", "#2DD4A0", "#047857"), ("blue", "Blue", "#60A5FA", "#2563EB"),
-                  ("violet", "Violet", "#A78BFA", "#7C3AED"), ("orange", "Orange", "#FB923C", "#C2410C"),
-                  ("pink", "Pink", "#F472B6", "#DB2777"), ("slate", "Slate", "#94A3B8", "#475569"))
-    UI_SCALES = (100, 110, 125)                     # % size of the whole window
+        "dark": {"bg0": "#0E1014", "bg1": "#8022242A", "card": "#7A2E3037", "cardHi": "#8542444C",
+                 "raised": "#9C42444C", "line": "#14FFFFFF", "lineStrong": "#24FFFFFF",
+                 "text": "#F2F2F5", "sub": "#A7A7AE", "dim": "#7D7D84",
+                 "warn": "#F5C451", "danger": "#FF6B6B", "info": "#5AB8FF", "light": False},
+        "light": {"bg0": "#E7EBF1", "bg1": "#80FFFFFF", "card": "#94FFFFFF", "cardHi": "#C7FFFFFF",
+                  "raised": "#D9FFFFFF", "line": "#13141E32", "lineStrong": "#21141E32",
+                  "text": "#1D1D1F", "sub": "#5F5F66", "dim": "#8A8A91",
+                  "warn": "#B07A00", "danger": "#D93A3F", "info": "#0A7CFF", "light": True}}
+    # Reduce transparency: the panels drawn opaque
+    UI_SOLID = {"dark": {"bg1": "#1C1D21", "card": "#25262A", "cardHi": "#2F3035", "raised": "#34353A"},
+                "light": {"bg1": "#EEF0F3", "card": "#FFFFFF", "cardHi": "#F6F6F8", "raised": "#FFFFFF"}}
+    # key, name, color in dark mode, color in light mode (the keys of older versions are kept)
+    UI_ACCENTS = (("blue", "Cobalt", "#5B8DEF", "#2C5FDB"), ("violet", "Lavender", "#A594F0", "#7B68CF"),
+                  ("pink", "Blush", "#F0879C", "#D65A75"), ("orange", "Terracotta", "#E8946B", "#C7663F"),
+                  ("mint", "Mint", "#4FD1B0", "#17A084"), ("slate", "Petrol", "#5FAFC0", "#256F82"))
+    UI_SCALES = (90, 95, 100, 105, 110, 115, 120, 125, 130)                     # % size of the whole window
     # settings of 1.18 and older -> the new ones
     OLD_LIGHT_THEMES = ("day", "paper")
     OLD_ACCENTS = {"auto": "mint", "green": "mint", "teal": "mint", "mint": "mint", "lime": "mint",
                    "blue": "blue", "cyan": "blue", "indigo": "blue", "violet": "violet",
                    "orange": "orange", "gold": "orange", "yellow": "orange", "red": "pink",
-                   "rose": "pink", "pink": "pink", "silver": "slate", "custom": "mint"}
+                   "rose": "pink", "pink": "pink", "silver": "slate", "custom": "blue"}
 
     @classmethod
     def apply_vendor(cls, vendor):
@@ -160,13 +161,35 @@ class Theme:
 
     @staticmethod
     def _on_color(accent):
-        r, g, b = (int(accent[i:i + 2], 16) for i in (1, 3, 5))
-        return "#0B1015" if (0.299 * r + 0.587 * g + 0.114 * b) > 140 else "#FFFFFF"
+        # white, or near black when white would not read on it (WCAG contrast), 1.40.0
+        def lum(h):
+            f = lambda x: x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+            r, g, b = (f(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5))
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        a = lum(accent)
+        # white like the approved design; the soft accents of the dark mode get dark text
+        return "#FFFFFF" if 1.05 / (a + 0.05) >= 2.8 else "#0B1015"
+
+    @staticmethod
+    def windows_light():
+        """Windows' own choice for apps (Settings > Personalization > Colors): True = light."""
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+                return bool(winreg.QueryValueEx(k, "AppsUseLightTheme")[0])
+        except Exception:
+            return True
 
     @classmethod
-    def ui_colors(cls, mode="dark", accent="mint"):
-        """Every color of the window for a mode + accent (plain data)."""
+    def ui_colors(cls, mode="dark", accent="blue", solid=False):
+        """Every color of the window for a mode + accent (plain data). mode "auto" follows Windows;
+        solid = opaque panels (Reduce transparency)."""
+        if mode == "auto":
+            mode = "light" if cls.windows_light() else "dark"
         d = dict(cls.UI_SURFACES.get(mode, cls.UI_SURFACES["dark"]))
+        if solid:
+            d.update(cls.UI_SOLID.get(mode, cls.UI_SOLID["dark"]))
         pair = next((a for a in cls.UI_ACCENTS if a[0] == accent), cls.UI_ACCENTS[0])
         base = pair[3] if d["light"] else pair[2]
         d["accent"] = base
@@ -279,13 +302,15 @@ class Hud:
              "c_pow": ("CPU power", "W", None), "fans": ("Fans", "rpm", None)}
     ORDER = ["fps", "ft", "g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow", "fans"]
     MAX_ITEMS = 6
-    POS = ("tl", "tr", "bl", "br", "custom")
+    POS = ("tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br", "custom")
     SIZES = ("s", "m", "l")
     LAYOUTS = ("v", "h", "grid")
     STYLES = ("hud", "clean")
     WINDOWS = (0, 60)                       # time span of a chart: 0 = real time, or 1 minute
     REALTIME_SECONDS = 10                   # real time: the last 10 s, read 4 times a second
     REALTIME_PERIOD = 0.25
+    FPS_PERIOD = 0.125                      # 1.40.0: while a chart shows a game's FPS / frame time
+    REALTIME_SLOT = 0.125                   # s each point of a real-time chart stands for
     MOTIONS = ("smooth", "saver")           # smooth scrolling / one step a second
     # key, name, accent, line colors (one per chart, in order)
     THEMES = (("neon", "Neon", "#35d6ff", ["#35d6ff", "#ff4fd8", "#39ff88", "#ffe14d", "#9b7bff", "#ff8a3d"]),
@@ -384,15 +409,83 @@ class Logger:
             tb = text or traceback.format_exc()
             if tb in cls._seen:
                 return
+            if len(cls._seen) >= 500:           # texts with changing numbers in them: never grows on and on
+                cls._seen.clear()
             cls._seen.add(tb)
             cls._write(Paths.LOG_FILE, f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {where}\n{tb}\n")
         except Exception:
             pass
 
 
+def write_file(path, text):
+    """Write a small text file so that it is either the old one or the whole new one, also when the
+    PC loses power: into a file next to it, really onto the disk, then swapped."""
+    tmp = "%s.%d.tmp" % (path, threading.get_ident())
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        for i in range(5):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:             # a virus scanner holds the old one for a moment
+                if i == 4:
+                    raise
+                time.sleep(0.1)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def sys32(name):
+    """The full path of a program of Windows itself. A bare name is looked for in the program's own
+    folder first - with administrator rights a file put there by somebody else would be started."""
+    root = os.environ.get("SystemRoot", r"C:\Windows")
+    if name == "powershell.exe":
+        return os.path.join(root, "System32", "WindowsPowerShell", "v1.0", name)
+    return os.path.join(root, "System32", name)
+
+
+# PowerShell answers in UTF-8: in the console's old code page a drive or board name with a letter like
+# "ü" or "®" came out wrong, or could not be read at all (and nothing was detected)
+PS_UTF8 = "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);"
+
+
+def powershell(script, timeout=12, env=None):
+    """Run a fixed script without a window. -> its text output."""
+    r = subprocess.run([sys32("powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", PS_UTF8 + script],
+                       capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=env,
+                       creationflags=0x08000000 if os.name == "nt" else 0)
+    return r.stdout.decode("utf-8", "replace").strip()
+
+
+OEM = "oem" if os.name == "nt" else "utf-8"        # the code page Windows' own console programs answer in
+
+
+def db_open(path, schema):
+    """Open one of Lmonitor's small SQLite files. A damaged file (power cut, disk error) is moved aside
+    (*.damaged) and a new one is started: before, every later read and write failed for good."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for again in (False, True):
+        con = sqlite3.connect(path, timeout=5)
+        try:
+            con.execute(schema)
+            con.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            return con
+        except sqlite3.DatabaseError as e:
+            con.close()
+            t = str(e).lower()
+            if again or not ("not a database" in t or "malformed" in t):
+                raise
+            Logger.note("database", "%s was damaged - a new one is started" % os.path.basename(path))
+            os.replace(path, path + ".damaged")
+
+
 # =============================================================== Settings
 class Settings:
-    POS = ["left", "center", "right", "custom"]
+    POS = ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br", "custom"]    # the first three: the top edge
     LOOKS = ["dark", "glass"]
     DESIGNS = ("bar", "card")      # 1.31.0: the overlay's design (see OverlayCard.qml)
     REFRESH = (1, 2, 5)    # seconds: how often the window's live data updates
@@ -405,7 +498,7 @@ class Settings:
                 "text": 11, "graph": 100, "alpha": 80, "on": True,
                 "driver_asked": False, "look": "dark", "bg": "black",
                 "palette": "auto", "net_unit": "bytes",
-                "ui_mode": "dark", "ui_accent": "mint", "sessions_on": True,
+                "ui_mode": "light", "ui_accent": "blue", "sessions_on": True,
                 "show_mode": "always", "hotkey_secs": 5, "language": "en",
                 "font": "Consolas", "weight": "bold", "label_weight": "bold",
                 "value_color": "white",
@@ -424,6 +517,8 @@ class Settings:
                 # warnings next to the clock (see class Alerts); every game keeps its own
                 # overlay settings (see Settings.begin_game)
                 "alerts_on": True, "profiles_on": True, "game_profiles": {},
+                # 1.40.0: kinds of warnings switched off (Alerts.GROUPS) and the "very hot" temperatures
+                "alerts_off": [], "alert_cpu": 96, "alert_gpu": 88,
                 # "Start with Windows" as the user chose it (None = not known yet). Windows'
                 # task can get lost (an uninstall removes it); Lmonitor makes it again.
                 "autostart_on": None,
@@ -432,6 +527,11 @@ class Settings:
                 # Home page: "yourpc" (the drawing of this PC) or "classic" (the 1.22 cards);
                 # motion: "auto" follows Windows' "Animation effects", or "full" / "reduced"
                 "home_style": "yourpc", "motion": "auto",
+                # Graphs page (1.40.0): the lines on the combined chart (keys of graph_series;
+                # "fan:<name>" for a fan), the ones hidden for now, and the time range in seconds
+                "graph_lines": ["c_temp", "g_temp"], "graph_off": [], "graph_secs": 0,
+                # Settings > Reduce transparency: every panel opaque (easier to read)
+                "ui_solid": False,
                 # launch intro: "full" every time, "short" (the full one once after an update or
                 # the first start, then about one second), "off"; the version that played it in full
                 "intro": "short", "intro_version": "",
@@ -449,11 +549,13 @@ class Settings:
     del _k
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "alerts_on", "profiles_on",
                   "game_profiles", "autostart_on", "game_names", "home_style", "motion", "intro", "intro_version",
-                  "mandatory_manifest", "mandatory_tries")
+                  "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
+                  "alerts_off", "alert_cpu", "alert_gpu")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
     MAX_PROFILES = 50
+    _save_lock = threading.Lock()
     game = ""               # the game whose own settings are in use (see begin_game)
     base = {}               # the normal settings, kept aside while a game's are in use
 
@@ -535,15 +637,69 @@ class Settings:
     def _num(v, lo, hi, default, step=1):
         try:
             v = max(lo, min(hi, int(v)))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return default
         return lo + round((v - lo) / step) * step
 
+    @staticmethod
+    def _read_file():
+        """The saved settings as a dict ({} on a new install). A file that cannot be read (the PC lost
+        power while it was written, a disk error) is kept aside as settings.bad.json and the copy of
+        the last good start (settings.bak.json) is used - the user's settings are not simply gone."""
+        last = None
+        for path in (Paths.CFG_FILE, Paths.CFG_BACKUP):
+            for _ in range(3):
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        raw = json.load(f)
+                    if not isinstance(raw, dict):
+                        raise ValueError("not a settings file")
+                    if path == Paths.CFG_BACKUP and last is not None:
+                        Logger.note("settings", "the settings file was damaged - the last good copy is used")
+                    return raw
+                except FileNotFoundError:
+                    break
+                except PermissionError:             # a virus scanner / backup holds it for a moment
+                    last = "locked"
+                    time.sleep(0.15)
+                except (OSError, ValueError, RecursionError) as e:
+                    last = repr(e)[:120]
+                    if path == Paths.CFG_FILE:
+                        try:
+                            os.replace(path, os.path.join(Paths.CFG_DIR, "settings.bad.json"))
+                        except OSError:
+                            pass
+                    break
+        return {}
+
+    def _backup(self, raw):
+        """Keep a copy of settings that were read well (once per start, only when they changed)."""
+        try:
+            new = json.dumps(raw)
+            try:
+                with open(Paths.CFG_BACKUP, "r", encoding="utf-8") as f:
+                    if f.read() == new:
+                        return
+            except OSError:
+                pass
+            write_file(Paths.CFG_BACKUP, new)
+        except Exception:
+            Logger.error("settings backup")
+
     def _load(self):
+        raw = self._read_file()
+        try:
+            cfg = self._from_raw(raw)
+        except Exception:                           # values of a kind nobody expected: start from the defaults
+            Logger.error("settings read")
+            return self._clean(deepcopy(self.DEFAULTS))
+        if raw:
+            self._backup(raw)
+        return cfg
+
+    def _from_raw(self, raw):
         cfg = deepcopy(self.DEFAULTS)
         try:
-            with open(Paths.CFG_FILE, "r", encoding="utf-8") as f:
-                raw = json.load(f)
             for k in ("pos", "x", "y", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "on",
                       "driver_asked", "look", "bg", "monitor", "refresh",
                       "palette", "net_unit",
@@ -562,9 +718,10 @@ class Settings:
                 cfg["ui_mode"] = "light" if raw["ui_theme"] in Theme.OLD_LIGHT_THEMES else "dark"
             if "ui_accent" in raw:
                 cfg["ui_accent"] = Theme.OLD_ACCENTS.get(raw["ui_accent"], raw["ui_accent"])
-            if raw.get("ui_scale") in (90, 120):
+            if "ui_mode" not in raw and raw.get("ui_scale") in (90, 120):      # 1.18 only: both are real sizes again (1.40.0)
                 cfg["ui_scale"] = {90: 100, 120: 125}[raw["ui_scale"]]
-            shows = raw.get("show", {})
+            shows = raw.get("show")
+            shows = shows if isinstance(shows, dict) else {}
             for k in Metrics.KEYS:
                 if k in shows:
                     cfg["show"][k] = bool(shows[k])
@@ -602,7 +759,7 @@ class Settings:
         if cfg["ui_mode"] not in Theme.UI_MODES:
             cfg["ui_mode"] = "dark"
         if cfg["ui_accent"] not in [a[0] for a in Theme.UI_ACCENTS]:
-            cfg["ui_accent"] = "mint"
+            cfg["ui_accent"] = "blue"
         if not isinstance(cfg["font"], str) or not cfg["font"].strip() \
                 or len(cfg["font"]) > 64 or any(ord(c) < 32 for c in cfg["font"]):
             cfg["font"] = "Consolas"
@@ -634,6 +791,21 @@ class Settings:
             cfg["hotkey_secs"] = 5
         if cfg.get("home_style") not in ("yourpc", "classic"):
             cfg["home_style"] = "yourpc"
+        for k, most in (("graph_lines", 8), ("graph_off", 8)):
+            v = cfg.get(k)
+            v = [x for x in v if isinstance(x, str) and 0 < len(x) <= 80] if isinstance(v, list) else []
+            cfg[k] = list(dict.fromkeys(v))[:most]
+        if not cfg["graph_lines"]:
+            cfg["graph_lines"] = ["c_temp", "g_temp"]
+        # 1.40.0: real time and one minute only; a saved 5 / 10 minutes becomes the minute
+        if cfg.get("graph_secs") not in (0, 60):
+            cfg["graph_secs"] = 60 if cfg.get("graph_secs") in (300, 600) else 0
+        ao = cfg.get("alerts_off")
+        cfg["alerts_off"] = sorted({g for g in ao if g in Alerts.GROUPS}) if isinstance(ao, list) else []
+        for k, lo, hi, dv in (("alert_cpu", 80, 100, 96), ("alert_gpu", 75, 95, 88)):
+            v = cfg.get(k)
+            cfg[k] = int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else dv
+        cfg["ui_solid"] = cfg.get("ui_solid") is True
         if cfg.get("motion") not in ("auto", "full", "reduced"):
             cfg["motion"] = "auto"
         cfg.pop("view3d", None)              # the 3D view was removed in 1.28.0
@@ -695,14 +867,12 @@ class Settings:
     def save(self):
         try:
             os.makedirs(Paths.CFG_DIR, exist_ok=True)
-            tmp = Paths.CFG_FILE + ".tmp"
             out = self.data
             if self.game:               # a game's own settings are in use: save the normal ones
                 out = dict(self.data)
                 out.update(self.base)
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(out, f)
-            os.replace(tmp, Paths.CFG_FILE)
+            with self._save_lock:
+                write_file(Paths.CFG_FILE, json.dumps(out))
         except Exception:
             Logger.error("settings save")
 
@@ -826,7 +996,7 @@ class WinApi:
             return False
         try:
             if target.startswith("control "):
-                subprocess.Popen(["control", target.split()[1]],
+                subprocess.Popen([sys32("control.exe"), target.split()[1]],
                                  creationflags=0x08000000)
             else:
                 os.startfile(target)
@@ -902,6 +1072,15 @@ class WinApi:
             k = cls.kernel32
             k.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
             return bool(k.SetPriorityClass(wintypes.HANDLE(-1), 0x8000))   # ABOVE_NORMAL
+        except Exception:
+            return False
+
+    @classmethod
+    def power_saver(cls):
+        """Is Windows' battery saver on right now? (one cheap call)"""
+        try:
+            st = (ctypes.c_ubyte * 12)()            # SYSTEM_POWER_STATUS; byte 3 = SystemStatusFlag
+            return bool(ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(st))) and st[3] == 1
         except Exception:
             return False
 
@@ -1305,7 +1484,6 @@ class BackgroundReader:
 
 # =============================================================== CPU
 class CpuReader:
-    MIN_UPDATE = 0.8                # seconds between two real sensor updates
     GAME_PERIOD = 2.0               # seconds between updates while a game runs (see Backend.sample)
     stale = False                   # the sensor thread stopped answering (see BackgroundReader)
 
@@ -1491,6 +1669,29 @@ class GpuReader:
             self._bg = BackgroundReader(self._poll, 1.0, "gpu sensors")
         return self._bg
 
+    REINIT_AFTER, REINIT_EVERY = 5, 30.0        # readings in a row with nothing; s between two tries
+    _empty, _reinit_t = 0, -1e9
+
+    def _recover(self):
+        """Not one value came several times in a row: the graphics driver was updated or restarted, and
+        the old connection never works again. Connect anew (before: N/A until Lmonitor was restarted)."""
+        now = time.monotonic()
+        if self._empty < self.REINIT_AFTER or now - self._reinit_t < self.REINIT_EVERY:
+            return
+        self._reinit_t = now
+        try:
+            try:
+                pynvml.nvmlShutdown()
+            except Exception:
+                pass
+            pynvml.nvmlInit()
+            self.handle = pynvml.nvmlDeviceGetHandleByIndex(0)
+            from lmonitor import nvhot
+            getattr(nvhot, "reset", lambda: None)()
+            Logger.note("gpu", "connected to the graphics driver again")
+        except Exception as e:
+            self.errors["reconnect"] = repr(e)[:90]
+
     def _poll(self):
         use = temp = pw = clk = mem = fan = None
         if self.available:  # NVIDIA: NVML
@@ -1525,6 +1726,9 @@ class GpuReader:
             r = self._q(fn) if fn is not None else None
             self.thermal = None if r is None else bool(int(r) & self.THERMAL_BITS)
             self.power_limit = None if r is None else bool(int(r) & self.POWER_BITS)
+            self._empty = self._empty + 1 if use is None and temp is None and mem is None else 0
+            if self._empty:
+                self._recover()
         self._cache = (use, temp, pw, clk, mem, fan)
         if self._lhm:       # AMD / Intel, or what NVML could not read: the sensor library
             with HW_LOCK:
@@ -1704,8 +1908,8 @@ class Autostart:
 
     @staticmethod
     def _schtasks(*args):
-        r = subprocess.run(["schtasks"] + list(args), capture_output=True, text=True,
-                           errors="replace", creationflags=0x08000000, timeout=20)
+        r = subprocess.run([sys32("schtasks.exe")] + list(args), capture_output=True, text=True,
+                           encoding=OEM, errors="replace", creationflags=0x08000000, timeout=20)
         return r.returncode, (r.stdout + r.stderr).strip()
 
     @classmethod
@@ -1884,6 +2088,126 @@ class SafeMode:
 
 
 # =============================================================== FPS (PresentMon)
+class ChildJob:
+    """A Windows job object: the helper programs put in it are closed by Windows when Lmonitor ends,
+    however it ends (a crash, "End task"). The handle is kept for the whole run on purpose."""
+    _job = None
+
+    @classmethod
+    def add(cls, proc):
+        try:
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.CreateJobObjectW.restype = wintypes.HANDLE
+            k.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+            k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+            k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+            if cls._job is None:
+                job = k.CreateJobObjectW(None, None)
+                info = ctypes.create_string_buffer(144)         # JOBOBJECT_EXTENDED_LIMIT_INFORMATION (64-bit)
+                ctypes.c_uint32.from_buffer(info, 16).value = 0x2000        # KILL_ON_JOB_CLOSE
+                if not job or not k.SetInformationJobObject(job, 9, info, 144):
+                    return False
+                cls._job = job
+            return bool(k.AssignProcessToJobObject(cls._job, int(proc._handle)))
+        except Exception:
+            return False                        # not possible here: as before
+
+
+class PresentQueue:
+    """Every program's presents straight from the graphics kernel: DxgKrnl event 469 (a present is put in
+    the GPU's queue, once per frame) through a trace session of its own, read in this process.
+    on_present(program id, context, QPC seconds). Needs administrator rights, as PresentMon does."""
+    NAME = "LmonitorPresents"
+    DXGKRNL = "802ec45a-1e99-4b83-9920-87c98277ba9d"
+    ID = (469).to_bytes(2, "little")
+    _CB = ctypes.WINFUNCTYPE(None, ctypes.c_void_p) if hasattr(ctypes, "WINFUNCTYPE") else None
+
+    def __init__(self, on_present):
+        self.on_present = on_present
+        self.events = 0
+        self._session = self._trace = None
+        self._freq = 1e7
+
+    @classmethod
+    def _props(cls):
+        buf = ctypes.create_string_buffer(120 + 2048)           # EVENT_TRACE_PROPERTIES + the names
+        struct.pack_into("<I", buf, 0, len(buf))
+        struct.pack_into("<II", buf, 40, 1, 0x20000)            # clock: QPC; WNODE_FLAG_TRACED_GUID
+        struct.pack_into("<III", buf, 48, 64, 16, 64)           # 64 KB buffers, 16 to 64 of them
+        struct.pack_into("<II", buf, 64, 0x100, 1)              # real time; flushed at least once a second
+        struct.pack_into("<II", buf, 112, 0, 120)
+        return buf
+
+    def start(self):
+        """-> False when Windows does not allow it."""
+        try:
+            import uuid
+            a = self._adv = ctypes.WinDLL("advapi32", use_last_error=True)
+            U64, U32, P = ctypes.c_uint64, ctypes.c_uint32, ctypes.c_void_p
+            a.StartTraceW.argtypes = [P, ctypes.c_wchar_p, P]
+            a.EnableTraceEx2.argtypes = [U64, P, U32, ctypes.c_ubyte, U64, U64, U32, P]
+            a.ControlTraceW.argtypes = [U64, ctypes.c_wchar_p, P, U32]
+            a.OpenTraceW.argtypes, a.OpenTraceW.restype = [P], U64
+            a.ProcessTrace.argtypes = [P, U32, P, P]
+            a.CloseTrace.argtypes = [U64]
+            a.ControlTraceW(0, self.NAME, self._props(), 1)     # one that a crash left behind
+            h = U64(0)
+            if a.StartTraceW(ctypes.byref(h), self.NAME, self._props()) != 0:
+                return False
+            self._session = h.value
+            guid = ctypes.create_string_buffer(uuid.UUID(self.DXGKRNL).bytes_le, 16)
+            if a.EnableTraceEx2(h, guid, 1, 4, 0x8000000, 0, 0, None) != 0:      # keyword "Present"
+                self.stop()
+                return False
+            f = ctypes.c_int64(0)
+            ctypes.windll.kernel32.QueryPerformanceFrequency(ctypes.byref(f))
+            self._freq = float(f.value or 1e7)
+            self._cb = self._CB(self._event)
+            self._name = ctypes.create_unicode_buffer(self.NAME)
+            log = self._log = ctypes.create_string_buffer(448)  # EVENT_TRACE_LOGFILEW
+            struct.pack_into("<Q", log, 8, ctypes.addressof(self._name))
+            struct.pack_into("<I", log, 28, 0x100 | 0x1000 | 0x10000000)     # real time, raw clock, event records
+            struct.pack_into("<Q", log, 424, ctypes.cast(self._cb, ctypes.c_void_p).value)
+            t = a.OpenTraceW(log)
+            if t == 2 ** 64 - 1:
+                self.stop()
+                return False
+            self._trace = t
+            threading.Thread(target=self._read, args=(t,), name="present queue", daemon=True).start()
+            return True
+        except Exception:
+            Logger.error("present queue")
+            self.stop()
+            return False
+
+    def _read(self, t):
+        self._adv.ProcessTrace(ctypes.byref(ctypes.c_uint64(t)), 1, None, None)      # returns when it is stopped
+
+    def _event(self, rec, _at=ctypes.string_at, _un=struct.unpack_from):
+        # called for every event of the session (a few thousand a second): the wrong ones leave at once
+        if _at(rec + 40, 2) != self.ID:
+            return
+        try:
+            h = _at(rec, 104)                                   # EVENT_RECORD
+            self.events += 1
+            data = _un("<Q", h, 96)[0]
+            chain = _un("<Q", _at(data, 8))[0] if data and _un("<H", h, 86)[0] >= 8 else 0
+            self.on_present(_un("<I", h, 12)[0], chain, _un("<q", h, 16)[0] / self._freq)
+        except Exception:
+            Logger.error("present queue event")
+
+    def stop(self):
+        s, self._session = self._session, None
+        t, self._trace = self._trace, None
+        try:
+            if s is not None:
+                self._adv.ControlTraceW(s, None, self._props(), 1)
+            if t is not None:
+                self._adv.CloseTrace(t)
+        except Exception:
+            pass
+
+
 class FpsMonitor:
     IGNORE = {"dwm.exe", "explorer.exe", "lmonitor.exe", "systemmonitor.exe", "python.exe",
               "pythonw.exe", "presentmon.exe"}
@@ -1895,7 +2219,7 @@ class FpsMonitor:
     class ProcData:
         __slots__ = ("recent", "graph", "total_ms", "count", "last", "low",
                      "low_time", "name", "hist", "clock", "held", "held_hud", "modes",
-                     "chain", "chain_n", "chain_t")
+                     "chain", "chain_n", "chain_t", "seen")
 
         def __init__(self):
             self.recent = deque()  # (frame time, ms) of the last 60 seconds
@@ -1914,8 +2238,10 @@ class FpsMonitor:
             self.chain = None        # 1.30.0: the swap chain the numbers follow (the game's main one)
             self.chain_n = {}        # swap chain -> frames in the current second
             self.chain_t = 0.0       # start of that second
+            self.seen = False        # its first frame came
 
-    LAG_KEEP = 4.0          # s of arrival delays looked at by lag()
+    LAG_KEEP = 2.0          # s of arrival delays looked at by lag() (1.40.0: was 4; one late batch kept the
+                            # frame-time line up to a second behind for 4 s)
     LAG_MAX = 4.5           # s; frames can arrive this late when the PC is very busy
     ALIVE = 5.0             # s without new frames before a program counts as "not drawing"
     HOLD = 5.0              # s the last good number stays when a batch of frames is late
@@ -1937,8 +2263,26 @@ class FpsMonitor:
     # first saw the program (menus, loading screens, alt-tab - it hardly moved after a few
     # minutes), and 1% low was worked out only every 2 s over the last 60 s.
     STATS_WINDOW = 10.0     # s
-    SESSION = "PresentMon"  # PresentMon's default trace session name
-    FLUSH_PERIOD = 0.1      # s
+    # 1.40.0: 1% low = the FPS that 99 % of the newest frames reach (the 99th percentile frame time, as
+    # graphics driver overlays show it), over the newest LOW_WINDOW s. Before, it was the average of the
+    # slowest 1 %: with ~600 frames that is 6 frames, so a single hitch of half a second held the number
+    # at "12" for 10 s while the game ran at a steady 60.
+    LOW_WINDOW = 5.0        # s (longer, up to STATS_WINDOW, until there are LOW_FRAMES frames)
+    LOW_FRAMES = 100
+    # a trace session of Lmonitor's own: another program that starts PresentMon with its usual session
+    # name (several FPS tools do) ended Lmonitor's frames, or the other way round
+    SESSION = "LmonitorFrames"
+    FLUSH_PERIOD = 0.02     # s (a fraction of a millisecond a call). Measured in a 100 FPS game: frames
+                            # arrive 111 ms after they were drawn (40 ms: 137, 100 ms: 233)
+    # Windows can get into a state in which the very events PresentMon lives on (DXGI Present and a few of
+    # the graphics kernel) are not sent to anybody, while all others are: PresentMon runs, gives nothing
+    # and does not say so (measured 2026-12-12 with a raw trace). Then the frames are read directly from
+    # the graphics kernel's present queue (PresentQueue); PresentMon gets a new try now and then.
+    DRY_DIRECT = 4.0                        # s without a line while FPS is wanted: read directly
+    DRY_FIRST, DRY_MOST = 60.0, 900.0       # ... before PresentMon is started again (doubles)
+    OLD_SESSION = "PresentMon"              # the name Lmonitor used up to 1.31; killed with it, it stayed
+    _dry = 0
+    _lines = 0
     FLUSH_WANTED = 1.5      # s after the last overlay reading the flushing stops (nothing shows FPS)
 
     def __init__(self):
@@ -1948,6 +2292,7 @@ class FpsMonitor:
         self.status = ""
         self._lags = deque()   # (arrival time, how late the frame arrived)
         self._target = None    # the game the overlays follow (see target())
+        self._direct_last, self._names = {}, {}        # (program, chain) -> its last present; names
         self._want_t = 0.0     # last time an overlay asked for the numbers (flushing, see _flusher)
         self.flushes = 0       # successful flushes (tests, diagnostics)
         atexit.register(self.stop)
@@ -1981,6 +2326,7 @@ class FpsMonitor:
         if not os.path.exists(Paths.PRESENTMON):
             self.status = "PresentMon.exe not found"
             return
+        self._free_old_session()
         try:
             # Only frame times are read: GPU-work and input tracking are switched off
             # (fewer Windows trace events while a game runs), and programs that are
@@ -1990,16 +2336,18 @@ class FpsMonitor:
                 skip += ["--exclude", name]
             self.proc = subprocess.Popen(
                 [Paths.PRESENTMON, "--output_stdout", "--no_console_stats", "--qpc_time_ms",
-                 "--stop_existing_session", "--no_track_gpu", "--no_track_input"] + skip,
+                 "--session_name", self.SESSION, "--stop_existing_session", "--no_track_gpu", "--no_track_input"] + skip,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
                 errors="replace", bufsize=1,
                 creationflags=0x08000000 | 0x4000)  # no window, below normal
+            ChildJob.add(self.proc)             # it never outlives Lmonitor, also after a crash
         except Exception as e:
             self.proc = None
             self.status = f"PresentMon error: {e}"[:60]
             return
         self.status = "PresentMon: waiting for data"
+        self._lines, self._started, self._line_t = 0, time.time(), 0.0
         threading.Thread(target=self._reader, args=(self.proc,),
                          daemon=True).start()
         threading.Thread(target=self._flusher, args=(self.proc,), daemon=True).start()
@@ -2019,17 +2367,135 @@ class FpsMonitor:
         fn.restype = ctypes.c_uint32
         return fn(0, name or cls.SESSION, buf, 3)              # 3 = EVENT_TRACE_CONTROL_FLUSH
 
+    def _free_old_session(self):
+        """An older Lmonitor that was killed (by its update) left its trace session running: it takes one
+        of Windows' few places until a restart. Ended when no program that could own it runs."""
+        try:
+            names = [n.lower() for n in process_names()]
+            if not any(n.startswith(("presentmon", "capframex", "frameview")) and n != "presentmonservice.exe" for n in names):
+                self.stop_session(self.OLD_SESSION)
+        except Exception:
+            pass
+
+    def _restart_if_dead(self, proc, now):
+        """-> True when PresentMon was ended so that ensure_fps starts it again: its session is gone, or
+        it never got a line although FPS is wanted (see DRY_FIRST)."""
+        gone = self.flush_session() == 4201                     # ERROR_WMI_INSTANCE_NOT_FOUND
+        wanted = now - self._want_t <= self.FLUSH_WANTED
+        silent = now - max(self._started, self._line_t) if wanted else 0.0
+        if self.direct is not None and not any(now - p.last < 30 for p in list(self.procs.values())):
+            d, self.direct = self.direct, None      # nothing draws any more (the desktop): stop listening
+            d.stop()
+        if (silent > self.DRY_DIRECT and self.direct is None and not (gone and now - self._started > 5)
+                and self._program_in_front()):
+            d = PresentQueue(self._direct_frame)
+            if d.start():
+                self.direct = d
+                self.status = "reading frames directly (PresentMon gives none)"
+                Logger.note("fps", "PresentMon gives no frames - read directly from Windows' present queue")
+        wait = min(self.DRY_MOST, self.DRY_FIRST * 2 ** self._dry)
+        dry = not self._lines and now - self._started > wait and wanted
+        if not (gone and now - self._started > 5) and not dry:
+            return False
+        self._dry += 1
+        Logger.note("fps", "PresentMon is started again: " + ("its trace session was ended by another program" if gone
+                    else "it gave no frames"))
+        self._end(proc)
+        return True
+
+    def _end(self, p):
+        """PresentMon first, its trace session after it: never both at once on the same session."""
+        try:
+            p.terminate()
+            p.wait(1.0)
+        except Exception:
+            pass
+        try:
+            self.stop_session()
+        except Exception:
+            pass
+
+    # ---- frames without PresentMon
+    direct = None
+    _line_t = 0.0           # when PresentMon last gave a line
+
+    def _program_in_front(self):
+        """Is a program in front that could be a game (not the desktop, a browser or Lmonitor)?"""
+        try:
+            n = psutil.Process(WinApi.foreground_pid()).name().lower()
+            return n not in self.IGNORE and n not in self.NOT_GAMES
+        except Exception:
+            return False
+
+    def _direct_frame(self, pid, chain, qpc):
+        """One present of a program (PresentQueue): the frame time is the time since its last one."""
+        last = self._direct_last.get((pid, chain))
+        self._direct_last[(pid, chain)] = qpc
+        if last is None or qpc <= last:
+            return
+        name = self._names.get(pid)
+        if name is None:
+            if len(self._names) > 300:
+                self._names.clear()
+                self._direct_last.clear()
+            try:
+                name = psutil.Process(pid).name()
+            except Exception:
+                name = "?"
+            self._names[pid] = name
+        if name == "?" or name.lower() in self.IGNORE or name.lower() in self.NOT_GAMES:
+            return
+        now = time.time()
+        self._frame(pid, name, (qpc - last) * 1000.0, now, min(now, qpc + now - time.perf_counter()), chain, None)
+
+    @classmethod
+    def stop_session(cls, name=None):
+        """End the Windows trace session (ControlTraceW, STOP). PresentMon ends by itself then. Killing
+        it alone left the session running inside Windows after Lmonitor was closed."""
+        import ctypes
+        size = 120 + 2 * 1024
+        buf = ctypes.create_string_buffer(size)
+        ctypes.c_uint32.from_buffer(buf, 0).value = size
+        ctypes.c_uint32.from_buffer(buf, 116).value = 120
+        ctypes.c_uint32.from_buffer(buf, 112).value = 120 + 1024
+        fn = ctypes.windll.advapi32.ControlTraceW
+        fn.argtypes = [ctypes.c_uint64, ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_uint32]
+        fn.restype = ctypes.c_uint32
+        return fn(0, name or cls.SESSION, buf, 1)              # 1 = EVENT_TRACE_CONTROL_STOP
+
+    FORGET = 60.0           # s without a frame before a program's frames are let go
+
+    def forget_old(self, now=None):
+        """Programs that stopped drawing: their kept frames are freed (before, only while an overlay
+        showed FPS; with just the game sessions on, every program ever seen stayed in memory)."""
+        now = time.time() if now is None else now
+        with self.lock:
+            for k in [k for k, v in self.procs.items() if now - v.last > self.FORGET]:
+                del self.procs[k]
+
     def _flusher(self, proc):
         """While an overlay shows a game's frames: flush the trace session every FLUSH_PERIOD.
         Nothing on screen asks for FPS, or no program draws frames: it only checks twice a second."""
-        fails = 0
+        fails, swept, checked = 0, time.time(), time.time()
         while proc is self.proc and proc.poll() is None:
             now = time.time()
+            if not 0 <= now - swept < 30:
+                swept = now
+                self.forget_old(now)
+            if now - checked >= 2:
+                checked = now
+                try:
+                    if self._restart_if_dead(proc, now):
+                        return
+                except Exception:
+                    Logger.error("fps watch")
             busy = now - self._want_t <= self.FLUSH_WANTED and any(
                 now - p.last <= self.ALIVE for p in list(self.procs.values()))
             if busy and fails < 20:
                 try:
                     rc = self.flush_session()
+                    if self.direct is not None:
+                        rc = self.flush_session(self.direct.NAME)
                 except Exception:
                     rc = -1
                 if rc == 0:
@@ -2044,10 +2510,10 @@ class FpsMonitor:
     def stop(self):
         p, self.proc = self.proc, None
         if p is not None:
-            try:
-                p.terminate()
-            except Exception:
-                pass
+            self._end(p)
+        d, self.direct = self.direct, None
+        if d is not None:
+            d.stop()
         with self.lock:
             self.procs.clear()
         self.status = ""
@@ -2066,7 +2532,7 @@ class FpsMonitor:
                     i_mode = low.index("presentmode") if "presentmode" in low else None
                     # --qpc_time_ms: when the frame really started (QPC in ms, the clock of
                     # time.perf_counter) - the exact time of each frame, however late it arrives
-                    i_qpc = low.index("cpustartqpctime") if "cpustartqpctime" in low else None
+                    i_qpc = next((low.index(c) for c in ("cpustartqpctime", "cpustartqpctimeinms") if c in low), None)
                     i_sc = low.index("swapchainaddress") if "swapchainaddress" in low else None
                     for name in ("msbetweenpresents", "frametime"):
                         if name in low:
@@ -2074,6 +2540,7 @@ class FpsMonitor:
                             break
                     self.status = ("PresentMon: running" if i_ft is not None
                                    else "PresentMon: frametime column missing")
+                    self._lines, self._dry = 1, 0
                     if i_ft is None:
                         return
                 elif line.strip():
@@ -2089,56 +2556,66 @@ class FpsMonitor:
             if ms <= 0:
                 continue
             now = time.time()
-            with self.lock:
-                p = self.procs.get(pid)
-                if p is None:
-                    p = self.procs[pid] = self.ProcData()
-                p.name = parts[i_app].strip()
-                p.last = now
-                # 1.30.0: a program can draw to more than one swap chain (a second window, a
-                # launcher, a video layer). Each has its own frame times; mixed together they gave
-                # a wrong FPS (two chains at 60 = "120") and a jumpy frame time. The numbers follow
-                # the chain with the most frames in the last second; the others are left out.
-                if i_sc is not None and i_sc < len(parts) and not self._main_chain(p, parts[i_sc].strip(), now):
-                    continue
-                p.hist[min(4000, int(ms * 4))] += 1
-                if i_mode is not None and i_mode < len(parts):
-                    mode = parts[i_mode].strip()[:40]
-                    p.modes[mode] = p.modes.get(mode, 0) + 1
-                # PresentMon gets its frames from Windows' event tracing in batches, about
-                # once a second; the time a line arrives is not the time of the frame. The
-                # frame's own time = the previous frame's time + its frame time (exact), never
-                # later than its arrival. (With arrival times a quarter second could have "no
-                # frames": the graph overlay showed "--" and holes at a steady 143 FPS.)
-                t = None
-                if i_qpc is not None:
-                    try:
-                        # its end (= the next frame's start), moved from the QPC clock to time.time()
-                        t = (float(parts[i_qpc]) + ms) / 1000.0 + (now - time.perf_counter())
-                        if not (now - 8.0 <= t <= now + 0.05):              # not that clock: ignore it
-                            t = None
-                        elif t > now:
-                            t = now
-                    except (ValueError, IndexError):
-                        t = None
-                if t is None:
-                    t = p.clock + ms / 1000.0 if p.clock else now
-                    if t > now or t < now - 8.0:          # first frame / after a pause: start again
-                        t = now
-                p.clock = t
-                self._lags.append((now, now - t))
-                while self._lags and self._lags[0][0] < now - self.LAG_KEEP:
-                    self._lags.popleft()
-                p.recent.append((t, ms))
-                p.graph.append(ms)
-                p.total_ms += ms
-                p.count += 1
-                p.last = now
-                cut = now - 60
-                while p.recent and p.recent[0][0] < cut:
-                    p.recent.popleft()
+            self._line_t = now
+            d = self.direct
+            if d is not None:                   # PresentMon gives frames again
+                self.direct = None
+                d.stop()
+                self.status = "PresentMon: running"
+            t = None
+            if i_qpc is not None:
+                try:
+                    # its end (= the next frame's start), moved from the QPC clock to time.time()
+                    t = (float(parts[i_qpc]) + ms) / 1000.0 + (now - time.perf_counter())
+                except (ValueError, IndexError):
+                    t = None
+            self._frame(pid, parts[i_app].strip(), ms, now, t,
+                        parts[i_sc].strip() if i_sc is not None and i_sc < len(parts) else None,
+                        parts[i_mode].strip()[:40] if i_mode is not None and i_mode < len(parts) else None)
         if proc is self.proc:
             self.status = "PresentMon: stopped"
+
+    def _frame(self, pid, name, ms, now, t, chain, mode):
+        """One frame of a program: ms its frame time, t when it ended (time.time(), None = not known)."""
+        with self.lock:
+            p = self.procs.get(pid)
+            if p is None:
+                p = self.procs[pid] = self.ProcData()
+            p.name = name
+            p.last = now
+            first, p.seen = not p.seen, True
+            if first and ms > 250:              # it runs from before the program was looked at (loading,
+                return                          # minutes of pause): not a frame time
+            # 1.30.0: a program can draw to more than one swap chain (a second window, a launcher, a
+            # video layer). Each has its own frame times; mixed together they gave a wrong FPS (two
+            # chains at 60 = "120") and a jumpy frame time. The numbers follow the chain with the most
+            # frames in the last second; the others are left out.
+            if chain is not None and not self._main_chain(p, chain, now):
+                return
+            p.hist[min(4000, int(ms * 4))] += 1
+            if mode is not None:
+                p.modes[mode] = p.modes.get(mode, 0) + 1
+            # Frames come from Windows' event tracing in batches; the time one arrives is not the time
+            # of the frame. Its own time is exact (QPC), else the previous frame's time + its frame
+            # time, never later than its arrival. (With arrival times a quarter second could have "no
+            # frames": the graph overlay showed "--" and holes at a steady 143 FPS.)
+            if t is not None:
+                t = min(t, now) if now - 8.0 <= t <= now + 0.05 else None          # else: not that clock
+            if t is None:
+                t = p.clock + ms / 1000.0 if p.clock else now
+                if t > now or t < now - 8.0:          # first frame / after a pause: start again
+                    t = now
+            p.clock = t
+            self._lags.append((now, now - t))
+            while self._lags and self._lags[0][0] < now - self.LAG_KEEP:
+                self._lags.popleft()
+            p.recent.append((t, ms))
+            p.graph.append(ms)
+            p.total_ms += ms
+            p.count += 1
+            cut = now - 60
+            while p.recent and p.recent[0][0] < cut:
+                p.recent.popleft()
 
     @staticmethod
     def _main_chain(p, sc, now):
@@ -2172,14 +2649,15 @@ class FpsMonitor:
             return p is not None and time.time() - p.last <= within
 
     def lag(self):
-        """How late frames arrive from PresentMon now (s): the longest delay of the last
-        few seconds. Numbers are measured up to `now - lag()`, where every frame is in."""
+        """How late frames arrive from PresentMon now (s): what 95 of 100 frames of the last LAG_KEEP
+        seconds stayed under. Numbers are measured up to `now - lag()`, where the frames are in."""
         lags = getattr(self, "_lags", None)
         if not lags:
             return 0.0
         with self.lock:
             cut = time.time() - self.LAG_KEEP
-            worst = max((d for a, d in lags if a >= cut), default=0.0)
+            ds = sorted(d for a, d in lags if a >= cut)
+        worst = ds[min(len(ds) - 1, int(len(ds) * 0.95))] if ds else 0.0
         return min(self.LAG_MAX, worst + 0.05) if worst > 0 else 0.0
 
     def _newest(self, p, now, lag):
@@ -2228,6 +2706,20 @@ class FpsMonitor:
                 return p.held_hud[1], None       # frames are late: keep the last good number
         return None
 
+    @classmethod
+    def low_now(cls, times):
+        """1% low of frame times (ms, newest first): see LOW_WINDOW. None with fewer than LOW_FRAMES."""
+        if len(times) < cls.LOW_FRAMES:
+            return None
+        n, span = 0, 0.0
+        for ms in times:
+            n, span = n + 1, span + ms
+            if span >= cls.LOW_WINDOW * 1000.0 and n >= cls.LOW_FRAMES:
+                break
+        k = n // 100
+        at = heapq.nlargest(k + 1, times[:n])[-1]       # the slowest 1 % are above it
+        return 1000.0 / at if at > 0 else None
+
     def counters(self, pid):
         """-> (frames, total ms, histogram copy, present modes copy) since PresentMon first saw it."""
         with self.lock:
@@ -2255,6 +2747,8 @@ class FpsMonitor:
 
     # ---- numbers for the program in front (the game)
     GRAPH_MAX = 4000        # frames at most in a time-window graph (graph_secs)
+    graph_ms = 0.0          # 1.40.0: the moment (ms) the graph's right edge is placed at on the screen's clock
+    _graph_lag = None
     graph_gap = 0.0         # 1.31.5: s from the newest graphed frame to the graph's right edge
 
     def snapshot(self, want_graph, graph_secs=None):
@@ -2310,6 +2804,12 @@ class FpsMonitor:
                             break
                         graph.append(ms)
                     self.graph_gap = max(0.0, end - newest_t) if newest_t is not None else 0.0
+                    # how late frames arrive changes a little all the time; followed slowly (10 ms a
+                    # reading), so the same frame stays at the same place when the next picture comes
+                    g = self._graph_lag
+                    g = lag if g is None or abs(lag - g) > 0.5 else g + max(-0.01, min(0.01, lag - g))
+                    self._graph_lag = g
+                    self.graph_ms = (end + g - 0.06) * 1000.0      # never ahead of the screen's clock
                 else:
                     for t, ms in reversed(p.recent):
                         if t <= end:
@@ -2317,13 +2817,7 @@ class FpsMonitor:
                             if len(graph) >= Theme.GRAPH_POINTS:
                                 break
                 graph.reverse()
-        # 1% low = the average FPS of the slowest 1 % of those frames (outside the lock; at least
-        # 100 frames so the slowest "1 %" is a real frame, not a guess)
-        low = None
-        if len(times) >= 100:
-            k = max(1, len(times) // 100)
-            worst = heapq.nlargest(k, times)
-            low = 1000.0 / (sum(worst) / k)
+        low = self.low_now(times)               # outside the lock
         with self.lock:
             p.low = low
         return fps, avg, low, last, graph
@@ -2339,6 +2833,14 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.40.0", "since": "1.31.5", "slides": (
+            {"art": "glass", "kind": "new", "title": "A new look for the whole window",
+             "text": "Lmonitor was drawn again: soft glass panels, a calmer sidebar with grouped pages, a Back button and Ctrl+K to find any page. Light, Dark or Like Windows, six accent colors, and Reduce transparency if you prefer solid panels."},
+            {"art": "lines", "kind": "new", "title": "Build your own chart",
+             "text": "On Graphs, add the lines you want - temperatures, usage, power, FPS, network or fan speed - hide one for a moment or take it away. Lines with the same unit share a scale; different units get their own band. Lmonitor remembers your chart."},
+            {"art": "pipes", "kind": "new", "title": "Hardware and your PC, closer to the real thing",
+             "text": "Hardware now lists every part with its live readings - click one to see it on the drawing. Laptops whose model Lmonitor knows are drawn from their real layout; others are marked as estimated. Personalize is now called Settings."},),
+         },
         {"version": "1.31.5", "since": "1.31.4", "slides": (
             {"art": "frametime", "kind": "fix", "title": "A smooth, true frame-time line",
              "text": "The Card's frame-time line now shows the last two seconds of real frames on a fixed time scale. It glides along smoothly instead of jumping several times a second, and its height scale stays steady. The rings move smoothly to each new reading."},),
@@ -2558,7 +3060,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.31.5"
+    VERSION = "1.40.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -2630,11 +3132,7 @@ class SystemInfo:
 
     @staticmethod
     def _powershell(script, timeout=12):
-        r = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-            capture_output=True, stdin=subprocess.DEVNULL, text=True,
-            timeout=timeout, creationflags=0x08000000 if os.name == "nt" else 0)  # no window
-        return r.stdout.strip()
+        return powershell(script, timeout)
 
     @classmethod
     def _json_t(cls, script, timeout):
@@ -3062,10 +3560,7 @@ class NetMeter:
         self._thread = None
 
     def _con(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        con = sqlite3.connect(self.path, timeout=5)
-        con.execute("CREATE TABLE IF NOT EXISTS slots (t INTEGER PRIMARY KEY, down INTEGER, up INTEGER)")
-        return con
+        return db_open(self.path, "CREATE TABLE IF NOT EXISTS slots (t INTEGER PRIMARY KEY, down INTEGER, up INTEGER)")
 
     def clear(self):
         """Forget every count (About > Delete my history)."""
@@ -3279,7 +3774,7 @@ class NetUsage:
     # ---- reading Windows' database
     def _copy(self, folder):
         dst = os.path.join(folder, "SRUDB.dat")
-        r = subprocess.run(["esentutl.exe", "/y", self.SRUM, "/vss", "/d", dst],
+        r = subprocess.run([sys32("esentutl.exe"), "/y", self.SRUM, "/vss", "/d", dst],
                            capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                            timeout=90, creationflags=0x08000000)
         if r.returncode != 0 or not os.path.exists(dst):
@@ -3296,10 +3791,10 @@ class NetUsage:
         names = [os.path.basename(f) for f in glob.glob(os.path.join(src, "SRU*.log")) + glob.glob(os.path.join(src, "SRU*.jrs"))
                  + glob.glob(os.path.join(src, "SRU.chk"))]
         for n in names:
-            subprocess.run(["esentutl.exe", "/y", os.path.join(src, n), "/vss", "/d", os.path.join(folder, n)],
+            subprocess.run([sys32("esentutl.exe"), "/y", os.path.join(src, n), "/vss", "/d", os.path.join(folder, n)],
                            capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                            timeout=90, creationflags=0x08000000)
-        r = subprocess.run(["esentutl.exe", "/r", "SRU", "/l" + folder, "/s" + folder, "/d" + folder, "/i", "/o"],
+        r = subprocess.run([sys32("esentutl.exe"), "/r", "SRU", "/l" + folder, "/s" + folder, "/d" + folder, "/i", "/o"],
                            cwd=folder, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                            timeout=120, creationflags=0x08000000)
         return r.returncode == 0
@@ -3399,7 +3894,8 @@ class NetUsage:
 
     def day(self, start, hour=None):
         """One day: 24 hours [{down, up}] and the programs [{name, down, up}] (of the whole
-        day, or of one hour 0-23), biggest first."""
+        day, of one hour 0-23, or of several hours), biggest first."""
+        only = None if hour is None else {hour} if isinstance(hour, int) else set(hour)
         hours = [{"down": 0, "up": 0} for _ in range(24)]
         apps = {}
         for h, app, down, up in self._all_rows():
@@ -3408,7 +3904,7 @@ class NetUsage:
             hh = time.localtime(h).tm_hour
             hours[hh]["down"] += down
             hours[hh]["up"] += up
-            if hour is None or hh == hour:
+            if only is None or hh in only:
                 a = apps.setdefault(app, [0, 0])
                 a[0] += down
                 a[1] += up
@@ -3631,12 +4127,8 @@ class SessionStore:
         self.path = path or os.path.join(Paths.CFG_DIR, "sessions.db")
 
     def _con(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        con = sqlite3.connect(self.path, timeout=5)
-        con.execute("CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY "
-                    "KEY AUTOINCREMENT, game TEXT, start REAL, duration REAL, "
-                    "summary TEXT, samples BLOB)")
-        return con
+        return db_open(self.path, "CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                       "game TEXT, start REAL, duration REAL, summary TEXT, samples BLOB)")
 
     def save(self, summary, samples):
         con = self._con()
@@ -4540,6 +5032,10 @@ class Alerts:
                       "The game may stutter. Lower the texture quality in the game's settings."),
         "ram_full": (30, "Your PC is almost out of memory (RAM).",
                      "Close programs you do not need, for example a browser with many tabs."),
+        "disk_full": (0, "A drive is almost full.",
+                      "Less than a tenth is free. Open Storage to see what can be cleaned."),
+        "batt_worn": (0, "Your battery has worn down.",
+                      "It holds less than 70% of the charge it held when new. That is normal after a few years."),
         "fps_drop": (3, "Your frame rate dropped a lot.",
                      "Something took the PC's power away from the game. Open Sessions after playing to see what it was."),
     }
@@ -4559,6 +5055,10 @@ class Alerts:
                       "ممکن است بازی لگ بزند. کیفیت بافت‌ها (Texture) را در تنظیمات بازی پایین بیاور."),
         "ram_full": ("رم کامپیوتر تقریباً پر شده است.",
                      "برنامه‌هایی را که لازم نداری ببند، مثلاً مرورگری با تب‌های زیاد."),
+        "disk_full": ("یک درایو تقریباً پر شده است.",
+                      "کمتر از یک‌دهم آن خالی است. «ذخیره‌سازی» را باز کن تا ببینی چه چیزی پاک‌شدنی است."),
+        "batt_worn": ("باتری فرسوده شده است.",
+                      "کمتر از ۷۰٪ شارژ روز اولش را نگه می‌دارد. بعد از چند سال این عادی است."),
         "fps_drop": ("نرخ فریم خیلی افت کرد.",
                      "چیزی توان کامپیوتر را از بازی گرفت. بعد از بازی در «جلسه‌ها» ببین چه بود."),
     }
@@ -4568,6 +5068,12 @@ class Alerts:
     # core (hardly visible in the total load) - that is normal and gave a false "fan stopped?".
     JUMP_END = {1: 90, 2: 80}                 # °C at the end: processor (index 1), graphics card (2)
     VRAM_FULL, RAM_FULL = 0.95, 92
+    # 1.40.0: each kind of warning can be switched off on the Hardware page (settings "alerts_off")
+    GROUPS = {"cpu": ("cpu_hot", "cpu_jump"), "gpu": ("gpu_hot", "gpu_throttle", "gpu_jump", "vram_full"),
+              "ram": ("ram_full",), "fps": ("fps_drop",), "disk": ("disk_full",), "batt": ("batt_worn",)}
+    DISK_FREE, BATT_HEALTH = 0.10, 70    # share of a drive that is free; % of the first charge
+    ONCE_A_DAY = ("disk_full", "batt_worn")     # slow things: the same warning at most once a day
+    CPU_RANGE, GPU_RANGE = (80, 100), (75, 95)      # °C the user may pick for "very hot"
     FPS_MIN_USUAL, FPS_FALL = 40, 0.5    # usual FPS of the last minute at least 40; now under half
 
     def __init__(self):
@@ -4580,6 +5086,18 @@ class Alerts:
         self.fps_hist = deque(maxlen=120)  # (t, fps of the game in front)
         self.lock = threading.Lock()
         self.pending = []           # new warnings for the window / tray
+        self.off = set()            # groups switched off (GROUPS keys)
+        self.cpu_hot, self.gpu_hot = self.CPU_HOT, self.GPU_HOT
+        self.drive_free = None      # the smallest free share of the inside drives (0..1), None = not read
+        self.batt_health = None     # %, None = not reported
+
+    def configure(self, off=(), cpu=None, gpu=None):
+        """The user's choices (Hardware page): groups switched off, the "very hot" temperatures."""
+        self.off = {g for g in off if g in self.GROUPS}
+        if isinstance(cpu, (int, float)) and self.CPU_RANGE[0] <= cpu <= self.CPU_RANGE[1]:
+            self.cpu_hot = cpu
+        if isinstance(gpu, (int, float)) and self.GPU_RANGE[0] <= gpu <= self.GPU_RANGE[1]:
+            self.gpu_hot = gpu
 
     def _jump(self, now, i_temp, i_use):
         """Temperature rose JUMP °C in JUMP_SECS while the load hardly changed."""
@@ -4600,9 +5118,9 @@ class Alerts:
         cu, gu = snap.get("c_use"), snap.get("g_use")
         self.hist.append((now, ct, gt, cu, gu))
         on = set()
-        if ct is not None and ct >= self.CPU_HOT:
+        if ct is not None and ct >= self.cpu_hot:
             on.add("cpu_hot")
-        if gt is not None and gt >= self.GPU_HOT:
+        if gt is not None and gt >= self.gpu_hot:
             on.add("gpu_hot")
         if thermal and gu is not None and gu >= 50:
             on.add("gpu_throttle")
@@ -4616,6 +5134,10 @@ class Alerts:
         r = snap.get("r_use")
         if r is not None and r >= self.RAM_FULL:
             on.add("ram_full")
+        if self.drive_free is not None and self.drive_free < self.DISK_FREE:
+            on.add("disk_full")
+        if self.batt_health is not None and self.batt_health < self.BATT_HEALTH:
+            on.add("batt_worn")
         if fps is not None:
             self.fps_hist.append((now, fps))
             past = [f for t, f in self.fps_hist if 5 < now - t <= 65]
@@ -4631,6 +5153,8 @@ class Alerts:
         """One reading. -> list of new warnings [{key, title, tip, t}]"""
         now = time.time() if now is None else now
         on = self.conditions(snap, fps, now, thermal)
+        for g in self.off:
+            on.difference_update(self.GROUPS[g])
         new = []
         with self.lock:
             for key in self.RULES:
@@ -4639,7 +5163,7 @@ class Alerts:
                     self.gone.pop(key, None)
                     hold = self.RULES[key][0]
                     if (key not in self.active and now - self.since[key] >= hold
-                            and now - self.last.get(key, -1e12) >= self.COOLDOWN):
+                            and now - self.last.get(key, -1e12) >= (86400 if key in self.ONCE_A_DAY else self.COOLDOWN)):
                         self.active.add(key)
                         self.last[key] = now
                         a = {"key": key, "title": self.RULES[key][1], "tip": self.RULES[key][2], "t": now}
@@ -5098,12 +5622,7 @@ class ScanStore:
 class DiagCollector:
     """Reads the facts from Windows (PowerShell, registry, psutil). Every
     reader returns None when Windows did not answer - never a guess."""
-    RUN_KEYS = [("HKCU", r"Software\Microsoft\Windows\CurrentVersion\Run"),
-                ("HKLM", r"Software\Microsoft\Windows\CurrentVersion\Run"),
-                ("HKLM", r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run")]
     APPROVED = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved"
-    CHECKS = ["Startup items", "Power plan", "Disk space", "Event Log",
-              "Drivers", "Devices", "Services", "Settings", "Memory"]
 
     @staticmethod
     def _reg(hive, path, name=None):
@@ -5693,8 +6212,7 @@ class Reg:
         import winreg
         k = winreg.CreateKeyEx(cls._h(hive), path, 0, winreg.KEY_SET_VALUE)
         try:
-            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD if kind == "dword"
-                              else winreg.REG_BINARY, value)
+            winreg.SetValueEx(k, name, 0, {"dword": winreg.REG_DWORD, "sz": winreg.REG_SZ}.get(kind, winreg.REG_BINARY), value)
         finally:
             winreg.CloseKey(k)
 
@@ -5806,6 +6324,10 @@ class StartupManager:
     @classmethod
     def restore(cls, item_key, raw_hex):
         hive, sub, name = item_key.split("|", 2)
+        # the history file can be changed by any program; with administrator rights only this one kind
+        # of value is ever written from it (1.40.0)
+        if hive not in Reg.HIVES or sub not in ("Run", "Run32", "StartupFolder"):
+            raise ValueError("not a startup entry")
         path = cls.APPROVED + "\\" + sub
         if raw_hex is None:
             Reg.delete(hive, path, name)
@@ -5818,10 +6340,11 @@ class PowerManager:
     GUID = r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
     HIGH = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
     BALANCED = "381b4222-f694-41f0-9685-ff5bb260df2e"
+    SAVER = "a1841308-3541-4fab-bc81-f71556f20b4a"
 
     @staticmethod
     def run(args):
-        r = subprocess.run(["powercfg"] + args, capture_output=True, text=True,
+        r = subprocess.run([sys32("powercfg.exe")] + args, capture_output=True, text=True, encoding=OEM, errors="replace",
                            stdin=subprocess.DEVNULL, timeout=12,
                            creationflags=0x08000000 if os.name == "nt" else 0)
         return r.returncode, r.stdout
@@ -5854,19 +6377,52 @@ class PowerManager:
 
 
 class GameSettings:
-    """The few per-user Windows values Lmonitor may change (nothing else)."""
+    """The few Windows values Lmonitor may change (nothing else). "values": what is best for games;
+    "other": the opposite. "good_is_off": the best state is the feature switched off. Not set =
+    Windows' default, said by "default_on"; "need_set": only shown when Windows has the value."""
+    MOUSE = r"Control Panel\Mouse"
     ITEMS = {
         "game_mode": {
             "title": "Game Mode", "sub": "Lets Windows favour the game you play",
             "values": [("HKCU", r"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1)],
+            "other": (0,), "default_on": True,
+            "on": "On", "off": "Off", "button": "Turn on"},
+        "hags": {
+            "title": "Hardware-accelerated GPU scheduling",
+            "sub": "Can lower input delay. Takes effect after a restart.",
+            "values": [("HKLM", r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2)],
+            "other": (1,), "need_set": True,
             "on": "On", "off": "Off", "button": "Turn on"},
         "capture": {
             "title": "Background game recording",
-            "sub": "Stops Windows from recording your game in the background",
+            "sub": "Windows keeps recording the last minutes of a game. Off frees a little FPS.",
             "values": [("HKCU", r"Software\Microsoft\Windows\CurrentVersion\GameDVR",
                         "AppCaptureEnabled", 0),
                        ("HKCU", r"System\GameConfigStore", "GameDVR_Enabled", 0)],
+            "other": (1, 1), "default_on": True, "good_is_off": True,
+            "on": "Off", "off": "On", "button": "Turn off"},
+        "fso": {
+            "title": "Full-screen optimizations",
+            "sub": "Lets Windows show notifications and the volume over full-screen games.",
+            "values": [("HKCU", r"System\GameConfigStore", "GameDVR_FSEBehaviorMode", 0)],
+            "other": (2,), "default_on": True,
+            "on": "On", "off": "Off", "button": "Turn on"},
+        "mouse": {
+            "title": "Enhance pointer precision",
+            "sub": "Mouse acceleration. Many players switch it off for steady aim.",
+            "values": [("HKCU", MOUSE, "MouseSpeed", "0"), ("HKCU", MOUSE, "MouseThreshold1", "0"),
+                       ("HKCU", MOUSE, "MouseThreshold2", "0")],
+            "other": ("1", "6", "10"), "default_on": True, "good_is_off": True,
             "on": "Off", "off": "On", "button": "Turn off"}}
+
+    @classmethod
+    def state(cls, sid, st):
+        """The feature itself: True = on, False = off, None = do not show it (Windows does not
+        have this setting here). st: what read() returned."""
+        it, (cur, good, _) = cls.ITEMS[sid], st
+        if all(v is None for v in cur.values()):
+            return None if it.get("need_set") else bool(it.get("default_on"))
+        return (not good) if it.get("good_is_off") else bool(good)
 
     @classmethod
     def read(cls, sid):
@@ -5890,18 +6446,38 @@ class GameSettings:
         """Set the 'good' values. -> the previous values (to undo)."""
         it = cls.ITEMS[sid]
         before, _, _ = cls.read(sid)
-        for hive, path, name, g in it["values"]:
-            Reg.set(hive, path, name, g, "dword")
+        for i, (hive, path, name, g) in enumerate(it["values"]):
+            v = g if good else it["other"][i]
+            Reg.set(hive, path, name, v, "sz" if isinstance(v, str) else "dword")
+        if sid == "mouse":
+            cls.mouse_now()
         return before
 
     @classmethod
+    def mouse_now(cls):
+        """Windows reads the mouse values at sign-in; this makes them count right away."""
+        try:
+            import winreg           # the registry itself, also in tests (they fake Reg): never a made-up value
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, cls.MOUSE) as k:
+                vals = [int(winreg.QueryValueEx(k, n)[0]) for n in ("MouseThreshold1", "MouseThreshold2", "MouseSpeed")]
+            arr = (ctypes.c_int * 3)(*vals)
+            ctypes.windll.user32.SystemParametersInfoW(4, 0, arr, 0)        # SPI_SETMOUSE
+        except Exception:
+            Logger.error("mouse setting")
+
+    @classmethod
     def restore(cls, before):
+        known = {"|".join(v[:3]) for it in cls.ITEMS.values() for v in it["values"]}
+        if not set(before) <= known:            # see StartupManager.restore
+            raise ValueError("not one of Lmonitor's settings")
         for k, old in before.items():
             hive, path, name = k.split("|", 2)
             if old is None:
                 Reg.delete(hive, path, name)
             else:
-                Reg.set(hive, path, name, old, "dword")
+                Reg.set(hive, path, name, old, "sz" if isinstance(old, str) else "dword")
+        if any(cls.MOUSE in k for k in before):
+            cls.mouse_now()
 
 
 class TempCleaner:
@@ -6162,14 +6738,16 @@ class Optimizer:
                             "Windows did not switch - the old plan was kept.")
 
     # ---- game settings
-    def set_setting(self, sid, group=""):
+    def set_setting(self, sid, group="", good=True):
+        """good: the value that is best for games; False = the opposite."""
         it = GameSettings.ITEMS[sid]
-        cur, good, text = GameSettings.read(sid)
-        before = GameSettings.apply(sid)
-        cur2, good2, text2 = GameSettings.read(sid)
+        cur, _, text = GameSettings.read(sid)
+        before = GameSettings.apply(sid, good)
+        cur2, is_good, text2 = GameSettings.read(sid)
+        good2 = is_good == good
         if not good2:
             GameSettings.restore(before)
-        title = f"{group}{it['title']}: {it['on']}"
+        title = f"{group}{it['title']}: {it['on'] if good else it['off']}"
         cid = self._log("setting", title, text, text2 if good2 else text,
                         {"type": "setting", "before": before}, good2)
         self.settings[sid] = GameSettings.read(sid)
@@ -6201,30 +6779,44 @@ class Optimizer:
                             message="Back to how it was.")
 
     # ---- presets (a few changes together; each is logged on its own)
+    PRESETS = (("gaming", "Gaming", "Most FPS and steady frame times"),
+               ("quiet", "Quiet", "Cooler and quieter for everyday work"),
+               ("battery", "Battery saver", "Longest time away from the charger"))
+    # the plan each preset wants: Windows' own plan, or the maker's plan with such a name
+    PLAN_NAMES = {"gaming": ("turbo", "performance"), "quiet": ("silent", "quiet"), "battery": ("power saver", "saver", "eco")}
+
+    def preset_plan(self, name):
+        """The power plan of a preset among the ones this PC has -> plan or None."""
+        plans = self.plans or []
+        guid = {"gaming": PowerManager.HIGH, "battery": PowerManager.SAVER}.get(name)
+        hit = next((p for p in plans if p["guid"] == guid), None)
+        if hit is None:
+            hit = next((p for w in self.PLAN_NAMES.get(name, ()) for p in plans if w in p["name"].lower()), None)
+        if hit is None and name in ("quiet", "balanced"):
+            hit = next((p for p in plans if p["guid"] == PowerManager.BALANCED), None)
+        return hit
+
     def preset_steps(self, name):
         """-> [(text, kind, args)] only for what would really change."""
         steps = []
-        plans = self.plans or []
-        act = next((p for p in plans if p["active"]), None)
-        want = PowerManager.HIGH if name == "gaming" else PowerManager.BALANCED
-        target = next((p for p in plans if p["guid"] == want), None)
-        if target and act and act["guid"] != want:
+        act = next((p for p in self.plans or [] if p["active"]), None)
+        target = self.preset_plan(name)
+        if target and act and act["guid"] != target["guid"]:
             steps.append((f"Power plan: {act['name']} -> {target['name']}",
-                          "power", (want,)))
+                          "power", (target["guid"],)))
         if name == "gaming":
-            for sid in ("game_mode", "capture"):
+            for sid in ("game_mode", "capture", "mouse"):
                 st = self.settings.get(sid)
-                if st and not st[1]:
+                if st and not st[1] and not (sid == "game_mode" and GameSettings.state(sid, st)):
                     it = GameSettings.ITEMS[sid]
                     steps.append((f"{it['title']}: {st[2]} -> {it['on']}",
                                   "setting", (sid,)))
         return steps
 
     def preset_note(self, name):
-        plans = self.plans or []
-        want = PowerManager.HIGH if name == "gaming" else PowerManager.BALANCED
-        if name == "gaming" and not any(p["guid"] == want for p in plans):
-            return "High performance is not offered by this PC, so it is skipped."
+        if self.plans is not None and self.preset_plan(name) is None:
+            return ("High performance is not offered by this PC, so it is skipped." if name == "gaming"
+                    else "This PC has no power plan for it.")
         return ""
 
     def apply_preset(self, name):
@@ -6504,10 +7096,7 @@ class Storage:
         script = ("Add-Type -AssemblyName Microsoft.VisualBasic; "
                   "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile("
                   "$env:LM_PATH,'OnlyErrorDialogs','SendToRecycleBin')")
-        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                        script], capture_output=True, stdin=subprocess.DEVNULL,
-                       timeout=60, env={**os.environ, "LM_PATH": path},
-                       creationflags=0x08000000 if os.name == "nt" else 0)
+        powershell(script, 60, {**os.environ, "LM_PATH": path})
 
     def recycle(self, path):
         known = any(i["path"] == path for i in (self.large or []))
@@ -6539,7 +7128,7 @@ class Storage:
             return self._result(ok=False, title="Show", before="", after="",
                                 message="That path is no longer there.")
         try:
-            subprocess.Popen(["explorer", "/select,", path],
+            subprocess.Popen([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe"), "/select,", path],
                              creationflags=0x08000000 if os.name == "nt" else 0)
         except Exception:
             Logger.error("show in explorer")
@@ -7457,6 +8046,8 @@ class CpuLoad:
     Uses Windows' GetSystemTimes: one cheap call. (psutil.cpu_times() asks for every
     core and took 80 ms per call on a fully loaded 20-thread CPU.)"""
 
+    last = None
+
     def __init__(self):
         self.prev = self._times()
 
@@ -7480,9 +8071,13 @@ class CpuLoad:
         self.prev = cur
         total = b[1] - a[1]
         idle = b[0] - a[0]
-        if total <= 0:
-            return 0.0
-        return max(0.0, min(100.0, (1 - idle / total) * 100))
+        if total <= 0 and self.last is None:        # asked right after it was made: wait for the next clock tick
+            time.sleep(0.02)
+            self.prev = self._times()
+            total, idle = self.prev[1] - a[1], self.prev[0] - a[0]
+        if total > 0:                   # asked twice within one clock tick: the value before, never a made-up 0
+            self.last = max(0.0, min(100.0, (1 - idle / total) * 100))
+        return self.last or 0.0
 
 
 def pretty_name(raw):
@@ -7548,6 +8143,46 @@ class CardStatus:
 
 
 # =============================================================== Overlay data
+class CalmNumbers:
+    """Numbers a person can read while they play (1.40.0). The frames are followed 10 times a second, and
+    a number that changed as often could not be read (98, 99, 100, 98 ...). A shown number is the average
+    of the last EVERY s, changes at most that often - all of them together - and stays when the
+    difference is under one unit. A number that comes or goes ("N/A") is shown at once, and so is a
+    real change: JUMP_N readings in a row that are JUMP away from the number on screen (one hitch is
+    over sooner and does not make it flicker)."""
+    EVERY = 0.5             # s
+    JUMP, JUMP_N = 0.15, 3
+
+    def __init__(self, steps):
+        self.steps = steps              # key -> the smallest difference worth showing
+        self.shown, self._sum, self._t = {}, {}, 0.0
+
+    def read(self, vals, now, worst=()):
+        """vals: {key: number or None} -> the ones to show. worst: keys whose highest reading counts."""
+        for k, v in vals.items():
+            if v is None or self.shown.get(k) is None:
+                self.shown[k] = v
+                self._sum[k] = [] if v is None else [v]
+            else:
+                self._sum.setdefault(k, []).append(v)
+        jump = False
+        for k in vals:
+            xs, old = self._sum.get(k) or [], self.shown.get(k)
+            xs = xs[-self.JUMP_N:]
+            if k not in worst and old and len(xs) == self.JUMP_N and (
+                    min(xs) > old * (1 + self.JUMP) or max(xs) < old * (1 - self.JUMP)):
+                self._sum[k], jump = xs[-1:], True      # the newest one: the others still hold old frames
+        if jump or not 0 <= now - self._t < self.EVERY - 0.02:
+            self._t = now
+            for k, xs in self._sum.items():
+                if xs and self.shown.get(k) is not None:
+                    v = max(xs) if k in worst else sum(xs) / len(xs)
+                    if abs(v - self.shown[k]) >= self.steps.get(k, 1.0):
+                        self.shown[k] = v
+                self._sum[k] = []
+        return {k: self.shown.get(k) for k in vals}
+
+
 class OverlayModel:
     """What the overlay bar shows: text + color per item, no drawing.
 
@@ -7593,6 +8228,8 @@ class OverlayModel:
         return {g: any(show.get(k) for k, _, _ in items)
                 for g, items in Metrics.GROUPS}
 
+    _calm = None
+    CALM = {"fps": 1.0, "avg": 1.0, "low": 1.0}     # frames a second worth a new number
     FAST = 0.5      # s; 1.30.1: the graphics card / network readings while a game draws (see system)
     CPU_FAST = 1.0  # s; 1.31.0: the CPU sensors while a game draws and the bar shows them
 
@@ -7676,13 +8313,20 @@ class OverlayModel:
         items then also hold "__graph_gap" (s)."""
         data = self.fps.snapshot(want_graph, graph_secs) if graph_secs else self.fps.snapshot(want_graph)
         if data is None:
+            self._calm = None
             return ({"fps": ("N/A", None), "avg": ("Avg N/A", None),
                      "low": ("1%Low N/A", None), "ft": ("-- ms", None)}, None)
         fps, avg, low, ft, graph = data
+        if self._calm is None:
+            self._calm = CalmNumbers(self.CALM)
+        c = self._calm.read({"fps": fps, "avg": avg, "low": low}, time.monotonic())
+        fps, avg, low = c["fps"], c["avg"], c["low"]
+        ft = 1000.0 / fps if fps else ft            # the same frames as the FPS next to it
         items = {"fps": (f"{fps:.0f}", None), "avg": (f"Avg {avg:.0f}", None),
                  "low": (f"1%Low {low:.0f}" if low else "1%Low --", None),
                  "ft": (f"{ft:.1f}ms" if ft else "-- ms", None)}
         if graph_secs and graph is not None:
             items["__graph_gap"] = getattr(self.fps, "graph_gap", 0.0)
+            items["__graph_ms"] = getattr(self.fps, "graph_ms", 0.0)
         return items, graph
 

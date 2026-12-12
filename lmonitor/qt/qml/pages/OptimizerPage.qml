@@ -2,155 +2,134 @@ import QtQuick
 import Lmonitor
 import "../components"
 
-// Safe, reversible changes only. Every change is logged and can be undone in
-// History. Not offered on purpose: disabling services, registry cleaners,
-// overclocking.
+// Optimizer (1.40.0): three presets side by side, Windows' game settings and the programs that start
+// with Windows as switches, the power plan as one choice. Everything is read from Windows; every
+// change is checked after it is made, written to History and can be undone there.
 Item {
     id: page
     readonly property var o: tools.opt
     readonly property int g: Tokens.gap
-    readonly property real colW: (width - g) / 2
     readonly property bool busy: o.busy === true
-
-    PageHeader {
-        id: head; width: parent.width
-        kicker: Tr.t("Every change can be undone"); title: Tr.t("Optimizer")
-        Pill { label: page.busy ? Tr.t("Working…") : Tr.t("Refresh"); onClicked: if (!page.busy) tools.optRefresh() }
+    property Component acts: Component {
+        Pill { icon: "refresh"; label: page.busy ? Tr.t("Working…") : Tr.t("Refresh"); onClicked: if (!page.busy) tools.optRefresh() }
     }
-    ResultBanner { id: banner; y: head.height + 8; width: parent.width
-                   result: page.o.last; onDismissed: tools.optDismiss() }
 
     Flickable {
         id: flick
-        y: head.height + 8 + (banner.visible ? banner.height + page.g : 0)
-        width: parent.width; height: parent.height - y
-        contentWidth: width; contentHeight: Math.max(colA.height, colB.height) + 8
-        clip: true; boundsBehavior: Flickable.StopAtBounds
-
+        anchors.fill: parent
+        contentWidth: width; contentHeight: body.height + 32
+        boundsBehavior: Flickable.StopAtBounds
         Column {
-            id: colA; width: page.colW; spacing: page.g
-            Card {                                           // presets
-                width: parent.width; height: pCol.height + 36
-                Column {
-                    id: pCol; x: 20; y: 16; width: parent.width - 40; spacing: 14
-                    Text { text: Tr.t("Quick presets"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
+            id: body; width: parent.width; spacing: 22
+            ResultBanner { id: banner; width: parent.width; result: page.o.last; onDismissed: tools.optDismiss() }
+            Column {
+                width: parent.width; spacing: 10
+                SectionTitle { text: "Quick presets" }
+                Row {                                        // ---- the presets, side by side
+                    id: presets
+                    width: parent.width; spacing: 14
+                    readonly property int n: Math.max(1, (page.o.presets || []).length)
+                    readonly property real w: (width - 14 * (n - 1)) / n
+                    readonly property real h: { var m = 0; for (var i = 0; i < children.length; ++i) if (children[i].need) m = Math.max(m, children[i].need); return m }
                     Repeater {
                         model: page.o.presets || []
-                        Column {
-                            width: parent.width; spacing: 6
-                            Item { width: parent.width; height: 38
-                                Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData.title); color: Tokens.accent
-                                       font.family: Tokens.font; font.pixelSize: 14; font.bold: true }
-                                ConfirmButton { anchors.right: parent.right; label: Tr.t("Apply"); ready: !page.busy && modelData.steps.length > 0
-                                                question: Tr.line(Tr.t("Apply ") + modelData.steps.length + Tr.t(" change(s)?"))
-                                                onConfirmed: tools.optPreset(modelData.name) } }
-                            Repeater { model: modelData.steps
-                                Text { width: parent.width; wrapMode: Text.Wrap; text: "•  " + Tr.t(modelData); color: Tokens.sub
-                                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody } }
-                            Text { visible: modelData.steps.length === 0; text: Tr.t("Already set - nothing to change."); color: Tokens.dim
-                                   font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                            Text { visible: modelData.note !== ""; width: parent.width; wrapMode: Text.Wrap; text: Tr.t(modelData.note)
-                                   color: Tokens.warn; font.family: Tokens.font; font.pixelSize: Tokens.fsSmall }
+                        Card {
+                            readonly property real need: pc.height + 82
+                            width: presets.w; height: Math.max(need, presets.h)
+                            Rectangle { x: 18; y: 17; width: 34; height: 34; radius: 10; color: Tokens.accentA(0.12)
+                                        Icon { anchors.centerIn: parent; color: Tokens.accent
+                                               name: ({gaming: "game", quiet: "leaf", battery: "battery"})[modelData.name] || "bolt" } }
+                            Column {
+                                id: pc; x: 18; y: 16; width: parent.width - 36; spacing: 4
+                                Column { x: 44; width: parent.width - 44; spacing: 1
+                                         Text { text: Tr.t(modelData.title); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
+                                         Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.sub || ""); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 } }
+                                Item { width: 1; height: 4 }
+                                Repeater { model: modelData.steps
+                                    Text { width: pc.width; wrapMode: Text.Wrap; text: Tr.t(modelData); color: Tokens.sub
+                                           font.family: Tokens.font; font.pointSize: 8.6 } }
+                                Text { visible: modelData.steps.length === 0 && modelData.note === ""; text: Tr.t("Already set - nothing to change."); color: Tokens.sub
+                                       font.family: Tokens.font; font.pointSize: 8.6 }
+                                Text { visible: modelData.note !== ""; width: pc.width; wrapMode: Text.Wrap; text: Tr.t(modelData.note)
+                                       color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
+                            }
+                            ConfirmButton { x: 18; y: parent.height - 46; primary: modelData.steps.length > 0
+                                            label: modelData.steps.length ? Tr.line(Tr.t("Apply ") + modelData.steps.length + Tr.t(" change(s)")) : modelData.note !== "" ? Tr.t("Not available") : Tr.t("Applied")
+                                            ready: !page.busy && modelData.steps.length > 0
+                                            question: Tr.line(Tr.t("Apply ") + modelData.steps.length + Tr.t(" change(s)?"))
+                                            onConfirmed: tools.optPreset(modelData.name) }
                         }
                     }
                 }
             }
-            Card {                                           // game settings
-                width: parent.width; height: gCol.height + 36
+            Row {
+                width: parent.width; spacing: 14
+                readonly property real w: (width - 14) / 2
                 Column {
-                    id: gCol; x: 20; y: 16; width: parent.width - 40; spacing: 14
-                    Text { text: Tr.t("Windows game settings"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
-                    Repeater {
-                        model: page.o.settings || []
-                        Item {
-                            width: parent.width; height: 52
-                            Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 150; spacing: 2
-                                Text { text: Tr.t(modelData.title); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 14; font.bold: true }
-                                Text { width: parent.width; wrapMode: Text.Wrap; text: Tr.t(modelData.sub); color: Tokens.dim
-                                       font.family: Tokens.font; font.pixelSize: Tokens.fsSmall } }
-                            Text { visible: modelData.good; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                   text: "✓ " + Tr.t(modelData.text); color: Tokens.accent
-                                   font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
-                            ConfirmButton { visible: !modelData.good; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                            label: modelData.button; ready: !page.busy; question: Tr.t("Change it?")
-                                            onConfirmed: tools.optSetting(modelData.sid) }
+                    width: parent.w; spacing: 22
+                    ListGroup {
+                        width: parent.width; title: "Windows game settings"
+                        Repeater {
+                            model: page.o.settings || []
+                            ListRow {
+                                first: index === 0
+                                icon: ({game_mode: "game", hags: "gpu", capture: "camera", fso: "monitor", mouse: "motion"})[modelData.sid] || "gear"
+                                title: modelData.title; note: modelData.sub
+                                ToggleSwitch { checked: modelData.on === true; enabled: !page.busy
+                                               onToggled: function (v) { tools.optSettingTo(modelData.sid, v) } }
+                            }
+                        }
+                    }
+                    ListGroup {
+                        width: parent.width; title: "Power plan"
+                        ListRow {
+                            readonly property var act: (page.o.plans || []).filter(function (x) { return x.active })[0] || null
+                            title: page.o.plans_ok ? (act ? act.name : "—") : "Windows did not list its power plans."
+                            note: !page.o.plans_ok ? "" : ({"Balanced": "Fast when it is needed, quiet when idle. Best for most people.", "High performance": "The processor stays fast. Warmer and louder.",
+                                    "Power saver": "Slower, with the longest time on battery.", "Silent": "The maker's quiet plan: slower fans, a little less speed.", "Turbo": "The maker's fastest plan: warmer and louder.",
+                                    "Performance": "The maker's everyday plan."})[act ? act.name : ""] || "Windows' own power plan: how fast the processor may run."
+                            Segmented {
+                                visible: page.o.plans_ok === true && (page.o.plans || []).length > 1
+                                model: (page.o.plans || []).map(function (p) { return p.name })
+                                index: (page.o.plans || []).map(function (p) { return p.active }).indexOf(true)
+                                onPicked: function (i) { var p = page.o.plans[i]; if (p && !p.active && !page.busy) tools.optPower(p.guid) }
+                            }
                         }
                     }
                 }
-            }
-            Card {                                           // power plan
-                width: parent.width; height: plCol.height + 36
                 Column {
-                    id: plCol; x: 20; y: 16; width: parent.width - 40; spacing: 12
-                    Text { text: Tr.t("Power plan"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
-                    Text { visible: !page.o.plans_ok; text: Tr.t("Windows did not list its power plans."); color: Tokens.dim
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                    Repeater {
-                        model: page.o.plans || []
-                        Item {
-                            width: parent.width; height: 40
-                            Rectangle { y: 14; width: 12; height: 12; radius: 6; color: modelData.active ? Tokens.accent : "transparent"
-                                        border.width: 1; border.color: modelData.active ? Tokens.accentA(0.0) : Tokens.line }
-                            Text { x: 24; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData.name); color: Tokens.text
-                                   font.family: Tokens.font; font.pixelSize: 14; font.bold: modelData.active }
-                            ConfirmButton { visible: !modelData.active; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                            label: Tr.t("Use"); ready: !page.busy; question: Tr.t("Switch plan?")
-                                            onConfirmed: tools.optPower(modelData.guid) }
+                    width: parent.w; spacing: 8
+                    ListGroup {
+                        width: parent.width; title: "Startup programs"
+                        side: { var a = page.o.startup || []; return a.length ? Tr.line(a.filter(function (x) { return x.enabled }).length + Tr.t(" of ") + a.length + Tr.t(" on")) : "" }
+                        ListRow { visible: (page.o.startup || []).length === 0; first: true; title: page.o.refreshed === false ? "Working…" : "No startup programs found." }
+                        Repeater {
+                            model: page.o.startup || []
+                            ListRow {
+                                first: index === 0
+                                // the program's file, short: the whole command is long and says little
+                                readonly property string file: { var m = /([^\\\/"]+\.exe)/i.exec(modelData.cmd || ""); return m ? m[1] : modelData.where }
+                                title: modelData.name; noteLines: 1
+                                note: Tr.line(file + (modelData.where.indexOf("HKLM") === 0 ? " · " + Tr.t("for every user") : ""))
+                                ToggleSwitch { checked: modelData.enabled; enabled: !page.busy
+                                               onToggled: function (v) { tools.optStartup(modelData.key, v) } }
+                            }
                         }
                     }
-                }
-            }
-        }
-
-        Column {
-            id: colB; x: page.colW + page.g; width: page.colW; spacing: page.g
-            Card {                                           // startup
-                width: parent.width; height: sCol.height + 36
-                Column {
-                    id: sCol; x: 20; y: 16; width: parent.width - 40; spacing: 8
-                    Text { text: Tr.t("Startup programs"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
-                    Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.dim
-                           text: Tr.t("Switching one off only stops it from starting with Windows. Nothing is deleted.")
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsSmall }
-                    Text { visible: (page.o.startup || []).length === 0; text: Tr.t("No startup programs found."); color: Tokens.dim
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                    Repeater {
-                        model: page.o.startup || []
-                        Item {
-                            width: parent.width; height: 46
-                            Rectangle { visible: index > 0; width: parent.width; height: 1; color: Tokens.line }
-                            Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 70; spacing: 1
-                                Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.name); color: modelData.enabled ? Tokens.text : Tokens.dim
-                                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
-                                Text { width: parent.width; elide: Text.ElideMiddle; text: modelData.where + "  ·  " + modelData.cmd; color: Tokens.dim
-                                       font.family: Tokens.font; font.pixelSize: 12 } }
-                            ToggleSwitch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                           checked: modelData.enabled
-                                           onToggled: function (v) { if (!page.busy) tools.optStartup(modelData.key, v) } }
-                        }
-                    }
-                }
-            }
-            Card {                                           // history
-                width: parent.width; height: hCol.height + 36
-                Column {
-                    id: hCol; x: 20; y: 16; width: parent.width - 40; spacing: 8
-                    Text { text: Tr.t("History"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
-                    Text { visible: (page.o.history || []).length === 0; text: Tr.t("Nothing changed yet."); color: Tokens.dim
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                    Repeater {
-                        model: page.o.history || []
-                        Item {
-                            width: parent.width; height: 54
-                            Rectangle { visible: index > 0; width: parent.width; height: 1; color: Tokens.line }
-                            Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 90; spacing: 1
-                                Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.title); color: Tokens.text
-                                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
-                                Text { width: parent.width; elide: Text.ElideRight; color: Tokens.dim
-                                       text: modelData.when + "  ·  " + Tr.t(modelData.status)
-                                       font.family: Tokens.font; font.pixelSize: 12 } }
-                            Pill { visible: modelData.undo; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                   label: Tr.t("Undo"); height: 30; onClicked: if (!page.busy) tools.optUndo(modelData.id) }
+                    Text { x: 4; width: parent.width - 8; wrapMode: Text.Wrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.3
+                           text: Tr.t("Switching one off only stops it from starting with Windows. Nothing is deleted.") }
+                    Disclose { id: hist; text: "History" }
+                    ListGroup {
+                        visible: hist.open
+                        width: parent.width
+                        ListRow { visible: (page.o.history || []).length === 0; first: true; icon: "clock"; title: "Nothing changed yet." }
+                        Repeater {
+                            model: hist.open ? (page.o.history || []) : []
+                            ListRow {
+                                first: index === 0
+                                title: modelData.title; note: Tr.line(modelData.when + " · " + Tr.t(modelData.status))
+                                Pill { visible: modelData.undo; small: true; icon: "undo"; label: Tr.t("Undo"); onClicked: if (!page.busy) tools.optUndo(modelData.id) }
+                            }
                         }
                     }
                 }

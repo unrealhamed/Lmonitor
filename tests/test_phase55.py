@@ -16,14 +16,14 @@ Q = ("lmonitor", "qt", "qml", "yourpc")
 lp = read(*Q, "LivePanel.qml")
 chk("maker colors: NVIDIA, AMD Radeon, Intel, Ryzen", all(c in lp for c in ('"#76B900"', '"#ED1C24"', '"#3D9BE9"', '"#F7731F"')))
 chk("CPU maker from the detected CPU, GPU maker from its name", 'c.brand === "RYZEN"' in lp and "/nvidia|geforce|rtx|gtx|quadro/" in lp)
-chk("cards: live chart of the last minute + bar", "LiveSpark {" in lp and '(lp.lv.hist || {}).cuse' in lp and '(lp.lv.hist || {}).guse' in lp)
-chk("network / disk: in = teal, out = amber (1.28.0)", "upColor: Tokens.ypOut" in lp and "c: Tokens.ypOut}" in lp and "downColor: Tokens.ypIn" in lp)
+chk("cards: live chart of the last minute + bar", "LiveTrace {" in lp and 'key: "c_use"' in lp and 'key: "g_use"' in lp)
+chk("network / disk: in = teal, out = amber (1.28.0)", "color: Tokens.cyan" in lp and "color: Tokens.orange" in lp)
 be = read("lmonitor", "backend.py")
 chk("load history in the data", '"cuse": [v for v in list(h["c_use"])[-62:]]' in be)
 
-ls = read(*Q, "parts", "LiveSpark.qml")
-chk("live chart slides on the page clock", "Motion.t;" in ls and "Clock.now" not in ls)
-chk("an opened part's chart is live", "LiveSpark {" in read(*Q, "Panel.qml") and "slide: false" not in read(*Q, "Panel.qml"))
+ls = read("lmonitor", "qt", "qml", "components", "LiveLine.qml")
+chk("live chart slides on the chart clock", "Clock.now" in ls)
+chk("an opened part's chart is live", "LiveTrace {" in read(*Q, "Panel.qml") and "slide: false" not in read(*Q, "Panel.qml"))
 
 dj = read(*Q, "draw.js")
 chk("fan blades: thin swept blades (not petals)", "sweep = 0.62" in dj and "[0.38, -0.42]" not in dj)
@@ -42,10 +42,10 @@ chk("shown as an estimate in the pictures", "estimated" in read(*Q, "details", "
 page = read(*Q, "YourPcPage.qml")
 chk("click anywhere goes back from an opened part", 'enabled: page.openPart !== "" && !page.busy' in page and "onClicked: page.close()" in page)
 chk("bigger picture in a window: narrower panel, tighter frame",
-    "Math.max(300, Math.min(390, width * 0.29))" in page and "[14, 122, 750, 430]" in read(*Q, "LaptopScene.qml"))
+    'openPart !== "" ? 340 : windowed ? 284 : 320' in page and "[14, 122, 750, 430]" in read(*Q, "LaptopScene.qml"))
 
 # ---- 1.23.3: storage row instead of video memory; switch CPU <-> GPU inside the laptop picture
-chk("storage row: used / total of the drives inside, free space", 'name: "Storage"' in lp and "sums.total - sums.free" in lp and "Video memory" not in lp)
+chk("every kind of drive has its row (1.40.0; free space is on the drawing and in Storage)", 'k === "hdd" ? "hdd" : "disk"' in lp and "Video memory" not in lp)
 ch = read(*Q, "details", "LaptopChips.qml")
 chk("laptop chips: the other chip can be clicked", "onClicked: dv.pick(modelData[0])" in ch and "signal pick(string part)" in ch)
 chk("the ring travels along an arc and a pulse marks the arrival", "Math.sin(Math.PI * dv.travel)" in ch and "pulseAnim.restart()" in ch)

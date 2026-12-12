@@ -484,4 +484,68 @@ Item {
             }
         }
     }
+
+    // ---- 1.40.0 the new window: the sidebar slides in, glass panels rise one after the other
+    Item {
+        visible: art.kind === "glass"
+        anchors.centerIn: parent; width: 300; height: 150
+        Rectangle { anchors.fill: parent; radius: 14; color: Tokens.light ? "#E7EBF1" : "#0E1014"; border.width: 1; border.color: Tokens.line }
+        Rectangle { x: 8 - 70 * (1 - art.step(0.02, 0.25)); y: 8; width: 70; height: 134; radius: 10; color: Tokens.card
+                    border.width: 1; border.color: Tokens.lineStrong
+                    Repeater { model: 5
+                               Rectangle { x: 8; y: 12 + index * 22; width: 54; height: 14; radius: 5
+                                           color: index === 1 ? Tokens.accentA(0.25) : Tokens.fg(0.06) } } }
+        Repeater {
+            model: [[86, 8, 100, 60], [192, 8, 100, 60], [86, 74, 206, 68]]
+            Rectangle {
+                readonly property real g: art.step(0.25 + index * 0.1, 0.5 + index * 0.1)
+                x: modelData[0]; y: modelData[1] + 14 * (1 - g); width: modelData[2]; height: modelData[3]
+                radius: 10; opacity: g; color: Tokens.card; border.width: 1; border.color: Tokens.lineStrong
+                Rectangle { x: 10; y: 10; width: parent.width * 0.4; height: 6; radius: 3; color: Tokens.fg(0.15) }
+                Rectangle { x: 10; y: 24; width: parent.width * 0.6 * art.step(0.55, 0.85); height: 10; radius: 3; color: Tokens.accent }
+            }
+        }
+    }
+
+    // ---- 1.40.0 your own chart: lines are added one after the other, each with its own glow
+    Item {
+        visible: art.kind === "lines"
+        anchors.centerIn: parent; width: 300; height: 150
+        Repeater {
+            model: [[Tokens.orange, 0.0, 0.55], [Tokens.danger, 0.2, 0.35], [Tokens.green, 0.4, 0.75]]
+            Shape {
+                anchors.fill: parent
+                readonly property real g: art.step(modelData[1], modelData[1] + 0.35)
+                opacity: g > 0 ? 1 : 0
+                ShapePath {
+                    strokeColor: modelData[0]; strokeWidth: 2.6; fillColor: "transparent"
+                    startX: 0; startY: 150 * modelData[2]
+                    PathPolyline { path: { var p = [], n = 30, h = modelData[2]
+                                           for (var k = 0; k <= n * parent.parent.g; ++k)
+                                               p.push(Qt.point(k * 10, 150 * (h + 0.12 * Math.sin(k * 0.6 + h * 9))))
+                                           return p.length > 1 ? p : [Qt.point(0, 150 * h), Qt.point(0.1, 150 * h)] } }
+                }
+            }
+        }
+    }
+
+    // ---- 1.40.0 heat pipes: copper pipes run from the chips to the fins
+    Item {
+        visible: art.kind === "pipes"
+        anchors.centerIn: parent; width: 300; height: 150
+        Rectangle { x: 120; y: 80; width: 60; height: 44; radius: 6; color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLineHi }
+        Repeater { model: 2
+                   Rectangle { x: index ? 236 : 10; y: 18; width: 54; height: 24; radius: 3; color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLine } }
+        Repeater {
+            model: [24, 32]
+            Shape {
+                anchors.fill: parent
+                opacity: art.step(0.1 + index * 0.15, 0.3 + index * 0.15)
+                ShapePath { strokeColor: "#B0703F"; strokeWidth: 5; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                            startX: 36; startY: modelData
+                            PathCubic { x: 150; y: 96 + index * 8; control1X: 100; control1Y: modelData; control2X: 110; control2Y: 96 + index * 8 }
+                            PathCubic { x: 264; y: modelData; control1X: 190; control1Y: 96 + index * 8; control2X: 200; control2Y: modelData } }
+            }
+        }
+    }
 }

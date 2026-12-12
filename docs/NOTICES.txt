@@ -1,0 +1,36 @@
+Lmonitor includes or installs these projects. Their own files are unchanged.
+
+LibreHardwareMonitor (LibreHardwareMonitorLib.dll) - Mozilla Public License 2.0
+  Source code: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+  License:     https://www.mozilla.org/MPL/2.0/
+
+PresentMon (PresentMon.exe) - MIT License
+  https://github.com/GameTechDev/PresentMon
+  Copyright (C) 2017-2024 Intel Corporation
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+  associated documentation files (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+  subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial
+  portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+  LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+  NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+  WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+PawnIO driver (installed only when chosen in Setup) - GPL-2.0 or later with an exception
+  https://github.com/namazso/PawnIO  -  setup: https://github.com/namazso/PawnIO.Setup
+
+HidSharp and the .NET support libraries (System.Memory, System.Buffers, System.Numerics.Vectors,
+System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions) come with LibreHardwareMonitor.
+
+Qt and PySide6 - GNU Lesser General Public License 3.0
+  Qt is used as separate, replaceable DLL files (_internal\PySide6).
+  Source code: https://code.qt.io  -  License: https://www.gnu.org/licenses/lgpl-3.0.html
+
+Python, psutil, pythonnet, clr_loader, nvidia-ml-py, cffi: see the files next to this one.

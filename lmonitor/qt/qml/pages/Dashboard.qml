@@ -3,10 +3,10 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 
-// Home. Left: a welcome card with the state of the PC in four lines and Smart Insights (the few
-// most important findings, each with its reason). Right: processor, memory, storage, graphics
-// card and network. Bottom: the performance chart, what is going on right now, and this PC.
-// Every number comes from backend.dashboard (real readings); missing data shows "--".
+// Classic Home (1.40.0): one line saying how the PC is right now, three live tiles (CPU, GPU, RAM -
+// each with its last minute), then at a glance (latest warning, network, battery, the last game)
+// next to the drives and the suggestions. Every number is a real reading; a missing one shows "—"
+// and the sentence says less.
 Item {
     id: page
     readonly property var d: backend.dashboard
@@ -15,323 +15,167 @@ Item {
     readonly property var cpuC: cards.cpu || ({})
     readonly property var gpuC: cards.gpu || ({})
     readonly property var ramC: cards.ram || ({})
-    readonly property var diskC: cards.disk || ({})
     readonly property var net: ready && d.network ? d.network : ({})
     readonly property var pc: ready && d.pc_info ? d.pc_info : ({})
     readonly property var now: ready && d.now ? d.now : ({})
-    readonly property var safe: ready && d.safe ? d.safe : ({active: false})
-    readonly property var ins: ready && d.insights ? d.insights : ({items: [], status: []})
-    readonly property int g: Tokens.gap
+    readonly property var drives: ready && d.drives ? d.drives : []
+    readonly property var ins: ready && d.insights ? d.insights : ({items: []})
+    readonly property var hwb: (backend.hardwareLayout || ({})).battery || ({})
+    readonly property var alerts: backend.alerts.recent || []
+    readonly property var fast: Clock.live.now || ({})        // the newest readings, 4 times a second
+    readonly property string subtitle: {
+        var h = new Date().getHours(), y = (backend.hardwareLayout || ({})).system || ({})
+        var n = y.family || y.model || (ready && d.pc ? d.pc : "")
+        return Tr.line(Tr.t(h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + (n ? " · " + n : ""))
+    }
 
-    // the chart: real time (4 readings a second) or 1 minute
-    readonly property var spans: [0, 60]
-    property var pd: backend.graphs(spans[backend.rangeIndex])
-    function refreshChart() { pd = backend.graphs(spans[backend.rangeIndex]) }
-    Connections { target: backend
-                  function onDashboardChanged() { if (backend.rangeIndex !== 0) page.refreshChart() }
-                  function onHudChanged() { if (backend.rangeIndex === 0) page.refreshChart() }
-                  function onRangeChanged() { backend.setGraphFast(backend.rangeIndex === 0); page.refreshChart() } }
-    Component.onCompleted: backend.setGraphFast(backend.rangeIndex === 0)
-
-    function num(v, digits) { return v === null || v === undefined ? "--" : (digits ? v.toFixed(digits) : String(Math.round(v))) }
-    function ghz(mhz) { return mhz ? (mhz / 1000).toFixed(1) + Tr.t(" GHz") : "" }
-    function join(parts) { return parts.filter(function (x) { return x !== "" }).join("  ·  ") }
+    function known(v) { return v !== null && v !== undefined && !isNaN(v) }
+    function num(v, digits) { return known(v) ? (digits ? v.toFixed(digits) : String(Math.round(v))) : "—" }
+    function deg(v) { return known(v) ? Math.round(v) + "°" : "—" }
+    function mhz(c) { return c.clock_mhz ? (c.approx ? "~" : "") + Math.round(c.clock_mhz).toString().replace(/\B(?=(\d{3})+$)/g, ",") + " MHz" : "" }
+    function join(parts) { return parts.filter(function (x) { return x !== "" && x !== undefined }).join("  ·  ") }
     function go(name) { Window.window.goTo(name) }
-    function sevColor(s) { return s === "warn" ? Tokens.danger : s === "notice" ? Tokens.warn : s === "info" ? Tokens.info
-                                  : s === "ok" ? Tokens.accent : Tokens.dim }
 
-    // ---- header: the three quick switches, the same settings as on their own pages
-    component QuickSwitch: Rectangle {
-        id: qs
-        property string label: ""
-        property bool on: false
-        signal toggled(bool v)
-        width: qsRow.width + 26; height: 40; radius: 10; color: Tokens.card
-        border.width: 1; border.color: qs.on ? Tokens.accentA(0.45) : Tokens.line
-        Row { id: qsRow; anchors.centerIn: parent; spacing: 12
-              Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t(qs.label); color: Tokens.text
-                     font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.weight: Font.DemiBold }
-              ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: qs.on
-                             onToggled: function (v) { qs.toggled(v) } } }
-    }
-    PageHeader {
-        id: head
-        width: parent.width
-        kicker: ready && d.pc ? d.pc : ""
-        title: Tr.t("Home")
-        QuickSwitch { label: "Overlay"; on: backend.settings.on === true
-                      onToggled: function (v) { backend.setSetting("on", v) } }
-        QuickSwitch { label: "Graph overlay"; on: (backend.hudStyles[0] || ({})).hud_on === true
-                      onToggled: function (v) { backend.setHudSetting(0, "hud_on", v) } }
-        QuickSwitch { label: "Start with Windows"; on: backend.autostart === true
-                      onToggled: function (v) { backend.setAutostart(v) } }
+    // ---- the one-line state: a game in front, very hot, or fine (only from real readings)
+    readonly property var mood: {
+        var gm = page.now.game
+        if (gm) return {tone: Tokens.good, icon: "game", title: Tr.line(Tr.t("Playing ") + gm.name),
+                        sub: Tr.line(page.join([gm.fps + " FPS", "CPU " + page.deg(page.cpuC.temp), "GPU " + page.deg(page.gpuC.temp)]))}
+        if ((page.known(page.cpuC.temp) && page.cpuC.temp >= 90) || (page.known(page.gpuC.temp) && page.gpuC.temp >= 88))
+            return {tone: Tokens.danger, icon: "flame", title: Tr.t("Your PC is running very hot"),
+                    sub: Tr.t("Check that the fans turn and that warm air can get out.")}
+        var parts = []
+        if (page.known(page.cpuC.temp)) parts.push("CPU " + page.deg(page.cpuC.temp))
+        if (page.known(page.gpuC.temp)) parts.push("GPU " + page.deg(page.gpuC.temp))
+        if (page.known(page.ramC.use)) parts.push("RAM " + Math.round(page.ramC.use) + "%")
+        return {tone: Tokens.good, icon: "ok", title: Tr.t("Everything looks fine"), sub: Tr.line(page.join(parts))}
     }
 
-    // ---- layout
-    readonly property real y0: head.height + 12
-    readonly property real tileH: 158
-    readonly property bool narrow: width < 980
-    readonly property real leftW: Math.round((width - 2 * g) * (narrow ? 0.27 : 0.31))
-    readonly property real rx: leftW + g                         // the right part
-    readonly property real rw: width - rx
-    readonly property real bigW: Math.round((rw - 2 * g) * (narrow ? 0.36 : 0.40))  // CPU / GPU
-    readonly property real smallW: (rw - bigW - 2 * g) / 2         // memory / storage
-    readonly property real y1: y0 + 2 * tileH + 2 * g              // the bottom row
-    readonly property real botH: height - y1
-    readonly property real perfW: Math.round((width - 2 * g) * 0.46)
-    readonly property real nowW: Math.round((width - 2 * g) * 0.31)
-    readonly property real pcW: width - perfW - nowW - 2 * g
+    // ---- a live tile: name, temperature, the big number, power and clock, its last minute
+    component Tile: Card {
+        id: tl
+        property string name: ""
+        property color tone: Tokens.accent
+        property string rtext: ""
+        property color rightColor: Tokens.sub
+        property bool strong: true
+        property string big: "—"
+        property string unit: ""
+        property var sides: []
+        property string key: ""                 // its line: a key of backend.live
+        property string part: ""
+        height: 172
+        Row { x: 20; y: 19; spacing: 8
+              Rectangle { width: 8; height: 8; radius: 4; color: tl.tone; anchors.verticalCenter: parent.verticalCenter }
+              Text { text: tl.name; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold } }
+        Text { anchors.right: parent.right; anchors.rightMargin: 20; y: 18; text: tl.rtext; color: tl.rightColor
+               font.family: Tokens.font; font.pointSize: tl.strong ? 10.3 : 8.5; font.weight: tl.strong ? Font.Bold : Font.Normal }
+        // the number and its unit read left to right in both languages
+        Row { x: 20; y: 40; spacing: 3; layoutDirection: Tr.rtl ? Qt.RightToLeft : Qt.LeftToRight
+              Text { id: bigT; text: tl.big; color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 34; font.weight: Font.DemiBold }
+              Text { text: tl.unit; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 13; anchors.baseline: bigT.baseline } }
+        Column { anchors.right: parent.right; anchors.rightMargin: 20; y: 52; spacing: 3
+                 Repeater { model: tl.sides.filter(function (x) { return x !== "" })
+                            Text { anchors.right: parent.right; text: modelData; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.Bold } } }
+        LiveTrace { x: 20; y: 100; width: parent.width - 40; height: 54; keys: [tl.key]; colors: [tl.tone] }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Window.window.openPart(tl.part) }
+    }
 
-    Card {                                          // ---- welcome + state + Smart Insights
-        id: insCard
-        x: 0; y: page.y0; width: page.leftW; height: 2 * page.tileH + page.g
-        clip: true
+    Flickable {
+        anchors.fill: parent
+        contentHeight: body.height + 32
+        boundsBehavior: Flickable.StopAtBounds
         Column {
-            x: 20; y: 16; width: parent.width - 40; spacing: 0
-            Text { text: Tr.t("Welcome back"); color: Tokens.dim; font.family: Tokens.font; font.pixelSize: Tokens.fsSmall }
-            Text { width: parent.width; elide: Text.ElideRight; text: page.ready ? (page.d.user || "") : ""; color: Tokens.text
-                   font.family: Tokens.fontDisplay; font.pixelSize: 26; font.weight: Font.DemiBold }
-            Item { width: 1; height: 10 }
-            Repeater {                              // temperatures, PC check, stability, graphics driver
-                model: page.ins.status || []
-                Item {
-                    width: parent.width; height: 28
-                    Rectangle { width: 7; height: 7; radius: 4; anchors.verticalCenter: parent.verticalCenter
-                                color: page.sevColor(modelData.sev) }
-                    Text { x: 16; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData.t); color: Tokens.sub
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                    Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                           width: parent.width * 0.55; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-                           text: Tr.t(modelData.v); color: modelData.link ? Tokens.accent : Tokens.text
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.weight: Font.DemiBold }
-                    MouseArea { anchors.fill: parent; enabled: !!modelData.link; cursorShape: Qt.PointingHandCursor
-                                onClicked: page.go(modelData.link) }
-                }
+            id: body; width: parent.width; spacing: 14
+
+            Card {                                  // ---- how the PC is right now
+                width: parent.width; height: 96
+                Rectangle { x: 24; anchors.verticalCenter: parent.verticalCenter; width: 52; height: 52; radius: 16
+                            color: Tokens.tint(page.mood.tone, 0.15)
+                            Icon { anchors.centerIn: parent; name: page.mood.icon; color: page.mood.tone; size: 21 } }
+                Column { x: 94; anchors.verticalCenter: parent.verticalCenter; spacing: 2; width: parent.width - 94 - lookBtn.width - 42
+                         Text { width: parent.width; elide: Text.ElideRight; text: page.mood.title; color: Tokens.text
+                                font.family: Tokens.fontDisplay; font.pixelSize: 18; font.weight: Font.DemiBold }
+                         Text { width: parent.width; elide: Text.ElideRight; text: page.mood.sub; color: Tokens.sub
+                                font.family: Tokens.font; font.pointSize: 9 } }
+                Pill { id: lookBtn; anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
+                       small: true; icon: page.now.game ? "overlay" : "laptop"
+                       label: page.now.game ? Tr.t("Overlay") : Tr.t("Look inside")
+                       onClicked: page.go(page.now.game ? "Overlay" : "Your PC") }
             }
-            Item { width: 1; height: 10 }
-            Rectangle { width: parent.width; height: 1; color: Tokens.line }
-            Item { width: 1; height: 10 }
-            Row { spacing: 8
-                  Text { text: ""; color: Tokens.accent; font.family: Tokens.iconFont; font.pixelSize: 14
-                         anchors.verticalCenter: parent.verticalCenter }
-                  Text { text: Tr.t("Smart insights"); color: Tokens.text; font.family: Tokens.font
-                         font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold } }
-            Item { width: 1; height: 6 }
-            Repeater {
-                model: (page.ins.items || []).slice(0, 3)
-                Item {
-                    id: insItem
-                    property bool open: false
-                    width: parent.width; height: insCol.height + 8
-                    // shown only when it fits in the card completely (a small window has room for
-                    // fewer insights; before, the last ones ran over the card's edge)
-                    visible: 16 + y + height <= insCard.height - 8
-                    Rectangle { y: 6; width: 7; height: 7; radius: 4; color: page.sevColor(modelData.sev) }
-                    Column {
-                        id: insCol; x: 16; width: parent.width - 16; spacing: 2
-                        Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                               text: Tr.t(modelData.text); color: Tokens.text
-                               font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        Text { visible: !!modelData.why; width: parent.width; wrapMode: Text.WordWrap
-                               maximumLineCount: insItem.open ? 6 : 1; elide: Text.ElideRight
-                               text: Tr.t(modelData.why || ""); color: Tokens.dim
-                               font.family: Tokens.font; font.pixelSize: 12 }
+
+            Row {                                   // ---- processor, graphics, memory
+                width: parent.width; spacing: 14
+                readonly property real w: (width - 28) / 3
+                Tile { width: parent.w; name: "CPU"; tone: Tokens.cpu; part: "cpu"
+                       rtext: page.deg(page.cpuC.temp); rightColor: page.known(page.cpuC.temp) && page.cpuC.temp < 75 ? Tokens.good : Tokens.ypTemp(page.cpuC.temp, "cpu")
+                       big: page.num(page.known(page.fast.c_use) ? page.fast.c_use : page.cpuC.use); unit: "%"; key: "c_use"
+                       sides: [page.known(page.cpuC.power_w) ? Math.round(page.cpuC.power_w) + " W" : "", page.mhz(page.cpuC)] }
+                Tile { width: parent.w; name: "GPU"; tone: Tokens.gpu; part: "gpu"
+                       rtext: page.deg(page.gpuC.temp); rightColor: page.known(page.gpuC.temp) && page.gpuC.temp < 72 ? Tokens.good : Tokens.ypTemp(page.gpuC.temp, "gpu")
+                       big: page.num(page.known(page.fast.g_use) ? page.fast.g_use : page.gpuC.use); unit: "%"; key: "g_use"
+                       sides: [page.known(page.gpuC.power_w) ? Math.round(page.gpuC.power_w) + " W" : "", page.mhz(page.gpuC)] }
+                Tile { width: parent.w; name: "RAM"; tone: Tokens.ram; part: "ram"; strong: false
+                       rtext: page.known(page.ramC.total_gb) ? Tr.line(Tr.t("of ") + Math.round(page.ramC.total_gb) + " GB") : ""
+                       big: page.num(page.ramC.used_gb, 1); unit: "GB"; key: "r_use" }
+            }
+
+            Row {
+                width: parent.width; spacing: 14
+                readonly property real w: (width - 14) / 2
+                ListGroup {                         // ---- at a glance
+                    width: parent.w; title: "At a glance"
+                    ListRow { icon: "bell"; title: "Recent alerts"
+                              note: page.alerts.length ? Tr.line(Tr.t(page.alerts[0].title) + " · " + page.alerts[0].when) : "No warnings so far"
+                              clickable: true; onClicked: page.go("Hardware")
+                              Tag { tone: backend.alerts.open ? Tokens.hot : Tokens.good
+                                    text: backend.alerts.open ? Tr.line(backend.alerts.open + Tr.t(" open")) : Tr.t("All clear") } }
+                    ListRow { icon: "net"; title: "Network"; clickable: true; onClicked: page.go("Network usage")
+                              note: page.net.adapter ? Tr.line([page.net.kind || page.net.adapter, page.net.link ? page.net.link + " Mbit/s" : ""].filter(function (x) { return x }).join(" · ")) : Tr.t("Not connected")
+                              value: "↓ " + (page.net.down || "—") }
+                    ListRow { visible: !!page.pc.battery; icon: "battery"; title: "Battery"
+                              note: Tr.line((page.hwb.full_wh && page.hwb.design_wh ? Tr.t("Health") + " " + Math.round(page.hwb.full_wh / page.hwb.design_wh * 100) + "% · " : "")
+                                            + (page.pc.battery ? Tr.t(page.pc.battery.plugged ? "Plugged in" : "On battery") : ""))
+                              value: page.pc.battery ? page.pc.battery.pct + "%" : ""
+                              clickable: true; onClicked: Window.window.openPart("battery") }
+                    ListRow { visible: !!page.now.last; icon: "game"; title: "Last game session"
+                              note: page.now.last ? Tr.line(page.now.last.game + " · " + Tr.t(page.now.last.when || "")) : ""
+                              value: page.now.last && page.known(page.now.last.avg_fps) ? Math.round(page.now.last.avg_fps) + " FPS" : "—"
+                              clickable: true; onClicked: page.go("Sessions") }
+                }
+                Column {
+                    width: parent.w; spacing: 22
+                    ListGroup {                     // ---- the drives
+                        width: parent.width; title: "Storage"
+                        Repeater {
+                            model: page.drives.length
+                            ListRow {
+                                readonly property var dv: page.drives[index] || ({})
+                                first: index === 0
+                                icon: "disk"; title: Tr.line(Tr.t("Drive ") + (dv.mount || ""))
+                                note: page.known(dv.free_gb) ? Tr.line(Math.round(dv.free_gb) + Tr.t(" GB free of ") + Math.round(dv.total_gb) + " GB") : ""
+                                clickable: true; onClicked: page.go("Storage")
+                                Rectangle { width: 64; height: 6; radius: 3; color: Tokens.well
+                                            Rectangle { height: parent.height; radius: 3; width: parent.width * Math.min(1, (dv.use || 0) / 100)
+                                                        color: (dv.use || 0) > 75 ? Tokens.warn : Tokens.accent } }
+                            }
+                        }
                     }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: insItem.open = !insItem.open }
-                }
-            }
-        }
-    }
-
-    MetricTile {                                    // ---- processor
-        x: page.rx; y: page.y0; width: page.bigW; height: page.tileH
-        title: Tr.t("Processor"); caption: page.cpuC.name || "CPU"; glyph: ""; tone: Tokens.cpu
-        status: page.cpuC.status || "none"
-        big: page.num(page.cpuC.use); bigUnit: "%"
-        line1: page.join([(page.cpuC.approx ? "~" : "") + page.ghz(page.cpuC.clock_mhz),
-                          page.cpuC.power_w !== null && page.cpuC.power_w !== undefined ? Math.round(page.cpuC.power_w) + " W" : ""])
-        warning: page.cpuC.note || ""
-        gauge: true; gaugeValue: page.cpuC.temp !== undefined ? page.cpuC.temp : null
-        bar: page.cpuC.use !== null && page.cpuC.use !== undefined ? page.cpuC.use / 100 : -1
-    }
-    MetricTile {                                    // ---- memory
-        x: page.rx + page.bigW + page.g; y: page.y0; width: page.smallW; height: page.tileH
-        title: Tr.t("Memory"); caption: page.ramC.total_gb !== undefined ? Math.round(page.ramC.total_gb) + " GB RAM" : ""
-        glyph: ""; tone: Tokens.ram
-        status: page.ramC.status || "none"
-        big: page.num(page.ramC.use); bigUnit: "%"
-        line1: page.ramC.used_gb !== undefined ? page.ramC.used_gb.toFixed(1) + Tr.t(" GB used") : ""
-        bar: page.ramC.use !== null && page.ramC.use !== undefined ? page.ramC.use / 100 : -1
-    }
-    MetricTile {                                    // ---- storage
-        x: page.rx + page.bigW + page.smallW + 2 * page.g; y: page.y0; width: page.smallW; height: page.tileH
-        title: Tr.t("Storage"); caption: page.diskC.mount ? Tr.t("Drive ") + page.diskC.mount : ""
-        glyph: ""; tone: Tokens.disk
-        status: page.diskC.status || "none"
-        big: page.num(page.diskC.free_gb); bigUnit: " GB"
-        line1: page.diskC.total_gb !== undefined ? Tr.t("free of ") + Math.round(page.diskC.total_gb) + " GB" : ""
-        bar: page.diskC.use !== null && page.diskC.use !== undefined ? page.diskC.use / 100 : -1
-    }
-    MetricTile {                                    // ---- graphics card
-        x: page.rx; y: page.y0 + page.tileH + page.g; width: page.bigW; height: page.tileH
-        title: Tr.t("Graphics card"); caption: page.gpuC.name || "GPU"; glyph: ""; tone: Tokens.gpu
-        status: page.gpuC.status || "none"
-        big: page.num(page.gpuC.use); bigUnit: "%"
-        line1: page.join([page.ghz(page.gpuC.clock_mhz),
-                          page.gpuC.power_w !== null && page.gpuC.power_w !== undefined ? Math.round(page.gpuC.power_w) + " W" : ""])
-        line2: page.gpuC.hot !== null && page.gpuC.hot !== undefined ? Tr.t("Hot spot") + " " + Math.round(page.gpuC.hot) + " °C" : ""
-        gauge: true; gaugeValue: page.gpuC.temp !== undefined ? page.gpuC.temp : null
-        bar: page.gpuC.use !== null && page.gpuC.use !== undefined ? page.gpuC.use / 100 : -1
-    }
-
-    Card {                                          // ---- network
-        x: page.rx + page.bigW + page.g; y: page.y0 + page.tileH + page.g; width: page.rw - page.bigW - page.g; height: page.tileH
-        Rectangle { x: 18; y: 16; width: 34; height: 34; radius: 9; color: Tokens.tint(Tokens.cyan, 0.14)
-                    Text { anchors.centerIn: parent; text: ""; color: Tokens.cyan
-                           font.family: Tokens.iconFont; font.pixelSize: 17 } }
-        Column {
-            x: 62; y: 17; spacing: 1; width: parent.width - 62 - histBtn.width - 30
-            Text { text: Tr.t("Network"); color: Tokens.text
-                   font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.DemiBold }
-            Text { width: parent.width; elide: Text.ElideRight
-                   text: page.net.adapter ? Tr.line(page.net.adapter + (page.net.link ? "  ·  " + page.net.link + " Mbit/s" : ""))
-                                          : Tr.t("Not connected")
-                   color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 }
-        }
-        Pill { id: histBtn; anchors.right: parent.right; anchors.rightMargin: 16; y: 16; height: 30
-               label: Tr.t("Usage history"); onClicked: page.go("Network usage") }
-        Row {
-            x: 18; y: 68; spacing: 22
-            Repeater {
-                model: 3
-                Column {
-                    spacing: 2
-                    Text { text: [Tr.t("Download"), Tr.t("Upload"), Tr.t("Since start-up")][index]; color: Tokens.dim
-                           font.family: Tokens.font; font.pixelSize: 12 }
-                    Text { text: [page.net.down || "--", page.net.up || "--", page.net.since_boot || "--"][index]
-                           color: [Tokens.cyan, Tokens.violet, Tokens.text][index]
-                           font.family: Tokens.fontDisplay; font.pixelSize: 20; font.weight: Font.DemiBold }
-                }
-            }
-        }
-        Sparkline {
-            x: 18; y: parent.height - 34; width: parent.width - 36; height: 24
-            values: page.net.hist || []
-            maxValue: { var m = 1; var h = values || []; for (var i = 0; i < h.length; ++i) if (h[i] > m) m = h[i]; return m * 1.15 }
-            color: Tokens.cyan; fill: true
-        }
-    }
-
-    Card {                                          // ---- performance chart
-        x: 0; y: page.y1; width: page.perfW; height: page.botH
-        Text { x: 20; y: 16; text: Tr.t("Performance"); color: Tokens.text
-               font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-        Row {
-            x: 20; y: 50; spacing: 16
-            Repeater {
-                model: 3
-                Row {
-                    spacing: 6
-                    readonly property var c: [page.cpuC, page.ramC, page.gpuC][index]
-                    Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
-                                color: [Tokens.cpu, Tokens.ram, Tokens.gpu][index] }
-                    Text { text: ["CPU", "RAM", "GPU"][index] + " " + page.num(parent.c.use) + "%"; color: Tokens.sub
-                           font.family: Tokens.font; font.pixelSize: 12 }
-                }
-            }
-        }
-        Segmented { anchors.right: parent.right; anchors.rightMargin: 18; y: 12; width: 170; height: 32
-                    model: backend.rangeNames; index: backend.rangeIndex
-                    onPicked: function (i) { backend.setRange(i) } }
-        GraphChart {
-            x: 14; y: 76; width: parent.width - 30; height: parent.height - 76 - 14
-            series: [page.pd.c_use || [], page.pd.r_use || [], page.pd.g_use || []]
-            colors: [Tokens.cpu, Tokens.ram, Tokens.gpu]; fill: false; maxValue: 100; unit: "%"
-            slots: page.pd.points || 60; slotMs: page.pd.slot_ms || 1000
-            scrollEnd: page.pd.end_ms || 0; extra: page.pd.extra || 0
-            delayMs: page.pd.delay_ms || 0; nowMs: Clock.now
-        }
-    }
-
-    Card {                                          // ---- right now
-        id: nowCard
-        x: page.perfW + page.g; y: page.y1; width: page.nowW; height: page.botH
-        Text { x: 20; y: 16; text: Tr.t("Right now"); color: Tokens.text
-               font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-        Rectangle {
-            visible: !!page.now.game
-            anchors.right: parent.right; anchors.rightMargin: 18; y: 16
-            width: gameRow.width + 16; height: 22; radius: 6; color: Tokens.accentA(0.13)
-            Row { id: gameRow; anchors.centerIn: parent; spacing: 6
-                  Rectangle { width: 7; height: 7; radius: 4; color: Tokens.accent; anchors.verticalCenter: parent.verticalCenter }
-                  Text { text: Tr.t("Game in front"); color: Tokens.accent
-                         font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.DemiBold } }
-        }
-        FitBar { x: 18; y: 48; width: parent.width - 36; height: 42
-                 model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview
-                 style: backend.settings }
-        readonly property var facts: [
-            {t: "Game", on: !!page.now.game, v: page.now.game ? page.now.game.name : Tr.t("No game in front")},
-            {t: "Frame rate", on: !!page.now.game,
-             v: page.now.game ? Tr.line(page.now.game.fps + " FPS" + (page.now.game.low ? "  ·  1% low " + page.now.game.low : "")) : "--"},
-            {t: "Session", on: page.now.recording === true,
-             v: page.now.recording ? Tr.t("Recording") : Tr.t(page.now.session || "")},
-            {t: "Last session", on: false,
-             v: page.now.last ? Tr.line(page.now.last.game + (page.now.last.avg_fps ? "  ·  " + Math.round(page.now.last.avg_fps) + " FPS" : "")) : Tr.t("none yet")},
-            {t: "Anti-cheat safe mode", on: page.safe.active === true,
-             v: page.safe.active ? Tr.line(Tr.t("Active now") + (page.safe.game ? "  ·  " + page.safe.game : "")) : Tr.t("Not active now")}
-        ]
-        Column {
-            x: 20; y: 100; width: parent.width - 40
-            Repeater {
-                model: 5                    // fixed rows: only their texts change each second
-                Item {
-                    id: fact
-                    readonly property var f: nowCard.facts[index] || ({})
-                    width: parent.width; height: Math.min(36, (nowCard.height - 112) / 5)
-                    Rectangle { visible: index > 0; width: parent.width; height: 1; color: Tokens.line }
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t(fact.f.t || ""); color: Tokens.sub
-                           width: parent.width * 0.42; elide: Text.ElideRight
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                    Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                           width: parent.width * 0.56; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-                           text: fact.f.v || ""; color: fact.f.on ? Tokens.text : Tokens.dim
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsBody
-                           font.weight: fact.f.on === true ? Font.DemiBold : Font.Normal }
-                }
-            }
-        }
-    }
-
-    Card {                                          // ---- this PC
-        id: pcCard
-        x: page.perfW + page.nowW + 2 * page.g; y: page.y1; width: page.pcW; height: page.botH
-        Text { x: 20; y: 16; text: Tr.t("This PC"); color: Tokens.text
-               font.family: Tokens.font; font.pixelSize: Tokens.fsHead; font.weight: Font.DemiBold }
-        Text { x: 20; y: 40; width: parent.width - 40; elide: Text.ElideRight
-               text: page.pc.windows || ""; color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 }
-        readonly property var items: [
-            {t: "Up time", v: page.pc.uptime || "--", c: Tokens.text},
-            {t: "Battery", v: page.pc.battery ? Tr.line(page.pc.battery.pct + "%  ·  " + Tr.t(page.pc.battery.plugged ? "plugged in" : "on battery"))
-                                             : Tr.t("No battery"), c: Tokens.text},
-            {t: "Power plan", v: page.pc.plan || "--", c: Tokens.text},
-            {t: "PC check", v: page.pc.score !== null && page.pc.score !== undefined ? page.pc.score + " / 100" : Tr.t("Not scanned yet"),
-             c: page.pc.score !== null && page.pc.score !== undefined ? (page.pc.score >= 80 ? Tokens.accent : page.pc.score >= 60 ? Tokens.warn : Tokens.danger) : Tokens.accent,
-             link: true}
-        ]
-        Column {
-            x: 20; y: 68; width: parent.width - 40; spacing: 10
-            Repeater {
-                model: 4
-                Column {
-                    id: pcItem
-                    readonly property var it: pcCard.items[index] || ({})
-                    width: parent.width; spacing: 1
-                    Text { text: Tr.t(pcItem.it.t || ""); color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 }
-                    Text { text: pcItem.it.v || ""; color: pcItem.it.c || Tokens.text; width: pcItem.width; elide: Text.ElideRight
-                           font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.DemiBold
-                           MouseArea { anchors.fill: parent; enabled: pcItem.it.link === true
-                                       cursorShape: Qt.PointingHandCursor; onClicked: page.go("PC check") } }
+                    ListGroup {                     // ---- suggestions (what Lmonitor measured, with the reason)
+                        width: parent.width; title: "Suggestions"
+                        Repeater {
+                            model: Math.min(3, (page.ins.items || []).length)
+                            ListRow {
+                                readonly property var it: (page.ins.items || [])[index] || ({})
+                                first: index === 0
+                                icon: it.icon || (it.sev === "warn" ? "flame" : "info")
+                                iconTint: it.sev === "warn" ? Tokens.hot : it.sev === "notice" ? Tokens.warn : it.sev === "ok" ? Tokens.good : Tokens.accent
+                                title: it.text || ""; note: it.why || ""
+                                clickable: !!it.go; onClicked: page.go(it.go)
+                            }
+                        }
+                        ListRow { visible: (page.ins.items || []).length === 0; first: true; icon: "ok"; iconTint: Tokens.good; title: "Nothing to suggest right now" }
+                    }
                 }
             }
         }

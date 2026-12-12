@@ -16,7 +16,7 @@ Q = ("lmonitor", "qt", "qml")
 i2 = read(*Q, "intro2d", "Intro2D.qml")
 chk("2D intro: no layers, effects, shaders or 3D", "layer.enabled" not in i2 and "MultiEffect" not in i2 and "QtQuick3D" not in i2 and "lite: true" in i2)
 chk("2D intro: each part on its own clamped clock", all(k in i2 for k in ("readonly property real flyT:", "readonly property real openT:", "readonly property real keyT:", "readonly property real camT:")))
-chk("2D intro: waits on the dark background until the app has its first data", "property bool appReady" in i2 and "root.calm >= 4" in i2)
+chk("2D intro: waits on the empty background until the app has its first data", "property bool appReady" in i2 and "root.calm >= 4" in i2)
 chk("2D intro: lands on Home's schematic, skip to the handoff", "targetRect()" in i2 and "t = handoffAt" in i2)
 chk("2D intro: grid floor is a picture made once", _os.path.isfile(_os.path.join(ROOT, *Q, "intro2d", "floor.png")))
 main = read(*Q, "Main.qml")
@@ -24,6 +24,19 @@ chk("Main: 2D intro at the start; the app behind is not drawn while an intro cov
 chk("Main: no 3D intro, no 3D layer", "intro3d" not in main and "view3dOn" not in main and "play3d" not in main)
 ov = read(*Q, "intro2d", "IntroOverlay2D.qml")
 chk("overlay: lite mode drops the blur / glow layers", "readonly property bool fx: !lite" in ov and ov.count("ov.fx") >= 3)
+
+# 1.40.0: light mode started on a black stage and jumped to a white app (the user's "goes black for a moment").
+# The stage is the app's own background, and every dark color of the computer has a light one.
+import re
+chk("intro stage = the app's own background, light and dark", "color: Tokens.bg0" in ov and "Wallpaper {" in ov and "RadialGradient" not in ov and "#0B0E13" not in ov)
+dark = [l for l in i2.splitlines() if re.search(r'#(0[0-9A-F]|1[0-9A-F]|2[0-9A-F]|3[0-9A-F])[0-9A-F]{4}"|"black"', l)
+        and "root.lt" not in l and not re.search(r"#(3AB0FF|2DD4A0)", l)]
+chk("light mode: no dark color without its light one in the intro", not dark)
+chk("the handoff: camera landed (5.95 + 0.8 s) before it, stage and copy go at once, no fade that dims the drawing",
+    "handoffAt: laptop ? 6.76 : 7.66" in i2 and "E.prog(camT, 5.95, 0.8" in i2 and "E.prog(dCamT, 6.85, 0.8" in i2 and "fadeK: root.gone ? 1 : 0" in i2)
+chk("the toolbar comes in with the sidebar", "win.sideIn" in main.split("id: toolbar")[1][:500])
+chk("the laptop's screen: a picture per mode and language", all(_os.path.isfile(_os.path.join(ROOT, *Q, "intro2d", "screen_%s_%s.png" % (a, b)))
+    for a in ("light", "dark") for b in ("fa", "en")) and _os.path.isfile(_os.path.join(ROOT, *Q, "intro2d", "floor_light.png")))
 
 # ---- 1.28.0: the 3D layer and its loading code are gone
 br = read("lmonitor", "qt", "bridge.py")
@@ -39,10 +52,9 @@ chk("real_gpu() answers without error", isinstance(gpu_pick.real_gpu(), bool))
 # ---- no redraw at the screen's full rate on a still Home page
 lp = read(*Q, "yourpc", "LivePanel.qml")
 chk("panel numbers and bars glide on the page's clock (no animation of their own)",
-    "function onStepped(dt)" in lp and "Behavior on v" not in lp and "Glide { id: bg" in lp and "Behavior on width" not in lp)
+    "function onStepped(dt)" in lp and "Behavior on v" not in lp and "Glide { id: gr;" in lp and "Behavior on width" not in lp)
 chk("heat glow in 5 % steps", "Math.round(strength * 20) / 20" in read(*Q, "yourpc", "parts", "Glow.qml"))
-chk("classic dashboard bars in 2 % steps", "Math.round(Math.max(0, Math.min(1, root.bar)) * 50) / 50" in read(*Q, "components", "MetricTile.qml"))
-chk("the page clock: 30 steps a second, 20 on a weak PC", "interval: m.lowEnd ? 50 : 33" in read(*Q, "Lmonitor", "Motion.qml") and "def lowEnd(self)" in br)
+chk("the page clock: every frame, 30 a second on a weak PC", "running: m.active && !m.reduced && !m.lowEnd" in read(*Q, "Lmonitor", "Motion.qml") and "def lowEnd(self)" in br)
 
 # ---- hardware: the new sources are collected
 eng = read("lmonitor", "engine.py")

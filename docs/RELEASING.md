@@ -45,7 +45,7 @@ Every release should carry a signed manifest, `lmonitor-update.json`. With it, t
   1. It closes.
   2. A small script waits until it has really exited (up to 60 s).
   3. The script runs the installer with `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG`.
-  4. It writes the installer's exit code to `%LOCALAPPDATA%\Lmonitor\updates\install_result.txt`.
+  4. It writes the installer's exit code to `updates\install_result.txt` in Lmonitor's own folder (1.40.0; before: `%LOCALAPPDATA%\Lmonitor\updates`).
   5. It starts Lmonitor again.
 
   At the next start, Lmonitor reads that file. If the install failed, the update screen says so (with the installer's code) and offers *Try again*. After three failed tries it also offers the release page. The installer's own log is `install_log.txt` in the same folder.

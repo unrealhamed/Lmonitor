@@ -115,7 +115,14 @@ arch = _os.path.join(ROOT, "archive", "Lmonitor_v1.28.2_sources.zip")
 if _os.path.exists(arch):
     old = zipfile.ZipFile(arch).read("lmonitor/data/chassis.json").replace(b"\r\n", b"\n")
     new = open(_os.path.join(ROOT, "lmonitor", "data", "chassis.json"), "rb").read().replace(b"\r\n", b"\n")
-    chk("layout data unchanged: chassis.json", old == new)
+    # 1.40.0 changed only the ASUS TUF F15 heat pipes and back fins (from a teardown photo)
+    import json as _j
+    o, n = _j.loads(old), _j.loads(new)
+    for d in (o, n):
+        t = d["laptop"]["asus-tuf-f15"]
+        for k in ("pipes", "pipes_igpu", "fins", "_pipes"):
+            t.pop(k, None)
+    chk("layout data unchanged: chassis.json (but the TUF F15 pipes)", o == n)
 
 chk("version 1.29.0 or later, with its What's new", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 29, 0)
     and any(e["version"] == "1.29.0" for e in E.WhatsNew.ENTRIES))

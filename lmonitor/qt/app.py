@@ -118,8 +118,9 @@ def _make_tray(app, win, bridge, backend, ico):
     def on_visibility(_v=None):
         if not win.isVisible() and not told:
             told.append(1)
-            tray.showMessage("Lmonitor", "Still running here. Click the icon to open it, "
-                             "right-click to exit.", QSystemTrayIcon.MessageIcon.Information, 4000)
+            fa = backend.settings["language"] == "fa"
+            tray.showMessage("Lmonitor", "Lmonitor همین‌جا روشن است. برای باز کردن روی آیکون بزن و برای خروج راست‌کلیک کن." if fa else
+                             "Still running here. Click the icon to open it, right-click to exit.", QSystemTrayIcon.MessageIcon.Information, 4000)
     win.visibleChanged.connect(on_visibility)
     return tray
 

@@ -43,9 +43,9 @@ chk("Persian parts of the day", b._clock_text(16) == "4 بعدازظهر" and b.
 b.settings.data["language"] = "en"
 chk("12 AM / 12 PM", b._clock_text(0) == "12 AM" and b._clock_text(12) == "12 PM")
 page = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "NetUsagePage.qml"), encoding="utf-8").read()
-chk("the page shows the list (no hour chart any more)", "usedHours" in page and "hourPlot" not in page
+chk("the page shows the four parts of a day (click one) and the whole day", "backend.netUsagePart(index)" in page and "page.d.parts" in page
     and 'Tr.t("Whole day")' in page)
 fa = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "fa.js"), encoding="utf-8").read()
-chk("Persian texts", '"Whole day":' in fa and '"Hours of this day - click one to see its programs":' in fa)
+chk("Persian texts", '"Whole day":' in fa and all('"%s":' % k in fa for k in ("Late night", "Morning", "Afternoon", "Evening")))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

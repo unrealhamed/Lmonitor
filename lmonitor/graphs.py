@@ -49,7 +49,7 @@ class GraphHistory:
         sit on fixed clock boundaries, so a finished slot never changes when time moves
         on. -> {key: [...], "fans": {name: [...]}, "end_ms": end of the last slot}"""
         w = seconds / points
-        end = math.ceil(now / w) * w
+        end = (math.floor(now / w) + 1) * w      # also a reading exactly on a boundary is inside
         gap = self.MAX_GAP if max_gap is None else max_gap
         lead = int(gap // w) + 1                 # hidden slots, so a hole at the left edge is joined too
         start = end - seconds - lead * w

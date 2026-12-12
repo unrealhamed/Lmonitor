@@ -52,7 +52,7 @@ err.poke(); time.sleep(0.5)
 chk("an error in a reading does not stop it", err.runs >= 2)
 
 # ---- CPU usage: one cheap Windows call
-c = CpuLoad()
+c = CpuLoad(); c.read()
 t0 = time.perf_counter()
 for _ in range(200):
     v = c.read()

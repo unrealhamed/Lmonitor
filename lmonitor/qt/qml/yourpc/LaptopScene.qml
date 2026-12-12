@@ -19,6 +19,9 @@ Item {
     property var live: null                 // backend.dashboard.yp
     property var cards: ({})                // backend.dashboard.cards
     property string hoverPart: ""
+    // Areas lie over each other (a chip on the cooler): the new one may say "entered" before the old one
+    // says "left", so leaving only clears the light when it is still that part's own.
+    function point(part, on) { if (on) hovered(part); else if (hoverPart === part) hovered("") }
     property string openPart: ""
     signal picked(string part, real x, real y)
     signal hovered(string part)
@@ -52,7 +55,32 @@ Item {
                                    ram: [lay.ram[0] - 10, lay.ram[1] + 84, 130, 60],
                                    nvme: [lay.m2[0] - 10, lay.m2[1] + 84, 120, 40],
                                    battery: [batR[0] - 10, batR[1] + 84, batR[2] + 20, batR[3] + 16],
+                                   pipes: [coolBox[0], coolBox[1] + 84, coolBox[2], coolBox[3] + 12],
                                    fans: [56, 170, 490, 120]})
+    // light mode: the same strong colors on every part (the dark mode keeps its own)
+    readonly property color partFace: Tokens.light ? Tokens.ypBody : Tokens.ypPart
+    readonly property color partInner: Tokens.light ? Tokens.ypDie : Tokens.ypChip
+    readonly property color partInk: Tokens.light ? "#F2F5F9" : Tokens.ypSub
+    readonly property color outline: Tokens.light ? "#7C899C" : Tokens.ypLine
+    // a layout that is only an estimate shows fans once their speeds are read
+    readonly property bool fansSure: level !== "estimate" || fansL.length > 0
+    // the cooler: its pipes as lines, the box around all of it, and whether a point is on it
+    readonly property var pipeD: hasGpu ? lay.pipes : (lay.pipes_igpu || lay.pipes)
+    readonly property var pipeLines: D.lines(pipeD.join(" "))
+    readonly property var stacks: (lay.fins || []).map(function (f) { return [f[0] - 4, cs[1], f[2] + 8, f[1] + f[3] - cs[1] + 2] })
+                                  .concat((lay.side_fins || []).map(function (f) { return [f[0] - 7, f[1] - 4, f[2] + 14, f[3] + 8] }))
+    readonly property var plates: (hasGpu ? [cpuR, gpuR] : [cpuR]).map(function (p) { return [p[0] - 14, p[1] - 10, p[2] + 28, p[3] + 20] })
+    readonly property var coolBox: {
+        var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+        function add(x, y) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+        stacks.concat(plates).forEach(function (r) { add(r[0], r[1]); add(r[0] + r[2], r[1] + r[3]) })
+        pipeLines.forEach(function (l) { l.pts.forEach(function (p) { add(p[0] - 5, p[1] - 5); add(p[0] + 5, p[1] + 5) }) })
+        return [x0, y0, x1 - x0, y1 - y0]
+    }
+    function onCooler(x, y) {
+        return stacks.concat(plates).some(function (r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3] })
+               || D.near(pipeLines, x, y, 8)
+    }
     readonly property var bounds: [14, 122, 750, 430]          // what is drawn (fit to the stage)
     readonly property var boundsTight: [14, 122, 724, 430]     // a smaller window: the labels' real width (no spare)
 
@@ -115,19 +143,20 @@ Item {
         Part {
             id: caseOutline; order: 0; box: [sc.cs[0] - 2, sc.cs[1] - 2, sc.cs[2] + 4, sc.cs[3] + 4]
             Rectangle { x: sc.cs[0]; y: sc.cs[1]; width: sc.cs[2]; height: sc.cs[3]; radius: sc.cs[4] || 26; color: Tokens.ypCase
-                        border.width: 1.6; border.color: Tokens.ypLine }
+                        border.width: 1.6; border.color: sc.outline }
             Rectangle { x: sc.cs[0] + 12; y: sc.cs[1] + 12; width: sc.cs[2] - 24; height: sc.cs[3] - 24; radius: 18; color: "transparent"
-                        border.width: 1; border.color: Tokens.ypInner }
-            Sketch { d: { var s = "", v = sc.lay.vents || [70, 550]; for (var x = v[0]; x + 8 <= v[1]; x += 16) s += D.rect(x, sc.cs[1] + 4, 8, 5); return s }
-                   fill: Tokens.ypHole }
-            // side vents (a fin stack behind each)
-            Repeater { model: sc.lay.side_fins || []
-                       Sketch { d: { var r = modelData, s = ""; for (var y = r[1]; y + 6 <= r[1] + r[3]; y += 12) s += D.rect(r[0] < 300 ? sc.cs[0] + 2 : sc.cs[0] + sc.cs[2] - 7, y, 5, 8); return s }
-                                fill: Tokens.ypHole } }
+                        border.width: 1; border.color: Tokens.light ? "#C3CBD6" : Tokens.ypInner }
+            // the vents along the back, between the exhausts
+            Sketch { d: { var s = "", v = sc.lay.vents || [70, 550], f = sc.lay.fins || []
+                          for (var x = v[0]; x + 6 <= v[1]; x += 12) { var free = true
+                              for (var i = 0; i < f.length; ++i) if (x + 6 > f[i][0] - 10 && x < f[i][0] + f[i][2] + 10) free = false
+                              if (free) s += D.rect(x, sc.cs[1] + 4, 6, 4) }
+                          return s }
+                   fill: Tokens.light ? Tokens.ypEdge : Tokens.ypHole }
             // rubber feet
             Repeater { model: sc.lay.feet || []
                        Rectangle { x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; radius: 10; color: "transparent"
-                                   border.width: 1; border.color: Tokens.ypLine } }
+                                   border.width: 1; border.color: sc.outline } }
         }
 
         // ---- main board with its traces
@@ -138,8 +167,14 @@ Item {
                                         for (var i = 0; i < poly.length; ++i) { x0 = Math.min(x0, poly[i][0]); y0 = Math.min(y0, poly[i][1])
                                                                                 x1 = Math.max(x1, poly[i][0]); y1 = Math.max(y1, poly[i][1]) }
                                         return [x0, y0, x1 - x0, y1 - y0] }
-            Sketch { d: D.poly(board.poly); fill: Tokens.ypBoard; stroke: Tokens.ypLine }
-            Sketch { d: D.traces(board.bb[0], board.bb[1], board.bb[2], board.bb[3], 24, D.tileIn(board.poly)); stroke: Tokens.ypTrace; sw: 1 }
+            Sketch { d: D.poly(board.poly); fill: Tokens.light ? "#DCE2EA" : Tokens.ypBoard; stroke: sc.outline }
+            Sketch { d: D.traces(board.bb[0], board.bb[1], board.bb[2], board.bb[3], 24, D.tileIn(board.poly)); stroke: Tokens.light ? "#BAC4D1" : Tokens.ypTrace; sw: 1 }
+        }
+
+        Column {                                        // the board's own name, on a free corner of it
+            x: 68; y: 216; opacity: sc.labelReveal * (1 - 0.88 * sc.focusK); visible: !!(sc.hw.system && sc.hw.system.board) && sc.lay.board[0][0] <= 60
+            Text { text: Tr.t("Mainboard"); color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: 8; font.weight: Font.DemiBold }
+            Text { text: sc.hw.system ? sc.hw.system.board || "" : ""; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 10 }
         }
 
         // ---- heat glows (strength from the temperatures)
@@ -150,66 +185,63 @@ Item {
                x: sc.gpuR[0] + sc.gpuR[2] / 2 - radius; y: sc.gpuR[1] + sc.gpuR[3] / 2 - 7 - radius; radius: 100; color: Tokens.ypWarm; period: 4200
                strength: F.known(sc.gpuL.temp) ? Math.max(0.2, Math.min(1, (sc.gpuL.temp - 30) / 55)) : 0.25 }
 
-        // ---- fans and fin stacks
+        // ---- the fans
         Part {
             id: fans; order: 2; part: "fans"; box: [60, 72, 480, 124]
             hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
-            Sketch { d: { var s = "", f = (sc.lay.fins || []).concat(sc.lay.side_fins || []); for (var i = 0; i < f.length; ++i) s += D.rect(f[i][0], f[i][1], f[i][2], f[i][3]); return s }
-                     fill: Tokens.ypPart; stroke: Tokens.ypLine }
-            Sketch { d: { var s = "", f = sc.lay.fins || []; for (var i = 0; i < f.length; ++i) s += D.fins(f[i][0] + 2, f[i][1] + 1, f[i][2] - 4, f[i][3] - 2, 4, 1.3, true)
-                          f = sc.lay.side_fins || []; for (i = 0; i < f.length; ++i) s += D.fins(f[i][0] + 1, f[i][1] + 2, f[i][2] - 2, f[i][3] - 4, 4, 1.3, false); return s }
-                     fill: Tokens.ypChip }
             Repeater {
                 model: sc.fanList
-                Fan { x: modelData[0] - fr; y: modelData[1] - fr; r: modelData[2]; blades: modelData[2] >= 40 ? 13 : 9
-                      rps: sc.fanRps(sc.fanReading(index)) * (1 + index * 0.05); hover: fans.lift }
+                Fan { visible: sc.fansSure; x: modelData[0] - fr; y: modelData[1] - fr; r: modelData[2]; blades: modelData[2] >= 40 ? 13 : 9
+                      rps: sc.fanRps(sc.fanReading(index)) * (1 + index * 0.05); hover: fans.lift
+                      disc: Tokens.light ? Tokens.ypBody : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
+                      hub: Tokens.light ? "#7C8A9F" : Tokens.ypHub; bladeColor: Tokens.light ? Tokens.ypDie : Tokens.ypBlade }
             }
         }
 
-        // ---- heatpipes from the dies to the fins
-        Part {
-            id: pipes; order: 3; part: "pipes"; box: [160, 112, 280, 90]
-            dimmed: sc.openPart !== ""; selected: sc.openPart === "cpu" || sc.openPart === "gpu"
-            Repeater {
-                model: sc.hasGpu ? sc.lay.pipes : (sc.lay.pipes_igpu || sc.lay.pipes)
-                Item {
-                    Sketch { d: modelData; stroke: Tokens.ypCopperB; sw: 6 }
-                    Sketch { d: modelData; stroke: Tokens.ypCopperA; sw: 3.4; opacity: 0.85 }
-                    Sketch { id: dashes; d: modelData; stroke: Tokens.ypDash; sw: 2; dash: [2.5, 7.5]; opacity: 0.9; moving: true
-                           // heat moving along the pipe (updated ~30 times a second, only while shown)
-                           property real acc: 0
-                           Connections { target: Motion; enabled: dashes.visible
-                                         function onStepped(dt) { dashes.acc += dt
-                                             if (dashes.acc >= 0.033) { dashes.dashOffset = (dashes.dashOffset - dashes.acc * 40 / 1.1 / 2) % 20; dashes.acc = 0 } } } }
-                }
+        Repeater {                                      // nothing says this laptop has fans here: dashed places, not fans
+            model: sc.fansSure ? [] : sc.fanList
+            Item {
+                opacity: fans.opacity
+                Sketch { d: D.circle(modelData[0], modelData[1], modelData[2] - 2); stroke: sc.outline; dash: [4, 4] }
+                Text { x: modelData[0] - 20; y: modelData[1] - 10; width: 40; horizontalAlignment: Text.AlignHCenter; text: "?"
+                       color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 15; font.weight: Font.Bold }
             }
+        }
+
+        // ---- the cooler: fin stacks, plates on the chips, pipes between them
+        Part {
+            id: pipes; order: 3; part: "pipes"; box: sc.coolBox
+            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: ["pipes", "cpu", "gpu"].indexOf(sc.openPart) >= 0
+            Cooler { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1]
+                     plates: sc.hasGpu ? [sc.cpuR, sc.gpuR] : [sc.cpuR]
+                     pipes: sc.pipeD }
         }
 
         // ---- the processor die
         Part {
             id: cpuP; order: 4; part: "cpu"; box: [sc.cpuR[0] - 2, sc.cpuR[1] - 2, sc.cpuR[2] + 4, sc.cpuR[3] + 4]
             hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
-            Rectangle { x: sc.cpuR[0]; y: sc.cpuR[1]; width: sc.cpuR[2]; height: sc.cpuR[3]; radius: 6; color: Tokens.ypPart; opacity: 0.95
-                        border.width: 1; border.color: Tokens.ypLineHi }
-            Rectangle { x: sc.cpuR[0] + 12; y: sc.cpuR[1] + 14; width: sc.cpuR[2] - 24; height: sc.cpuR[3] - 28; radius: 3; color: Tokens.ypChip }
+            Rectangle { x: sc.cpuR[0]; y: sc.cpuR[1]; width: sc.cpuR[2]; height: sc.cpuR[3]; radius: 6; color: sc.partFace; opacity: 0.95
+                        border.width: 1; border.color: Tokens.ypEdge }
+            Rectangle { x: sc.cpuR[0] + 12; y: sc.cpuR[1] + 14; width: sc.cpuR[2] - 24; height: sc.cpuR[3] - 28; radius: 3; color: sc.partInner }
             Text { x: sc.cpuR[0] + 12; y: sc.cpuR[1] + sc.cpuR[3] / 2 - 7; width: sc.cpuR[2] - 24; horizontalAlignment: Text.AlignHCenter; text: "CPU"
-                   color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
+                   color: sc.partInk; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
         }
 
         // ---- the graphics die and its memory chips (laptops with a graphics chip of their own)
         Part {
             id: gpuP; order: 5; part: "gpu"; box: [sc.gpuR[0] - 2, sc.gpuR[1] - 22, sc.gpuR[2] + 4, sc.gpuR[3] + 44]; visible: sc.hasGpu
             hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
-            Rectangle { x: sc.gpuR[0]; y: sc.gpuR[1]; width: sc.gpuR[2]; height: sc.gpuR[3]; radius: 6; color: Tokens.ypPart; opacity: 0.95
-                        border.width: 1; border.color: Tokens.ypLineHi }
-            Rectangle { x: sc.gpuR[0] + 14; y: sc.gpuR[1] + 14; width: sc.gpuR[2] - 28; height: sc.gpuR[3] - 28; radius: 3; color: Tokens.ypChip }
+            Rectangle { x: sc.gpuR[0]; y: sc.gpuR[1]; width: sc.gpuR[2]; height: sc.gpuR[3]; radius: 6; color: sc.partFace; opacity: 0.95
+                        border.width: 1; border.color: Tokens.ypEdge }
+            Rectangle { x: sc.gpuR[0] + 14; y: sc.gpuR[1] + 14; width: sc.gpuR[2] - 28; height: sc.gpuR[3] - 28; radius: 3; color: sc.partInner }
             Text { x: sc.gpuR[0] + 14; y: sc.gpuR[1] + sc.gpuR[3] / 2 - 6; width: sc.gpuR[2] - 28; horizontalAlignment: Text.AlignHCenter; text: "GPU"
-                   color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
+                   color: sc.partInk; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
             Repeater {
                 model: [[2, -20], [34, -20], [2, 74], [34, 74]]
                 Rectangle { x: sc.gpuR[0] + modelData[0] * sc.gpuR[2] / 66; y: modelData[1] < 0 ? sc.gpuR[1] - 20 : sc.gpuR[1] + sc.gpuR[3] + 4
                             width: 26 * Math.min(1, sc.gpuR[2] / 66); height: 14; radius: 2
-                            color: Tokens.light ? "#D6DCE4" : "#20262F"; border.width: 1; border.color: Tokens.light ? "#BCC4CF" : "#2F3743" }
+                            color: Tokens.light ? Tokens.ypDie : "#20262F"; border.width: 1; border.color: Tokens.light ? Tokens.ypEdge : "#2F3743" }
             }
         }
 
@@ -224,12 +256,12 @@ Item {
                     readonly property real xx: sc.lay.ram[0]
                     readonly property real yy: sc.lay.ram[1] + index * 24
                     Rectangle { x: parent.xx; y: parent.yy; width: 110; height: 20; radius: 3
-                                color: parent.filled ? Tokens.ypPartHi : "transparent"
-                                border.width: 1; border.color: parent.filled ? Tokens.ypLineHi : Tokens.ypLine }
-                    Sketch { visible: !parent.filled; d: D.rect(parent.xx, parent.yy, 110, 20); stroke: Tokens.ypLine; dash: [3, 3] }
+                                color: parent.filled ? Tokens.ypBody : "transparent"
+                                border.width: 1; border.color: parent.filled ? Tokens.ypEdge : Tokens.ypLine }
+                    Sketch { visible: !parent.filled; d: D.rect(parent.xx, parent.yy, 110, 20); stroke: Tokens.light ? Tokens.ypLineHi : Tokens.ypLine; dash: [3, 3] }
                     Repeater { model: parent.filled ? 4 : 0
                                Rectangle { x: sc.lay.ram[0] + 6 + index * 26; y: parent.yy + 4; width: 20; height: 12; radius: 1.5
-                                           color: Tokens.light ? "#C7CED8" : "#1A1F28" } }
+                                           color: Tokens.ypDie } }
                 }
             }
         }
@@ -243,9 +275,9 @@ Item {
                 Item {
                     readonly property real xx: sc.lay.m2[0]
                     readonly property real yy: sc.lay.m2[1] + index * 28
-                    Rectangle { x: parent.xx; y: parent.yy; width: 100; height: 16; radius: 3; color: Tokens.ypPartHi
-                                border.width: 1; border.color: Tokens.ypLineHi }
-                    Rectangle { x: parent.xx + 4; y: parent.yy + 4; width: 34; height: 8; radius: 1; color: Tokens.light ? "#C7CED8" : "#1A1F28" }
+                    Rectangle { x: parent.xx; y: parent.yy; width: 100; height: 16; radius: 3; color: Tokens.ypBody
+                                border.width: 1; border.color: Tokens.ypEdge }
+                    Rectangle { x: parent.xx + 4; y: parent.yy + 4; width: 34; height: 8; radius: 1; color: Tokens.ypDie }
                     Rectangle { id: led; x: parent.xx + 90; y: parent.yy + 6; width: 3.6; height: 3.6; radius: 1.8; color: Tokens.ypRead
                                 // blinks while the drive is reading or writing (from the page clock)
                                 readonly property var dl: sc.driveLive(sc.drives[index])
@@ -261,12 +293,12 @@ Item {
             hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
             readonly property int n: sc.lay.cells || 4
             readonly property real cw: (sc.batR[2] - 24 - (n - 1) * 8) / n
-            Rectangle { x: sc.batR[0]; y: sc.batR[1]; width: sc.batR[2]; height: sc.batR[3]; radius: 12; color: Tokens.light ? "#E6EAF0" : "#161B22"
-                        border.width: 1; border.color: Tokens.ypLineHi }
+            Rectangle { x: sc.batR[0]; y: sc.batR[1]; width: sc.batR[2]; height: sc.batR[3]; radius: 12; color: Tokens.light ? Tokens.ypBody : "#161B22"
+                        border.width: 1; border.color: Tokens.ypEdge }
             Repeater { model: batP.n
                        Rectangle { x: sc.batR[0] + 12 + index * (batP.cw + 8); y: sc.batR[1] + 10; width: batP.cw; height: sc.batR[3] - 20; radius: 8
-                                   color: Tokens.light ? "#DDE2E9" : "#1C222B"; border.width: 1; border.color: Tokens.ypPartHi } }
-            Rectangle { x: sc.batR[0] + 12; y: sc.batR[1] + sc.batR[3] - 18; width: sc.batR[2] - 24; height: 4; radius: 2; color: Tokens.ypPartHi }
+                                   color: Tokens.light ? Tokens.ypDie : "#1C222B"; border.width: 1; border.color: Tokens.light ? Tokens.ypEdge : Tokens.ypPartHi } }
+            Rectangle { x: sc.batR[0] + 12; y: sc.batR[1] + sc.batR[3] - 18; width: sc.batR[2] - 24; height: 4; radius: 2; color: Tokens.light ? "#E4E9F0" : Tokens.ypPartHi }
             Rectangle { id: chargeBar; x: sc.batR[0] + 12; y: sc.batR[1] + sc.batR[3] - 18; height: 4; radius: 2; color: Tokens.accent; opacity: 0.9
                         width: sc.batL && F.known(sc.batL.pct) ? (sc.batR[2] - 24) * sc.batL.pct / 100 : 0
                         Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } } }
@@ -274,7 +306,7 @@ Item {
 
         // ---- air: in from the bottom, through the fans, out of the vents
         Repeater {
-            model: sc.lay.air || []
+            model: sc.fansSure ? sc.lay.air || [] : []
             Airflow { d: modelData; count: 5; duration: 2.6; speed: sc.airSpeed; reveal: sc.flowReveal * (1 - 0.88 * sc.focusK)
                       cool: Tokens.ypRead; warm: Tokens.ypHot }
         }
@@ -289,17 +321,26 @@ Item {
                   : sc.level === "reported"
                   ? Tr.line(Tr.t("Layout: ") + sc.fanList.length + Tr.t(sc.fanList.length === 1 ? " fan reported by this laptop" : " fans reported by this laptop")
                             + " · " + Tr.t("positions are typical, not measured"))
-                  : Tr.t("Layout: estimated - this model is not in Lmonitor's list, the fans shown are a guess")
+                  : Tr.t("Layout: estimated - this model is not in Lmonitor's list, the fan places (?) are a guess")
         }
 
         // ---- the labels (right column), never crossing
         readonly property var fanEdge: { var m = sc.fanList.length ? sc.fanList[0] : [482, 140, 52]
                                          for (var i = 1; i < sc.fanList.length; ++i) if (sc.fanList[i][0] > m[0]) m = sc.fanList[i]
                                          return [m[0] + m[2], m[1]] }
-        readonly property var want: [70, 138, 206, 274, 342, 410]
-        readonly property var ly: D.spread(want, 64, 46, 440)
+        readonly property var want: [48, 110, 172, 234, 296, 358, 420]
+        readonly property var ly: D.spread(want, 58, 40, 440)
+        readonly property var finR: sc.lay.fins && sc.lay.fins.length ? sc.lay.fins[sc.lay.fins.length - 1] : null
+        readonly property var sinkT: F.heatsink(sc.cpuL.temp, sc.cpuL.power, sc.hasGpu ? sc.gpuL.temp : null, sc.hasGpu ? sc.gpuL.power : null)
+        LeaderLabel {                                   // no sensor reads the cooler: worked out, and said so
+            visible: g.finR !== null
+            px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.ly[0]; lx: 606; ex: 588; name: "Heatsink"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            hover: pipes.lift
+            value: F.known(g.sinkT) ? "≈ " + g.sinkT + "°" : F.DASH
+            sub: Tr.t("estimated")
+        }
         LeaderLabel {
-            px: g.fanEdge[0]; py: g.fanEdge[1]; ly: g.ly[0]; lx: 606; ex: 588; name: "Fans"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: g.fanEdge[0]; py: g.fanEdge[1]; ly: g.ly[1]; lx: 606; ex: 588; name: "Fans"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: fans.lift
             value: sc.fansL.length ? F.rpm(sc.fanAvg) : F.DASH
             sub: sc.fansL.length ? (sc.fanAvg <= 0 ? Tr.t("stopped: the laptop is cool")
@@ -308,42 +349,44 @@ Item {
                                    + Tr.t("Speed not reported")
         }
         LeaderLabel {
-            px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] / 2; ly: g.ly[1]; lx: 606; ex: 588; name: "CPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.ly[2]; lx: 606; ex: 588; name: "CPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: cpuP.lift; valueColor: Tokens.ypTemp(sc.cpuL.temp)
-            value: F.temp(sc.cpuL.temp)
+            value: F.deg(sc.cpuL.temp)
             sub: F.join([F.cpuModel(sc.cpuD), F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : ""])
         }
         LeaderLabel {
             visible: sc.hasGpu
-            px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.ly[2]; lx: 606; ex: 588; name: "GPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.ly[3]; lx: 606; ex: 588; name: "GPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: gpuP.lift; valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
-            value: F.temp(sc.gpuL.temp)
-            sub: F.join([F.known(sc.gpuL.hot) ? Tr.t("hot spot") + " " + F.temp(sc.gpuL.hot) : "",
-                         F.shortGpu(sc.gpuD.name), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : ""])
+            value: F.deg(sc.gpuL.temp)
+            // with the hot spot the model is left out (the GPU tile names it): all three were cut at the edge
+            readonly property bool hotToo: !Tr.rtl && F.known(sc.gpuL.hot)
+            sub: F.join([hotToo ? "" : F.shortGpu(sc.gpuD.name).replace(" Laptop", ""), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : "",
+                         hotToo ? Tr.t("hot spot") + " " + Math.round(sc.gpuL.hot) + "°" : ""])
         }
         LeaderLabel {
             visible: sc.drives.length > 0
-            px: sc.lay.m2[0] + 100; py: sc.lay.m2[1] + 8; ly: g.ly[3]; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.lay.m2[0] + 100; py: sc.lay.m2[1] + 8; ly: g.ly[4]; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: nvmeP.lift
             readonly property var dd: sc.firstDrive || ({})
             readonly property var dl: sc.driveLive(sc.firstDrive)
             name: Tr.t(F.driveLabel(dd.kind)) + (dd.letters && dd.letters.length ? "  " + dd.letters[0] : "")
-            value: F.temp(dl.temp)
+            value: F.deg(dl.temp)
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
         LeaderLabel {
             // 1.29.0: also with no slots reported (memory built onto the board, common in thin laptops):
             // before, the memory had no label at all there
             visible: sc.slots > 0 || !!lv.ram
-            px: sc.lay.ram[0] + 110; py: sc.lay.ram[1] + 34; ly: g.ly[4]; lx: 606; ex: 588; name: "Memory"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.lay.ram[0] + 110; py: sc.lay.ram[1] + 34; ly: g.ly[5]; lx: 606; ex: 588; name: "Memory"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: ramP.lift
             value: lv.ram ? lv.ram.used.toFixed(1) + " / " + Math.round(lv.ram.total) + " GB" : F.DASH
-            sub: sc.sticks.length ? F.join([sc.sticks.length + " × " + sc.sticks[0].gb + " GB", sc.sticks[0].form || ""])
+            sub: sc.sticks.length ? F.join([F.sticks(sc.sticks), Tr.t(sc.sticks[0].form || "")])
                  : sc.slots === 0 ? Tr.t("no memory slots reported") : ""
         }
         LeaderLabel {
             visible: sc.bat !== null
-            px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.ly[5]; lx: 606; ex: 588; name: "Battery"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.ly[6]; lx: 606; ex: 588; name: "Battery"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: batP.lift; valueColor: Tokens.accent
             value: sc.batL ? F.pct(sc.batL.pct) : F.DASH
             sub: !sc.batL ? "" : sc.batL.plugged
@@ -353,6 +396,13 @@ Item {
         }
 
         // ---- where the pointer can open a part (on top of the drawing)
+        MouseArea {                                     // the whole cooler: pipes, fins, plates (the chips and fans are over it)
+            x: sc.coolBox[0]; y: sc.coolBox[1]; width: sc.coolBox[2]; height: sc.coolBox[3]
+            containmentMask: QtObject { function contains(p: point): bool { return sc.onCooler(p.x + sc.coolBox[0], p.y + sc.coolBox[1]) } }
+            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            onContainsMouseChanged: sc.point("pipes", containsMouse)
+            onClicked: function (m) { var q = mapToItem(sc, m.x, m.y); sc.picked("pipes", q.x, q.y) }
+        }
         Repeater {
             model: [["cpu", sc.cpuR[0] - 4, sc.cpuR[1] - 6, sc.cpuR[2] + 8, sc.cpuR[3] + 10, true],
                     ["gpu", sc.gpuR[0] - 4, sc.gpuR[1] - 24, sc.gpuR[2] + 8, sc.gpuR[3] + 46, sc.hasGpu],
@@ -364,7 +414,7 @@ Item {
                 visible: modelData[5]
                 x: modelData[1]; y: modelData[2]; width: modelData[3]; height: modelData[4]
                 hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onContainsMouseChanged: sc.hovered(containsMouse ? modelData[0] : "")
+                onContainsMouseChanged: sc.point(modelData[0], containsMouse)
                 onClicked: function (m) { var q = mapToItem(sc, m.x, m.y); sc.picked(modelData[0], q.x, q.y) }
             }
         }

@@ -24,15 +24,29 @@ QtObject {
     property color danger: "#F87171"
     property color info: "#60A5FA"
     property bool light: false
+    // 1.40.0 glass design: the sunk "well" of a segmented control / search box, the faint top
+    // highlight of a panel, a soft sheen at the top of cards, state colors
+    readonly property color well: light ? "#0E141E32" : "#0EFFFFFF"
+    readonly property color glassHi: light ? "#E6FFFFFF" : "#17FFFFFF"
+    readonly property color sheen: light ? "#59FFFFFF" : "#0DFFFFFF"
+    readonly property color glassStrong: light ? "#C2F8F9FB" : "#BD1E1F24"
+    readonly property color menu: light ? "#F6F7FA" : "#26272C"      // menus and tips: solid, over anything
+    readonly property color good: light ? "#2FB05A" : "#3CC46C"
+    readonly property color hot: light ? "#EF7A22" : "#F28A33"
+    readonly property color wallA: Qt.rgba(accent.r, accent.g, accent.b, light ? 0.20 : 0.24)
+    readonly property color wallB: light ? Qt.rgba(1, 0.78, 0.66, 0.42) : Qt.rgba(0.46, 0.28, 0.55, 0.30)
+    readonly property color wallC: light ? Qt.rgba(0.78, 0.73, 0.96, 0.42) : Qt.rgba(0.15, 0.35, 0.42, 0.30)
+    readonly property color wallD: light ? Qt.rgba(0.67, 0.87, 0.81, 0.40) : Qt.rgba(0.42, 0.28, 0.18, 0.22)
+    property int radiusCard: 18
     // data colors (charts, cards): the same hues in both modes, deeper on white so they read
-    readonly property color cyan: light ? "#0284C7" : "#62c8ff"
-    readonly property color blue: cyan
-    readonly property color violet: light ? "#7C3AED" : "#b48cff"
-    readonly property color green: light ? "#059669" : "#1fd18b"
-    readonly property color orange: light ? "#D97706" : "#ffb04d"
+    readonly property color cyan: light ? "#1E95B3" : "#4CC0DB"
+    readonly property color blue: light ? "#3F76E8" : "#6D9CFA"
+    readonly property color violet: light ? "#8459E0" : "#AE8CF4"
+    readonly property color green: light ? "#23A27C" : "#3FC79C"
+    readonly property color orange: light ? "#D0821F" : "#EDA74C"
     readonly property color cpu: blue
-    readonly property color gpu: violet
-    readonly property color ram: green
+    readonly property color gpu: green
+    readonly property color ram: violet
     readonly property color disk: orange
     readonly property color track: lineStrong          // empty part of a bar or ring
     // ---- "Your PC" drawing (docs/design/your-pc/HANDOFF.md section 1): the hardware is drawn
@@ -43,13 +57,13 @@ QtObject {
     readonly property color ypTrace: light ? "#D8DEE6" : "#19202A"
     readonly property color ypLine: light ? "#C3CAD4" : "#2B323D"
     readonly property color ypLineHi: light ? "#A8B1BD" : "#3A4250"
-    readonly property color ypHole: light ? "#D5DBE3" : "#0A0D11"
+    readonly property color ypHole: light ? "#CDD3DB" : "#0A0D11"
     readonly property color ypPart: light ? "#DCE1E8" : "#1B2029"
     readonly property color ypPartHi: light ? "#CBD2DB" : "#262C36"
     readonly property color ypChip: light ? "#C4CBD5" : "#2A303A"
     readonly property color ypSlot: light ? "#EEF1F5" : "#0F1318"
-    readonly property color ypBlade: light ? "#B9C1CC" : "#3A4250"
-    readonly property color ypHub: light ? "#D0D6DE" : "#1B2028"
+    readonly property color ypBlade: light ? "#8B96A5" : "#3A4250"
+    readonly property color ypHub: light ? "#B3BCC7" : "#1B2028"
     readonly property color ypShroudTop: light ? "#E4E8EE" : "#2A303A"
     readonly property color ypShroudBot: light ? "#D3D9E1" : "#171B22"
     readonly property color ypPcb: light ? "#CFE7DD" : "#0F2620"
@@ -69,6 +83,23 @@ QtObject {
     // dark cards and, darker, on the light ones
     readonly property color ypIn: light ? "#0B8577" : "#3FD0C2"
     readonly property color ypOut: light ? "#A8640A" : "#F2B45A"
+    // the cooler of the laptop drawing (1.40.0): aluminium fins, exhaust, copper plates and pipes
+    // the parts of the laptop drawing: in light mode darker than the board around them, or they fade into it
+    readonly property color ypBody: light ? "#A3AFBF" : ypPartHi
+    readonly property color ypEdge: light ? "#66748A" : ypLineHi
+    readonly property color ypDie: light ? "#46536A" : "#1A1F28"
+    readonly property color ypAluA: light ? "#C6CFDA" : "#323A46"
+    readonly property color ypAluB: light ? "#95A2B4" : "#1E242D"
+    readonly property color ypFinL: light ? "#56647A" : "#56606E"
+    readonly property color ypFinRail: light ? "#66748A" : "#444D5A"
+    readonly property color ypDuct: light ? "#A3AFBF" : "#161B22"
+    readonly property color ypDuctIn: light ? "#46536A" : "#050709"
+    readonly property color ypLouver: light ? "#B4BECB" : "#262D37"
+    readonly property color ypCuEdge: light ? "#6B4022" : "#2C1A0E"
+    readonly property color ypCuHi: light ? "#FFE0C2" : "#FFCB9A"
+    readonly property color ypPlateA: light ? "#E9CDB1" : "#6A4A33"
+    readonly property color ypPlateB: light ? "#CFA27C" : "#4A3222"
+    readonly property color ypPlateL: light ? "#A97A55" : "#8C6444"
     readonly property color ypCopperA: "#C9824A"
     readonly property color ypCopperB: "#8E5A33"
     readonly property color ypDash: "#FFC08A"
@@ -89,7 +120,7 @@ QtObject {
     function accentA(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
     function tint(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     // shape / type
-    property int radius: 12
+    property int radius: 12                              // buttons, inputs, small panels
     readonly property int gap: 14
     readonly property var _families: Qt.fontFamilies()
     readonly property string font: _families.indexOf("Segoe UI Variable Text") >= 0 ? "Segoe UI Variable Text" : "Segoe UI"

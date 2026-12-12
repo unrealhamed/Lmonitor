@@ -32,7 +32,7 @@ chk("background as big as the content, at the chosen side of the window",
     "x: bar.cx; width: bar.implicitWidth; height: bar.implicitHeight" in bar and 'edge === "right" ? width - implicitWidth' in bar)
 chk("square corners on the screen-edge side", "topLeftRadius:" in bar and "bottomRightRadius:" in bar)
 chk("window gets smaller again when the content stayed smaller", "w.keepW > w.bar.implicitWidth + 24" in win)
-chk("left / right flush with the screen edge (no margin)", "x, y = g.x() + g.width() - ww, g.y()" in ov and "x, y = g.x(), g.y()" in ov
+chk("left / right flush with the screen edge (no margin)", "g.x() + (g.width() - ww) * fx, g.y() + (g.height() - wh) * fy" in ov
     and "Theme.MARGIN" not in ov)
 
 # ================================================================ one session per launch
@@ -104,7 +104,7 @@ chk("compared with its usual: a.exe is slower than usual now", gs[0]["status"] =
 store.delete(ids[:2])
 chk("deleting some sessions keeps the others", [g["count"] for g in b.session_groups()] == [2, 1])
 sess = q("pages", "SessionsPage.qml")
-chk("list: arrow opens a game, Select mode with a confirmed delete", "page.toggleOpen(row.gr)" in sess
+chk("list: one row per session, Select mode with a confirmed delete", "page.togglePick(row.se.id)" in sess
     and "tools.sessionsDelete(page.pickedIds())" in sess and "ConfirmButton" in sess and "page.selecting" in sess)
 
 # ================================================================ insights / what changed / what would help
@@ -141,10 +141,10 @@ d = b.dashboard(0) if b.sample() is None else None
 ins = b.insights()
 chk("Home: four status lines and insights", [r["t"] for r in ins["status"]] == ["Temperatures", "PC check", "Stability", "Graphics driver"]
     and isinstance(ins["items"], list))
-dash = q("pages", "Dashboard.qml")
+dash = q("pages", "Dashboard.qml") + q("yourpc", "YourPcPage.qml")      # 1.40.0: the switches are on Your PC's toolbar
 chk("Home: Start with Windows next to the overlay switches", 'label: "Start with Windows"; on: backend.autostart === true' in dash
     and "backend.setAutostart(v)" in dash and 'label: "Overlay"' in dash and 'label: "Graph overlay"' in dash)
-chk("Home: Smart insights card", "page.ins.items" in dash and '"Smart insights"' in dash)
+chk("Home: suggestions (smart insights)", "page.ins.items" in dash and '"Suggestions"' in dash)
 b.close()
 
 # ================================================================ installer + texts

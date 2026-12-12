@@ -34,8 +34,8 @@ src = read("lmonitor", "engine.py")
 chk("the design is loaded from settings.json", 'for k in ("pos", "x", "y", "layout", "ov_design"' in src)
 
 # ---- 2. the classic bar is unchanged
-chk("OverlayBar.qml unchanged (1.30.0)",
-    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "2176196f687a0f75822964cde175f93edf37a5b23cc38b8ba4c2c2cdcc31bb12")
+chk("OverlayBar.qml unchanged (1.40.0: only its frame graph is new)",
+    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "6b551f98035d1b3ef49e9c07947eebcc98a5b78520964f8bdf6ecb2acd932179")
 chk("FitBar.qml unchanged (1.30.0)",
     sha("lmonitor", "qt", "qml", "components", "FitBar.qml") == "c7c7eb6c5e518034970451545e1478f28f6280e9b8887ada890e1519258a0551")
 ow = read("lmonitor", "qt", "qml", "OverlayWindow.qml")
@@ -43,7 +43,7 @@ chk("overlay window: one design at a time (Loader: bar or card)",
     'sourceComponent: w.card ? cardDesign : barDesign' in ow and 'backend.settings.ov_design === "card"' in ow)
 op = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
 chk("settings: a Design card and the preview of the chosen design",
-    'backend.setSetting("ov_design"' in op and "FitCard {" in op and "FitBar {" in op)
+    'backend.setSetting("ov_design"' in op and "OverlayCard {" in op and "OverlayBar {" in op and "ScenePreview {" in op)
 
 # ---- 3. CPU sensors in a game while the bar shows them
 class Reader:
@@ -118,8 +118,8 @@ mq = read("lmonitor", "qt", "qml", "Main.qml")
 chk('"Later": writes the property where it is (stage), not win', "win.laterVersion" not in mq
     and "onClicked: stage.laterVersion = backend.update.version" in mq)
 sp = read("lmonitor", "qt", "qml", "pages", "SessionsPage.qml")
-chk("Sessions: the row keeps what it needs before the list is rebuilt",
-    "var pg = page, g = row.gr" in sp and "pg.pick(newest)" in sp)
+chk("Sessions: a click picks the session (1.40.0: the list is flat, nothing is rebuilt under the click)",
+    "page.pick(row.se.id)" in sp)
 
 # ---- 6. the card itself is drawn and checked in test_phase72 (1.31.2: redrawn after the user's picture)
 

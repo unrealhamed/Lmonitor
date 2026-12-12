@@ -18,7 +18,6 @@ Window {
     title: "Lmonitor"
     color: Tokens.bg0
 
-    property int page: 0
     Repeater {                              // light / dark mode + accent drive the shared tokens
         model: ["bg0", "bg1", "card", "cardHi", "raised", "line", "lineStrong", "text", "sub", "dim",
                 "accent", "accentHover", "accentText", "warn", "danger", "info", "light"]
@@ -26,39 +25,83 @@ Window {
                          value: backend.ui[modelData]
                          when: backend.ui[modelData] !== undefined } }
     }
-    // header rows have no page; the rest are pages in this order
-    readonly property var nav: [
-        {head: "MAIN"},
-        // Home: the drawing of this PC (Your PC) or the 1.22 cards (Personalize > Home page)
-        {label: "Home", icon: "\uE80F", live: backend.settings.home_style === "classic",
-         src: backend.settings.home_style === "classic" ? "pages/Dashboard.qml" : "yourpc/YourPcPage.qml"},
-        {label: "Graphs", icon: "\uE9D2", src: "pages/GraphsPage.qml", live: true},
-        {label: "Hardware", icon: "\uE950", src: "pages/HardwarePage.qml"},
-        {label: "Network usage", icon: "\uE8CB", src: "pages/NetUsagePage.qml", hidden: true},   // from Home > Network
-        {head: "GAMING"},
-        {label: "Overlay", icon: "\uE7F4", src: "pages/OverlayPage.qml"},
-        {label: "Graph overlay", icon: "\uE9D9", src: "pages/HudPage.qml"},
-        {label: "Sessions", icon: "\uE7FC", src: "pages/SessionsPage.qml", tool: "sessions"},
-        {head: "TOOLS"},
-        {label: "Optimizer", icon: "\uE9E9", src: "pages/OptimizerPage.qml", tool: "opt"},
-        {label: "Storage", icon: "\uEDA2", src: "pages/StoragePage.qml", tool: "storage"},
-        {label: "PC check", icon: "\uEA18", src: "pages/ReportsPage.qml", tool: "reports"},
-        {head: ""},
-        {label: "Personalize", icon: "\uE790", src: "pages/PersonalizePage.qml"},
-        {label: "About", icon: "\uE946", src: "pages/About.qml"}
+    // 1.40.0: the sidebar has a few groups; a group with more than one page shows them as tabs in
+    // the toolbar. Page names stay the keys other code uses (backend.pageRequested, goTo).
+    readonly property bool classicHome: backend.settings.home_style === "classic"
+    readonly property var pages: [
+        {label: "Your PC", src: "yourpc/YourPcPage.qml", group: "home", live: true},
+        {label: "Classic", src: "pages/Dashboard.qml", group: "home", live: true},
+        {label: "Hardware", src: "pages/HardwarePage.qml", group: "hw", live: true},
+        {label: "Graphs", src: "pages/GraphsPage.qml", group: "graphs", live: true},
+        {label: "Network usage", src: "pages/NetUsagePage.qml", group: "graphs", live: true},
+        {label: "Overlay", src: "pages/OverlayPage.qml", group: "ovl"},
+        {label: "Graph overlay", src: "pages/HudPage.qml", group: "ovl"},
+        {label: "Sessions", src: "pages/SessionsPage.qml", group: "ses", tool: "sessions"},
+        {label: "Optimizer", src: "pages/OptimizerPage.qml", group: "tools", tool: "opt"},
+        {label: "Storage", src: "pages/StoragePage.qml", group: "tools", tool: "storage"},
+        {label: "PC check", src: "pages/ReportsPage.qml", group: "tools", tool: "reports"},
+        {label: "Settings", src: "pages/PersonalizePage.qml", group: "set"},
+        {label: "About", src: "pages/About.qml", group: "set"}
     ]
-    readonly property var pages: nav.filter(function (n) { return n.label !== undefined })
+    readonly property var groups: [
+        {key: "home", label: "Home", icon: "home"},
+        {key: "hw", label: "Hardware", icon: "chip"},
+        {key: "graphs", label: "Graphs", icon: "graph"},
+        {key: "ovl", label: "Overlay", icon: "overlay"},
+        {key: "ses", label: "Sessions", icon: "game"},
+        {key: "tools", label: "Tools", icon: "sliders"}
+    ]
+    readonly property var footGroup: ({key: "set", label: "Settings", icon: "gear"})
+    function groupPages(key) {
+        var out = []
+        for (var i = 0; i < pages.length; ++i) if (pages[i].group === key) out.push(i)
+        return out
+    }
+    function groupOf(i) { return pages[i] ? pages[i].group : "home" }
+    property var lastIn: ({})                // the page each group opened last
     function indexOfLabel(name) {
+        var alias = {"Home": classicHome ? "Classic" : "Your PC", "Personalize": "Settings"}
+        name = alias[name] || name
         for (var i = 0; i < pages.length; ++i) if (pages[i].label === name) return i
         return -1
     }
-    Connections { target: backend; function onPageRequested(name) { win.goTo(name) } }
-    function goTo(name) {
-        for (var i = 0; i < pages.length; ++i) if (pages[i].label === name) { page = i; return }
+    property int page: classicHome ? 1 : 0
+    property var hist: []                    // Back: the pages before (Alt + Left, the mouse's back button)
+    function show(i, back) {
+        if (i < 0 || i === page) return
+        if (!back) { var h = hist.slice(); h.push(page); if (h.length > 40) h.shift(); hist = h }
+        page = i
+        var l = Object.assign({}, lastIn); l[groupOf(i)] = i; lastIn = l
     }
+    function openGroup(key) {
+        var i = lastIn[key] !== undefined ? lastIn[key] : (key === "home" ? (classicHome ? 1 : 0) : groupPages(key)[0])
+        show(i, false)
+    }
+    function goBack() {
+        if (!hist.length) return false
+        var h = hist.slice(); var i = h.pop(); hist = h
+        show(i, true)
+        return true
+    }
+    Connections { target: backend; function onPageRequested(name) { win.goTo(name) } }
+    function goTo(name) { show(indexOfLabel(name), false) }
+    // Hardware > a part: Your PC opens with that part (once its drawing is ready)
+    property string wantPart: ""
+    function openPart(part) { wantPart = part; show(0, false); partTimer.tries = 0; partTimer.restart() }
+    Timer { id: partTimer; property int tries: 0; interval: 250; repeat: true
+            onTriggered: {
+                var it = content.item
+                tries++
+                if (it && it.objectName === "ypPage" && typeof it.open === "function" && it.sceneReady === true) {
+                    stop(); it.open(win.wantPart, -1, -1); win.wantPart = ""
+                } else if (tries > 40) { stop(); win.wantPart = "" }
+            } }
+    Shortcut { sequences: ["Alt+Left", StandardKey.Back]; onActivated: win.goBack() }
+    Shortcut { sequence: "Ctrl+K"; onActivated: palette.toggle() }
+    Shortcut { sequence: "Ctrl+F"; onActivated: palette.toggle() }
     onPageChanged: {
         tools.setPage(pages[page].tool || "")
-        if (pages[page].live !== true) backend.setGraphFast(false)   // no real-time chart on this page
+        backend.setGraphFast(pages[page].live === true)              // 4 readings a second for the live charts
     }
 
     // Nothing is prepared or animated while the window is hidden or minimized,
@@ -67,12 +110,14 @@ Window {
     onShownChanged: backend.setUiVisible(shown)
     Binding { target: Tr; property: "lang"; value: backend.settings.language || "en" }
     // a full-screen game in front: no animation at all (the window can't be seen anyway)
+    Binding { target: Clock; property: "live"; value: backend.live || ({}) }
+    Component.onCompleted: backend.setGraphFast(pages[page].live === true)
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
     Binding { target: Motion; property: "lowEnd"; value: backend.lowEnd === true }
     Binding { target: Clock; property: "lowEnd"; value: backend.lowEnd === true }
     Binding { target: Motion; property: "active"
-              value: win.shown && !backend.covered && win.page === 0 && backend.settings.home_style !== "classic" }
+              value: win.shown && !backend.covered && win.page === 0 }
 
     // Persian: the whole window is drawn mirrored (sidebar on the right, rows from the
     // right); every Text turns itself back (components/Text.qml), charts keep time
@@ -112,63 +157,167 @@ Window {
                 Scale { xScale: win.zoom; yScale: win.zoom }]
 
     Rectangle { anchors.fill: parent; color: Tokens.bg0 }
+    Wallpaper { anchors.fill: parent }        // still soft colors behind the glass (drawn once)
 
-    Rectangle {                         // sidebar: the full height, a hairline to the content
+    Rectangle {                         // the sidebar: a floating glass panel
         id: side
-        transform: Translate { x: -side.width * 1.05 * (1 - win.sideIn) }
-        x: 0; y: 0; width: 228; height: parent.height
-        color: Tokens.bg1
-        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Tokens.line }
-        Row {
-            x: 22; y: 22; spacing: 10
-            Image { width: 28; height: 28; source: "Lmonitor/logo_small.png"; sourceSize.width: 56; sourceSize.height: 56
-                    smooth: true; mipmap: true }                       // the Lmonitor logo (1.28.1)
+        transform: Translate { x: -(side.width + 24) * (1 - win.sideIn) }
+        x: 12; y: 12; width: 224; height: parent.height - 24
+        radius: 20; color: Tokens.bg1
+        border.width: 1; border.color: Tokens.line
+        Rectangle { x: 14; y: 1; width: parent.width - 28; height: 1; color: Tokens.glassHi }
+        Row {                           // the Lmonitor logo
+            x: 16; y: 16; spacing: 9
+            Image { width: 24; height: 24; source: "Lmonitor/logo_small.png"; sourceSize.width: 48; sourceSize.height: 48
+                    smooth: true; mipmap: true }
             Text { anchors.verticalCenter: parent.verticalCenter; text: "Lmonitor"; color: Tokens.text
-                   font.family: Tokens.fontDisplay; font.pixelSize: 18; font.weight: Font.DemiBold }
+                   font.family: Tokens.fontDisplay; font.pixelSize: 16; font.weight: Font.DemiBold }
+        }
+        Rectangle {                     // search (Ctrl+K): every page by name
+            id: searchBtn
+            x: 10; y: 54; width: parent.width - 20; height: 32; radius: 10
+            color: searchMa.containsMouse ? Qt.tint(Tokens.well, Tokens.fg(0.04)) : Tokens.well
+            Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; color: Tokens.dim }
+            Text { x: 35; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Search"); color: Tokens.dim
+                   font.family: Tokens.font; font.pixelSize: 13 }
+            Rectangle { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                        width: kbd.implicitWidth + 10; height: 18; radius: 4; color: "transparent"
+                        border.width: 1; border.color: Tokens.lineStrong
+                        Text { id: kbd; anchors.centerIn: parent; text: "Ctrl K"; color: Tokens.dim
+                               font.family: Tokens.font; font.pixelSize: 10; font.weight: Font.DemiBold } }
+            MouseArea { id: searchMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: palette.toggle() }
         }
         Column {
-            x: 12; y: 66; width: parent.width - 24; spacing: 2
+            x: 10; y: 98; width: parent.width - 20; spacing: 2
             Repeater {
-                model: win.nav
-                Item {
-                    readonly property int pageIndex: modelData.label === undefined ? -1 : win.indexOfLabel(modelData.label)
-                    width: parent.width; height: modelData.hidden ? 0 : modelData.label === undefined ? (modelData.head === "" ? 10 : 28) : 36
-                    visible: !modelData.hidden
-                    Text { visible: modelData.label === undefined && modelData.head !== ""
-                           x: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-                           text: Tr.t(modelData.head); color: Tokens.dim
-                           font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 0.6 }
-                    SideButton { visible: modelData.label !== undefined; width: parent.width; height: 36
-                                 label: modelData.label || ""; icon: modelData.icon || ""
-                                 active: win.page === parent.pageIndex
-                                 onClicked: win.page = parent.pageIndex }
+                model: win.groups
+                SideButton { width: parent.width
+                             label: modelData.label; icon: modelData.icon
+                             badge: modelData.key === "ovl" && backend.settings.on ? Tr.t("On") : ""
+                             active: win.groupOf(win.page) === modelData.key
+                             onClicked: win.openGroup(modelData.key) }
+            }
+        }
+        Column {                        // foot: Settings, then the game in front
+            x: 10; width: parent.width - 20; spacing: 6
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 12
+            Rectangle { width: parent.width; height: 1; color: Tokens.line }
+            SideButton { width: parent.width; label: win.footGroup.label; icon: win.footGroup.icon
+                         dot: backend.update.state === "available"
+                         active: win.groupOf(win.page) === "set"
+                         onClicked: win.openGroup("set") }
+            Item {                      // the game in front (real: the frame-rate reader sees it)
+                readonly property var g: backend.dashboard && backend.dashboard.now ? backend.dashboard.now.game : null
+                width: parent.width; height: gameCol.height + 14
+                Rectangle { id: led; x: 10; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4
+                            color: parent.g ? Tokens.good : Tokens.lineStrong
+                            Rectangle { anchors.centerIn: parent; width: 14; height: 14; radius: 7; z: -1
+                                        visible: parent.parent.g !== null; color: Tokens.tint(Tokens.good, 0.22) } }
+                Column {
+                    id: gameCol; x: 28; width: parent.width - 34; anchors.verticalCenter: parent.verticalCenter; spacing: 1
+                    Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text
+                           text: parent.parent.g ? parent.parent.g.name : Tr.t("No game in front")
+                           font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub
+                           text: parent.parent.g ? Tr.line(parent.parent.g.fps + " FPS")
+                                                 : (backend.settings.on ? Tr.t("Overlays wait for a game") : Tr.t("The overlay is off"))
+                           font.family: Tokens.font; font.pixelSize: 12 }
                 }
             }
         }
-        Item {                          // version line (a new version: says so, opens About)
-            x: 12; y: parent.height - 46; width: parent.width - 24; height: 46
-            Rectangle { width: parent.width; height: 1; color: Tokens.line }
-            Text { x: 10; anchors.verticalCenter: parent.verticalCenter
-                   text: backend.update.state === "available" ? Tr.line(Tr.t("Update available: ") + backend.update.version)
-                                                              : Tr.line(Tr.t("Version ") + backend.version)
-                   color: backend.update.state === "available" ? Tokens.accent : Tokens.dim
-                   font.family: Tokens.font; font.pixelSize: 12
-                   font.weight: backend.update.state === "available" ? Font.DemiBold : Font.Normal
-                   MouseArea { anchors.fill: parent; enabled: backend.update.state === "available"
-                               cursorShape: Qt.PointingHandCursor; onClicked: win.goTo("About") } }
-            Text { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                   text: "GitHub"; color: ghMouse.containsMouse ? Tokens.accentHover : Tokens.accent
-                   font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.DemiBold
-                   MouseArea { id: ghMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                               onClicked: Qt.openUrlExternally("https://github.com/unrealhamed/Lmonitor") } }
-        }
     }
 
+    Item {                              // toolbar: Back, the group's name, its pages as tabs
+        id: toolbar
+        opacity: win.sideIn                  // after the start animation it comes in with the sidebar
+        x: side.x + side.width + 28; y: 12
+        width: parent.width - x - 28; height: 50; z: 3
+        Rectangle {
+            id: backBtn
+            visible: win.hist.length > 0
+            width: visible ? 40 : 0; height: 40; radius: 12
+            anchors.verticalCenter: parent.verticalCenter
+            color: backMa.containsMouse ? Tokens.accentA(0.26) : Tokens.accentA(0.15)
+            border.width: 1; border.color: Tokens.accentA(0.45)
+            Icon { anchors.centerIn: parent; name: "back"; size: 24; stroke: 3; color: Tokens.accent }
+            MouseArea { id: backMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: win.goBack() }
+        }
+        Text {
+            id: tbTitle
+            x: backBtn.width + (backBtn.visible ? 12 : 0); anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: subT.visible ? -9 : 0
+            readonly property string g: win.groupOf(win.page)
+            text: Tr.t(g === "set" ? "Settings" : (win.groups.filter(function (x) { return x.key === g })[0] || {label: ""}).label)
+            color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 22; font.weight: Font.Bold
+        }
+        Text {                          // a short line under the name (the page's `subtitle`)
+            id: subT
+            visible: text !== ""; x: tbTitle.x; y: tbTitle.y + tbTitle.height - 1
+            text: content.item && content.item.subtitle ? content.item.subtitle : ""
+            color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9
+        }
+        Rectangle {                     // the group's pages
+            id: tabs
+            readonly property var idx: win.groupPages(win.groupOf(win.page))
+            visible: idx.length > 1
+            x: tbTitle.x + Math.max(tbTitle.width, subT.visible ? subT.width : 0) + 18; anchors.verticalCenter: parent.verticalCenter
+            width: tabRow.width + 6; height: 34; radius: 11; color: Tokens.well
+            Rectangle {                 // the chosen tab: a raised tile that slides
+                id: tabTile
+                property Item at: null
+                visible: at !== null
+                x: at ? at.x + 3 : 3; y: 3; width: at ? at.width : 0; height: 28; radius: 8
+                color: Tokens.raised; border.width: 1; border.color: Tokens.line
+                Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            }
+            Row {
+                id: tabRow; x: 3; y: 3
+                Repeater {
+                    model: tabs.idx
+                    Item {
+                        readonly property bool on: modelData === win.page
+                        onOnChanged: if (on) tabTile.at = this
+                        Component.onCompleted: if (on) tabTile.at = this
+                        width: tabTxt.implicitWidth + 30; height: 28
+                        Text { id: tabTxt; anchors.centerIn: parent; text: Tr.t(win.pages[modelData].label)
+                               color: parent.on || tabMa.containsMouse ? Tokens.text : Tokens.sub
+                               font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold; opacity: parent.on || tabMa.containsMouse ? 1 : 0.85 }
+                        MouseArea { id: tabMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: win.show(modelData, false) }
+                    }
+                }
+            }
+        }
+    }
+    Loader {                            // the page's own controls, on the title's line (its `acts`)
+        id: pageActs
+        z: 4
+        x: toolbar.x + toolbar.width - width; y: toolbar.y + (toolbar.height - height) / 2
+        sourceComponent: content.item && content.item.acts ? content.item.acts : null
+    }
+    MouseArea {                         // the mouse's back button
+        anchors.fill: parent; acceptedButtons: Qt.BackButton; z: -1
+        onClicked: win.goBack()
+    }
+
+    Item {                              // the page scrolls inside this; a little wider, for the panels' shadows
+    id: pageArea
+    clip: true
+    x: toolbar.x - 16; y: toolbar.y + toolbar.height
+    width: toolbar.width + 32; height: parent.height - y
     Loader {
         id: content
-        x: side.width + 28; y: 22
-        width: parent.width - x - 28; height: parent.height - 44
+        // like the design: a page is at most 1120 wide, in the middle; the drawing of the PC takes all
+        width: win.page === 0 ? toolbar.width : Math.min(1120, toolbar.width)
+        x: (parent.width - width) / 2; y: 8; height: parent.height - y - (win.page === 0 ? 14 : 0)
         source: win.pages[win.page].src
+        opacity: 0
+        onLoaded: { opacity = 0; fadeIn.restart() }
+        NumberAnimation { id: fadeIn; target: content; property: "opacity"; from: 0; to: 1; duration: Motion.reduced ? 0 : 180; easing.type: Easing.OutCubic }
+    }
     }
     // A new version: shown on every page until installed or "Later" (comes back for the
     // next version, or after a restart).
@@ -178,8 +327,8 @@ Window {
         readonly property bool on: backend.update.state === "available" && backend.update.version !== stage.laterVersion
         visible: on
         z: 10
-        x: content.x; y: stage.height - height - 16
-        width: content.width; height: 56; radius: Tokens.radius
+        x: toolbar.x; y: stage.height - height - 16
+        width: toolbar.width; height: 56; radius: Tokens.radius
         color: Tokens.card; border.width: 1; border.color: Tokens.accentA(0.6)
         Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: Tokens.accent }
         Text { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 330; elide: Text.ElideRight
@@ -193,20 +342,28 @@ Window {
     }
     Rectangle {                              // while it downloads (1.31.2: the real progress, size and speed)
         visible: !backend.update.mandatory && ["downloading", "verifying", "ready"].indexOf(backend.update.state) >= 0
-        z: 10; x: content.x; y: stage.height - height - 16
-        width: content.width; height: upg.implicitHeight + 32; radius: Tokens.radius
+        z: 10; x: toolbar.x; y: stage.height - height - 16
+        width: toolbar.width; height: upg.implicitHeight + 32; radius: Tokens.radius
         color: Tokens.card; border.width: 1; border.color: Tokens.accentA(0.6)
         UpdateProgress { id: upg; x: 22; y: 16; width: parent.width - 44; u: backend.update; visible: parent.visible }
     }
     Card {                                  // shown instead of a blank page when a page cannot load
         visible: content.status === Loader.Error
-        x: content.x; y: content.y + 20; width: Math.min(content.width, 820); height: Math.min(content.height - 40, 420)
+        x: toolbar.x; y: pageArea.y + 20; width: Math.min(toolbar.width, 820); height: Math.min(pageArea.height - 40, 420)
         Text { x: 20; y: 16; text: Tr.t("This page could not be loaded"); color: Tokens.danger
                font.family: Tokens.font; font.pixelSize: 18; font.bold: true }
         Text { x: 20; y: 50; width: parent.width - 40; height: parent.height - 66; wrapMode: Text.WrapAnywhere
                elide: Text.ElideRight; color: Tokens.sub; text: backend.qmlErrors || Tr.t("See the console window.")
                font.family: "Consolas"; font.pixelSize: 11 }
     }
+    }
+    SearchPalette {                          // Ctrl+K: go to any page by name
+        id: palette
+        z: 60
+        width: win.width / win.zoom; height: win.height / win.zoom
+        transform: Scale { xScale: win.zoom; yScale: win.zoom }
+        pages: win.pages
+        onPicked: function (i) { win.show(i, false) }
     }
     // the startup intro (intro2d/Intro2D.qml): plain 2D items, light enough for weak PCs
     Loader {

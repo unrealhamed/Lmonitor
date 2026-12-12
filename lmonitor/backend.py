@@ -6,6 +6,7 @@ toolkit, and nothing here blocks on the UI thread's behalf.
 """
 import getpass
 import json
+from collections import deque
 import math
 import platform
 import re
@@ -15,13 +16,13 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, Profiles, NetUsage, NetMeter, WhatsNew,
-                             Alerts, SessionReport, windows_build, Paths, Baseline, Insights, AsusFans,
+                             Alerts, SessionReport, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans,
                              DriveTemps)
 
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
@@ -251,7 +252,8 @@ class Backend:
         # the system drive (the one holding C:) for the disk row
         sysd = str(inf.letter_disk.get("C", "")) if inf.letter_disk else ""
         g = self.gpu
-        limit = "power" if g.power_limit else "thermal" if g.thermal else None
+        # "none" = the driver says nothing holds the clock back; None = it does not say (AMD, Intel)
+        limit = "power" if g.power_limit else "thermal" if g.thermal else "none" if g.thermal is False and not g.stale else None
         h = tel.history
         return {
             "cpu": {"temp": s.get("c_temp"), "use": s.get("c_use"), "clock": s.get("c_clk"), "power": cp},
@@ -381,7 +383,11 @@ class Backend:
     # ---- worker-thread side
     def sample(self):
         """One telemetry reading (call from a worker thread, never the UI)."""
-        snap = self.telemetry.sample()
+        try:
+            snap = self.telemetry.sample()
+        except Exception:
+            self.telemetry.snap = {}            # nothing old is shown as if it were read now
+            raise
         game_fps = self._game_fps()
         # Reading the CPU sensors makes the sensor library visit every CPU core, which a game
         # can feel; while a game runs it is done every 2 s instead of every second. With nothing
@@ -395,6 +401,11 @@ class Backend:
             pass
         if self.settings["alerts_on"]:
             try:
+                st = self.settings
+                self.alerts.configure(st.data.get("alerts_off") or (), st.data.get("alert_cpu"), st.data.get("alert_gpu"))
+                rows = self.telemetry.storage._rows
+                self.alerts.drive_free = min((r["free"] / r["total"] for r in rows if r["total"] > 8 * 1024 ** 3), default=None)
+                self.alerts.batt_health = self._batt_health()
                 self.alerts.check(snap, game_fps, thermal=self.gpu.thermal)
             except Exception:
                 Logger.error("alerts")
@@ -423,6 +434,14 @@ class Backend:
     FAN_LIST_TTL = 0.2          # s; the bar, both graph overlays and the charts share one reading
     _fl, _fl_t, _graph_fan_t = ([], 0.0), 0.0, 0.0
     _hud_snap, _hud_fan_t, _hud_load = -1.0, 0.0, None
+
+    @property
+    def _hud_cpu(self):
+        return self.__dict__.setdefault("_hud_cpu_", deque(maxlen=4))
+
+    @property
+    def _hud_net(self):
+        return self.__dict__.setdefault("_hud_net_", deque())
 
     @property
     def _fl_lock(self):
@@ -534,6 +553,30 @@ class Backend:
                 "windows": windows_build(), "cpu": self.host.cpu_name_raw or inf.cpu_registry or "",
                 "gpu": self.gpu.display_name() or "", "ram_gb": round(psutil.virtual_memory().total / 1024 ** 3)}
 
+    def _batt_health(self):
+        """The battery's charge now against its first one, in % (None = not reported)."""
+        b = (self._layout or {}).get("battery") or {}
+        f, d = b.get("full_wh"), b.get("design_wh")
+        return round(f / d * 100) if f and d else None
+
+    def _home_tips(self):
+        """What to fill the suggestions with when nothing more important was measured:
+        [{sev, text, why, go, icon}] - each from a real reading."""
+        out = []
+        rows = self.telemetry.storage._rows
+        low = min((r for r in rows if r["total"] > 8 * 1024 ** 3), key=lambda r: r["free"] / r["total"], default=None)
+        if low is not None and low["free"] / low["total"] < 0.25:
+            out.append({"sev": "notice", "text": "Drive %s has %d GB free." % (low["mount"].rstrip("\\"), low["free"] / 1024 ** 3),
+                        "why": "Storage shows what takes the space and what can be cleaned safely.", "go": "Storage", "icon": "disk"})
+        h = self._batt_health()
+        if h is not None:
+            out.append({"sev": "ok" if h >= 80 else "notice", "text": "The battery holds %d%% of its first charge." % h,
+                        "why": "That is healthy." if h >= 80 else "It has worn a little: the time away from the charger is shorter than when new.",
+                        "go": "Your PC", "icon": "battery"})
+        if not self.scanner.issues:
+            out.append({"sev": "info", "text": "No PC check yet.", "why": "A read-only check takes about a minute.", "go": "PC check", "icon": "shield"})
+        return out
+
     def insights(self, now=None):
         """Status lines + insights for Home. Rebuilt at most once a minute (it reads the
         session file), and the PC's baseline is compared once an hour."""
@@ -558,6 +601,12 @@ class Backend:
         except Exception:
             Logger.error("insights")
             items = []
+        try:
+            learning = [i for i in items if i.get("text") == "Lmonitor is still learning your PC."]
+            items = [i for i in items if i not in learning] + self._home_tips()
+            items = items or learning
+        except Exception:
+            Logger.error("home tips")
         self._ins = {"items": items, "status": self._status_rows()}
         return self._ins
 
@@ -645,21 +694,22 @@ class Backend:
         Some slots are kept outside the chart, so a new point is already drawn before it
         scrolls into view. Anchored on the newest reading, so the last slot holds a value."""
         if not seconds:
-            n, span, period, hist = 40, Hud.REALTIME_SECONDS, Hud.REALTIME_PERIOD, self.hud_hist
+            n, span, period, hist = int(Hud.REALTIME_SECONDS / Hud.REALTIME_SLOT), Hud.REALTIME_SECONDS, self.hud_period(), self.hud_hist
             # a short hole (a page change, a busy moment) is joined; see sample()
             gap = max(4 * period, 2.5, self.telemetry.interval * 2.2)
         else:
-            n, span, period, hist = 60, seconds, self.telemetry.interval, self.graphs
+            n, span, period, hist = 120, seconds, Hud.REALTIME_PERIOD, self.hud_hist
             gap = max(GraphHistory.MAX_GAP, self.telemetry.interval * 2.2)
         width = span / n
         late = period * 1.2                          # how long a reading may take to arrive
-        extra = math.ceil(late / width) + 3
+        extra = math.ceil((late + self.slow_late()) / width) + 3
         latest = hist.latest() or time.time()
         s = hist.series(width * (n + extra), n + extra, latest, gap)
         if hist is not self.graphs and not s.get("fans"):    # no fast fan readings: the 1-2 s ones
             s["fans"] = self.graphs.series(width * (n + extra), n + extra, latest,
                                            max(GraphHistory.MAX_GAP, self.telemetry.interval * 2.2))["fans"]
         s["extra"], s["delay_ms"] = extra, (width + late) * 1000.0
+        s["slow_ms"] = s["delay_ms"] + self.slow_late() * 1000.0
         s["points"], s["slot_ms"] = n, width * 1000.0
         return s
 
@@ -729,6 +779,9 @@ class Backend:
                            "missing" if "not found" in (fps.status or "") else "idle")},
             "safe": {"active": self.safe_active, "game": self.safe_game},
             "now": self.now_box(),
+            # every drive with a letter (Classic Home, 1.40.0): free / total in GB, % used
+            "drives": [{"mount": r["mount"].rstrip("\\"), "free_gb": r["free"] / 1024 ** 3,
+                        "total_gb": r["total"] / 1024 ** 3, "use": r["pct"]} for r in rows[:6]],
             "yp": self._yp_safe() if self.yourpc_open else None,
         }
 
@@ -787,7 +840,8 @@ class Backend:
     def pc_info(self, score=None):
         """The "This PC" card: up time, battery, power plan, last PC check. Cheap: the power
         plan is read on its own thread every 5 minutes, the rest are single quick calls."""
-        out = {"windows": self.telemetry.info.windows or ""}
+        inf = self.telemetry.info
+        out = {"windows": inf.windows or "", "driver": inf.nvidia_driver or (inf.gpu_drivers[0][1] if inf.gpu_drivers else "")}
         try:
             if self._boot is None:
                 self._boot = psutil.boot_time()
@@ -964,7 +1018,8 @@ class Backend:
 
     def ui_style(self, mode=None, accent=None):
         """Colors and size of the window (plain data, no UI)."""
-        d = Theme.ui_colors(mode or self.settings["ui_mode"], accent or self.settings["ui_accent"])
+        d = Theme.ui_colors(mode or self.settings["ui_mode"], accent or self.settings["ui_accent"],
+                            self.settings.data.get("ui_solid") is True)
         d["zoom"] = self.settings["ui_scale"] / 100.0
         return d
 
@@ -1001,21 +1056,29 @@ class Backend:
         items (cheap, from memory) are refreshed on every call."""
         need = self.overlay_model.need()
         now = time.monotonic()
+        card = self.settings.get("ov_design") == "card"
+        game = game or card             # the card's rings move all the time: read for them twice a second
         period = OverlayModel.FAST if game else max(0.5, float(self.settings["refresh"]))
         if now - self._sys_t >= period - 0.05 or not self._sys_cache:
-            self._sys_cache = self.overlay_model.system(need, fast=game)
+            try:
+                self._sys_cache = self.overlay_model.system(need, fast=game)
+                self._sys_ok = now
+            except Exception:
+                Logger.error("overlay reading")
+                if now - self._sys_ok > self.OLD_AFTER:     # it fails again and again: "--", not the last numbers
+                    self._sys_cache = {}
             self._sys_t = now
         out = dict(self._sys_cache)
         if need.get("FPS"):
             om = self.overlay_model
-            if self.settings.get("ov_design") == "card":
-                # 1.31.5: the Card's graph has a fixed time scale (the newest CARD_GRAPH_SECS s)
-                items, graph = om.frames(True, OverlayModel.CARD_GRAPH_SECS)
-            else:
-                items, graph = om.frames(om.show.get("graph", False))
+            # 1.31.5: the graph has a fixed time scale (the newest CARD_GRAPH_SECS s); 1.40.0: the bar's too
+            items, graph = om.frames(card or om.show.get("graph", False), OverlayModel.CARD_GRAPH_SECS)
             out.update(items)
             out["__graph"] = graph
         return out
+
+    OLD_AFTER = 6.0             # s without a new reading before a number is no longer shown as live
+    _sys_ok = 0.0
 
     def overlay_changed(self):
         """Settings changed: read the sensors again on the next round."""
@@ -1085,7 +1148,7 @@ class Backend:
         # 1.31.2: the Card design's fixed values (plain texts; the card draws them its own way)
         card = {k: texts.get(k, ("--", None))[0] for k in OverlayModel.CARD_KEYS if k != "graph"}
         return {"groups": groups, "graph": texts.get("__graph"), "card": card,
-                "graph_gap": texts.get("__graph_gap", 0.0)}
+                "graph_gap": texts.get("__graph_gap", 0.0), "graph_ms": texts.get("__graph_ms", 0.0)}
 
     # ================================================= graph overlay (HUD)
     HUD_POINTS = 60                       # points per chart (the frame-time chart: 2x)
@@ -1093,7 +1156,7 @@ class Backend:
 
     HUD_KEYS = ("fps", "ft", "g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow",
                 "net_down", "net_up", "g_hot")
-    HUD_FAST = {"g_use": True, "g_temp": True, "g_pow": True, "g_clk": False, "g_mem": False}
+    HUD_FAST = {"g_use": True, "g_temp": True, "g_pow": True, "g_clk": True, "g_mem": True}
 
     hud_page_open = False               # the settings page shows a live preview
 
@@ -1113,7 +1176,17 @@ class Backend:
 
     def hud_period(self):
         """Seconds between two graph-overlay readings."""
-        return Hud.REALTIME_PERIOD if self.hud_realtime() else 1.0
+        if not self.hud_realtime():
+            return 1.0
+        return Hud.FPS_PERIOD if self._fps_charted() else Hud.REALTIME_PERIOD
+
+    def _fps_charted(self):
+        """Does a real-time chart show a game's FPS or frame time now? Those come from memory (cheap) and
+        are read 8 times a second; everything else stays at 4."""
+        shown = self.hud_wants_fps() or (self.graph_fast and "fps" in (self.settings.get("graph_lines") or ()))
+        return bool(shown and time.time() - self._fps_seen < 3.0)
+
+    _fps_seen, _hud_rest = 0.0, 0.0
 
     def hud_tick(self, now=None, min_gap=None):
         """One graph-overlay reading when it is due (worker thread). Normal spans reuse the
@@ -1129,6 +1202,10 @@ class Backend:
             return False
         since, self._hud_t = self._hud_t or now - period, now
         live = self.telemetry.snap or {}
+        # the once-a-second reading stopped (a sensor call that never comes back): its numbers are old
+        t_snap = getattr(self.telemetry, "_last", None)
+        if t_snap and not -5 < time.time() - t_snap < self.OLD_AFTER + 2.5 * self.telemetry.interval:
+            live, self._hud_live = {}, {}
         # 1.28.2: a once-a-second value goes in once, when that reading is new. Before, in real time
         # (4 readings a second) the same old value went in 4 times and the line came out in steps;
         # now the line runs straight from one real reading to the next (GraphHistory joins short holes)
@@ -1139,22 +1216,32 @@ class Backend:
         self._hud_snap = stamp
         slow = ("g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow", "net_down", "net_up", "g_hot")
         vals = {k: (live.get(k) if fresh else None) for k in slow}
-        if self.hud_realtime():
+        rest = now - self._hud_rest >= Hud.REALTIME_PERIOD * 0.85 or now < self._hud_rest
+        if self.hud_realtime() and rest:
+            self._hud_rest = now
             try:
-                use, temp, pw, _clk, _mem = self.gpu.read(self.HUD_FAST, nvml_only=True)
+                use, temp, pw, clk, mem = self.gpu.read(self.HUD_FAST, nvml_only=True)
+                self._fast_more = {"g_clk": clk, "g_mem": list(mem) if mem else None}
                 if self.gpu.available:
                     vals.update(g_use=use, g_temp=temp, g_pow=pw, g_hot=self.gpu.hot())
                 # CPU usage from GetSystemTimes (own counters, one cheap call: CpuLoad), RAM from
                 # one call too: both really read 4 times a second
                 if self._hud_load is None:
                     self._hud_load = CpuLoad()
-                vals["c_use"] = self._hud_load.read()
+                # a load is always over a span: the newest second, worked out 4 times a second
+                self._hud_cpu.append(self._hud_load.read())
+                vals["c_use"] = sum(self._hud_cpu) / len(self._hud_cpu)
                 vals["r_use"] = psutil.virtual_memory().percent
+                vals["net_down"], vals["net_up"] = self._net_now()
+                if self.yourpc_open:                # Home / Hardware: the rest of their numbers
+                    self._fast_more.update(drives=self._disk_now(), ram_gb=psutil.virtual_memory().used / 1024 ** 3)
             except Exception:
                 Logger.error("hud fast read")
         prev = self._hud_live or {}
         st = self.fps.recent_stats(since) if self.fps.alive else None
         vals["fps"], vals["ft"] = (st if st else (None, None))
+        if st:
+            self._fps_seen = now
         fans = None
         if self.hud_wants_fans():
             fl, ft = self.fan_list(fast=True, with_time=True)
@@ -1168,6 +1255,102 @@ class Backend:
         self._hud_live = {k: (v if v is not None or fresh or k in ("fps", "ft", "fans") else prev.get(k))
                           for k, v in vals.items()}
         return True
+
+    _fast_more = {}                     # readings only the numbers of Home and Hardware use
+    _io_q = None
+
+    def _disk_now(self):
+        """{Windows' disk number: [read, write]} in MB/s over the newest second."""
+        now = time.monotonic()
+        io = {k[13:]: (c.read_bytes, c.write_bytes) for k, c in (psutil.disk_io_counters(perdisk=True) or {}).items()
+              if k.lower().startswith("physicaldrive")}
+        if self._io_q is None:
+            self._io_q = deque()
+        q = self._io_q
+        if q and now - q[-1][0] > 2.5:
+            q.clear()                               # a pause: start again
+        q.append((now, io))
+        while len(q) > 2 and now - q[1][0] >= 1.0:
+            q.popleft()
+        dt, old = now - q[0][0], q[0][1]
+        if dt < 0.15:
+            return {}
+        return {k: [max(0, r - old[k][0]) / dt / 1e6, max(0, w - old[k][1]) / dt / 1e6]
+                for k, (r, w) in io.items() if k in old}
+
+    def _net_now(self):
+        """Download / upload in bytes a second over the newest second, from Windows' own byte counters
+        of the real adapters (about 1 ms a call). (None, None) when Windows does not answer."""
+        table = interface_table()
+        now = time.monotonic()
+        if not table:
+            self._hud_net.clear()
+            return None, None
+        up = [t for t in table.values() if t.up and t.hardware] or [t for t in table.values() if t.up]
+        cur = (now, len(up), sum(t.recv for t in up), sum(t.sent for t in up))
+        q = self._hud_net
+        if q and (q[-1][1] != cur[1] or now - q[-1][0] > 2.5 or cur[2] < q[-1][2] or cur[3] < q[-1][3]):
+            q.clear()                               # an adapter came or went, or a pause: start again
+        q.append(cur)
+        while len(q) > 2 and now - q[1][0] >= 1.0:
+            q.popleft()
+        dt = cur[0] - q[0][0]
+        if dt < 0.15:
+            return None, None
+        return (cur[2] - q[0][2]) / dt, (cur[3] - q[0][3]) / dt
+
+    # the small live charts of the window (Your PC, Classic, Network usage): the newest LIVE_SECS
+    LIVE_SECS = 30
+    LIVE_KEYS = ("c_use", "g_use", "r_use", "c_temp", "g_temp", "net_down", "net_up")
+
+    def live_view(self):
+        """Their lines on fixed time slots (as the real-time charts) and the newest readings."""
+        w = Hud.REALTIME_PERIOD
+        n = int(self.LIVE_SECS / w)
+        late = w * 1.5
+        delay, slow = w + late, w + late + self.slow_late()
+        extra = math.ceil(slow / w) + 2
+        latest = self.hud_hist.latest() or time.time()
+        s = self.hud_hist.series(w * (n + extra), n + extra, latest, max(2.5, self.telemetry.interval * 2.2))
+        live = self._hud_live or {}
+        out = {k: [None if v is None else round(v, 1) for v in s.get(k) or []] for k in self.LIVE_KEYS}
+        out.update(points=n, extra=extra, end_ms=s["end_ms"], slot_ms=w * 1000.0, delay_ms=delay * 1000.0,
+                   slow_ms=slow * 1000.0, now=self._now_numbers(live))
+        return out
+
+    _now_held, _now_t = None, 0.0
+
+    def _now_numbers(self, live):
+        """The readings for the numbers of the window: all of them together, once per Refresh interval
+        (a second), as up to 1.31.5 - 4 times a second they could not be read. The lines next to them
+        still follow every reading."""
+        now, out = time.monotonic(), self._now_fresh(live)
+        if (self._now_held is None or set(out) != set(self._now_held)
+                or not 0 <= now - self._now_t < self.telemetry.interval - 0.05):
+            self._now_held, self._now_t = out, now
+        return self._now_held
+
+    def _now_fresh(self, live):
+        snap = self.telemetry.snap or {}
+        out = {k: live.get(k) for k in self.LIVE_KEYS + ("g_pow", "c_pow", "g_hot")}
+        out["fans"] = [round(r) for _, r in live.get("fans") or [] if r is not None]
+        out["c_clk"] = snap.get("c_clk")
+        out.update(self._fast_more)
+        if out.get("g_clk") is None:
+            out["g_clk"] = snap.get("g_clk")
+        return out
+
+    # readings that come once a second (the sensor library): their line is drawn this much later, so
+    # the next reading is there before the line needs it and its end never jumps
+    SLOW_LATE, SLOW_LATE_GAME = 1.1, 2.4        # while a game runs these are read every 2 s
+
+    def slow_late(self):
+        try:
+            late = self.SLOW_LATE_GAME if self.cpu._bg.period > 1.5 else self.SLOW_LATE
+        except Exception:
+            late = self.SLOW_LATE
+        return max(late, self.telemetry.interval * 1.1)
+    SLOW_KEYS = ("c_temp", "c_pow", "fans")
 
     def hud_wants_fans(self):
         return self.graph_fast or any("fans" in self.settings[p + "items"] for p in self._hud_active())
@@ -1232,6 +1415,14 @@ class Backend:
             return f"{v:.1f}"
         return f"{v:.0f}"
 
+    @property
+    def _hud_held(self):
+        return self.__dict__.setdefault("_hud_held_", {})
+
+    @property
+    def _hud_calm(self):
+        return self.__dict__.setdefault("_hud_calm_", {})
+
     def hud_views(self):
         """One view per graph overlay (1 and 2)."""
         return [self.hud_view(p) for p in Settings.HUD_PREFIXES]
@@ -1247,11 +1438,11 @@ class Backend:
         S = self.settings
         realtime = S[prefix + "window"] == 0
         sec = Hud.REALTIME_SECONDS if realtime else S[prefix + "window"]
-        n = 40 if realtime else self.HUD_POINTS
+        n = int(sec / Hud.REALTIME_SLOT) if realtime else self.HUD_POINTS
         w = sec / n
         period = self.hud_period()            # readings come at the fastest overlay's pace
         late = period * 1.5                                  # a reading may come this late
-        extra = math.ceil(late / w) + 2
+        extra = math.ceil((late + (self.slow_late() if realtime else 0)) / w) + 2
         now = time.time()
         latest = self.hud_hist.latest() or now
         # a once-a-second value is joined to the next one (it is not read 4 times a second)
@@ -1260,24 +1451,34 @@ class Backend:
         raw = self.hud_hist.raw(latest - sec)
         accent, colors = Hud.theme(S[prefix + "theme"])
         live = self._hud_live or {}
+        # the line follows every reading, the number next to it stays readable (see CalmNumbers)
+        calm = self._hud_calm.setdefault(prefix, CalmNumbers({"fps": 1.0, "ft": 0.3})).read(
+            {k: live.get(k) for k in ("fps", "ft")}, now, worst=("ft",)) if realtime else {}
+        # the other numbers once a second, all together
+        t_, held = self._hud_held.get(prefix, (0.0, None))
+        if held is None or set(held) != set(live) or not 0 <= now - t_ < 0.95:
+            held = dict(live)
+            self._hud_held[prefix] = (now, held)
         items = []
         for i, key in enumerate(S[prefix + "items"]):
             title, unit, fixed = Hud.ITEMS[key]
             if key == "fans":
-                items.append(self._hud_fans_item(s, raw, live, n + extra, colors, i))
+                items.append(self._hud_fans_item(s, raw, held, n + extra, colors, i))
                 continue
             if key == "g_temp":
-                items.append(self._hud_gpu_temp_item(s, raw, live, n + extra, colors, i))
+                items.append(self._hud_gpu_temp_item(s, raw, held, n + extra, colors, i))
                 continue
             series = list(s.get(key) or [None] * (n + extra))
             seen = [v[key] for _, v in raw if v.get(key) is not None]
             items.append({"key": key, "title": title, "unit": unit,
-                          "text": self._hud_text(key, live.get(key)),
+                          "text": self._hud_text(key, calm.get(key, held.get(key))),
                           "series": series,
                           "max": fixed or self._nice_max(seen, self.HUD_FLOOR.get(key, 10)),
                           "lo": self._hud_text(key, min(seen)) if seen else "--",
                           "hi": self._hud_text(key, max(seen)) if seen else "--",
                           "color": colors[i % len(colors)]})
+        for it in items:
+            it["late_ms"] = self.slow_late() * 1000.0 if realtime and it["key"] in self.SLOW_KEYS else 0.0
         return {"items": items, "accent": accent, "window": sec, "realtime": realtime,
                 "points": n, "extra": extra, "end_ms": s["end_ms"], "slot_ms": w * 1000.0,
                 "delay_ms": (w + late) * 1000.0}
@@ -1336,11 +1537,14 @@ class Backend:
         for sid, it in GameSettings.ITEMS.items():
             st = o.settings.get(sid)
             if st:
-                settings.append({"sid": sid, "title": it["title"], "sub": it["sub"],
+                on = GameSettings.state(sid, st)
+                if on is None:
+                    continue
+                settings.append({"sid": sid, "title": it["title"], "sub": it["sub"], "on": on,
                                  "good": bool(st[1]), "text": st[2], "button": it["button"]})
         presets = []
-        for name, title in (("gaming", "Gaming"), ("balanced", "Balanced")):
-            presets.append({"name": name, "title": title,
+        for name, title, sub in o.PRESETS:
+            presets.append({"name": name, "title": title, "sub": sub,
                             "steps": [x[0] for x in o.preset_steps(name)],
                             "note": o.preset_note(name)})
         hist = []
@@ -1418,7 +1622,7 @@ class Backend:
             sm = s["summary"]
             items.append({"id": s["id"], "game": self.game_name(s["game"]),
                           "when": self._when(s["start"]),
-                          "duration": SessionView.clock(s["duration"]),
+                          "duration": self.total_time(s["duration"]),
                           "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                           "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark"))})
         bench = self.sessions.bench
@@ -1489,11 +1693,31 @@ class Backend:
                 "title": own, "game_name": self.file_name(sm["game"]),
                 "bench": bool(sm.get("benchmark")), "trend": SessionReport.trend(sm, earlier),
                 "whatif": SessionReport.what_if(sm),
-                "whatif": SessionReport.what_if(sm),
                 "when": self._when(sm["start"]), "live": bool(sm.get("live")),
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
-                "details": self.session_detail(sid)}
+                "details": self.session_detail(sid), "chart": self.session_chart(sid)}
+
+    CHART_POINTS = 240
+
+    def session_chart(self, sid):
+        """The session's lines for its chart, thinned to CHART_POINTS (the average of each moment;
+        the lowest FPS of it, so a stutter stays visible). Missing readings stay None."""
+        smp = self.session_store.samples(sid) or {}
+        t = smp.get("t") or []
+        n = len(t)
+        if n < 2:
+            return {}
+        step = max(1, -(-n // self.CHART_POINTS))
+        def thin(key, low=False):
+            v, out = smp.get(key) or [], []
+            for i in range(0, n, step):
+                c = [x for x in v[i:i + step] if x is not None]
+                out.append(None if not c else round(min(c) if low else sum(c) / len(c), 1))
+            return out
+        lines = {"fps": thin("fps", True), "c_temp": thin("c_temp"), "g_temp": thin("g_temp")}
+        top = {k: max([x for x in smp.get(k) or [] if x is not None], default=None) for k in ("c_temp", "g_temp")}
+        return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), c_max=top["c_temp"], g_max=top["g_temp"])
 
     # ---- "Export for AI analysis": one plain text file with everything about one session
     AI_COLS = (("t", "time (s)"), ("fps", "FPS"), ("c_use", "CPU %"), ("c_temp", "CPU °C"), ("c_clk", "CPU MHz"),
@@ -1716,7 +1940,9 @@ class Backend:
         self.settings.save()
 
     # ================================================= network usage (Home > Network)
-    USAGE_RANGES = (1, 15, 30)
+    USAGE_RANGES = (1, 7, 15, 30)
+    # the parts of a day on the Network usage page: name, its hours
+    DAY_PARTS = (("Late night", range(0, 6)), ("Morning", range(6, 12)), ("Afternoon", range(12, 18)), ("Evening", range(18, 24)))
     FA_DAYS = ("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه")
     FA_MONTHS = ("ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر",
                  "اکتبر", "نوامبر", "دسامبر")
@@ -1740,21 +1966,43 @@ class Backend:
         return "%d %s" % (n, "AM" if h < 12 else "PM")
 
     @staticmethod
+    def _ampm(h):
+        """0-24 -> '12 AM', '6 AM', '12 PM' ... in both languages (the Network usage page)."""
+        return "%d %s" % (h % 12 or 12, "AM" if h % 24 < 12 else "PM")
+
+    def _ampm_time(self, t):
+        lt = time.localtime(t)
+        return "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "AM" if lt.tm_hour < 12 else "PM")
+
+    def _hours_text(self, a, b):
+        return "%s - %s" % (self._ampm(a), self._ampm(b))
+
+    @staticmethod
     def _size(n):
         return "0 MB" if not n else fmt_size(n)
 
-    def net_usage_view(self, days=1, day=None, hour=-1):
+    def _day_name(self, t, today):
+        """A day in the list: "Today" / "Yesterday" / its weekday and date."""
+        ago = round((today - t) / 86400)
+        if ago in (0, 1):
+            fa = self.settings["language"] == "fa"
+            return (("امروز", "دیروز") if fa else ("Today", "Yesterday"))[ago]
+        return self._date_text(t).rsplit(" ", 1)[0]
+
+    def net_usage_view(self, days=1, day=None, hour=-1, part=-1):
         """Everything the Network usage view shows, as plain data.
         days: 1 / 15 / 30; day: start time of the chosen day (None = the newest);
-        hour: 0-23 to list the programs of one hour, -1 = the whole day."""
+        hour: 0-23 to list the programs of one hour, -1 = the whole day;
+        part: 0-3 the same for one part of the day (DAY_PARTS), with its six hours in "partHours"
+        (hour: one of them)."""
         nu = self.net_usage
         if days not in self.USAGE_RANGES:
             days = 1
         state = ("admin" if nu.error == "admin" else "loading" if nu.busy and not nu.loaded
                  else "error" if nu.error and not nu.loaded else "ready" if nu.loaded else "idle")
         out = {"state": state, "busy": nu.busy, "live": NetUsage.LIVE, "error": "" if nu.error == "admin" else nu.error,
-               "days": days, "hour": hour,
-               "updated": self._date_text(nu.newest, True) + time.strftime("  %H:%M", time.localtime(nu.newest))
+               "days": days, "hour": hour, "part": part,
+               "updated": self._date_text(nu.newest, True) + "  " + self._ampm_time(nu.newest)
                if nu.newest else ""}
         if not nu.loaded:
             # Windows' records cannot be read (no admin rights / a failed copy): still show what
@@ -1770,12 +2018,12 @@ class Backend:
             day = starts[-1]
         total_d, total_u = sum(d["down"] for d in ds), sum(d["up"] for d in ds)
         out.update(total=self._size(total_d + total_u), down=self._size(total_d), up=self._size(total_u),
-                   day=day, dayText=self._date_text(day),
-                   bars=[{"start": d["start"], "label": self._date_text(d["start"], True),
+                   day=day, dayText=self._date_text(day), dayName=self._day_name(day, starts[-1]),
+                   bars=[{"start": d["start"], "label": self._date_text(d["start"], True), "name": self._day_name(d["start"], starts[-1]),
                           "day": time.localtime(d["start"]).tm_mday,
                           "down": d["down"] / top, "up": d["up"] / top,
                           "text": self._size(d["down"] + d["up"]), "sel": d["start"] == day} for d in ds])
-        hours, progs = nu.day(day, None if hour < 0 else hour)
+        hours, progs = nu.day(day, hour if hour >= 0 else self.DAY_PARTS[part][1] if 0 <= part < 4 else None)
         hmax = max([h["down"] + h["up"] for h in hours] or [0]) or 1
         out["hours"] = [{"h": i, "down": h["down"] / hmax, "up": h["up"] / hmax,
                          "text": self._size(h["down"] + h["up"]), "empty": not (h["down"] or h["up"])}
@@ -1788,6 +2036,18 @@ class Backend:
                              "down": self._size(h["down"]), "up": self._size(h["up"]),
                              "frac": (h["down"] + h["up"]) / hmax, "now": today and i == now.tm_hour}
                             for i, h in enumerate(hours) if h["down"] or h["up"]]
+        sums = [sum(hours[h]["down"] + hours[h]["up"] for h in hs) for _, hs in self.DAY_PARTS]
+        out["parts"] = [{"name": n, "range": self._hours_text(hs[0], hs[-1] + 1), "text": self._size(v),
+                         "frac": v / (max(sums) or 1), "empty": not v, "sel": i == part}
+                        for i, ((n, hs), v) in enumerate(zip(self.DAY_PARTS, sums))]
+        hs = self.DAY_PARTS[part][1] if 0 <= part < 4 else []       # the hours of the chosen part
+        vals = [hours[h]["down"] + hours[h]["up"] for h in hs]
+        out["partHours"] = [{"h": h, "range": self._hours_text(h, h + 1), "text": self._size(v), "frac": v / (max(vals) or 1),
+                             "empty": not v, "sel": h == hour, "later": today and h > now.tm_hour} for h, v in zip(hs, vals)]
+        out["hourText"] = self._hours_text(hour, hour + 1) if hour >= 0 else ""
+        best = max(range(24), key=lambda i: hours[i]["down"] + hours[i]["up"])
+        most = hours[best]["down"] + hours[best]["up"]
+        out["peak"] = {"range": self._hours_text(best, best + 1), "text": self._size(most)} if most else None
         dd, du = sum(h["down"] for h in hours), sum(h["up"] for h in hours)
         out.update(dayTotal=self._size(dd + du), dayDown=self._size(dd), dayUp=self._size(du))
         pmax = max([p["down"] + p["up"] for p in progs] or [0]) or 1

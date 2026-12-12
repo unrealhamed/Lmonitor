@@ -49,8 +49,8 @@ Item {
         Behavior on color { ColorAnimation { duration: 250 } }
     }
     Text {
-        x: l.lx; y: l.ly + 19; width: 200; elide: Text.ElideRight
-        text: l.sub; color: Tokens.ypDim
+        x: l.lx; y: l.ly + 19; width: 200; elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6
+        text: Tr.line(l.sub); color: Tokens.ypDim
         font.family: Tokens.font; font.pointSize: 7.875
     }
 }

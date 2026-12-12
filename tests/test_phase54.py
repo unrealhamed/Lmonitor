@@ -47,16 +47,17 @@ chk("last session has its length, 1% low and start", '"low1": sm.get("low1")' in
 
 page = read(*Q, "yourpc", "YourPcPage.qml")
 lp = read(*Q, "yourpc", "LivePanel.qml")
+# 1.40.0: live usage, the parts and the system next to the drawing; the part's details when one is open
 chk("Home shows the live panel, part details when a part is open", "LivePanel {" in page and 'showLive: page.openPart === ""' in page)
-chk("the three switches on Home", page.count("QuickSwitch {") == 3 and 'backend.setHudSetting(0, "hud_on", v)' in page
+chk("the live panel lists the parts and opens them", all(k in lp for k in ('p: "ram"', 'p: "fans"', 'p: "pipes"', 'p: "battery"', 'p: "board"', "lp.pick(modelData)", "page.open(p, -1, -1)")))
+chk("the three switches on Home", page.count("Sw { label:") == 3 and "property Component acts" in page and 'backend.setHudSetting(0, "hud_on", v)' in page
     and "backend.setAutostart(v)" in page)
-chk("panel: cards, RAM, storage (1.23.3: was video memory), network, disk, last session",
-    all(k in lp for k in ('name: "GPU"', 'name: "CPU"', 'name: "RAM"', 'name: "Storage"',
-                          'name: "Network"', 'name: "Disk"', '"Last game session"', '"No session recorded yet"')))
-chk("CPU / GPU cards show the load (1.24.0: design M, a line of the last minute)", "LiveSpark {" in lp and "Math.round(gu.v * lp.countK)" in lp)
+chk("panel: cards, RAM, warnings, network, disk, last session",
+    all(k in lp for k in ('name: "GPU"', 'name: "CPU"', 'title: "RAM"', 'title: "Recent alerts"',
+                          'title: "Network"', 'title: "Disk"', '"Last game session"')))
+chk("CPU / GPU cards show the load (1.24.0: design M, a line of the last minute)", "LiveTrace {" in lp and "Math.round(gu.v * lp.countK)" in lp)
 chk("numbers glide in 300 ms (on the page clock since 1.27.0)", "gl.k + dt / 0.3" in lp)
-ms = read(*Q, "yourpc", "parts", "MirrorSpark.qml")
-chk("network chart slides on the page clock (no second clock)", "Motion.t;" in ms and "Clock.now" not in ms)
+chk("every small chart of the window is the one LiveLine", "LiveLine {" in read(*Q, "components", "LiveTrace.qml"))
 chk("small window: the page scrolls, panel below", "interactive: page.narrow" in page)
 
 # ---- Export for AI analysis

@@ -1,12 +1,11 @@
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Shapes
 import Lmonitor
 import "../components"
 import "ease.js" as E
 
-// The 2D layer of the startup intro (the prototype's .ov): the dark background with its radial
-// light and vignette, the Lmonitor mark (0 .. 1.45 s) and this computer's brand (1.0 .. 2.8 s),
+// The 2D layer of the startup intro (the prototype's .ov): the app's own background, the
+// Lmonitor mark (0 .. 1.45 s) and this computer's brand (1.0 .. 2.8 s),
 // as plain QML bound to the intro's clock t (Intro2D.qml plays the laptop / desktop PC above it).
 Item {
     id: ov
@@ -26,18 +25,11 @@ Item {
         anchors.fill: parent
         opacity: 1 - ov.fadeK
         visible: opacity > .001
-        Shape {
-            anchors.fill: parent
-            ShapePath {
-                strokeWidth: -1
-                fillGradient: RadialGradient {
-                    centerX: ov.width / 2; centerY: ov.height * 0.45; focalX: centerX; focalY: centerY
-                    centerRadius: Math.max(ov.width, ov.height) * 0.7; focalRadius: 0
-                    GradientStop { position: 0; color: "#121A26" } GradientStop { position: 0.7; color: "#0B0E13" } GradientStop { position: 1; color: "#0B0E13" }
-                }
-                PathRectangle { x: 0; y: 0; width: ov.width; height: ov.height }
-            }
-        }
+        // exactly what the app itself is drawn on, in light and in dark: when the app takes over,
+        // nothing behind the drawing changes (1.40.0: in light mode the stage was black and the
+        // start ended in a jump from black to white)
+        Rectangle { anchors.fill: parent; color: Tokens.bg0 }
+        Wallpaper { anchors.fill: parent; mirrored: false }
     }
     Item {
         id: canvas
@@ -76,7 +68,7 @@ Item {
                 Text {
                     readonly property real k: E.prog(ov.t, 0.3, 0.5, "out")
                     x: -150; width: 300; y: 32 + 14 * (1 - k); horizontalAlignment: Text.AlignHCenter
-                    text: "Lmonitor"; color: "#E6EAF0"; opacity: k
+                    text: "Lmonitor"; color: Tokens.text; opacity: k
                     font.family: Tokens.fontDisplay; font.pixelSize: 32; font.weight: Font.ExtraBold
                 }
                 }
@@ -123,7 +115,7 @@ Item {
                                 opacity: Math.min(1, k * 1.6)
                                 transform: [Rotation { axis { x: 1; y: 0; z: 0 } origin.y: 46; angle: -70 * (1 - Math.min(1, k)) },
                                             Translate { y: 40 * (1 - k) }]
-                                Text { id: letter; text: modelData; color: "#AEB8C6"
+                                Text { id: letter; text: modelData; color: Tokens.light ? "#5B6677" : "#AEB8C6"
                                        font.family: Tokens.font; font.pixelSize: 92; font.weight: Font.ExtraBold }
                                 // the metallic shine passing over the letters
                                 Item {
@@ -149,25 +141,11 @@ Item {
                     x: -500; width: 1000; y: 82; horizontalAlignment: Text.AlignHCenter
                     opacity: false ? 1 : E.prog(ov.t, 1.6, 0.5, "ease")
                     textFormat: Text.StyledText
-                    text: Tr.line(Tr.t("Detected: ") + "<b><font color='#E6EAF0'>" + Tr.t(ov.laptop ? "Laptop" : "Desktop") + "</font></b>"
+                    text: Tr.line(Tr.t("Detected: ") + "<b><font color='" + Tokens.text + "'>" + Tr.t(ov.laptop ? "Laptop" : "Desktop") + "</font></b>"
                                   + [ov.laptop ? ov.plan.family || "" : ov.plan.board || ov.plan.family || "", ov.plan.cpu || "", ov.plan.gpu || ""].filter(function (x) { return x !== "" }).map(function (x) { return " · " + x }).join(""))
-                    color: "#8A93A3"; font.family: Tokens.font; font.pixelSize: 15
+                    color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 15
                 }
                 }
             }
-    }
-    Shape {                                      // the vignette
-        anchors.fill: parent
-        opacity: 1 - ov.fadeK
-        visible: opacity > .001
-        ShapePath {
-            strokeWidth: -1
-            fillGradient: RadialGradient {
-                centerX: ov.width / 2; centerY: ov.height * 0.45; focalX: centerX; focalY: centerY
-                centerRadius: Math.max(ov.width, ov.height) * 0.75; focalRadius: 0
-                GradientStop { position: 0; color: "transparent" } GradientStop { position: 0.55; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.55) }
-            }
-            PathRectangle { x: 0; y: 0; width: ov.width; height: ov.height }
-        }
     }
 }

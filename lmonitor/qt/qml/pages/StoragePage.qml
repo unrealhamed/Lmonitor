@@ -28,125 +28,141 @@ Item {
     }
     function fmt(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1) + Tr.t(" GB") : b >= 1048576 ? (b / 1048576).toFixed(0) + Tr.t(" MB") : Math.round(b / 1024) + Tr.t(" KB") }
 
-    PageHeader {
-        id: head; width: parent.width
-        kicker: page.busy ? (page.d.progress ? Tr.line(Tr.t("Scanning ") + page.d.progress) : Tr.t("Working…")) : Tr.t("Find what takes space and clean safely")
-        title: Tr.t("Storage")
-        Pill { label: Tr.t("Re-scan"); onClicked: if (!page.busy) tools.storScanCaches() }
+    // 1.40.0: the approved design - the drives, then the cache list, then big folders / files
+    property Component acts: Component {
+        Pill { icon: "refresh"; label: page.busy ? Tr.t("Working…") : Tr.t("Re-scan"); onClicked: if (!page.busy) tools.storScanCaches() }
     }
-    ResultBanner { id: banner; y: head.height + 8; width: parent.width
-                   result: page.d.last; onDismissed: tools.storDismiss() }
 
     Flickable {
-        y: head.height + 8 + (banner.visible ? banner.height + page.g : 0)
-        width: parent.width; height: parent.height - y
-        contentWidth: width; contentHeight: body.height + 8
-        clip: true; boundsBehavior: Flickable.StopAtBounds
+        anchors.fill: parent
+        contentWidth: width; contentHeight: body.height + 32
+        boundsBehavior: Flickable.StopAtBounds
         Column {
-            id: body; width: parent.width - 8; spacing: page.g
-
-            Flow {                                           // drives
-                width: parent.width; spacing: page.g
+            id: body; width: parent.width; spacing: 22
+            ResultBanner { id: banner; width: parent.width; result: page.d.last; onDismissed: tools.storDismiss() }
+            Flow {                                           // the drives
+                width: parent.width; spacing: 14
                 Repeater {
                     model: page.d.drives || []
                     Card {
-                        width: Math.min(300, (body.width - 2 * page.g) / 3); height: 92
-                        Text { x: 18; y: 14; text: modelData.mount + (modelData.label ? "  " + modelData.label : ""); color: Tokens.text
-                               font.family: Tokens.font; font.pixelSize: 15; font.bold: true }
-                        Text { x: 18; y: 38; text: Tr.line(modelData.free + Tr.t(" free of ") + modelData.total); color: Tokens.sub
-                               font.family: Tokens.font; font.pixelSize: Tokens.fsSmall }
-                        Rectangle { x: 18; y: 66; width: parent.width - 36; height: 6; radius: 3; color: Tokens.track
-                            Rectangle { height: parent.height; radius: 3; width: parent.width * Math.min(100, modelData.pct) / 100
+                        width: (body.width - 14) / 2; height: 96
+                        Icon { x: 18; y: 18; name: "disk"; color: Tokens.text }
+                        Text { id: dn; x: 42; y: 16; text: modelData.mount + (modelData.label ? " · " + modelData.label : ""); color: Tokens.text
+                               font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
+                        Text { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: Tr.line(modelData.free + Tr.t(" free of ") + modelData.total); color: Tokens.sub
+                               font.family: Tokens.font; font.pointSize: 8.6 }
+                        Rectangle { x: 18; y: 46; width: parent.width - 36; height: 10; radius: 5; color: Tokens.well
+                            Rectangle { height: 10; radius: 5; width: Math.max(10, parent.width * Math.min(100, modelData.pct) / 100)
                                         color: modelData.pct > 90 ? Tokens.danger : modelData.pct > 80 ? Tokens.warn : Tokens.accent } }
+                        Text { x: 18; y: 66; text: Tr.line(Tr.t("Used") + " " + Math.round(modelData.pct) + "%"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 }
                     }
                 }
             }
 
-            Card {                                           // caches
-                width: parent.width; height: cc.height + 36
-                Column {
-                    id: cc; x: 20; y: 16; width: parent.width - 40; spacing: 6
-                    Item { width: parent.width; height: 30
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Cache and temp folders"); color: Tokens.text
-                               font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
-                        Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                               text: page.d.scanned ? Tr.line(Tr.t("Can free about ") + page.d.reclaimable) : ""; color: Tokens.accent
-                               font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true } }
-                    Repeater {
-                        model: page.d.caches || []
-                        Item {
-                            width: parent.width; height: 48
-                            Rectangle { visible: index > 0; width: parent.width; height: 1; color: Tokens.line }
-                            Check { anchors.verticalCenter: parent.verticalCenter; visible: modelData.present
-                                    checked: !!page.sel[modelData.id]
-                                    onToggled: function (v) { var m = {}; for (var k in page.sel) m[k] = page.sel[k]; m[modelData.id] = v; page.sel = m } }
-                            Column { x: 36; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 170; spacing: 1
-                                Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.title)
-                                       color: modelData.present ? Tokens.text : Tokens.dim
-                                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
-                                Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.note); color: Tokens.dim
-                                       font.family: Tokens.font; font.pixelSize: 12 } }
-                            Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                   horizontalAlignment: Text.AlignRight
-                                   text: !modelData.scanned ? "…" : !modelData.present ? Tr.t("not found") : Tr.line(modelData.old + Tr.t(" old\n(") + modelData.all + Tr.t(" total)"))
-                                   color: Tokens.sub; font.family: Tokens.font; font.pixelSize: Tokens.fsSmall }
+            Column {
+                width: parent.width; spacing: 10
+                SectionTitle { text: "Cache and temp folders"; sideColor: Tokens.accent
+                               side: page.busy && page.d.progress ? Tr.line(Tr.t("Scanning ") + page.d.progress)
+                                     : page.d.scanned ? Tr.line(Tr.t("Can free about ") + page.d.reclaimable) : "" }
+                Card {                                       // the caches: tick, name, size; the ones not on this PC are left out
+                    readonly property var rows: (page.d.caches || []).filter(function (c) { return !c.scanned || c.present })
+                    width: parent.width; height: cc.height
+                    Column {
+                        id: cc; width: parent.width
+                        Repeater {
+                            model: parent.parent.parent.rows
+                            Item {
+                                width: cc.width; height: 46
+                                Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                                Check { id: ck; x: 16; anchors.verticalCenter: parent.verticalCenter
+                                        checked: !!page.sel[modelData.id]
+                                        onToggled: function (v) { var m = {}; for (var k in page.sel) m[k] = page.sel[k]; m[modelData.id] = v; page.sel = m } }
+                                MouseArea { anchors.fill: parent; z: -1; cursorShape: Qt.PointingHandCursor; onClicked: ck.toggled(!ck.checked) }
+                                Column { x: 46; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 46 - 120; spacing: 1
+                                    Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.title); color: Tokens.text
+                                           font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
+                                    Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.note); color: Tokens.sub
+                                           font.family: Tokens.font; font.pointSize: 8.2 } }
+                                Text { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+                                       text: !modelData.scanned ? "…" : modelData.old; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
+                            }
                         }
                     }
-                    Item { width: parent.width; height: 52
-                        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 220; wrapMode: Text.Wrap
-                               text: Tr.t("Only files older than a day are removed. This cannot be undone; the folders are rebuilt as needed.")
-                               color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 }
-                        ConfirmButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; primary: true
-                                        label: Tr.t("Clean selected (") + page.fmt(page.pickedBytes()) + ")"
-                                        ready: !page.busy && page.picked().length > 0
-                                        question: Tr.t("Delete old files?")
-                                        onConfirmed: tools.storClean(page.picked()) } }
+                }
+                Item { width: parent.width; height: 38
+                    ConfirmButton { id: cleanBtn; y: 4; primary: true; icon: "trash"
+                                    label: Tr.line(Tr.t("Clean selected (") + page.fmt(page.pickedBytes()) + ")")
+                                    ready: !page.busy && page.picked().length > 0
+                                    question: Tr.t("Delete old files?")
+                                    onConfirmed: tools.storClean(page.picked()) }
+                    Text { x: cleanBtn.width + 14; y: 4; height: 30; verticalAlignment: Text.AlignVCenter; width: parent.width - x; wrapMode: Text.Wrap
+                           text: Tr.t("Only files older than a day are removed. This cannot be undone; the folders are rebuilt as needed.")
+                           color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
                 }
             }
 
-            Card {                                           // big folders / large files
-                width: parent.width; height: bc.height + 36
-                Column {
-                    id: bc; x: 20; y: 16; width: parent.width - 40; spacing: 8
-                    Text { text: Tr.t("Big folders and large files"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 16; font.bold: true }
-                    Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.dim
-                           text: Tr.t("Measuring only. Windows, Program Files and system folders are never offered for deletion.")
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsSmall }
-                    Row { spacing: 10
-                        Pill { label: Tr.t("Find big folders"); onClicked: if (!page.busy) tools.storScanFolders() }
-                        Pill { label: Tr.t("Find large files (500 MB+)"); onClicked: if (!page.busy) tools.storScanLarge() } }
-                    Text { visible: page.d.folders_done && (page.d.folders || []).length > 0; text: Tr.t("BIGGEST FOLDERS"); color: Tokens.sub
-                           font.family: Tokens.font; font.pixelSize: 11; font.bold: true }
-                    Repeater {
-                        model: page.d.folders || []
-                        Item { width: parent.width; height: 36
-                            Text { width: parent.width - 220; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle
-                                   text: Tr.t(modelData.path); color: Tokens.text; font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                            Text { anchors.right: showBtn.left; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                                   text: modelData.size + (modelData.partial ? "+" : ""); color: Tokens.accent
-                                   font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
-                            Pill { id: showBtn; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 28
-                                   label: Tr.t("Show"); onClicked: tools.storShow(modelData.path) } }
+            Column {
+                width: parent.width; spacing: 10
+                SectionTitle { text: "Big folders and large files" }
+                Row {
+                    width: parent.width; spacing: 14
+                    readonly property real w: (width - 14) / 2
+                    Card {                                   // the biggest folders
+                        width: parent.w; height: fc.height + 32
+                        Column {
+                            id: fc; x: 18; y: 16; width: parent.width - 36; spacing: 8
+                            Item { width: parent.width; height: 26
+                                   Row { anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                                         Icon { name: "folder"; color: Tokens.text; anchors.verticalCenter: parent.verticalCenter }
+                                         Text { text: Tr.t("Biggest folders"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold } }
+                                   Pill { anchors.right: parent.right; small: true; label: Tr.t("Find big folders"); onClicked: if (!page.busy) tools.storScanFolders() } }
+                            Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.1
+                                   text: Tr.t("Measuring only. Windows, Program Files and system folders are never offered for deletion.") }
+                            Repeater {
+                                model: page.d.folders || []
+                                Item { width: fc.width; height: 36
+                                    Rectangle { width: parent.width; height: 1; color: Tokens.line }
+                                    Text { width: parent.width - 150; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle
+                                           text: Tr.t(modelData.path); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.9 }
+                                    Text { anchors.right: showBtn.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                           text: modelData.size + (modelData.partial ? "+" : ""); color: Tokens.sub
+                                           font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold }
+                                    Pill { id: showBtn; small: true; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                           label: Tr.t("Show"); onClicked: tools.storShow(modelData.path) } }
+                            }
+                        }
                     }
-                    Text { visible: page.d.large_done && (page.d.large || []).length > 0; text: Tr.t("LARGE FILES"); color: Tokens.sub
-                           font.family: Tokens.font; font.pixelSize: 11; font.bold: true }
-                    Text { visible: page.d.large_done && (page.d.large || []).length === 0; text: Tr.t("No file of 500 MB or more was found."); color: Tokens.dim
-                           font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                    Repeater {
-                        model: page.d.large || []
-                        Item { width: parent.width; height: 50
-                            Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 330; spacing: 1
-                                Text { width: parent.width; elide: Text.ElideMiddle; text: Tr.t(modelData.path); color: Tokens.text
-                                       font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-                                Text { visible: modelData.reason !== ""; width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.reason)
-                                       color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 } }
-                            Text { anchors.right: row2.left; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                                   text: Tr.t(modelData.size); color: Tokens.accent
-                                   font.family: Tokens.font; font.pixelSize: Tokens.fsBody; font.bold: true }
-                            Row { id: row2; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                                Pill { label: Tr.t("Show"); height: 28; onClicked: tools.storShow(modelData.path) }
-                                ConfirmButton { visible: modelData.deletable; label: Tr.t("Recycle"); question: Tr.t("Move to Recycle Bin?")
-                                                ready: !page.busy; onConfirmed: tools.storRecycle(modelData.path) } } }
+                    Card {                                   // large files
+                        width: parent.w; height: lc.height + 32
+                        Column {
+                            id: lc; x: 18; y: 16; width: parent.width - 36; spacing: 8
+                            Item { width: parent.width; height: 26
+                                   Row { anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                                         Icon { name: "file"; color: Tokens.text; anchors.verticalCenter: parent.verticalCenter }
+                                         Text { text: Tr.t("Large files (500 MB and up)"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold } }
+                                   Pill { anchors.right: parent.right; small: true; label: Tr.t("Find large files"); onClicked: if (!page.busy) tools.storScanLarge() } }
+                            Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.1
+                                   text: Tr.t("Files you can move to the Recycle Bin yourself. Lmonitor never deletes them on its own.") }
+                            Text { visible: page.d.large_done === true && (page.d.large || []).length === 0; text: Tr.t("No file of 500 MB or more was found."); color: Tokens.dim
+                                   font.family: Tokens.font; font.pointSize: 8.9 }
+                            Repeater {
+                                model: page.d.large || []
+                                Item { width: lc.width; height: 46
+                                    Rectangle { width: parent.width; height: 1; color: Tokens.line }
+                                    Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 230; spacing: 1
+                                        Text { width: parent.width; elide: Text.ElideMiddle; text: Tr.t(modelData.path); color: Tokens.text
+                                               font.family: Tokens.font; font.pointSize: 8.9 }
+                                        Text { visible: modelData.reason !== ""; width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.reason)
+                                               color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2 } }
+                                    Text { anchors.right: row2.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                           text: Tr.t(modelData.size); color: Tokens.sub
+                                           font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold }
+                                    Row { id: row2; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                                        Pill { small: true; label: Tr.t("Show"); onClicked: tools.storShow(modelData.path) }
+                                        ConfirmButton { small: true; visible: modelData.deletable; label: Tr.t("Recycle"); question: Tr.t("Move to Recycle Bin?")
+                                                        ready: !page.busy; onConfirmed: tools.storRecycle(modelData.path) } } }
+                            }
+                        }
                     }
                 }
             }

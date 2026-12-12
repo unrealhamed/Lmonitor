@@ -75,12 +75,14 @@ chk("always exactly the asked number of points", len(s["c_temp"]) == 60)
 # ---- steady sample rate and steady scroll
 loop = re.search(r"def _loop\(self\):.*?def _overlay_loop", read("lmonitor", "qt", "bridge.py"), re.S).group(0)
 chk("sample loop subtracts the time spent reading", "time.monotonic() - started" in loop)
-chart = read("lmonitor", "qt", "qml", "components", "GraphChart.qml")
-chk("scroll follows the clock", "root.nowMs - root.delayMs - root.drawnEnd" in chart)
-chk("picture and offset change in the same frame", "Canvas.Immediate" in chart and "root.drawnEnd = root.scrollEnd" in chart)
+chart = read("lmonitor", "qt", "qml", "components", "LiveLine.qml")
+gchart = read("lmonitor", "qt", "qml", "components", "GraphChart.qml")
+chk("scroll follows the clock", "Clock.now - root.delayMs - root.drawnEnd" in chart and "LiveLine {" in gchart)
+chk("picture and offset change in the same frame", "Canvas.Immediate" in chart and "root.drawnEnd = root.endMs" in chart)
 page = read("lmonitor", "qt", "qml", "pages", "GraphsPage.qml")
-chk("every Graphs chart uses the scrolling chart", page.count("GraphChart {") == 3 and page.count("delayMs: page.d.delay_ms") == 3)
-chk("the clock steps as often as the charts on screen need (1.28.2)", "function want(key, ms)" in read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml"))
+# 1.40.0: one combined chart, one scrolling GraphChart per unit band
+chk("every Graphs chart uses the scrolling chart", page.count("GraphChart {") == 1 and "page.d.slow_ms : page.d.delay_ms" in page)
+chk("the clock steps with the window's frames, only for charts on screen (1.40.0)", "FrameAnimation" in read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml") and "active && _n > 0" in read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml"))
 
 # ---- new points are outside the chart before they scroll in
 for d in (_os.path.join(ROOT, "tests", "stubs"),):
@@ -91,23 +93,22 @@ from lmonitor.backend import Backend
 back = Backend()
 back.telemetry.interval = 1.0
 for i in range(30):
-    back.graphs.add(SNAP(50.0), None, now=time.time() - 30 + i)
-for sec, wid in ((60, 1.0), (300, 5.0), (600, 10.0)):
+    back.hud_hist.add(SNAP(50.0), None, now=time.time() - 30 + i)
+for sec, wid in ((60, 0.5),):
     s = back.graph_series(sec)
-    chk("%d s: visible + hidden points" % sec, len(s["c_temp"]) == 60 + s["extra"])
+    chk("%d s: visible + hidden points" % sec, len(s["c_temp"]) == 120 + s["extra"])
     chk("%d s: newest point never reaches the edge before the next arrives" % sec,
-        s["delay_ms"] == (wid + 1.2) * 1000.0 and s["extra"] >= 2 + 1.2 / wid)
+        abs(s["delay_ms"] - (wid + 0.3) * 1000.0) < 1e-6 and s["extra"] >= 2 + (s["slow_ms"] / 1000.0) / wid)
 back.telemetry.interval = 5.0
 s = back.graph_series(60)
-chk("slow refresh setting keeps more points outside", s["extra"] >= 2 + 6.0 and s["delay_ms"] == 7000.0)
+chk("slow refresh setting keeps more points outside", s["slow_ms"] >= 5500.0 and s["extra"] * s["slot_ms"] >= s["slow_ms"])
 
 # ---- large view with several lines on one chart
-chk("clicking a chart opens the large view", page.count("page.open(") == 2)
-chk("names add and remove lines", "page.toggle(modelData.key)" in page)
-chk("the last line cannot be removed", "k.length > 1" in page)
-chk("Esc and the close button leave the large view", "Keys.onEscapePressed: page.close()" in page and "onClicked: page.close()" in page)
-chk("fans get their own scale next to % and temperature", "page.maxOf(page.mainKind) / page.maxOf(k)" in page and "page.maxOf(page.sideKind)" in page)
-chk("large chart draws every chosen line", "series: page.openSeries" in page)
+# 1.40.0: the page is one large chart you build (no separate large view)
+chk("lines are added and removed", "function add(" in page and "function remove(" in page)
+chk("the last line cannot be removed", "if (lines.length <= 1) return" in page)
+chk("fans get their own scale next to % and temperature", 'unit: "rpm"' in page and "function laneMax(" in page)
+chk("the chart draws every chosen line", "series: parent.series" in page)
 
 # ---- accuracy: a VPN's traffic also passes the real adapter, so it must not be added
 from lmonitor.engine import NetworkReader, Settings, Paths

@@ -35,14 +35,13 @@ good = "sha256:" + hashlib.sha256(SETUP).hexdigest()
 d = tempfile.mkdtemp()
 p = U.download(U.latest("1.15.2", opener(release(digest=good))), d, opener(SETUP))
 chk("download saves the file", open(p, "rb").read() == SETUP)
-p2 = U.download(U.latest("1.15.2", opener(release())), d, opener(SETUP))
-chk("download works when GitHub gives no digest", _os.path.exists(p2))
 def raises(f):
     try: f()
     except U.UpdateError: return True
     return False
+chk("no digest and no signed manifest: not downloaded (1.40.0: it would run unchecked)", raises(lambda: U.download(U.latest("1.15.2", opener(release())), d, opener(SETUP))))
 chk("wrong SHA-256 is rejected", raises(lambda: U.download(U.latest("1.15.2", opener(release(digest="sha256:" + "0" * 64))), d, opener(SETUP))))
-chk("wrong size is rejected", raises(lambda: U.download(U.latest("1.15.2", opener(release(size=5))), d, opener(SETUP))))
+chk("wrong size is rejected", raises(lambda: U.download(U.latest("1.15.2", opener(release(size=5, digest=good))), d, opener(SETUP))))
 chk("bad download leaves no .part file behind", not [f for f in _os.listdir(d) if f.endswith(".part")])
 
 cmd = U.install_command(r"C:\t\setup.exe", r"C:\p\Lmonitor.exe")
@@ -70,7 +69,7 @@ chk("other HTTP errors are still reported", err500)
 
 # the release has no file with the expected name -> a clear message, not a bare "HTTP Error 404"
 def missing(req, timeout=None): raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
-try: U.download(fb, tempfile.mkdtemp(), missing); msg = ""
+try: U.download(dict(fb, sha256="0" * 64), tempfile.mkdtemp(), missing); msg = ""
 except U.UpdateError as e: msg = str(e)
 chk("missing installer: message names the expected file", "Lmonitor_Setup_1.15.3.exe" in msg and "404" in msg)
 print("phase21: %d ok, %d failed" % (ok, bad))

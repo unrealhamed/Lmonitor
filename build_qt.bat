@@ -54,7 +54,8 @@ if defined MISSING (
 echo Checking Python libraries...
 rem PySide6-Essentials holds every Qt part Lmonitor uses (the full PySide6 adds ~200 MB
 rem of add-ons it never loads). Already installed = no download.
-%PY% -m pip install --quiet pyinstaller psutil pythonnet nvidia-ml-py PySide6-Essentials PySide6-Addons
+rem the exact versions Lmonitor was tested with (requirements-build.txt): the same source gives the same program
+%PY% -m pip install --quiet -r requirements-build.txt
 if errorlevel 1 (
     echo pip failed - check your internet connection.
     if not "%1"=="nopause" pause
@@ -93,11 +94,14 @@ echo Building. This takes a few minutes...
  --add-binary "%ROOT%System.Memory.dll;." --add-binary "%ROOT%System.Buffers.dll;." ^
  --add-binary "%ROOT%System.Numerics.Vectors.dll;." --add-binary "%ROOT%System.Runtime.CompilerServices.Unsafe.dll;." ^
  --add-binary "%ROOT%System.Threading.Tasks.Extensions.dll;." ^
- --add-binary "%ROOT%PresentMon.exe;." --add-binary "%ROOT%PawnIO_setup.exe;." ^
+ --add-binary "%ROOT%PresentMon.exe;." ^
  "%ROOT%lmonitor\qt\__main__.py"
 if errorlevel 1 goto :failed
 if not exist "%BUILD%\dist\Lmonitor\Lmonitor.exe" goto :failed
 %PY% tools\trim_build.py "%BUILD%\dist\Lmonitor"
+if errorlevel 1 goto :failed
+rem the license texts of the projects inside
+%PY% tools\collect_licenses.py "%BUILD%\dist\Lmonitor\licenses"
 if errorlevel 1 goto :failed
 
 echo.
