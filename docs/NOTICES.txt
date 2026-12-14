@@ -2,7 +2,7 @@ Lmonitor includes or installs these projects. Their own files are unchanged.
 
 LibreHardwareMonitor (LibreHardwareMonitorLib.dll) - Mozilla Public License 2.0
   Source code: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
-  License:     https://www.mozilla.org/MPL/2.0/
+  License:     MPL-2.0.txt (https://www.mozilla.org/MPL/2.0/)
 
 PresentMon (PresentMon.exe) - MIT License
   https://github.com/GameTechDev/PresentMon
@@ -24,13 +24,51 @@ PresentMon (PresentMon.exe) - MIT License
   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 PawnIO driver (installed only when chosen in Setup) - GPL-2.0 or later with an exception
-  https://github.com/namazso/PawnIO  -  setup: https://github.com/namazso/PawnIO.Setup
+  Source code: https://github.com/namazso/PawnIO  -  setup: https://github.com/namazso/PawnIO.Setup
+  License:     GPL-2.0.txt; the exception is in the source code's own license file
 
-HidSharp and the .NET support libraries (System.Memory, System.Buffers, System.Numerics.Vectors,
-System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions) come with LibreHardwareMonitor.
+HidSharp (HidSharp.dll) - Apache License 2.0
+  Copyright (C) 2010-2025 James F. Bellinger
+  License:     Apache-2.0.txt  -  https://github.com/IntergatedCircuits/HidSharp
 
-Qt and PySide6 - GNU Lesser General Public License 3.0
-  Qt is used as separate, replaceable DLL files (_internal\PySide6).
-  Source code: https://code.qt.io  -  License: https://www.gnu.org/licenses/lgpl-3.0.html
+.NET support libraries (System.Memory, System.Buffers, System.Numerics.Vectors,
+System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions) - MIT License (the text under
+PresentMon above)
+  Copyright (c) .NET Foundation and Contributors  -  https://github.com/dotnet/runtime
 
-Python, psutil, pythonnet, clr_loader, nvidia-ml-py, cffi: see the files next to this one.
+Qt 6, PySide6 and Shiboken6 (version 6.12.0) - GNU Lesser General Public License 3.0
+  Copyright (C) The Qt Company Ltd. and other contributors.
+  Lmonitor uses the Qt library; Qt and its use are covered by the LGPL 3.
+  License:     LGPL-3.0.txt, together with GPL-3.0.txt that it builds on
+  Source code: https://download.qt.io/official_releases/qt/6.12/6.12.0/
+               https://download.qt.io/official_releases/QtForPython/pyside6/
+  They are unchanged and used as separate files: to run Lmonitor with your own build of them, replace the
+  files in _internal\PySide6 and _internal\shiboken6. Changing them, and taking Lmonitor apart to find
+  errors in such changes, is allowed.
+  Third-party code inside Qt: https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+nvidia-ml-py (pynvml) - BSD License
+  Copyright (c) 2011-2025, NVIDIA Corporation. All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without modification, are permitted provided
+  that the following conditions are met:
+   * Redistributions of source code must retain the above copyright notice, this list of conditions and the
+     following disclaimer.
+   * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and
+     the following disclaimer in the documentation and/or other materials provided with the distribution.
+   * Neither the name of the NVIDIA Corporation nor the names of its contributors may be used to endorse or
+     promote products derived from this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+  WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+  PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+  ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+  TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+  ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+OpenSSL 3 (libcrypto, libssl, part of Python) - Apache License 2.0: Apache-2.0.txt
+SQLite (sqlite3.dll, part of Python) - public domain
+
+Python, psutil, pythonnet, clr_loader, cffi, pycparser, PyInstaller: see the files next to this one.

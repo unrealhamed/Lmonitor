@@ -56,12 +56,15 @@ Item {
             if (n < 2 || width <= 0 || height <= 0) return
             var H = height, top = fg.topNow, pxMs = fg.pps / 1000
             var x = width - fg.gap * fg.pps     // where the newest frame ended
+            function yOf(ms) { return H - 1 - Math.min(Math.max(ms, 0), top) / top * (H - 2) }
+            // the frame that is still being drawn: the line goes on to the right edge (it ended at the
+            // last frame: at 1 FPS a hole that grew for a second and jumped away, over and over)
             c.beginPath()
+            c.moveTo(width, yOf(Math.max(v[n - 1], fg.gap * 1000 - 250)))
             for (var i = n - 1; i >= 0; --i) {
-                var y = H - 1 - Math.min(Math.max(v[i], 0), top) / top * (H - 2)
-                if (i === n - 1) c.moveTo(x, y); else c.lineTo(x, y)
+                c.lineTo(x, yOf(v[i]))
+                if (x < -2) break               // (after the line to it: it reaches the left edge)
                 x -= v[i] * pxMs
-                if (x < -2) break
             }
             c.strokeStyle = fg.color; c.lineWidth = fg.lineWidth; c.lineJoin = "round"
             c.stroke()

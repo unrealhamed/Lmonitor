@@ -2219,7 +2219,7 @@ class FpsMonitor:
     class ProcData:
         __slots__ = ("recent", "graph", "total_ms", "count", "last", "low",
                      "low_time", "name", "hist", "clock", "held", "held_hud", "modes",
-                     "chain", "chain_n", "chain_t", "seen")
+                     "chain", "chain_n", "chain_t", "seen", "fresh")
 
         def __init__(self):
             self.recent = deque()  # (frame time, ms) of the last 60 seconds
@@ -2239,6 +2239,7 @@ class FpsMonitor:
             self.chain_n = {}        # swap chain -> frames in the current second
             self.chain_t = 0.0       # start of that second
             self.seen = False        # its first frame came
+            self.fresh = 0.0         # when it came to the front
 
     LAG_KEEP = 2.0          # s of arrival delays looked at by lag() (1.40.0: was 4; one late batch kept the
                             # frame-time line up to a second behind for 4 s)
@@ -2262,13 +2263,15 @@ class FpsMonitor:
     # of frames, on every reading. Before, Avg was the average of EVERY frame since PresentMon
     # first saw the program (menus, loading screens, alt-tab - it hardly moved after a few
     # minutes), and 1% low was worked out only every 2 s over the last 60 s.
-    STATS_WINDOW = 10.0     # s
+    STATS_WINDOW = 5.0      # s (1.40.0: was 10, Avg was seconds behind every change; now the same as 1% low)
     # 1.40.0: 1% low = the FPS that 99 % of the newest frames reach (the 99th percentile frame time, as
     # graphics driver overlays show it), over the newest LOW_WINDOW s. Before, it was the average of the
     # slowest 1 %: with ~600 frames that is 6 frames, so a single hitch of half a second held the number
     # at "12" for 10 s while the game ran at a steady 60.
-    LOW_WINDOW = 5.0        # s (longer, up to STATS_WINDOW, until there are LOW_FRAMES frames)
-    LOW_FRAMES = 100
+    LOW_WINDOW = 5.0        # s
+    LOW_FRAMES = 100        # fewer frames than this in it: 1 % is less than one frame, the slowest one counts
+    BUSY, BUSY_S = 5, 2.0   # a program in front is followed once it drew BUSY frames in BUSY_S s: an app that
+                            # is only repainted now and then (a chat, an editor) is not a game at "1 FPS"
     # a trace session of Lmonitor's own: another program that starts PresentMon with its usual session
     # name (several FPS tools do) ended Lmonitor's frames, or the other way round
     SESSION = "LmonitorFrames"
@@ -2292,6 +2295,7 @@ class FpsMonitor:
         self.status = ""
         self._lags = deque()   # (arrival time, how late the frame arrived)
         self._target = None    # the game the overlays follow (see target())
+        self._before = self._front = None      # the one before it; the program in front
         self._direct_last, self._names = {}, {}        # (program, chain) -> its last present; names
         self._want_t = 0.0     # last time an overlay asked for the numbers (flushing, see _flusher)
         self.flushes = 0       # successful flushes (tests, diagnostics)
@@ -2306,14 +2310,59 @@ class FpsMonitor:
         now = time.time() if now is None else now
         fg = WinApi.foreground_pid()
         p = self.procs.get(fg)
+        if fg != self._front:
+            self._front = fg
+            if p is not None:       # it came to the front: Avg and 1% low start again (in the background
+                p.fresh = now       # games are slowed down, those frames held both numbers down for seconds)
         if p is not None and now - p.last <= self.ALIVE and p.name.lower() not in self.NOT_GAMES:
-            self._target = fg
-            return fg, p
+            busy = self._busy(p, now)
+            if fg != self._target and busy:
+                self._before, self._target = self._target, fg
+            if fg == self._target:
+                b = self.procs.get(self._before)
+                if busy or b is None or b is p or not self._busy(b, now):
+                    return fg, p
+                self._before, self._target = None, self._before     # idle: back to the game that still draws
         t = self._target
         p = self.procs.get(t) if t is not None else None
         if p is not None and now - p.last <= self.ALIVE:
             return t, p
         return None, None
+
+    def _busy(self, p, now):
+        """Does it draw steadily - and long enough that its line has two points to show?"""
+        end = now - self._lag_kept
+        n = old = 0
+        for t, _ms in reversed(p.recent):
+            if t < end - self.BUSY_S:
+                break
+            n, old = n + 1, old + (t <= end)
+            if n >= self.BUSY and old >= 2:
+                return True
+        return False
+
+    def _trail_back(self, p, end):
+        """(time, ms) of the frames the line shows, newest first: those of the program followed now, and
+        before the moment it was switched to those of the one followed then. (The line was wiped and
+        filled up again at every switch between a game and another window.) Call with the lock held."""
+        tr = self._trail
+        if tr is None:
+            tr = self._trail = []               # [program, followed from], oldest first
+        if not tr or tr[-1][0] is not p:
+            last = tr[-1][0].recent[-1][0] if tr and tr[-1][0].recent else 0.0
+            tr.append((p, min(end, last) if end - last < 5.0 else 0.0))
+            while len(tr) > 1 and (len(tr) > 8 or tr[1][1] < end - 5.0):
+                del tr[0]
+        upto = end
+        for q, start in reversed(tr):
+            for f in reversed(q.recent):
+                if f[0] <= start:
+                    break
+                if f[0] <= upto:
+                    yield f
+            if start <= 0.0:
+                return
+            upto = start
 
     # ---- process control
     @property
@@ -2609,7 +2658,12 @@ class FpsMonitor:
             self._lags.append((now, now - t))
             while self._lags and self._lags[0][0] < now - self.LAG_KEEP:
                 self._lags.popleft()
-            p.recent.append((t, ms))
+            if ms > self.ALIVE * 1000.0:
+                # it did not draw for seconds (minimized, loading): a pause, not a frame time. It made Avg
+                # and 1% low wrong until it was out of their window; they start again after it
+                p.recent.clear()
+            else:
+                p.recent.append((t, ms))
             p.graph.append(ms)
             p.total_ms += ms
             p.count += 1
@@ -2657,8 +2711,14 @@ class FpsMonitor:
         with self.lock:
             cut = time.time() - self.LAG_KEEP
             ds = sorted(d for a, d in lags if a >= cut)
+        if len(ds) < 10 and self._lag_kept:
+            return self._lag_kept       # too few frames to tell (1 FPS): it jumped with every frame
         worst = ds[min(len(ds) - 1, int(len(ds) * 0.95))] if ds else 0.0
-        return min(self.LAG_MAX, worst + 0.05) if worst > 0 else 0.0
+        self._lag_kept = min(self.LAG_MAX, worst + 0.05) if worst > 0 else 0.0
+        return self._lag_kept
+
+    _lag_kept = 0.0
+    _before = _front = _target = _trail = None
 
     def _newest(self, p, now, lag):
         """(frames, their total ms, newest frame ms) of the newest FPS_WINDOW s of frames, ending
@@ -2708,13 +2768,13 @@ class FpsMonitor:
 
     @classmethod
     def low_now(cls, times):
-        """1% low of frame times (ms, newest first): see LOW_WINDOW. None with fewer than LOW_FRAMES."""
-        if len(times) < cls.LOW_FRAMES:
+        """1% low of frame times (ms, newest first): see LOW_WINDOW. None without two frames."""
+        if len(times) < 2:
             return None
         n, span = 0, 0.0
         for ms in times:
             n, span = n + 1, span + ms
-            if span >= cls.LOW_WINDOW * 1000.0 and n >= cls.LOW_FRAMES:
+            if span >= cls.LOW_WINDOW * 1000.0:
                 break
         k = n // 100
         at = heapq.nlargest(k + 1, times[:n])[-1]       # the slowest 1 % are above it
@@ -2785,6 +2845,8 @@ class FpsMonitor:
             for t, ms in reversed(p.recent):
                 if newest - t > self.STATS_WINDOW:
                     break
+                if t < p.fresh and len(times) >= 10:
+                    break
                 times.append(ms)
             tot = sum(times)
             avg = 1000.0 * len(times) / tot if tot > 0 else fps
@@ -2795,14 +2857,12 @@ class FpsMonitor:
                 graph = []
                 if graph_secs:
                     newest_t = None
-                    for t, ms in reversed(p.recent):
-                        if t > end:
-                            continue
+                    for t, ms in self._trail_back(p, end):
                         if newest_t is None:
                             newest_t = t
-                        if end - t > graph_secs or len(graph) >= self.GRAPH_MAX:
-                            break
                         graph.append(ms)
+                        if end - t > graph_secs or len(graph) >= self.GRAPH_MAX:
+                            break           # (one frame older than the span: the line reaches the left edge)
                     self.graph_gap = max(0.0, end - newest_t) if newest_t is not None else 0.0
                     # how late frames arrive changes a little all the time; followed slowly (10 ms a
                     # reading), so the same frame stays at the same place when the next picture comes
@@ -8157,8 +8217,9 @@ class CalmNumbers:
         self.steps = steps              # key -> the smallest difference worth showing
         self.shown, self._sum, self._t = {}, {}, 0.0
 
-    def read(self, vals, now, worst=()):
-        """vals: {key: number or None} -> the ones to show. worst: keys whose highest reading counts."""
+    def read(self, vals, now, worst=(), newest=()):
+        """vals: {key: number or None} -> the ones to show. worst: keys whose highest reading counts;
+        newest: keys whose last reading counts (they are averages already)."""
         for k, v in vals.items():
             if v is None or self.shown.get(k) is None:
                 self.shown[k] = v
@@ -8176,8 +8237,8 @@ class CalmNumbers:
             self._t = now
             for k, xs in self._sum.items():
                 if xs and self.shown.get(k) is not None:
-                    v = max(xs) if k in worst else sum(xs) / len(xs)
-                    if abs(v - self.shown[k]) >= self.steps.get(k, 1.0):
+                    v = max(xs) if k in worst else xs[-1] if k in newest else sum(xs) / len(xs)
+                    if abs(v - self.shown[k]) >= min(self.steps.get(k, 1.0), 0.05 * abs(self.shown[k])):
                         self.shown[k] = v
                 self._sum[k] = []
         return {k: self.shown.get(k) for k in vals}
@@ -8229,7 +8290,8 @@ class OverlayModel:
                 for g, items in Metrics.GROUPS}
 
     _calm = None
-    CALM = {"fps": 1.0, "avg": 1.0, "low": 1.0}     # frames a second worth a new number
+    CALM = {"fps": 1.0, "avg": 1.0, "low": 1.0, "ft": 0.0}      # frames a second worth a new number
+    _calm_of = None
     FAST = 0.5      # s; 1.30.1: the graphics card / network readings while a game draws (see system)
     CPU_FAST = 1.0  # s; 1.31.0: the CPU sensors while a game draws and the bar shows them
 
@@ -8311,17 +8373,20 @@ class OverlayModel:
         """FPS items -> ({key: (text, color|None)}, graph list | None).
         graph is None when there is nothing to draw. graph_secs: see FpsMonitor.snapshot; the
         items then also hold "__graph_gap" (s)."""
-        data = self.fps.snapshot(want_graph, graph_secs) if graph_secs else self.fps.snapshot(want_graph)
+        data = self.fps.snapshot(want_graph, graph_secs + 0.3) if graph_secs else self.fps.snapshot(want_graph)
         if data is None:
             self._calm = None
             return ({"fps": ("N/A", None), "avg": ("Avg N/A", None),
                      "low": ("1%Low N/A", None), "ft": ("-- ms", None)}, None)
         fps, avg, low, ft, graph = data
-        if self._calm is None:
-            self._calm = CalmNumbers(self.CALM)
-        c = self._calm.read({"fps": fps, "avg": avg, "low": low}, time.monotonic())
+        pid = getattr(self.fps, "_target", None)
+        if self._calm is None or pid != self._calm_of:      # another program: its numbers at once
+            self._calm, self._calm_of = CalmNumbers(self.CALM), pid
+        # "ft" is the same FPS without a smallest step (the frame time stood still while the FPS moved by
+        # less than 1: at 30 FPS more than a millisecond, at 1 FPS for ever)
+        c = self._calm.read({"fps": fps, "ft": fps, "avg": avg, "low": low}, time.monotonic(), newest=("avg", "low"))
         fps, avg, low = c["fps"], c["avg"], c["low"]
-        ft = 1000.0 / fps if fps else ft            # the same frames as the FPS next to it
+        ft = 1000.0 / c["ft"] if c["ft"] else ft
         items = {"fps": (f"{fps:.0f}", None), "avg": (f"Avg {avg:.0f}", None),
                  "low": (f"1%Low {low:.0f}" if low else "1%Low --", None),
                  "ft": (f"{ft:.1f}ms" if ft else "-- ms", None)}

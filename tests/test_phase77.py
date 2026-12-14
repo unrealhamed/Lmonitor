@@ -96,7 +96,7 @@ F = E.FpsMonitor
 steady = [1000 / 60.0] * 600
 chk("1% low: one hitch of half a second does not hold the number down for 10 s", abs(F.low_now(steady[:20] + [500.0] + steady) - 60) < 1)
 chk("1% low: frames that are slow again and again do show", F.low_now(([50.0] + [10.0] * 49) * 12) <= 21)
-chk("1% low: not guessed from a few frames", F.low_now([10.0] * 99) is None and F.low_now([40.0] * 130) == 25.0)
+chk("1% low: the slowest frame while there are few, none from a single one", F.low_now([10.0] * 98 + [20.0]) == 50.0 and F.low_now([10.0]) is None and F.low_now([40.0] * 130) == 25.0)
 chk("frames come through a trace session of Lmonitor's own", F.SESSION == "LmonitorFrames" and '"--session_name", self.SESSION' in src_engine)
 class Pr:
     def __init__(self, lines): self.stdout = lines
@@ -209,5 +209,62 @@ chk("an estimated laptop shows dashed places, not fans", "visible: sc.fansSure" 
 chk("the inside view has as many fans as the layout", "dv.fanN === 1 ? [125] : [-125, 125]" in lc and "dv.fanN >= 3" in lc)
 chk("the desktop drawing says its places are not measured", "their places are not measured" in ds)
 chk("modules of different sizes are not shown as equal", "F.sticks(" in ls and "F.sticks(" in ds and "sticks[0].gb" not in ls + ds)
+
+# ---- Avg, 1% low and the frame time after a switch, and at 1 FPS (simulated clock)
+class Clk:
+    t = 5000.0
+    time = staticmethod(lambda: Clk.t); perf_counter = monotonic = time
+    sleep = staticmethod(lambda s: None)
+_time, _fg = E.time, E.WinApi.foreground_pid
+front = [1]
+E.time = Clk; E.WinApi.foreground_pid = staticmethod(lambda: front[0])
+try:
+    fm = E.FpsMonitor(); ov = E.OverlayModel.__new__(E.OverlayModel); ov.fps = fm; ov._calm = None
+    nxt, ms_of = {}, {}
+    def play(secs, **ms):
+        """Programs draw (a=1 game, b=2 app; ms a frame), frames arrive 0.1 s late, a reading every 0.1 s."""
+        pid = {"a": 1, "b": 2}; out = []; end = Clk.t + secs
+        for k, v in ms.items():
+            ms_of[k] = v; nxt[k] = max(nxt.get(k) or 0, Clk.t + v / 1000.0) if v else None
+        read = Clk.t
+        while Clk.t < end:
+            Clk.t += 0.005
+            for k, v in ms_of.items():
+                while v and nxt[k] <= Clk.t - 0.1:
+                    fm._frame(pid[k], k + ".exe", v, Clk.t, nxt[k], "c", None); nxt[k] += v / 1000.0
+            if Clk.t >= read + 0.1:
+                read = Clk.t; it, g = ov.frames(True, 2.0); out.append((it, g, fm._target))
+        return out
+    def num(it, k): return float("".join(c for c in it[k][0].replace("1%Low", "").replace("Avg", "") if c in "0123456789.") or -1)
+    play(6, a=10.0, b=None)
+    front[0] = 2; ms_of["b"] = 1385.0; nxt["b"] = Clk.t + 0.3
+    o = play(8, a=33.3)
+    chk("an app that is hardly ever drawn does not take the overlay from the game", all(x[2] == 1 for x in o) and 29 < num(o[-1][0], "fps") < 31)
+    o = play(3, b=8.0)
+    chk("a switch does not wipe the line: the frames before it stay", o[-1][2] == 2 and all(sum(x[1]) > 1900 for x in o))
+    ms_of["b"] = None
+    front[0] = 1
+    o = play(2, a=10.0)
+    chk("... and back", all(sum(x[1]) > 1900 for x in o) and o[-1][2] == 1)
+    chk("back in the game: Avg and 1%% low are right within a second (%.0f, %.0f)" % (num(o[10][0], "avg"), num(o[10][0], "low")), num(o[10][0], "avg") > 95 and num(o[10][0], "low") > 95)
+    play(3, a=None); ms_of["a"] = None
+    fm._frame(1, "a.exe", 30000.0, Clk.t, Clk.t - 0.1, "c", None)
+    o = play(2, a=10.0)
+    chk("a pause of 30 s is not a frame time", num(o[-1][0], "avg") > 95 and num(o[-1][0], "low") > 95 and num(o[-1][0], "ft") == 10.0)
+    o = play(8, a=12.0)
+    chk("Avg follows a change within 5.5 s", abs(num(o[54][0], "avg") - 1000 / 12) < 1.5)
+    chk("the frame time fits the FPS", abs(num(o[-1][0], "ft") - 12.0) < 0.15)
+    o = play(5, a=40.0); o = play(4, a=41.2)
+    chk("the frame time moves when the FPS changes by less than 1", abs(num(o[-1][0], "ft") - 41.2) < 0.15)
+    o = play(12, a=900.0)[50:]
+    chk("at 1 FPS: always a line, a number and a 1% low", all(x[1] and len(x[1]) > 1 and num(x[0], "fps") >= 1 and num(x[0], "low") >= 1 for x in o))
+    d = [x[0]["__graph_ms"] for x in o]
+    chk("at 1 FPS: the line moves on evenly (no jumps back)", all(80 < b - a < 130 for a, b in zip(d, d[1:])))
+finally:
+    E.time, E.WinApi.foreground_pid = _time, _fg
+fgq = read(*Q, "components", "FrameGraph.qml")
+chk("the frame-time line goes on to the right edge", "c.moveTo(width, yOf(Math.max(v[n - 1], fg.gap * 1000 - 250)))" in fgq)
+nt = read("docs", "NOTICES.txt")
+chk("every license text the notices name is there", all(_os.path.isfile(_os.path.join(ROOT, "docs", "licenses", n)) for n in ("LGPL-3.0.txt", "GPL-3.0.txt", "GPL-2.0.txt", "MPL-2.0.txt", "Apache-2.0.txt") if n in nt) and "LGPL-3.0.txt" in nt)
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

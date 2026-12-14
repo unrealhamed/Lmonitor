@@ -96,6 +96,9 @@ Name: "pawnio"; Description: "Install the PawnIO driver - needed to show CPU tem
 ; the pages of the version that was installed before: a page file this version no longer has would stay
 ; and could be loaded instead of the new one (1.40.0). Only program files; settings live in AppData.
 Type: filesandordirs; Name: "{app}\_internal\lmonitor\qt\qml"
+; Qt parts that only older versions used (Qt Quick 3D), and their license files
+Type: filesandordirs; Name: "{app}\_internal\PySide6"
+Type: filesandordirs; Name: "{app}\licenses"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

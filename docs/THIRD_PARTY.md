@@ -7,9 +7,11 @@ Lmonitor uses the following projects. **Their files are not stored in this repos
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (`LibreHardwareMonitorLib.dll`) | hardware sensors | MPL-2.0 (stated on its GitHub page) | verified on the project page |
 | [PresentMon](https://github.com/GameTechDev/PresentMon) (`PresentMon.exe`) | FPS capture | MIT, "Copyright (C) 2017-2024 Intel Corporation" (stated on its GitHub page); the MIT notice must be included when redistributing | verified on the project page |
 | [PawnIO](https://github.com/namazso/PawnIO) driver and [PawnIO.Setup](https://github.com/namazso/PawnIO.Setup) installer (`PawnIO_setup.exe`) | driver for CPU temperature / power | The driver repository states GPL-2.0 (or later) with a special exception for programs that talk to it only through its device IO control interface. **The PawnIO.Setup repository states no license.** | **Needs review** before bundling the setup file in your own release; the build script downloads it from the official repository instead of storing it in git |
-| HidSharp, System.Memory, System.Buffers, System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions (DLLs) | companions of LibreHardwareMonitorLib | **Not checked** | **Needs review** (they are normally distributed with LibreHardwareMonitor) |
-| PySide6 / Qt | Qt interface | LGPL-3.0 / GPL / commercial (Qt for Python) - **not checked** by the author | **Needs review**: PyInstaller bundles Qt libraries into the installer |
-| psutil, pythonnet, nvidia-ml-py, Pillow, pystray | Python libraries | **Not checked** | **Needs review** |
+| [HidSharp](https://github.com/IntergatedCircuits/HidSharp) (`HidSharp.dll`) | companion of LibreHardwareMonitorLib | Apache-2.0 | verified in its License.txt; the text is installed |
+| System.Memory, System.Buffers, System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions (DLLs) | companions of LibreHardwareMonitorLib | MIT ([.NET](https://github.com/dotnet/runtime)) | the text is installed |
+| PySide6, Shiboken6 and Qt 6.12.0 | Qt interface | LGPL-3.0 (used under it; also offered as GPL / commercial) | stated in the package; unchanged, separate and replaceable DLL files, LGPL and GPL texts installed, source links in `docs/NOTICES.txt`. Only LGPL modules are in the build (no Qt Quick 3D or Qt Shader Tools, which are GPL only) |
+| psutil, nvidia-ml-py (BSD), pythonnet, clr_loader, cffi (MIT), pycparser (BSD), PyInstaller's starter (GPL with an exception for built programs), Python (PSF) | Python and its libraries | see the left column | the texts come from the installed packages and are installed |
+| Pillow | only to make the installer's pictures | MIT-CMU | not in the installer |
 
 ## What this means for you (the project owner)
 - Keep this file and a `LICENSE` file in the repository.

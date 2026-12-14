@@ -40,7 +40,7 @@ fast = E.FpsMonitor.ProcData(); fast.name = "fast.exe"; fast.last = now
 t = now - 5.0
 while t < now - 0.1:                          # 500 FPS: more than GRAPH_POINTS frames in 2 s
     t += 0.002; fast.recent.append((t, 2.0))
-m.procs = {4242: fast}
+m.procs = {4242: fast}; m._trail = None
 _f, _a, _l, _ft, g3 = m.snapshot(True, 2.0)
 chk("high FPS: the window is still 2 s (not 300 frames)", len(g3) > 900)
 

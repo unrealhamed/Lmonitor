@@ -31,6 +31,8 @@ The whole window was redrawn. Every feature of 1.31.5 is still there; settings a
 ## Fixed
 - **FPS closer to real time:** the bar follows a game's frames 10 times a second (was 5; the numbers themselves change at most twice a second, so they can be read) and FPS charts 8 times (was 4); frames are fetched from Windows more often; the frame-time line and the FPS charts are drawn about 0.3 s less behind.
 - **1% low** is now the FPS that 99 % of the newest 5 seconds of frames reach. One hitch no longer holds it at a very low number for 10 seconds, and the loading time before a game's first frame no longer counts. (The session reports still use the average of the slowest 1 %.)
+- **Avg, 1% low and the frame time keep up:** Avg covers the newest 5 seconds (was 10); both start again when a game comes back to the front, and minutes in which it was minimized no longer count as one frame. The frame time follows every change (it could stand still at low FPS).
+- **The frame-time line stays whole:** at very low FPS it broke off and jumped, over and over; switching between a game and another window wiped it. A program that is hardly ever drawn (a chat, an editor) no longer takes the overlay from the game.
 - **FPS when PresentMon gives none:** Windows can stop sending the events PresentMon needs (every FPS number was N/A then). Lmonitor notices it within a few seconds and reads the frames directly from Windows' present queue.
 - Other FPS tools built on PresentMon can no longer end Lmonitor's frame readings by accident: it has a trace session of its own.
 - A damaged settings file (a power cut while it was written) no longer resets everything: the last good copy is used. Damaged session or network files are set aside and started anew.
@@ -44,8 +46,10 @@ The whole window was redrawn. Every feature of 1.31.5 is still there; settings a
 - Windows' battery saver: the drawings move 30 times a second.
 - Persian: mixed Persian / English lines under the drawing and on Hardware keep their order.
 
+- The license texts of all libraries inside (LGPL, GPL, MPL, Apache, BSD, MIT) are installed in the `licenses` folder; Setup removes library files that only older versions used.
+
 ## Not changed
-- The frame counter, the sensors, storage cleanup, the PC check, the updater and the installer work as in 1.31.5.
+- The sensors, storage cleanup, the PC check, the updater and the installer work as in 1.31.5.
 
 ## Requirements
 - Windows 10 (version 1809) or 11, 64-bit, with administrator rights (Lmonitor reads sensors).
