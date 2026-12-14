@@ -123,7 +123,18 @@ Item {
                 Text { color: model.tint; text: model.name; font.family: bar.fontName; font.pixelSize: bar.labelPx
                        font.bold: bar.style.label_weight !== "normal"
                        anchors.baseline: vals.baseline }
+                // as wide as its widest text of the last seconds: the whole bar stepped sideways each time
+                // a number got or lost a digit (98 % <-> 100 %)
                 Text { id: vals; text: model.html; textFormat: Text.StyledText
+                       property real held: 0
+                       function hold() {
+                           if (implicitWidth >= held || held - implicitWidth > bar.px * 1.3) { held = implicitWidth; shrink.stop() }
+                           else if (!shrink.running) shrink.start()
+                       }
+                       onImplicitWidthChanged: hold()
+                       Component.onCompleted: hold()
+                       property Timer _t: Timer { id: shrink; interval: 10000; onTriggered: vals.held = vals.implicitWidth }
+                       width: Math.max(held, implicitWidth)
                        font.family: bar.fontName; font.pixelSize: bar.px }
                 Item { width: 1; height: 1 }
             }

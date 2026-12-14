@@ -63,16 +63,16 @@ try:
     chk("stutter older than 10 s is gone from 1%% low (%.1f)" % low4, low4 is not None and low4 > 140)
     chk("Avg back to 144 (%.1f)" % avg4, 142 < avg4 < 146)
 
-    # a game just started: fewer than 100 frames -> the slowest one (1.40.0; it showed "--")
+    # a game just started: fewer than 30 frames -> no 1% low yet (not a guess)
     m2 = E.FpsMonitor()
     q = m2.procs[77] = m2.ProcData()
     q.name = "game.exe"
     tt = 2000.0
-    for _ in range(50):
+    for _ in range(25):
         tt += 1 / 60; q.recent.append((tt, 1000 / 60)); q.last = tt
     clk.t = tt + 0.05
     st = m2.snapshot(False)
-    chk("fewer than 100 frames: the slowest frame counts", st is not None and st[2] is not None and abs(st[2] - 60) < 1)
+    chk("fewer than 30 frames: no 1% low yet", st is not None and st[2] is None)
     chk("sessions still use their own counters (unchanged)", E.FpsMonitor.counters.__doc__.startswith("-> (frames, total ms"))
 finally:
     E.time = real_time

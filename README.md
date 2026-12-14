@@ -28,7 +28,7 @@ It is built to stay out of your game's way.
 - **Your own chart (1.40.0):** on Graphs, add or hide temperature, usage, power, FPS, network and fan lines; each unit gets its own scale; the chart and range are remembered.
 - **Hardware, part by part (1.40.0):** every detected part with its live readings; a click opens its facts and shows it on the drawing.
 - **Network usage you can read (1.40.0):** a list of days; a day shows its total, its four parts and its programs; a part opens its hours (AM / PM).
-- **FPS that keeps up (1.40.0):** the overlay follows every frame, the charts glide, and the printed numbers change at most twice a second so you can read them. 1% low is the FPS that 99 % of the newest frames reach. When PresentMon gets no frames from Windows, Lmonitor reads them directly.
+- **FPS that keeps up (1.40.0):** the overlay follows every frame, the charts glide, and every real change of FPS, Avg, 1% low and frame time is shown with the next reading (10 a second), then stands for about half a second so you can read it. 1% low is the FPS that 99 % of the newest frames reach. When PresentMon gets no frames from Windows, Lmonitor reads them directly.
 - **Overlays (1.40.0):** the preview also works while an overlay is off; what the bar shows is grouped by part; nine places on the screen, or drag it in the preview.
 - **Safer (1.40.0):** a damaged settings file no longer loses your settings, updates are checked before they run, readings that stop show `--` instead of the last number, and a drawing that is only an estimate says so.
 - **A new overlay design: Card (1.31.0):** *Overlay > Design > Card*: a tile per group - a big FPS number with its frame time and frame-time line, rings for CPU / GPU load and temperature, RAM with its ring. The same live numbers and warning colors as the bar; the classic bar stays the default.
@@ -214,7 +214,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 - **نمودار خودت (۱٫۴۰٫۰):** در نمودارها خط دما، مصرف، توان، FPS، شبکه و فن را اضافه یا پنهان کن؛ هر واحد مقیاس خودش را دارد.
 - **سخت‌افزار، قطعه به قطعه (۱٫۴۰٫۰):** هر قطعه با عددهای زنده‌اش؛ با یک کلیک جزئیاتش باز می‌شود و روی نقشه نشانش می‌دهد.
 - **مصرف اینترنت خوانا (۱٫۴۰٫۰):** فهرست روزها؛ هر روز مجموع، چهار بخش و برنامه‌هایش را نشان می‌دهد و هر بخش ساعت‌هایش را.
-- **FPS که عقب نمی‌ماند (۱٫۴۰٫۰):** اورلی هر فریم را دنبال می‌کند و نمودارها روان حرکت می‌کنند، ولی رقم‌ها حداکثر دو بار در ثانیه عوض می‌شوند تا خوانا باشند. وقتی PresentMon از ویندوز فریمی نگیرد، Lmonitor خودش مستقیم می‌خواند.
+- **FPS که عقب نمی‌ماند (۱٫۴۰٫۰):** اورلی هر فریم را دنبال می‌کند و نمودارها روان حرکت می‌کنند، و هر تغییر واقعی FPS، میانگین، ۱٪ پایین و زمان فریم با خواندن بعدی (۱۰ بار در ثانیه) نشان داده می‌شود و بعد حدود نیم ثانیه می‌ماند تا خوانا باشد. وقتی PresentMon از ویندوز فریمی نگیرد، Lmonitor خودش مستقیم می‌خواند.
 - **اورلی‌ها (۱٫۴۰٫۰):** پیش‌نمایش وقتی اورلی خاموش است هم کار می‌کند؛ موارد نوار دسته‌بندی شده‌اند؛ نُه جای آماده روی صفحه، یا کشیدن در پیش‌نمایش.
 - **امن‌تر (۱٫۴۰٫۰):** خراب شدن فایل تنظیمات دیگر تنظیماتت را از بین نمی‌برد، به‌روزرسانی پیش از اجرا بررسی می‌شود و حسگری که قطع شود `--` نشان می‌دهد.
 - **طرح تازه‌ی اورلی: کارت (۱٫۳۱٫۰):** *اورلی > طراحی > کارت*: برای هر گروه یک کاشی - عدد بزرگ FPS با فریم‌تایم و خط فریم‌تایم، حلقه‌های بار و دمای CPU / GPU، و RAM با حلقه‌اش. همان عددهای زنده و رنگ‌های هشدار نوار؛ نوار کلاسیک همچنان پیش‌فرض است.

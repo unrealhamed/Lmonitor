@@ -2245,7 +2245,7 @@ class FpsMonitor:
                             # frame-time line up to a second behind for 4 s)
     LAG_MAX = 4.5           # s; frames can arrive this late when the PC is very busy
     ALIVE = 5.0             # s without new frames before a program counts as "not drawing"
-    HOLD = 5.0              # s the last good number stays when a batch of frames is late
+    HOLD = 1.0              # s the last good number stays when a batch of frames is late (1.40.0: was 5)
     # 1.28.2: the FPS number is measured over the NEWEST frames (the last FPS_WINDOW s of them).
     # Before, it was the second ending at now - lag(), and lag() is the WORST delay of the last
     # 4 s (up to 4.5 s): one late batch kept the number seconds behind the game, so a sudden drop
@@ -2263,13 +2263,13 @@ class FpsMonitor:
     # of frames, on every reading. Before, Avg was the average of EVERY frame since PresentMon
     # first saw the program (menus, loading screens, alt-tab - it hardly moved after a few
     # minutes), and 1% low was worked out only every 2 s over the last 60 s.
-    STATS_WINDOW = 5.0      # s (1.40.0: was 10, Avg was seconds behind every change; now the same as 1% low)
+    STATS_WINDOW = 3.0      # s (1.40.0: was 10, Avg was seconds behind every change; now the same as 1% low)
     # 1.40.0: 1% low = the FPS that 99 % of the newest frames reach (the 99th percentile frame time, as
     # graphics driver overlays show it), over the newest LOW_WINDOW s. Before, it was the average of the
     # slowest 1 %: with ~600 frames that is 6 frames, so a single hitch of half a second held the number
     # at "12" for 10 s while the game ran at a steady 60.
-    LOW_WINDOW = 5.0        # s
-    LOW_FRAMES = 100        # fewer frames than this in it: 1 % is less than one frame, the slowest one counts
+    LOW_WINDOW = 3.0        # s
+    LOW_FRAMES = 30         # fewer frames than this in it: no 1% low (it would be a guess)
     BUSY, BUSY_S = 5, 2.0   # a program in front is followed once it drew BUSY frames in BUSY_S s: an app that
                             # is only repainted now and then (a chat, an editor) is not a game at "1 FPS"
     # a trace session of Lmonitor's own: another program that starts PresentMon with its usual session
@@ -2281,7 +2281,8 @@ class FpsMonitor:
     # the graphics kernel) are not sent to anybody, while all others are: PresentMon runs, gives nothing
     # and does not say so (measured 2026-12-12 with a raw trace). Then the frames are read directly from
     # the graphics kernel's present queue (PresentQueue); PresentMon gets a new try now and then.
-    DRY_DIRECT = 4.0                        # s without a line while FPS is wanted: read directly
+    DRY_DIRECT = 1.5                        # s without a line while FPS is wanted: read directly
+    DRY_AGAIN = 0.4                         # ... when PresentMon gave none before: at once
     DRY_FIRST, DRY_MOST = 60.0, 900.0       # ... before PresentMon is started again (doubles)
     OLD_SESSION = "PresentMon"              # the name Lmonitor used up to 1.31; killed with it, it stayed
     _dry = 0
@@ -2432,18 +2433,24 @@ class FpsMonitor:
         gone = self.flush_session() == 4201                     # ERROR_WMI_INSTANCE_NOT_FOUND
         wanted = now - self._want_t <= self.FLUSH_WANTED
         silent = now - max(self._started, self._line_t) if wanted else 0.0
-        if self.direct is not None and not any(now - p.last < 30 for p in list(self.procs.values())):
+        # (30 s from its start on: a loading screen draws nothing - it was ended and started every 2 s)
+        if self.direct is not None and now - self._direct_t > 30 and not any(
+                now - p.last < 30 for p in list(self.procs.values())):
             d, self.direct = self.direct, None      # nothing draws any more (the desktop): stop listening
             d.stop()
-        if (silent > self.DRY_DIRECT and self.direct is None and not (gone and now - self._started > 5)
+        if (silent > (self.DRY_AGAIN if self._was_dry and self._lines <= 1 else self.DRY_DIRECT) and self.direct is None and not (gone and now - self._started > 5)
                 and self._program_in_front()):
             d = PresentQueue(self._direct_frame)
             if d.start():
-                self.direct = d
+                first = not self._was_dry
+                self.direct, self._was_dry, self._direct_t = d, True, now
                 self.status = "reading frames directly (PresentMon gives none)"
-                Logger.note("fps", "PresentMon gives no frames - read directly from Windows' present queue")
+                if first:
+                    Logger.note("fps", "PresentMon gives no frames - read directly from Windows' present queue")
         wait = min(self.DRY_MOST, self.DRY_FIRST * 2 ** self._dry)
-        dry = not self._lines and now - self._started > wait and wanted
+        # while the frames are read directly nothing is missing: PresentMon is not started again then (the
+        # numbers stood still and came late for seconds each time, 1, 3, 7 and 15 minutes into a game)
+        dry = not self._lines and now - self._started > wait and wanted and self.direct is None
         if not (gone and now - self._started > 5) and not dry:
             return False
         self._dry += 1
@@ -2466,6 +2473,8 @@ class FpsMonitor:
 
     # ---- frames without PresentMon
     direct = None
+    _direct_t = 0.0         # when reading directly began
+    _was_dry = False        # PresentMon gave nothing before (since Lmonitor started)
     _line_t = 0.0           # when PresentMon last gave a line
 
     def _program_in_front(self):
@@ -2531,7 +2540,8 @@ class FpsMonitor:
             if not 0 <= now - swept < 30:
                 swept = now
                 self.forget_old(now)
-            if now - checked >= 2:
+            if now - checked >= (2 if self.direct is not None or now - self._want_t > self.FLUSH_WANTED
+                                 or now - self._line_t < 1 else 0.4):
                 checked = now
                 try:
                     if self._restart_if_dead(proc, now):
@@ -2768,8 +2778,8 @@ class FpsMonitor:
 
     @classmethod
     def low_now(cls, times):
-        """1% low of frame times (ms, newest first): see LOW_WINDOW. None without two frames."""
-        if len(times) < 2:
+        """1% low of frame times (ms, newest first): see LOW_WINDOW. None with fewer than LOW_FRAMES."""
+        if len(times) < cls.LOW_FRAMES:
             return None
         n, span = 0, 0.0
         for ms in times:
@@ -2845,7 +2855,7 @@ class FpsMonitor:
             for t, ms in reversed(p.recent):
                 if newest - t > self.STATS_WINDOW:
                     break
-                if t < p.fresh and len(times) >= 10:
+                if t < p.fresh and len(times) >= self.LOW_FRAMES:
                     break
                 times.append(ms)
             tot = sum(times)
@@ -8204,43 +8214,55 @@ class CardStatus:
 
 # =============================================================== Overlay data
 class CalmNumbers:
-    """Numbers a person can read while they play (1.40.0). The frames are followed 10 times a second, and
-    a number that changed as often could not be read (98, 99, 100, 98 ...). A shown number is the average
-    of the last EVERY s, changes at most that often - all of them together - and stays when the
-    difference is under one unit. A number that comes or goes ("N/A") is shown at once, and so is a
-    real change: JUMP_N readings in a row that are JUMP away from the number on screen (one hitch is
-    over sooner and does not make it flicker)."""
-    EVERY = 0.5             # s
-    JUMP, JUMP_N = 0.15, 3
+    """Numbers that follow the game at once and can still be read (1.40.0). Every reading (10 a second)
+    counts. A number that stood for EVERY s changes with the next real difference: BIG away at once, MOVE
+    away when two readings in a row say so (one hitch made 72 -> 69 -> 72 within 0.2 s: seen in a real
+    game, not readable) - and the numbers next to it with it, so they belong together. After that it stands
+    for EVERY s again (QUICK when the next difference is BIG too: the first reading after a drop still
+    holds old frames). Smaller differences are averaged and shown every EVERY s. A number that comes or
+    goes ("N/A") is shown at once."""
+    EVERY, QUICK = 0.5, 0.2         # s
+    MOVE, BIG = 0.03, 0.15          # part of the number on screen
 
     def __init__(self, steps):
         self.steps = steps              # key -> the smallest difference worth showing
-        self.shown, self._sum, self._t = {}, {}, 0.0
+        self.shown, self._sum, self._far = {}, {}, {}
+        self._t = self._turn = 0.0      # the last change; the start of the readings that are averaged now
 
-    def read(self, vals, now, worst=(), newest=()):
-        """vals: {key: number or None} -> the ones to show. worst: keys whose highest reading counts;
-        newest: keys whose last reading counts (they are averages already)."""
+    def read(self, vals, now, newest=()):
+        """vals: {key: number or None} -> the ones to show. newest: keys that are averages already."""
+        moved = big = False
         for k, v in vals.items():
-            if v is None or self.shown.get(k) is None:
+            old = self.shown.get(k)
+            if v is None or old is None:
                 self.shown[k] = v
-                self._sum[k] = [] if v is None else [v]
-            else:
-                self._sum.setdefault(k, []).append(v)
-        jump = False
-        for k in vals:
-            xs, old = self._sum.get(k) or [], self.shown.get(k)
-            xs = xs[-self.JUMP_N:]
-            if k not in worst and old and len(xs) == self.JUMP_N and (
-                    min(xs) > old * (1 + self.JUMP) or max(xs) < old * (1 - self.JUMP)):
-                self._sum[k], jump = xs[-1:], True      # the newest one: the others still hold old frames
-        if jump or not 0 <= now - self._t < self.EVERY - 0.02:
-            self._t = now
+                self._sum[k], self._far[k] = [] if v is None else [v], 0
+                continue
+            self._sum.setdefault(k, []).append(v)
+            far = max(self.MOVE * abs(old), min(self.steps.get(k, 1.0), self.MOVE * 2 * abs(old)))
+            way = 0 if abs(v - old) <= far else 1 if v > old else -1
+            if way and abs(v - old) > self.BIG * abs(old):
+                big = True
+            elif way and way == self._far.get(k):
+                moved = True
+            self._far[k] = way
+        stood = now - self._t
+        moved = (moved or big) and not 0 <= stood < (self.QUICK if big else self.EVERY) - 0.02
+        due = not 0 <= stood < self.EVERY - 0.02 and not 0 <= now - self._turn < self.EVERY - 0.02
+        if moved or due:
+            changed = False
             for k, xs in self._sum.items():
-                if xs and self.shown.get(k) is not None:
-                    v = max(xs) if k in worst else xs[-1] if k in newest else sum(xs) / len(xs)
-                    if abs(v - self.shown[k]) >= min(self.steps.get(k, 1.0), 0.05 * abs(self.shown[k])):
-                        self.shown[k] = v
+                old = self.shown.get(k)
+                if not xs or old is None:
+                    continue
+                v = xs[-1] if moved or k in newest else sum(xs) / len(xs)
+                if moved or abs(v - old) >= min(self.steps.get(k, 1.0), 0.05 * abs(old)):
+                    changed = changed or v != old
+                    self.shown[k] = v
                 self._sum[k] = []
+            self._turn = now
+            if changed:
+                self._t = now           # else: ready for the next real change, whenever it comes
         return {k: self.shown.get(k) for k in vals}
 
 
@@ -8369,13 +8391,15 @@ class OverlayModel:
 
     CARD_GRAPH_SECS = 2.0   # s of frames in the Card's frame-time graph (1.31.5: a fixed time scale)
 
+    shown_frames = None             # (time.monotonic(), FPS, frame time in ms) of the newest reading
+
     def frames(self, want_graph, graph_secs=None):
         """FPS items -> ({key: (text, color|None)}, graph list | None).
         graph is None when there is nothing to draw. graph_secs: see FpsMonitor.snapshot; the
         items then also hold "__graph_gap" (s)."""
         data = self.fps.snapshot(want_graph, graph_secs + 0.3) if graph_secs else self.fps.snapshot(want_graph)
         if data is None:
-            self._calm = None
+            self._calm, self.shown_frames = None, None
             return ({"fps": ("N/A", None), "avg": ("Avg N/A", None),
                      "low": ("1%Low N/A", None), "ft": ("-- ms", None)}, None)
         fps, avg, low, ft, graph = data
@@ -8387,6 +8411,7 @@ class OverlayModel:
         c = self._calm.read({"fps": fps, "ft": fps, "avg": avg, "low": low}, time.monotonic(), newest=("avg", "low"))
         fps, avg, low = c["fps"], c["avg"], c["low"]
         ft = 1000.0 / c["ft"] if c["ft"] else ft
+        self.shown_frames = (time.monotonic(), fps, ft)     # the graph overlays show the same two numbers
         items = {"fps": (f"{fps:.0f}", None), "avg": (f"Avg {avg:.0f}", None),
                  "low": (f"1%Low {low:.0f}" if low else "1%Low --", None),
                  "ft": (f"{ft:.1f}ms" if ft else "-- ms", None)}

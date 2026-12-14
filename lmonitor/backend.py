@@ -1423,6 +1423,20 @@ class Backend:
     def _hud_calm(self):
         return self.__dict__.setdefault("_hud_calm_", {})
 
+    def _hud_frames(self, prefix, live, now):
+        """{"fps", "ft"}: what the bar shows; without the bar the same numbers from a reading of our own."""
+        fps = live.get("fps")
+        if fps is None:
+            self._hud_calm.pop(prefix, None)
+            return {"fps": None, "ft": None}
+        om = getattr(self, "overlay_model", None)
+        if om and not om.shown_frames or om and not 0 <= time.monotonic() - om.shown_frames[0] < 0.3:
+            om.frames(False)
+        if om and om.shown_frames:
+            return {"fps": om.shown_frames[1], "ft": om.shown_frames[2]}
+        c = self._hud_calm.setdefault(prefix, CalmNumbers(OverlayModel.CALM)).read({"fps": fps, "ft": fps}, now)
+        return {"fps": c["fps"], "ft": 1000.0 / c["ft"] if c["ft"] else None}
+
     def hud_views(self):
         """One view per graph overlay (1 and 2)."""
         return [self.hud_view(p) for p in Settings.HUD_PREFIXES]
@@ -1452,8 +1466,8 @@ class Backend:
         accent, colors = Hud.theme(S[prefix + "theme"])
         live = self._hud_live or {}
         # the line follows every reading, the number next to it stays readable (see CalmNumbers)
-        calm = self._hud_calm.setdefault(prefix, CalmNumbers({"fps": 1.0, "ft": 0.3})).read(
-            {k: live.get(k) for k in ("fps", "ft")}, now, worst=("ft",)) if realtime else {}
+        # and it is the bar's number: the frame time said 14.9 ms in the bar and 17.5 (the slowest frame) here
+        calm = self._hud_frames(prefix, live, now) if realtime else {}
         # the other numbers once a second, all together
         t_, held = self._hud_held.get(prefix, (0.0, None))
         if held is None or set(held) != set(live) or not 0 <= now - t_ < 0.95:
@@ -1470,11 +1484,14 @@ class Backend:
                 continue
             series = list(s.get(key) or [None] * (n + extra))
             seen = [v[key] for _, v in raw if v.get(key) is not None]
+            # the chart shows the slowest frames; the lowest is the best average, so the number (an
+            # average) lies between the two
+            low = [1000.0 / v["fps"] for _, v in raw if v.get("fps")] if key == "ft" else []
             items.append({"key": key, "title": title, "unit": unit,
                           "text": self._hud_text(key, calm.get(key, held.get(key))),
                           "series": series,
                           "max": fixed or self._nice_max(seen, self.HUD_FLOOR.get(key, 10)),
-                          "lo": self._hud_text(key, min(seen)) if seen else "--",
+                          "lo": self._hud_text(key, min(seen + low)) if seen else "--",
                           "hi": self._hud_text(key, max(seen)) if seen else "--",
                           "color": colors[i % len(colors)]})
         for it in items:

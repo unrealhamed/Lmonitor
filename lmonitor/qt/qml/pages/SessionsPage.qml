@@ -29,6 +29,8 @@ Item {
         for (var i = 0; i < items.length; ++i) { if (items[i].id === sel) ok = true; if (items[i].id === other) ok2 = true }
         if (!ok) { sel = items.length ? items[0].id : -1 }
         if (!ok2) other = -1
+        var gs = d.groups || []
+        if (Object.keys(open).length === 0 && gs.length) { var o = {}; o[keyOf(gs[0])] = true; open = o }     // the newest game starts opened
         reload()
     }
     onSelChanged: { details = false; menuOpen = false; saved = ""; renaming = false; reload() }
@@ -70,6 +72,26 @@ Item {
     function togglePick(id) { var o = Object.assign({}, picked); if (o[id]) delete o[id]; else o[id] = true; picked = o }
     function pickedIds() { return Object.keys(picked).map(function (x) { return parseInt(x) }) }
     function endSelect() { selecting = false; picked = ({}) }
+    // one row per game; it opens and closes the list of its sessions
+    readonly property var groups: d.groups || []
+    property var open: ({})                 // game file (lower case) -> true while opened
+    function keyOf(g) { return (g.exe || "").toLowerCase() }
+    property bool moving: false            // only a click moves the list, not new data
+    Timer { id: moveT; interval: 260; onTriggered: page.moving = false }
+    function toggleOpen(gr) { moving = true; moveT.restart(); var o = Object.assign({}, open); o[keyOf(gr)] = !o[keyOf(gr)]; open = o }
+    function allPicked(gr) { for (var i = 0; i < gr.sessions.length; ++i) if (!picked[gr.sessions[i].id]) return false; return gr.sessions.length > 0 }
+    function pickGroup(gr) {
+        var all = allPicked(gr), o = Object.assign({}, picked)
+        for (var i = 0; i < gr.sessions.length; ++i) { if (all) delete o[gr.sessions[i].id]; else o[gr.sessions[i].id] = true }
+        picked = o
+    }
+    function holdsSel(gr) { for (var i = 0; i < gr.sessions.length; ++i) if (gr.sessions[i].id === sel) return true; return false }
+    function headClicked(gr) {
+        if (selecting) { pickGroup(gr); return }
+        var opening = !open[keyOf(gr)]
+        toggleOpen(gr)
+        if (opening && !comparing && gr.sessions.length) pick(gr.sessions[0].id)      // its newest session
+    }
 
     property Component acts: Component {
         Row { spacing: 8
@@ -131,49 +153,102 @@ Item {
         }
     }
 
-    // ---- the list: every session, the newest first
+    // ---- the list: one row per game, its sessions open and close under it
     Column {
         id: listCol
         visible: page.items.length > 0
-        y: page.listY; width: 300; spacing: 10
+        y: page.listY; width: 340; spacing: 10
         readonly property real room: page.height - page.listY - 20 - (hintT.visible ? hintT.height + 10 : 0) - (delBar.visible ? 40 : 0)
         Text { id: hintT; visible: page.comparing; x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; text: Tr.t("Pick the session to compare with."); color: Tokens.accent
                font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
         Card {
             id: listCard
-            width: parent.width; height: Math.min(listCol.room, lv.contentHeight)
-            ListView {
+            width: parent.width; height: Math.min(listCol.room, gcol.height)
+            Flickable {
                 id: lv
-                anchors.fill: parent; clip: true
-                model: page.items; boundsBehavior: Flickable.StopAtBounds
-                delegate: Item {
-                    id: row
-                    readonly property var se: modelData
-                    readonly property bool isSel: !page.selecting && se.id === page.sel
-                    readonly property bool isOther: page.comparing && se.id === page.other
-                    width: lv.width; height: 57
-                    Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 14
-                                color: row.isSel || row.isOther ? Tokens.accentA(row.isOther ? 0.18 : 0.10) : rma.containsMouse ? Tokens.well : "transparent" }
-                    Rectangle { visible: index > 0; x: 14; width: parent.width - 14; height: 1; color: Tokens.line }
-                    Check { id: ck; visible: page.selecting; x: 14; anchors.verticalCenter: parent.verticalCenter; checked: !!page.picked[row.se.id]
-                            onToggled: page.togglePick(row.se.id) }
-                    GameArt { id: art; x: page.selecting ? 42 : 14; anchors.verticalCenter: parent.verticalCenter; name: row.se.game || ""; bench: !!row.se.bench }
-                    Column {
-                        x: art.x + 46; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 56; spacing: 2
-                        Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text; text: row.se.bench ? Tr.line(Tr.t("Benchmark") + " · " + (row.se.game || "")) : row.se.game || ""
-                               font.family: Tokens.font; font.pointSize: 9.3; font.weight: Font.DemiBold }
-                        Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub
-                               font.family: Tokens.font; font.pointSize: 8
-                               text: Tr.line((row.se.live ? Tr.t("recording now") + " · " : "") + Tr.t(row.se.when || "") + " · " + Tr.t(row.se.duration || "")) }
+                anchors.fill: parent; clip: true; contentHeight: gcol.height; boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: gcol; width: lv.width
+                    Repeater {
+                        model: page.groups
+                        delegate: Column {
+                            id: grp
+                            readonly property var gr: modelData
+                            readonly property bool opened: !!page.open[page.keyOf(gr)]
+                            readonly property int nr: index
+                            width: gcol.width
+                            Item {                           // the game: arrow, name, how many sessions, total time, how it plays compared with its usual
+                                width: parent.width; height: 57
+                                Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 14
+                                            color: !grp.opened && !page.selecting && page.holdsSel(grp.gr) ? Tokens.accentA(0.10) : gma.containsMouse ? Tokens.well : "transparent" }
+                                Rectangle { visible: grp.nr > 0; x: 14; width: parent.width - 14; height: 1; color: Tokens.line }
+                                Check { visible: page.selecting; x: 14; anchors.verticalCenter: parent.verticalCenter; checked: page.selecting && page.allPicked(grp.gr)
+                                        onToggled: page.pickGroup(grp.gr) }
+                                Item {                       // the arrow also works while picking sessions to delete
+                                    id: arrow; x: page.selecting ? 38 : 8; width: 26; height: parent.height
+                                    Icon { anchors.centerIn: parent; name: "chev"; size: 13; color: ama.containsMouse ? Tokens.text : Tokens.sub
+                                           rotation: grp.opened ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } } }
+                                    MouseArea { id: ama; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                                onClicked: page.selecting ? page.toggleOpen(grp.gr) : page.headClicked(grp.gr) }
+                                }
+                                GameArt { id: art; x: arrow.x + 28; anchors.verticalCenter: parent.verticalCenter; name: grp.gr.name || "" }
+                                Column {
+                                    x: art.x + 44; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                    width: parent.width - x - 14 - (chip.visible ? chip.width + 8 : 0)
+                                    Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text; text: grp.gr.name || ""
+                                           font.family: Tokens.font; font.pointSize: 9.3; font.weight: Font.DemiBold }
+                                    Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8
+                                           text: Tr.line((grp.gr.live ? Tr.t("recording now") + " · " : "")
+                                                         + grp.gr.count + Tr.t(grp.gr.count === 1 ? " session" : " sessions") + " · " + Tr.t(grp.gr.total || "")) }
+                                }
+                                Rectangle {
+                                    id: chip
+                                    readonly property color tone: grp.gr.status === "slower than usual" ? Tokens.warn : grp.gr.status === "faster than usual" ? Tokens.accent : Tokens.sub
+                                    visible: !!grp.gr.status && !page.selecting
+                                    anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                                    width: chipT.implicitWidth + 14; height: 20; radius: 6; color: Tokens.tint(tone, 0.13)
+                                    Text { id: chipT; anchors.centerIn: parent; text: Tr.t(grp.gr.status || ""); color: chip.tone
+                                           font.family: Tokens.font; font.pointSize: 7.6; font.weight: Font.DemiBold }
+                                }
+                                MouseArea { id: gma; anchors.fill: parent; z: -1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: page.headClicked(grp.gr) }
+                            }
+                            Item {                           // its sessions, the newest first
+                                width: parent.width; clip: true
+                                height: grp.opened ? scol.height : 0
+                                visible: height > 0
+                                Behavior on height { enabled: page.moving; NumberAnimation { duration: Motion.reduced ? 0 : 180; easing.type: Easing.OutCubic } }
+                                Column {
+                                    id: scol; width: parent.width; bottomPadding: 6
+                                    Repeater {
+                                        model: grp.gr.sessions
+                                        delegate: Item {
+                                            id: row
+                                            readonly property var se: modelData
+                                            readonly property bool isSel: !page.selecting && se.id === page.sel
+                                            readonly property bool isOther: page.comparing && se.id === page.other
+                                            width: scol.width; height: 46
+                                            Rectangle { x: 28; y: 1; width: parent.width - 34; height: parent.height - 2; radius: 11
+                                                        color: row.isSel || row.isOther ? Tokens.accentA(row.isOther ? 0.18 : 0.10) : rma.containsMouse ? Tokens.well : "transparent" }
+                                            Check { id: ck; visible: page.selecting; x: 38; anchors.verticalCenter: parent.verticalCenter; checked: !!page.picked[row.se.id]
+                                                    onToggled: page.togglePick(row.se.id) }
+                                            Column {
+                                                x: page.selecting ? 66 : 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 18; spacing: 2
+                                                Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold
+                                                       text: Tr.line((row.se.bench ? Tr.t("Benchmark") + " · " : "") + Tr.t(row.se.when || "") + " · " + Tr.t(row.se.duration || "")) }
+                                                Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8
+                                                       text: Tr.line((row.se.live ? Tr.t("recording now") + " · " : "")
+                                                                     + (page.known(row.se.avg_fps) ? Math.round(row.se.avg_fps) + Tr.t(" FPS avg") : Tr.t("FPS n/a"))
+                                                                     + (page.known(row.se.low1) ? Tr.t("  ·  1% low ") + Math.round(row.se.low1) : "")) }
+                                            }
+                                            MouseArea { id: rma; anchors.fill: parent; z: -1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                                        onClicked: page.selecting ? page.togglePick(row.se.id) : page.pick(row.se.id) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Column {
-                        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 1
-                        Text { anchors.right: parent.right; text: page.known(row.se.avg_fps) ? Math.round(row.se.avg_fps) : "—"; color: Tokens.text
-                               font.family: Tokens.font; font.pointSize: 9.7; font.weight: Font.Bold }
-                        Text { anchors.right: parent.right; text: "FPS"; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8 }
-                    }
-                    MouseArea { id: rma; anchors.fill: parent; z: -1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: page.selecting ? page.togglePick(row.se.id) : page.pick(row.se.id) }
                 }
             }
         }
@@ -194,7 +269,7 @@ Item {
     Flickable {                                              // the report
         id: flick
         visible: page.items.length > 0 && page.sel >= 0
-        x: 314; y: page.listY; width: parent.width - x; height: parent.height - y
+        x: 354; y: page.listY; width: parent.width - x; height: parent.height - y
         contentWidth: width; contentHeight: dcol.height + 32
         boundsBehavior: Flickable.StopAtBounds
         Column {

@@ -34,8 +34,8 @@ src = read("lmonitor", "engine.py")
 chk("the design is loaded from settings.json", 'for k in ("pos", "x", "y", "layout", "ov_design"' in src)
 
 # ---- 2. the classic bar is unchanged
-chk("OverlayBar.qml unchanged (1.40.0: only its frame graph is new)",
-    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "6b551f98035d1b3ef49e9c07947eebcc98a5b78520964f8bdf6ecb2acd932179")
+chk("OverlayBar.qml unchanged (1.40.0: its frame graph is new, its groups keep their width for 10 s)",
+    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "3a0ff00915482cb6254773dc503768921556e6aeccd4cfc6afcf502c374ef432")
 chk("FitBar.qml unchanged (1.30.0)",
     sha("lmonitor", "qt", "qml", "components", "FitBar.qml") == "c7c7eb6c5e518034970451545e1478f28f6280e9b8887ada890e1519258a0551")
 ow = read("lmonitor", "qt", "qml", "OverlayWindow.qml")
@@ -118,7 +118,7 @@ mq = read("lmonitor", "qt", "qml", "Main.qml")
 chk('"Later": writes the property where it is (stage), not win', "win.laterVersion" not in mq
     and "onClicked: stage.laterVersion = backend.update.version" in mq)
 sp = read("lmonitor", "qt", "qml", "pages", "SessionsPage.qml")
-chk("Sessions: a click picks the session (1.40.0: the list is flat, nothing is rebuilt under the click)",
+chk("Sessions: a click picks the session (opening a game does not rebuild the rows)",
     "page.pick(row.se.id)" in sp)
 
 # ---- 6. the card itself is drawn and checked in test_phase72 (1.31.2: redrawn after the user's picture)

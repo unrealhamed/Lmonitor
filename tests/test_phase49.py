@@ -104,7 +104,7 @@ chk("compared with its usual: a.exe is slower than usual now", gs[0]["status"] =
 store.delete(ids[:2])
 chk("deleting some sessions keeps the others", [g["count"] for g in b.session_groups()] == [2, 1])
 sess = q("pages", "SessionsPage.qml")
-chk("list: one row per session, Select mode with a confirmed delete", "page.togglePick(row.se.id)" in sess
+chk("list: one row per game that opens to its sessions, Select mode with a confirmed delete", "page.togglePick(row.se.id)" in sess and "model: page.groups" in sess and "page.toggleOpen(grp.gr)" in sess
     and "tools.sessionsDelete(page.pickedIds())" in sess and "ConfirmButton" in sess and "page.selecting" in sess)
 
 # ================================================================ insights / what changed / what would help

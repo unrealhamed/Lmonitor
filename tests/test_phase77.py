@@ -96,7 +96,7 @@ F = E.FpsMonitor
 steady = [1000 / 60.0] * 600
 chk("1% low: one hitch of half a second does not hold the number down for 10 s", abs(F.low_now(steady[:20] + [500.0] + steady) - 60) < 1)
 chk("1% low: frames that are slow again and again do show", F.low_now(([50.0] + [10.0] * 49) * 12) <= 21)
-chk("1% low: the slowest frame while there are few, none from a single one", F.low_now([10.0] * 98 + [20.0]) == 50.0 and F.low_now([10.0]) is None and F.low_now([40.0] * 130) == 25.0)
+chk("1% low: not guessed from a few frames", F.low_now([10.0] * 29) is None and F.low_now([10.0] * 98 + [20.0]) == 50.0 and F.low_now([40.0] * 130) == 25.0)
 chk("frames come through a trace session of Lmonitor's own", F.SESSION == "LmonitorFrames" and '"--session_name", self.SESSION' in src_engine)
 class Pr:
     def __init__(self, lines): self.stdout = lines
@@ -143,12 +143,14 @@ C_ = E.CalmNumbers({"fps": 1.0}); out = []
 for i in range(100): out.append(C_.read({"fps": 100 + (i % 5) - 2 + (0.4 if i % 2 else 0)}, 50 + i * 0.1)["fps"])
 chk("a steady game: the number stands still", len(set(out[10:])) == 1)
 C_ = E.CalmNumbers({"fps": 1.0}); out = [C_.read({"fps": 100.0 if i < 50 else 60.0}, 50 + i * 0.1)["fps"] for i in range(100)]
-chk("at most two new numbers a second", sum(a != b for a, b in zip(out, out[1:])) <= 2)
-chk("a real drop is shown within about a second", next(i for i, v in enumerate(out) if abs(v - 60) < 1) <= 60)
-C_ = E.CalmNumbers({"fps": 1.0}); out = [C_.read({"fps": 50.0 if i >= 51 else 100.0}, 50 + i * 0.1)["fps"] for i in range(60)]
-chk("a real drop is on screen 0.3 s later", out[53] == 50.0)
-C_ = E.CalmNumbers({"fps": 1.0}); out = [C_.read({"fps": 60.0 if i in (51, 52) else 100.0}, 50 + i * 0.1)["fps"] for i in range(60)]
-chk("one hitch does not make the number flicker", min(out) > 80)
+chk("a real change is on screen with the very next reading", out[49] == 100.0 and out[50] == 60.0)
+def dwell(o): i = [n for n in range(1, len(o)) if o[n] != o[n - 1]]; return min([b - a for a, b in zip(i, i[1:])] or [99])
+C_ = E.CalmNumbers({"fps": 1.0}); out = [C_.read({"fps": 60.0 + i}, 50 + i * 0.1)["fps"] for i in range(60)]
+chk("a number that climbs: close behind, and each one stands for half a second", all(abs(v - (60 + i)) <= 6 for i, v in enumerate(out)) and dwell(out) >= 5)
+C_ = E.CalmNumbers({"fps": 1.0}); out = [C_.read({"fps": 69.0 if i % 10 == 3 else 72.0}, 50 + i * 0.1)["fps"] for i in range(90)]
+chk("one small hitch does not make the number flicker", len(set(round(v) for v in out)) == 1)
+C_ = E.CalmNumbers({"fps": 1.0}); out = [C_.read({"fps": v}, 50 + i * 0.1)["fps"] for i, v in enumerate([120.0] * 30 + [95.0] + [60.0] * 30)]
+chk("a big drop is complete 0.3 s after its start", out[30] == 95.0 and out[32] == 60.0)
 chk("no frames: N/A at once, and back at once", C_.read({"fps": None}, 60.0)["fps"] is None and C_.read({"fps": 80.0}, 60.1)["fps"] == 80.0)
 
 from lmonitor.backend import Backend as _Bk
@@ -252,12 +254,12 @@ try:
     o = play(2, a=10.0)
     chk("a pause of 30 s is not a frame time", num(o[-1][0], "avg") > 95 and num(o[-1][0], "low") > 95 and num(o[-1][0], "ft") == 10.0)
     o = play(8, a=12.0)
-    chk("Avg follows a change within 5.5 s", abs(num(o[54][0], "avg") - 1000 / 12) < 1.5)
+    chk("Avg follows a change within 3.5 s", abs(num(o[34][0], "avg") - 1000 / 12) < 1.5)
     chk("the frame time fits the FPS", abs(num(o[-1][0], "ft") - 12.0) < 0.15)
     o = play(5, a=40.0); o = play(4, a=41.2)
     chk("the frame time moves when the FPS changes by less than 1", abs(num(o[-1][0], "ft") - 41.2) < 0.15)
     o = play(12, a=900.0)[50:]
-    chk("at 1 FPS: always a line, a number and a 1% low", all(x[1] and len(x[1]) > 1 and num(x[0], "fps") >= 1 and num(x[0], "low") >= 1 for x in o))
+    chk("at 1 FPS: always a line and a number, no guessed 1% low", all(x[1] and len(x[1]) > 1 and num(x[0], "fps") >= 1 and "--" in x[0]["low"][0] for x in o))
     d = [x[0]["__graph_ms"] for x in o]
     chk("at 1 FPS: the line moves on evenly (no jumps back)", all(80 < b - a < 130 for a, b in zip(d, d[1:])))
 finally:

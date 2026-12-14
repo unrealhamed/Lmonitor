@@ -12,7 +12,7 @@ Item {
     property real gap: 0                       // s from the newest frame to the reading
     property real atMs: 0                      // when that reading was taken
     property real secs: 2.0                    // = OverlayModel.CARD_GRAPH_SECS
-    property real lead: 0.25                   // s the right edge is behind now: the next reading is there in time
+    property real lead: 0.2                    // s the right edge is behind now: the next reading is there in time
     property color color: "white"
     property real lineWidth: 1.2
     readonly property real pps: width > 0 ? width / secs : 1      // px per second
