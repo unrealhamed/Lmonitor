@@ -5,7 +5,10 @@ title Lmonitor - installer
 
 rem ============================================================
 rem  1) builds the Qt program (build_qt.bat)   2) builds the installer
-rem  Result:  _output\Lmonitor_Setup_<version>.exe
+rem  3) signs it for the updater (tools\sign_release.py)
+rem  Result:  _output\Lmonitor_Setup_<version>.exe  and  _output\lmonitor-update.json
+rem  Both belong together: a release always gets the two files of the same build.
+rem  The update is mandatory; for an optional one:  set LMONITOR_OPTIONAL=1
 rem  Needs Inno Setup 6.3+  (https://jrsoftware.org/isdl.php)
 rem ============================================================
 set "ROOT=%~dp0"
@@ -71,8 +74,22 @@ if not exist "%ROOT%_output\Lmonitor_Setup_%VER%.exe" (
     exit /b 1
 )
 
+rem the signed update file of exactly this installer (one of an older build would be refused by the app)
+set "MAND=--mandatory"
+if defined LMONITOR_OPTIONAL set "MAND="
+%PY% tools\sign_release.py "%ROOT%_output\Lmonitor_Setup_%VER%.exe" %MAND%
+if errorlevel 1 (
+    if exist "%ROOT%_output\lmonitor-update.json" del /f /q "%ROOT%_output\lmonitor-update.json"
+    echo The installer was made, but lmonitor-update.json was not: no release key on this PC?
+    echo Do not publish this build without it.
+    pause
+    exit /b 1
+)
+
 echo.
 echo Done. Your installer is here:
 echo %ROOT%_output\Lmonitor_Setup_%VER%.exe
+echo Attach this file to the release too:
+echo %ROOT%_output\lmonitor-update.json
 pause
 exit /b 0

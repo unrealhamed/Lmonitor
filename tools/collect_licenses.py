@@ -6,7 +6,7 @@ import os
 import shutil
 import sys
 
-LIBS = ("psutil", "pythonnet", "clr_loader", "nvidia-ml-py", "PySide6_Essentials", "shiboken6", "cffi", "pycparser", "pyinstaller")
+LIBS = ("psutil", "pythonnet", "clr_loader", "nvidia-ml-py", "PySide6_Essentials", "shiboken6", "cffi", "pycparser", "pyinstaller", "certifi")
 
 
 def main(folder):

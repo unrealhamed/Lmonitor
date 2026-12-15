@@ -2,6 +2,8 @@
 psutil
 pythonnet
 nvidia-ml-py
+# Mozilla's root certificates for the update check (1.40.1: older Windows lacked GitHub's root)
+certifi
 
 # Qt interface (main interface from v1.15). The lower limit is the author's choice, not tested.
 PySide6-Essentials>=6.6

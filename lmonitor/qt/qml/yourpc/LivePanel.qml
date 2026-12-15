@@ -121,7 +121,7 @@ Item {
         })
         out.push({p: "fans", icon: "fan", n: "Fans", v: fansL.length ? F.rpm(Math.max.apply(null, fansL)) : F.DASH})
         out.push({p: "pipes", icon: "thermo", n: laptop ? "Heat pipes" : "Heatsink", v: isNaN(sinkT) ? F.DASH : "\u2248 " + Math.round(sinkT) + "\u00b0"})
-        if (lv.battery) out.push({p: "battery", icon: "battery", n: "Battery", v: Math.round(lv.battery.pct) + "%"})
+        if (lv.battery) out.push({p: "battery", icon: "battery", n: "Battery", v: lv.battery.pct === null || lv.battery.pct === undefined ? "—" : Math.round(lv.battery.pct) + "%"})
         out.push({p: "board", icon: "board", n: "Motherboard", v: ""})
         return out
     }
@@ -202,7 +202,7 @@ Item {
                 Rectangle { y: 2; width: 36; height: 36; radius: 10; color: Tokens.accentA(0.12)
                             Icon { anchors.centerIn: parent; name: lp.laptop ? "laptop" : "tower"; color: Tokens.accent } }
                 Text { x: 46; y: 0; width: parent.width - 46; elide: Text.ElideRight; color: Tokens.text
-                       text: { var y = lp.hw.system || ({}); return y.family || y.model || Tr.t("Your PC") }
+                       text: { var y = lp.hw.system || ({}); return (y.family && y.family.length > 2 ? y.family : "") || y.model || y.family || Tr.t("Your PC") }   // some firmware names the family "X"
                        font.family: Tokens.font; font.pointSize: 10.5; font.weight: Font.Bold }
                 Text { x: 46; y: 22; text: Tr.t("Click a part to look closer"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 }
             }

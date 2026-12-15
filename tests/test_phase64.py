@@ -56,9 +56,9 @@ for k in ("one-fan", "two-fan", "three-fan", "asus-tuf-f15"):
     chk("layout %s: fans, fins, pipes for both cases, chips, battery" % k, t["fans"] and t["fins"] and t["pipes"] and t["pipes_igpu"] and t["cpu"] and t["battery"])
 I = hl._ident
 key, t, lvl, name = hl.chassis("laptop", I("LENOVO", "", "82JU", "Legion 5 15ACH6H"), None, True)
-chk("Lenovo: the readable name is in Version (Model is a type code)", (key, lvl) == ("two-fan", "family") and "Legion" in name)
-chk("a family's fan count gives way to what the laptop reports", hl.chassis("laptop", I("ASUSTeK", "ROG Strix SCAR 16"), 2)[:3:2] == ("two-fan", "reported"))
-chk("thin laptop family: one fan", hl.chassis("laptop", I("LENOVO", "ThinkPad T14 Gen 3", "21AH"), None, False)[:3:2] == ("one-fan", "family"))
+chk("Lenovo: the readable name is in Version (Model is a type code)", (key, lvl) == ("lenovo-legion-5-2021", "family") and "Legion" in name)
+chk("a family's fan count gives way to what the laptop reports", hl.chassis("laptop", I("ASUSTeK", "X540LJ"), 2)[:3:2] == ("neutral", "reported"))
+chk("thin laptop family: its one-fan layout", hl.chassis("laptop", I("ASUSTeK", "VivoBook_ASUSLaptop X515EP_X515EP"), None, False)[:3:2] == ("asus-vivobook-15-x515", "family"))
 chk("nothing known: a guess, and marked as one", hl.chassis("laptop", I("Acme", "Book"), None, False)[2] == "estimate")
 m = hl._template(lap, "one-fan-left")
 chk("mirrored layout: fan and pipes flipped (x -> 600 - x)", m["fans"][0][0] == 600 - lap["one-fan"]["fans"][0][0] and m["pipes"][0].startswith("M270,144"))

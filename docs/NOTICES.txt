@@ -70,5 +70,6 @@ nvidia-ml-py (pynvml) - BSD License
 
 OpenSSL 3 (libcrypto, libssl, part of Python) - Apache License 2.0: Apache-2.0.txt
 SQLite (sqlite3.dll, part of Python) - public domain
+certifi (Mozilla's list of root certificates, for the update check) - Mozilla Public License 2.0: MPL-2.0.txt
 
 Python, psutil, pythonnet, clr_loader, cffi, pycparser, PyInstaller: see the files next to this one.

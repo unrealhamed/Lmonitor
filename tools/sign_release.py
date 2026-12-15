@@ -61,6 +61,18 @@ def manifest(installer, mandatory=False, min_version="", reason_en="", reason_fa
             "key": ed25519.public_key(sk).hex()[:16]}
 
 
+def old_reasons(path, installer):
+    """(English, Persian) reason of the manifest that is there now, if it is for the same version."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = json.loads(base64.b64decode(json.load(f)["payload"]).decode("utf-8"))
+        if m.get("installer") == os.path.basename(installer):
+            return str(m.get("reason_en") or ""), str(m.get("reason_fa") or "")
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return "", ""
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("installer", nargs="?")
@@ -74,8 +86,10 @@ def main():
         return new_key()
     if not o.installer:
         a.error("give the installer, or --new-key")
-    doc = manifest(o.installer, o.mandatory, o.min_version, o.reason_en, o.reason_fa)
     out = os.path.join(os.path.dirname(os.path.abspath(o.installer)), "lmonitor-update.json")
+    if not (o.reason_en or o.reason_fa):            # built again: the reasons of this version stay
+        o.reason_en, o.reason_fa = old_reasons(out, o.installer)
+    doc = manifest(o.installer, o.mandatory, o.min_version, o.reason_en, o.reason_fa)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=1)
     print("written:", out, "(attach it to the GitHub release next to the installer)")

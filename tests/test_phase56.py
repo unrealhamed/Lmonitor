@@ -29,9 +29,9 @@ t = hl.load_chassis()
 chk("layout table loads", "asus-tuf-f15" in t["laptop"] and "atx" in t["desktop"])
 I = hl._ident
 chk("ASUS TUF Gaming F15 -> its family layout", hl.chassis("laptop", I("ASUSTeK", "ASUS TUF Gaming F15", "ASUS TUF Gaming F15 FX507ZI4_FX507ZI"), 2)[0] == "asus-tuf-f15")
-chk("ROG Strix SCAR -> three fans", hl.chassis("laptop", I("ASUSTeK", "ROG Strix SCAR 16", "G634JY"), None)[0] == "three-fan")
-chk("unknown laptop, 1 fan reported -> one-fan", hl.chassis("laptop", I("Acme", "Some Laptop 14"), 1)[0] == "one-fan")
-chk("unknown laptop with a graphics card -> two fans, as a guess", hl.chassis("laptop", I("Acme", "Some Laptop 15"), None, True)[:3:2] == ("two-fan", "estimate"))
+chk("1.40.2: a model with no teardown layout -> the neutral drawing", hl.chassis("laptop", I("ASUSTeK", "ROG Strix SCAR 16", "G634JY"), None)[0] == "neutral")
+chk("unknown laptop, 1 fan reported -> neutral, 'reported'", hl.chassis("laptop", I("Acme", "Some Laptop 14"), 1)[:3:2] == ("neutral", "reported"))
+chk("unknown laptop with a graphics card -> neutral, no guessed fans", hl.chassis("laptop", I("Acme", "Some Laptop 15"), None, True)[:3:2] == ("neutral", "estimate"))
 chk("desktop: no laptop layout", hl.chassis("desktop", "", None) == (None, None, None, None))
 for name, size in (("B650M AORUS ELITE", "matx"), ("TUF GAMING B550M-PLUS", "matx"), ("B760I AORUS PRO", "itx"),
                    ("ROG STRIX X670E-I GAMING", "itx"), ("PRIME Z790-P", "atx"), ("MAG B550 TOMAHAWK", "atx")):

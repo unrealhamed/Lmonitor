@@ -8,6 +8,8 @@ import "../components"
 Item {
     id: page
     readonly property var s: backend.settings
+    readonly property var hw: backend.hardwareLayout || ({})       // 1.40.1: the saved reading of the parts
+    readonly property bool reading: hw.refreshing === true || hw.ready !== true
     property int pend: 0                                // the interface size being picked
     Timer { id: sizeT; interval: 350; onTriggered: { backend.setSetting("ui_scale", page.pend); page.pend = 0 } }
     Flickable {                                         // scrolls when the window is small
@@ -26,6 +28,15 @@ Item {
                 ListRow { icon: "home"; title: "Open with"; note: "The page Lmonitor shows when it starts."
                           Segmented { model: ["Your PC", "Classic"]; index: page.s.home_style === "classic" ? 1 : 0
                                       onPicked: function (i) { backend.setSetting("home_style", i === 1 ? "classic" : "yourpc") } } }
+                ListRow { icon: "refresh"; title: "Read my PC again"
+                          note: page.reading ? Tr.t("Reading the parts of your PC...")
+                                : page.hw.failed_again === true ? Tr.t("Windows did not answer in time; the drawing stays as it was.")
+                                : page.hw.changed === true ? Tr.t("Done: the drawing shows the parts as they are now.")
+                                : page.hw.changed === false ? Tr.t("Done: no part has changed.")
+                                : Tr.t("After you change or add a part. Home opens with the last reading.")
+                                  + (page.hw.saved ? " " + Tr.t("Last read:") + " \u2066" + Qt.formatDateTime(new Date(page.hw.saved * 1000), "yyyy/MM/dd HH:mm") + "\u2069" : "")
+                          Pill { small: true; icon: "refresh"; enabled: !page.reading
+                                 label: Tr.t(page.reading ? "Reading..." : "Read again"); onClicked: backend.relayout() } }
                 ListRow { icon: "power"; title: "Start with Windows"
                           note: backend.autostartError !== "" ? Tr.t("Could not change it: ") + Tr.t(backend.autostartError)
                                 : "Lmonitor starts when you sign in and waits in the tray with the overlays ready."

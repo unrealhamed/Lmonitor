@@ -2903,6 +2903,18 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.40.2", "since": "1.40.1", "slides": (
+            {"art": "pipes", "kind": "new", "title": "Each laptop drawn from its own inside",
+             "text": "26 laptop families now have their own drawing, made from photos of their real inside: fans, fins, heat pipes, memory, drives and battery where they really are. Asus, Lenovo, HP, Dell and Acer, from older best-sellers to gaming laptops. A model that is not in the list shows its parts only, with no made-up cooler."},
+            {"art": "yourpc", "kind": "fix", "title": "The update check works on older Windows",
+             "text": "On some older Windows PCs the update check failed with a certificate error. Lmonitor now carries its own list of trusted roots, so the check and the download work there too. A hard disk is now drawn as a disk."},
+        )},
+        {"version": "1.40.1", "since": "1.40.0", "slides": (
+            {"art": "yourpc", "kind": "fix", "title": "Older laptops are drawn as laptops",
+             "text": "On slow or busy PCs Windows sometimes answered too late, and older laptops were drawn as a desktop PC. Lmonitor now asks Windows and the firmware directly: the case, the lid and the battery. A battery that showed 255 % now shows --."},
+            {"art": "yourpc", "kind": "new", "title": "Home opens at once",
+             "text": "Lmonitor keeps the last reading of your parts, so the drawing is there as soon as the window opens. Changed or added a part? Settings > Read my PC again."},
+        )},
         {"version": "1.40.0", "since": "1.31.5", "slides": (
             {"art": "glass", "kind": "new", "title": "A new look for the whole window",
              "text": "Lmonitor was drawn again: soft glass panels, a calmer sidebar with grouped pages, a Back button and Ctrl+K to find any page. Light, Dark or Like Windows, six accent colors, and Reduce transparency if you prefer solid panels."},
@@ -3130,7 +3142,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.40.0"
+    VERSION = "1.40.2"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -4113,6 +4125,13 @@ class AsusFans:
             if speed <= 200:                    # hundreds of RPM (more would not be a fan speed)
                 out.append((name, speed * 100))
         return out
+
+
+def battery_pct(b):
+    """The charge in % of a psutil battery, or None: Windows says 255 when it does not know it
+    (seen on old laptops, 1.40.1: shown as "255%")."""
+    p = getattr(b, "percent", None)
+    return p if isinstance(p, (int, float)) and 0 <= p <= 100 else None
 
 
 class BatteryReader:
@@ -8026,15 +8045,16 @@ class Telemetry:
             if b.power_plugged is None:
                 state = "unknown"
             else:
-                state = ("charging" if b.power_plugged and b.percent < 100
+                state = ("charging" if b.power_plugged and (battery_pct(b) or 0) < 100
                          else "fully charged" if b.power_plugged
                          else "on battery")
             left = ""
             if (not b.power_plugged and b.secsleft is not None
                     and b.secsleft >= 0):
                 left = f" · {b.secsleft // 3600}h {b.secsleft % 3600 // 60}m left"
-            rows += [("bar", "Charge", f"{b.percent:.0f} % ({state}){left}",
-                      b.percent / 100),
+            pc = battery_pct(b)
+            rows += [("bar", "Charge", (f"{pc:.0f} %" if pc is not None else "--") + f" ({state}){left}",
+                      (pc or 0) / 100),
                      ("row", "Health", self._battery_health())]
         rows.append(("head", "Fans and sensors"))
         self.host.enable_extras()

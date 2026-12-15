@@ -54,7 +54,9 @@ Flickable {
                                        : page.u.state === "checking" ? Tr.t("Checking...")
                                        : page.u.state === "downloading" ? Tr.t("Downloading...")
                                        : page.u.state === "ready" ? Tr.t("Installing - Lmonitor will restart")
-                                       : page.u.state === "error" ? Tr.line(Tr.t("Could not check: ") + (page.u.text || ""))
+                                       : page.u.state === "error" ? ((page.u.text || "").indexOf("Download failed: ") === 0
+                                                                     ? Tr.line(Tr.t("Download failed: ") + Tr.t(page.u.text.slice(17)))
+                                                                     : Tr.line(Tr.t("Could not check: ") + Tr.t(page.u.text || "")))
                                        : Tr.t("Lmonitor checks for updates at start") }
                             Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4
                                    text: Tr.t("The installer is checked (size and SHA-256) before it runs. If anything fails, your current version stays as it is.") }

@@ -71,7 +71,11 @@ def read(gpu_name=""):
     except Exception:
         bat = False
     g = (gpu_name or "").strip()
-    laptop = bat or "laptop" in g.lower()
+    # the same rule as the Home drawing (hardware_layout.kind_of), from Windows' own answers only
+    # (WMI comes later); when nothing tells, a battery decides, so a laptop never flies in as a tower
+    from lmonitor import hardware_layout as hl
+    k = hl.kind_of({"native": hl.native_signals()}, bat, g)
+    laptop = k == "laptop" or (k == "unknown" and bat)
     m = re.search(r"(i[3579]-\w+|ultra\s+\d\s+\w+)", cpu, re.I) or re.search(r"ryzen\s+(\d+\s+[\w-]+)", cpu, re.I)
     cpu_short = ("Core " + m.group(1)) if m and "intel" in cpu.lower() else ("Ryzen " + m.group(1)) if m else cpu
     gpu_short = re.sub(r"(?i)^(nvidia|amd|intel\(r\)|intel)\s+(geforce\s+)?", "", g)

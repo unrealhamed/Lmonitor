@@ -136,7 +136,7 @@ Item {
                     ListRow { visible: !!page.pc.battery; icon: "battery"; title: "Battery"
                               note: Tr.line((page.hwb.full_wh && page.hwb.design_wh ? Tr.t("Health") + " " + Math.round(page.hwb.full_wh / page.hwb.design_wh * 100) + "% · " : "")
                                             + (page.pc.battery ? Tr.t(page.pc.battery.plugged ? "Plugged in" : "On battery") : ""))
-                              value: page.pc.battery ? page.pc.battery.pct + "%" : ""
+                              value: page.pc.battery ? (page.pc.battery.pct === null || page.pc.battery.pct === undefined ? "--" : page.pc.battery.pct + "%") : ""
                               clickable: true; onClicked: Window.window.openPart("battery") }
                     ListRow { visible: !!page.now.last; icon: "game"; title: "Last game session"
                               note: page.now.last ? Tr.line(page.now.last.game + " · " + Tr.t(page.now.last.when || "")) : ""

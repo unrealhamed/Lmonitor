@@ -436,9 +436,21 @@ class Bridge(QObject):
                 if info is None:
                     self._remember_mandatory(None)
         except Exception as e:
-            text = ("Download failed: " if download else "Could not check: ") + (str(e) or type(e).__name__)
+            text = str(e) or type(e).__name__
+            if "CERTIFICATE_VERIFY_FAILED" in text:
+                text = "Windows could not confirm GitHub's secure connection (certificate)."
+            text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
             d = self._mandatory_state("error", text=text) if (mand and download) else {"state": "error", "text": text}
         self._update_done.emit(d)
+
+    @Slot()
+    def relayout(self):
+        """Settings > Read my PC again: the hardware is read anew; the drawing updates when done."""
+        try:
+            self._b.relayout()
+        except Exception:
+            Logger.error("qt relayout")
+        self._layout_poll()
 
     @Slot()
     def checkUpdate(self):
@@ -749,14 +761,17 @@ class Bridge(QObject):
             v = self._b.hardware_layout()
         except Exception:
             Logger.error("qt hardware layout")
-            v = {"ready": True, "kind": "desktop", "failed": True}
-        if v.get("ready"):
+            v = {"ready": True, "kind": "unknown", "failed": True}
+        if v.get("ready") and not v.get("again"):       # "again": read once more, a fuller one follows
             if self._layout_timer is not None:
                 self._layout_timer.stop()
             if v is not self._layout_v:
                 self._layout_v = v
                 self.layoutChanged.emit()
             return
+        if v.get("ready") and v is not self._layout_v:
+            self._layout_v = v
+            self.layoutChanged.emit()
         if self._layout_timer is None:
             self._layout_timer = QTimer(self)
             self._layout_timer.setInterval(500)

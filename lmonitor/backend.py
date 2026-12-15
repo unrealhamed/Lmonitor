@@ -6,6 +6,7 @@ toolkit, and nothing here blocks on the UI thread's behalf.
 """
 import getpass
 import json
+import os
 from collections import deque
 import math
 import platform
@@ -16,7 +17,7 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
@@ -82,31 +83,117 @@ class Backend:
     # ---- "Your PC" Home page: which parts this computer has (hardware_layout.py)
     _layout, _layout_busy = None, False
 
+    LAYOUT_FILE = "hardware_layout.json"           # 1.40.1: the last full reading, in %APPDATA%\\Lmonitor
+    LAYOUT_DAYS = 7                                # older than this: shown, and read again quietly
+
     def hardware_layout(self):
         """The parts to draw, or {"ready": False} while detection runs (once, in the background:
-        Windows' inventory + what SystemInfo reads; the window never waits)."""
+        Windows' inventory + what SystemInfo reads; the window never waits). 1.40.1: the last full
+        reading is kept on disk and opens the drawing at once at the next start; it is read again
+        when Lmonitor was updated, when the memory size changed, after LAYOUT_DAYS days, or when
+        asked (relayout(): Settings > Read my PC again)."""
         if self._layout is None and not self._layout_busy:
-            self._layout_busy = True
-            import threading
-
-            def work():
-                from lmonitor import hardware_layout as hl
-                try:
-                    inf = self.telemetry.info
-                    inf.start()
-                    inv = hl.inventory()
-                    t0 = time.monotonic()
-                    while not inf.ready and time.monotonic() - t0 < 60:
-                        time.sleep(0.25)
-                    lay = hl.build(inv, inf, self.host, self.gpu)
-                    Logger.note("your pc", lay["summary"])
-                    self._layout = lay
-                except Exception:
-                    Logger.error("your pc: detect")
-                    self._layout = {"ready": True, "kind": "desktop", "failed": True}
-                self._layout_busy = False
-            threading.Thread(target=work, name="hardware layout", daemon=True).start()
+            saved = self._layout_load()
+            if saved is not None:
+                self._layout = saved
+                if time.time() - (saved.get("saved") or 0) > self.LAYOUT_DAYS * 86400:
+                    self.relayout()
+            else:
+                self._layout_read()
         return self._layout or {"ready": False}
+
+    def relayout(self):
+        """Read the hardware again (a part was changed or added). The drawing that is there stays
+        until the new reading is ready ("again": the window keeps asking)."""
+        if self._layout_busy:
+            return
+        if self._layout is not None:
+            self._layout = dict(self._layout, again=True, refreshing=True)
+        self._layout_read()
+
+    @staticmethod
+    def _parts(lay):
+        """What identifies the parts (to tell whether a new reading found a change)."""
+        lay = lay or {}
+        return json.dumps([lay.get("kind"), (lay.get("cpu") or {}).get("name"), (lay.get("gpu") or {}).get("name"),
+                           (lay.get("gpu") or {}).get("integrated"), (lay.get("ram") or {}).get("sticks"),
+                           [(d.get("model"), d.get("size_gb")) for d in lay.get("drives") or []],
+                           (lay.get("system") or {}).get("board"), bool(lay.get("battery"))], sort_keys=True, default=str)
+
+    def _layout_path(self):
+        return os.path.join(Paths.CFG_DIR, self.LAYOUT_FILE)
+
+    def _layout_load(self):
+        """The saved reading, or None when it is not usable."""
+        try:
+            with open(self._layout_path(), encoding="utf-8") as f:
+                d = json.load(f)
+            lay = d.get("layout")
+            if (d.get("app") != AppInfo.VERSION or not isinstance(lay, dict) or lay.get("kind") not in ("laptop", "desktop")
+                    or lay.get("failed") or not lay.get("complete")):
+                return None
+            if (lay.get("ram") or {}).get("total_gb") != round(psutil.virtual_memory().total / 1024 ** 3):
+                return None                     # memory was added or taken out
+            lay = dict(lay, saved=d.get("saved"), cached=True)
+            lay.pop("again", None)
+            lay.pop("refreshing", None)
+            return lay
+        except Exception:
+            return None
+
+    def _layout_save(self, lay):
+        try:
+            p = self._layout_path()
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            keep = {k: v for k, v in lay.items() if k not in ("again", "refreshing", "cached", "changed")}
+            with open(p + ".tmp", "w", encoding="utf-8") as f:
+                json.dump({"app": AppInfo.VERSION, "saved": lay.get("saved"), "layout": keep}, f)
+            os.replace(p + ".tmp", p)
+        except Exception:
+            Logger.error("your pc: save")
+
+    def _layout_read(self):
+        self._layout_busy = True
+        before = self._layout
+        import threading
+
+        def work():
+            from lmonitor import hardware_layout as hl
+            try:
+                inf = self.telemetry.info
+                inf.start()
+                inv = hl.inventory()
+                t0 = time.monotonic()
+                while not inf.ready and time.monotonic() - t0 < 60:
+                    time.sleep(0.25)
+                lay = hl.build(inv, inf, self.host, self.gpu)
+                Logger.note("your pc", lay["summary"])
+                if not inv.get("ok"):
+                    # WMI did not answer in time (old / busy PC): show what is known now,
+                    # ask once more with more time, then fill in the rest
+                    if before is None:
+                        self._layout = dict(lay, again=True)
+                    inv2 = hl.inventory(90)
+                    if inv2.get("ok"):
+                        inv = inv2
+                        lay = hl.build(inv2, inf, self.host, self.gpu)
+                        Logger.note("your pc", "read again: " + lay["summary"])
+                lay["complete"] = bool(inv.get("ok"))
+                lay["saved"] = time.time()
+                if before is not None:
+                    lay["changed"] = self._parts(before) != self._parts(lay)
+                if lay["complete"] or before is None:
+                    self._layout = lay
+                    if lay["complete"] and lay.get("kind") in ("laptop", "desktop"):
+                        self._layout_save(lay)
+                else:                           # a re-read that failed keeps the drawing there was
+                    self._layout = dict(before, again=False, refreshing=False, failed_again=True)
+            except Exception:
+                Logger.error("your pc: detect")
+                self._layout = ({"ready": True, "kind": "unknown", "failed": True} if before is None
+                                else dict(before, again=False, refreshing=False, failed_again=True))
+            self._layout_busy = False
+        threading.Thread(target=work, name="hardware layout", daemon=True).start()
 
     # live readings of the parts, only while the Your PC page is open (set by the window)
     yourpc_open = False
@@ -222,7 +309,7 @@ class Backend:
         battery = None
         if b is not None:
             rate = None if bat_rate is None else (bat_rate if b.power_plugged else -bat_rate)
-            battery = {"pct": b.percent, "plugged": bool(b.power_plugged), "rate_w": rate,
+            battery = {"pct": battery_pct(b), "plugged": bool(b.power_plugged), "rate_w": rate,
                        "secs_left": b.secsleft if isinstance(b.secsleft, int) and b.secsleft > 0 else None,
                        # None = not reported by this battery (never 0 in its place)
                        "remaining_wh": bat_extra.get("remaining_wh"), "full_wh": bat_extra.get("full_wh"),
@@ -854,7 +941,7 @@ class Backend:
             bat = psutil.sensors_battery()
         except Exception:
             bat = None
-        out["battery"] = None if bat is None else {"pct": round(bat.percent), "plugged": bool(bat.power_plugged)}
+        out["battery"] = None if bat is None else {"pct": None if battery_pct(bat) is None else round(battery_pct(bat)), "plugged": bool(bat.power_plugged)}
         if self._plan_bg is None:
             self._plan_bg = BackgroundReader(self._read_plan, 300.0, "power plan")
         self._plan_bg.poke()
@@ -1765,7 +1852,7 @@ class Backend:
               "are missing: empty cells mean the sensor gave no reading.", ""]
         L += ["## This PC"]
         c, g = lay.get("cpu") or {}, lay.get("gpu") or {}
-        L.append("- Type: " + ("laptop" if lay.get("kind") == "laptop" else "desktop PC"))
+        L.append("- Type: " + {"laptop": "laptop", "desktop": "desktop PC"}.get(lay.get("kind"), "not detected"))
         if c.get("name"):
             L.append("- CPU: %s (%s cores, %s threads%s)" % (c["name"], c.get("cores"), c.get("threads"),
                      ", %s P + %s E" % (c["p_cores"], c["e_cores"]) if c.get("p_cores") else ""))

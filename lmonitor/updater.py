@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import ssl
 import tempfile
 import urllib.error
 import urllib.request
@@ -52,6 +53,24 @@ def clean_notes(body, max_lines=14):
         if len(out) >= max_lines:
             break
     return "\n".join(out)
+
+
+def _context():
+    """Windows' trusted certificates plus Mozilla's list (certifi, 1.40.1). Windows fetches a root
+    certificate it does not have yet only for its own programs, so on an older Windows that had never
+    met the root GitHub uses, every check failed with CERTIFICATE_VERIFY_FAILED (the browser worked).
+    The installer itself is still checked by its signed size and SHA-256."""
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(certifi.where())
+    except Exception:
+        pass
+    return ctx
+
+
+def _urlopen(req, timeout=15):
+    return urllib.request.urlopen(req, timeout=timeout, context=_context())
 
 
 def _get(url, opener, timeout=15):
@@ -101,7 +120,7 @@ def manifest_info(m, tag=None):
             "reason_en": m.get("reason_en", ""), "reason_fa": m.get("reason_fa", "")}
 
 
-def fetch_manifest(tag, opener=urllib.request.urlopen):
+def fetch_manifest(tag, opener=_urlopen):
     """The release's manifest document ({"payload", "signature"}) or None (none attached / not readable)."""
     try:
         with _get("https://github.com/%s/releases/download/%s/%s" % (REPO, tag, MANIFEST), opener) as r:
@@ -111,7 +130,7 @@ def fetch_manifest(tag, opener=urllib.request.urlopen):
         return None
 
 
-def latest(current, opener=urllib.request.urlopen):
+def latest(current, opener=_urlopen):
     try:
         with _get(API, opener) as r:
             rel = json.loads(r.read(4 << 20).decode("utf-8"))
@@ -167,7 +186,7 @@ def file_matches(path, size, sha256):
         return False
 
 
-def download(info, folder, opener=urllib.request.urlopen, progress=None):
+def download(info, folder, opener=_urlopen, progress=None):
     """Downloads the installer to folder; progress(done, total) while it comes in. A mandatory
     update needs its signed size and SHA-256 (else UpdateError). An interrupted or wrong download
     leaves nothing behind (the .part file is removed)."""

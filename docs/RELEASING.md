@@ -8,7 +8,7 @@ Short version: change the version number, run the tests, build the installer, ta
 3. Run `python tests/run_all.py`. Every line should say `ok`.
 
 ## 2. Build
-1. Run `build_installer_qt.bat` (see `docs/BUILD.md`).
+1. Run `build_installer_qt.bat` (see `docs/BUILD.md`). It also writes the signed `_output\lmonitor-update.json` of exactly this installer (mandatory, unless `LMONITOR_OPTIONAL=1` is set). Attach both files; never mix files of two builds.
 2. Install the result `_output\Lmonitor_Setup_<version>.exe` on your own PC and check: the program starts, the tray icon appears, the overlay works, Uninstall works. **Do this before publishing.**
 
 ## 3. Publish on GitHub

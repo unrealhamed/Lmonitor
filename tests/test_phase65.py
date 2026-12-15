@@ -156,6 +156,7 @@ fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 for k in ("Hold on, time traveller!", "Update now", "Close Lmonitor", "Required update", "Try again"):
     chk("fa: " + k, json.dumps(k) + ":" in fa)
 chk("docs: how to publish a mandatory release", exists("docs", "RELEASING.md") and "--mandatory" in read("docs", "RELEASING.md"))
+chk("every installer build signs its update file too", "sign_release.py" in read("build_installer_qt.bat") and "--mandatory" in read("build_installer_qt.bat"))
 chk("tools: sign_release never ships the secret key", "release_ed25519.key" in read("tools", "sign_release.py") and not exists("release_ed25519.key"))
 
 # ---- 8. logo assets

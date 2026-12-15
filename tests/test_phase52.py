@@ -19,8 +19,8 @@ chk("notebook case (10) = laptop", hl.chassis_kind([10]) == "laptop")
 for t in (8, 9, 14, 30, 31, 32):
     chk("portable case %d = laptop" % t, hl.chassis_kind([t]) == "laptop")
 chk("tower (3) = desktop", hl.chassis_kind([3]) == "desktop")
-chk("unknown case = desktop", hl.chassis_kind([]) == "desktop" and hl.chassis_kind(None) == "desktop")
-chk("bad value does not crash", hl.chassis_kind(["x"]) == "desktop")
+chk("nothing known = unknown, not a desktop", hl.chassis_kind([]) == "unknown" and hl.chassis_kind(None) == "unknown")
+chk("bad value does not crash", hl.chassis_kind(["x"]) == "unknown")
 chk("battery + laptop GPU = laptop", hl.chassis_kind([3], True, "NVIDIA GeForce RTX 4060 Laptop GPU") == "laptop")
 chk("UPS battery alone is not a laptop", hl.chassis_kind([3], True, "NVIDIA GeForce RTX 4070") == "desktop")
 

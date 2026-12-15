@@ -48,12 +48,14 @@ Item {
     readonly property var fanList: lay.fans || []
     // how sure the drawing is: "family" / "reported" / "estimate" (see hardware_layout.chassis)
     readonly property string level: ch.level || "estimate"
+    // 1.40.2: the model is not in the list: its parts only, no made-up fans, pipes or vents
+    readonly property bool neutral: (ch.key || "") === "neutral"
 
     // what the stage zooms to for each part (scene coordinates: the drawing is 90 lower)
     readonly property var boxes: ({cpu: [cpuR[0] + cpuR[2] / 2 - 45, cpuR[1] + cpuR[3] / 2 + 45, 90, 90],
                                    gpu: [gpuR[0] + gpuR[2] / 2 - 45, gpuR[1] + gpuR[3] / 2 + 25, 90, 130],
                                    ram: [lay.ram[0] - 10, lay.ram[1] + 84, 130, 60],
-                                   nvme: [lay.m2[0] - 10, lay.m2[1] + 84, 120, 40],
+                                   nvme: [driveR[0] - 10, driveR[1] + 84, driveR[2] + 20, driveR[3] + 24],
                                    battery: [batR[0] - 10, batR[1] + 84, batR[2] + 20, batR[3] + 16],
                                    pipes: [coolBox[0], coolBox[1] + 84, coolBox[2], coolBox[3] + 12],
                                    fans: [56, 170, 490, 120]})
@@ -97,6 +99,12 @@ Item {
     readonly property var batL: lv.battery || null
     readonly property var fansL: lv.fans || []
     readonly property var firstDrive: drives.length ? drives[0] : null
+    // 1.40.2: a 2.5" drive (hard disk or SATA SSD) is drawn as a drive in its bay, an M.2 drive as a stick
+    function isDisk(d) { return !!d && (d.kind === "hdd" || d.kind === "sata_ssd") }
+    readonly property var m2Drives: drives.filter(function (d) { return !isDisk(d) })
+    readonly property var bayR: lay.bay || [lay.m2[0], lay.m2[1] - 10, 100, 66]
+    readonly property bool diskFirst: isDisk(firstDrive)
+    readonly property var driveR: diskFirst ? bayR : [lay.m2[0], lay.m2[1], 100, 16 + 28 * Math.max(0, Math.min(2, m2Drives.length) - 1)]
     function driveLive(d) { return d && lv.drives ? lv.drives[d.id] || ({}) : ({}) }
 
     // fan speed: the sensor's RPM -> 0.5 .. 2 turns a second; not reported: a slow even turn
@@ -199,7 +207,7 @@ Item {
         }
 
         Repeater {                                      // nothing says this laptop has fans here: dashed places, not fans
-            model: sc.fansSure ? [] : sc.fanList
+            model: sc.fansSure || sc.neutral ? [] : sc.fanList
             Item {
                 opacity: fans.opacity
                 Sketch { d: D.circle(modelData[0], modelData[1], modelData[2] - 2); stroke: sc.outline; dash: [4, 4] }
@@ -210,7 +218,7 @@ Item {
 
         // ---- the cooler: fin stacks, plates on the chips, pipes between them
         Part {
-            id: pipes; order: 3; part: "pipes"; box: sc.coolBox
+            id: pipes; order: 3; part: "pipes"; box: sc.coolBox; visible: !sc.neutral
             hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: ["pipes", "cpu", "gpu"].indexOf(sc.openPart) >= 0
             Cooler { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1]
                      plates: sc.hasGpu ? [sc.cpuR, sc.gpuR] : [sc.cpuR]
@@ -266,12 +274,21 @@ Item {
             }
         }
 
-        // ---- the M.2 drive(s)
+        // ---- an empty 2.5" bay (the family has one, the drive in use is an M.2 one)
+        Rectangle {
+            visible: !!sc.lay.bay && !sc.diskFirst
+            x: sc.bayR[0]; y: sc.bayR[1]; width: sc.bayR[2]; height: sc.bayR[3]; radius: 5
+            color: "transparent"; border.width: 1; border.color: Tokens.ypEdge; opacity: 0.45
+            Text { anchors.centerIn: parent; text: Tr.t("Empty 2.5\" bay"); color: Tokens.ypSub
+                   font.family: Tokens.font; font.pixelSize: 9 }
+        }
+
+        // ---- the drive(s): M.2 sticks, or a 2.5" drive in its bay
         Part {
-            id: nvmeP; order: 7; part: "nvme"; box: [sc.lay.m2[0] - 2, sc.lay.m2[1] - 2, 104, 48]; visible: sc.drives.length > 0
+            id: nvmeP; order: 7; part: "nvme"; box: [sc.driveR[0] - 2, sc.driveR[1] - 2, sc.driveR[2] + 4, sc.driveR[3] + 4]; visible: sc.drives.length > 0
             hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
             Repeater {
-                model: Math.min(2, sc.drives.length)
+                model: sc.diskFirst ? 0 : Math.min(2, sc.m2Drives.length)
                 Item {
                     readonly property real xx: sc.lay.m2[0]
                     readonly property real yy: sc.lay.m2[1] + index * 28
@@ -280,10 +297,28 @@ Item {
                     Rectangle { x: parent.xx + 4; y: parent.yy + 4; width: 34; height: 8; radius: 1; color: Tokens.ypDie }
                     Rectangle { id: led; x: parent.xx + 90; y: parent.yy + 6; width: 3.6; height: 3.6; radius: 1.8; color: Tokens.ypRead
                                 // blinks while the drive is reading or writing (from the page clock)
-                                readonly property var dl: sc.driveLive(sc.drives[index])
+                                readonly property var dl: sc.driveLive(sc.m2Drives[index])
                                 readonly property bool busy: (dl.read || 0) + (dl.write || 0) > 0.5
                                 opacity: led.busy && Motion.wave(0.5) < 0 ? 0.15 : 1 }
                 }
+            }
+            Item {                                  // the 2.5" drive: a metal case, the platter of a hard disk, the connector
+                visible: sc.diskFirst
+                readonly property var r: sc.bayR
+                readonly property bool hdd: sc.diskFirst && sc.firstDrive.kind === "hdd"
+                readonly property real d: Math.min(r[2], r[3]) * 0.62
+                Rectangle { x: parent.r[0]; y: parent.r[1]; width: parent.r[2]; height: parent.r[3]; radius: 5; color: Tokens.ypBody
+                            border.width: 1; border.color: Tokens.ypEdge }
+                Rectangle { visible: parent.hdd; x: parent.r[0] + parent.r[2] * 0.42 - parent.d / 2; y: parent.r[1] + parent.r[3] / 2 - parent.d / 2
+                            width: parent.d; height: parent.d; radius: parent.d / 2; color: "transparent"; border.width: 1; border.color: Tokens.ypEdge }
+                Rectangle { visible: parent.hdd; x: parent.r[0] + parent.r[2] * 0.42 - 4; y: parent.r[1] + parent.r[3] / 2 - 4
+                            width: 8; height: 8; radius: 4; color: Tokens.ypDie }
+                Rectangle { visible: !parent.hdd; x: parent.r[0] + 8; y: parent.r[1] + 8; width: parent.r[2] * 0.4; height: parent.r[3] * 0.3; radius: 2; color: Tokens.ypDie }
+                Rectangle { x: parent.r[0] + parent.r[2] - 7; y: parent.r[1] + parent.r[3] * 0.2; width: 4; height: parent.r[3] * 0.6; radius: 1; color: Tokens.ypEdge }
+                Rectangle { id: dled; x: parent.r[0] + 8; y: parent.r[1] + parent.r[3] - 10; width: 3.6; height: 3.6; radius: 1.8; color: Tokens.ypRead
+                            readonly property var dl: sc.driveLive(sc.firstDrive)
+                            readonly property bool busy: (dl.read || 0) + (dl.write || 0) > 0.5
+                            opacity: dled.busy && Motion.wave(0.5) < 0 ? 0.15 : 1 }
             }
         }
 
@@ -316,7 +351,9 @@ Item {
             x: sc.cs[0]; y: sc.cs[1] + sc.cs[3] + 10; width: sc.cs[2]
             opacity: sc.labelReveal * (1 - 0.88 * sc.focusK)
             elide: Text.ElideRight; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11
-            text: sc.level === "family"
+            text: sc.neutral
+                  ? Tr.t("The inside of this model is not in Lmonitor's list yet: its parts are shown, not where they sit.")
+                  : sc.level === "family"
                   ? Tr.line(Tr.t("Layout: ") + sc.ch.family + " · " + Tr.t("typical of this family, not measured"))
                   : sc.level === "reported"
                   ? Tr.line(Tr.t("Layout: ") + sc.fanList.length + Tr.t(sc.fanList.length === 1 ? " fan reported by this laptop" : " fans reported by this laptop")
@@ -330,17 +367,25 @@ Item {
                                          return [m[0] + m[2], m[1]] }
         readonly property var want: [48, 110, 172, 234, 296, 358, 420]
         readonly property var ly: D.spread(want, 58, 40, 440)
+        // 1.40.2: each label takes the slot that fits the height of its part (a battery by the hinge gets a top
+        // slot), so the leader lines never cross; heights are compared in steps of 60 (the cooling labels keep their place among near ones)
+        readonly property var pys: [g.finR ? g.finR[1] + g.finR[3] - 4 : 0, sc.neutral ? 80 : g.fanEdge[1],
+                                    sc.cpuR[1] + sc.cpuR[3] * 0.12, sc.gpuR[1] + sc.gpuR[3] - 6,
+                                    sc.driveR[1] + Math.min(8, sc.driveR[3] / 2), sc.lay.ram[1] + 34, sc.batR[1] + sc.batR[3] - 26]
+        readonly property var slot: { var o = [0, 1, 2, 3, 4, 5, 6], k = g.pys.map(function (y) { return Math.round(y / 60) })
+                                      o.sort(function (a, b) { return k[a] - k[b] || (a > 1 && b > 1 ? g.pys[a] - g.pys[b] : 0) || a - b })
+                                      var r = []; for (var i = 0; i < 7; ++i) r[o[i]] = g.ly[i]; return r }
         readonly property var finR: sc.lay.fins && sc.lay.fins.length ? sc.lay.fins[sc.lay.fins.length - 1] : null
         readonly property var sinkT: F.heatsink(sc.cpuL.temp, sc.cpuL.power, sc.hasGpu ? sc.gpuL.temp : null, sc.hasGpu ? sc.gpuL.power : null)
         LeaderLabel {                                   // no sensor reads the cooler: worked out, and said so
             visible: g.finR !== null
-            px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.ly[0]; lx: 606; ex: 588; name: "Heatsink"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.slot[0]; lx: 606; ex: 588; name: "Heatsink"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: pipes.lift
             value: F.known(g.sinkT) ? "≈ " + g.sinkT + "°" : F.DASH
             sub: Tr.t("estimated")
         }
         LeaderLabel {
-            px: g.fanEdge[0]; py: g.fanEdge[1]; ly: g.ly[1]; lx: 606; ex: 588; name: "Fans"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.neutral ? 540 : g.fanEdge[0]; py: sc.neutral ? 80 : g.fanEdge[1]; ly: g.slot[1]; lx: 606; ex: 588; name: sc.neutral ? "Cooling" : "Fans"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: fans.lift
             value: sc.fansL.length ? F.rpm(sc.fanAvg) : F.DASH
             sub: sc.fansL.length ? (sc.fanAvg <= 0 ? Tr.t("stopped: the laptop is cool")
@@ -349,14 +394,14 @@ Item {
                                    + Tr.t("Speed not reported")
         }
         LeaderLabel {
-            px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.ly[2]; lx: 606; ex: 588; name: "CPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.slot[2]; lx: 606; ex: 588; name: "CPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: cpuP.lift; valueColor: Tokens.ypTemp(sc.cpuL.temp)
             value: F.deg(sc.cpuL.temp)
             sub: F.join([F.cpuModel(sc.cpuD), F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : ""])
         }
         LeaderLabel {
             visible: sc.hasGpu
-            px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.ly[3]; lx: 606; ex: 588; name: "GPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.slot[3]; lx: 606; ex: 588; name: "GPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: gpuP.lift; valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
             value: F.deg(sc.gpuL.temp)
             // with the hot spot the model is left out (the GPU tile names it): all three were cut at the edge
@@ -366,7 +411,7 @@ Item {
         }
         LeaderLabel {
             visible: sc.drives.length > 0
-            px: sc.lay.m2[0] + 100; py: sc.lay.m2[1] + 8; ly: g.ly[4]; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.driveR[0] + sc.driveR[2]; py: sc.driveR[1] + Math.min(8, sc.driveR[3] / 2); ly: g.slot[4]; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: nvmeP.lift
             readonly property var dd: sc.firstDrive || ({})
             readonly property var dl: sc.driveLive(sc.firstDrive)
@@ -378,7 +423,7 @@ Item {
             // 1.29.0: also with no slots reported (memory built onto the board, common in thin laptops):
             // before, the memory had no label at all there
             visible: sc.slots > 0 || !!lv.ram
-            px: sc.lay.ram[0] + 110; py: sc.lay.ram[1] + 34; ly: g.ly[5]; lx: 606; ex: 588; name: "Memory"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.lay.ram[0] + 110; py: sc.lay.ram[1] + 34; ly: g.slot[5]; lx: 606; ex: 588; name: "Memory"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: ramP.lift
             value: lv.ram ? lv.ram.used.toFixed(1) + " / " + Math.round(lv.ram.total) + " GB" : F.DASH
             sub: sc.sticks.length ? F.join([F.sticks(sc.sticks), Tr.t(sc.sticks[0].form || "")])
@@ -386,7 +431,7 @@ Item {
         }
         LeaderLabel {
             visible: sc.bat !== null
-            px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.ly[6]; lx: 606; ex: 588; name: "Battery"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.slot[6]; lx: 606; ex: 588; name: "Battery"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
             hover: batP.lift; valueColor: Tokens.accent
             value: sc.batL ? F.pct(sc.batL.pct) : F.DASH
             sub: !sc.batL ? "" : sc.batL.plugged
@@ -397,6 +442,7 @@ Item {
 
         // ---- where the pointer can open a part (on top of the drawing)
         MouseArea {                                     // the whole cooler: pipes, fins, plates (the chips and fans are over it)
+            visible: !sc.neutral
             x: sc.coolBox[0]; y: sc.coolBox[1]; width: sc.coolBox[2]; height: sc.coolBox[3]
             containmentMask: QtObject { function contains(p: point): bool { return sc.onCooler(p.x + sc.coolBox[0], p.y + sc.coolBox[1]) } }
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -407,7 +453,7 @@ Item {
             model: [["cpu", sc.cpuR[0] - 4, sc.cpuR[1] - 6, sc.cpuR[2] + 8, sc.cpuR[3] + 10, true],
                     ["gpu", sc.gpuR[0] - 4, sc.gpuR[1] - 24, sc.gpuR[2] + 8, sc.gpuR[3] + 46, sc.hasGpu],
                     ["ram", sc.lay.ram[0] - 4, sc.lay.ram[1] - 4, 118, 52, sc.slots > 0],
-                    ["nvme", sc.lay.m2[0] - 4, sc.lay.m2[1] - 4, 108, 52, sc.drives.length > 0],
+                    ["nvme", sc.driveR[0] - 4, sc.driveR[1] - 4, sc.driveR[2] + 8, sc.driveR[3] + 8, sc.drives.length > 0],
                     ["battery", sc.batR[0] - 4, sc.batR[1] - 4, sc.batR[2] + 8, sc.batR[3] + 8, sc.bat !== null]]
                    .concat(sc.fanList.map(function (f) { return ["fans", f[0] - f[2] - 6, f[1] - f[2] - 4, 2 * f[2] + 12, 2 * f[2] + 8, true] }))
             MouseArea {

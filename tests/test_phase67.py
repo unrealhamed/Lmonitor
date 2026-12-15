@@ -122,7 +122,10 @@ if _os.path.exists(arch):
         t = d["laptop"]["asus-tuf-f15"]
         for k in ("pipes", "pipes_igpu", "fins", "_pipes"):
             t.pop(k, None)
-    chk("layout data unchanged: chassis.json (but the TUF F15 pipes)", o == n)
+    # 1.40.2 added families drawn from teardown photos, a neutral drawing, and dropped the rules that
+    # sent families to the generic layouts: every old layout and the desktop data are still the same
+    chk("layout data unchanged: chassis.json (but the TUF F15 pipes; 1.40.2 only adds)",
+        o["desktop"] == n["desktop"] and all(n["laptop"].get(k) == v for k, v in o["laptop"].items()))
 
 chk("version 1.29.0 or later, with its What's new", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 29, 0)
     and any(e["version"] == "1.29.0" for e in E.WhatsNew.ENTRIES))

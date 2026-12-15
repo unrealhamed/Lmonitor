@@ -14,6 +14,9 @@ import re
 import psutil
 
 PORTABLE = {8, 9, 10, 14, 30, 31, 32}      # Win32_SystemEnclosure.ChassisTypes: laptop-type cases
+NOT_A_CASE = {1, 2, 12}                    # Other, Unknown, Docking station: say nothing about the PC itself
+MOBILE_ROLES = {2, 8}                      # Windows' platform role: Mobile, Slate
+DESK_ROLES = {1, 3, 4, 5, 6, 7}            # Desktop, Workstation, servers, Appliance PC
 FORM = {8: "DIMM", 12: "SO-DIMM", 16: "CAMM"}          # Win32_PhysicalMemory.FormFactor
 MEMTYPE = {20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5", 35: "LPDDR5", 30: "LPDDR4", 29: "LPDDR3", 28: "LPDDR2"}
 BUS = {"17": "NVMe", "11": "SATA", "7": "USB", "8": "RAID"}
@@ -24,25 +27,90 @@ CHASSIS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", 
 
 
 # ---------------------------------------------------------------- small rules (unit-tested)
-def chassis_kind(types, has_battery=False, gpu_name="", mobile=False):
-    """'laptop' or 'desktop'. Laptop when the case type says so, or when there is a battery and the
-    graphics card is a laptop one, or the maker left the case type open ("Other" / "Unknown") but
-    Windows calls it a mobile PC (mobile: Win32_ComputerSystem.PCSystemType 2, 1.40.0: such laptops
-    without a graphics card of their own were drawn as a tower). A desktop with a UPS battery stays a
-    desktop: its case type is known. Default: desktop."""
+def chassis_kind(types, has_battery=False, gpu_name="", mobile=None, lid=None, ups=False):
+    """'laptop', 'desktop' or 'unknown' (1.40.1: when nothing tells, the page shows no drawing
+    rather than a tower; before, "don't know" was "desktop" and old laptops whose WMI timed out
+    were drawn as towers). Never from the age or the model of the CPU / GPU alone.
+      types:  the case types (SMBIOS enclosure, from the firmware or WMI)
+      mobile: Windows calls it a mobile PC (True), a desktop / server (False), or does not say (None)
+      lid:    the firmware has a lid switch (True / False / None = not read)
+      ups:    the battery is a UPS (short-term batteries): not a laptop's
+    Laptop: a laptop-type case; or a real battery with a lid, or with a laptop graphics card, or on a
+    PC Windows calls mobile whose case type is left open. Desktop: a desktop-type case; or no battery
+    and no lid where Windows said anything; or a UPS / battery on a PC Windows calls a desktop."""
     known = []
     for t in types or []:
         try:
             known.append(int(t))
         except (TypeError, ValueError):
             pass
+    bat = bool(has_battery) and not ups
+    desk_case = any(t not in PORTABLE and t not in NOT_A_CASE for t in known)
     if any(t in PORTABLE for t in known):
         return "laptop"
-    if has_battery and "laptop" in (gpu_name or "").lower():
+    if bat and (lid or "laptop" in (gpu_name or "").lower()):
         return "laptop"
-    if has_battery and mobile and not any(t > 2 for t in known):
+    if bat and mobile and not desk_case:
         return "laptop"
-    return "desktop"
+    if desk_case:
+        return "desktop"
+    if lid and mobile:
+        return "laptop"                         # a laptop without its battery
+    if not bat and lid is not True and (mobile is not None or lid is not None):
+        return "desktop"
+    if bat and mobile is False and lid is not True:
+        return "desktop"                        # a desktop on a UPS
+    return "unknown"
+
+
+def mobile_of(pc_system_type=None, role=None):
+    """True / False / None from WMI's PCSystemType and Windows' platform role (both from the
+    firmware's ACPI table); either one saying mobile is enough."""
+    vals = []
+    for v in (pc_system_type, role):
+        try:
+            vals.append(int(v))
+        except (TypeError, ValueError):
+            pass
+    if any(v in MOBILE_ROLES for v in vals):
+        return True
+    if any(v in DESK_ROLES for v in vals):
+        return False
+    return None
+
+
+def native_signals():
+    """What tells a laptop from a desktop, read straight from Windows and the firmware in about a
+    millisecond, without WMI / PowerShell (on old or busy PCs those time out): the SMBIOS case types,
+    Windows' platform role, the lid switch and whether the battery is a UPS. Missing = None."""
+    out = {"chassis": [], "role": None, "lid": None, "ups": False}
+    if os.name != "nt":
+        return out
+    try:
+        from lmonitor import hw_ident
+        out["chassis"] = [fmt[5] & 0x7F for t, fmt, _ in hw_ident.smbios_structs(hw_ident._smbios_raw())
+                          if t == 3 and len(fmt) > 5]
+    except Exception:
+        pass
+    try:
+        import ctypes
+        pw = ctypes.windll.powrprof
+        out["role"] = int(pw.PowerDeterminePlatformRoleEx(2))       # POWER_PLATFORM_ROLE_V2
+        caps = (ctypes.c_ubyte * 76)()                              # SYSTEM_POWER_CAPABILITIES
+        if pw.GetPwrCapabilities(caps):
+            out["lid"] = bool(caps[2])                              # LidPresent
+            out["ups"] = bool(caps[12]) or (bool(caps[30]) and bool(caps[31]))   # UpsPresent / short-term batteries
+    except Exception:
+        pass
+    return out
+
+
+def kind_of(inv, has_battery, gpu_name=""):
+    """chassis_kind() from an inventory (WMI's answers and, under "native", Windows' own)."""
+    nat = inv.get("native") or {}
+    sysrow = (_list(inv.get("sys")) or [{}])[0] or {}
+    return chassis_kind(_list(inv.get("chassis")) + list(nat.get("chassis") or []), has_battery, gpu_name,
+                        mobile_of(sysrow.get("PCSystemType"), nat.get("role")), nat.get("lid"), bool(nat.get("ups")))
 
 
 def drive_kind(bus, media, model="", pnp="", spindle=None):
@@ -142,9 +210,10 @@ def match_model(ident, table=None):
 def chassis(kind, ident, fans=None, discrete=False, table=None):
     """The inside layout to draw on a laptop, and how sure it is:
     'family'   - the model was recognised: its family's usual layout (public teardowns);
-    'reported' - not recognised, or the family's fan count differs from what the PC itself reports:
-                 a layout with the reported number of fans (positions typical);
-    'estimate' - nothing known: two fans with a graphics card of its own, else one (a guess).
+    'reported' - not recognised (or the family's fan count differs from what the PC itself reports),
+                 the PC reports its fans: the neutral drawing (parts only), the fan count in the labels;
+    'estimate' - not recognised and nothing reported: the neutral drawing.
+    1.40.2: no made-up coolers any more - a family is drawn only from its own teardown photos.
     -> (key, template, level, family name). Desktops: (None, None, None, None)."""
     t = load_chassis() if table is None else table
     lap = t.get("laptop", {})
@@ -156,11 +225,12 @@ def chassis(kind, ident, fans=None, discrete=False, table=None):
     if level:
         n = len(_template(lap, key).get("fans", []))
         if fans and fans != n and fans in by_count:
-            key, level = by_count[fans], "reported"
-    elif fans in by_count:
-        key, level = by_count[fans], "reported"
+            key, level = "neutral", "reported"
     else:
-        key, level = ("two-fan" if discrete else "one-fan"), "estimate"
+        # 1.40.2: a model that is not in the list gets no made-up cooler (it looked like another
+        # laptop's): only its detected parts, side by side ("neutral"); the fan count it reports is
+        # still said in the labels
+        key, level = "neutral", ("reported" if fans in by_count else "estimate")
     return key, _template(lap, key), level, name or ""
 
 
@@ -205,12 +275,31 @@ SCRIPT = (
 
 
 def inventory(timeout=25):
+    """Windows' inventory (WMI). "ok": it answered; "native": native_signals(). When WMI does not
+    answer in time (old / busy PCs), the maker, model and board come from the registry instead."""
+    d = {}
     try:
         from lmonitor.engine import powershell
         d = json.loads(powershell(SCRIPT, timeout) or "{}")
-        return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
+        d = d if isinstance(d, dict) else {}
+    except Exception as e:
+        try:
+            from lmonitor.engine import Logger
+            Logger.note("your pc", "Windows' inventory did not answer (%s)" % type(e).__name__)
+        except Exception:
+            pass
+        d = {}
+    d["ok"] = bool(d)
+    d["native"] = native_signals()
+    if not d.get("sys"):
+        from lmonitor.intro_info import _reg
+        b = _reg(r"HARDWARE\DESCRIPTION\System\BIOS", ("SystemManufacturer", "SystemProductName", "SystemFamily",
+                                                          "BaseBoardManufacturer", "BaseBoardProduct"))
+        if any(b.values()):
+            d["sys"] = [{"Manufacturer": b.get("SystemManufacturer"), "Model": b.get("SystemProductName"),
+                         "SystemFamily": b.get("SystemFamily")}]
+            d.setdefault("board", [{"Manufacturer": b.get("BaseBoardManufacturer"), "Product": b.get("BaseBoardProduct")}])
+    return d
 
 
 def _list(x):
@@ -263,7 +352,7 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
     bat = battery if battery is not None else psutil.sensors_battery()
     bat = bat or None                   # battery=False: "no battery" (tests)
     sysrow = (_list(inv.get("sys")) or [{}])[0] or {}
-    kind = chassis_kind(_list(inv.get("chassis")), bat is not None, gname, str(sysrow.get("PCSystemType")) == "2")
+    kind = kind_of(inv, bat is not None, gname)
 
     sticks = []
     for i, m in enumerate(_list(inv.get("ram"))):
@@ -353,11 +442,11 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
                         "board": str(brow.get("Product") or "").strip(), "fans_reported": asus_fans}
     layout["chassis"] = ({"key": key, "laptop": tpl, "level": level, "family": fam_name, "fans_reported": asus_fans}
                          if kind == "laptop" and tpl
-                         else {"key": size, "desktop": dtab.get(size)} if kind != "laptop" else None)
+                         else {"key": size, "desktop": dtab.get(size)} if kind == "desktop" else None)
     # the power supply: only what the firmware itself describes (SMBIOS type 39); a power supply
     # that reports itself over USB is read live (backend: "psu"). Nothing else can identify one.
     try:
-        psus = hw_ident.smbios_psus() if kind != "laptop" else []
+        psus = hw_ident.smbios_psus() if kind == "desktop" else []
     except Exception:
         psus = []
     layout["psu"] = psus[0] if psus else None
@@ -367,7 +456,7 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
 
 def summary(L):
     """'Laptop · Core i7-12700H · RTX 4070 Laptop · 2 × 8 GB'"""
-    parts = ["Laptop" if L["kind"] == "laptop" else "Desktop PC"]
+    parts = [{"laptop": "Laptop", "desktop": "Desktop PC"}.get(L["kind"], "Computer")]
     c = L["cpu"]
     if c["brand"] and c["model"]:
         parts.append(("Ryzen " if c["brand"] == "RYZEN" else "Core ") + c["model"])

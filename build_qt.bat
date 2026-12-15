@@ -89,7 +89,7 @@ echo Building. This takes a few minutes...
  --distpath "%BUILD%\dist" --workpath "%BUILD%\work" --specpath "%BUILD%" ^
  --paths "%ROOT%." ^
  --hidden-import PySide6.QtWidgets --hidden-import PySide6.QtQml --hidden-import PySide6.QtQuick --exclude-module tkinter ^
- --add-data "%ROOT%lmonitor\qt\qml;lmonitor\qt\qml" --add-data "%ROOT%Lmonitor.ico;." --add-data "%ROOT%lmonitor\data;lmonitor\data" --hidden-import lmonitor.hardware_layout ^
+ --add-data "%ROOT%lmonitor\qt\qml;lmonitor\qt\qml" --add-data "%ROOT%Lmonitor.ico;." --add-data "%ROOT%lmonitor\data;lmonitor\data" --hidden-import lmonitor.hardware_layout --hidden-import certifi --collect-data certifi ^
  --add-binary "%ROOT%LibreHardwareMonitorLib.dll;." --add-binary "%ROOT%HidSharp.dll;." ^
  --add-binary "%ROOT%System.Memory.dll;." --add-binary "%ROOT%System.Buffers.dll;." ^
  --add-binary "%ROOT%System.Numerics.Vectors.dll;." --add-binary "%ROOT%System.Runtime.CompilerServices.Unsafe.dll;." ^

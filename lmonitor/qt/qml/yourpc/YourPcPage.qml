@@ -89,6 +89,8 @@ Item {
     readonly property var hw: backend.hardwareLayout
     readonly property bool known: hw && hw.ready === true && !hw.failed
     readonly property bool laptop: known && hw.kind === "laptop"
+    // 1.40.1: neither a laptop nor a desktop could be told: no drawing (never a wrong one)
+    readonly property bool unsure: known && hw.kind !== "laptop" && hw.kind !== "desktop"
     readonly property var yp: ready && d.yp ? d.yp : null
     readonly property var cards: ready && d.cards ? d.cards : ({})
     readonly property var now: ready && d.now ? d.now : ({})
@@ -229,6 +231,15 @@ Item {
             opacity: !page.known ? 0.65 + 0.35 * Motion.wave(1.4) : 1   // on the page's 50 Hz clock (an animator kept the window drawing)
         }
 
+        Text {
+            visible: page.unsure
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 60, 420)
+            horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+            text: Tr.t("Windows did not say whether this is a laptop or a desktop PC, so no drawing is shown. Every reading is in the panel.")
+            color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 14
+        }
+
         // the drawing is the same in Persian (a picture of hardware is not text): this undoes
         // the window's mirroring; the labels' texts read normally inside it
         Item {
@@ -241,7 +252,7 @@ Item {
             layer.smooth: true
             Loader {
                 id: sceneLoader
-                active: page.known
+                active: page.known && !page.unsure
                 source: page.laptop ? "LaptopScene.qml" : "DesktopScene.qml"
                 // windowed: the drawing's tighter bounds (the label column only as wide as its texts)
                 readonly property var b: item ? (page.windowed && item.boundsTight ? item.boundsTight : item.bounds) : [0, 0, 820, 640]

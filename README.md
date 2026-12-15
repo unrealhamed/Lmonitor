@@ -19,7 +19,7 @@ Lmonitor shows your system over your games and gives you a full window for the d
 
 It is built to stay out of your game's way.
 
-> **Status: v1.40.0.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; AMD and Intel graphics, other laptops and desktop PCs were only checked with simulated hardware. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+> **Status: v1.40.2.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; AMD and Intel graphics, other laptops and desktop PCs were only checked with simulated hardware. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
 
 ### What's new
 
@@ -35,7 +35,7 @@ It is built to stay out of your game's way.
 - **GPU hot spot (1.30.0):** the hottest point of the graphics chip next to the GPU temperature in the overlays, Graphs, Your PC and the dashboard, when the card reports it.
 - **Why is my PC slow? (1.29.0):** PC check (and the tray menu) watches your PC for a few seconds and says what slows it down right now - busy programs by name, Windows' own background work (virus scan, updates, indexing), heat limits, battery saver - in plain words with what you can do.
 - **New logo, signed updates (1.28.1):** every update is checked against a digital signature before it runs. A release can be marked as required.
-- Full lists: [1.40.0](docs/RELEASE_NOTES_v1.40.0.md) · [1.31.0](docs/RELEASE_NOTES_v1.31.0.md) · [1.30.0](docs/RELEASE_NOTES_v1.30.0.md) · [1.29.0](docs/RELEASE_NOTES_v1.29.0.md) · [1.28.2](docs/RELEASE_NOTES_v1.28.2.md) · [1.28.1](docs/RELEASE_NOTES_v1.28.1.md) · [1.28.0](docs/RELEASE_NOTES_v1.28.0.md).
+- Full lists: [1.40.2](docs/RELEASE_NOTES_v1.40.2.md) · [1.40.1](docs/RELEASE_NOTES_v1.40.1.md) · [1.40.0](docs/RELEASE_NOTES_v1.40.0.md) · [1.31.0](docs/RELEASE_NOTES_v1.31.0.md) · [1.30.0](docs/RELEASE_NOTES_v1.30.0.md) · [1.29.0](docs/RELEASE_NOTES_v1.29.0.md) · [1.28.2](docs/RELEASE_NOTES_v1.28.2.md) · [1.28.1](docs/RELEASE_NOTES_v1.28.1.md) · [1.28.0](docs/RELEASE_NOTES_v1.28.0.md).
 
 ### Screenshots
 
@@ -205,7 +205,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 
 طوری ساخته شده که سربار کمی روی بازی داشته باشد.
 
-> **وضعیت: نسخه‌ی ۱٫۴۰٫۰.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند؛ گرافیک‌های AMD و Intel، لپ‌تاپ‌های دیگر و رایانه‌های رومیزی فقط با سخت‌افزار شبیه‌سازی‌شده بررسی شده‌اند. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
+> **وضعیت: نسخه‌ی ۱٫۴۰٫۲.** فقط توسط سازنده روی یک لپ‌تاپ ویندوز ۱۱ (RTX 4070 Laptop + Intel Core i7-12700H) آزمایش شده است. تصاویر رایانه‌ی رومیزی با سخت‌افزار شبیه‌سازی‌شده گرفته شده‌اند؛ گرافیک‌های AMD و Intel، لپ‌تاپ‌های دیگر و رایانه‌های رومیزی فقط با سخت‌افزار شبیه‌سازی‌شده بررسی شده‌اند. روی سخت‌افزارهای دیگر ممکن است بعضی سنسورها `n/a` نشان بدهند. گزارش باگ خوش‌آمد است.
 
 ### چه چیزی تازه است
 
@@ -221,7 +221,7 @@ Lmonitor وضعیت سیستمت را روی بازی نشان می‌دهد و 
 - **نقطه‌ی داغ GPU (۱٫۳۰٫۰):** داغ‌ترین نقطه‌ی تراشه‌ی گرافیک کنار دمای GPU در اورلی‌ها، نمودارها، رایانه‌ی شما و داشبورد، اگر کارت آن را گزارش کند.
 - **چرا رایانه‌ام کند است؟ (۱٫۲۹٫۰):** بررسی رایانه (و منوی آیکن کنار ساعت) چند ثانیه رایانه را زیر نظر می‌گیرد و می‌گوید همین حالا چه چیزی آن را کند کرده - برنامه‌های پرمصرف با نام، کارهای پس‌زمینه‌ی ویندوز (اسکن ویروس، به‌روزرسانی، فهرست‌کردن فایل‌ها)، محدودیت دما، صرفه‌جویی باتری - به زبان ساده و همراه با کاری که می‌شود کرد.
 - **لوگوی تازه و به‌روزرسانی امضاشده (۱٫۲۸٫۱):** هر به‌روزرسانی پیش از اجرا با امضای دیجیتال بررسی می‌شود و یک نسخه می‌تواند «ضروری» علامت بخورد.
-- فهرست کامل: [۱٫۴۰٫۰](docs/RELEASE_NOTES_v1.40.0.md) · [۱٫۳۱٫۰](docs/RELEASE_NOTES_v1.31.0.md) · [۱٫۳۰٫۰](docs/RELEASE_NOTES_v1.30.0.md) · [۱٫۲۹٫۰](docs/RELEASE_NOTES_v1.29.0.md) · [۱٫۲۸٫۲](docs/RELEASE_NOTES_v1.28.2.md) · [۱٫۲۸٫۱](docs/RELEASE_NOTES_v1.28.1.md) · [۱٫۲۸٫۰](docs/RELEASE_NOTES_v1.28.0.md).
+- فهرست کامل: [۱٫۴۰٫۲](docs/RELEASE_NOTES_v1.40.2.md) · [۱٫۴۰٫۱](docs/RELEASE_NOTES_v1.40.1.md) · [۱٫۴۰٫۰](docs/RELEASE_NOTES_v1.40.0.md) · [۱٫۳۱٫۰](docs/RELEASE_NOTES_v1.31.0.md) · [۱٫۳۰٫۰](docs/RELEASE_NOTES_v1.30.0.md) · [۱٫۲۹٫۰](docs/RELEASE_NOTES_v1.29.0.md) · [۱٫۲۸٫۲](docs/RELEASE_NOTES_v1.28.2.md) · [۱٫۲۸٫۱](docs/RELEASE_NOTES_v1.28.1.md) · [۱٫۲۸٫۰](docs/RELEASE_NOTES_v1.28.0.md).
 
 ### تصاویر
 
