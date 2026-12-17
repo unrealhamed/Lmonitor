@@ -94,5 +94,11 @@ chk("four choices on Personalize, in the same order as the values",
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 chk("its note in Persian", '"Power saver: everything moves, a little less smoothly, with about half the processor.":' in fa)
 
+# ---- 8. drive pages: the read / write bars slide (a list built from live numbers was made again each reading)
+for f in ("NvmeBoard.qml", "SataBoard.qml", "HddPlatter.qml"):
+    q = read("lmonitor", "qt", "qml", "yourpc", "details", f)
+    chk(f + ": fixed list, live value per bar", "v: dv.rd," not in q and "readonly property real v: index === 0 ? dv.rd : dv.wr" in q
+        and "modelData.v" not in q and "Behavior on width" in q)
+
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

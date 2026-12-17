@@ -84,14 +84,17 @@ Item {
     Item {
         opacity: dv.k
         Repeater {
-            model: [{n: "Read", v: dv.rd, c: Tokens.ypRead, y: 440}, {n: "Write", v: dv.wr, c: Tokens.ypWrite, y: 480}]
+            // a fixed list (1.40.3): built from dv.rd / dv.wr it was made again at every reading, so the bars
+            // were drawn anew and jumped instead of sliding
+            model: [{n: "Read", c: Tokens.ypRead, y: 440}, {n: "Write", c: Tokens.ypWrite, y: 480}]
             Item {
+                readonly property real v: index === 0 ? dv.rd : dv.wr
                 Text { x: 130; y: modelData.y - 2; text: Tr.rtl ? Tr.t(modelData.n) : modelData.n.toUpperCase(); color: Tokens.ypCaps
                        font.family: Tokens.font; font.pointSize: 7.875; font.weight: Font.Bold; font.letterSpacing: Tr.rtl ? 0 : 1.2 }
                 Rectangle { x: 190; y: modelData.y; width: 270; height: 10; radius: 5; color: Tokens.ypInner }
-                Rectangle { x: 190; y: modelData.y; height: 10; radius: 5; color: modelData.c; width: dv.bar(modelData.v, 270)
+                Rectangle { x: 190; y: modelData.y; height: 10; radius: 5; color: modelData.c; width: dv.bar(v, 270)
                             Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } } }
-                Text { x: 260; width: 200; y: modelData.y - 20; horizontalAlignment: Text.AlignRight; text: F.mbs(modelData.v); color: modelData.c
+                Text { x: 260; width: 200; y: modelData.y - 20; horizontalAlignment: Text.AlignRight; text: F.mbs(v); color: modelData.c
                        font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.Bold }
             }
         }
