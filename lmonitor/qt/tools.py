@@ -7,6 +7,7 @@ tool page is open and hands finished plain dictionaries to QML. Nothing is
 polled while no tool page is open.
 """
 import os
+import re
 import time
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -92,7 +93,13 @@ class Tools(QObject):
         if name == "reports":
             return (b.reports.busy, b.reports.version, id(b.reports.last),
                     b.scanner.running, b.scanner.progress, b.scanner.version, b.slowdown.version)
-        return (b.sessions.version, b.sessions.status()[0], b.settings["sessions_on"], self._sess_gen)
+        text, rec = b.sessions.status()
+        if (self._state.get("sessions") or {}).get("items"):
+            # the status text (its clock ticks every second) is shown only while the list is empty:
+            # with sessions in the list, a ticking clock must not rebuild the list (and the open
+            # report) every second while a game is recorded - 200 sessions = ~20 ms on the UI thread
+            text = re.sub(r"\d", "", text)
+        return (b.sessions.version, text, rec, b.settings["sessions_on"], self._sess_gen)
 
     _sess_gen = 0
 
