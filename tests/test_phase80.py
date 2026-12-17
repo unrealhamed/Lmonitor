@@ -1,0 +1,83 @@
+"""QA pass (1.40.3): fixes found by the full audit + the UI smoke test (tests/ui_smoke/smoke.py).
+- no binding loop on backend.hardwareLayout (the getter never signals)
+- the tool pages stop polling while nobody sees the window
+- a ticking recording clock does not rebuild the Sessions list every second
+- the overlay bar's timer is quick only when F9 / a slide / a drag needs it"""
+import os as _os, sys, re
+from types import SimpleNamespace as NS
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+ok = bad = 0
+def chk(name, cond):
+    global ok, bad
+    ok, bad = ok + bool(cond), bad + (not cond)
+    print(("PASS " if cond else "FAIL ") + name)
+read = lambda *p: open(_os.path.join(ROOT, *p), encoding="utf-8").read()
+br, tl, ov, app = read("lmonitor", "qt", "bridge.py"), read("lmonitor", "qt", "tools.py"), read("lmonitor", "qt", "overlay.py"), read("lmonitor", "qt", "app.py")
+
+# ---- 1. hardwareLayout: the first read happens in the getter, without a signal (binding loop in the intro)
+g = br[br.index("def hardwareLayout(self):"):br.index("def _layout_poll(")]
+chk("getter reads without signalling", "self._layout_poll(emit=False)" in g)
+lp = br[br.index("def _layout_poll(self, emit=True):"):br.index("_yp_pages = 0")]
+chk("every layoutChanged in the poll is guarded by emit", lp.count("self.layoutChanged.emit()") == lp.count("if emit:") == 2)
+
+# ---- 2. tool pages: paused while the window is hidden / minimized / behind a game
+from lmonitor.qt import tools as T
+class FakeTimer:
+    def __init__(self): self.on = False
+    def start(self): self.on = True
+    def stop(self): self.on = False
+polled = []
+t = NS(paused=False, _page="sessions", _sig={}, _timer=FakeTimer(), _poll=lambda: polled.append(1))
+t._timer.start()
+T.Tools.pause(t, True)
+chk("hidden: the timer stops", t.paused and not t._timer.on)
+T.Tools.pause(t, False)
+chk("seen again: polls at once and the timer runs", t._timer.on and polled == [1])
+chk("bridge pauses the tools when hidden or covered",
+    "self.tools.pause(not self._ui_visible or self._covered)" in br and "self.tools.pause(not self._ui_visible or covered)" in br
+    and "self.tools.pause(not self._ui_visible)" in br)
+chk("a paused page does not poll", "if not name or self.paused:" in tl)
+
+# ---- 3. the recording clock does not change the Sessions signature while the list has items
+clock = ["Recording game.exe  0:01:05"]
+b = NS(sessions=NS(version=3, status=lambda: (clock[0], True)), settings={"sessions_on": True})
+t = NS(_b=b, _state={"sessions": {"items": [{"id": 1}]}}, _sess_gen=0)
+s1 = T.Tools._signature(t, "sessions")
+clock[0] = "Recording game.exe  0:01:06"
+chk("list shown: a clock tick is no change", T.Tools._signature(t, "sessions") == s1)
+b.sessions.version = 4
+chk("a new session is a change", T.Tools._signature(t, "sessions") != s1)
+t2 = NS(_b=b, _state={"sessions": {"items": []}}, _sess_gen=0)
+a = T.Tools._signature(t2, "sessions")
+clock[0] = "Recording game.exe  0:01:07"
+chk("empty list (the status line is shown): the clock still ticks", T.Tools._signature(t2, "sessions") != a)
+clock[0] = "Session recording is off"
+chk("recording stopping is a change", T.Tools._signature(t, "sessions") != s1)
+
+# ---- 4. overlay bar timer: 40 ms only when needed
+sp = ov[ov.index("    def _sync_poll(self):"):ov.index("    # ---- monitor / geometry")]
+chk("bar timer: fast for hotkey / moving / sliding, else 1 s",
+    'self.b.settings["show_mode"] == "hotkey" or self.moving or self.state != "hidden"' in sp and "40 if fast else 1000" in sp)
+chk("stay-on-top check by time (every 5 s), not by tick count", "now - getattr(self, \"_top_t\", 0.0) >= 5.0" in ov)
+
+# ---- 5. dev control (source runs only) answers with Main.qml's ids; the guard stays
+chk("dev control uses the window's own QML context", "QQmlEngine.contextForObject(win)" in app)
+chk("dev control only in source runs without admin",
+    'if ctl and "--no-admin" in sys.argv and not getattr(sys, "frozen", False):' in app)
+chk("dev control never presses Exit in the clock menu", 'acts[i].text() in ("Exit", "خروج")' in app)
+chk("smoke test exists", _os.path.exists(_os.path.join(ROOT, "tests", "ui_smoke", "smoke.py")))
+
+# ---- 6. the shared motion clocks: about 60 steps a second whatever the screen (user's choice, 2026-12-17)
+ck, mo = read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml"), read("lmonitor", "qt", "qml", "Lmonitor", "Motion.qml")
+step = "Math.max(1, Math.round(0.0166 / Math.max(0.001, smoothFrameTime)))"
+chk("live-line clock steps every N frames (~60 a second)", step in ck and "if (++clk._skip < every) return" in ck)
+chk("motion clock too, the skipped frames' time is added", step in mo and "m._dt += Math.min(smoothFrameTime, 0.05)" in mo
+    and "if (++m._skip < every) return" in mo)
+for n_hz in (60, 75, 120, 144, 165, 240):
+    every = max(1, round(0.0166 / (1.0 / n_hz)))
+    chk("%d Hz screen: %d steps a second" % (n_hz, round(n_hz / every)), 48 <= n_hz / every <= 83)
+chk("weak PCs keep their 30 steps a second", "running: clk.running && clk.lowEnd" in ck and "running: m.active && !m.reduced && m.lowEnd" in mo)
+
+print("\n%d passed, %d failed" % (ok, bad))
+sys.exit(1 if bad else 0)

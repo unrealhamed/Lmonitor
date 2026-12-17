@@ -281,11 +281,14 @@ def _dev_control(app, engine, win, path):
       key Escape           a key (Qt.Key name without "Key_")
       size 1280 800        resize the window
       js <expression>      evaluate in the window (e.g. Tr.lang = "fa")
+      tray 1               a clock-menu item by its place (Exit is refused)
+      window min           normal / min / hide / show
       quit                 close Lmonitor"""
     from PySide6.QtCore import QPointF, QEvent, Qt as _Qt, QTimer
     from PySide6.QtGui import QMouseEvent, QWheelEvent, QKeyEvent
-    from PySide6.QtQml import QQmlExpression
+    from PySide6.QtQml import QQmlExpression, QQmlEngine
     from PySide6.QtCore import QPoint
+    ctx = QQmlEngine.contextForObject(win) or engine.rootContext()     # Main.qml's ids (content, palette...)
 
     def run(line):
         cmd, _, arg = line.strip().partition(" ")
@@ -296,7 +299,7 @@ def _dev_control(app, engine, win, path):
         if cmd == "shot":                           # drawn by the window itself (saved a moment later)
             win.show()
             target = arg.strip().replace("\\", "/")
-            ex = QQmlExpression(engine.rootContext(), win,
+            ex = QQmlExpression(ctx, win,
                                 "contentItem.grabToImage(function (r) { r.saveToFile(%s) })" % repr(target).replace("'", '"'))
             ex.evaluate()
             return ("error " + ex.error().toString()) if ex.hasError() else "ok"
@@ -325,9 +328,23 @@ def _dev_control(app, engine, win, path):
             win.resize(w, h)
             return "ok"
         if cmd == "js":
-            ex = QQmlExpression(engine.rootContext(), win, arg)
+            ex = QQmlExpression(ctx, win, arg)
             val = ex.evaluate()
             return ("error " + ex.error().toString()) if ex.hasError() else "ok %r" % (val,)
+        if cmd == "tray":                           # a clock-menu item by its place (0 = Open ...)
+            menu = getattr(app, "_tray_menu", None)
+            acts = [a for a in (menu.actions() if menu else []) if not a.isSeparator()]
+            i = int(arg.strip() or -1)
+            if not 0 <= i < len(acts) or acts[i].text() in ("Exit", "خروج"):
+                return "error no such item"
+            menu.aboutToShow.emit()
+            acts[i].trigger()
+            return "ok " + acts[i].text()
+        if cmd == "window":                         # normal / min / hide / show
+            a = arg.strip()
+            {"normal": win.showNormal, "min": win.showMinimized, "hide": win.hide,
+             "show": lambda: (win.showNormal(), win.raise_())}[a]()
+            return "ok"
         if cmd == "quit":
             QTimer.singleShot(200, app.quit)
             return "ok"
