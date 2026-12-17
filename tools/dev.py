@@ -13,10 +13,13 @@ usage (from the project folder):
                                                    key Escape / size w h / js <expr> / quit
   python tools/dev.py shot laptop OUT.png [--fa] [--model "HP Victus 15-fa0xxx"] [--hdd]
                                                    picture of the laptop drawing for a model (no window)
-  python tools/dev.py release --en "..." --fa "..."
-                                                   tests, build the installer, sign the mandatory update
-                                                   file with these reasons, check it - the files for the
-                                                   GitHub release are then in _output
+  python tools/dev.py smoke                        the real window through every page, setting, the clock
+                                                   menu and the overlays (tests/ui_smoke/smoke.py, ~4 min)
+  python tools/dev.py release --en "..." --fa "..." [--no-smoke]
+                                                   check, tests, the window test (smoke), build the
+                                                   installer, sign the mandatory update file with these
+                                                   reasons, check it - the files for the GitHub release
+                                                   are then in _output
 The version number lives in lmonitor/engine/appinfo.py (AppInfo.VERSION); a version with something
 new also needs a WhatsNew.ENTRIES entry there and its Persian text in lmonitor/qt/qml/Lmonitor/fa.js.
 """
@@ -204,6 +207,21 @@ def _build_env():
 
 
 
+def cmd_smoke(args):
+    """The UI smoke test (tests/ui_smoke/smoke.py): the real window from source, its own settings folder."""
+    import psutil
+    if any((p.info["name"] or "").lower() == "cod.exe" for p in psutil.process_iter(["name"])):
+        print("smoke: a game (cod.exe) is running - not now")
+        return 1
+    r = subprocess.run([PY, os.path.join(ROOT, "tests", "ui_smoke", "smoke.py")] + list(args), cwd=ROOT,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    bad = [ln for ln in r.stdout.splitlines() if ln.startswith(("FAIL", "fail", "!!"))]
+    tail = r.stdout.strip().splitlines()[-1:] or [r.stderr.strip()[-500:]]
+    print("\n".join(bad + tail))
+    return r.returncode
+
+
 def cmd_release(args):
     if "--en" not in args or "--fa" not in args:
         print("release needs --en \"reason\" --fa \"reason\" (shown in the mandatory update window)")
@@ -217,6 +235,11 @@ def cmd_release(args):
     if cmd_check() or cmd_test([]):
         print("== stopped: fix the failing checks first")
         return 1
+    if "--no-smoke" not in args:
+        print("== the window test (about 4 minutes; keep the PC unlocked)")
+        if cmd_smoke([]):
+            print("== stopped: the window test failed (or use --no-smoke when it cannot run now)")
+            return 1
     running = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Lmonitor.exe", "/NH"], capture_output=True, text=True).stdout
     if "Lmonitor.exe" in running:
         print("== stopped: Lmonitor.exe is running (the build would close it)")
@@ -250,7 +273,7 @@ def main(argv):
         return 2
     cmd, args = argv[0], argv[1:]
     return {"test": lambda: cmd_test(args), "check": cmd_check, "run": lambda: cmd_run(args),
-            "shot": lambda: cmd_shot(args), "ui": lambda: cmd_ui(args), "release": lambda: cmd_release(args)}.get(cmd, lambda: (print(__doc__), 2)[1])()
+            "shot": lambda: cmd_shot(args), "ui": lambda: cmd_ui(args), "smoke": lambda: cmd_smoke(args), "release": lambda: cmd_release(args)}.get(cmd, lambda: (print(__doc__), 2)[1])()
 
 
 if __name__ == "__main__":
