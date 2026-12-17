@@ -5,6 +5,7 @@ are read every 0.5 s with the NVIDIA card and network polled that often (was onc
 import os as _os, sys, types
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -22,7 +23,7 @@ fake.time = lambda: clk.t
 fake.perf_counter = lambda: clk.t - 900.0
 fake.monotonic = lambda: clk.t
 real_time, real_fg = E.time, E.WinApi.foreground_pid
-E.time = fake
+E._patch("time", fake)
 E.WinApi.foreground_pid = classmethod(lambda cls: 77)
 try:
     m = E.FpsMonitor()
@@ -75,11 +76,11 @@ try:
     chk("fewer than 30 frames: no 1% low yet", st is not None and st[2] is None)
     chk("sessions still use their own counters (unchanged)", E.FpsMonitor.counters.__doc__.startswith("-> (frames, total ms"))
 finally:
-    E.time = real_time
+    E._patch("time", real_time)
     E.WinApi.foreground_pid = real_fg
 
 # ---- 2. the bar's sensors while a game draws
-src = open(_os.path.join(ROOT, "lmonitor", "engine.py"), encoding="utf-8").read()
+src = engine_source()
 bk = open(_os.path.join(ROOT, "lmonitor", "backend.py"), encoding="utf-8").read()
 br = open(_os.path.join(ROOT, "lmonitor", "qt", "bridge.py"), encoding="utf-8").read()
 chk("fast period 0.5 s", E.OverlayModel.FAST == 0.5)

@@ -6,6 +6,7 @@ channels (real count, duplicates, unreadable sensors)."""
 import os as _os, sys, json, base64, hashlib, io, tempfile, subprocess, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -151,7 +152,7 @@ chk("window: closing it quits during a mandatory update", "backend.update.mandat
 chk("app: the window comes up for a mandatory update", "mandatoryShown.connect" in app)
 chk("app: QTimer is imported once at the top (no local shadowing)", app.count("from PySide6.QtCore import QTimer") == 1)
 S = E.Settings.DEFAULTS if hasattr(E.Settings, "DEFAULTS") else {}
-chk("settings: mandatory keys", "mandatory_manifest" in read("lmonitor", "engine.py") and "mandatory_tries" in read("lmonitor", "engine.py"))
+chk("settings: mandatory keys", "mandatory_manifest" in engine_source() and "mandatory_tries" in engine_source())
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 for k in ("Hold on, time traveller!", "Update now", "Close Lmonitor", "Required update", "Try again"):
     chk("fa: " + k, json.dumps(k) + ":" in fa)
@@ -213,7 +214,7 @@ except OSError as e:
     chk("net usage: still dirty -> a clear message", "busy writing" in str(e))
 finally:
     time.sleep = _sleep
-chk("net usage: the engine is let go after a failed attach", "JetTerm(self.inst)                      # let go" in read("lmonitor", "engine.py"))
+chk("net usage: the engine is let go after a failed attach", "JetTerm(self.inst)                      # let go" in engine_source())
 chk("net usage: Lmonitor's own count is shown when Windows' records cannot be read", "partial=" in read("lmonitor", "backend.py")
     and "page.d.partial" in read("lmonitor", "qt", "qml", "pages", "NetUsagePage.qml"))
 

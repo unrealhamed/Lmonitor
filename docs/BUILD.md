@@ -51,7 +51,7 @@ Keep the **whole** `Lmonitor` folder; the exe needs the files next to it. If an 
 
 ## 4. Build the installer
 
-Install Inno Setup 6.3+, then double-click `build_installer_qt.bat`. It runs `build_qt.bat`, reads the version from `lmonitor/engine.py` (`AppInfo.VERSION`) and creates:
+Install Inno Setup 6.3+, then double-click `build_installer_qt.bat`. It runs `build_qt.bat`, reads the version from `lmonitor/engine/appinfo.py` (`AppInfo.VERSION`) and creates:
 
 ```
 _output\Lmonitor_Setup_<version>.exe

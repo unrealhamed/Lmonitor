@@ -205,6 +205,34 @@ class Bridge(QObject):
                 self._intro = {"mode": "none"}
         return self._intro
 
+    @Slot()
+    def requestMap(self):
+        """1.40.3: a new GitHub issue, filled in with this laptop's model (the person sees it and sends
+        it themselves): the inside of a model that is not in the list can then be drawn."""
+        try:
+            from urllib.parse import quote
+            lay = self._b.hardware_layout() or {}
+            label = (lay.get("system") or {}).get("label") or "?"
+            cpu, gpu = (lay.get("cpu") or {}).get("name") or "", (lay.get("gpu") or {}).get("name") or ""
+            body = ("**Model:** %s\n**CPU:** %s\n**GPU:** %s\n**Lmonitor:** %s\n\n"
+                    "The inside of this laptop is not in Lmonitor's list yet.\n"
+                    "A photo of the inside (bottom cover off) or a link to a teardown video / article helps a lot:\n\n"
+                    % (label, cpu, gpu, AppInfo.VERSION))
+            url = "https://github.com/%s/issues/new?title=%s&body=%s" % (
+                updater.REPO, quote("Laptop drawing: " + label), quote(body))
+            QDesktopServices.openUrl(QUrl(url))
+        except Exception:
+            Logger.error("request map")
+
+    @Slot(str)
+    def copyText(self, text):
+        """Put a text on the clipboard (1.40.3: the model name of a laptop that is not in the list)."""
+        try:
+            from PySide6.QtGui import QGuiApplication
+            QGuiApplication.clipboard().setText(str(text or ""))
+        except Exception:
+            Logger.error("copy")
+
     @Slot(str)
     def introPlayed(self, mode):
         try:

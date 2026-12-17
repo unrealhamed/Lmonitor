@@ -12,6 +12,7 @@ What changed and why:
 import os as _os, sys, json, time, re
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 
 ok = bad = 0
@@ -100,7 +101,7 @@ chk("Personalize: language, start with Windows, light / dark, accent, size - not
     all(x in pers for x in ('"ui_mode"', '"ui_accent"', '"ui_scale"', "setAutostart", '"language"'))
     and not any(x in pers for x in ("ui_theme", "ui_radius", "ui_font", "ui_hue", "uiThemes", "hueHex")))
 chk("Overlay look: opacity only", '"alpha"' in ovl and not any(x in ovl for x in ('"look"', "backgrounds", "valueColors", '"weight"', "glassOk")))
-chk("no glass code left", not any(x in read("lmonitor", "engine.py") for x in ("blur_hwnd", "round_hwnd", "blur_supported"))
+chk("no glass code left", not any(x in engine_source() for x in ("blur_hwnd", "round_hwnd", "blur_supported"))
     and "glassOk" not in read("lmonitor", "qt", "bridge.py"))
 # 1.40.0: the sidebar shows groups, each with an icon, in this order
 chk("menu groups keep their order, each with an icon", [k for k in ("home", "hw", "graphs", "ovl", "ses", "tools")

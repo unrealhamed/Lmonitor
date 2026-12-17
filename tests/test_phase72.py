@@ -10,6 +10,7 @@ a real download bar.
 import os as _os, sys, types, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -32,7 +33,7 @@ om = OM(st, None, None, None, None)
 chk("card design: the bar's choice is ignored", om.show is OM.CARD_SHOW)
 st["ov_design"] = "bar"
 chk("bar design: the user's choice", om.show is st.show)
-src = read("lmonitor", "engine.py")
+src = engine_source()
 chk("need() and system() follow the design", "self.show" in src.split("def need")[1].split("def ")[0])
 
 from lmonitor.backend import Backend

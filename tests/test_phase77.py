@@ -5,6 +5,7 @@ program left behind."""
 import os as _os, sys, json, tempfile, time, subprocess, hashlib, random, sqlite3
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
+from srcread import engine_source
 import lmonitor.engine as E
 from lmonitor import updater as U, hardware_layout as H, partitions as P
 ok = bad = 0
@@ -55,7 +56,7 @@ p = _os.path.join(tmp, "netmeter.db"); open(p, "wb").write(b"\x01\x02" * 900)
 m = E.NetMeter(p, read=dict); m._pending = {300: [5, 6]}; m.flush(now=400)
 chk("a damaged network count: counted again", m.slots(0) == [(300, 5, 6)])
 
-src_engine = read("lmonitor", "engine.py")
+src_engine = engine_source()
 
 from types import SimpleNamespace as NS_
 
@@ -78,14 +79,14 @@ class NV:
             f.__name__ = n
             return f
         raise AttributeError(n)
-real = E.pynvml; E.pynvml = NV()
+real = E.pynvml; E._patch("pynvml", NV())
 try:
     g = E.GpuReader.__new__(E.GpuReader); g.host, g.handle, g.available, g.errors, g.name = None, "old", True, {}, "x"
     for _ in range(g.REINIT_AFTER): g._poll()
     g._poll()
     chk("graphics driver restarted: connected again, readings are back", NV.calls == ["down", "init"] and g._cache[0] == 12 and g._cache[1] == 44)
 finally:
-    E.pynvml = real
+    E._patch("pynvml", real)
 f = E.FpsMonitor(); d = f.ProcData(); d.last = time.time() - 100; f.procs[5] = d; d2 = f.ProcData(); d2.last = time.time(); f.procs[6] = d2
 f.forget_old(); chk("programs that stopped drawing are let go", list(f.procs) == [6])
 be, br = read("lmonitor", "backend.py"), read("lmonitor", "qt", "bridge.py")
@@ -121,7 +122,7 @@ PQ = E.PresentQueue; began = []
 class FakeQ(PQ):
     def start(self): began.append(1); return True
     def stop(self): began.append(0)
-E.PresentQueue = FakeQ
+E._patch("PresentQueue", FakeQ)
 w = F(); w.flush_session = lambda n=None: 0; w._started, w._want_t = time.time() - 6, time.time()
 w._program_in_front = lambda: False; w._restart_if_dead(Dead(), time.time())
 chk("only the desktop in front: nothing is listened to", began == [] and w.direct is None)
@@ -133,7 +134,7 @@ E.WinApi.foreground_pid = classmethod(lambda c: 77); sn = w.snapshot(True, 2.0)
 chk("... with the same numbers (100 FPS, 10 ms)", sn is not None and abs(sn[0] - 100) < 1 and abs(sn[3] - 10) < 0.1 and abs(sn[2] - 100) < 1)
 w.proc = pr = Pr(["Application,ProcessID,MsBetweenPresents\n", "game.exe,77,10\n"]); w._reader(pr)
 chk("... until PresentMon gives frames again", began == [1, 0] and w.direct is None); w.proc = None
-E.PresentQueue = PQ
+E._patch("PresentQueue", PQ)
 chk("its trace session was ended by another program: started again", watch(4201, 500, 60) and not watch(0, 500, 60))
 
 m = F(); m.proc = pr = Pr(["Application,ProcessID,MsBetweenPresents,CPUStartQPCTimeInMs\n"] + ["g.exe,5,10,%.3f\n" % ((time.perf_counter() - 0.5) * 1000 + i * 10) for i in range(20)]); m._reader(pr)
@@ -169,7 +170,7 @@ if _os.name == "nt":
     import psutil
     chk("a helper program is closed by Windows when Lmonitor ends in any way", out[1:] == ["True"] and not psutil.pid_exists(int(out[0])))
     chk("PowerShell answers in UTF-8", E.powershell("\"ü® سلام\"") == "ü® سلام")
-src = {n: read("lmonitor", *n.split("/")) for n in ("engine.py", "backend.py", "partitions.py", "hardware_layout.py", "qt/bridge.py", "qt/tools.py")}
+src = {n: (engine_source() if n == "engine.py" else read("lmonitor", *n.split("/"))) for n in ("engine.py", "backend.py", "partitions.py", "hardware_layout.py", "qt/bridge.py", "qt/tools.py")}
 import re
 chk("Windows' own programs are started by their full path", not any(re.search(r'\[\s*"(powershell|cmd\.exe|schtasks|powercfg|esentutl\.exe|control|explorer)"', t) for t in src.values()))
 
@@ -247,7 +248,7 @@ class Clk:
     sleep = staticmethod(lambda s: None)
 _time, _fg = E.time, E.WinApi.foreground_pid
 front = [1]
-E.time = Clk; E.WinApi.foreground_pid = staticmethod(lambda: front[0])
+E._patch("time", Clk); E.WinApi.foreground_pid = staticmethod(lambda: front[0])
 try:
     fm = E.FpsMonitor(); ov = E.OverlayModel.__new__(E.OverlayModel); ov.fps = fm; ov._calm = None
     nxt, ms_of = {}, {}

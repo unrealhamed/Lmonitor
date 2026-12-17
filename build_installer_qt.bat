@@ -49,7 +49,7 @@ if errorlevel 1 (
 
 set "PY=python"
 %PY% --version >nul 2>&1 || set "PY=py -3"
-for /f "usebackq delims=" %%V in (`%PY% tools\make_version.py lmonitor\engine.py "%ROOT%_build_qt\version_info.txt"`) do set "VER=%%V"
+for /f "usebackq delims=" %%V in (`%PY% tools\make_version.py lmonitor\engine\appinfo.py "%ROOT%_build_qt\version_info.txt"`) do set "VER=%%V"
 if not defined VER set "VER=1.0.0"
 
 rem the installer's pictures (Lmonitor's own look, one per display scale)

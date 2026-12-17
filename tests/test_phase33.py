@@ -17,6 +17,7 @@
 import os as _os, sys, threading, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 
 ok = bad = 0
@@ -28,7 +29,7 @@ def chk(name, cond):
 def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 
 import lmonitor.engine as E
-eng, back = read("lmonitor", "engine.py"), read("lmonitor", "backend.py")
+eng, back = engine_source(), read("lmonitor", "backend.py")
 bridge, ovl = read("lmonitor", "qt", "bridge.py"), read("lmonitor", "qt", "overlay.py")
 qml = lambda *p: read("lmonitor", "qt", "qml", *p)
 

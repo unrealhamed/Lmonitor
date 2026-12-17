@@ -145,6 +145,43 @@ Item {
                             }
                         }
                     }
+                    ListGroup {                                 // ---- 1.40.3: the cooling, compared with its first month
+                        id: coolG
+                        width: parent.width; big: true; title: "Cooling over time"
+                        readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
+                        readonly property var coolParts: c ? [{k: "cpu", icon: "chip", t: "Processor"}, {k: "gpu", icon: "gpu", t: "Graphics card"}]
+                                                        .filter(function (x) { return c[x.k] && c[x.k].status && c[x.k].status !== "none" }) : []
+                        function st(k) { return c && c[k] ? c[k] : ({}) }
+                        // the warmest part decides the first line
+                        readonly property real worst: { var w = -99; for (var i = 0; i < coolParts.length; ++i) { var p = st(coolParts[i].k); if (p.diff !== undefined && p.status !== "learning") w = Math.max(w, p.diff) } return w }
+                        readonly property bool known: worst > -99
+                        readonly property int days: { var d = 0; for (var i = 0; i < coolParts.length; ++i) d = Math.max(d, st(coolParts[i].k).days || 0); return d }
+                        ListRow {
+                            first: true; big: true; icon: "fan"
+                            iconTint: !coolG.known ? "transparent" : coolG.worst >= (coolG.c.clean || 6) ? Tokens.hot : coolG.worst >= 3 ? Tokens.orange : Tokens.good
+                            title: !coolG.coolParts.length ? "Not enough games yet"
+                                   : !coolG.known ? "Still learning your cooling"
+                                   : coolG.worst >= (coolG.c.clean || 6) ? "Runs hotter than in its first month"
+                                   : coolG.worst >= 3 ? "A little warmer than in its first month" : "Cooling as good as in its first month"
+                            note: !coolG.known ? (coolG.coolParts.length ? Tr.line(Tr.t("A fair comparison needs about 6 weeks of games: ") + coolG.days + Tr.t(" days so far"))
+                                                                    : "Every game of 10 minutes or longer is compared with your PC's first month at the same power and load.")
+                                  : coolG.worst >= (coolG.c.clean || 6) ? "Cleaning the fans and new thermal paste usually bring it back."
+                                  : coolG.worst >= 3 ? "Worth watching. Keep the air vents free." : "Same power and load, then and now, across all your games."
+                        }
+                        Repeater {
+                            model: coolG.coolParts
+                            ListRow {
+                                readonly property var p: coolG.st(modelData.k)
+                                big: true; icon: modelData.icon; title: modelData.t
+                                note: p.status === "learning" ? Tr.line(p.matched + Tr.t(" of 4 recent sessions compared so far"))
+                                      : Tr.line(p.matched + Tr.t(" sessions of ") + p.games + Tr.t(" game(s) in the last month, at the same power and load"))
+                                value: p.status === "learning" ? Tr.t("Learning") : p.status === "same" ? Tr.t("As before")
+                                       : (p.diff > 0 ? "+" : "−") + Math.abs(Math.round(p.diff)) + "°"
+                                valueColor: p.status === "warmer" ? (p.diff >= (coolG.c.clean || 6) ? Tokens.hot : Tokens.orange) : p.status === "learning" ? Tokens.sub : Tokens.good
+                                valueStrong: p.status === "warmer"
+                            }
+                        }
+                    }
                     ListGroup {                                 // ---- the warnings, each with its switch
                         width: parent.width; big: true; title: "Warn me about problems"
                         Repeater {

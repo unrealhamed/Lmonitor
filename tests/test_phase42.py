@@ -11,6 +11,7 @@
 import os as _os, sys, io, json, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 
 ok = bad = 0
@@ -36,7 +37,7 @@ def boom(): raise RuntimeError("driver hang")
 b2 = E.BackgroundReader(boom, 1.0, "t2")
 b2._run_once()
 chk("a failing reading does not count as good", b2.ok_at == 0.0 and b2.runs == 1)
-hw = read("lmonitor", "engine.py")
+hw = engine_source()
 chk("CPU / GPU readers hide values of a stopped sensor", "self.stale = self._bg.stale()" in hw
     and "if h.cpu_hw is not None and not self.stale:" in hw and "if self.available and not self.stale:" in hw)
 chk("Hardware page says the sensor stopped", "the sensor stopped answering" in hw)

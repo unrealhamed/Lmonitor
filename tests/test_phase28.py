@@ -8,6 +8,7 @@ and the second overlay was not touched."""
 import os as _os, sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 
 ok = bad = 0
 def chk(name, cond):
@@ -43,7 +44,7 @@ chk("second overlay is off by default, in another corner", cfg["hud2_on"] is Fal
 c = Settings._clean(dict(deepcopy(cfg), hud2_items=["x", "fps", "fps"], hud2_size="xl", hud2_window=7, hud2_x=5))
 chk("second overlay's settings are checked like the first", c["hud2_items"] == ["fps"] and c["hud2_size"] == "m"
     and c["hud2_window"] == 0 and c["hud2_x"] is None)
-src = read("lmonitor", "engine.py")
+src = engine_source()
 chk("second overlay is loaded from settings.json", 'k.startswith("hud2_")' in src)
 b.settings.data = Settings._clean(dict(deepcopy(cfg), hud_on=True, hud2_on=True, hud_window=60, hud2_window=0,
                                        hud_items=["g_use"], hud2_items=["fps"]))

@@ -1139,7 +1139,7 @@
    ]
   },
   "hp-victus-15-fb0": {
-   "name": "HP Victus 15 (15-fb0)",
+   "name": "HP Victus 15 (15-fa / 15-fb)",
    "case": [
     20,
     40,
@@ -1248,7 +1248,7 @@
    "_pipes": "LaptopMedia teardown of the Victus 15 (15-fb0, 2022): both fans side by side at the back right under one long fin stack, the pipes run from the processor and graphics chip on the left, two SO-DIMM slots at the left, the M.2 drive in the middle."
   },
   "dell-g15-5510": {
-   "name": "Dell G15 5510 / 5511",
+   "name": "Dell G15 5510 / 5511 / 5515",
    "case": [
     20,
     40,
@@ -1358,7 +1358,7 @@
    "_pipes": "LaptopMedia teardown of the G15 5511 (2021): two fans in the back corners blowing to the back and sides, the two SO-DIMM slots and both M.2 slots on this side of the board, the battery across the front. The heat sink sits on the other side of the board: its pipes are drawn on their usual route."
   },
   "acer-nitro-5-an515-57": {
-   "name": "Acer Nitro 5 AN515-57",
+   "name": "Acer Nitro 5 AN515-57 / AN515-45",
    "case": [
     20,
     40,
@@ -1478,7 +1478,7 @@
    ]
   },
   "acer-aspire-5-a515-54": {
-   "name": "Acer Aspire 5 A515-54",
+   "name": "Acer Aspire 5 A515-54 / 43 / 55",
    "case": [
     20,
     40,
@@ -1770,7 +1770,7 @@
    "_pipes": "LaptopMedia teardown of the ROG Strix G15 G513 (2021): two fans in the back corners blowing to the back and both sides, four pipes over the processor and graphics chip, two SO-DIMM slots in the middle, the M.2 slots at the left, a 90 Wh battery across the front."
   },
   "hp-pavilion-15-eg": {
-   "name": "HP Pavilion 15 (15-eg)",
+   "name": "HP Pavilion 15 (15-eg / 15-eh)",
    "case": [
     20,
     40,
@@ -1868,7 +1868,7 @@
    "_pipes": "LaptopMedia teardown of the Pavilion 15 (15-eg0, 2021): two small fans side by side at the back left under one fin stack, two pipes to the processor and graphics chip at the right, two SO-DIMM slots and the M.2 drive at the right, the battery at the front left."
   },
   "dell-inspiron-15-3505": {
-   "name": "Dell Inspiron 15 3501 / 3505",
+   "name": "Dell Inspiron 15 3500 / 3501 / 3505",
    "case": [
     20,
     40,
@@ -2135,7 +2135,7 @@
    ]
   },
   "acer-predator-helios-300-ph315-52": {
-   "name": "Acer Predator Helios 300 PH315-52",
+   "name": "Acer Predator Helios 300 (PH315-52)",
    "case": [
     20,
     40,
@@ -2884,7 +2884,7 @@
    ]
   },
   "dell-g15-5520": {
-   "name": "Dell G15 5520 / 5521 / 5525",
+   "name": "Dell G15 5520 / 5525 / 5530 / 5535",
    "case": [
     20,
     40,
@@ -2994,7 +2994,7 @@
    "_pipes": "LaptopMedia teardown of the G15 5520 (2022): two fans in the back corners blowing to the back and sides, two SO-DIMM slots in the middle, the M.2 slots at both sides, a 56 Wh battery across the front. The heat sink sits on the other side of the board: its pipes are drawn on their usual route."
   },
   "lenovo-ideapad-3-15-2022": {
-   "name": "Lenovo IdeaPad 3 15 (2022)",
+   "name": "Lenovo IdeaPad 3 15 (2021, 2022)",
    "case": [
     20,
     40,
@@ -3083,7 +3083,7 @@
    ]
   },
   "hp-15s-eq3": {
-   "name": "HP 15s (15s-eq3 / 15s-fq5)",
+   "name": "HP 15s (15s-eq / 15s-fq)",
    "case": [
     20,
     40,
@@ -3290,10 +3290,12 @@
      "victus"
     ],
     "any": [
-     "15-fb0"
+     "15-fb0",
+     "15-fa",
+     "15-fb"
     ],
     "layout": "hp-victus-15-fb0",
-    "name": "HP Victus 15 (15-fb0)"
+    "name": "HP Victus 15 (15-fa / 15-fb)"
    },
    {
     "all": [
@@ -3301,17 +3303,19 @@
     ],
     "any": [
      "5510",
-     "5511"
+     "5511",
+     "5515"
     ],
     "layout": "dell-g15-5510",
-    "name": "Dell G15 5510 / 5511"
+    "name": "Dell G15 5510 / 5511 / 5515"
    },
    {
-    "all": [
-     "an515-57"
-    ],
     "layout": "acer-nitro-5-an515-57",
-    "name": "Acer Nitro 5 AN515-57"
+    "name": "Acer Nitro 5 AN515-57 / AN515-45",
+    "any": [
+     "an515-57",
+     "an515-45"
+    ]
    },
    {
     "all": [
@@ -3326,11 +3330,13 @@
     "name": "Acer Aspire E1-572 / E1-532 / E1-570"
    },
    {
-    "all": [
-     "a515-54"
-    ],
     "layout": "acer-aspire-5-a515-54",
-    "name": "Acer Aspire 5 A515-54"
+    "name": "Acer Aspire 5 A515-54 / 43 / 55",
+    "any": [
+     "a515-54",
+     "a515-43",
+     "a515-55"
+    ]
    },
    {
     "all": [
@@ -3349,10 +3355,12 @@
     ],
     "any": [
      "15-eg0",
-     "15-eg1"
+     "15-eg1",
+     "15-eg",
+     "15-eh"
     ],
     "layout": "hp-pavilion-15-eg",
-    "name": "HP Pavilion 15 (15-eg)"
+    "name": "HP Pavilion 15 (15-eg / 15-eh)"
    },
    {
     "all": [
@@ -3361,10 +3369,11 @@
     "any": [
      "3501",
      "3502",
-     "3505"
+     "3505",
+     "3500"
     ],
     "layout": "dell-inspiron-15-3505",
-    "name": "Dell Inspiron 15 3501 / 3505"
+    "name": "Dell Inspiron 15 3500 / 3501 / 3505"
    },
    {
     "all": [
@@ -3395,11 +3404,11 @@
     "name": "Lenovo ThinkPad E15 (Gen 1)"
    },
    {
-    "all": [
-     "ph315-52"
-    ],
     "layout": "acer-predator-helios-300-ph315-52",
-    "name": "Acer Predator Helios 300 PH315-52"
+    "name": "Acer Predator Helios 300 (PH315-52)",
+    "any": [
+     "ph315-52"
+    ]
    },
    {
     "all": [
@@ -3483,28 +3492,36 @@
     "any": [
      "5520",
      "5521",
-     "5525"
+     "5525",
+     "5530",
+     "5535"
     ],
     "layout": "dell-g15-5520",
-    "name": "Dell G15 5520 / 5521 / 5525"
+    "name": "Dell G15 5520 / 5525 / 5530 / 5535"
    },
    {
     "all": [
      "ideapad"
     ],
     "any": [
-     "15iau7"
+     "15iau7",
+     "15itl6",
+     "15alc6",
+     "15aba7",
+     "15amn7"
     ],
     "layout": "lenovo-ideapad-3-15-2022",
-    "name": "Lenovo IdeaPad 3 15 (2022)"
+    "name": "Lenovo IdeaPad 3 15 (2021, 2022)"
    },
    {
     "any": [
      "15s-eq3",
-     "15s-fq5"
+     "15s-fq5",
+     "15s-eq",
+     "15s-fq"
     ],
     "layout": "hp-15s-eq3",
-    "name": "HP 15s (15s-eq3 / 15s-fq5)"
+    "name": "HP 15s (15s-eq / 15s-fq)"
    },
    {
     "all": [

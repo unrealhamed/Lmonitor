@@ -6,6 +6,7 @@ and kept animating at 144 frames/s even with a full-screen game in front."""
 import os as _os, sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 
 ok = bad = 0
 def chk(name, cond):
@@ -78,7 +79,7 @@ chk("blur / corners / on-top are set only when they change", "_look_key" in ov
     and "if key == self._look_key" in ov)
 
 # ---- 4. PresentMon reads only what is used
-eng = read("lmonitor", "engine.py")
+eng = engine_source()
 chk("PresentMon: GPU-work tracking off", '"--no_track_gpu"' in eng)
 chk("PresentMon: input tracking off", '"--no_track_input"' in eng)
 chk("PresentMon: non-games excluded", '"--exclude"' in eng)

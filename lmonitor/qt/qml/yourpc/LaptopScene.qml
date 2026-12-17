@@ -50,6 +50,7 @@ Item {
     readonly property string level: ch.level || "estimate"
     // 1.40.2: the model is not in the list: its parts only, no made-up fans, pipes or vents
     readonly property bool neutral: (ch.key || "") === "neutral"
+    readonly property string modelLabel: (hw.system || {}).label || ""
 
     // what the stage zooms to for each part (scene coordinates: the drawing is 90 lower)
     readonly property var boxes: ({cpu: [cpuR[0] + cpuR[2] / 2 - 45, cpuR[1] + cpuR[3] / 2 + 45, 90, 90],
@@ -359,6 +360,42 @@ Item {
                   ? Tr.line(Tr.t("Layout: ") + sc.fanList.length + Tr.t(sc.fanList.length === 1 ? " fan reported by this laptop" : " fans reported by this laptop")
                             + " · " + Tr.t("positions are typical, not measured"))
                   : Tr.t("Layout: estimated - this model is not in Lmonitor's list, the fan places (?) are a guess")
+        }
+
+        // ---- 1.40.3: a model that is not in the list says its exact name, to send for a drawing
+        Row {
+            x: sc.cs[0]; y: sc.cs[1] + sc.cs[3] + 30; spacing: 8
+            visible: sc.neutral && !!sc.modelLabel
+            opacity: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, sc.cs[2] - copyB.width - reqT.implicitWidth - 40); elide: Text.ElideRight
+                text: Tr.line(Tr.t("Model: ") + sc.modelLabel)
+                color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 11
+            }
+            Rectangle {
+                id: copyB
+                property bool done: false
+                anchors.verticalCenter: parent.verticalCenter
+                width: copyT.implicitWidth + 16; height: 20; radius: 10
+                color: copyM.containsMouse ? Tokens.ypRead : "transparent"
+                border.width: 1; border.color: Tokens.ypDim
+                Text { id: copyT; anchors.centerIn: parent; text: copyB.done ? Tr.t("Copied") : Tr.t("Copy")
+                       color: copyM.containsMouse ? "#FFFFFF" : Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 10 }
+                MouseArea { id: copyM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { backend.copyText(sc.modelLabel); copyB.done = true; copyTimer.restart() } }
+                Timer { id: copyTimer; interval: 1800; onTriggered: copyB.done = false }
+            }
+            Rectangle {                                 // 1.40.3: a GitHub issue with the model filled in
+                anchors.verticalCenter: parent.verticalCenter
+                width: reqT.implicitWidth + 16; height: 20; radius: 10
+                color: reqM.containsMouse ? Tokens.ypRead : "transparent"
+                border.width: 1; border.color: Tokens.ypRead
+                Text { id: reqT; anchors.centerIn: parent; text: Tr.t("Ask for this drawing")
+                       color: reqM.containsMouse ? "#FFFFFF" : Tokens.ypRead; font.family: Tokens.font; font.pixelSize: 10 }
+                MouseArea { id: reqM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: backend.requestMap() }
+            }
         }
 
         // ---- the labels (right column), never crossing

@@ -2,6 +2,7 @@
 import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 
 ok = bad = 0
 def chk(name, cond):
@@ -40,7 +41,7 @@ c = Settings._clean(dict(deepcopy(cfg), hud_pos="custom"))
 chk("custom without a saved place -> top right", c["hud_pos"] == "tr")
 c = Settings._clean(dict(deepcopy(cfg), hud_on=True, hud_alpha=0, hud_window=60))
 chk("good values are kept", c["hud_on"] and c["hud_alpha"] == 0 and c["hud_window"] == 60)
-src = read("lmonitor", "engine.py")
+src = engine_source()
 chk("hud settings are loaded from settings.json", '"hud_items",' in src.split("def _load")[1].split("def _clean")[0])
 
 # ---- the data the overlay draws (Backend.hud_view without hardware)

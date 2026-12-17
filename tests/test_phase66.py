@@ -4,6 +4,7 @@ thread woken at once); a shared chart clock that steps only as often as a line m
 import os as _os, sys, types, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -50,7 +51,7 @@ item0 = BK.Backend._hud_fans_item(b, {"fans": {}}, [], {"fans": []}, 3, ["#11111
 chk("graph overlay: no fans -> '--' and no line", item0["text"] == "--" and item0["lines"] == [])
 hud = read(*Q, "components", "GraphHud.qml")
 chk("graph overlay draws every fan line + a legend", "function drawLine(ctx, v, c, area)" in hud and "model: tile.it.lines || []" in hud)
-sr = read("lmonitor", "engine.py")
+sr = engine_source()
 chk("sensors: read every second while a fan display is on screen, with their read time", "def read(self, fast=False):" in sr
     and "self.t = time.time()" in sr)
 
@@ -64,7 +65,7 @@ fake.time = lambda: clk.t
 fake.perf_counter = lambda: clk.t - 900.0
 fake.monotonic = lambda: clk.t
 real_time = E.time
-E.time = fake
+E._patch("time", fake)
 E.WinApi.foreground_pid = classmethod(lambda cls: 77)
 try:
     m = E.FpsMonitor()
@@ -97,7 +98,7 @@ try:
     chk("FPS: steady 144 stays 144, no N/A", steady and min(steady) > 143 and max(steady) < 145
         and not any(v is None for tt, v in out if 1.5 <= tt < 15))
 finally:
-    E.time = real_time
+    E._patch("time", real_time)
 br = read("lmonitor", "qt", "bridge.py")
 chk("bar FPS 10 times a second", "BAR_FPS_PERIOD = 0.1 " in br)
 

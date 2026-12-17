@@ -1,7 +1,7 @@
 """Writes the Windows "version" resource used by PyInstaller.
 
-usage: python tools/make_version.py <engine.py> <output.txt>
-The version comes from AppInfo.VERSION in lmonitor/engine.py (single source of truth).
+usage: python tools/make_version.py <lmonitor/engine/appinfo.py> <output.txt>
+The version comes from AppInfo.VERSION in lmonitor/engine/appinfo.py (single source of truth).
 """
 import re
 import sys

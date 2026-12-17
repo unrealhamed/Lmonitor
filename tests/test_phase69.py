@@ -5,6 +5,7 @@ colors per kind of part (white / yellow / red / dark red)."""
 import os as _os, sys, types
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -48,7 +49,7 @@ chk("NVIDIA: NVAPI thermal sensors, index 1 / 256", "0x65FE3AAD" in nv and "temp
 from lmonitor import nvhot
 v = nvhot.hot_spot()
 chk("nvhot: a plausible number or None (never raises) -> %r" % (v,), v is None or 10 < v < 130)
-src = read("lmonitor", "engine.py")
+src = engine_source()
 chk("other cards: the sensor library's own hot spot sensor", '("GPU Hot Spot", "Hot Spot", "GPU Hotspot")' in src)
 chk("snapshot / history / charts carry g_hot", '"g_hot": self.gpu.hot()' in src and '"g_hot")' in src)
 chk("overlay bar: a hot spot item right after the GPU temperature",
@@ -118,7 +119,7 @@ fake.time = lambda: clk.t
 fake.perf_counter = lambda: clk.t - 900.0
 fake.monotonic = lambda: clk.t
 real_time = E.time
-E.time = fake
+E._patch("time", fake)
 E.WinApi.foreground_pid = classmethod(lambda cls: 77)
 head = "Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,CPUStartQPCTime,FrameTime\n"
 class Pr:
@@ -171,7 +172,7 @@ try:
     chk("two swap chains: the main one only (%.1f - %.1f, was ~174)" % (min(steady2), max(steady2)),
         min(steady2) > 142 and max(steady2) < 146)
 finally:
-    E.time = real_time
+    E._patch("time", real_time)
 
 # ---- 5. version
 _e130 = [e for e in E.WhatsNew.ENTRIES if e["version"] == "1.30.0"]

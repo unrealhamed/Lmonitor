@@ -7,6 +7,7 @@
 import os as _os, sys, time, types
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -26,7 +27,7 @@ chk("size kept within 80..160, step 5", clean(card_size=10)["card_size"] == 80 a
 chk("background within 0..100", clean(card_alpha=-5)["card_alpha"] == 0 and clean(card_alpha=150)["card_alpha"] == 100
     and clean(card_alpha=0)["card_alpha"] == 0)
 chk("every game can keep its own card look", "card_size" in S.PROFILE_KEYS and "card_alpha" in S.PROFILE_KEYS)
-chk("saved and loaded", '"ov_design", "card_size", "card_alpha"' in read("lmonitor", "engine.py"))
+chk("saved and loaded", '"ov_design", "card_size", "card_alpha"' in engine_source())
 
 # ---- 2. the overlay shows for the card even with every bar item off
 ov = read("lmonitor", "qt", "overlay.py")

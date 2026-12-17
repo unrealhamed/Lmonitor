@@ -4,7 +4,7 @@
 
 | Layer | Where | Contains | UI imports? |
 |---|---|---|---|
-| Engine | `lmonitor/engine.py` (~4900 lines) | Paths, Settings, Metrics, Thresholds, WinApi, LibreHardwareHost, CpuReader, GpuReader, MemoryReader, FpsMonitor (PresentMon), DriverManager, SystemInfo, Storage/Network/Battery readers, Telemetry, Recorder, SessionStore/Analyzer/Recorder, Diagnostics (DiagCollector/Analyzer/Runner), Optimizer, Storage (cleanup), Reports, DisplayManager, CardStatus | **None** (tested) |
+| Engine | `lmonitor/engine/` (12 files by subject, listed in its `__init__.py`) | Paths, Settings, Metrics, Thresholds, WinApi, LibreHardwareHost, CpuReader, GpuReader, MemoryReader, FpsMonitor (PresentMon), DriverManager, SystemInfo, Storage/Network/Battery readers, Telemetry, Recorder, SessionStore/Analyzer/Recorder, Diagnostics (DiagCollector/Analyzer/Runner), Optimizer, Storage (cleanup), Reports, DisplayManager, CardStatus | **None** (tested) |
 | Backend facade | `lmonitor/backend.py` | `Backend`: builds the engine headless, `sample()` (worker thread), `dashboard()` (plain dict), `perf(range)` | None |
 | Qt UI | `lmonitor/qt/` | `bridge.py` (QObject, sampler thread), `app.py`, `qml/` (tokens, components, pages) | PySide6 |
 

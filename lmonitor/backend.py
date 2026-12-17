@@ -23,7 +23,7 @@ from lmonitor.engine import (AppInfo, battery_pct, interface_table, SlowdownChec
                              Logger, MemoryReader, ReportBuilder,
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, Profiles, NetUsage, NetMeter, WhatsNew,
-                             Alerts, SessionReport, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans,
+                             Alerts, SessionReport, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
                              DriveTemps)
 
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
@@ -68,6 +68,8 @@ class Backend:
         self.alerts = Alerts()
         self.slowdown = SlowdownCheck()     # PC check: "is something slowing my PC right now?"
         self.baseline = Baseline()
+        self.cooling_trend = CoolingTrend()          # 1.40.3: cooling.json, see engine.CoolingTrend
+        self._cooling = None
         self._ins, self._ins_t, self._base_t = None, 0.0, 0.0
         self.game, self._game_cand = None, None     # (pid, name) of the game that runs now
         self._sys_cache, self._sys_t, self._fps_try = {}, 0.0, 0.0
@@ -685,6 +687,13 @@ class Backend:
                 sums.append(sm)
             items = Insights.build(sums, self.baseline.changes(), list(self.alerts.recent),
                                    self.scanner.issues)
+            try:                                    # 1.40.3: the cooling, compared with its first month
+                self._cooling = self.cooling_trend.update(sums)
+                ci = CoolingTrend.insight(self._cooling)
+                if ci:
+                    items = [ci] + items
+            except Exception:
+                Logger.error("cooling trend")
         except Exception:
             Logger.error("insights")
             items = []
@@ -859,6 +868,7 @@ class Backend:
                             **self._net_details(net, main, h, rx, tx, s)),
             "pc_info": self.pc_info(sc),
             "insights": self.insights(),
+            "cooling": self._cooling,
             "status": {"score": sc["value"], "covered": sc["covered"],
                        "total": sc["total"],
                        "cpu_sensor": t is not None, "gpu_sensor": gt is not None,

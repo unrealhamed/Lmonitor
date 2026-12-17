@@ -29,7 +29,7 @@ class Clock:
     def __getattr__(self, n): return getattr(time, n)
 real_time = E.time
 clk = Clock(1_000_000.0)
-E.time = clk
+E._patch("time", clk)
 real_fg = E.WinApi.foreground_pid
 E.WinApi.foreground_pid = classmethod(lambda cls: 4242)
 try:
@@ -83,7 +83,7 @@ try:
         worst.append(st[1] if st else None)
     chk("one slow frame inside a batch still shows as the worst frame", 40.0 in worst)
 finally:
-    E.time = real_time
+    E._patch("time", real_time)
     E.WinApi.foreground_pid = real_fg
 
 # ---- 2. real-time charts keep a line while another page is open

@@ -10,6 +10,7 @@ worse and is gone."""
 import os as _os, sys, time, threading
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 
 ok = bad = 0
 def chk(name, cond):
@@ -68,7 +69,7 @@ ts = [threading.Thread(target=burn) for _ in range(2)]
 chk("CPU usage rises under load", c.read() > 0.0)
 
 # ---- wiring
-eng = read("lmonitor", "engine.py")
+eng = engine_source()
 chk("CPU sensors, GPU, network and board sensors use background readers",
     eng.count("BackgroundReader(") >= 4 and 'BackgroundReader(self._update, 1.0, "cpu sensors")' in eng
     and 'BackgroundReader(self._poll, 1.0, "gpu sensors")' in eng and 'BackgroundReader(self._read, 1.0, "network")' in eng)

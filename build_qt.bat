@@ -38,7 +38,7 @@ if not exist "PawnIO_setup.exe" (
 )
 
 set "MISSING="
-for %%F in (lmonitor\engine.py lmonitor\qt\__main__.py lmonitor\qt\qml\Main.qml tools\make_version.py Lmonitor.ico LibreHardwareMonitorLib.dll HidSharp.dll System.Memory.dll System.Buffers.dll System.Numerics.Vectors.dll System.Runtime.CompilerServices.Unsafe.dll System.Threading.Tasks.Extensions.dll PresentMon.exe PawnIO_setup.exe) do (
+for %%F in (lmonitor\engine\__init__.py lmonitor\engine\appinfo.py lmonitor\qt\__main__.py lmonitor\qt\qml\Main.qml tools\make_version.py Lmonitor.ico LibreHardwareMonitorLib.dll HidSharp.dll System.Memory.dll System.Buffers.dll System.Numerics.Vectors.dll System.Runtime.CompilerServices.Unsafe.dll System.Threading.Tasks.Extensions.dll PresentMon.exe PawnIO_setup.exe) do (
     if not exist "%%F" (
         echo Missing file: %%F
         set "MISSING=1"
@@ -76,7 +76,7 @@ if exist "%BUILD%" (
     exit /b 1
 )
 mkdir "%BUILD%"
-%PY% tools\make_version.py lmonitor\engine.py "%BUILD%\version_info.txt"
+%PY% tools\make_version.py lmonitor\engine\appinfo.py "%BUILD%\version_info.txt"
 if errorlevel 1 (
     echo Could not create the version info.
     if not "%1"=="nopause" pause

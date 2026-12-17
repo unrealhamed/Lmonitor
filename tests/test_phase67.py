@@ -5,6 +5,7 @@ fan; the tray menu speaks the window's language; unused code removed. The 2D map
 import os as _os, sys, time, zipfile
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -51,7 +52,7 @@ r = S.analyze(dict(base, cpu=99.0, c_temp=99.0, on_battery=True, procs=[P("a.exe
 chk("warnings first, information last", [x["sev"] for x in r["findings"]] == sorted([x["sev"] for x in r["findings"]],
     key=lambda s_: {"warn": 0, "notice": 1, "info": 2}[s_]))
 import re as _re
-blk = read("lmonitor", "engine.py")
+blk = engine_source()
 blk = blk[blk.index("class SlowdownCheck"):blk.index("class ReportBuilder")]
 chk("explanations are fixed texts (translatable), numbers only in items / summary",
     not _re.search(r'"explain": "[^"]*%[^"]*" %', blk))
@@ -74,7 +75,7 @@ chk("tray menu: 'Why is my PC slow?' opens PC check and starts the check", "Why 
 chk("tray menu in the window's language", "چرا رایانه‌ام کند است؟" in read("lmonitor", "qt", "app.py"))
 
 # ---- 3. performance
-en = read("lmonitor", "engine.py")
+en = engine_source()
 chk("sensor library opens on its own thread (window appears ~0.5 s sooner)", 'name="sensor library open"' in en and "self.loading = True" in en)
 chk(".NET loaded only by that thread", "\nimport clr\n" not in en and "import clr          #" in en)
 chk("NVIDIA read once: board sensors skip the card when NVML reads it", "def _gpu_by_library(self)" in en

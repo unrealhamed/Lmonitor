@@ -3,6 +3,7 @@ on a still Home page, weak PCs, the hardware sources."""
 import os as _os, sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -57,8 +58,8 @@ chk("heat glow in 5 % steps", "Math.round(strength * 20) / 20" in read(*Q, "your
 chk("the page clock: every frame, 30 a second on a weak PC", "running: m.active && !m.reduced && !m.lowEnd" in read(*Q, "Lmonitor", "Motion.qml") and "def lowEnd(self)" in br)
 
 # ---- hardware: the new sources are collected
-eng = read("lmonitor", "engine.py")
-chk("drives: device path and spindle speed collected", "Win32_DiskDrive | Select-Object Index,PNPDeviceID" in eng and "SpindleSpeed" in eng)
+eng = engine_source()
+chk("drives: device path and spindle speed collected", "Win32_DiskDrive -EA SilentlyContinue | Select-Object Index,PNPDeviceID" in eng and "SpindleSpeed" in eng)
 chk("graphics: every adapter with its PCI id", "self.gpu_adapters.append" in eng)
 hl = read("lmonitor", "hardware_layout.py")
 chk("layout: the discrete card picked from all adapters, fans counted from real sources", "hw_ident.pick_gpu(ads)" in hl and 'layout["fans"] = hw_ident.fan_census' in hl)

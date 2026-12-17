@@ -19,7 +19,7 @@ Lmonitor shows your system over your games and gives you a full window for the d
 
 It is built to stay out of your game's way.
 
-> **Status: v1.40.2.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; AMD and Intel graphics, other laptops and desktop PCs were only checked with simulated hardware. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+> **Status: v1.40.3.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; AMD and Intel graphics, other laptops and desktop PCs were only checked with simulated hardware. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
 
 ### What's new
 
@@ -172,7 +172,7 @@ See [docs/BUILD.md](docs/BUILD.md): `build_qt.bat` builds the program folder, `b
 
 | Path | What it is |
 |---|---|
-| `lmonitor/engine.py` | the data engine: sensors, FPS, settings, history, sessions, PC check, optimizer, storage |
+| `lmonitor/engine/` | the data engine, one file per subject: sensors, FPS, settings, history, sessions, PC check, optimizer, storage (see its `__init__.py`) |
 | `lmonitor/backend.py` | headless layer between the engine and the interface |
 | `lmonitor/hardware_layout.py`, `hw_ident.py`, `partitions.py` | what is inside your PC: chassis, RAM sticks, drives, partitions, fan channels, power supply |
 | `lmonitor/updater.py`, `ed25519.py` | update check, signed manifests |
@@ -341,7 +341,7 @@ python -m lmonitor.qt
 
 | مسیر | توضیح |
 |---|---|
-| `lmonitor/engine.py` | موتور داده: سنسورها، FPS، تنظیمات، تاریخچه، جلسه‌ها، بررسی رایانه، بهینه‌ساز، ذخیره‌سازی |
+| `lmonitor/engine/` | موتور داده، هر موضوع در یک فایل: سنسورها، FPS، تنظیمات، تاریخچه، جلسه‌ها، بررسی رایانه، بهینه‌ساز، ذخیره‌سازی (فهرست در `__init__.py`) |
 | `lmonitor/backend.py` | لایه‌ی بدون رابط بین موتور و رابط کاربری |
 | `lmonitor/hardware_layout.py`، `hw_ident.py`، `partitions.py` | داخل رایانه‌ات چه هست: بدنه، ماژول‌های رم، درایوها، پارتیشن‌ها، کانال‌های فن، منبع تغذیه |
 | `lmonitor/updater.py`، `ed25519.py` | بررسی آپدیت، فهرست امضاشده |

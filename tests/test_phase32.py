@@ -9,6 +9,7 @@ tools (HWiNFO, FPS Monitor, Discord, Afterburner): Profiles/<program>.cfg with
 import os as _os, sys, tempfile, shutil
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 
 ok = bad = 0
 def chk(name, cond):
@@ -40,7 +41,7 @@ try:
     chk("a profile without a hooking part gets one", "EnableOSD=1" in t and "[Hooking]" in t and "= 0" in t)
 finally:
     shutil.rmtree(d, ignore_errors=True)
-chk("RivaTuner's folder is looked up in the registry", "Unwinder" + chr(92) + "RTSS" in read("lmonitor", "engine.py"))
+chk("RivaTuner's folder is looked up in the registry", "Unwinder" + chr(92) + "RTSS" in engine_source())
 app = read("lmonitor", "qt", "app.py")
 chk("done at start for the built Lmonitor.exe (never for python.exe)",
     "RivaTuner.exclude(os.path.basename(sys.executable))" in app

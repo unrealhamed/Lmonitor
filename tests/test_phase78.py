@@ -75,7 +75,7 @@ d = json.load(open(p)); d["layout"]["kind"] = "unknown"; json.dump(d, open(p, "w
 chk("an unsure reading is never used from the file", len(calls) == n + 1)
 pp = read("lmonitor", "qt", "qml", "pages", "PersonalizePage.qml")
 chk("Settings has the button", 'title: "Read my PC again"' in pp and "backend.relayout()" in pp and "def relayout(self)" in read("lmonitor", "qt", "bridge.py"))
-chk("What's new for 1.40.2 (laptop families) above 1.40.1", [x["version"] for x in E.WhatsNew.ENTRIES[:2]] == ["1.40.2", "1.40.1"])
+chk("What's new for 1.40.3 and 1.40.2 above 1.40.1 (1.40.3-1.40.3 were never public: folded into 1.40.3)", [x["version"] for x in E.WhatsNew.ENTRIES[:3]] == ["1.40.3", "1.40.2", "1.40.1"])
 # ---- 1.40.2: the update check on an older Windows; the guessed laptop layout
 from lmonitor import updater as U
 import ssl
@@ -102,5 +102,21 @@ chk("the user's test laptop is its own family", H.chassis("laptop", "asustek com
 chk("a 2.5-inch drive is drawn as a drive, an empty bay as a frame", "isDisk(" in read("lmonitor", "qt", "qml", "yourpc", "LaptopScene.qml") and "Empty 2.5" in read("lmonitor", "qt", "qml", "yourpc", "LaptopScene.qml"))
 chk("labels take the slot of their part's height", "readonly property var slot:" in read("lmonitor", "qt", "qml", "yourpc", "LaptopScene.qml"))
 chk("a family named 'X' is not the title", "y.family.length > 2" in read("lmonitor", "qt", "qml", "yourpc", "LivePanel.qml"))
+
+# ---- 1.40.3: every year of a family that shares the same inside (the Victus 15 15-fa0 showed the plain drawing)
+for raw, want in (("HP Victus by HP Laptop 15-fa0xxx 103C_5335KV HP Victus", "hp-victus-15-fb0"),
+                  ("HP Victus by HP Laptop 15-fa1xxx", "hp-victus-15-fb0"),
+                  ("HP Victus by HP Gaming Laptop 15-fb1xxx", "hp-victus-15-fb0"),
+                  ("HP Victus by HP Laptop 16-d0xxx", None),
+                  ("HP HP Pavilion Laptop 15-eh1xxx", "hp-pavilion-15-eg"),
+                  ("HP HP Laptop 15s-fq2xxx", "hp-15s-eq3"),
+                  ("LENOVO 82H8 IdeaPad 3 15ITL6", "lenovo-ideapad-3-15-2022"),
+                  ("Dell Inc. Dell G15 5515", "dell-g15-5510"),
+                  ("Dell Inc. Dell G15 5530", "dell-g15-5520"),
+                  ("Acer Nitro AN515-45", "acer-nitro-5-an515-57"),
+                  ("Acer Aspire A515-55", "acer-aspire-5-a515-54"),
+                  ("Acer Predator PH315-53", None)):
+    chk("1.40.3: %s -> %s" % (raw, want), H.match_model(raw.lower())[0] == want)
+
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

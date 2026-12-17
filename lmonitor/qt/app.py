@@ -263,5 +263,95 @@ def _run():
     Logger.note("start", "Lmonitor %s started %s%s" % (
         AppInfo.VERSION, "by Windows at sign-in" if "--startup" in sys.argv else "by hand",
         "" if WinApi.is_admin() else " (no administrator rights)"))
+    ctl = os.environ.get("LMONITOR_DEV_CTL")
+    if ctl and "--no-admin" in sys.argv and not getattr(sys, "frozen", False):
+        _dev_control(app, engine, win, ctl)     # tools/dev.py run: drive the window from a file
     bridge.start()
     return app.exec()
+
+
+def _dev_control(app, engine, win, path):
+    """Source runs only (tools/dev.py ui): the window follows commands written to a file, one per
+    line, and answers in <file>.out - so a change can be looked at in the real window without a
+    mouse. Never in the installed program (frozen) or an elevated run.
+      page Hardware        go to a page (its label in Main.qml)
+      shot C:/x/home.png   save a picture of the window
+      click 120 300        a left click at window coordinates
+      wheel 600 400 -3     scroll there (notches; negative = down)
+      key Escape           a key (Qt.Key name without "Key_")
+      size 1280 800        resize the window
+      js <expression>      evaluate in the window (e.g. Tr.lang = "fa")
+      quit                 close Lmonitor"""
+    from PySide6.QtCore import QPointF, QEvent, Qt as _Qt, QTimer
+    from PySide6.QtGui import QMouseEvent, QWheelEvent, QKeyEvent
+    from PySide6.QtQml import QQmlExpression
+    from PySide6.QtCore import QPoint
+
+    def run(line):
+        cmd, _, arg = line.strip().partition(" ")
+        if cmd == "page":
+            from PySide6.QtCore import QMetaObject, Q_ARG
+            QMetaObject.invokeMethod(win, "goTo", Q_ARG("QVariant", arg.strip()))
+            return "ok"
+        if cmd == "shot":                           # drawn by the window itself (saved a moment later)
+            win.show()
+            target = arg.strip().replace("\\", "/")
+            ex = QQmlExpression(engine.rootContext(), win,
+                                "contentItem.grabToImage(function (r) { r.saveToFile(%s) })" % repr(target).replace("'", '"'))
+            ex.evaluate()
+            return ("error " + ex.error().toString()) if ex.hasError() else "ok"
+        if cmd == "click":
+            x, y = (float(v) for v in arg.split()[:2])
+            for t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+                ev = QMouseEvent(t, QPointF(x, y), QPointF(x, y), _Qt.MouseButton.LeftButton,
+                                 _Qt.MouseButton.LeftButton if t == QEvent.Type.MouseButtonPress else _Qt.MouseButton.NoButton,
+                                 _Qt.KeyboardModifier.NoModifier)
+                app.sendEvent(win, ev)
+            return "ok"
+        if cmd == "wheel":
+            x, y, n = arg.split()[:3]
+            pos = QPointF(float(x), float(y))
+            ev = QWheelEvent(pos, pos, QPoint(0, 0), QPoint(0, int(float(n) * 120)), _Qt.MouseButton.NoButton,
+                             _Qt.KeyboardModifier.NoModifier, _Qt.ScrollPhase.NoScrollPhase, False)
+            app.sendEvent(win, ev)
+            return "ok"
+        if cmd == "key":
+            k = getattr(_Qt.Key, "Key_" + arg.strip())
+            for t in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                app.sendEvent(win, QKeyEvent(t, k, _Qt.KeyboardModifier.NoModifier))
+            return "ok"
+        if cmd == "size":
+            w, h = (int(v) for v in arg.split()[:2])
+            win.resize(w, h)
+            return "ok"
+        if cmd == "js":
+            ex = QQmlExpression(engine.rootContext(), win, arg)
+            val = ex.evaluate()
+            return ("error " + ex.error().toString()) if ex.hasError() else "ok %r" % (val,)
+        if cmd == "quit":
+            QTimer.singleShot(200, app.quit)
+            return "ok"
+        return "unknown command"
+
+    def poll():
+        if not os.path.exists(path):
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                lines = [l for l in f.read().splitlines() if l.strip()]
+            os.remove(path)
+        except OSError:
+            return
+        out = []
+        for l in lines:
+            try:
+                out.append("%s -> %s" % (l, run(l)))
+            except Exception as e:
+                out.append("%s -> error %s" % (l, e))
+        with open(path + ".out", "a", encoding="utf-8") as f:
+            f.write("\n".join(out) + "\n")
+    t = QTimer(app)
+    t.setInterval(250)
+    t.timeout.connect(poll)
+    t.start()
+    app._dev_ctl = t

@@ -12,6 +12,7 @@
 import os as _os, sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 
 ok = bad = 0
@@ -33,7 +34,7 @@ dash = q("pages", "Dashboard.qml")
 # 1.40.0 Classic scrolls, so nothing is cut off; at most three suggestions
 chk("insights: at most three, the page scrolls", "model: Math.min(3, (page.ins.items || []).length)" in dash and "Flickable {" in dash)
 chk("plain words when the frame counter is not running",
-    "The frame counter (PresentMon) is not running" in read("lmonitor", "engine.py") and "Waiting for PresentMon: " not in read("lmonitor", "engine.py"))
+    "The frame counter (PresentMon) is not running" in engine_source() and "Waiting for PresentMon: " not in engine_source())
 A = E.Alerts
 def run(seq):
     al, out, t = A(), [], 1000.0

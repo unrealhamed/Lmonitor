@@ -259,6 +259,8 @@ def gpu_spec(name, specs=None):
 
 
 # ---------------------------------------------------------------- Windows inventory
+# 1.40.3: no Win32_Processor any more (it measures the load first: a second here, several on older
+# PCs); the CPU's name comes from the sensor library / the registry, the cores from psutil.
 SCRIPT = (
     "$o=@{};"
     "$o.chassis=@((Get-CimInstance Win32_SystemEnclosure -EA SilentlyContinue).ChassisTypes);"
@@ -266,7 +268,6 @@ SCRIPT = (
     "ConfiguredClockSpeed,Speed,DeviceLocator,BankLabel,FormFactor,SMBIOSMemoryType,Manufacturer,PartNumber);"
     "$o.slots=@((Get-CimInstance Win32_PhysicalMemoryArray -EA SilentlyContinue).MemoryDevices);"
     "$o.cycles=@((Get-CimInstance -Namespace root\\wmi -ClassName BatteryCycleCount -EA SilentlyContinue).CycleCount);"
-    "$o.cpu=@(Get-CimInstance Win32_Processor -EA SilentlyContinue | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors);"
     "$o.sys=@(Get-CimInstance Win32_ComputerSystem -EA SilentlyContinue | Select-Object Manufacturer,Model,SystemFamily,SystemSKUNumber,PCSystemType);"
     "$o.prod=@(Get-CimInstance Win32_ComputerSystemProduct -EA SilentlyContinue | Select-Object Name,Version);"
     "$o.board=@(Get-CimInstance Win32_BaseBoard -EA SilentlyContinue | Select-Object Manufacturer,Product);"
@@ -302,6 +303,34 @@ def inventory(timeout=25):
     return d
 
 
+def _cpu_registry():
+    try:
+        from lmonitor.intro_info import _reg
+        return str(_reg(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", ("ProcessorNameString",)).get("ProcessorNameString") or "")
+    except Exception:
+        return ""
+
+
+def model_label(maker, model, version="", family="", board=""):
+    """The laptop's model as the firmware names it, for a person to read and send (1.40.3: shown
+    under the plain drawing of a model that is not in the list). Lenovo's model is a number (82JU)
+    and its name is the version; HP and Dell put the name in the model."""
+    maker, model, version, family, board = (str(x or "").strip() for x in (maker, model, version, family, board))
+    junk = ("", "to be filled by o.e.m.", "default string", "system product name", "not applicable", "none", "x")
+    parts = [maker] if maker.lower() not in junk else []
+    for x in (model, version):
+        if re.fullmatch(r"(rev\.?\s*|v)?[\d.]+", x, re.I):
+            continue                                # "1.0": a version number, not a name
+        if x.lower() not in junk and not any(x.lower() in p.lower() for p in parts):
+            parts.append(x)
+    if len(parts) < 2 and family.lower() not in junk and family.lower() not in " ".join(parts).lower():
+        parts.append(family)
+    text = " · ".join(parts)
+    if board and board.lower() not in junk and board.lower() not in text.lower():
+        text += " (board %s)" % board
+    return text
+
+
 def _list(x):
     return x if isinstance(x, list) else ([] if x is None else [x])
 
@@ -312,7 +341,8 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
     sensor readers. -> the layout dictionary (plain data)."""
     cpu_rows = _list(inv.get("cpu"))
     c0 = cpu_rows[0] if cpu_rows else {}
-    cname = (getattr(host, "cpu_name_raw", "") or str(c0.get("Name") or "")).strip()
+    cname = (getattr(host, "cpu_name_raw", "") or str(c0.get("Name") or "")
+             or (getattr(info, "cpu_registry", "") if info is not None else "") or _cpu_registry()).strip()
     cores = c0.get("NumberOfCores") or psutil.cpu_count(logical=False)
     threads = c0.get("NumberOfLogicalProcessors") or psutil.cpu_count()
     brand, model = cpu_brand(cname)
@@ -439,7 +469,8 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
     dtab = load_chassis().get("desktop", {})
     layout["system"] = {"maker": str(sysrow.get("Manufacturer") or "").strip(), "model": model, "family": family,
                         "version": version, "sku": sku,
-                        "board": str(brow.get("Product") or "").strip(), "fans_reported": asus_fans}
+                        "board": str(brow.get("Product") or "").strip(), "fans_reported": asus_fans,
+                        "label": model_label(sysrow.get("Manufacturer"), model, version, family, brow.get("Product"))}
     layout["chassis"] = ({"key": key, "laptop": tpl, "level": level, "family": fam_name, "fans_reported": asus_fans}
                          if kind == "laptop" and tpl
                          else {"key": size, "desktop": dtab.get(size)} if kind == "desktop" else None)

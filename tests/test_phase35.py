@@ -8,6 +8,7 @@ count, so traffic through a VPN is not counted twice."""
 import os as _os, sys, struct, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 
 ok = bad = 0
@@ -108,7 +109,7 @@ try:
     chk("view state 'admin'", b.net_usage_view(1)["state"] == "admin")
 finally:
     E.WinApi.is_admin = real_admin
-chk("read again only after 15 min", NU.MAX_AGE == 900 and "time.time() - self.loaded < self.MAX_AGE" in read("lmonitor", "engine.py"))
+chk("read again only after 15 min", NU.MAX_AGE == 900 and "time.time() - self.loaded < self.MAX_AGE" in engine_source())
 
 # ---- the window
 main = read("lmonitor", "qt", "qml", "Main.qml")

@@ -5,6 +5,7 @@ around the motherboard; the desktop start animation in 2D; lighter clocks."""
 import os as _os, sys, json, struct
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -80,7 +81,7 @@ t39u = bytes([1, 1, 2, 3, 0, 0, 4, 0]) + struct.pack("<HH", 0x8000, 0)
 chk("SMBIOS: placeholder texts and unknown watts are 'not reported'",
     hw_ident.smbios_psus(smbios((39, t39u, ["To Be Filled By O.E.M.", "To Be Filled By O.E.M.", "Default string", "Default string"]))) == [])
 chk("the laptop's own firmware table reads without error", isinstance(hw_ident.smbios_psus(), list))
-eng = read("lmonitor", "engine.py")
+eng = engine_source()
 chk("power supplies that report themselves (LibreHardwareMonitor Psu group)", '"IsPsuEnabled"' in eng and 'if kind == "Psu":' in be and "def _psu_reading(" in be)
 from lmonitor.backend import Backend
 p = Backend._psu_reading(None, "Corsair HX1000i", "Power", "Power Total", 312.4)

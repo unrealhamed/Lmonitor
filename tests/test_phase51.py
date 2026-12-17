@@ -9,6 +9,7 @@
 import os as _os, sys, tempfile, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -45,7 +46,7 @@ snap = m.snapshot(False)
 chk("bar does not take the graph overlay's reading (no crash; 1.28.2: a 3 s old frame = a stall, a low number)",
     # 1.30.0: the frame time is the average of the same frames as the FPS (the stall included)
     snap is None or (snap[0] < 140 and abs(snap[3] - 1000.0 / snap[0]) < 0.5))
-ov = read("lmonitor", "engine.py")
+ov = engine_source()
 chk("a missing frame time shows '-- ms'", '"ft": (f"{ft:.1f}ms" if ft else "-- ms", None)' in ov)
 chk("version 1.22.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 22, 2))
 print("\n%d passed, %d failed" % (ok, bad))

@@ -1,6 +1,7 @@
 import os as _os
 import sys, io, contextlib, time, subprocess, textwrap, json
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "stubs"))
 sys.modules["tkinter"] = None
 import lmonitor.engine as m
@@ -10,7 +11,7 @@ def chk(name, cond):
     if cond: ok += 1; print("PASS", name)
     else: bad += 1; print("FAIL", name)
 # 1) the engine never imports a UI toolkit
-src = open(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "lmonitor", "engine.py"), encoding="utf-8").read() + open(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "lmonitor", "backend.py"), encoding="utf-8").read()
+src = engine_source() + open(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "lmonitor", "backend.py"), encoding="utf-8").read()
 import re
 chk("engine/backend import no tkinter, PIL, pystray or Qt at module level",
     not re.search(r"^(import|from)\s+(tkinter|PIL|pystray|PySide6|PyQt)", src, re.M))

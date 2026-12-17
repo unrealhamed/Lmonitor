@@ -12,6 +12,7 @@
 import os as _os, sys, types, hashlib, json
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+from srcread import engine_source
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 ok = bad = 0
 def chk(name, cond):
@@ -30,7 +31,7 @@ chk("an unknown design becomes the bar", S._clean(cfg)["ov_design"] == "bar")
 cfg = dict(S.DEFAULTS, ov_design="card", show=dict(S.DEFAULTS["show"]))
 chk("card is kept", S._clean(cfg)["ov_design"] == "card")
 chk("every game can keep its own design", "ov_design" in S.PROFILE_KEYS)
-src = read("lmonitor", "engine.py")
+src = engine_source()
 chk("the design is loaded from settings.json", 'for k in ("pos", "x", "y", "layout", "ov_design"' in src)
 
 # ---- 2. the classic bar is unchanged
@@ -85,12 +86,12 @@ def table():
     T.recv += 1000000; T.sent += 500000
     return {"eth": T}
 real_table, real_time = E.interface_table, E.time
-E.interface_table = table
+E._patch("interface_table", table)
 clock = {"mono": 100.0, "wall": 5000.0}
 fake = types.SimpleNamespace(**{k: getattr(real_time, k) for k in dir(real_time) if not k.startswith("_")})
 fake.monotonic = lambda: clock["mono"]
 fake.time = lambda: clock["wall"]
-E.time = fake
+E._patch("time", fake)
 try:
     nw._read()
     clock["mono"] += 1.0; clock["wall"] += 1.0; nw._read()
@@ -107,7 +108,7 @@ try:
     clock["mono"] += 1.0; nw._read()
     chk("and speeds come back after it", nw.total()[0] is not None)
 finally:
-    E.interface_table, E.time = real_table, real_time
+    E._patch("interface_table", real_table); E._patch("time", real_time)
 nw2 = E.NetworkReader()
 nw2.speeds = {"eth": (5.0, 5.0)}; nw2.info = {"eth": (True, 1000)}
 nw2._bg.stale = lambda now=None: True

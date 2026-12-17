@@ -1,0 +1,502 @@
+"""Lmonitor engine - Windows API calls (ctypes) and the sensor library host (LibreHardwareMonitor).
+
+Part of lmonitor.engine (split from engine.py in 1.40.3, nothing changed in behaviour).
+No window code lives here."""
+import ctypes
+import functools
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import traceback
+from ctypes import wintypes
+import psutil
+from lmonitor.engine.base import Logger, Paths, sys32
+
+
+class WinApi:
+    admin = False
+    _mutex = None
+    user32 = shell32 = kernel32 = None
+
+    @classmethod
+    def setup(cls):
+        """Declare the Windows functions we call (needed for 64-bit)."""
+        cls.user32 = ctypes.windll.user32
+        cls.shell32 = ctypes.windll.shell32
+        cls.kernel32 = ctypes.windll.kernel32
+        u = cls.user32
+        u.GetForegroundWindow.restype = wintypes.HWND
+        u.GetParent.argtypes = [wintypes.HWND]
+        u.GetParent.restype = wintypes.HWND
+        u.GetWindowThreadProcessId.argtypes = [
+            wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        u.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+        u.GetWindowLongW.restype = ctypes.c_long
+        u.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+        u.SetWindowPos.argtypes = [
+            wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        u.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        u.IsZoomed.argtypes = [wintypes.HWND]
+        u.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        cls.shell32.ShellExecuteW.restype = ctypes.c_void_p
+        # From source the process is python.exe: give it its own taskbar identity. The built
+        # Lmonitor.exe keeps Windows' default identity (its exe), so the taskbar shows the
+        # exe's icon and a pinned Lmonitor keeps its icon and start command.
+        if not getattr(sys, "frozen", False):
+            try:
+                cls.shell32.SetCurrentProcessExplicitAppUserModelID("Lmonitor.App")
+            except Exception:
+                pass
+
+    # ---- access level
+    @classmethod
+    def is_admin(cls):
+        try:
+            return bool(cls.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+
+    @classmethod
+    def relaunch_as_admin(cls):
+        """Ask Windows (UAC prompt) to start this program again as admin."""
+        if getattr(sys, "frozen", False):
+            exe, args = sys.executable, sys.argv[1:]
+        else:
+            exe = sys.executable
+            args = [os.path.abspath(sys.argv[0])] + sys.argv[1:]
+        params = " ".join(f'"{a}"' for a in args + ["--elevated"])
+        rc = cls.shell32.ShellExecuteW(None, "runas", exe, params, None, 1)
+        return (rc or 0) > 32  # <= 32: the user said no / it failed
+
+    @classmethod
+    def ensure_admin(cls):
+        cls.admin = cls.is_admin()
+        if (not cls.admin and "--elevated" not in sys.argv
+                and cls.relaunch_as_admin()):
+            sys.exit(0)  # the elevated copy takes over
+
+    @classmethod
+    def single_instance(cls):
+        """Exit if this program is already running."""
+        tries = 10 if "--elevated" in sys.argv else 1  # old copy may be closing
+        for _ in range(tries):
+            cls._mutex = cls.kernel32.CreateMutexW(None, False,
+                                                   "LmonitorOverlay")
+            if cls.kernel32.GetLastError() != 183:  # 183 = already running
+                return
+            time.sleep(0.5)
+        sys.exit(0)
+
+
+    # ---- windows
+
+    OPEN_OK = re.compile(r"ms-settings:[a-z-]+|[a-z]+\.msc|"
+                         r"SystemPropertiesPerformance\.exe|control [a-z]+\.cpl")
+
+    @classmethod
+    def open_target(cls, target):
+        """Open a Windows settings page / console (only a fixed kind of target)."""
+        if not cls.OPEN_OK.fullmatch(target or ""):
+            return False
+        try:
+            if target.startswith("control "):
+                subprocess.Popen([sys32("control.exe"), target.split()[1]],
+                                 creationflags=0x08000000)
+            else:
+                os.startfile(target)
+            return True
+        except Exception:
+            Logger.error("open target")
+            return False
+
+    @classmethod
+    def key_down(cls, vk):
+        """Is this key held down right now (works while a game has focus)?"""
+        try:
+            r = cls.user32.GetAsyncKeyState(vk)
+            return isinstance(r, int) and bool(r & 0x8000)
+        except Exception:
+            return False
+
+    @classmethod
+    def foreground_pid(cls):
+        pid = wintypes.DWORD(0)
+        cls.user32.GetWindowThreadProcessId(cls.user32.GetForegroundWindow(),
+                                            ctypes.byref(pid))
+        return pid.value
+
+    SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
+
+    @classmethod
+    def fullscreen_app(cls, games_only=False):
+        """Is another program's window in front and covering its whole screen (a game,
+        a full-screen video)? Cheap: a few window-manager calls.
+        games_only: a maximized normal window (browser, editor) does not count."""
+        try:
+            u = cls.user32
+            h = u.GetForegroundWindow()
+            if not h or cls.foreground_pid() == os.getpid():
+                return False
+            name = ctypes.create_unicode_buffer(64)
+            u.GetClassNameW(h, name, 64)
+            if name.value in cls.SHELL_CLASSES:          # the desktop / taskbar
+                return False
+            if games_only and u.IsZoomed(h):
+                return False
+            r = wintypes.RECT()
+            if not u.GetWindowRect(h, ctypes.byref(r)):
+                return False
+
+            class MonitorInfo(ctypes.Structure):
+                _fields_ = [("cb", wintypes.DWORD), ("rc", wintypes.RECT),
+                            ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+            u.MonitorFromWindow.restype = wintypes.HANDLE
+            u.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+            u.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+            mon = u.MonitorFromWindow(h, 2)               # MONITOR_DEFAULTTONEAREST
+            mi = MonitorInfo()
+            mi.cb = ctypes.sizeof(mi)
+            if not mon or not u.GetMonitorInfoW(mon, ctypes.byref(mi)):
+                return False
+            m = mi.rc
+            return r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom
+        except Exception:
+            return False
+
+
+    # --- by window handle (HWND): used by any UI (Tk, Qt)
+
+    @classmethod
+    def above_normal(cls):
+        """Run Lmonitor at "above normal" priority. It uses about 1 % of the CPU, so this
+        takes nothing away from a game; but when a benchmark or game keeps every core busy
+        (FurMark's CPU burner), a normal-priority Lmonitor got almost no CPU time and its
+        overlays froze for seconds."""
+        try:
+            k = cls.kernel32
+            k.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+            return bool(k.SetPriorityClass(wintypes.HANDLE(-1), 0x8000))   # ABOVE_NORMAL
+        except Exception:
+            return False
+
+    @classmethod
+    def power_saver(cls):
+        """Is Windows' battery saver on right now? (one cheap call)"""
+        try:
+            st = (ctypes.c_ubyte * 12)()            # SYSTEM_POWER_STATUS; byte 3 = SystemStatusFlag
+            return bool(ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(st))) and st[3] == 1
+        except Exception:
+            return False
+
+    @classmethod
+    def memory_mb(cls):
+        """Lmonitor's working set in MB (cheap to read; Task Manager shows a bit less)."""
+        try:
+            return psutil.Process().memory_info().rss / 2 ** 20
+        except Exception:
+            return None
+
+    @classmethod
+    def trim_memory(cls):
+        """Give RAM that is not used right now back to Windows (window closed to the tray).
+        After the main window was drawn once the graphics driver, Qt and the sensor library
+        keep ~250 MB in RAM that nothing touches while only the tray / overlays run. Windows
+        moves it out and brings back only the pages that are used again (overlays need about
+        20-30 MB). Nothing is lost; opening the window loads the rest again."""
+        try:
+            import gc
+            gc.collect()
+            ps = ctypes.WinDLL("psapi")
+            ps.EmptyWorkingSet.argtypes = [wintypes.HANDLE]
+            ps.EmptyWorkingSet.restype = wintypes.BOOL
+            return bool(ps.EmptyWorkingSet(wintypes.HANDLE(-1)))
+        except Exception:
+            return False
+
+    @classmethod
+    def click_through_hwnd(cls, h, on):
+        """Mouse clicks pass through this window (on) or reach it (off)."""
+        u = cls.user32
+        ex = u.GetWindowLongW(h, -20)                 # GWL_EXSTYLE
+        new = (ex | 0x20) if on else (ex & ~0x20)     # WS_EX_TRANSPARENT
+        if new != ex:
+            u.SetWindowLongW(h, -20, new)
+
+    @classmethod
+    def keep_on_top_hwnd(cls, h):
+        cls.user32.SetWindowPos(h, -1, 0, 0, 0, 0, 0x13)
+
+    @classmethod
+    def covered(cls, h):
+        """Is a visible window of another program above this one and over it? Then (and only
+        then) the overlay is put on top again - changing the order of windows every 5 s
+        while a game runs made Windows re-arrange the screen for nothing."""
+        try:
+            u = cls.user32
+            u.GetWindow.restype = wintypes.HWND
+            u.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
+            mine = wintypes.RECT()
+            if not u.GetWindowRect(h, ctypes.byref(mine)):
+                return True
+            me = os.getpid()
+            w, n = u.GetWindow(h, 3), 0                       # GW_HWNDPREV: the window above
+            while w and n < 400:
+                n += 1
+                if u.IsWindowVisible(w):
+                    pid = wintypes.DWORD()
+                    u.GetWindowThreadProcessId(w, ctypes.byref(pid))
+                    r = wintypes.RECT()
+                    if pid.value != me and u.GetWindowRect(w, ctypes.byref(r)) and \
+                            r.left < mine.right and r.right > mine.left and r.top < mine.bottom and r.bottom > mine.top:
+                        return True
+                w = u.GetWindow(w, 3)
+            return False
+        except Exception:
+            return True
+
+
+
+
+# =============================================================== LibreHardwareMonitor
+HW_LOCK = threading.RLock()   # one thread at a time talks to the sensor library
+
+
+def hw_locked(fn):
+    """Sensor reads run on a worker thread too: never two at once."""
+    @functools.wraps(fn)
+    def run(*a, **k):
+        with HW_LOCK:
+            return fn(*a, **k)
+    return run
+
+
+class LibreHardwareHost:
+    """Loads the DLL once and finds the CPU / GPU sensors we need."""
+
+    def __init__(self):
+        self.computer = None  # keep a reference so it is not garbage collected
+        self.cpu_hw = None
+        self.cpu_name = ""
+        self.cpu_name_raw = ""
+        self.extra_hw = []   # motherboard, drives, battery... (loaded on demand)
+        self.board_name = ""
+        self._extras_on = False
+        self.cpu_temp = self.cpu_power = None
+        self.cpu_clocks = []
+        self.gpu_hw = None   # AMD / Intel GPU, or NVIDIA when NVML has gaps
+        self.gpu_type = ""
+        self.gpu = {}        # role -> sensor
+        # 1.29.0: opened on its own thread. Opening it (.NET, the driver, every CPU / GPU sensor)
+        # took ~0.55 s on the window's thread before the window could appear; until it is open
+        # every reader sees "not loaded yet" - the same state as anti-cheat safe mode.
+        self.loading = True
+        if getattr(LibreHardwareHost, "SYNC", False):
+            self._open_now()
+        else:
+            threading.Thread(target=self._open_now, name="sensor library open", daemon=True).start()
+
+    SYNC = False            # tests: open on the calling thread
+
+    def _open_now(self):
+        try:
+            with HW_LOCK:
+                if not self.suspended:
+                    self._open()
+        except Exception:
+            Logger.error("init LibreHardwareMonitor")
+        finally:
+            self.loading = False
+
+    # ---- small helpers
+    @staticmethod
+    def find_sensor(hw, kind, prefer=(), avoid=()):
+        """First sensor of a type; preferred names win, avoided names lose."""
+        ok = [x for x in hw.Sensors if x.SensorType.ToString() == kind]
+        good = [x for x in ok if not any(a in x.Name for a in avoid)]
+        for x in good:
+            if any(w in x.Name for w in prefer):
+                return x
+        return (good or ok or [None])[0]
+
+    @staticmethod
+    def named(hw, names):
+        for n in names:
+            for x in hw.Sensors:
+                if x.Name == n:
+                    return x
+        return None
+
+    @staticmethod
+    def value(sensor):
+        """Sensor value as float, or None."""
+        if sensor is None:
+            return None
+        try:
+            v = sensor.Value
+        except Exception:
+            return None
+        return None if v is None else float(v)
+
+    @staticmethod
+    def positive(v):
+        return v if v is not None and v > 0 else None  # 0 = not readable
+
+    # ---- start-up
+    def _open(self):
+        import clr          # .NET (~0.2 s to load): only here, on the sensor library's own thread
+        clr.AddReference(Paths.LHM_DLL)
+        from LibreHardwareMonitor.Hardware import Computer
+        self.computer = Computer()
+        self.computer.IsCpuEnabled = True
+        self.computer.IsGpuEnabled = True
+        self.computer.Open()
+        for hw in self.computer.Hardware:
+            kind = hw.HardwareType.ToString()
+            if kind == "Cpu" and self.cpu_hw is None:
+                self._map_cpu(hw)
+            elif kind.startswith("Gpu"):  # prefer a discrete GPU over Intel iGPU
+                if self.gpu_hw is None or (self.gpu_type.endswith("Intel")
+                                           and not kind.endswith("Intel")):
+                    self.gpu_hw, self.gpu_type = hw, kind
+        if self.gpu_hw is not None:
+            self._map_gpu(self.gpu_hw)
+
+    def _map_cpu(self, hw):
+        self.cpu_hw = hw
+        self.cpu_name_raw = str(hw.Name)
+        self.cpu_name = self.cpu_name_raw.lower()
+        hw.Update()
+        pkg = other = None
+        core_clocks, any_clocks = [], []
+        for x in hw.Sensors:
+            st, nm = x.SensorType.ToString(), x.Name
+            if st == "Temperature":
+                if "Package" in nm or "Tctl" in nm:
+                    if pkg is None:
+                        pkg = x
+                elif other is None:
+                    other = x
+            elif st == "Power" and "Package" in nm:
+                if self.cpu_power is None:
+                    self.cpu_power = x
+            elif st == "Clock" and "Core" in nm:
+                any_clocks.append(x)
+                if not any(w in nm for w in ("Effective", "Average", "Max")):
+                    core_clocks.append(x)
+        self.cpu_temp = pkg if pkg is not None else other
+        self.cpu_clocks = core_clocks or any_clocks
+
+    def _map_gpu(self, hw):
+        hw.Update()
+        f = self.find_sensor
+        self.gpu["use"] = f(hw, "Load", ("GPU Core", "Core"),
+                            ("Memory", "Video", "Bus"))
+        self.gpu["temp"] = f(hw, "Temperature", ("GPU Core", "Core"),
+                             ("Hot Spot", "Memory", "VR", "Junction"))
+        # 1.30.0: the hot spot (the hottest point of the chip), when the card reports one
+        self.gpu["hot"] = self.named(hw, ("GPU Hot Spot", "Hot Spot", "GPU Hotspot"))
+        self.gpu["pw"] = f(hw, "Power", ("Package", "Core"))
+        self.gpu["clk"] = f(hw, "Clock", ("Core",), ("Memory",))
+        self.gpu["mem_used"] = self.named(
+            hw, ("GPU Memory Used", "D3D Dedicated Memory Used"))
+        self.gpu["mem_total"] = self.named(
+            hw, ("GPU Memory Total", "D3D Dedicated Memory Total"))
+        self.gpu["mem_free"] = self.named(hw, ("GPU Memory Free",))
+
+    suspended = False
+
+    @hw_locked
+    def suspend(self):
+        """Close the sensor library (and with it the PawnIO driver handle). CPU temperature,
+        power and clock then read as "not available" until resume()."""
+        if self.suspended:
+            return
+        self.suspended = True
+        c, self.computer = self.computer, None
+        self.cpu_hw = self.cpu_temp = self.cpu_power = self.gpu_hw = None
+        self.cpu_clocks, self.gpu, self.extra_hw, self._extras_on = [], {}, [], False
+        try:
+            if c is not None:
+                c.Close()
+        except Exception:
+            Logger.error("sensor library close")
+
+    @hw_locked
+    def resume(self):
+        if not self.suspended:
+            return
+        self.suspended = False
+        try:
+            self._open()
+        except Exception:
+            Logger.error("sensor library reopen")
+
+    def enable_extras(self):
+        """Load motherboard / drive / battery sensors (first time only).
+
+        Done on demand, so start-up stays as fast as before and nothing
+        extra runs unless the Hardware page asks for it. The Hardware page calls this on
+        the window's thread every second: after the first time it returns at once, without
+        waiting for the sensor lock (a CPU sensor update holds it ~0.5 s under full load).
+        """
+        if self._extras_on or self.computer is None or self.suspended:
+            return
+        with HW_LOCK:
+            self._enable_extras()
+
+    def _enable_extras(self):
+        if self._extras_on or self.computer is None or self.suspended:
+            return
+        self._extras_on = True
+        c = self.computer
+        # IsPsuEnabled: power supplies that report themselves over USB (Corsair HXi / RMi / AXi,
+        # MSI MEG Ai): their model and readings. Others cannot be read by any program.
+        for flag in ("IsMotherboardEnabled", "IsStorageEnabled",
+                     "IsControllerEnabled", "IsBatteryEnabled", "IsPsuEnabled"):
+            try:
+                setattr(c, flag, True)
+            except Exception:
+                pass  # this LibreHardwareMonitor build does not know it
+        try:
+            flat = []
+
+            def walk(hw):
+                flat.append(hw)
+                for sub in hw.SubHardware:
+                    walk(sub)
+            for hw in c.Hardware:
+                kind = hw.HardwareType.ToString()
+                if kind != "Cpu" and not kind.startswith("Gpu"):
+                    walk(hw)
+            self.extra_hw = flat
+            for hw in flat:
+                if hw.HardwareType.ToString() == "Motherboard":
+                    self.board_name = str(hw.Name)
+                    break
+        except Exception:
+            Logger.error("enable extra sensors")
+
+    @hw_locked
+    def dump(self):
+        """Every sensor as text lines (for the troubleshooting report)."""
+        lines = []
+        if self.computer is None:
+            return lines
+        try:
+            for hw in self.computer.Hardware:
+                hw.Update()
+                lines.append(f"[{hw.HardwareType.ToString()}] {hw.Name}")
+                for x in hw.Sensors:
+                    lines.append(
+                        f"  {x.SensorType.ToString():12} {x.Name:34} {x.Value}")
+                lines.append("")
+        except Exception:
+            lines.append(traceback.format_exc())
+        return lines
+
+
+# =============================================================== Slow readings
