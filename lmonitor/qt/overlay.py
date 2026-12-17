@@ -51,6 +51,10 @@ class OverlayHost(QObject):
     def _sync_poll(self):
         """F9 and "stay on top" are only watched while the bar is switched on."""
         need = bool(self.b.settings["on"]) or self.moving or self.state != "hidden"
+        # F9 is only read in the hotkey mode (and a slide / a drag needs it quick); always shown, the
+        # timer only keeps the bar above a game every 5 s: once a second is enough (it ran 25x a second)
+        fast = self.b.settings["show_mode"] == "hotkey" or self.moving or self.state != "hidden"
+        self.poll.setInterval(40 if fast else 1000)
         if need and not self.poll.isActive():
             self.poll.start()
         elif not need and self.poll.isActive():
@@ -191,8 +195,9 @@ class OverlayHost(QObject):
         if d and not self._f9:
             self.press()
         self._f9 = d
-        self._ticks = getattr(self, "_ticks", 0) + 1
-        if self._ticks % 125 == 0 and self.win is not None and self.win.isVisible():
+        now = time.monotonic()
+        if now - getattr(self, "_top_t", 0.0) >= 5.0 and self.win is not None and self.win.isVisible():
+            self._top_t = now
             try:                                   # every 5 s: stay above a game window
                 h = int(self.win.winId())
                 if WinApi.covered(h):
