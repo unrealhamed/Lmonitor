@@ -19,7 +19,7 @@ Lmonitor shows your system over your games and gives you a full window for the d
 
 It is built to stay out of your game's way.
 
-> **Status: v1.40.3.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; AMD and Intel graphics, other laptops and desktop PCs were only checked with simulated hardware. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
+> **Status: v1.40.4.** Tested by the author on one Windows 11 laptop (NVIDIA RTX 4070 Laptop GPU + Intel Core i7-12700H). The desktop PC pictures use simulated desktop hardware; AMD and Intel graphics, other laptops and desktop PCs were only checked with simulated hardware. Some sensors may show `n/a` on other hardware. Bug reports are welcome.
 
 ### What's new
 

@@ -1,6 +1,6 @@
 """Lmonitor engine - What's new, the app's version and links, value formatting, system info (drives, drivers, battery).
 
-Part of lmonitor.engine (split from engine.py in 1.40.3, nothing changed in behaviour).
+Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in behaviour).
 No window code lives here."""
 import json
 import threading
@@ -21,7 +21,7 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
-        {"version": "1.40.3", "since": "1.40.2", "slides": (
+        {"version": "1.40.4", "since": "1.40.3", "slides": (
             {"art": "smooth", "kind": "new", "title": "Lighter on the processor",
              "text": "Fans, air and live lines now move about 60 times a second, not on every frame of a fast screen: on a 144 Hz screen Home uses about half the processor. Want even less? Settings > Animations > Power saver."},
             {"art": "pipes", "kind": "new", "title": "Is your cooling still as good?",
@@ -32,6 +32,8 @@ class WhatsNew:
              "text": "When the inside of your laptop is not in Lmonitor's list yet, its exact model is now written under the drawing, with a Copy button. Send it to us and your laptop can get its own drawing."},
             {"art": "yourpc", "kind": "fix", "title": "Drives are shown on every PC",
              "text": "On some slower PCs Windows took too long to list the drives, and no SSD or hard disk was shown on Home or on Hardware. Lmonitor now asks the drives themselves: NVMe, SATA SSD and hard disks appear at once. The first reading of your PC is also much faster."},
+        )},
+        {"version": "1.40.3", "since": "1.40.2", "slides": (
             {"art": "pipes", "kind": "fix", "title": "More laptops find their own drawing",
              "text": "Some laptops in the list, like the HP Victus 15, were not recognised because only one year of the model was known, and they showed the plain drawing. Every year that shares the same inside is now recognised."},
         )},
@@ -274,7 +276,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.40.3"
+    VERSION = "1.40.4"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -390,7 +392,7 @@ class SystemInfo:
                 self.nvidia_driver = v.decode() if isinstance(v, bytes) else str(v)
         except Exception:
             pass
-        # 1.40.3: the drives straight from the storage drivers (milliseconds, no WMI / PowerShell).
+        # 1.40.4: the drives straight from the storage drivers (milliseconds, no WMI / PowerShell).
         # Before, Get-PhysicalDisk alone gave them: on slower PCs it did not answer within its 12 s
         # and no drive was shown anywhere. Get-PhysicalDisk now only adds the health afterwards.
         try:
@@ -398,7 +400,7 @@ class SystemInfo:
             self.disks, self.letter_disk = disks_native.read()
         except Exception:
             Logger.error("system info: drives (native)")
-        # 1.40.3: one PowerShell for the rest (graphics drivers, drive paths, battery capacity)
+        # 1.40.4: one PowerShell for the rest (graphics drivers, drive paths, battery capacity)
         # instead of six one after another - each one starts PowerShell again (seconds on older PCs)
         try:
             out = self._powershell(
@@ -439,7 +441,7 @@ class SystemInfo:
 
     def _physical_disks(self):
         """Get-PhysicalDisk: health and state for the drives the drivers gave; when they gave none,
-        the drives themselves (and their letters), as before 1.40.3."""
+        the drives themselves (and their letters), as before 1.40.4."""
         rows = []
         for d in self._json_t(
                 "Get-PhysicalDisk | Select-Object DeviceId,FriendlyName,"

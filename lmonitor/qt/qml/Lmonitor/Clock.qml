@@ -18,7 +18,7 @@ QtObject {
     function want(key) { if (!_req[key]) { _req[key] = 1; _n++ } }
     function drop(key) { if (_req[key]) { delete _req[key]; _n-- } }
     readonly property bool running: active && _n > 0
-    // About 60 steps a second whatever the screen (1.40.3): on a 144 Hz screen every frame meant the
+    // About 60 steps a second whatever the screen (1.40.4): on a 144 Hz screen every frame meant the
     // whole window was drawn 144 times a second for lines that move a few pixels a second (Home ~3.7 %
     // CPU). A step every `every` frames keeps them evenly spaced: 144 Hz -> 2 (72 a second), 60 Hz -> 1.
     property int _skip: 0

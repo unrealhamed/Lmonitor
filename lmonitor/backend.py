@@ -68,7 +68,7 @@ class Backend:
         self.alerts = Alerts()
         self.slowdown = SlowdownCheck()     # PC check: "is something slowing my PC right now?"
         self.baseline = Baseline()
-        self.cooling_trend = CoolingTrend()          # 1.40.3: cooling.json, see engine.CoolingTrend
+        self.cooling_trend = CoolingTrend()          # 1.40.4: cooling.json, see engine.CoolingTrend
         self._cooling = None
         self._ins, self._ins_t, self._base_t = None, 0.0, 0.0
         self.game, self._game_cand = None, None     # (pid, name) of the game that runs now
@@ -687,7 +687,7 @@ class Backend:
                 sums.append(sm)
             items = Insights.build(sums, self.baseline.changes(), list(self.alerts.recent),
                                    self.scanner.issues)
-            try:                                    # 1.40.3: the cooling, compared with its first month
+            try:                                    # 1.40.4: the cooling, compared with its first month
                 self._cooling = self.cooling_trend.update(sums)
                 ci = CoolingTrend.insight(self._cooling)
                 if ci:

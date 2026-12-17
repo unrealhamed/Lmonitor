@@ -22,7 +22,7 @@ QtObject {
     // One step for every frame of the window (1.40.0): 30 steps a second on a 144 Hz screen made the
     // fans, the air and the heat move in visible jerks. The live lines of the page draw every frame
     // anyway, and what moves here is only moved or turned, never drawn again (see HeatDash).
-    // ...but about 60 steps a second at most (1.40.3, see Clock.qml): on a 144 Hz screen every second
+    // ...but about 60 steps a second at most (1.40.4, see Clock.qml): on a 144 Hz screen every second
     // frame (72 a second, evenly spaced); the time of the skipped frames is added to the next step.
     property int _skip: 0
     property real _dt: 0

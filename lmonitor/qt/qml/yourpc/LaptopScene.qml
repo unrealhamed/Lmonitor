@@ -362,7 +362,7 @@ Item {
                   : Tr.t("Layout: estimated - this model is not in Lmonitor's list, the fan places (?) are a guess")
         }
 
-        // ---- 1.40.3: a model that is not in the list says its exact name, to send for a drawing
+        // ---- 1.40.4: a model that is not in the list says its exact name, to send for a drawing
         Row {
             x: sc.cs[0]; y: sc.cs[1] + sc.cs[3] + 30; spacing: 8
             visible: sc.neutral && !!sc.modelLabel
@@ -386,7 +386,7 @@ Item {
                             onClicked: { backend.copyText(sc.modelLabel); copyB.done = true; copyTimer.restart() } }
                 Timer { id: copyTimer; interval: 1800; onTriggered: copyB.done = false }
             }
-            Rectangle {                                 // 1.40.3: a GitHub issue with the model filled in
+            Rectangle {                                 // 1.40.4: a GitHub issue with the model filled in
                 anchors.verticalCenter: parent.verticalCenter
                 width: reqT.implicitWidth + 16; height: 20; radius: 10
                 color: reqM.containsMouse ? Tokens.ypRead : "transparent"

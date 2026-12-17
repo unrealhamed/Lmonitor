@@ -1,6 +1,6 @@
 """Lmonitor engine - Paths, theme, logging, settings, PowerShell and file helpers: what every other part uses.
 
-Part of lmonitor.engine (split from engine.py in 1.40.3, nothing changed in behaviour).
+Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in behaviour).
 No window code lives here."""
 import json
 import os
@@ -506,7 +506,7 @@ class Settings:
                 "game_names": {},
                 # Home page: "yourpc" (the drawing of this PC) or "classic" (the 1.22 cards);
                 # motion: "auto" follows Windows' "Animation effects", or "full" / "saver" / "reduced"
-                # ("saver", 1.40.3: everything still moves, but 30 steps a second - about half the processor)
+                # ("saver", 1.40.4: everything still moves, but 30 steps a second - about half the processor)
                 "home_style": "yourpc", "motion": "auto",
                 # Graphs page (1.40.0): the lines on the combined chart (keys of graph_series;
                 # "fan:<name>" for a fan), the ones hidden for now, and the time range in seconds

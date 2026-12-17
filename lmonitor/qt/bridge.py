@@ -180,7 +180,7 @@ class Bridge(QObject):
     @Property(bool, notify=powerChanged)
     def lowEnd(self):
         """Draw moving things 30 times a second: a weak PC, Windows' battery saver is on, or the person
-        chose Animations > Power saver (1.40.3)."""
+        chose Animations > Power saver (1.40.4)."""
         if self._weak is None:
             self._weak = self._weak_pc()
         return self._weak or self._saver or self._b.settings.get("motion") == "saver"
@@ -209,7 +209,7 @@ class Bridge(QObject):
 
     @Slot()
     def requestMap(self):
-        """1.40.3: a new GitHub issue, filled in with this laptop's model (the person sees it and sends
+        """1.40.4: a new GitHub issue, filled in with this laptop's model (the person sees it and sends
         it themselves): the inside of a model that is not in the list can then be drawn."""
         try:
             from urllib.parse import quote
@@ -228,7 +228,7 @@ class Bridge(QObject):
 
     @Slot(str)
     def copyText(self, text):
-        """Put a text on the clipboard (1.40.3: the model name of a laptop that is not in the list)."""
+        """Put a text on the clipboard (1.40.4: the model name of a laptop that is not in the list)."""
         try:
             from PySide6.QtGui import QGuiApplication
             QGuiApplication.clipboard().setText(str(text or ""))

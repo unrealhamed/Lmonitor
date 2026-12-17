@@ -3,7 +3,7 @@
 No window code lives here. The Qt window (lmonitor/qt) uses these classes.
 Dependency rule: the engine never imports a UI module.
 
-1.40.3: engine.py (8500 lines) was split into parts by subject; every name is still here,
+1.40.4: engine.py (8500 lines) was split into parts by subject; every name is still here,
 "from lmonitor.engine import X" / "E.X" work as before. Where each part lives:
   base.py    Paths, theme, logging, settings, PowerShell and file helpers: what every other part uses.
   winapi.py  Windows API calls (ctypes) and the sensor library host (LibreHardwareMonitor).
@@ -81,7 +81,7 @@ _PARTS = (base, winapi, readers, fps, appinfo, network, sensors, sessions, diag,
 
 def _patch(name, value):
     """Tests: put a stand-in (a clock, NVML, a reader class) in every part that uses the name, and
-    here. Since 1.40.3 the engine is several modules: "E.time = fake" alone reaches none of them."""
+    here. Since 1.40.4 the engine is several modules: "E.time = fake" alone reaches none of them."""
     globals()[name] = value
     for m in _PARTS:
         if name in vars(m):

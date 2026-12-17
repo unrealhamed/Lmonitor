@@ -1,4 +1,4 @@
-"""QA pass (1.40.3): fixes found by the full audit + the UI smoke test (tests/ui_smoke/smoke.py).
+"""QA pass (1.40.4): fixes found by the full audit + the UI smoke test (tests/ui_smoke/smoke.py).
 - no binding loop on backend.hardwareLayout (the getter never signals)
 - the tool pages stop polling while nobody sees the window
 - a ticking recording clock does not rebuild the Sessions list every second
@@ -79,7 +79,7 @@ for n_hz in (60, 75, 120, 144, 165, 240):
     chk("%d Hz screen: %d steps a second" % (n_hz, round(n_hz / every)), 48 <= n_hz / every <= 83)
 chk("weak PCs keep their 30 steps a second", "running: clk.running && clk.lowEnd" in ck and "running: m.active && !m.reduced && m.lowEnd" in mo)
 
-# ---- 7. Animations > Power saver (1.40.3): everything moves, 30 steps a second
+# ---- 7. Animations > Power saver (1.40.4): everything moves, 30 steps a second
 import copy
 from lmonitor import engine as E
 cfg = copy.deepcopy(E.Settings.DEFAULTS); cfg["motion"] = "saver"

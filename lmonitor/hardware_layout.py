@@ -259,7 +259,7 @@ def gpu_spec(name, specs=None):
 
 
 # ---------------------------------------------------------------- Windows inventory
-# 1.40.3: no Win32_Processor any more (it measures the load first: a second here, several on older
+# 1.40.4: no Win32_Processor any more (it measures the load first: a second here, several on older
 # PCs); the CPU's name comes from the sensor library / the registry, the cores from psutil.
 SCRIPT = (
     "$o=@{};"
@@ -312,7 +312,7 @@ def _cpu_registry():
 
 
 def model_label(maker, model, version="", family="", board=""):
-    """The laptop's model as the firmware names it, for a person to read and send (1.40.3: shown
+    """The laptop's model as the firmware names it, for a person to read and send (1.40.4: shown
     under the plain drawing of a model that is not in the list). Lenovo's model is a number (82JU)
     and its name is the version; HP and Dell put the name in the model."""
     maker, model, version, family, board = (str(x or "").strip() for x in (maker, model, version, family, board))

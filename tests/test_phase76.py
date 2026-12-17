@@ -19,7 +19,7 @@ Q = ("lmonitor", "qt", "qml")
 chk("version 1.40.x", E.AppInfo.VERSION.startswith("1.40."))
 e = [x for x in E.WhatsNew.ENTRIES if x["version"] == "1.40.0"][0]
 fa = read(*Q, "Lmonitor", "fa.js")
-chk("What's new 1.40.0 kept, three slides (1.40.1 to 1.40.3 above it)", E.WhatsNew.ENTRIES[3] is e and len(e["slides"]) == 3)
+chk("What's new 1.40.0 kept, three slides (1.40.1 to 1.40.4 above it)", E.WhatsNew.ENTRIES[4] is e and len(e["slides"]) == 3)
 chk("What's new in Persian", all('"%s":' % sl["title"] in fa and '"%s":' % sl["text"] in fa for sl in e["slides"]))
 art = read(*Q, "components", "WhatsNewArt.qml")
 chk("What's new animations", all('art.kind === "%s"' % sl["art"] in art for sl in e["slides"]))

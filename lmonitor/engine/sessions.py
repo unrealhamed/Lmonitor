@@ -1,6 +1,6 @@
 """Lmonitor engine - Game sessions: store, analyzer, recorder, view, alerts, baseline, insights, report.
 
-Part of lmonitor.engine (split from engine.py in 1.40.3, nothing changed in behaviour).
+Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in behaviour).
 No window code lives here."""
 import json
 import os
@@ -1154,7 +1154,7 @@ class Baseline:
 
 
 class CoolingTrend:
-    """1.40.3: is this PC's cooling as good as in its first month? Dust in the fans and dried thermal
+    """1.40.4: is this PC's cooling as good as in its first month? Dust in the fans and dried thermal
     paste make a laptop slowly hotter - nobody notices from one day to the next.
     Not one game: every game session of 10 minutes or longer is a point (average temperature, load and
     power of the CPU and of the GPU). A recent point is compared with the points of the first month

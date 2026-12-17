@@ -86,7 +86,7 @@ Item {
         opacity: dv.k
         transform: Translate { y: 8 * (1 - dv.k) }
         Repeater {
-            // a fixed list (1.40.3): built from dv.rd / dv.wr it was made again at every reading, so the bars
+            // a fixed list (1.40.4): built from dv.rd / dv.wr it was made again at every reading, so the bars
             // were drawn anew and jumped instead of sliding
             model: [{n: "Read", c: Tokens.cyan, y: 420}, {n: "Write", c: Tokens.orange, y: 460}]
             Item {

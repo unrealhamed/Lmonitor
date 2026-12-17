@@ -145,7 +145,7 @@ Item {
                             }
                         }
                     }
-                    ListGroup {                                 // ---- 1.40.3: the cooling, compared with its first month
+                    ListGroup {                                 // ---- 1.40.4: the cooling, compared with its first month
                         id: coolG
                         width: parent.width; big: true; title: "Cooling over time"
                         readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null

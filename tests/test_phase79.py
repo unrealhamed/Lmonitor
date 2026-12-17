@@ -1,4 +1,4 @@
-"""v1.40.3 - drives from the storage drivers (no drive was shown when Get-PhysicalDisk did not answer
+"""v1.40.4 - drives from the storage drivers (no drive was shown when Get-PhysicalDisk did not answer
 within 12 s on slower PCs); one PowerShell for the rest of the system info; no Win32_Processor."""
 import os as _os, sys, struct, time, tempfile
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -83,7 +83,7 @@ if _os.name == "nt":
     t = time.perf_counter(); d, l = real_read()
     chk("real drivers answer fast (%d ms)" % ((time.perf_counter() - t) * 1000), time.perf_counter() - t < 2)
 
-# ---- 1.40.3: a laptop that is not in the list says its exact model, with a Copy button
+# ---- 1.40.4: a laptop that is not in the list says its exact model, with a Copy button
 M = H.model_label
 chk("HP: maker, model, board", M("HP", "Victus by HP Laptop 16-d0xxx", "", "103C_5335KV HP Victus", "88F8") == "HP · Victus by HP Laptop 16-d0xxx (board 88F8)")
 chk("Lenovo: the number and the name", M("LENOVO", "82JU", "Legion 5 15ACH6H", "", "LNVNB161216") == "LENOVO · 82JU · Legion 5 15ACH6H (board LNVNB161216)")
@@ -99,7 +99,7 @@ chk("Copy puts it on the clipboard", "backend.copyText(sc.modelLabel)" in ls and
 chk("Persian texts", all(('"%s":' % k) in fa for k in ("Model: ", "Copy", "Copied")))
 
 
-# ---- 1.40.3: the engine as one package by subject; the window can be driven from a file only from source
+# ---- 1.40.4: the engine as one package by subject; the window can be driven from a file only from source
 import glob as _g
 parts = sorted(_os.path.basename(p) for p in _g.glob(_os.path.join(ROOT, "lmonitor", "engine", "*.py")))
 chk("engine split into parts", len(parts) == 13 and not _os.path.exists(_os.path.join(ROOT, "lmonitor", "engine.py")))
@@ -109,7 +109,7 @@ app_src = open(_os.path.join(ROOT, "lmonitor", "qt", "app.py"), encoding="utf-8"
 chk("file control only from source, without admin", 'if ctl and "--no-admin" in sys.argv and not getattr(sys, "frozen", False):' in app_src)
 
 
-# ---- 1.40.3: cooling over time - the same power and load from ANY game, first month against now
+# ---- 1.40.4: cooling over time - the same power and load from ANY game, first month against now
 CT = E.CoolingTrend
 D = 86400.0
 now = 1.8e9
@@ -145,7 +145,7 @@ be = open(_os.path.join(ROOT, "lmonitor", "backend.py"), encoding="utf-8").read(
 chk("Hardware shows it, Home gets the insight", 'title: "Cooling over time"' in hp and '"cooling": self._cooling' in be and "CoolingTrend.insight(self._cooling)" in be)
 chk("Persian: cooling texts and the insight pattern", all(('"%s":' % k) in fa for k in ("Cooling over time", "Runs hotter than in its first month", "As before"))
     and "hotter than in its first month\\.$/" in fa)
-# ---- 1.40.3: ask for a drawing (a GitHub issue the person sends)
+# ---- 1.40.4: ask for a drawing (a GitHub issue the person sends)
 chk("request button + slot", "backend.requestMap()" in ls and "def requestMap(self):" in br and "issues/new?title=" in br and '"Ask for this drawing":' in fa)
 
 print("\n%d passed, %d failed" % (ok, bad))

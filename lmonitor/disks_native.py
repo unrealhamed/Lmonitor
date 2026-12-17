@@ -1,4 +1,4 @@
-"""The PC's drives straight from Windows' storage drivers (1.40.3).
+"""The PC's drives straight from Windows' storage drivers (1.40.4).
 
 Before, the drives came from PowerShell's Get-PhysicalDisk only. On slower or older PCs its first
 answer (the storage module and its service starting) took longer than Lmonitor waited, and then no

@@ -1,6 +1,6 @@
 """Lmonitor engine - Registry, startup, power plans, game settings, cleaning, the optimizer and storage.
 
-Part of lmonitor.engine (split from engine.py in 1.40.3, nothing changed in behaviour).
+Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in behaviour).
 No window code lives here."""
 import ctypes
 import json
