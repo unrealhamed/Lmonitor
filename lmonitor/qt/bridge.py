@@ -781,10 +781,12 @@ class Bridge(QObject):
     def hardwareLayout(self):
         if self._layout_v is None:
             self._layout_v = {"ready": False}
-            self._layout_poll()
+            # no signal from inside the getter: the binding reading it would run again at once
+            # ("Binding loop detected for property hw" in the intro)
+            self._layout_poll(emit=False)
         return self._layout_v
 
-    def _layout_poll(self):
+    def _layout_poll(self, emit=True):
         try:
             v = self._b.hardware_layout()
         except Exception:
@@ -795,11 +797,13 @@ class Bridge(QObject):
                 self._layout_timer.stop()
             if v is not self._layout_v:
                 self._layout_v = v
-                self.layoutChanged.emit()
+                if emit:
+                    self.layoutChanged.emit()
             return
         if v.get("ready") and v is not self._layout_v:
             self._layout_v = v
-            self.layoutChanged.emit()
+            if emit:
+                self.layoutChanged.emit()
         if self._layout_timer is None:
             self._layout_timer = QTimer(self)
             self._layout_timer.setInterval(500)
