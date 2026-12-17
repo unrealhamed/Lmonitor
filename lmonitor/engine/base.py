@@ -505,7 +505,8 @@ class Settings:
                 # your own names for programs in Sessions / Home: {"fortniteclient-win64-shipping.exe": "Fortnite"}
                 "game_names": {},
                 # Home page: "yourpc" (the drawing of this PC) or "classic" (the 1.22 cards);
-                # motion: "auto" follows Windows' "Animation effects", or "full" / "reduced"
+                # motion: "auto" follows Windows' "Animation effects", or "full" / "saver" / "reduced"
+                # ("saver", 1.40.3: everything still moves, but 30 steps a second - about half the processor)
                 "home_style": "yourpc", "motion": "auto",
                 # Graphs page (1.40.0): the lines on the combined chart (keys of graph_series;
                 # "fan:<name>" for a fan), the ones hidden for now, and the time range in seconds
@@ -787,7 +788,7 @@ class Settings:
             v = cfg.get(k)
             cfg[k] = int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else dv
         cfg["ui_solid"] = cfg.get("ui_solid") is True
-        if cfg.get("motion") not in ("auto", "full", "reduced"):
+        if cfg.get("motion") not in ("auto", "full", "saver", "reduced"):
             cfg["motion"] = "auto"
         cfg.pop("view3d", None)              # the 3D view was removed in 1.28.0
         if not isinstance(cfg.get("mandatory_manifest"), dict):

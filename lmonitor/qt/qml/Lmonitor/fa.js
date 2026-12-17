@@ -915,6 +915,9 @@ var strings = {
     "Like Windows: fans turn, air and heat move.": "مثل ویندوز: فن‌ها می‌چرخند، هوا و گرما حرکت می‌کنند.",
     "Reduced: nothing moves on its own; changes are quick fades.": "کم: چیزی خودبه‌خود حرکت نمی‌کند؛ تغییرها محو سریع‌اند.",
     "Full: fans turn, air and heat move.": "کامل: فن‌ها می‌چرخند، هوا و گرما حرکت می‌کنند.",
+    "Lighter on the processor": "سبک‌تر برای پردازنده",
+    "Fans, air and live lines now move about 60 times a second, not on every frame of a fast screen: on a 144 Hz screen Home uses about half the processor. Want even less? Settings > Animations > Power saver.": "فن‌ها، هوا و خط‌های زنده حالا حدود ۶۰ بار در ثانیه حرکت می‌کنند، نه در هر فریم یک صفحه‌نمایش سریع: روی صفحه‌نمایش ۱۴۴ هرتزی، خانه حدود نصف پردازنده را مصرف می‌کند. باز هم کمتر می‌خواهی؟ تنظیمات > انیمیشن‌ها > کم‌مصرف.",
+    "Power saver: everything moves, a little less smoothly, with about half the processor.": "کم‌مصرف: همه‌چیز حرکت می‌کند، کمی کم‌تر روان، با حدود نصف مصرف پردازنده.",
     // ---- 1.23.0: Your PC detail pictures
     " GB in use": " گیگابایت در حال استفاده",
     " cycles": " چرخه",

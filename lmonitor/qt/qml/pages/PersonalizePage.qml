@@ -92,10 +92,11 @@ Item {
                           note: page.s.motion === "auto" ? (page.s.sys_anim === false ? "Like Windows: animations are off there, so reduced here."
                                                                                      : "Like Windows: fans turn, air and heat move.")
                                 : page.s.motion === "reduced" ? "Reduced: nothing moves on its own; changes are quick fades."
+                                : page.s.motion === "saver" ? "Power saver: everything moves, a little less smoothly, with about half the processor."
                                 : "Full: fans turn, air and heat move."
-                          Segmented { model: ["Like Windows", "Full", "Reduced"]
-                                      index: ["auto", "full", "reduced"].indexOf(page.s.motion || "auto")
-                                      onPicked: function (i) { backend.setSetting("motion", ["auto", "full", "reduced"][i]) } } }
+                          Segmented { model: ["Like Windows", "Full", "Power saver", "Reduced"]
+                                      index: ["auto", "full", "saver", "reduced"].indexOf(page.s.motion || "auto")
+                                      onPicked: function (i) { backend.setSetting("motion", ["auto", "full", "saver", "reduced"][i]) } } }
             }
             ListGroup {
                 width: parent.width; title: "Notifications"

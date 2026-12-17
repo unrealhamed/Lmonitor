@@ -39,7 +39,7 @@ ALTS = {
     "hud_items": [["fps", "c_use"]], "hud_pos": ["bl", "br", "tl"], "hud_size": ["s", "l"], "hud_layout": ["h"],
     "hud_style": ["graph"], "hud_theme": ["toxic"], "hud_alpha": [30, 100], "hud_mode": ["hotkey"],
     "hud_motion": ["calm"], "hud2_size": ["l"], "hud2_layout": ["h"],
-    "safe_mode": ["on", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "reduced"],
+    "safe_mode": ["on", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "saver", "reduced"],
     "graph_lines": [["c_use", "g_use", "r_use"]], "graph_secs": [60], "intro": ["off"],
     "alerts_off": [["cpu", "fps"]], "alert_cpu": [80, 100], "alert_gpu": [75, 95],
     "palette": [k for k, _, _ in _T.OVERLAY_PALETTES if k != "auto"],

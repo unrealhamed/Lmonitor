@@ -22,6 +22,8 @@ class WhatsNew:
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
         {"version": "1.40.3", "since": "1.40.2", "slides": (
+            {"art": "smooth", "kind": "new", "title": "Lighter on the processor",
+             "text": "Fans, air and live lines now move about 60 times a second, not on every frame of a fast screen: on a 144 Hz screen Home uses about half the processor. Want even less? Settings > Animations > Power saver."},
             {"art": "pipes", "kind": "new", "title": "Is your cooling still as good?",
              "text": "Dust in the fans and old thermal paste make a laptop slowly hotter, too slowly to notice. Hardware now compares every recent game with your PC's first month at the same power and load, whatever the game, and Home tells you when it is time to clean the fans."},
             {"art": "yourpc", "kind": "new", "title": "Ask for your laptop's drawing",

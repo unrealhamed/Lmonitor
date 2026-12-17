@@ -79,5 +79,20 @@ for n_hz in (60, 75, 120, 144, 165, 240):
     chk("%d Hz screen: %d steps a second" % (n_hz, round(n_hz / every)), 48 <= n_hz / every <= 83)
 chk("weak PCs keep their 30 steps a second", "running: clk.running && clk.lowEnd" in ck and "running: m.active && !m.reduced && m.lowEnd" in mo)
 
+# ---- 7. Animations > Power saver (1.40.3): everything moves, 30 steps a second
+import copy
+from lmonitor import engine as E
+cfg = copy.deepcopy(E.Settings.DEFAULTS); cfg["motion"] = "saver"
+chk("'saver' is a kept value of motion", E.Settings._clean(cfg)["motion"] == "saver")
+cfg["motion"] = "fast"
+chk("an unknown value goes back to auto", E.Settings._clean(cfg)["motion"] == "auto")
+br, pz = read("lmonitor", "qt", "bridge.py"), read("lmonitor", "qt", "qml", "pages", "PersonalizePage.qml")
+chk("the saver makes the window's motion low-end (30 a second)", 'self._b.settings.get("motion") == "saver"' in br
+    and 'if key == "motion":\n                self.powerChanged.emit()' in br)
+chk("four choices on Personalize, in the same order as the values",
+    '["Like Windows", "Full", "Power saver", "Reduced"]' in pz and pz.count('["auto", "full", "saver", "reduced"]') == 2)
+fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
+chk("its note in Persian", '"Power saver: everything moves, a little less smoothly, with about half the processor.":' in fa)
+
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)
