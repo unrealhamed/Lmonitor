@@ -60,9 +60,9 @@ Item {
     Text { x: 492; y: 232; text: "SATA"; color: Tokens.ypCaps; font.family: Tokens.font; font.pointSize: 6.75; font.weight: Font.Bold; font.letterSpacing: 1 }
     Text { x: 492; y: 342; text: Tr.rtl ? Tr.t("Power") : "POWER"; color: Tokens.ypDim; font.family: Tokens.font; font.pointSize: 6.75; font.weight: Font.Bold; font.letterSpacing: Tr.rtl ? 0 : 1 }
 
-    Airflow { d: "M440,290 C470,290 490,250 530,250 L575,250"; count: 5; duration: 1.2; cool: Tokens.ypRead; warm: Tokens.ypRead
+    Airflow { d: "M440,290 C470,290 490,250 530,250 L575,250"; count: 5; duration: 1.2; cool: Tokens.cyan; warm: Tokens.cyan
               visible: !Motion.reduced && dv.rd > 0.5; reveal: dv.k; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.rd) / 3)) }
-    Airflow { d: "M575,262 L530,262 C490,262 475,304 440,304"; count: 3; duration: 1.4; cool: Tokens.ypWrite; warm: Tokens.ypWrite
+    Airflow { d: "M575,262 L530,262 C490,262 475,304 440,304"; count: 3; duration: 1.4; cool: Tokens.orange; warm: Tokens.orange
               visible: !Motion.reduced && dv.wr > 0.5; reveal: dv.k; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.wr) / 3)) }
 
     // ---- the aluminium cover with the detected name
@@ -86,7 +86,7 @@ Item {
         Repeater {
             // a fixed list (1.40.3): built from dv.rd / dv.wr it was made again at every reading, so the bars
             // were drawn anew and jumped instead of sliding
-            model: [{n: "Read", c: Tokens.ypRead, y: 440}, {n: "Write", c: Tokens.ypWrite, y: 480}]
+            model: [{n: "Read", c: Tokens.cyan, y: 440}, {n: "Write", c: Tokens.orange, y: 480}]
             Item {
                 readonly property real v: index === 0 ? dv.rd : dv.wr
                 Text { x: 130; y: modelData.y - 2; text: Tr.rtl ? Tr.t(modelData.n) : modelData.n.toUpperCase(); color: Tokens.ypCaps

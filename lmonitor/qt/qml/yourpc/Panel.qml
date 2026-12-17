@@ -133,7 +133,7 @@ Item {
                     context: F.join([kind, F.size(dd.size_gb)]),
                     stats: [stat(Tr.t("Temperature"), F.temp(dl.temp), Tokens.ypTemp(dl.temp, "drive")), stat(Tr.t("Free"), F.known(dl.free_gb) ? F.size(dl.free_gb) : F.DASH, low ? Tokens.ypRed : Tokens.accent),
                             stat(Tr.t("Health"), dl.health ? Tr.t(dl.health) : F.DASH, dl.health === "Healthy" ? Tokens.accent : Tokens.ypText),
-                            stat(Tr.t("Read"), F.mbs(dl.read), Tokens.ypRead), stat(Tr.t("Write"), F.mbs(dl.write), Tokens.ypWrite)],
+                            stat(Tr.t("Read"), F.mbs(dl.read), Tokens.cyan), stat(Tr.t("Write"), F.mbs(dl.write), Tokens.orange)],
                     tip: low ? Tr.t("Less than a tenth is free. Windows and games slow down on a full drive: Storage can find what to clean.")
                          : dd.kind === "hdd" ? Tr.t("A hard drive is much slower than an SSD: games load faster from an SSD.")
                          : Tr.t("Enough free space."),

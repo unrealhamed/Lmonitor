@@ -17,6 +17,8 @@ This is a required update: 1.40.x installs it by itself.
   board, as the firmware names them) is written under the drawing, with a Copy button.
 
 ## Fixed
+- Drive details (NVMe, SATA SSD, hard disk): the read / write bars slide instead of jumping at each
+  reading, and read / write are blue / amber like on Home.
 - No SSD or hard disk was shown on some slower PCs, neither on Home nor on Hardware: Windows'
   storage list (Get-PhysicalDisk) took longer than Lmonitor waited. The drives are now read from
   the storage drivers themselves, in a few milliseconds: NVMe, SATA SSD and hard disks, their size

@@ -63,11 +63,11 @@ Item {
                              font.family: Tokens.font; font.pixelSize: 9 } } }
 
     // ---- data on the move (only while there is traffic)
-    Airflow { d: "M174,305 C260,330 380,330 455,305"; count: 6; duration: 1.6; cool: Tokens.ypRead; warm: Tokens.ypRead
+    Airflow { d: "M174,305 C260,330 380,330 455,305"; count: 6; duration: 1.6; cool: Tokens.cyan; warm: Tokens.cyan
               visible: !Motion.reduced && dv.rd > 0.5; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.rd) / 3)); reveal: dv.k }
-    Airflow { d: "M455,305 L524,305"; count: 4; duration: 0.8; cool: Tokens.ypRead; warm: Tokens.ypRead
+    Airflow { d: "M455,305 L524,305"; count: 4; duration: 0.8; cool: Tokens.cyan; warm: Tokens.cyan
               visible: !Motion.reduced && dv.rd > 0.5; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.rd) / 3)); reveal: dv.k }
-    Airflow { d: "M524,318 L455,318 C380,345 260,345 174,318"; count: 4; duration: 1.8; cool: Tokens.ypWrite; warm: Tokens.ypWrite
+    Airflow { d: "M524,318 L455,318 C380,345 260,345 174,318"; count: 4; duration: 1.8; cool: Tokens.orange; warm: Tokens.orange
               visible: !Motion.reduced && dv.wr > 0.5; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.wr) / 3)); reveal: dv.k }
 
     // ---- heatsink (desktop) or sticker (laptop), lifted away
@@ -88,7 +88,7 @@ Item {
         Repeater {
             // a fixed list (1.40.3): built from dv.rd / dv.wr it was made again at every reading, so the bars
             // were drawn anew and jumped instead of sliding
-            model: [{n: "Read", c: Tokens.ypRead, y: 420}, {n: "Write", c: Tokens.ypWrite, y: 460}]
+            model: [{n: "Read", c: Tokens.cyan, y: 420}, {n: "Write", c: Tokens.orange, y: 460}]
             Item {
                 readonly property real v: index === 0 ? dv.rd : dv.wr
                 Text { x: 70; y: modelData.y - 2; text: Tr.rtl ? Tr.t(modelData.n) : modelData.n.toUpperCase(); color: Tokens.ypCaps

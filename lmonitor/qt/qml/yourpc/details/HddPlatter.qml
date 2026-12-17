@@ -123,7 +123,7 @@ Item {
         Repeater {
             // a fixed list (1.40.3): built from dv.rd / dv.wr it was made again at every reading, so the bars
             // were drawn anew and jumped instead of sliding
-            model: [{n: "Read", c: Tokens.ypRead, y: 480}, {n: "Write", c: Tokens.ypWrite, y: 516}]
+            model: [{n: "Read", c: Tokens.cyan, y: 480}, {n: "Write", c: Tokens.orange, y: 516}]
             Item {
                 readonly property real v: index === 0 ? dv.rd : dv.wr
                 Text { x: 120; y: modelData.y - 2; text: Tr.rtl ? Tr.t(modelData.n) : modelData.n.toUpperCase(); color: Tokens.ypCaps
