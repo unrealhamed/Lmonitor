@@ -76,7 +76,8 @@ class Tools(QObject):
             Logger.error("qt tools open")
         self._sig.pop(name, None)
         self._poll()
-        self._timer.start()
+        if not self.paused:
+            self._timer.start()
 
     def _signature(self, name):
         b = self._b
@@ -95,9 +96,24 @@ class Tools(QObject):
 
     _sess_gen = 0
 
+    paused = False                  # the window is hidden / minimized / behind a full-screen game
+
+    def pause(self, paused):
+        """Nobody sees the window: no polling (the page catches up when it is seen again)."""
+        paused = bool(paused)
+        if paused == self.paused:
+            return
+        self.paused = paused
+        if paused:
+            self._timer.stop()
+        elif self._page:
+            self._sig.pop(self._page, None)
+            self._poll()
+            self._timer.start()
+
     def _poll(self):
         name = self._page
-        if not name:
+        if not name or self.paused:
             return
         try:
             sig = self._signature(name)

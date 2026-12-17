@@ -81,6 +81,7 @@ class Bridge(QObject):
         self._hud_page = False                   # the Graph overlay page is open (preview)
         self._graph_fast = False                 # a page shows real-time charts
         self.tools = Tools(backend, self, self)
+        self.tools.pause(not self._ui_visible)        # started at sign-in: only the tray
         self._stop = threading.Event()
         # wakes the overlay thread at once when a chart / overlay starts (it may sleep 2 s):
         # before, a real-time chart opened with a hole of up to 2 s
@@ -612,6 +613,7 @@ class Bridge(QObject):
     # ---- UI thread: game in front / focus
     def _on_covered(self, covered):
         self.coveredChanged.emit()
+        self.tools.pause(not self._ui_visible or covered)
         if not covered:
             self._wake.set()                   # fresh numbers as soon as the game is gone
 
@@ -1156,6 +1158,7 @@ class Bridge(QObject):
         """The main window is minimized / hidden: stop preparing data for it."""
         if visible != self._ui_visible:
             self._ui_visible = bool(visible)
+            self.tools.pause(not self._ui_visible or self._covered)
             if visible:
                 self._wake.set()
                 self._trim_once.stop()
