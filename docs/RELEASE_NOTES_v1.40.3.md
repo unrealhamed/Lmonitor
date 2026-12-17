@@ -32,6 +32,15 @@ This is a required update: 1.40.x installs it by itself.
   - Acer Nitro 5 AN515-45, Acer Aspire 5 A515-43 / A515-55
 - A model that is not in the list still shows its parts only, with no made-up cooler.
 
+## Lighter
+- Moving things (fans, air, live lines) step about 60 times a second instead of on every frame of the screen:
+  on a 144 Hz screen Home used ~3.7 % of the processor, now ~1.6-1.9 %; Graphs ~1.9 % -> ~0.5-0.95 %.
+- While a game is recorded, the Sessions page no longer rebuilds its whole list every second.
+- The tool pages (Sessions, Optimizer, Storage, PC check) stop looking for changes while the window is hidden,
+  minimized or behind a game.
+- The overlay bar's timer runs once a second instead of 25 times when F9 is not used.
+- Fixed a binding loop in the start animation.
+
 ## Under the hood
 - The engine (one 8,500-line file) is now a package with one file per subject (sensors, FPS, network,
   sessions, optimizer, reports ...). Nothing changes for you; fixes and new features can be made faster
