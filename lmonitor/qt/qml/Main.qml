@@ -52,7 +52,11 @@ Window {
         {key: "tools", label: "Tools", icon: "sliders"}
     ]
     readonly property var footGroup: ({key: "set", label: "Settings", icon: "gear"})
+    // 1.41.0: Home is one page - Your PC, or Classic when Settings > Home style says so. The other
+    // one is not offered as a tab or in the search.
+    readonly property int homePage: classicHome ? 1 : 0
     function groupPages(key) {
+        if (key === "home") return [homePage]
         var out = []
         for (var i = 0; i < pages.length; ++i) if (pages[i].group === key) out.push(i)
         return out
@@ -74,7 +78,7 @@ Window {
         var l = Object.assign({}, lastIn); l[groupOf(i)] = i; lastIn = l
     }
     function openGroup(key) {
-        var i = lastIn[key] !== undefined ? lastIn[key] : (key === "home" ? (classicHome ? 1 : 0) : groupPages(key)[0])
+        var i = key === "home" ? homePage : lastIn[key] !== undefined ? lastIn[key] : groupPages(key)[0]
         show(i, false)
     }
     function goBack() {
@@ -363,6 +367,7 @@ Window {
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
         pages: win.pages
+        hidden: [1 - win.homePage]
         onPicked: function (i) { win.show(i, false) }
     }
     // the startup intro (intro2d/Intro2D.qml): plain 2D items, light enough for weak PCs

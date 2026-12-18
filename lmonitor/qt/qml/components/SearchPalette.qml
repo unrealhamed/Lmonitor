@@ -7,6 +7,7 @@ import "."                      // components/Text.qml (plain here: outside the 
 Item {
     id: root
     property var pages: []
+    property var hidden: []                 // pages not offered (the Home page that is not chosen)
     signal picked(int i)
     property bool open: false
     property int sel: 0
@@ -18,6 +19,7 @@ Item {
     readonly property var hits: {
         var q = field.text.trim().toLowerCase(), out = []
         for (var i = 0; i < pages.length; ++i) {
+            if (hidden.indexOf(i) >= 0) continue
             var en = pages[i].label.toLowerCase(), fa = Tr.t(pages[i].label).toLowerCase()
             if (!q || en.indexOf(q) >= 0 || fa.indexOf(q) >= 0) out.push(i)
         }
