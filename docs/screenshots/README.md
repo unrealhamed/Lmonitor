@@ -1,19 +1,29 @@
 # Screenshots
 
-Screenshots of Lmonitor v1.40.0, taken from the app itself in an invisible window on the author's laptop.
-- The desktop PC pictures use **simulated desktop hardware** (the author has no desktop PC).
-- The sessions, the network usage, the CPU temperature and power and the FPS are **sample values** (no administrator rights and no game while they were taken).
-- Files ending in `-fa` show the Persian interface.
+Taken from Lmonitor 1.40.4 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H),
+run with administrator rights so every number is a real reading. The window is 1600 x 1000 at 100 % scale,
+captured from inside the app (no desktop around it).
+
+- The sessions are real games (God of War Ragnarök, Roblox).
+- The overlay pictures (`overlay-*-game.png`) show a full-screen **test scene** instead of a game; the FPS there is the scene's own.
+- In `network-usage-en.png` the local IP address and two program names are blurred.
+- Files ending in `-fa` show the Persian interface; `home-light-en.png` is the light mode.
+- `hero-intro.gif` (10 s, 1200 px) and `hero-intro.mp4` (the same, smoother): the start animation landing on Home.
 
 | File | What it shows |
 |---|---|
-| `intro-desktop.gif` / `intro-laptop.gif` | the start animation (desktop PC / laptop) |
-| `home-laptop.png` / `home-laptop-light.png` / `home-desktop.png` | Home: your PC drawn with its live numbers |
-| `laptop-part-open.png` / `desktop-part-open.png` | a part opened (graphics) |
-| `overlay-bar.png` / `overlay-card.png` / `graph-overlay-hud.png` | the overlays (cut from the previews, drawn at twice the size) |
-| `overlay-settings.png` / `graph-overlay.png` | the pages of the overlays |
-| `graphs.png` / `hardware.png` / `network-usage.png` / `sessions.png` / `pc-check.png` / `settings.png` | the other pages |
+| `hero-intro.gif` / `.mp4` | the start animation, then Home |
+| `home-en.png` / `home-fa.png` / `home-light-en.png` | Home: the laptop drawn with live numbers |
+| `part-gpu-en.png` / `part-gpu-fa.png` | a part opened (graphics card) |
+| `hardware-*.png` | Hardware with Cooling over time and warnings |
+| `graphs-*.png` / `network-usage-en.png` | Graphs and Network usage |
+| `sessions-*.png` | a game session report |
+| `pc-check-en.png` | PC check: "Is something slowing your PC right now?" |
+| `settings-*.png` | Settings (language, look, animations) |
+| `overlay-settings-*.png` / `graph-overlay-en.png` | the overlay pages with their live preview |
+| `overlay-bar-game.png` / `overlay-card-game.png` / `overlay-hud-game.png` | the bar, the card and the graph overlay over the test scene |
+| `overlay-bar.png` / `overlay-card.png` | close-ups of the bar and the card |
 
 ## Taking new ones
-1. Start Lmonitor, press `Win + Shift + S`, select the window and save the picture here as PNG.
-2. Crop out anything private (your user name, other windows, the list of startup programs).
+Use the same size, theme and language set. Before committing, check every picture for user names, PC names,
+IP addresses, Wi-Fi names, serial numbers, personal file names and other windows or notifications.
