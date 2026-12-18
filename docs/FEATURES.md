@@ -63,7 +63,7 @@
   - هشدارهای اخیر، و «همه‌ی جزئیات» (زبانه‌ها).
 - **کد:**
   - موتور: `engine/telemetry.py` (`Telemetry`، `HW_TABS`)، `engine/sessions.py` (`Alerts`، `CoolingTrend`)، `engine/appinfo.py` (`SystemInfo`).
-  - Backend: `backend.hardware_sections`.
+  - لایه‌ی میانی (backend): `backend.hardware_sections`.
 - **لپ‌تاپ و رومیزی:** هشدار فرسودگی باتری فقط روی لپ‌تاپ است. برچسب «چیدمان نقشه» با سطح شناسایی عوض می‌شود.
 
 ### نمودارها (`pages/GraphsPage.qml`)
