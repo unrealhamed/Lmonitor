@@ -22,16 +22,14 @@ class WhatsNew:
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
         {"version": "1.40.4", "since": "1.40.3", "slides": (
-            {"art": "smooth", "kind": "new", "title": "Lighter on the processor",
-             "text": "Fans, air and live lines now move about 60 times a second, not on every frame of a fast screen: on a 144 Hz screen Home uses about half the processor. Want even less? Settings > Animations > Power saver."},
             {"art": "pipes", "kind": "new", "title": "Is your cooling still as good?",
-             "text": "Dust in the fans and old thermal paste make a laptop slowly hotter, too slowly to notice. Hardware now compares every recent game with your PC's first month at the same power and load, whatever the game, and Home tells you when it is time to clean the fans."},
-            {"art": "yourpc", "kind": "new", "title": "Ask for your laptop's drawing",
-             "text": "When the inside of your laptop is not in the list yet, one click opens a ready-made request on GitHub with its exact model. Add a photo of the inside and it can get its own drawing."},
-            {"art": "yourpc", "kind": "new", "title": "Your laptop's exact model, one click away",
-             "text": "When the inside of your laptop is not in Lmonitor's list yet, its exact model is now written under the drawing, with a Copy button. Send it to us and your laptop can get its own drawing."},
-            {"art": "yourpc", "kind": "fix", "title": "Drives are shown on every PC",
-             "text": "On some slower PCs Windows took too long to list the drives, and no SSD or hard disk was shown on Home or on Hardware. Lmonitor now asks the drives themselves: NVMe, SATA SSD and hard disks appear at once. The first reading of your PC is also much faster."},
+             "text": "Hardware now compares your recent games with your PC's first month at the same power and load, and Home tells you when it is time to clean the fans."},
+            {"art": "yourpc", "kind": "new", "title": "Your laptop, by its exact name",
+             "text": "If your laptop is not in the list yet, its exact model is shown under the drawing, and one click asks us for its drawing."},
+            {"art": "yourpc", "kind": "fix", "title": "Drives on every PC",
+             "text": "SSDs and hard disks now show on every PC, with smooth read and write bars."},
+            {"art": "smooth", "kind": "new", "title": "Lighter on the processor",
+             "text": "Home now uses about half the processor on a fast screen, and Settings > Animations > Power saver saves even more."},
         )},
         {"version": "1.40.3", "since": "1.40.2", "slides": (
             {"art": "pipes", "kind": "fix", "title": "More laptops find their own drawing",
