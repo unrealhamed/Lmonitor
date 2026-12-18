@@ -153,7 +153,7 @@ Window {
     width: win.width / win.zoom; height: win.height / win.zoom
     // the window goes out of focus (blurred) behind the What's new box; not with the
     // software renderer, which cannot draw effects
-    property real blurAmount: win.wnOpen ? 1 : 0
+    property real blurAmount: win.wnOpen || win.obOpen ? 1 : 0
     Behavior on blurAmount { NumberAnimation { duration: 260 } }
     layer.enabled: blurAmount > 0 && GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: stage.blurAmount }
@@ -419,5 +419,15 @@ Window {
         info: win.wnInfo
         open: win.wnOpen
         onClosed: { win.wnDone = true; backend.whatsNewDone() }
+    }
+    // the first-run screens (1.41.0): a new install only, after the intro (components/Onboarding.qml)
+    property bool obDone: false
+    readonly property bool obOpen: shown && !obDone && backend.onboardPending && !introOn && !wnOpen && backend.update.mandatory !== true
+    Onboarding {
+        z: 51
+        width: win.width / win.zoom; height: win.height / win.zoom
+        transform: Scale { xScale: win.zoom; yScale: win.zoom }
+        open: win.obOpen
+        onClosed: { win.obDone = true; backend.onboardDone() }
     }
 }

@@ -495,6 +495,9 @@ class Settings:
                 "ui_scale": 100,
                 # the newest version whose "What's new" box was shown (see class WhatsNew)
                 "seen_version": "",
+                # the three first-run screens (components/Onboarding.qml, 1.41.0): "pending" only on a new
+                # install (Settings.__init__), so people who update never see them
+                "onboard": "done",
                 # warnings next to the clock (see class Alerts); every game keeps its own
                 # overlay settings (see Settings.begin_game)
                 "alerts_on": True, "profiles_on": True, "game_profiles": {},
@@ -532,7 +535,7 @@ class Settings:
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "alerts_on", "profiles_on",
                   "game_profiles", "autostart_on", "game_names", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
-                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset")
+                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "onboard")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
@@ -545,6 +548,8 @@ class Settings:
         Paths.migrate()
         self.existed = os.path.exists(Paths.CFG_FILE)    # False on a new install
         self.data = self._load()
+        if not self.existed:
+            self.data["onboard"] = "pending"            # a new install: the first-run screens (1.41.0)
         self.game = ""          # the game whose own settings are in use right now
         self.base = {}          # the normal settings, kept while a game's are in use
 
@@ -723,6 +728,8 @@ class Settings:
             cfg["layout"] = "h"
         if cfg.get("ov_design") not in cls.DESIGNS:
             cfg["ov_design"] = "bar"
+        if cfg.get("onboard") not in ("pending", "done"):
+            cfg["onboard"] = "done"
         if cfg.get("ov_preset") not in ("",) + OverlayPresets.KEYS:
             cfg["ov_preset"] = ""
         if not isinstance(cfg["monitor"], str) or not cfg["monitor"] \
@@ -862,11 +869,12 @@ class Settings:
             Logger.error("settings save")
 
     def reset(self):
-        seen = self.data.get("seen_version", "")
+        seen, onboard = self.data.get("seen_version", ""), self.data.get("onboard", "done")
         self.game, self.base = "", {}
         self.data.clear()
         self.data.update(deepcopy(self.DEFAULTS))
         self.data["seen_version"] = seen          # "Reset" must not show What's new again
+        self.data["onboard"] = onboard            # ... nor the first-run screens
 
 
 # =============================================================== Profiles

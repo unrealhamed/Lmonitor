@@ -1065,6 +1065,17 @@ class Bridge(QObject):
         if self._b.set_overlay_on(on):
             self.settingsTouched()
 
+    # ---- the first-run screens (components/Onboarding.qml, 1.41.0): a new install only
+    @Property(bool, notify=settingsChanged)
+    def onboardPending(self):
+        return self._b.settings["onboard"] == "pending"
+
+    @Slot()
+    def onboardDone(self):
+        """Finished or skipped: never shown again (also not after Settings > Reset)."""
+        if self._b.set_setting("onboard", "done"):
+            self.settingsTouched()
+
     @Property("QStringList", constant=True)
     def fonts(self):
         bad = {"wingdings", "wingdings 2", "wingdings 3", "webdings", "marlett",
