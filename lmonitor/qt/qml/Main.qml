@@ -194,7 +194,7 @@ Window {
                 model: win.groups
                 SideButton { width: parent.width
                              label: modelData.label; icon: modelData.icon
-                             badge: modelData.key === "ovl" && backend.settings.on ? Tr.t("On") : ""
+                             badge: modelData.key === "ovl" && backend.overlayOn ? Tr.t("On") : ""
                              active: win.groupOf(win.page) === modelData.key
                              onClicked: win.openGroup(modelData.key) }
             }
@@ -221,7 +221,7 @@ Window {
                            font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.DemiBold }
                     Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub
                            text: parent.parent.g ? Tr.line(parent.parent.g.fps + " FPS")
-                                                 : (backend.settings.on ? Tr.t("Overlays wait for a game") : Tr.t("The overlay is off"))
+                                                 : (backend.overlayOn ? Tr.t("Overlays wait for a game") : Tr.t("The overlay is off"))
                            font.family: Tokens.font; font.pixelSize: 12 }
                 }
             }

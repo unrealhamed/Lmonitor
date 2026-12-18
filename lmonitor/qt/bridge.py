@@ -1032,6 +1032,26 @@ class Bridge(QObject):
         if self._b.set_density(key):
             self.settingsTouched()
 
+    @Property(str, notify=settingsChanged)
+    def overlayPreset(self):
+        """The Overlay page's preset: minimal / full / card / graph, or custom (1.41.0)."""
+        return self._b.overlay_preset()
+
+    @Property(bool, notify=settingsChanged)
+    def overlayOn(self):
+        """The Overlay page's one switch: the bar, the card or the graph overlay is on."""
+        return bool(self._b.settings.data.get("on")) or bool(self._b.settings.data.get("hud_on"))
+
+    @Slot(str)
+    def setOverlayPreset(self, key):
+        if self._b.set_overlay_preset(key):
+            self.settingsTouched()
+
+    @Slot(bool)
+    def setOverlayOn(self, on):
+        if self._b.set_overlay_on(on):
+            self.settingsTouched()
+
     @Property("QStringList", constant=True)
     def fonts(self):
         bad = {"wingdings", "wingdings 2", "wingdings 3", "webdings", "marlett",

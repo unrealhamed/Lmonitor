@@ -473,6 +473,7 @@ class Settings:
                 "refresh": 1, "layout": "h",
                 # 1.31.0: the overlay's design: "bar" (the classic bar) or "card" (tiles with rings)
                 "ov_design": "bar",
+                "ov_preset": "",            # the Overlay page's last picked preset ("" = never picked; 1.41.0)
                 # 1.31.3: the card's size (% of its small base size) and its background (% opacity)
                 "card_size": 100, "card_alpha": 70,
                 "text": 11, "graph": 100, "alpha": 80, "on": True,
@@ -722,6 +723,8 @@ class Settings:
             cfg["layout"] = "h"
         if cfg.get("ov_design") not in cls.DESIGNS:
             cfg["ov_design"] = "bar"
+        if cfg.get("ov_preset") not in ("",) + OverlayPresets.KEYS:
+            cfg["ov_preset"] = ""
         if not isinstance(cfg["monitor"], str) or not cfg["monitor"] \
                 or len(cfg["monitor"]) > 64:
             cfg["monitor"] = "primary"
@@ -887,6 +890,72 @@ class Profiles:
             if cls.density_show(k) == {m: bool(show.get(m)) for m in Metrics.KEYS}:
                 return k
         return ""                       # custom
+
+
+# =============================================================== OverlayPresets
+class OverlayPresets:
+    """The four starting points of the Overlay page (1.41.0).
+
+    A preset sets only which overlay is used and what it shows: place, size, colours, F9 and the
+    rest stay as they are. Whether the overlay is on is the page's one switch, kept as it is when a
+    preset is picked. Settings that match no preset (an own pick of numbers, the bar and the graph
+    overlay together, ...) are "custom" and keep working exactly as before: nothing is changed
+    until the user picks a preset. The second graph overlay is an extra of its own and is ignored."""
+    KEYS = ("minimal", "full", "card", "graph")
+
+    @staticmethod
+    def is_on(s):
+        return bool(s.get("on")) or bool(s.get("hud_on"))
+
+    @classmethod
+    def values(cls, key, on):
+        """The settings a preset writes, with the overlay on or off. None: not a preset."""
+        on = bool(on)
+        if key == "minimal":
+            return {"ov_design": "bar", "show": Profiles.density_show("compact"), "hud_on": False, "on": on}
+        if key == "full":
+            return {"ov_design": "bar", "show": Profiles.density_show("detailed"), "hud_on": False, "on": on}
+        if key == "card":
+            return {"ov_design": "card", "hud_on": False, "on": on}
+        if key == "graph":
+            return {"hud_on": on, "on": False}
+        return None
+
+    @classmethod
+    def matches(cls, key, s):
+        if key == "graph":                  # switched off, the graph preset is known only by its name
+            return not s.get("on") and (bool(s.get("hud_on")) or s.get("ov_preset") == "graph")
+        if s.get("hud_on"):
+            return False
+        if key == "card":
+            return s.get("ov_design") == "card"
+        if s.get("ov_design") != "bar":
+            return False
+        return Profiles.density_of(s.get("show") or {}) == ("compact" if key == "minimal" else "detailed")
+
+    @classmethod
+    def current(cls, s):
+        """"minimal" / "full" / "card" / "graph", or "custom"."""
+        kept = s.get("ov_preset")
+        if kept in cls.KEYS and cls.matches(kept, s):
+            return kept
+        for k in cls.KEYS:
+            if cls.matches(k, s):
+                return k
+        return "custom"
+
+    @classmethod
+    def switch(cls, s, on):
+        """The page's one switch: the settings to write. On: the overlay of the current preset (the
+        bar for "custom"); off: the bar and the first graph overlay both. The preset is remembered,
+        so a graph preset switched off is still the graph preset."""
+        cur = cls.current(s)
+        out = {"ov_preset": cur if cur in cls.KEYS else s.get("ov_preset", "")}
+        if on:
+            out["hud_on" if cur == "graph" else "on"] = True
+        else:
+            out.update(on=False, hud_on=False)
+        return out
 
 
 # =============================================================== WinApi

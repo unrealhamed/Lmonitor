@@ -22,7 +22,7 @@ from lmonitor.engine import (AppInfo, battery_pct, interface_table, SlowdownChec
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
-                             Theme, WinApi, GameSettings, fmt_net, Profiles, NetUsage, NetMeter, WhatsNew,
+                             Theme, WinApi, GameSettings, fmt_net, Profiles, OverlayPresets, NetUsage, NetMeter, WhatsNew,
                              Alerts, SessionReport, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
                              DriveTemps)
 
@@ -1112,6 +1112,21 @@ class Backend:
 
     def density(self):
         return Profiles.density_of(self.settings.show)
+
+    def overlay_preset(self):
+        return OverlayPresets.current(self.settings.data)
+
+    def set_overlay_preset(self, key):
+        """Pick a preset on the Overlay page; the switch stays as it is."""
+        vals = OverlayPresets.values(key, OverlayPresets.is_on(self.settings.data))
+        if vals is None:
+            return False
+        vals["ov_preset"] = key
+        return self.set_many(vals)
+
+    def set_overlay_on(self, on):
+        """The Overlay page's one switch."""
+        return self.set_many(OverlayPresets.switch(self.settings.data, on))
 
     def ui_style(self, mode=None, accent=None):
         """Colors and size of the window (plain data, no UI)."""

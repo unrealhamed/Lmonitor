@@ -1,19 +1,27 @@
 import QtQuick
+import QtQuick.Window
 import Lmonitor
 import "../components"
 
-// Overlay settings (1.40.0): the game bar over a game picture, where it will be on the screen (drag
-// it there to place it); its design, its place, and the rarely used settings under "More options".
-// Every control writes through backend.setSetting (engine validation) and is saved to
-// settings.json. The preview is the same OverlayBar / OverlayCard the game shows.
+// Overlay settings. 1.41.0: a simple view first - one switch, four presets (Minimal, Full, Card,
+// Graph; OverlayPresets in the engine), where it sits and its hotkey - and every other setting under
+// "Advanced". Settings that match no preset show "Custom" and keep working as before. Every control
+// writes through the backend (engine validation) and is saved to settings.json. The preview is the
+// same OverlayBar / OverlayCard / GraphHud the game shows.
 Item {
     id: page
     readonly property var s: backend.settings
-    Component.onCompleted: backend.setOverlayPageOpen(true)
-    Component.onDestruction: backend.setOverlayPageOpen(false)
+    Component.onCompleted: { backend.setOverlayPageOpen(true); if (isGraph) backend.setHudPageOpen(true) }
+    Component.onDestruction: { backend.setOverlayPageOpen(false); if (isGraph) backend.setHudPageOpen(false) }
     readonly property bool isCard: s.ov_design === "card"     // the card shows a fixed set: no density, no metrics
     readonly property var place: backend.overlayPlace
+    readonly property string preset: backend.overlayPreset
+    readonly property bool isGraph: preset === "graph"
+    readonly property var h: backend.hudStyles[0] || ({})          // the first graph overlay
+    readonly property var hudRel: (backend.hudStates[0] || ({rel: {x: 1, y: 0}})).rel
+    onIsGraphChanged: backend.setHudPageOpen(isGraph)              // its preview reads live charts
     property alias more: disc.open
+    property alias advanced: adv.open
     component Note: Text { color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.3; wrapMode: Text.WordWrap; lineHeight: 1.1 }
     component Chip: Rectangle {                 // a chip: filled when on
         id: ch
@@ -29,10 +37,10 @@ Item {
     }
     property Component acts: Component {
         Row { spacing: 10
-              Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Game bar"); color: Tokens.text
+              Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Overlay"); color: Tokens.text
                      font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold }
-              ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: page.s.on
-                             onToggled: function (v) { backend.setSetting("on", v) } } }
+              ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: backend.overlayOn
+                             onToggled: function (v) { backend.setOverlayOn(v) } } }
     }
 
     Flickable {
@@ -51,22 +59,104 @@ Item {
                     id: scene
                     y: 10; anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(parent.width - 20, page.height * 0.56 * 16 / 9); height: width * 9 / 16
-                    fx: page.place.x; fy: page.place.y
+                    fx: page.isGraph ? page.hudRel.x : page.place.x; fy: page.isGraph ? page.hudRel.y : page.place.y
                     minScale: 0.3
-                    overlay: page.isCard ? ovCard : ovBar        // also while it is switched off
-                    onPlaced: function (x, y) { backend.placeOverlay(x, y) }
+                    overlay: page.isGraph ? ovHud : page.isCard ? ovCard : ovBar        // also while it is switched off
+                    onPlaced: function (x, y) { if (page.isGraph) backend.placeHud(0, x, y); else backend.placeOverlay(x, y) }
                 }
                 Note { anchors.horizontalCenter: parent.horizontalCenter; y: scene.y + scene.height + 11
-                       text: !page.s.on ? Tr.t("Preview - the game bar is off. Turn it on to see it in games.")
+                       text: !backend.overlayOn ? Tr.t("Preview - the overlay is off. Turn it on to see it in games.")
+                             : page.isGraph ? Tr.t("Preview - real numbers from the last minutes. Drag it to place it.")
                              : backend.overlay.groups.length > 0 ? Tr.t("Live preview - the numbers the game shows")
                              : Tr.t("Preview - demo numbers. In a game the real ones show here.") }
                 Component { id: ovBar
                     OverlayBar { model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview; style: backend.settings } }
                 Component { id: ovCard
                     OverlayCard { objectName: "previewCard"; model: backend.overlay.card ? backend.overlay : backend.preview; style: backend.settings } }
+                Component { id: ovHud
+                    GraphHud { info: backend.huds[0] || ({items: [], accent: "#35d6ff"}); style: page.h; animate: page.visible } }
             }
 
+            Card {                                  // ---- the presets
+                width: parent.width; height: presetCol.height + 32
+                Column {
+                    id: presetCol
+                    x: 18; y: 16; width: parent.width - 36; spacing: 12
+                    Row {
+                        spacing: 8
+                        Text { text: Tr.t("Start from a preset"); color: Tokens.text; font.family: Tokens.font
+                               font.pointSize: 10; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                        Tag { visible: page.preset === "custom"; objectName: "customTag"; text: Tr.t("Custom")
+                              anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    Row {
+                        id: presets
+                        width: parent.width; spacing: 10
+                        readonly property real w: (width - 30) / 4
+                        Repeater {
+                            model: [{key: "minimal", icon: "overlay", title: "Minimal", note: "A slim bar: FPS and usage."},
+                                    {key: "full", icon: "sliders", title: "Full", note: "The bar with every number and the frame graph."},
+                                    {key: "card", icon: "chip", title: "Card", note: "FPS, CPU, GPU and RAM in one small card."},
+                                    {key: "graph", icon: "graph", title: "Graph", note: "Live charts of FPS, frame time and temperatures."}]
+                            Rectangle {
+                                id: tile
+                                objectName: "preset_" + modelData.key
+                                readonly property bool on: page.preset === modelData.key
+                                width: presets.w; height: 92; radius: 12
+                                color: on ? Tokens.accentA(0.12) : tma.containsMouse ? Qt.tint(Tokens.cardHi, Tokens.fg(0.05)) : Tokens.cardHi
+                                border.width: on ? 1.5 : 1; border.color: on ? Tokens.accentA(0.6) : Tokens.line
+                                Column {
+                                    x: 12; y: 12; width: parent.width - 24; spacing: 5
+                                    Icon { name: modelData.icon; size: 18; color: tile.on ? Tokens.accent : Tokens.sub }
+                                    Text { width: parent.width; text: Tr.t(modelData.title); elide: Text.ElideRight
+                                           color: tile.on ? Tokens.accent : Tokens.text; font.family: Tokens.font
+                                           font.pointSize: 9.6; font.weight: Font.DemiBold }
+                                    Note { width: parent.width; text: Tr.t(modelData.note); maximumLineCount: 2; elide: Text.ElideRight }
+                                }
+                                MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: backend.setOverlayPreset(modelData.key) }
+                            }
+                        }
+                    }
+                    Note { width: parent.width; visible: page.preset === "custom"
+                           text: Tr.t("Custom: your own settings, kept as they are. Picking a preset changes what the overlay shows; its place and size stay.") }
+                }
+            }
+
+            Row {                                   // ---- where it sits, its hotkey
+                width: parent.width; spacing: 14
+                readonly property real w: (width - 14) / 2
+                ListGroup {
+                    width: parent.w; title: "Position"
+                    ListRow { title: "Place on screen"; note: "Pick a spot, or drag it in the preview."
+                              PosGrid { columns: 3
+                                        cells: page.isGraph ? ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]
+                                                            : ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]
+                                        value: page.isGraph ? (page.h.hud_pos || "") : page.s.pos
+                                        onPicked: function (v) { if (page.isGraph) backend.setHudSetting(0, "hud_pos", v); else backend.setSetting("pos", v) } } }
+                }
+                ListGroup {
+                    width: parent.w; title: "Hotkey"
+                    ListRow { visible: !page.isGraph; icon: "key"; title: "F9 slides it in and out"
+                              note: page.s.show_mode === "hotkey" ? "Hidden until you press F9 in a game" : "Always visible. Turn this on to show it only when you press F9."
+                              ToggleSwitch { checked: page.s.show_mode === "hotkey"; onToggled: function (v) { backend.setSetting("show_mode", v ? "hotkey" : "always") } } }
+                    ListRow { visible: !page.isGraph; title: "See it now"; note: "Shows the overlay for a moment"
+                              Pill { small: true; icon: "play"; label: Tr.t("Try"); onClicked: backend.tryReveal() } }
+                    ListRow { visible: page.isGraph; icon: "key"; title: "F10 shows and hides it"
+                              ToggleSwitch { checked: page.h.hud_mode === "hotkey"; onToggled: function (v) { backend.setHudSetting(0, "hud_mode", v ? "hotkey" : "always") } } }
+                }
+            }
+
+            Disclose { id: adv; text: "Advanced"; objectName: "advanced" }
+
+            ListGroup {                             // ---- the graph overlay has its own page
+                visible: page.advanced && page.isGraph
+                width: parent.width
+                ListRow { icon: "graph"; title: "Graph overlay settings"; note: "Charts, colors, size, and a second graph overlay"
+                          clickable: true; onClicked: page.Window.window.goTo("Graph overlay") }
+            }
             Row {
+                visible: page.advanced
                 width: parent.width; spacing: 14
                 readonly property real w: (width - 14) / 2
                 Column {                            // ---- design
@@ -134,27 +224,16 @@ Item {
                     }
                 }
 
-                Column {                            // ---- position, then more options
+                Column {                            // ---- more options
                     width: parent.w; spacing: 8
-                    ListGroup {
-                        width: parent.width; title: "Position"
-                        ListRow { title: "Place on screen"; note: "Pick a spot, or drag it in the preview."
-                                  PosGrid { columns: 3; cells: ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.s.pos
-                                            onPicked: function (v) { backend.setSetting("pos", v) } } }
-                        ListRow { title: "F9 slides it in and out"
-                                  note: page.s.show_mode === "hotkey" ? "Press F9 in a game to show it for a moment" : "Always visible now. More options has the F9 mode."
-                                  Pill { small: true; icon: "play"; label: Tr.t("Try"); onClicked: backend.tryReveal() } }
-                    }
-                    Disclose { id: disc }
+                    Item { id: disc; property bool open: true; width: 1; height: 0 }   // all shown under Advanced
                     ListGroup {
                         visible: page.more
-                        width: parent.width
+                        width: parent.width; title: "More options"
                         ListRow { title: "Show on"
                                   Segmented { model: ["Primary (Windows)"].concat(backend.screens.map(function (x) { return x.replace("\\\\.\\", "") }))
                                               index: ["primary"].concat(backend.screens).indexOf(page.s.monitor)
                                               onPicked: function (i) { backend.setSetting("monitor", ["primary"].concat(backend.screens)[i]) } } }
-                        ListRow { icon: "key"; title: "F9 slides it in"; note: "Hidden until you press F9 in a game"
-                                  ToggleSwitch { checked: page.s.show_mode === "hotkey"; onToggled: function (v) { backend.setSetting("show_mode", v ? "hotkey" : "always") } } }
                         ListRow { visible: page.s.show_mode === "hotkey"; title: "Stay on screen after F9"
                                   Segmented { model: ["3 s", "5 s", "10 s"]; index: [3, 5, 10].indexOf(page.s.hotkey_secs)
                                               onPicked: function (i) { backend.setSetting("hotkey_secs", [3, 5, 10][i]) } } }
