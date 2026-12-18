@@ -111,10 +111,7 @@ chk("icons from Windows' own icon font (no image files)", "Segoe Fluent Icons" i
 # 1.40.0 Classic: state line, three live tiles, at a glance, drives, suggestions
 chk("Home: state, three tiles, at a glance, storage, suggestions", dash.count("Tile { width: parent.w;") == 3
     and all(x in dash for x in ('"At a glance"', '"Storage"', '"Suggestions"', "page.mood")))
-gauge = qml("components", "Gauge.qml")
-chk("gauge number centered on the gauge", "anchors.horizontalCenter: parent.horizontalCenter" in gauge
-    and "anchors.verticalCenter: parent.verticalCenter" in gauge)
-for old in ("HwCard", "Ring", "StatCard", "UsageBar", "PerfChart", "Dot"):
+for old in ("HwCard", "Ring", "StatCard", "UsageBar", "PerfChart", "Dot", "Gauge", "FitBar"):   # Gauge / FitBar: 1.41.0
     if _os.path.exists(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", old + ".qml")):
         chk("unused component removed: " + old, False)
 chk("unused old components removed", True)

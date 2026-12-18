@@ -25,11 +25,8 @@ def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 
 import lmonitor.engine as E
 q = lambda *p: read("lmonitor", "qt", "qml", *p)
-fit = q("components", "FitBar.qml")
-chk("preview: a box is scaled, not the bar", "OverlayBar { id: bar; model: root.model; style: root.style }" in fit
-    and "scale: k" in fit and "transformOrigin: Item.TopLeft" in fit)
-chk("preview: readable (60 % or more), starts at the visible left in Persian", "Math.max(0.6," in fit
-    and "x: Tr.rtl ? root.width - 10 - width * k : 10" in fit)
+# FitBar.qml (the old overlay preview) was unused since 1.40.0 and removed in 1.41.0
+chk("old FitBar preview removed", not _os.path.exists(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", "FitBar.qml")))
 dash = q("pages", "Dashboard.qml")
 # 1.40.0 Classic scrolls, so nothing is cut off; at most three suggestions
 chk("insights: at most three, the page scrolls", "model: Math.min(3, (page.ins.items || []).length)" in dash and "Flickable {" in dash)
