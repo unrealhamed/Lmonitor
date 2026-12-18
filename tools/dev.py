@@ -229,8 +229,9 @@ def cmd_release(args):
     en, fa = args[args.index("--en") + 1], args[args.index("--fa") + 1]
     ver = version()
     print("== Lmonitor %s" % ver)
-    if not os.path.exists(os.path.join(ROOT, "docs", "RELEASE_NOTES_v%s.md" % ver)):
-        print("missing docs/RELEASE_NOTES_v%s.md" % ver)
+    log = os.path.join(ROOT, "CHANGELOG.md")
+    if not os.path.exists(log) or not re.search(r"^## %s$" % re.escape(ver), open(log, encoding="utf-8").read(), re.M):
+        print("CHANGELOG.md has no \"## %s\" part yet (see docs/RELEASE_TEMPLATE.md)" % ver)
         return 1
     if cmd_check() or cmd_test([]):
         print("== stopped: fix the failing checks first")

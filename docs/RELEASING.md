@@ -4,7 +4,7 @@ Short version: change the version number, run the tests, build the installer, ta
 
 ## 1. Prepare
 1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.15.2"` -> your new number (for example `1.15.3`). This one number is used by the program, the exe's version info, the installer and the *About* page.
-2. Update `docs/RELEASE_NOTES_vX.Y.Z.md` (copy the previous file and edit it) and the version lines in `README.md` (its English and Persian parts).
+2. Add a `## X.Y.Z` part at the top of `CHANGELOG.md` and write the release text by [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md).
 3. Run `python tests/run_all.py`. Every line should say `ok`.
 
 ## 2. Build
@@ -14,10 +14,10 @@ Short version: change the version number, run the tests, build the installer, ta
 ## 3. Publish on GitHub
 1. Upload your changed files to the repository (see the upload guide).
 2. On GitHub: *Releases > Draft a new release*.
-3. *Choose a tag*: type `v1.15.3` and choose *Create new tag on publish*. Target: `main`.
-4. Release title: `Lmonitor v1.15.3`. Description: paste `docs/RELEASE_NOTES_v1.15.3.md`.
-5. Drag `Lmonitor_Setup_1.15.3.exe` into the *Attach binaries* box and wait until the upload finishes.
-6. Tick *Set as the latest release* and press **Publish release**.
+3. *Choose a tag*: type the bare version, for example `1.40.5` (no `v`, like the earlier tags), and choose *Create new tag on publish*. Target: `main`.
+4. Release title and description: follow [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md) (the title says the main benefit).
+5. Drag **both** `Lmonitor_Setup_1.40.5.exe` and `lmonitor-update.json` (from the same build) into the *Attach binaries* box and wait until the uploads finish.
+6. Leave *Pre-release* **off** and *Set as the latest release* on, then press **Publish release**. Lmonitor's update check only reads the latest release, so a pre-release reaches nobody.
 
 ## 4. After publishing
 - Open the Releases page in a private/incognito window and download the file to check that it works for others.
