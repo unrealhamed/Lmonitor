@@ -18,7 +18,9 @@ KEEP_TOP = ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6OpenGL.dll", "Qt6
             "QtQml.pyd", "QtQuick.pyd", "QtWidgets.pyd", "msvcp*.dll", "vcruntime*.dll", "concrt*.dll",
             "pyside6*.dll", "shiboken6*.dll", "*.py", "*.pyi", "*.json")
 KEEP_PLUGINS = ("platforms/qwindows.dll", "platforms/qoffscreen.dll", "styles/*", "imageformats/qico.dll")
-KEEP_QML = ("QtQml/*", "QtQuick/qmldir", "QtQuick/*.qmltypes", "QtQuick/qtquick2plugin.dll",
+# "QtQuick/plugins.qmltypes", not "QtQuick/*.qmltypes": fnmatch's * also crosses "/", which kept the type files of
+# every unused QtQuick module (Scene3D, Particles, VirtualKeyboard, ...) - about 1 MB (1.41.0)
+KEEP_QML = ("QtQml/*", "QtQuick/qmldir", "QtQuick/plugins.qmltypes", "QtQuick/qtquick2plugin.dll",
             "QtQuick/Window/*", "QtQuick/Effects/*", "QtQuick/Shapes/qmldir",
             "QtQuick/Shapes/qmlshapesplugin.dll", "QtQuick/Shapes/*.qmltypes",
             "QtQuick/Window/*.qmltypes", "QtQuick/Effects/*.qmltypes")   # only the modules Lmonitor imports
