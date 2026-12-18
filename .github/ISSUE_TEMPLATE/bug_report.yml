@@ -1,0 +1,67 @@
+name: Bug report
+description: Something does not work, or a number is wrong or missing
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting! Please remove personal information (user name, PC name, IP address, file paths) from what you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Lmonitor version
+      description: Settings > About
+      placeholder: "1.40.4"
+    validations:
+      required: true
+  - type: dropdown
+    id: pc
+    attributes:
+      label: Laptop or desktop PC?
+      options:
+        - Laptop
+        - Desktop PC
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: PC model, CPU and graphics card
+      description: For a laptop, the exact model under the drawing on Home (it has a Copy button).
+      placeholder: "ASUS TUF Gaming F15 FX507ZI, Core i7-12700H, RTX 4070 Laptop"
+  - type: dropdown
+    id: overlay
+    attributes:
+      label: Which overlay was on?
+      options:
+        - None
+        - Bar
+        - Card
+        - Graph overlay
+        - Not about the overlay
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+  - type: textarea
+    id: log
+    attributes:
+      label: error.log and screenshots
+      description: Drag `error.log` from `%APPDATA%\Lmonitor` here if it exists, and a screenshot if it helps.
