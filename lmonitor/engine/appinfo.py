@@ -137,29 +137,16 @@ class WhatsNew:
             {"art": "intro", "kind": "fix", "title": "2D only: lighter and smoother",
              "text": "The 3D view is gone, and with it about 20 MB of the program. The start animation of desktop PCs is 2D now, Home moves at 30 steps a second instead of 50, and on weak PCs the charts step 30 times a second: less work for old processors."},),
          },
-        {"version": "1.27.0", "since": "1.26.0", "slides": (
-            {"art": "intro", "kind": "new", "gone": True, "title": "A 3D start",
-             "text": "Lmonitor now starts with your laptop in 3D: it flies in, opens, the keys lift away and the inside powers on - heat pipes glow, fans spin up - then it lands on Home. Esc or a click skips it; switch it off under Start animation in Personalize."},
-            {"art": "exploded", "kind": "new", "gone": True, "title": "Your laptop, live, on Home",
-             "text": "Home now shows the laptop itself in 3D with its real numbers next to each part: the chips glow with their temperature and the fans turn with their real speed. Drag to turn it, double-click to reset."},
-            {"art": "intro", "kind": "new", "gone": True, "title": "Desktop PCs in 3D too",
-             "text": "With 3D view on, a desktop PC gets its own 3D start: the case lands, powers on with its RGB, the glass door swings open, the parts come apart and it lands on Home with its live numbers. Click the processor, graphics card, RAM, NVMe drive, fans or power supply to open it."},),
-         },
+        {"version": "1.27.0", "since": "1.26.0", "slides": ()},   # its 3D slides were removed with the 3D view
         {"version": "1.26.0", "since": "1.25.0", "slides": (
-            {"art": "exploded", "kind": "new", "gone": True, "title": "A real 3D view",
-             "text": "3D view is now true 3D, lit like a product photo: heat pipes, blower fans, fin stacks, the board with its parts, RAM, drives and the battery, shaped from your laptop's model or your PC's motherboard. Fans turn at their real speed and the copper warms with the chips."},
-            {"art": "yourpc", "kind": "new", "gone": True, "title": "Parts open in 3D",
-             "text": "Click a part: the camera flies to it and it opens right there - the cooler lifts off the chips, RAM sticks pop up, the SSD tilts and its label peels off, the battery shows its cells, the graphics card turns to show its fans."},
             {"art": "meter", "kind": "fix", "title": "SSD temperature without admin",
-             "text": "Your SSD's temperature now comes from Windows itself, so it shows even without administrator rights. The 3D view switch in Personalize works again."},),
+             "text": "Your SSD's temperature now comes from Windows itself, so it shows even without administrator rights."},),
          },
         {"version": "1.25.0", "since": "1.24.0", "slides": (
             {"art": "intro", "kind": "new", "title": "A launch intro for your PC",
              "text": "When Lmonitor opens, your laptop or PC flies in, opens up and powers on, then lands right on the Home drawing. It is short after the first time; pick Full, Short or Off under Launch animation in Personalize. Any click or key skips it."},),
          },
         {"version": "1.24.0", "since": "1.23.2", "slides": (
-            {"art": "exploded", "kind": "new", "gone": True, "title": "Your PC in 3D",
-             "text": "Turn on 3D view in Personalize: your laptop or PC in real 3D, laid out like your model. The cover lifts off, fans turn at their real speed, drag to turn it, and Take apart lifts the layers."},
             {"art": "yourpc", "kind": "new", "title": "Shaped like your model",
              "text": "Lmonitor reads your laptop's model (or your motherboard's size) and draws the inside the way that family is usually built: where the fans, vents and battery are."},
             {"art": "dashboard", "kind": "new", "title": "Cleaner live cards",

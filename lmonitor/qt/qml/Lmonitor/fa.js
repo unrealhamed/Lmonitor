@@ -772,9 +772,6 @@ var strings = {
     "Case fans": "فن‌های کیس",
     "Case fans: as many as the motherboard reports, in their usual places": "فن‌های کیس: به تعدادی که مادربرد گزارش می‌دهد، در جای معمولشان",
     "Case fans: the motherboard reports none, so the mounts are shown empty": "فن‌های کیس: مادربرد هیچ فنی گزارش نمی‌دهد، پس جای فن‌ها خالی نشان داده شده",
-    "Desktop PCs in 3D too": "دسکتاپ هم سه‌بعدی شد",
-    "With 3D view on, a desktop PC gets its own 3D start: the case lands, powers on with its RGB, the glass door swings open, the parts come apart and it lands on Home with its live numbers. Click the processor, graphics card, RAM, NVMe drive, fans or power supply to open it.":
-        "با روشن بودن نمای سه‌بعدی، رایانه‌ی دسکتاپ هم شروع سه‌بعدی خودش را دارد: کیس فرود می‌آید، با نورهای RGB روشن می‌شود، در شیشه‌ای باز می‌شود، قطعه‌ها از هم جدا می‌شوند و با عددهای زنده روی خانه می‌نشیند. روی پردازنده، کارت گرافیک، رم، درایو NVMe، فن‌ها یا منبع تغذیه کلیک کن تا باز شود.",
     "Integrated graphics": "گرافیک داخلی",
     " drives": " درایو",
     "Idle": "بیکار",
@@ -875,29 +872,14 @@ var strings = {
     "Reduced": "کم",
     "Launch animation": "انیمیشن ورود",
     "Start animation": "انیمیشن شروع",
-    "A 3D start": "شروع سه‌بعدی",
-    "Lmonitor now starts with your laptop in 3D: it flies in, opens, the keys lift away and the inside powers on - heat pipes glow, fans spin up - then it lands on Home. Esc or a click skips it; switch it off under Start animation in Personalize.":
-        "Lmonitor حالا با لپ‌تاپ سه‌بعدی شما شروع می‌شود: لپ‌تاپ وارد صحنه می‌شود، باز می‌شود، کلیدها کنار می‌روند و داخلش روشن می‌شود؛ هیت‌پایپ‌ها می‌درخشند و فن‌ها به دور می‌افتند، و بعد روی صفحه‌ی خانه می‌نشیند. با Esc یا یک کلیک رد می‌شود؛ در شخصی‌سازی از بخش «انیمیشن شروع» خاموشش کنید.",
-    "Your laptop, live, on Home": "لپ‌تاپ شما، زنده، در صفحه‌ی خانه",
-    "Home now shows the laptop itself in 3D with its real numbers next to each part: the chips glow with their temperature and the fans turn with their real speed. Drag to turn it, double-click to reset.":
-        "صفحه‌ی خانه حالا خود لپ‌تاپ را سه‌بعدی نشان می‌دهد و کنار هر قطعه عدد واقعی‌اش را: چیپ‌ها به اندازه‌ی دمایشان می‌درخشند و فن‌ها با دور واقعی‌شان می‌چرخند. برای چرخاندنش بکشید و برای برگشت دابل‌کلیک کنید.",
-    "Drag to turn the model · double-click to reset": "برای چرخاندن مدل بکش · دابل‌کلیک برای برگشت",
-    "Click a part to look inside · drag to turn · wheel to zoom": "روی قطعه کلیک کن تا داخلش را ببینی · بکش تا بچرخد · با اسکرول زوم کن",
-    "Your PC in 3D at every start, then Home. Esc or a click skips it.": "هر بار که برنامه باز می‌شود، رایانه‌ات سه‌بعدی نمایش داده می‌شود و بعد صفحه‌ی خانه می‌آید. با Esc یا یک کلیک رد می‌شود.",
     "Off while Windows' animations are off.": "تا وقتی انیمیشن‌های ویندوز خاموش است، خاموش است.",
     "Processor · CPU": "پردازنده · CPU",
     "Graphics · GPU": "گرافیک · GPU",
     "RAM memory": "حافظهٔ RAM",
     "Li-ion battery": "باتری لیتیوم-یون",
-    "A real 3D view": "نمای سه‌بعدی واقعی",
-    "3D view is now true 3D, lit like a product photo: heat pipes, blower fans, fin stacks, the board with its parts, RAM, drives and the battery, shaped from your laptop's model or your PC's motherboard. Fans turn at their real speed and the copper warms with the chips.":
-        "نمای سه‌بعدی حالا واقعاً سه‌بعدی است و مثل عکس محصول نورپردازی شده: هیت‌پایپ‌ها، فن‌ها، پره‌های خنک‌کننده، برد با قطعاتش، رم، درایوها و باتری، بر اساس مدل لپ‌تاپ یا مادربرد کامپیوتر شما. فن‌ها با دور واقعی‌شان می‌چرخند و مس با گرم شدن چیپ‌ها داغ می‌شود.",
-    "Parts open in 3D": "قطعات به‌صورت سه‌بعدی باز می‌شوند",
-    "Click a part: the camera flies to it and it opens right there - the cooler lifts off the chips, RAM sticks pop up, the SSD tilts and its label peels off, the battery shows its cells, the graphics card turns to show its fans.":
-        "روی یک قطعه کلیک کنید: دوربین به سمتش می‌رود و همان‌جا باز می‌شود؛ خنک‌کننده از روی چیپ‌ها بلند می‌شود، رم‌ها از اسلات بیرون می‌پرند، SSD کج می‌شود و برچسبش کنار می‌رود، باتری سلول‌هایش را نشان می‌دهد و کارت گرافیک می‌چرخد تا فن‌هایش را ببینید.",
     "SSD temperature without admin": "دمای SSD بدون دسترسی ادمین",
-    "Your SSD's temperature now comes from Windows itself, so it shows even without administrator rights. The 3D view switch in Personalize works again.":
-        "دمای SSD حالا مستقیم از خود ویندوز خوانده می‌شود، پس بدون دسترسی ادمین هم نمایش داده می‌شود. دکمه‌ی نمای سه‌بعدی در شخصی‌سازی هم دوباره کار می‌کند.",
+    "Your SSD's temperature now comes from Windows itself, so it shows even without administrator rights.":
+        "دمای SSD حالا مستقیم از خود ویندوز خوانده می‌شود، پس بدون دسترسی ادمین هم نمایش داده می‌شود.",
     "Health ": "سلامت ",
     "cycles": "چرخه",
     " cells": " سلول",
@@ -1004,16 +986,10 @@ var strings = {
     "A bigger, more real picture": "تصویری بزرگ‌تر و واقعی‌تر",
     "The drawing is larger in a normal-size window, the fans have real swept blades, and a click anywhere goes back from an opened part.": "نقشه در پنجره‌ی معمولی بزرگ‌تر است، فن‌ها پره‌های خمیده‌ی واقعی دارند و از قطعه‌ی بازشده با یک کلیک در هر جای خالی برمی‌گردی.",
     // ---- 1.23.3,
-    // ---- 1.24.0: 3D view
+    // ---- 1.24.0: layout by model
     " (by the motherboard size)": " (از روی اندازه‌ی مادربرد)",
     " (the usual layout of this model family)": " (چیدمان معمول این خانواده‌ی مدل)",
-    "3D view": "نمای سه‌بعدی",
-    "Drag to turn · wheel to zoom · double-click to reset": "برای چرخاندن بکش · با چرخ ماوس زوم کن · دابل‌کلیک برای برگشت",
     "Layout: ": "چیدمان: ",
-    "Not available: Windows is drawing Lmonitor without the graphics card.": "در دسترس نیست: ویندوز Lmonitor را بدون کارت گرافیک نمایش می‌دهد.",
-    "Put together": "سر هم کن",
-    "Take apart": "باز کن",
-    "Your PC drawn in 3D, laid out like your model: turn it, take it apart. Uses more of the graphics card.": "رایانه‌ات به‌صورت سه‌بعدی و با چیدمان مدل خودت: بچرخانش و بازش کن. از کارت گرافیک بیشتر کار می‌کشد.",
     "Two fans, rear vents": "دو فن، دریچه‌های پشت",
     "Three fans (large gaming laptops)": "سه فن (لپ‌تاپ‌های گیمینگ بزرگ)",
     "One fan (thin laptops)": "یک فن (لپ‌تاپ‌های باریک)",
@@ -1021,8 +997,6 @@ var strings = {
     "Micro-ATX tower": "کیس Micro-ATX",
     "Mini-ITX case": "کیس Mini-ITX",
     // ---- What's new 1.24.0
-    "Your PC in 3D": "رایانه‌ات به‌صورت سه‌بعدی",
-    "Turn on 3D view in Personalize: your laptop or PC in real 3D, laid out like your model. The cover lifts off, fans turn at their real speed, drag to turn it, and Take apart lifts the layers.": "«نمای سه‌بعدی» را در شخصی‌سازی روشن کن: لپ‌تاپ یا رایانه‌ات به‌صورت سه‌بعدی واقعی و با چیدمان مدل خودت. درپوش برداشته می‌شود، فن‌ها با سرعت واقعی می‌چرخند، با کشیدن ماوس می‌چرخانی‌اش و «باز کن» لایه‌ها را از هم جدا می‌کند.",
     "Shaped like your model": "به شکل مدل خودت",
     "Lmonitor reads your laptop's model (or your motherboard's size) and draws the inside the way that family is usually built: where the fans, vents and battery are.": "Lmonitor مدل لپ‌تاپت (یا اندازه‌ی مادربردت) را می‌خواند و داخلش را همان‌طور که آن خانواده معمولاً ساخته می‌شود می‌کشد: جای فن‌ها، دریچه‌ها و باتری.",
     "Cleaner live cards": "کارت‌های زنده‌ی تمیزتر",
