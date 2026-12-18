@@ -12,11 +12,11 @@ Thank you for your interest! Lmonitor is a small project by a new developer, so 
 - **Nothing changes in Windows without the user's confirmation**, and every change must be reversible or say clearly that it is not.
 - **No telemetry** and no network calls without a clear reason.
 - Keep the **engine** (`lmonitor/engine/`) free of any window / UI code. Interfaces talk to the engine through `lmonitor/backend.py`.
-- Settings are shared by both interfaces (`%APPDATA%\Lmonitor\settings.json`). Do not break old settings files.
+- Settings live in `%APPDATA%\Lmonitor\settings.json`. Do not break old settings files: an old value must still load.
 - Mark anything you could not test on real Windows hardware as *Unverified* in your pull request.
 
 ## Run the tests
-The tests use small stand-ins for tkinter, the GPU driver and Windows-only parts, so they also run without a GPU:
+The tests use small stand-ins for the GPU driver and Windows-only parts, so they also run without a GPU:
 
 ```bat
 python -m pip install psutil pillow

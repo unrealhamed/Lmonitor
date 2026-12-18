@@ -131,8 +131,8 @@ def apply():
 def real_gpu():
     """False when Qt would draw on no real graphics card: only Microsoft's software adapter
     ("Microsoft Basic Render Driver", WARP: a PC without a working GPU driver, some virtual
-    machines), or QT_D3D_ADAPTER_INDEX points at it. There the 3D view would be drawn by the
-    CPU (measured: 27 fps and a 4 s freeze in the intro), so Lmonitor stays 2D.
+    machines), or QT_D3D_ADAPTER_INDEX points at it. There every frame is drawn by the CPU
+    (measured: 27 fps and a 4 s freeze in the intro), so Lmonitor switches Qt to its software renderer.
     Any error: True (Qt's own checks still apply)."""
     try:
         ads = adapters()

@@ -17,7 +17,7 @@ Item {
     property color valueColor: Tokens.ypText
     property real hover: 0                         // 0..1 the part is pointed at
     property real reveal: 1                        // 0..1 (intro)
-    property bool plate: false                     // a backing plate (3D zoomed in: the model may be behind the text)
+    property bool plate: false                     // a backing plate (zoomed in: the drawing may be behind the text)
     property bool lineOn: true                     // false: the part's point is out of view (zoomed in): no line, no dot
     readonly property bool latin: !Tr.rtl
     opacity: reveal
