@@ -17,6 +17,8 @@ Item {
     property string part: ""
     property bool first: false
     property bool open: false
+    property string whyKind: ""                   // 1.41.0: a reading of this kind is missing -> its "i" (WhyDot)
+    property bool whyMissing: false
     readonly property var shown: facts.filter(function (f) { return f && f[1] !== "" && f[1] !== null && f[1] !== undefined })
     readonly property var seen: metrics.filter(function (x) { return x !== "" && x !== "—" && x !== undefined })
     width: parent ? parent.width : 400
@@ -33,6 +35,7 @@ Item {
                text: root.title; color: Tokens.text; font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }
         Row {                                     // the readings, left to right in both languages
             id: mrow
+            z: 1                                  // above the row's click area: the "i" takes its own click
             anchors.right: parent.right; anchors.rightMargin: 38; anchors.verticalCenter: parent.verticalCenter; spacing: 6
             layoutDirection: Tr.rtl ? Qt.RightToLeft : Qt.LeftToRight
             Text { visible: root.small !== ""; text: root.small; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 9; anchors.verticalCenter: parent.verticalCenter }
@@ -43,6 +46,7 @@ Item {
                       Text { text: root.seen[index] || ""; color: root.metricColors[index] || Tokens.text
                              font.family: Tokens.font; font.pointSize: 10.6; font.weight: Font.Bold } }
             }
+            WhyDot { kind: root.whyKind || "cpu"; missing: root.whyKind !== "" && root.whyMissing; anchors.verticalCenter: parent.verticalCenter }
         }
         Icon { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; name: "chev"; color: Tokens.dim; opacity: 0.75
                rotation: root.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } }

@@ -17,7 +17,7 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, Missing, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
@@ -590,6 +590,38 @@ class Backend:
             self._fl = (out, t)
         return (out, t) if with_time else out
 
+    # ---- why a reading shows "--" (1.41.0, engine.Missing)
+    def missing_facts(self):
+        """What Lmonitor knows for sure about its sensors right now (no guesses)."""
+        try:
+            cur = self.fps.current() if self.fps.alive else None
+        except Exception:
+            cur = None
+        return {"admin": bool(WinApi.admin), "driver": Missing.pawnio_installed(),
+                "lib": bool(self.cpu.available), "loading": bool(getattr(self.host, "loading", False)),
+                "stale": bool(self.cpu.stale), "safe": bool(self.safe_active),
+                "gpu_vendor": self.gpu.vendor(), "fps_alive": bool(self.fps.alive),
+                "fps_file": os.path.exists(Paths.PRESENTMON),
+                "game": cur is not None and cur[1].lower() not in SessionRecorder.IGNORE}
+
+    def missing_why(self):
+        """kind -> {cause, text, fix} for cpu / fan / gpu / fps (the window shows the one it needs)."""
+        f = self.missing_facts()
+        out = {k: Missing.why(k, f) for k in ("cpu", "fan", "fps")}
+        f["stale"] = bool(self.gpu.stale)
+        out["gpu"] = Missing.why("gpu", f)
+        return out
+
+    def restart_presentmon(self):
+        """The "--" fix for FPS: start the frame counter again (on the caller's thread)."""
+        try:
+            self.fps.stop()
+        except Exception:
+            pass
+        self._fps_try = 0.0
+        self.fps.start()
+        return self.fps.alive
+
     def _game_fps(self):
         """Frame rate of the game in front right now, or None (no game / not measured)."""
         try:
@@ -875,6 +907,7 @@ class Backend:
                        "fps": "ready" if fps.alive else (
                            "missing" if "not found" in (fps.status or "") else "idle")},
             "safe": {"active": self.safe_active, "game": self.safe_game},
+            "why": self.missing_why(),          # 1.41.0: why a reading shows "--" (engine.Missing)
             "now": self.now_box(),
             # every drive with a letter (Classic Home, 1.40.0): free / total in GB, % used
             "drives": [{"mount": r["mount"].rstrip("\\"), "free_gb": r["free"] / 1024 ** 3,

@@ -18,7 +18,7 @@ from PySide6.QtGui import QDesktopServices, QFontDatabase
 
 from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
-from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Settings, Theme, WinApi, sys32
+from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, Settings, Theme, WinApi, sys32
 from lmonitor.qt.tools import Tools
 
 
@@ -376,6 +376,19 @@ class Bridge(QObject):
         """The release page, to install by hand (offered after repeated failed installs)."""
         page = (self._info or {}).get("page") or "https://github.com/%s/releases/latest" % updater.REPO
         QDesktopServices.openUrl(QUrl(page))
+
+    @Slot(str)
+    def fixMissing(self, fix):
+        """The fix button next to a "--" (engine.Missing): only what the user clicked, nothing else.
+        admin: start Lmonitor again as administrator (Windows asks first); pawnio: the official
+        PawnIO page in the browser; presentmon: start the frame counter again (off the UI thread)."""
+        if fix == "admin":
+            if WinApi.relaunch_as_admin():       # the new copy waits until this one has closed
+                QCoreApplication.quit()
+        elif fix == "pawnio":
+            QDesktopServices.openUrl(QUrl(Missing.PAWNIO_URL))
+        elif fix == "presentmon":
+            threading.Thread(target=self._b.restart_presentmon, name="presentmon restart", daemon=True).start()
 
     @Slot()
     def quitApp(self):

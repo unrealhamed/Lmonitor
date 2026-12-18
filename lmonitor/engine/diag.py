@@ -607,3 +607,93 @@ class DiagRunner:
 
 
 # =============================================================== Safe Optimizer
+
+
+class Missing:
+    """Why a reading shows "--", and the fix when there is one (1.41.0).
+
+    The cause comes only from what Lmonitor knows for sure (facts gathered by the backend):
+    administrator rights, the PawnIO driver's service, the sensor library, the anti-cheat safe
+    mode, PresentMon. When none of them explains it, the answer is that this hardware does not
+    report the reading - never a guess. Kinds: "cpu" (temperature / power / clock through the
+    sensor library), "fan", "gpu", "fps". -> {"cause", "text", "fix"} ("fix" = "" when none).
+
+    Fixes the window offers: "admin" (start again as administrator), "pawnio" (the official
+    PawnIO page in the browser), "presentmon" (start the frame counter again)."""
+    PAWNIO_URL = "https://github.com/namazso/PawnIO.Setup/releases"
+    TEXTS = {
+        "reading": "Lmonitor is still reading the sensors - a few seconds after the start.",
+        "safe": "Paused while a game with anti-cheat runs (anti-cheat safe mode). It comes back when you close the game.",
+        "admin": "Lmonitor is not running as administrator, and Windows only gives this reading to administrators.",
+        "pawnio": "The PawnIO driver is not installed. Lmonitor needs it to read the processor's sensors.",
+        "library": "The sensor library did not start. Restarting Lmonitor usually fixes it; error.log has the details.",
+        "stopped": "The sensor stopped answering, so no old value is shown. It comes back by itself when it answers again.",
+        "unsupported": "This PC does not report this reading. Nothing to fix - some hardware simply has no sensor for it.",
+        "presentmon_file": "The frame counter (PresentMon.exe) is missing. Installing Lmonitor again puts it back.",
+        "presentmon": "The frame counter (PresentMon) is not running.",
+        "nogame": "No game is drawing frames right now. FPS shows as soon as a game is in front.",
+    }
+    FIXES = {"admin": "admin", "pawnio": "pawnio", "presentmon": "presentmon"}
+    _pawn = (None, 0.0)
+
+    @classmethod
+    def pawnio_installed(cls, now=None):
+        """True / False from the driver's own service key (readable without admin), None when it
+        cannot be read. Read again after 10 s (it can be installed while Lmonitor runs)."""
+        now = time.monotonic() if now is None else now
+        val, t = cls._pawn
+        if t and now - t < 10:
+            return val
+        try:
+            import winreg
+            try:
+                winreg.CloseKey(winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\PawnIO"))
+                val = True
+            except FileNotFoundError:
+                val = False
+        except Exception:
+            val = None
+        cls._pawn = (val, now)
+        return val
+
+    @classmethod
+    def why(cls, kind, f):
+        """f: admin, driver (True / False / None), lib (the sensor library loaded), loading, stale,
+        safe (the safe mode is on now), gpu_vendor, fps_alive, fps_file (PresentMon.exe exists),
+        game (a program draws frames in front)."""
+        cause = cls.cause(kind, f)
+        return {"cause": cause, "text": cls.TEXTS[cause], "fix": cls.FIXES.get(cause, "")}
+
+    @staticmethod
+    def cause(kind, f):
+        if kind in ("cpu", "fan"):
+            if f.get("loading"):
+                return "reading"
+            if kind == "cpu" and f.get("safe"):
+                return "safe"
+            if not f.get("admin"):
+                return "admin"
+            if f.get("driver") is False:
+                return "pawnio"
+            if not f.get("lib"):
+                return "library"
+            if f.get("stale"):
+                return "stopped"
+            return "unsupported"
+        if kind == "gpu":
+            if f.get("stale"):
+                return "stopped"
+            if f.get("gpu_vendor") != "nvidia" and not f.get("admin"):   # NVIDIA reads through its own driver
+                return "admin"
+            return "unsupported"
+        if kind == "fps":
+            if not f.get("admin"):
+                return "admin"
+            if f.get("fps_file") is False:
+                return "presentmon_file"
+            if not f.get("fps_alive"):
+                return "presentmon"
+            if not f.get("game"):
+                return "nogame"
+            return "unsupported"
+        return "unsupported"

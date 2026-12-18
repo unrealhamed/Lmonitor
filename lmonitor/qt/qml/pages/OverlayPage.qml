@@ -54,7 +54,7 @@ Item {
 
             Card {                                  // the preview over a game picture
                 id: prev
-                width: parent.width; height: scene.height + 48
+                width: parent.width; height: scene.height + 48 + (gaps.visible ? gaps.height + 8 : 0)
                 ScenePreview {
                     id: scene
                     y: 10; anchors.horizontalCenter: parent.horizontalCenter
@@ -69,6 +69,32 @@ Item {
                              : page.isGraph ? Tr.t("Preview - real numbers from the last minutes. Drag it to place it.")
                              : backend.overlay.groups.length > 0 ? Tr.t("Live preview - the numbers the game shows")
                              : Tr.t("Preview - demo numbers. In a game the real ones show here.") }
+                Row {                               // 1.41.0: readings the overlay cannot show here, each with its reason
+                    id: gaps
+                    objectName: "missingRow"
+                    readonly property var st: backend.dashboard.status || ({})
+                    readonly property var why: backend.dashboard.why || ({})
+                    readonly property var items: {
+                        var out = []
+                        if (backend.dashboard.ready) {
+                            if (st.cpu_sensor === false) out.push({k: "cpu", t: "CPU temperature"})
+                            if (st.gpu_sensor === false) out.push({k: "gpu", t: "GPU temperature"})
+                            if (why.fps && why.fps.cause !== "nogame" && why.fps.cause !== "unsupported") out.push({k: "fps", t: "FPS"})
+                        }
+                        return out
+                    }
+                    visible: items.length > 0
+                    anchors.horizontalCenter: parent.horizontalCenter; y: scene.y + scene.height + 32; spacing: 12
+                    Text { text: Tr.t("Shows -- in games:"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
+                           anchors.verticalCenter: parent.verticalCenter }
+                    Repeater {
+                        model: gaps.items
+                        Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter
+                              Text { text: Tr.t(modelData.t); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold
+                                     anchors.verticalCenter: parent.verticalCenter }
+                              WhyDot { kind: modelData.k; missing: true; anchors.verticalCenter: parent.verticalCenter } }
+                    }
+                }
                 Component { id: ovBar
                     OverlayBar { model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview; style: backend.settings } }
                 Component { id: ovCard

@@ -56,12 +56,14 @@ Item {
                     Column {
                         id: parts; width: parent.width
                         HwItem { first: true; icon: "chip"; title: page.cpu.name || Tr.t("Processor"); part: "cpu"
+                                 whyKind: "cpu"; whyMissing: !F.known(page.yc.temp)
                                  metrics: [page.n0(page.yc.use, "%"), page.n0(page.yc.temp, "°"), page.n0(page.yc.power, " W")]
                                  metricColors: [Tokens.text, Tokens.ypTemp(page.yc.temp, "cpu")]
                                  facts: [["Cores", page.cpu.cores ? Tr.line(page.cpu.cores + Tr.t(" cores") + (page.cpu.p_cores ? " (" + page.cpu.p_cores + " P + " + page.cpu.e_cores + " E)" : "") + " · " + page.cpu.threads + Tr.t(" threads")) : ""],
                                          ["In use", page.n0(page.yc.use, "%")], ["Temperature", page.n0(page.yc.temp, "°")],
                                          ["Power", page.n0(page.yc.power, " W")], ["Clock", page.mhz(page.yc.clock)]] }
                         HwItem { visible: page.gpu.discrete === true; icon: "gpu"; title: page.gpu.name || ""; part: "gpu"
+                                 whyKind: "gpu"; whyMissing: !F.known(page.yg.temp)
                                  metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
                                  metricColors: [Tokens.text, Tokens.ypTemp(page.yg.temp, "gpu")]
                                  facts: [["Video memory", page.gpu.vram_mb ? Math.round(page.gpu.vram_mb / 1024) + " GB" : ""], ["Driver", page.pc.driver || ""],
@@ -99,6 +101,7 @@ Item {
                             }
                         }
                         HwItem { icon: "fan"; title: Tr.t("Fans"); part: "fans"
+                                 whyKind: "fan"; whyMissing: !page.fans.length
                                  metrics: [page.fans.length ? F.rpm(Math.max.apply(null, page.fans)) : ""]
                                  facts: [["Reported", page.fans.length ? Tr.line(page.fans.length + Tr.t(" fans report their speed")) : Tr.t("No fan reports its speed to Windows here")],
                                          ["Each fan", page.fans.map(function (v) { return Math.round(v) }).join(" / ") + (page.fans.length ? " rpm" : "")]] }

@@ -66,7 +66,7 @@ from lmonitor.engine.sessions import (
     CoolingTrend, Alerts, Baseline, Insights, SessionAnalyzer, SessionRecorder, SessionReport,
     SessionStore, SessionView, windows_build)
 from lmonitor.engine.diag import (
-    DiagAnalyzer, DiagCollector, DiagRunner, ScanStore)
+    DiagAnalyzer, DiagCollector, DiagRunner, Missing, ScanStore)
 from lmonitor.engine.optimizer import (
     ChangeLog, GameSettings, Optimizer, PowerManager, Reg, SlowdownCheck,
     StartupManager, Storage, StorageCleaner, StorageGuard, TempCleaner)

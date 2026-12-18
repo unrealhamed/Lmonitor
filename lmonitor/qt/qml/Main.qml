@@ -361,6 +361,18 @@ Window {
                font.family: "Consolas"; font.pixelSize: 11 }
     }
     }
+    // 1.41.0: why a reading shows "--" (components/WhyDot.qml opens it), above every page
+    function explainMissing(kind, item) {
+        var p = item.mapToItem(why, item.width / 2, 0)
+        why.at = Qt.point(p.x, p.y); why.kind = kind
+    }
+    WhyBox {
+        id: why
+        z: 55
+        width: win.width / win.zoom; height: win.height / win.zoom
+        transform: Scale { xScale: win.zoom; yScale: win.zoom }
+    }
+    Shortcut { sequence: "Escape"; enabled: why.visible; onActivated: why.close() }
     SearchPalette {                          // Ctrl+K: go to any page by name
         id: palette
         z: 60

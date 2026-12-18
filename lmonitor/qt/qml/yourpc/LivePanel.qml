@@ -161,6 +161,7 @@ Item {
         LiveTrace { x: 12; y: 54; width: uc.width - 24; height: 26; keys: [uc.key]; colors: [uc.tone]; fillTop: 0 }
         Item {                                   // temperature, power, clock: one line, each at its own place
             id: nums                             // (a longer number never moves the others); from the left in Persian too
+            z: 1                                 // above the tile's click area: the "i" of a missing reading takes its own click
             x: 12; y: 86; width: uc.width - 22; height: 14
             Repeater {
                 model: 3
@@ -170,6 +171,8 @@ Item {
                     text: v; x: Tr.rtl ? nums.width - at - width : at
                     color: index === 0 ? Tokens.ypTemp(uc.temp, uc.kind) : Tokens.text
                     font.family: Tokens.font; font.pointSize: uc.width < 150 ? 7.3 : 7.8; font.weight: Font.Bold; font.features: { "tnum": 1 }
+                    WhyDot { x: parent.implicitWidth + 4; anchors.verticalCenter: parent.verticalCenter   // the numbers read left to right in both languages
+                             kind: uc.kind; missing: index === 0 && !F.known(uc.temp) }   // 1.41.0: why the "--"
                 }
             }
         }
@@ -234,7 +237,8 @@ Item {
                     model: lp.keys
                     ListRow { readonly property var it: lp.partOf(modelData)
                               minHeight: 42; icon: it.icon || ""; title: it.n || ""; value: it.v || ""
-                              clickable: true; onClicked: lp.pick(modelData) }
+                              clickable: true; onClicked: lp.pick(modelData)
+                              WhyDot { kind: "fan"; missing: modelData === "fans" && !lp.fansL.length } }
                 }
             }
             Item { width: 1; height: 1 }
