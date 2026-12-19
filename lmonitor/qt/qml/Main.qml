@@ -376,6 +376,13 @@ Window {
     Shortcut { sequence: "Escape"; enabled: why.visible; onActivated: why.close() }
     // 1.41.0: share a game session as a picture (components/ShareDialog.qml)
     function openShare(sid) { share.sid = sid }
+    ErrorReport {                               // 1.41.0: a new error can be reported (never by itself)
+        id: errReport
+        z: 54
+        visible: win.shown && !win.introOn && (offered || reading)
+        width: win.width / win.zoom; height: win.height / win.zoom
+        transform: Scale { xScale: win.zoom; yScale: win.zoom }
+    }
     ShareDialog {
         id: share
         z: 56

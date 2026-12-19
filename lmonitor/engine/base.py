@@ -498,6 +498,8 @@ class Settings:
                 # the three first-run screens (components/Onboarding.qml, 1.41.0): "pending" only on a new
                 # install (Settings.__init__), so people who update never see them
                 "onboard": "done",
+                "err_offer": True,      # 1.41.0: offer to report a new error (never sent by itself)
+                "err_seen": -1,         # error.log's size when last looked at (-1: not yet; old errors are not offered)
                 # warnings next to the clock (see class Alerts); every game keeps its own
                 # overlay settings (see Settings.begin_game)
                 "alerts_on": True, "profiles_on": True, "game_profiles": {},
@@ -535,7 +537,8 @@ class Settings:
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "alerts_on", "profiles_on",
                   "game_profiles", "autostart_on", "game_names", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
-                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "onboard")
+                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "onboard",
+                  "err_offer", "err_seen")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
@@ -730,6 +733,10 @@ class Settings:
             cfg["ov_design"] = "bar"
         if cfg.get("onboard") not in ("pending", "done"):
             cfg["onboard"] = "done"
+        if not isinstance(cfg.get("err_offer"), bool):
+            cfg["err_offer"] = True
+        if not isinstance(cfg.get("err_seen"), int) or isinstance(cfg.get("err_seen"), bool) or cfg["err_seen"] < -1:
+            cfg["err_seen"] = -1
         if cfg.get("ov_preset") not in ("",) + OverlayPresets.KEYS:
             cfg["ov_preset"] = ""
         if not isinstance(cfg["monitor"], str) or not cfg["monitor"] \

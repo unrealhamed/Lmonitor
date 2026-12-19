@@ -364,3 +364,88 @@ class Reports:
 
 
 # =============================================================== Telemetry
+
+
+class ErrorReport:
+    """1.41.0: a new entry in error.log can be reported in one click - never by itself.
+    Lmonitor notices that error.log grew (a file size, no reading), offers a report, shows the
+    whole text first, and only a click opens a prefilled GitHub issue in the browser; the person
+    sends it there (or not). The text: version, Windows, laptop / desktop, processor, graphics card
+    and the last error entries, with user names, the PC's name, e-mail addresses and folders removed."""
+    TAIL = 6                    # the newest entries in the report
+    MAX_URL = 7000              # GitHub's "new issue" link has to stay short
+    ISSUES = "https://github.com/%s/issues/new"
+
+    def __init__(self, path=None):
+        self.path = path or Paths.LOG_FILE
+
+    def size(self):
+        try:
+            return os.path.getsize(self.path)
+        except OSError:
+            return 0
+
+    def has_new(self, seen):
+        """New entries since `seen` (a byte size). A smaller file = it started again (200 KB)."""
+        n = self.size()
+        return n > 0 and n != seen
+
+    def entries(self, since=0):
+        """[(time, where, text)] of the file, oldest first; since: only what came after that byte size
+        (a smaller file started again: all of it)."""
+        try:
+            with open(self.path, "rb") as f:
+                if 0 < since < os.path.getsize(self.path):
+                    f.seek(since)
+                raw = f.read().decode("utf-8", errors="replace")
+        except OSError:
+            return []
+        out = []
+        for m in re.finditer(r"(?m)^\[(\d{4}-\d\d-\d\d [\d:]+)\] ?(.*)\n([\s\S]*?)(?=^\[\d{4}-\d\d-\d\d [\d:]+\]|\Z)", raw):
+            out.append((m.group(1), m.group(2).strip(), m.group(3).strip()))
+        return out
+
+    @staticmethod
+    def clean(text, names=None):
+        """No user name, PC name, e-mail address or folder in what is shown / sent. A path keeps
+        only Lmonitor's own part ("lmonitor/qt/...") or the file name."""
+        names = [n for n in (names if names is not None else
+                 (os.environ.get("USERNAME"), os.environ.get("COMPUTERNAME"), os.environ.get("USERDOMAIN")))
+                 if n and len(n) >= 2]
+        def path(m):
+            p = m.group(0).replace("\\", "/")
+            i = p.lower().rfind("/lmonitor/")
+            return "<...>" + p[i:] if i >= 0 else "<...>/" + p.rstrip("/").rsplit("/", 1)[-1]
+        t = re.sub(r"file:///(?:[A-Za-z]:)?[^\s\"'<>):]+", path, text)
+        t = re.sub(r"\b[A-Za-z]:[\\/][^\s\"'<>:|*?]+", path, t)
+        t = re.sub(r"\\\\[^\s\\\"']+\\[^\s\"'<>|*?]+", "<network path>", t)
+        t = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "<e-mail>", t)
+        for n in sorted(set(names), key=len, reverse=True):
+            t = re.sub(r"(?i)(?<![\w])" + re.escape(n) + r"(?![\w])", "<name>", t)
+        return t
+
+    def body(self, facts, names=None, since=0):
+        """The issue text (markdown); facts: version, windows, kind, cpu, gpu; since: only the new errors."""
+        ent = self.entries(since)[-self.TAIL:]
+        lines = ["**Lmonitor:** %s" % facts.get("version", "?"),
+                 "**Windows:** %s" % facts.get("windows", "?"),
+                 "**PC:** %s" % facts.get("kind", "?"),
+                 "**Processor:** %s" % (facts.get("cpu") or "?"),
+                 "**Graphics card:** %s" % (facts.get("gpu") or "?"),
+                 "", "**What I was doing:** ", "", "**The last errors (from error.log):**", "", "```"]
+        for when, where, text in ent:
+            lines.append("[%s] %s" % (when, where))
+            lines += text.splitlines()[-25:]
+            lines.append("")
+        lines.append("```")
+        return self.clean("\n".join(lines), names)
+
+    def url(self, repo, body):
+        from urllib.parse import quote
+        title = "Error report " + (re.search(r"\*\*Lmonitor:\*\* (\S+)", body) or [None, "?"])[1]
+        base = self.ISSUES % repo + "?labels=bug&title=" + quote(title) + "&body="
+        while len(base + quote(body)) > self.MAX_URL and "\n" in body:
+            head, _, rest = body.partition("```\n")        # drop the oldest error lines first
+            rest = rest.split("\n", 1)[1] if "\n" in rest else ""
+            body = head + "```\n" + rest
+        return base + quote(body)

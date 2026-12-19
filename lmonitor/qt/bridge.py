@@ -1088,6 +1088,26 @@ class Bridge(QObject):
         if self._b.set_setting("onboard", "done"):
             self.settingsTouched()
 
+    # ---- 1.41.0: report a new error - the person reads the whole text first, GitHub opens only on a click
+    @Slot(result=str)
+    def errorReportText(self):
+        return self._b.err_body
+
+    @Slot()
+    def errorReportOpen(self):
+        try:
+            QDesktopServices.openUrl(QUrl(self._b.error_url()))
+            self._b.error_seen()
+        except Exception:
+            Logger.error("error report open")
+
+    @Slot()
+    def errorReportDismiss(self):
+        try:
+            self._b.error_seen()
+        except Exception:
+            Logger.error("error report dismiss")
+
     @Property("QStringList", constant=True)
     def fonts(self):
         bad = {"wingdings", "wingdings 2", "wingdings 3", "webdings", "marlett",

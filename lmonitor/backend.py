@@ -17,7 +17,7 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, Missing, CoolingTest, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, Missing, CoolingTest, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
@@ -478,6 +478,7 @@ class Backend:
             self.telemetry.snap = {}            # nothing old is shown as if it were read now
             raise
         game_fps = self._game_fps()
+        self.error_check()
         if self.cooling_test.state == "running":          # 1.41.0: the cooling test records every reading
             try:
                 self.cooling_test.tick(self.telemetry.snap, [float(r) for _, r in self.fan_list() if r],
@@ -595,6 +596,66 @@ class Backend:
         with self._fl_lock:
             self._fl = (out, t)
         return (out, t) if with_time else out
+
+    # ---- report a new error (1.41.0, engine.ErrorReport): offered, shown, never sent by itself
+    ERR_EVERY = 15.0            # s between two looks at error.log's size
+    err_new = False             # error.log grew since it was last looked at
+    err_body = ""               # the report, made on the worker thread (the window only shows it)
+    _err_t, _err_size = 0.0, 0
+
+    @property
+    def error_report(self):
+        er = self.__dict__.get("_error_report")
+        if er is None:
+            er = self.__dict__["_error_report"] = ErrorReport()
+        return er
+
+    def error_check(self, now=None):
+        """Worker thread: has error.log grown? Only its size is read; the report text is made only
+        when there is something new (and only while the offer is on)."""
+        now = time.monotonic() if now is None else now
+        if now - self._err_t < self.ERR_EVERY:
+            return
+        self._err_t = now
+        try:
+            st = self.settings
+            size = self.error_report.size()
+            if st.data.get("err_seen", -1) < 0:     # first look (a new install or an update): older errors are not offered
+                self._err_mark(size)
+                return
+            if not st.data.get("err_offer", True) or not self.error_report.has_new(st.data["err_seen"]):
+                self.err_new = False
+                return
+            if not self.err_new or size != self._err_size:
+                self.err_body = self.error_report.body(self.error_facts(), since=st.data["err_seen"])
+                self._err_size = size
+            self.err_new = True
+        except Exception:
+            Logger.error("error report check")
+
+    def error_facts(self):
+        lay = self._layout if isinstance(self._layout, dict) else {}
+        return {"version": AppInfo.VERSION,
+                "windows": "%s %s (build %s)" % (platform.system(), platform.release(), windows_build()),
+                "kind": lay.get("kind") or "?",
+                "cpu": self.host.cpu_name_raw or self.telemetry.info.cpu_registry or "",
+                "gpu": self.gpu.display_name() or ""}
+
+    def error_seen(self):
+        """The person answered (opened the report or said not now): the next offer is for a newer error."""
+        self._err_mark(self._err_size or self.error_report.size())
+        self.err_new = False
+
+    def _err_mark(self, size):
+        st = self.settings
+        st.data["err_seen"] = size
+        if st.game and isinstance(st.base, dict):   # a game's own settings are in use: keep it in the normal ones too
+            st.base["err_seen"] = size
+        st.save()
+
+    def error_url(self):
+        from lmonitor import updater
+        return self.error_report.url(updater.REPO, self.err_body)
 
     # ---- the 5-minute cooling test (1.41.0, engine.CoolingTest; Tools > Cooling test)
     @property
@@ -939,6 +1000,7 @@ class Backend:
                            "missing" if "not found" in (fps.status or "") else "idle")},
             "safe": {"active": self.safe_active, "game": self.safe_game},
             "why": self.missing_why(),          # 1.41.0: why a reading shows "--" (engine.Missing)
+            "err_new": self.err_new and bool(self.settings.data.get("err_offer", True)),    # 1.41.0: offer a report
             "now": self.now_box(),
             # every drive with a letter (Classic Home, 1.40.0): free / total in GB, % used
             "drives": [{"mount": r["mount"].rstrip("\\"), "free_gb": r["free"] / 1024 ** 3,

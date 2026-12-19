@@ -72,7 +72,7 @@ from lmonitor.engine.optimizer import (
     ChangeLog, GameSettings, Optimizer, PowerManager, Reg, SlowdownCheck,
     StartupManager, Storage, StorageCleaner, StorageGuard, TempCleaner)
 from lmonitor.engine.reports import (
-    ReportBuilder, Reports)
+    ErrorReport, ReportBuilder, Reports)
 from lmonitor.engine.telemetry import (
     CalmNumbers, CardStatus, CpuLoad, OverlayModel, Telemetry, pretty_name)
 from lmonitor.engine.coolingtest import (

@@ -47,6 +47,10 @@ Item {
                                 : "Your PC lands on Home at every start. Esc or a click skips it."
                           ToggleSwitch { checked: page.s.intro !== "off"
                                          onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } } }
+                ListRow { icon: "info"; title: "Offer to report errors"                  // 1.41.0
+                          note: "When Lmonitor runs into an error, it offers a ready report. You read it first; only your click opens it on GitHub."
+                          ToggleSwitch { objectName: "errOffer"; checked: page.s.err_offer !== false
+                                         onToggled: function (v) { backend.setSetting("err_offer", v) } } }
             }
             ListGroup {
                 width: parent.width; title: "Appearance"
