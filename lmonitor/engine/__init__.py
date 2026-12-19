@@ -17,6 +17,7 @@ Dependency rule: the engine never imports a UI module.
   optimizer.py Registry, startup, power plans, game settings, cleaning, the optimizer and storage.
   reports.py Report building and the saved reports.
   telemetry.py Telemetry (the sampler), CPU load, card status, calm numbers and the overlay model.
+  coolingtest.py The 5-minute cooling test (1.41.0): a bounded processor load and its result.
 """
 import atexit
 import ctypes
@@ -74,9 +75,12 @@ from lmonitor.engine.reports import (
     ReportBuilder, Reports)
 from lmonitor.engine.telemetry import (
     CalmNumbers, CardStatus, CpuLoad, OverlayModel, Telemetry, pretty_name)
-from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, sessions, diag, optimizer, reports, telemetry)
+from lmonitor.engine.coolingtest import (
+    CoolingTest, CpuLoad5)
+from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, sessions, diag, optimizer, reports, telemetry,
+                             coolingtest)
 
-_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, sessions, diag, optimizer, reports, telemetry,)
+_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, sessions, diag, optimizer, reports, telemetry, coolingtest,)
 
 
 def _patch(name, value):

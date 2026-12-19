@@ -14,7 +14,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from lmonitor.engine import Logger, WinApi
 
-PAGES = ("diag", "opt", "storage", "reports", "sessions")
+PAGES = ("diag", "opt", "storage", "reports", "sessions", "cooling")
 
 
 class Tools(QObject):
@@ -58,6 +58,37 @@ class Tools(QObject):
     def sessions(self):
         return self._get("sessions")
 
+    coolingChanged = Signal()
+
+    @Property("QVariantMap", notify=coolingChanged)
+    def cooling(self):
+        return self._get("cooling")
+
+    # ---- the 5-minute cooling test (1.41.0)
+    @Slot(str)
+    def coolingStart(self, name):
+        self._b.cooling_test.start(name)
+        self._bridge.wakeSampler()
+        self._bump("cooling")
+
+    @Slot()
+    def coolingStop(self):
+        self._b.cooling_test.stop("user")
+        self._bump("cooling")
+
+    @Slot(float)
+    def coolingDelete(self, when):
+        self._b.cooling_test.delete(when)
+        self._bump("cooling")
+
+    @Slot(float, float, result="QVariantMap")
+    def coolingCompare(self, a, b):
+        items = {x.get("when"): x for x in self._b.cooling_test.load_all()}
+        if a not in items or b not in items:
+            return {}
+        a, b = sorted((a, b))                   # the older test first: "after" minus "before"
+        return self._b.cooling_test.compare(items[a], items[b])
+
     # ---- which page is open
     @Slot(str)
     def setPage(self, name):
@@ -93,6 +124,10 @@ class Tools(QObject):
         if name == "reports":
             return (b.reports.busy, b.reports.version, id(b.reports.last),
                     b.scanner.running, b.scanner.progress, b.scanner.version, b.slowdown.version)
+        if name == "cooling":
+            ct = b.cooling_test
+            return (ct.state, len(ct.rows), id(ct.result), self._cool_gen,
+                    b.telemetry.snap.get("c_temp") is not None)
         text, rec = b.sessions.status()
         if (self._state.get("sessions") or {}).get("items"):
             # the status text (its clock ticks every second) is shown only while the list is empty:
@@ -102,6 +137,7 @@ class Tools(QObject):
         return (b.sessions.version, text, rec, b.settings["sessions_on"], self._sess_gen)
 
     _sess_gen = 0
+    _cool_gen = 0
 
     paused = False                  # the window is hidden / minimized / behind a full-screen game
 
@@ -136,6 +172,8 @@ class Tools(QObject):
             Logger.error("qt tools poll " + name)
 
     def _bump(self, name=None):
+        if name == "cooling":
+            Tools._cool_gen += 1
         self._sig.pop(name or self._page, None)
         self._poll()
 

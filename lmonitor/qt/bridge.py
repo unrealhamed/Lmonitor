@@ -516,6 +516,10 @@ class Bridge(QObject):
             threading.Thread(target=self._update_job, args=(True,), daemon=True).start()
 
     def stop(self):
+        try:
+            self._b.cooling_test.stop("closed")     # the load ends with Lmonitor
+        except Exception:
+            pass
         self._stop.set()
         self._ov_wake.set()
         self._wake.set()
@@ -539,6 +543,10 @@ class Bridge(QObject):
             self._saver_seen.emit(saver)       # the QML side on the UI thread
         return covered
 
+    def wakeSampler(self):
+        """Read now (the cooling test just started: its first second must not wait for the slow idle pace)."""
+        self._wake.set()
+
     def _loop(self):
         while not self._stop.is_set():
             started = time.monotonic()
@@ -561,7 +569,8 @@ class Bridge(QObject):
                         Logger.error("qt sampler page")
             # behind a full-screen game the window is not drawn, but the readings go on
             # at their normal pace, so the charts have no holes when you come back
-            busy = self._ui_visible or (self.host is not None and self.host.wanted()) or self._hud_wanted()
+            busy = (self._ui_visible or (self.host is not None and self.host.wanted()) or self._hud_wanted()
+                    or self._b.cooling_test.state == "running")     # 1.41.0: every second while the cooling test runs
             self._b.idle = not busy and not self._hud_page and not getattr(self._b, "graph_fast", False)
             period = self._b.telemetry.interval if busy else self.HIDDEN_PERIOD
             # the time spent reading counts, so the readings stay evenly spaced

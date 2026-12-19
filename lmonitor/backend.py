@@ -17,7 +17,7 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, Missing, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, Missing, CoolingTest, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
@@ -478,6 +478,12 @@ class Backend:
             self.telemetry.snap = {}            # nothing old is shown as if it were read now
             raise
         game_fps = self._game_fps()
+        if self.cooling_test.state == "running":          # 1.41.0: the cooling test records every reading
+            try:
+                self.cooling_test.tick(self.telemetry.snap, [float(r) for _, r in self.fan_list() if r],
+                                       getattr(self.gpu, "thermal", None))
+            except Exception:
+                Logger.error("cooling test reading")
         # Reading the CPU sensors makes the sensor library visit every CPU core, which a game
         # can feel; while a game runs it is done every 2 s instead of every second. With nothing
         # on screen (idle, 1.29.0) it follows this reading's own pace (every 3.5 s): with
@@ -589,6 +595,31 @@ class Backend:
         with self._fl_lock:
             self._fl = (out, t)
         return (out, t) if with_time else out
+
+    # ---- the 5-minute cooling test (1.41.0, engine.CoolingTest; Tools > Cooling test)
+    @property
+    def cooling_test(self):
+        ct = self.__dict__.get("_cooling_test")
+        if ct is None:
+            ct = self.__dict__["_cooling_test"] = CoolingTest()
+        return ct
+
+    def tools_cooling(self):
+        """The Cooling test page: the state, the live readings, the result and the saved tests."""
+        ct = self.cooling_test
+        last = ct.rows[-1] if ct.rows else None
+        res = ct.result
+        words = CoolingTest.VERDICTS.get(res["verdict"]) if res else None
+        saved = list(reversed(ct.load_all()))
+        for s in saved:
+            s["date"] = self._date_text(s.get("when") or 0, True)
+        return {"state": ct.state, "secs": round(ct.secs()), "total": CoolingTest.DURATION, "name": ct.name,
+                "has_temp": self.telemetry.snap.get("c_temp") is not None,
+                "live": None if last is None else {"c_temp": last[1], "c_clk": last[2], "c_pow": last[3],
+                                                   "c_use": last[4], "g_temp": last[5], "fan": last[6]},
+                "line": [r[1] for r in ct.rows][-300:],
+                "result": res, "title": words[0] if words else "", "text": words[1] if words else "",
+                "saved": saved, "stop": [CoolingTest.CPU_STOP, CoolingTest.GPU_STOP]}
 
     # ---- why a reading shows "--" (1.41.0, engine.Missing)
     def missing_facts(self):

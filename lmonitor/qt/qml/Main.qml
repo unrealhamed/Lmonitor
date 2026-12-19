@@ -40,6 +40,7 @@ Window {
         {label: "Optimizer", src: "pages/OptimizerPage.qml", group: "tools", tool: "opt"},
         {label: "Storage", src: "pages/StoragePage.qml", group: "tools", tool: "storage"},
         {label: "PC check", src: "pages/ReportsPage.qml", group: "tools", tool: "reports"},
+        {label: "Cooling test", src: "pages/CoolingTestPage.qml", group: "tools", tool: "cooling"},
         {label: "Settings", src: "pages/PersonalizePage.qml", group: "set"},
         {label: "About", src: "pages/About.qml", group: "set"}
     ]

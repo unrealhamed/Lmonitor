@@ -79,7 +79,7 @@ chk("background mode is removed", getattr(WinApi, "set_background_mode", None) i
     and "set_background_mode" not in read("lmonitor", "qt", "bridge.py"))
 chk("the safe-mode program list is read on its own thread", 'BackgroundReader(self._safe_scan, 5.0' in read("lmonitor", "backend.py"))
 chk("behind a game the readings go on (charts have no holes afterwards)",
-    "busy = self._ui_visible or" in read("lmonitor", "qt", "bridge.py"))
+    "busy = (self._ui_visible or" in read("lmonitor", "qt", "bridge.py"))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

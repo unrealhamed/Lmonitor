@@ -184,6 +184,12 @@ Item {
                                 valueStrong: p.status === "warmer"
                             }
                         }
+                        ListRow {                               // 1.41.0: measure it now (Tools > Cooling test)
+                            objectName: "coolTestLink"
+                            icon: "thermo"; title: "5-minute cooling test"; chevron: true; clickable: true
+                            note: "Measure your cooling now - before and after cleaning, for example."
+                            onClicked: page.Window.window.goTo("Cooling test")
+                        }
                     }
                     ListGroup {                                 // ---- the warnings, each with its switch
                         width: parent.width; big: true; title: "Warn me about problems"
