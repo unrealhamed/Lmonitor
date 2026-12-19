@@ -16,6 +16,7 @@ Results: <folder>/report.json and pictures in <folder>/shots."""
 import ast
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -163,6 +164,11 @@ def main(argv):
     shots = os.path.join(folder, "shots")
     os.makedirs(os.path.join(folder, "Lmonitor"), exist_ok=True)
     os.makedirs(shots, exist_ok=True)
+    # 1.41.0: like a returning user (an update): no first-run screens and no What's new over the pages,
+    # so the pages and the measurements are the same as before those existed (they have their own tests)
+    ver = re.search(r'VERSION = "([^"]+)"', open(os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), encoding="utf-8").read())
+    with open(os.path.join(folder, "Lmonitor", "settings.json"), "w", encoding="utf-8") as f:
+        json.dump({"onboard": "done", "seen_version": ver.group(1) if ver else ""}, f)
     rep = {"folder": folder, "checks": [], "measure": {}}
     ok = [True]
 
