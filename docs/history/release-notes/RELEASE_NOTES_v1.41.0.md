@@ -16,7 +16,14 @@
 ### Better
 - **First start** - three short screens: which sensors work, pick your overlay, your hotkey.
 - **Errors** - when Lmonitor runs into an error, it offers a ready report; you read the whole text first and send it yourself.
-- **Laptop drawings** - a guide for adding your laptop's drawing yourself.
+- **Laptop drawings** - a guide for adding your laptop's drawing yourself. An ASUS TUF F15 that reports only one of its two fans now keeps its own drawing.
+- **Cooling over time** - compares your first week with your last week (it needed 6 weeks before), and is on Home too.
+- **Cooling test** - select saved tests and delete them, like sessions.
+- **Overlay page** - the graph overlay's settings are under Advanced; dragging the overlay in the preview no longer scrolls the page.
+
+### Fixed
+- A VPN (Surfshark) and other apps that keep redrawing were recorded as games.
+- The Persian hint in the cooling test's name field was drawn mirrored.
 
 <details><summary>For developers</summary>
 
@@ -24,7 +31,8 @@
 - `SessionRecorder` records `g_therm` (NVML clock-throttle reasons, thermal bits); `SessionReport.throttling()` / `throttle_line()`.
 - `engine.ErrorReport` (sanitised `error.log` entries, prefilled issue link); settings `err_offer`, `err_seen`.
 - `tools/validate_chassis.py`, `docs/CONTRIBUTING_LAPTOP_MAPS.md`, issue + pull request templates.
-- Tests `test_phase82` - `test_phase84`; removed `FitBar.qml`, `Gauge.qml`, the hidden 3D slides.
+- `components/HudSettings.qml` replaces `pages/HudPage.qml`; `CoolingTrend` windows 7 / 7 / 8 days; `SessionRecorder.IGNORE` grew; `hardware_layout.chassis` keeps the family when fewer fans are reported.
+- Tests `test_phase82` - `test_phase85`; removed `FitBar.qml`, `Gauge.qml`, the hidden 3D slides.
 </details>
 
 ---
@@ -45,6 +53,13 @@
 ### بهتر
 - **اولین اجرا** - سه صفحه‌ی کوتاه: کدام سنسورها کار می‌کنند، انتخاب اورلی، کلید میان‌بُر.
 - **خطاها** - وقتی Lmonitor به خطایی بخورد، یک گزارش آماده پیشنهاد می‌دهد؛ اول کل متن را می‌خوانی و خودت می‌فرستی.
-- **نقشه‌ی لپ‌تاپ‌ها** - یک راهنما برای اینکه خودت نقشه‌ی لپ‌تاپت را اضافه کنی.
+- **نقشه‌ی لپ‌تاپ‌ها** - یک راهنما برای اینکه خودت نقشه‌ی لپ‌تاپت را اضافه کنی. ASUS TUF F15 که فقط یکی از دو فنش را گزارش می‌کند حالا نقشه‌ی خودش را می‌گیرد.
+- **خنک‌کننده در طول زمان** - هفته‌ی اول را با هفته‌ی آخر مقایسه می‌کند (قبلاً ۶ هفته صبر لازم داشت) و در خانه هم هست.
+- **آزمون خنک‌کننده** - آزمون‌های ذخیره‌شده را مثل جلسه‌ها انتخاب و پاک کن.
+- **صفحه‌ی اورلی** - تنظیمات اورلی نمودار در بخش پیشرفته است؛ کشیدن اورلی در پیش‌نمایش دیگر صفحه را جابه‌جا نمی‌کند.
+
+### رفع شد
+- یک VPN (Surfshark) و برنامه‌های دیگری که مدام صفحه را دوباره می‌کشند به‌عنوان بازی ثبت می‌شدند.
+- متن راهنمای فارسی در کادر نام آزمون خنک‌کننده برعکس نشان داده می‌شد.
 
 </div>

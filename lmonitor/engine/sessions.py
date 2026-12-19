@@ -485,7 +485,21 @@ class SessionRecorder:
               "discord.exe", "steamwebhelper.exe", "steam.exe", "obs64.exe",
               "teams.exe", "slack.exe", "code.exe", "devenv.exe", "notepad.exe",
               "searchhost.exe", "startmenuexperiencehost.exe",
-              "shellexperiencehost.exe", "taskmgr.exe", "mspaint.exe"}
+              "shellexperiencehost.exe", "taskmgr.exe", "mspaint.exe",
+              # 1.41.0: apps whose window keeps redrawing in front (a VPN, chat, music, video, recording)
+              # were recorded as a game (Surfshark, 2 min at 42 FPS)
+              "surfshark.exe", "nordvpn.exe", "expressvpn.exe", "protonvpn.exe", "protonvpn.client.exe",
+              "windscribe.exe", "hotspotshield.exe", "cyberghost.exe", "openvpn-gui.exe", "warp.exe",
+              "cloudflare warp.exe", "telegram.exe", "whatsapp.exe", "signal.exe", "ms-teams.exe",
+              "zoom.exe", "skype.exe", "spotify.exe", "potplayermini64.exe", "potplayermini.exe",
+              "mpc-hc64.exe", "mpc-hc.exe", "mpc-be64.exe", "kmplayer.exe", "gom.exe", "obs32.exe",
+              "streamlabs obs.exe", "medal.exe", "nvidia app.exe", "nvidia share.exe",
+              "nvcontainer.exe", "nvidia overlay.exe", "msiafterburner.exe", "rtss.exe",
+              "epicgameslauncher.exe", "eadesktop.exe", "battle.net.exe", "galaxyclient.exe",
+              "ubisoftconnect.exe", "upc.exe", "riotclientservices.exe", "riotclientux.exe",
+              "photoshop.exe", "premiere pro.exe", "afterfx.exe", "resolve.exe", "blender.exe",
+              "idman.exe", "winrar.exe", "7zfm.exe", "photos.exe", "microsoft.photos.exe",
+              "video.ui.exe", "msedgewebview2.exe", "applicationframehost.exe", "systemsettings.exe"}
     SKIP_APPS = {"system idle process", "system", "registry", "memcompression", "memory compression", "secure system",
                  "presentmon.exe", "lmonitor.exe", "python.exe", "pythonw.exe",
                  "searchindexer.exe", "msmpeng.exe"}
@@ -1160,21 +1174,22 @@ class Baseline:
 
 
 class CoolingTrend:
-    """1.40.4: is this PC's cooling as good as in its first month? Dust in the fans and dried thermal
+    """1.40.4: is this PC's cooling as good as in its first week? (1.41.0: a week, not a month - the
+    shortest span with enough settled games on both sides; 6 weeks of waiting was too long.) Dust in the fans and dried thermal
     paste make a laptop slowly hotter - nobody notices from one day to the next.
     Not one game: every game session of 10 minutes or longer is a point (average temperature, load and
-    power of the CPU and of the GPU). A recent point is compared with the points of the first month
+    power of the CPU and of the GPU). A recent point is compared with the points of the first week
     at about the SAME power and the SAME load - from ANY game, because the chip does not care which
     game makes the heat; the same watts at a higher temperature means the heat leaves worse. Many such
-    comparisons over the last month decide (the middle of them), never one session. The points are
+    comparisons over the last week decide (the middle of them), never one session. The points are
     kept in cooling.json for years (the session file keeps only its newest 200)."""
     KEEP = 3000
     MIN_SECS = 600              # a session of 10 minutes or more (the temperature has settled)
     MIN_USE = {"c": 15, "g": 40}
-    EARLY_DAYS = 30             # the first month: from the first point on
-    RECENT_DAYS = 30            # "now": the last month
-    NEED_DAYS = 45              # before this much history there is nothing to compare
-    MIN_MATCHED = 4             # recent sessions that found twins in the first month
+    EARLY_DAYS = 7              # the first week: from the first point on (1.41.0: was a month)
+    RECENT_DAYS = 7             # "now": the last week (was a month)
+    NEED_DAYS = 8               # before this much history there is nothing to compare (was 45 days)
+    MIN_MATCHED = 4             # recent sessions that found twins in the first week
     MIN_TWINS = 2               # first-month points behind each comparison
     POWER_NEAR = 0.12           # same power: within 12 %
     USE_NEAR = 15               # and the same load: within 15 points
@@ -1273,13 +1288,13 @@ class CoolingTrend:
 
     @classmethod
     def insight(cls, st):
-        """A Home insight when a part runs clearly warmer than in its first month, else None."""
+        """A Home insight when a part runs clearly warmer than in its first week, else None."""
         hot = [(n, st[k]["diff"]) for k, n in (("cpu", "processor"), ("gpu", "graphics card"))
                if (st.get(k) or {}).get("status") == "warmer" and st[k]["diff"] >= cls.CLEAN]
         if not hot:
             return None
         name, d = max(hot, key=lambda x: x[1])
-        return {"sev": "notice", "text": "Your %s runs about %d° hotter than in its first month." % (name, round(d)),
+        return {"sev": "notice", "text": "Your %s runs about %d° hotter than in its first week." % (name, round(d)),
                 "why": "At the same power and load, in all your recent games. Cleaning the fans and new thermal paste usually bring it back.",
                 "go": "Hardware", "icon": "fan"}
 

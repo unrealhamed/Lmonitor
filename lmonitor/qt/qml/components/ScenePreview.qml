@@ -39,6 +39,9 @@ Item {
         Loader { id: ld; sourceComponent: root.overlay }
         MouseArea {
             anchors.fill: parent
+            // 1.41.0 fix: the page around it scrolls - without this the page took over a mostly vertical
+            // drag (it scrolled and bounced, the overlay stayed behind half way)
+            preventStealing: true
             cursorShape: box.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             property point from: Qt.point(0, 0)
             property point at: Qt.point(0, 0)
@@ -54,6 +57,8 @@ Item {
                 if (moved) root.placed(box.dx, box.dy)
                 box.dragging = false
             }
+            onCanceled: box.dragging = false        // back to the saved place
+
         }
     }
 }

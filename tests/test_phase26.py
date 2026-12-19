@@ -145,9 +145,10 @@ chk("top-edge drag is off while a full-screen game is in front", "on_handle and 
 chk("place from the preview", "def place(self, fx, fy)" in ov)
 win = read("lmonitor", "qt", "qml", "HudWindow.qml")
 chk("the window takes the mouse only while it is grabbed", "enabled: w.st.grab" in win)
-page = read("lmonitor", "qt", "qml", "pages", "HudPage.qml")
+page = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")       # 1.41.0: the Graph preset there
+hs = read("lmonitor", "qt", "qml", "components", "HudSettings.qml")
 chk("drag in the preview", "backend.placeHud(" in page)
-chk("real time in the time-span choice", 'model: ["10 s", "1 min"]' in page and "readonly property var windows: [0, 60]" in page)
+chk("real time in the time-span choice", 'model: ["10 s", "1 min"]' in hs and "readonly property var windows: [0, 60]" in hs)
 chk("preview reads only while the page is open", "setHudPageOpen(true)" in page and "setHudPageOpen(false)" in page)
 
 # ---- the place math (HudHost.place / relative) without a screen

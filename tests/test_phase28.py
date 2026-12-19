@@ -59,8 +59,8 @@ app = read("lmonitor", "qt", "app.py")
 chk("two overlay windows are made", "for i in range(2):" in app and 'setProperty("slot", i)' in app)
 br = read("lmonitor", "qt", "bridge.py")
 chk("the page talks to one overlay by number", "def setHudSetting(self, n, key, value)" in br and "def hudStyles" in br)
-page = read("lmonitor", "qt", "qml", "pages", "HudPage.qml")
-chk("page: pick Graph 1 / Graph 2", '"Graph 1", "Graph 2"' in page and "backend.setHudSetting(page.n" in page)
+page = read("lmonitor", "qt", "qml", "components", "HudSettings.qml")   # 1.41.0: under Overlay > Advanced
+chk("page: pick Graph 1 / Graph 2", '"Graph 1", "Graph 2"' in page and "backend.setHudSetting(hs.n" in page)
 chk("no move button any more", "Move with mouse" not in page and "setHudMoving" not in br)
 
 # ---- floating: the rule that decides when the window takes the mouse

@@ -13,6 +13,12 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - A new error can be reported in one click: you read the whole text first and send it yourself
 - Laptop drawings: a guide, issue and pull request templates and a validator for new families
 - Home is one page (Your PC, or Classic from Settings)
+- Overlay page: Style and Density come from the presets; the graph overlay's settings are under Advanced (no tab of its own)
+- Dragging the overlay in the preview no longer scrolls the page and leaves it half way (every overlay kind)
+- Cooling over time: your first week against your last week (was a month; about 8 days to wait instead of 6 weeks); also on Home > System
+- Cooling test: saved tests can be selected and deleted; the Persian hint in the name field is no longer mirrored
+- A VPN (Surfshark) and other apps that keep redrawing are no longer recorded as games
+- A laptop that reports fewer fans than its family keeps its own drawing (ASUS TUF F15 FX507ZC4)
 - Removed: two unused components, the hidden 3D slides and their texts; about 1 MB less Qt files in the build
 
 ## 1.40.4

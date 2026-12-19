@@ -35,7 +35,6 @@ Window {
         {label: "Graphs", src: "pages/GraphsPage.qml", group: "graphs", live: true},
         {label: "Network usage", src: "pages/NetUsagePage.qml", group: "graphs", live: true},
         {label: "Overlay", src: "pages/OverlayPage.qml", group: "ovl"},
-        {label: "Graph overlay", src: "pages/HudPage.qml", group: "ovl"},
         {label: "Sessions", src: "pages/SessionsPage.qml", group: "ses", tool: "sessions"},
         {label: "Optimizer", src: "pages/OptimizerPage.qml", group: "tools", tool: "opt"},
         {label: "Storage", src: "pages/StoragePage.qml", group: "tools", tool: "storage"},
@@ -65,7 +64,8 @@ Window {
     function groupOf(i) { return pages[i] ? pages[i].group : "home" }
     property var lastIn: ({})                // the page each group opened last
     function indexOfLabel(name) {
-        var alias = {"Home": classicHome ? "Classic" : "Your PC", "Personalize": "Settings"}
+        var alias = {"Home": classicHome ? "Classic" : "Your PC", "Personalize": "Settings",
+                     "Graph overlay": "Overlay"}       // 1.41.0: its settings are under Overlay > Advanced
         name = alias[name] || name
         for (var i = 0; i < pages.length; ++i) if (pages[i].label === name) return i
         return -1

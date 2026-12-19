@@ -5,7 +5,9 @@ import "../components"
 
 // Overlay settings. 1.41.0: a simple view first - one switch, four presets (Minimal, Full, Card,
 // Graph; OverlayPresets in the engine), where it sits and its hotkey - and every other setting under
-// "Advanced". Settings that match no preset show "Custom" and keep working as before. Every control
+// "Advanced". Settings that match no preset show "Custom" and keep working as before. Style and density
+// come only from the presets; the graph overlay's own settings (HudSettings) are under Advanced when the
+// Graph preset is on - it has no page of its own any more. Every control
 // writes through the backend (engine validation) and is saved to settings.json. The preview is the
 // same OverlayBar / OverlayCard / GraphHud the game shows.
 Item {
@@ -17,8 +19,9 @@ Item {
     readonly property var place: backend.overlayPlace
     readonly property string preset: backend.overlayPreset
     readonly property bool isGraph: preset === "graph"
-    readonly property var h: backend.hudStyles[0] || ({})          // the first graph overlay
-    readonly property var hudRel: (backend.hudStates[0] || ({rel: {x: 1, y: 0}})).rel
+    property int hudN: 0                                           // the graph overlay shown and set: 0 / 1
+    readonly property var h: backend.hudStyles[hudN] || ({})
+    readonly property var hudRel: (backend.hudStates[hudN] || ({rel: {x: 1, y: 0}})).rel
     onIsGraphChanged: backend.setHudPageOpen(isGraph)              // its preview reads live charts
     property alias more: disc.open
     property alias advanced: adv.open
@@ -62,7 +65,7 @@ Item {
                     fx: page.isGraph ? page.hudRel.x : page.place.x; fy: page.isGraph ? page.hudRel.y : page.place.y
                     minScale: 0.3
                     overlay: page.isGraph ? ovHud : page.isCard ? ovCard : ovBar        // also while it is switched off
-                    onPlaced: function (x, y) { if (page.isGraph) backend.placeHud(0, x, y); else backend.placeOverlay(x, y) }
+                    onPlaced: function (x, y) { if (page.isGraph) backend.placeHud(page.hudN, x, y); else backend.placeOverlay(x, y) }
                 }
                 Note { anchors.horizontalCenter: parent.horizontalCenter; y: scene.y + scene.height + 11
                        text: !backend.overlayOn ? Tr.t("Preview - the overlay is off. Turn it on to see it in games.")
@@ -100,7 +103,7 @@ Item {
                 Component { id: ovCard
                     OverlayCard { objectName: "previewCard"; model: backend.overlay.card ? backend.overlay : backend.preview; style: backend.settings } }
                 Component { id: ovHud
-                    GraphHud { info: backend.huds[0] || ({items: [], accent: "#35d6ff"}); style: page.h; animate: page.visible } }
+                    GraphHud { info: backend.huds[page.hudN] || ({items: [], accent: "#35d6ff"}); style: page.h; animate: page.visible } }
             }
 
             Card {                                  // ---- the presets
@@ -159,7 +162,7 @@ Item {
                                         cells: page.isGraph ? ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]
                                                             : ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]
                                         value: page.isGraph ? (page.h.hud_pos || "") : page.s.pos
-                                        onPicked: function (v) { if (page.isGraph) backend.setHudSetting(0, "hud_pos", v); else backend.setSetting("pos", v) } } }
+                                        onPicked: function (v) { if (page.isGraph) backend.setHudSetting(page.hudN, "hud_pos", v); else backend.setSetting("pos", v) } } }
                 }
                 ListGroup {
                     width: parent.w; title: "Hotkey"
@@ -169,36 +172,26 @@ Item {
                     ListRow { visible: !page.isGraph; title: "See it now"; note: "Shows the overlay for a moment"
                               Pill { small: true; icon: "play"; label: Tr.t("Try"); onClicked: backend.tryReveal() } }
                     ListRow { visible: page.isGraph; icon: "key"; title: "F10 shows and hides it"
-                              ToggleSwitch { checked: page.h.hud_mode === "hotkey"; onToggled: function (v) { backend.setHudSetting(0, "hud_mode", v ? "hotkey" : "always") } } }
+                              ToggleSwitch { checked: page.h.hud_mode === "hotkey"; onToggled: function (v) { backend.setHudSetting(page.hudN, "hud_mode", v ? "hotkey" : "always") } } }
                 }
             }
 
             Disclose { id: adv; text: "Advanced"; objectName: "advanced" }
 
-            ListGroup {                             // ---- the graph overlay has its own page
+            HudSettings {                           // ---- the graph overlay's own settings
                 visible: page.advanced && page.isGraph
                 width: parent.width
-                ListRow { icon: "graph"; title: "Graph overlay settings"; note: "Charts, colors, size, and a second graph overlay"
-                          clickable: true; onClicked: page.Window.window.goTo("Graph overlay") }
+                n: page.hudN
+                onPicked: function (i) { page.hudN = i }
             }
             Row {
-                visible: page.advanced
+                visible: page.advanced && !page.isGraph
                 width: parent.width; spacing: 14
                 readonly property real w: (width - 14) / 2
                 Column {                            // ---- design
                     width: parent.w; spacing: 22
                     ListGroup {
                         width: parent.width; title: "Design"
-                        ListRow { title: "Style"
-                                  note: page.isCard ? "Card: FPS, CPU, GPU and RAM in one small card." : "Bar: one slim line of numbers - the least space over your game."
-                                  Segmented { model: ["Bar", "Card"]; index: page.isCard ? 1 : 0
-                                              onPicked: function (i) { backend.setSetting("ov_design", i === 1 ? "card" : "bar") } } }
-                        ListRow { visible: !page.isCard; title: "Density"
-                                  note: ({compact: "FPS and usage only.", balanced: "Usage, temperatures and FPS lows.",
-                                          detailed: "Everything, plus the graph.", "": "You picked the numbers yourself."})[backend.density] || ""
-                                  Segmented { model: ["Compact", "Balanced", "Detailed"]
-                                              index: ["compact", "balanced", "detailed"].indexOf(backend.density)
-                                              onPicked: function (i) { backend.setDensity(["compact", "balanced", "detailed"][i]) } } }
                         ListRow { visible: !page.isCard; title: "Direction"
                                   Segmented { model: ["Horizontal", "Vertical"]; index: page.s.layout === "v" ? 1 : 0
                                               onPicked: function (i) { backend.setSetting("layout", i === 1 ? "v" : "h") } } }
@@ -244,7 +237,7 @@ Item {
                                         }
                                     }
                                 }
-                                Note { width: parent.width; text: Tr.t("Picking numbers here makes the density your own.") }
+                                Note { width: parent.width; text: Tr.t("Picking numbers here makes the overlay your own (Custom).") }
                             }
                         }
                     }

@@ -206,7 +206,7 @@ chk("Hardware: warnings switch and recent warnings", "backend.setAlertsOn" in hw
 chk("About: update notes and privacy", "backend.update.notes" in about and "Your data and privacy" in about)
 # 1.40.0: pages in groups (sidebar) - every page is still there
 chk("every page is still in the window", all(('label: "%s", src:' % l) in main for l in ("Your PC", "Classic", "Graphs", "Network usage",
-    "Hardware", "Overlay", "Graph overlay", "Sessions", "Optimizer", "Storage", "PC check", "Settings", "About")))
+    "Hardware", "Overlay", "Sessions", "Optimizer", "Storage", "PC check", "Settings", "About")))
 fa = q("Lmonitor", "fa.js")
 need = ("Settings for each game", "Warn me about problems", "Recent warnings", "What we noticed", "Not measured",
         "Compare with another session", "Save as picture", "Before and after", "Your data and privacy",

@@ -263,6 +263,28 @@ Item {
                           note: lp.alerts.length ? Tr.line(Tr.t(lp.alerts[0].title) + " · " + lp.alerts[0].when) : "No warnings so far"
                           clickable: true; onClicked: lp.Window.window.goTo("Hardware")
                           Tag { visible: lp.alertsOpen > 0; tone: Tokens.hot; text: Tr.line(lp.alertsOpen + Tr.t(" open")) } }
+                ListRow {                        // 1.41.0: cooling over time (Hardware has the whole of it)
+                    id: coolRow
+                    objectName: "homeCooling"
+                    readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
+                    readonly property var parts: c ? ["cpu", "gpu"].map(function (k) { return c[k] || ({}) })
+                                                       .filter(function (x) { return x.status && x.status !== "none" }) : []
+                    readonly property real worst: { var w = -99; for (var i = 0; i < parts.length; ++i) if (parts[i].diff !== undefined && parts[i].status !== "learning") w = Math.max(w, parts[i].diff); return w }
+                    readonly property bool known: worst > -99
+                    readonly property int days: { var d = 0; for (var i = 0; i < parts.length; ++i) d = Math.max(d, parts[i].days || 0); return d }
+                    readonly property int matched: { var m = 0; for (var i = 0; i < parts.length; ++i) m = Math.max(m, parts[i].matched || 0); return m }
+                    readonly property real clean: c && c.clean ? c.clean : 6
+                    icon: "fan"; title: "Cooling over time"; noteLines: 2
+                    note: !parts.length ? "Not enough games yet"
+                          : !known ? (days < (c.need_days || 8) ? Tr.line(Tr.t("A fair comparison needs about 8 days of games: ") + days + Tr.t(" days so far"))
+                                                                : Tr.line(matched + Tr.t(" of 4 recent sessions compared so far")))
+                          : worst >= clean ? "Runs hotter than in its first week"
+                          : worst >= 3 ? "A little warmer than in its first week" : "Cooling as good as in its first week"
+                    value: !known ? "" : Math.abs(worst) < 3 ? Tr.t("As before") : (worst > 0 ? "+" : "−") + Math.abs(Math.round(worst)) + "°"
+                    valueColor: !known ? Tokens.sub : worst >= clean ? Tokens.hot : worst >= 3 ? Tokens.orange : Tokens.good
+                    valueStrong: known && worst >= 3
+                    clickable: true; onClicked: lp.Window.window.goTo("Hardware")
+                }
                 ListRow { icon: "bolt"; title: "Disk"; noteLines: 2
                           note: lp.sysDrive ? Tr.t(F.driveLabel(lp.sysDrive.kind)) + " C:" : ""
                           clickable: lp.sysDrive !== null && lp.sysDrive.kind !== "usb"

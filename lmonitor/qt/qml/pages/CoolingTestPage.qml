@@ -14,6 +14,11 @@ Item {
     property bool warned: false                  // the warning was read and accepted
     property var pickA: null                     // two saved tests to compare (their "when")
     property var pickB: null
+    property bool selecting: false               // "Select" mode: pick saved tests to delete (like Sessions)
+    property var picked: ({})                    // "when" -> true
+    function togglePick(w) { var o = Object.assign({}, picked); if (o[w]) delete o[w]; else o[w] = true; picked = o }
+    function pickedList() { return Object.keys(picked).map(function (x) { return parseFloat(x) }) }
+    function endSelect() { selecting = false; picked = ({}) }
     function deg(v) { return v === null || v === undefined ? "—" : Math.round(v) + " °C" }
     function mhz(v) { return v === null || v === undefined ? "—" : Math.round(v) + " MHz" }
     function sgn(v, u) { return v === null || v === undefined ? "—" : (v > 0 ? "+" : "") + Math.round(v) + u }
@@ -76,8 +81,9 @@ Item {
                                 horizontalAlignment: Tr.rtl ? TextInput.AlignRight : TextInput.AlignLeft
                                 Text { visible: nameIn.text === "" && !nameIn.activeFocus; anchors.fill: parent; verticalAlignment: Text.AlignVCenter
                                        horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft
-                                       text: Tr.t("Name, e.g. Before cleaning"); color: Tokens.dim; font: nameIn.font
-                                       transform: Scale { origin.x: nameIn.width / 2; xScale: Tr.rtl ? -1 : 1 } }
+                                       // 1.41.0 fix: no flip of its own - the field around it is already flipped back
+                                       // (two flips drew the Persian hint mirrored)
+                                       text: Tr.t("Name, e.g. Before cleaning"); color: Tokens.dim; font: nameIn.font }
                             }
                         }
                         Pill { objectName: "coolStart"; primary: true; icon: "play"; label: Tr.t("Start the test"); onClicked: tools.coolingStart(nameIn.text) }
@@ -141,31 +147,50 @@ Item {
                 Column {
                     id: savedCol
                     x: 22; y: 20; width: parent.width - 44; spacing: 10
-                    Text { text: Tr.t("Saved tests"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.3; font.weight: Font.DemiBold }
+                    Item { width: parent.width; height: 30
+                           Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Saved tests"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.3; font.weight: Font.DemiBold }
+                           Pill { objectName: "coolSelect"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true
+                                  label: page.selecting ? Tr.t("Cancel") : Tr.t("Select")
+                                  onClicked: { if (page.selecting) page.endSelect(); else { page.selecting = true; page.pickA = null; page.pickB = null } } } }
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
-                           text: Tr.t("Pick two to compare them (for example before and after cleaning).") }
+                           text: page.selecting ? Tr.t("Pick the tests to delete.") : Tr.t("Pick two to compare them (for example before and after cleaning).") }
                     Repeater {
                         model: page.d.saved || []
                         Rectangle {
-                            readonly property bool on: modelData.when === page.pickA || modelData.when === page.pickB
+                            readonly property bool on: page.selecting ? !!page.picked[modelData.when] : (modelData.when === page.pickA || modelData.when === page.pickB)
+                            readonly property real dx: page.selecting ? 30 : 0
                             width: savedCol.width; height: 48; radius: 10
                             color: on ? Tokens.accentA(0.12) : Tokens.well; border.width: on ? 1 : 0; border.color: Tokens.accent
-                            Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                            Text { x: 220; anchors.verticalCenter: parent.verticalCenter; text: Tr.line(modelData.date || ""); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6 }
+                            Check { visible: page.selecting; x: 12; anchors.verticalCenter: parent.verticalCenter; checked: parent.on }
+                            Text { x: 14 + parent.dx; anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
+                            Text { x: 220 + parent.dx; anchors.verticalCenter: parent.verticalCenter; text: Tr.line(modelData.date || ""); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6 }
                             Text { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                                    text: (modelData.score !== null && modelData.score !== undefined ? Tr.t("Score") + " " + modelData.score + "  ·  " : "") + page.deg(modelData.cpu_end)
                                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.Bold }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                         onClicked: { var w = modelData.when
+                                                     if (page.selecting) { page.togglePick(w); return }
                                                      if (w === page.pickA) page.pickA = null
                                                      else if (w === page.pickB) page.pickB = null
                                                      else if (page.pickA === null) page.pickA = w
                                                      else page.pickB = w } }
                         }
                     }
+                    Item {                               // delete what was picked
+                        id: delBar
+                        visible: page.selecting
+                        width: parent.width; height: 30
+                        readonly property int n: page.pickedList().length
+                        Text { x: 4; anchors.verticalCenter: parent.verticalCenter; color: Tokens.sub; font.family: Tokens.font; visible: !delBtn.asking
+                               font.pointSize: 8.8; text: Tr.line(delBar.n + Tr.t(" test(s) picked")) }
+                        ConfirmButton { id: delBtn; objectName: "coolDelete"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                        danger: true; small: true; icon: "trash"; ready: delBar.n > 0; label: Tr.t("Delete")
+                                        question: Tr.line(Tr.t("Delete ") + delBar.n + Tr.t(" test(s)?"))
+                                        onConfirmed: { tools.coolingDeleteMany(page.pickedList()); page.endSelect() } }
+                    }
                     Rectangle {
                         objectName: "coolCompare"
-                        visible: page.pickA !== null && page.pickB !== null
+                        visible: !page.selecting && page.pickA !== null && page.pickB !== null
                         width: parent.width; height: visible ? cmpRow.height + 24 : 0; radius: 10; color: Tokens.tint(Tokens.accent, 0.08)
                         Flow { id: cmpRow; x: 14; y: 12; width: parent.width - 28; spacing: 22
                                Repeater { model: [["Last minute", page.sgn(page.cmp.cpu_end, " °C")], ["Hottest", page.sgn(page.cmp.cpu_max, " °C")],

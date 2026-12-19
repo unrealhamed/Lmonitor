@@ -82,12 +82,15 @@ chk("page: four preset tiles + Custom", all('key: "%s"' % k in op for k in P.KEY
 chk("page: position and hotkey in the simple view, the rest under Advanced",
     'title: "Position"' in op and 'title: "Hotkey"' in op and 'Disclose { id: adv; text: "Advanced"' in op
     and "visible: page.advanced" in op)
-chk("page: all the old settings are still there", all(x in op for x in (
-    '"ov_design"', "backend.setDensity(", '"layout"', '"text"', '"alpha"', '"card_size"', '"card_alpha"', "backend.setShow(",
+# 1.41.0: Style and Density come only from the presets (the user asked to remove them from Advanced)
+chk("page: Style and Density only through the presets", "backend.setDensity(" not in op and 'backend.setSetting("ov_design"' not in op)
+chk("page: all the other old settings are still there", all(x in op for x in (
+    '"layout"', '"text"', '"alpha"', '"card_size"', '"card_alpha"', "backend.setShow(",
     '"monitor"', '"show_mode"', '"hotkey_secs"', "backend.setMoving(", "backend.moveGroup(", '"profiles_on"',
     '"safe_mode"', "backend.resetSettings()")))
-chk("page: the Graph preset previews the graph overlay and links to its own page",
-    "page.isGraph ? ovHud" in op and 'goTo("Graph overlay")' in op and "backend.setHudPageOpen(isGraph)" in op)
+chk("page: the Graph preset previews the graph overlay and shows its settings under Advanced",
+    "page.isGraph ? ovHud" in op and "HudSettings {" in op and "visible: page.advanced && page.isGraph" in op
+    and "backend.setHudPageOpen(isGraph)" in op and 'goTo("Graph overlay")' not in op)
 mq = read("lmonitor", "qt", "qml", "Main.qml")
 chk("sidebar: 'On' and the footer count the graph overlay too", 'backend.overlayOn ? Tr.t("On")' in mq
     and 'backend.overlayOn ? Tr.t("Overlays wait for a game")' in mq)

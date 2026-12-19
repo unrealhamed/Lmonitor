@@ -1,0 +1,93 @@
+"""1.41.0 phase 7 - the user's list after the first 1.41.0 build:
+- the overlay preview: a mostly vertical drag is no longer taken over by the scrolling page (every overlay kind)
+- Overlay > Advanced: no Style / Density (the presets set them); the graph overlay's settings moved there
+  (HudSettings, no page of its own, no "Gaming HUD" style, no second place grid)
+- a VPN (Surfshark) and other always-redrawing apps are not recorded as games
+- a laptop whose Windows reports FEWER fans than its family keeps the family drawing (ASUS TUF F15 FX507ZC4)
+- Cooling test: the Persian hint in the name field is no longer mirrored; saved tests: Select + Delete
+- Cooling over time: the first week against the last week (was a month, 6 weeks to wait); a row on Home"""
+import io, json, os as _os, sys, tempfile
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+ok = bad = 0
+def chk(name, cond):
+    global ok, bad
+    ok, bad = ok + bool(cond), bad + (not cond)
+    print(("PASS " if cond else "FAIL ") + name)
+read = lambda *p: io.open(_os.path.join(ROOT, *p), encoding="utf-8").read()
+Q = ("lmonitor", "qt", "qml")
+
+import lmonitor.engine as E
+from lmonitor import hardware_layout as hl
+
+# ---- 1. the drag in the preview
+sp = read(*Q, "components", "ScenePreview.qml")
+chk("preview: the page cannot take the drag over", "preventStealing: true" in sp and "onCanceled: box.dragging = false" in sp)
+
+# ---- 2. Overlay page: Style / Density only through the presets, graph overlay settings under Advanced
+op = read(*Q, "pages", "OverlayPage.qml")
+hs = read(*Q, "components", "HudSettings.qml")
+mq = read(*Q, "Main.qml")
+chk("no Style or Density rows", 'model: ["Bar", "Card"]' not in op and "backend.setDensity(" not in op)
+chk("graph settings under Advanced, bar settings hidden for the Graph preset",
+    "visible: page.advanced && page.isGraph" in op and "visible: page.advanced && !page.isGraph" in op)
+chk("Graph 1 / Graph 2: preview, place and hotkey follow the pick",
+    "backend.placeHud(page.hudN" in op and 'backend.setHudSetting(page.hudN, "hud_pos"' in op
+    and 'backend.setHudSetting(page.hudN, "hud_mode"' in op and "page.hudN = i" in op)
+chk("no 'Gaming HUD' style and no second place grid", "Gaming HUD" not in hs and "PosGrid" not in hs and '"hud_style"' not in hs)
+chk("second graph overlay can be switched on there", 'backend.setHudSetting(1, "hud_on"' in hs)
+chk("no Graph overlay tab; old links land on Overlay",
+    "HudPage.qml" not in mq and '"Graph overlay": "Overlay"' in mq
+    and not _os.path.exists(_os.path.join(ROOT, *Q, "pages", "HudPage.qml")))
+
+# ---- 3. not a game
+ign = E.SessionRecorder.IGNORE
+chk("Surfshark and other VPNs are not games", all(x in ign for x in ("surfshark.exe", "nordvpn.exe", "protonvpn.exe", "expressvpn.exe")))
+chk("game launchers and recorders are not games", all(x in ign for x in ("epicgameslauncher.exe", "battle.net.exe", "medal.exe", "rtss.exe")))
+chk("lowercase names only", all(x == x.lower() for x in ign))
+
+# ---- 4. fewer reported fans keep the family drawing
+s = "asustek computer inc. asus tuf gaming f15 fx507zc4_fx507zc4"
+chk("TUF F15 FX507ZC4: family drawing with 1, 2 or no fan reported",
+    all(hl.chassis("laptop", s, fans=f)[:3:2] == ("asus-tuf-f15", "family") for f in (None, 1, 2)))
+chk("more fans than the family has: neutral, 'reported'", hl.chassis("laptop", s, fans=3)[2] == "reported")
+
+# ---- 5. Cooling test page
+ct = read(*Q, "pages", "CoolingTestPage.qml")
+i = ct.index('text: Tr.t("Name, e.g. Before cleaning")')
+chk("the hint inside the name field is not flipped twice", "transform" not in ct[i:i + 200] and ct.count("xScale: Tr.rtl ? -1 : 1") == 1)
+chk("saved tests: Select, pick, Delete with a question", all(x in ct for x in (
+    'objectName: "coolSelect"', "page.togglePick(w)", 'objectName: "coolDelete"', "tools.coolingDeleteMany(page.pickedList())", "ConfirmButton")))
+tl = read("lmonitor", "qt", "tools.py")
+chk("bridge: delete several", '@Slot("QVariantList")\n    def coolingDeleteMany(self, whens):' in tl.replace("\r\n", "\n"))
+tmp = tempfile.mkdtemp()
+c = E.CoolingTest.__new__(E.CoolingTest)
+c.path = _os.path.join(tmp, "cooling_tests.json")
+with open(c.path, "w", encoding="utf-8") as f:
+    json.dump([{"when": 1.5, "name": "a"}, {"when": 2.25, "name": "b"}, {"when": 3.0, "name": "c"}], f)
+c.delete([1.5, 3.0])
+chk("engine: a list deletes those, keeps the rest", [x["name"] for x in c.load_all()] == ["b"])
+c.delete(2.25)
+chk("engine: one still works", c.load_all() == [])
+
+# ---- 6. cooling over time: a week
+CT = E.CoolingTrend
+chk("first week against the last week, about 8 days to wait", (CT.EARLY_DAYS, CT.RECENT_DAYS, CT.NEED_DAYS) == (7, 7, 8))
+hw = read(*Q, "pages", "HardwarePage.qml")
+chk("no '6 weeks' or 'first month' left on Hardware", "6 weeks" not in hw and "first month" not in hw and "last month" not in hw)
+lp = read(*Q, "yourpc", "LivePanel.qml")
+chk("Home > System: one Cooling over time row that opens Hardware",
+    'objectName: "homeCooling"' in lp and 'title: "Cooling over time"' in lp and lp.count('goTo("Hardware")') >= 2)
+
+# ---- Persian
+fa = read(*Q, "Lmonitor", "fa.js")
+need = ("Settings for", "Show the second graph overlay", "A second graph overlay with its own charts and place.",
+        "Picking numbers here makes the overlay your own (Custom).", "Pick the tests to delete.", " test(s) picked", " test(s)?",
+        "Runs hotter than in its first week", "A fair comparison needs about 8 days of games: ",
+        " game(s) in the last week, at the same power and load")
+miss = [k for k in need if ('"%s":' % k) not in fa]
+chk("Persian texts %s" % (miss or ""), not miss)
+chk("Persian: the insight pattern says first week", "hotter than in its first week\\.$/" in fa and "هفته‌ی اولش" in fa)
+
+print("\n%d passed, %d failed" % (ok, bad))
+sys.exit(1 if bad else 0)

@@ -148,7 +148,7 @@ Item {
                             }
                         }
                     }
-                    ListGroup {                                 // ---- 1.40.4: the cooling, compared with its first month
+                    ListGroup {                                 // ---- 1.40.4: the cooling, compared with its first week
                         id: coolG
                         width: parent.width; big: true; title: "Cooling over time"
                         readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
@@ -164,10 +164,10 @@ Item {
                             iconTint: !coolG.known ? "transparent" : coolG.worst >= (coolG.c.clean || 6) ? Tokens.hot : coolG.worst >= 3 ? Tokens.orange : Tokens.good
                             title: !coolG.coolParts.length ? "Not enough games yet"
                                    : !coolG.known ? "Still learning your cooling"
-                                   : coolG.worst >= (coolG.c.clean || 6) ? "Runs hotter than in its first month"
-                                   : coolG.worst >= 3 ? "A little warmer than in its first month" : "Cooling as good as in its first month"
-                            note: !coolG.known ? (coolG.coolParts.length ? Tr.line(Tr.t("A fair comparison needs about 6 weeks of games: ") + coolG.days + Tr.t(" days so far"))
-                                                                    : "Every game of 10 minutes or longer is compared with your PC's first month at the same power and load.")
+                                   : coolG.worst >= (coolG.c.clean || 6) ? "Runs hotter than in its first week"
+                                   : coolG.worst >= 3 ? "A little warmer than in its first week" : "Cooling as good as in its first week"
+                            note: !coolG.known ? (coolG.coolParts.length ? Tr.line(Tr.t("A fair comparison needs about 8 days of games: ") + coolG.days + Tr.t(" days so far"))
+                                                                    : "Every game of 10 minutes or longer is compared with your PC's first week at the same power and load.")
                                   : coolG.worst >= (coolG.c.clean || 6) ? "Cleaning the fans and new thermal paste usually bring it back."
                                   : coolG.worst >= 3 ? "Worth watching. Keep the air vents free." : "Same power and load, then and now, across all your games."
                         }
@@ -177,7 +177,7 @@ Item {
                                 readonly property var p: coolG.st(modelData.k)
                                 big: true; icon: modelData.icon; title: modelData.t
                                 note: p.status === "learning" ? Tr.line(p.matched + Tr.t(" of 4 recent sessions compared so far"))
-                                      : Tr.line(p.matched + Tr.t(" sessions of ") + p.games + Tr.t(" game(s) in the last month, at the same power and load"))
+                                      : Tr.line(p.matched + Tr.t(" sessions of ") + p.games + Tr.t(" game(s) in the last week, at the same power and load"))
                                 value: p.status === "learning" ? Tr.t("Learning") : p.status === "same" ? Tr.t("As before")
                                        : (p.diff > 0 ? "+" : "−") + Math.abs(Math.round(p.diff)) + "°"
                                 valueColor: p.status === "warmer" ? (p.diff >= (coolG.c.clean || 6) ? Tokens.hot : Tokens.orange) : p.status === "learning" ? Tokens.sub : Tokens.good

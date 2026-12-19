@@ -104,15 +104,16 @@ chk("CPU and GPU panels name their own fan's speed", 'stat(Tr.t("GPU fan"), chip
 chk("session chart: a moment without new frames is joined, a long pause is not", "b - j <= root.bridge" in read(*Q, "components", "PlainChart.qml"))
 chk("maps: leaving one part never puts out the light of the next", all('else if (hoverPart === part) hovered("")' in read(*Q, "yourpc", f) and "sc.hovered(containsMouse" not in read(*Q, "yourpc", f) for f in ("LaptopScene.qml", "DesktopScene.qml")))
 # ---- the pages made like the approved design (no page header, lists, scene previews)
-pg = {n: read(*Q, "pages", n + ".qml") for n in ("About", "ReportsPage", "StoragePage", "OptimizerPage", "NetUsagePage", "OverlayPage", "HudPage")}
+pg = {n: read(*Q, "pages", n + ".qml") for n in ("About", "ReportsPage", "StoragePage", "OptimizerPage", "NetUsagePage", "OverlayPage")}
+pg["HudPage"] = read(*Q, "components", "HudSettings.qml")   # 1.41.0: under Overlay > Advanced
 chk("pages: no old page header left", not any("PageHeader {" in t for t in pg.values()))
 chk("About: logo, updates, data and privacy list", all(x in pg["About"] for x in ("logo.png", '"Updates"', '"Your data and privacy"', "backend.clearHistory()")))
 chk("PC check: two cards and the score ring", all(x in pg["ReportsPage"] for x in ("tools.slowCheck()", "tools.repScan()", "id: ring")))
 chk("Storage: drives, caches, folders and files side by side", all(x in pg["StoragePage"] for x in ("tools.storClean(", "tools.storScanFolders()", "tools.storScanLarge()", '"Biggest folders"')))
 chk("Optimizer: presets in a row, toggles, power plan", all(x in pg["OptimizerPage"] for x in ("id: presets", "tools.optStartup(", "tools.optPower(", "tools.optUndo(")))
 chk("Network usage: days, parts of the day, programs", all(x in pg["NetUsagePage"] for x in ("dayList", "partsRow", "page.d.apps")))
-chk("Overlays: game picture preview and place grid", all("PosGrid" in pg[n] for n in ("OverlayPage", "HudPage"))
-    and "ScenePreview" in pg["OverlayPage"] and "ScenePreview" in pg["HudPage"])
+chk("Overlays: game picture preview and place grid", "PosGrid" in pg["OverlayPage"] and "hud_pos" in pg["OverlayPage"]
+    and "ScenePreview" in pg["OverlayPage"] and "HudSettings {" in pg["OverlayPage"])
 chk("Overlays: more options keep every setting", all(x in pg["OverlayPage"] for x in ('"safe_mode"', '"profiles_on"', '"hotkey_secs"', '"monitor"'))
     and all(x in pg["HudPage"] for x in ('"hud_monitor"', '"hud_motion"', '"hud_window"', "backend.resetHud(")))
 # ---- third pass: the approved design page by page
@@ -124,7 +125,7 @@ for d in ("pages", "components", "yourpc"):
         if f.endswith(".qml"):
             used |= set(re.findall(r'\bicon: "(\w+)"', read(*Q, d, f)))
 chk("every icon named in a page is drawn %s" % sorted(used - names), used and not (used - names))
-chk("page controls sit on the title's line", "content.item.acts" in main and all("property Component acts" in read(*Q, "pages", n + ".qml") for n in ("OverlayPage", "HudPage", "SessionsPage", "NetUsagePage", "OptimizerPage", "StoragePage")))
+chk("page controls sit on the title's line", "content.item.acts" in main and all("property Component acts" in read(*Q, "pages", n + ".qml") for n in ("OverlayPage", "SessionsPage", "NetUsagePage", "OptimizerPage", "StoragePage")))
 from lmonitor.qt.overlay import OverlayHost
 chk("nine places, old names kept", [OverlayHost.place_of(p) for p in ("left", "center", "right", "ml", "mc", "br")] == [(0, 0), (.5, 0), (1, 0), (0, .5), (.5, .5), (1, 1)]
     and {"left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br", "custom"} == set(E.Settings.POS) and len(E.Hud.POS) == 10)

@@ -205,8 +205,10 @@ class CoolingTest:
             Logger.error("cooling test save")
 
     def delete(self, when):
+        """One saved test (its "when") or several (a list: the page's Select mode, 1.41.0)."""
+        gone = set(when) if isinstance(when, (list, tuple, set)) else {when}
         try:
-            items = [x for x in self.load_all() if x.get("when") != when]
+            items = [x for x in self.load_all() if x.get("when") not in gone]
             write_file(self.path, json.dumps(items))
         except Exception:
             Logger.error("cooling test delete")

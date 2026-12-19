@@ -110,42 +110,42 @@ app_src = open(_os.path.join(ROOT, "lmonitor", "qt", "app.py"), encoding="utf-8"
 chk("file control only from source, without admin", 'if ctl and "--no-admin" in sys.argv and not getattr(sys, "frozen", False):' in app_src)
 
 
-# ---- 1.40.4: cooling over time - the same power and load from ANY game, first month against now
+# ---- 1.40.4: cooling over time - the same power and load from ANY game, first week against now (1.41.0: a week, was a month)
 CT = E.CoolingTrend
 D = 86400.0
 now = 1.8e9
 def sm(day, game, gt, gp, ct=70, cp=45, dur=1800, gu=95):
     return {"game": game, "start": now - (100 - day) * D, "duration": dur, "g_temp": [gt, gt + 5], "g_use": [gu, 99],
             "g_pow": [gp, gp + 10], "c_temp": [ct, ct + 8], "c_use": [40, 80], "c_pow": [cp, cp + 10]}
-# first month: two heavy games at ~115 W, a light one at 60 W
-early = [sm(d, "cyberpunk2077.exe", 74, 115) for d in (1, 6, 12)] + [sm(d, "rdr2.exe", 75, 112) for d in (3, 18)] \
-        + [sm(d, "valorant.exe", 60, 60, gu=70) for d in (2, 5, 9)]
+# first week: two heavy games at ~115 W, a light one at 60 W
+early = [sm(d, "cyberpunk2077.exe", 74, 115) for d in (1, 3.5, 6)] + [sm(d, "rdr2.exe", 75, 112) for d in (2, 7)] \
+        + [sm(d, "valorant.exe", 60, 60, gu=70) for d in (1.5, 4, 5)]
 chk("a short session is not a point", CT.point(sm(1, "x", 70, 100, dur=300)) is None)
 chk("an idle graphics card is left out", CT.point(sm(1, "x", 50, 20, gu=10))["g"] is None)
 ct = CT(_os.path.join(tmp, "cooling.json"))
-chk("not enough history: learning", ct.update(early, now=now - 60 * D)["gpu"]["status"] == "learning")
-# month three: OTHER games (never played in the first month) at the same power, about as warm
-same = [sm(d, "eldenring.exe", 75, 114) for d in (75, 82)] + [sm(d, "witcher3.exe", 74, 117) for d in (88, 95)]
+chk("not enough history: learning", ct.update(early, now=now - 93 * D)["gpu"]["status"] == "learning")
+# months later: OTHER games (never played in the first week) at the same power, about as warm
+same = [sm(d, "eldenring.exe", 75, 114) for d in (94, 95.5)] + [sm(d, "witcher3.exe", 74, 117) for d in (97, 98.5)]
 st = ct.update(early + same, now=now)
 chk("other games at the same power, same temperature: as before", st["gpu"]["status"] == "same" and st["gpu"]["matched"] == 4 and st["gpu"]["games"] == 2)
 ct2 = CT(_os.path.join(tmp, "cooling2.json"))
-hot = [sm(d, "eldenring.exe", 83, 113) for d in (75, 82)] + [sm(d, "witcher3.exe", 84, 116) for d in (88, 95)] + [sm(97, "valorant.exe", 68, 61, gu=72)]
+hot = [sm(d, "eldenring.exe", 83, 113) for d in (94, 95.5)] + [sm(d, "witcher3.exe", 84, 116) for d in (97, 98.5)] + [sm(99, "valorant.exe", 68, 61, gu=72)]
 st2 = ct2.update(early + hot, now=now)
 chk("other games, same power, ~8-9° hotter: warmer", st2["gpu"]["status"] == "warmer" and 7.5 <= st2["gpu"]["diff"] <= 9.5 and st2["gpu"]["games"] == 3)
 ins = CT.insight(st2)
-chk("Home suggests cleaning the fans", ins and "graphics card runs about" in ins["text"] and "first month" in ins["text"] and ins["go"] == "Hardware")
+chk("Home suggests cleaning the fans", ins and "graphics card runs about" in ins["text"] and "first week" in ins["text"] and ins["go"] == "Hardware")
 ct3 = CT(_os.path.join(tmp, "cooling3.json"))
-heavier = [sm(d, "eldenring.exe", 86, 160) for d in (75, 82, 88, 95)]      # much more power: no twin in the first month
+heavier = [sm(d, "eldenring.exe", 86, 160) for d in (94, 95.5, 97, 98.5)]  # much more power: no twin in the first week
 chk("a heavier load is not 'hotter': no twins, still learning", ct3.update(early + heavier, now=now)["gpu"]["status"] == "learning")
 ct4 = CT(_os.path.join(tmp, "cooling4.json"))
-one = [sm(d, "eldenring.exe", 85, 114) for d in (80, 95)]                    # one hot game twice is not enough
+one = [sm(d, "eldenring.exe", 85, 114) for d in (95, 98)]                    # one hot game twice is not enough
 chk("one game alone does not decide", ct4.update(early + one, now=now)["gpu"]["status"] == "learning")
 chk("points are kept apart from the 200 sessions", len(ct2.load()) == 13 and ct2.update(early + hot, now=now)["points"] == 13)
 hp = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "HardwarePage.qml"), encoding="utf-8").read()
 be = open(_os.path.join(ROOT, "lmonitor", "backend.py"), encoding="utf-8").read()
 chk("Hardware shows it, Home gets the insight", 'title: "Cooling over time"' in hp and '"cooling": self._cooling' in be and "CoolingTrend.insight(self._cooling)" in be)
-chk("Persian: cooling texts and the insight pattern", all(('"%s":' % k) in fa for k in ("Cooling over time", "Runs hotter than in its first month", "As before"))
-    and "hotter than in its first month\\.$/" in fa)
+chk("Persian: cooling texts and the insight pattern", all(('"%s":' % k) in fa for k in ("Cooling over time", "Runs hotter than in its first week", "As before"))
+    and "hotter than in its first week\\.$/" in fa)
 # ---- 1.40.4: ask for a drawing (a GitHub issue the person sends)
 chk("request button + slot", "backend.requestMap()" in ls and "def requestMap(self):" in br and "issues/new?title=" in br and '"Ask for this drawing":' in fa)
 

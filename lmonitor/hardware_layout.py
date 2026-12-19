@@ -224,7 +224,10 @@ def chassis(kind, ident, fans=None, discrete=False, table=None):
     level = "family" if key in lap else None
     if level:
         n = len(_template(lap, key).get("fans", []))
-        if fans and fans != n and fans in by_count:
+        # 1.41.0: only MORE fans than the family has means it is another cooler. Fewer is common: many
+        # laptops show Windows the speed of one fan only (an ASUS TUF F15 FX507ZC4 reported 1 of its 2
+        # and got the neutral drawing)
+        if fans and fans > n and fans in by_count:
             key, level = "neutral", "reported"
     else:
         # 1.40.2: a model that is not in the list gets no made-up cooler (it looked like another

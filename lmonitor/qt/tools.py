@@ -81,6 +81,15 @@ class Tools(QObject):
         self._b.cooling_test.delete(when)
         self._bump("cooling")
 
+    @Slot("QVariantList")
+    def coolingDeleteMany(self, whens):
+        """Several saved tests at once (Select mode, like Sessions)."""
+        try:
+            self._b.cooling_test.delete([float(w) for w in whens])
+        except Exception:
+            Logger.error("qt cooling delete")
+        self._bump("cooling")
+
     @Slot(float, float, result="QVariantMap")
     def coolingCompare(self, a, b):
         items = {x.get("when"): x for x in self._b.cooling_test.load_all()}

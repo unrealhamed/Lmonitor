@@ -30,7 +30,7 @@ chk("every component uses the upright Text (import \".\")", not missing)
 for f in ("LiveLine.qml", "GraphHud.qml", "OverlayBar.qml"):
     chk("%s keeps left-to-right inside the mirrored window" % f, re.search("Tr.mirrored", read("components", f)))
 chk("the graph-overlay preview is a picture of the screen (not mirrored)",
-    "ScenePreview {" in read("pages", "HudPage.qml") and "Tr.rtl ? root.width - vx" in read("components", "ScenePreview.qml")
+    "ScenePreview {" in read("pages", "OverlayPage.qml") and "Tr.rtl ? root.width - vx" in read("components", "ScenePreview.qml")
     and "Tr.rtl ? -1 : 1" in read("components", "GameScene.qml"))
 tr = read("Lmonitor", "Tr.qml")
 chk("texts with numbers are matched by patterns", "Fa.patterns" in tr)

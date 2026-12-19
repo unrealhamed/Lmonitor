@@ -811,7 +811,7 @@ class Backend:
                 sums.append(sm)
             items = Insights.build(sums, self.baseline.changes(), list(self.alerts.recent),
                                    self.scanner.issues)
-            try:                                    # 1.40.4: the cooling, compared with its first month
+            try:                                    # 1.40.4: the cooling, compared with its first week
                 self._cooling = self.cooling_trend.update(sums)
                 ci = CoolingTrend.insight(self._cooling)
                 if ci:

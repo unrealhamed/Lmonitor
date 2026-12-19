@@ -116,9 +116,11 @@ chk("PresentMon starts when the HUD shows FPS", "hud and b.hud_wants_fps()" in b
 app = read("lmonitor", "qt", "app.py")
 chk("app loads the graph overlay window", "HudWindow.qml" in app and "HudHost" in app)
 main = read("lmonitor", "qt", "qml", "Main.qml")
-chk("page in the side menu", '"pages/HudPage.qml"' in main)
+# 1.41.0: no page of its own - its settings are under Overlay > Advanced (HudSettings) with the Graph preset
+chk("graph overlay settings on the Overlay page", "HudSettings {" in read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
+    and '"pages/HudPage.qml"' not in main and '"Graph overlay": "Overlay"' in main)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-for s in ("Graph overlay", "Gaming HUD", "F10 shows / hides", "BACKGROUND OPACITY", "Frame time"):
+for s in ("Graph overlay", "F10 shows / hides", "BACKGROUND OPACITY", "Frame time"):
     chk("Persian text for '%s'" % s, '"%s":' % s in fa)
 
 print("\n%d passed, %d failed" % (ok, bad))
