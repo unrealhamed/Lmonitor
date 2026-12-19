@@ -6,7 +6,7 @@
 
 <h1 align="center">Lmonitor</h1>
 
-<p align="center"><b>See what is really happening inside your gaming laptop or PC - drawn part by part, live, and over your games.</b></p>
+<p align="center"><b>See what is really happening inside your laptop or PC - drawn part by part, live, and over your games.</b></p>
 
 <p align="center">
   <a href="https://github.com/unrealhamed/Lmonitor/releases/latest"><img src="https://img.shields.io/github/v/release/unrealhamed/Lmonitor?label=download&color=2f6fed" alt="Latest release"></a>
