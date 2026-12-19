@@ -21,6 +21,18 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.41.0", "since": "1.40.4", "slides": (
+            {"art": "smooth", "kind": "new", "title": "Your overlay in one click",
+             "text": "Pick Minimal, Full, Card or Graph on the Overlay page and see it live before you play."},
+            {"art": "frametime", "kind": "new", "title": "Share a game as a picture",
+             "text": "Sessions > Share makes a clean card with your real FPS, lows and temperatures - nothing is uploaded."},
+            {"art": "pipes", "kind": "new", "title": "A 5-minute cooling test",
+             "text": "Tools > Cooling test measures your cooling under full load, so you can compare before and after cleaning."},
+            {"art": "generic", "kind": "new", "title": "Slowed down by heat?",
+             "text": "Game reports now say when the graphics card slowed itself down to stay cool, and what helps."},
+            {"art": "yourpc", "kind": "new", "title": "Every \"--\" explains itself",
+             "text": "Click the small i next to a missing reading to see why, and fix it in one click when Lmonitor can."},
+        )},
         {"version": "1.40.4", "since": "1.40.3", "slides": (
             {"art": "pipes", "kind": "new", "title": "Is your cooling still as good?",
              "text": "Hardware now compares your recent games with your PC's first month at the same power and load, and Home tells you when it is time to clean the fans."},
@@ -261,7 +273,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.40.4"
+    VERSION = "1.41.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 

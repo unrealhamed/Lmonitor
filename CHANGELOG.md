@@ -3,6 +3,18 @@
 What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
+## 1.41.0
+- Overlay page: one switch and four presets (Minimal, Full, Card, Graph) with a live preview; the rest under Advanced
+- Share a game as a picture: story or wide, dark or light, English or Persian; copy, save as PNG, the PC model can be hidden
+- Tools > Cooling test: five minutes of full processor load, a score, named results compared before / after cleaning
+- Game reports say when the graphics card slowed itself down from heat (the NVIDIA driver's own reason)
+- Every "--" has a small i: the real reason, and a fix button when there is one
+- First start: three short screens (your sensors, pick your overlay, your hotkey)
+- A new error can be reported in one click: you read the whole text first and send it yourself
+- Laptop drawings: a guide, issue and pull request templates and a validator for new families
+- Home is one page (Your PC, or Classic from Settings)
+- Removed: two unused components, the hidden 3D slides and their texts; about 1 MB less Qt files in the build
+
 ## 1.40.4
 - Cooling over time (Hardware): tells you when the cooling runs hotter than in your PC's first month
 - Ask for this drawing: one click opens a ready-made request with your laptop's exact model

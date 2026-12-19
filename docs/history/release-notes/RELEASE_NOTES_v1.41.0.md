@@ -1,0 +1,50 @@
+**Title:** Lmonitor 1.41.0 - share your games, test your cooling
+
+---
+
+**Share a game as a picture, test your cooling in five minutes, and know when your PC slowed down from heat.**
+
+⬇ Download `Lmonitor_Setup_1.41.0.exe` below · Windows 10 / 11, 64-bit · installs over the old version, your settings stay.
+
+### New
+- **Share a game** - Sessions > Share makes a clean picture of a game with your real FPS, lows, frame-time line and temperatures: story or wide, dark or light, English or Persian. Nothing is uploaded.
+- **5-minute cooling test** - Tools > Cooling test keeps the processor busy for five minutes and gives a score; run it before and after cleaning and compare. It only reads: no fan or clock is touched.
+- **Slowed down by heat** - game reports now say when the graphics card slowed itself down to stay cool (from the NVIDIA driver), with what helps.
+- **Overlay in one click** - pick Minimal, Full, Card or Graph and see it live; everything else is under Advanced.
+- **Every "--" explains itself** - a small i next to a missing reading tells you why, with a fix button when there is one.
+
+### Better
+- **First start** - three short screens: which sensors work, pick your overlay, your hotkey.
+- **Errors** - when Lmonitor runs into an error, it offers a ready report; you read the whole text first and send it yourself.
+- **Laptop drawings** - a guide for adding your laptop's drawing yourself.
+
+<details><summary>For developers</summary>
+
+- New engine part `engine/coolingtest.py` (bounded CPU load through ntdll's CRC on every core; stops at 95 / 87 °C, on error and on exit).
+- `SessionRecorder` records `g_therm` (NVML clock-throttle reasons, thermal bits); `SessionReport.throttling()` / `throttle_line()`.
+- `engine.ErrorReport` (sanitised `error.log` entries, prefilled issue link); settings `err_offer`, `err_seen`.
+- `tools/validate_chassis.py`, `docs/CONTRIBUTING_LAPTOP_MAPS.md`, issue + pull request templates.
+- Tests `test_phase82` - `test_phase84`; removed `FitBar.qml`, `Gauge.qml`, the hidden 3D slides.
+</details>
+
+---
+
+<div dir="rtl">
+
+**یک بازی را به‌صورت عکس به اشتراک بگذار، خنک‌کننده را در پنج دقیقه آزمایش کن و بفهم کی رایانه به خاطر گرما کند شد.**
+
+⬇ فایل `Lmonitor_Setup_1.41.0.exe` را از پایین دانلود کن · ویندوز ۱۰ / ۱۱، ۶۴ بیتی · روی نسخه‌ی قبلی نصب می‌شود و تنظیم‌هایت می‌مانند.
+
+### تازه
+- **اشتراک یک بازی** - جلسه‌ها > اشتراک‌گذاری یک عکس تمیز از بازی با FPS واقعی، پایین‌ترین‌ها، خط زمان فریم و دماها می‌سازد: استوری یا عریض، تیره یا روشن، فارسی یا انگلیسی. هیچ چیزی آپلود نمی‌شود.
+- **آزمون ۵ دقیقه‌ای خنک‌کننده** - ابزارها > آزمون خنک‌کننده پردازنده را پنج دقیقه مشغول نگه می‌دارد و امتیاز می‌دهد؛ قبل و بعد از سرویس اجرا کن و مقایسه کن. فقط می‌خواند: به هیچ فن یا فرکانسی دست نمی‌زند.
+- **کند شدن به خاطر گرما** - گزارش بازی‌ها حالا می‌گوید کی کارت گرافیک برای خنک ماندن خودش را کند کرد (از گزارش خود درایور NVIDIA)، همراه با کاری که کمک می‌کند.
+- **اورلی با یک کلیک** - یکی از حالت‌های ساده، کامل، کارت یا نمودار را انتخاب کن و زنده ببین؛ بقیه در بخش پیشرفته است.
+- **هر «--» دلیلش را می‌گوید** - یک i کوچک کنار عددی که نیست دلیلش را می‌گوید و اگر راه‌حلی باشد، دکمه‌اش را هم نشان می‌دهد.
+
+### بهتر
+- **اولین اجرا** - سه صفحه‌ی کوتاه: کدام سنسورها کار می‌کنند، انتخاب اورلی، کلید میان‌بُر.
+- **خطاها** - وقتی Lmonitor به خطایی بخورد، یک گزارش آماده پیشنهاد می‌دهد؛ اول کل متن را می‌خوانی و خودت می‌فرستی.
+- **نقشه‌ی لپ‌تاپ‌ها** - یک راهنما برای اینکه خودت نقشه‌ی لپ‌تاپت را اضافه کنی.
+
+</div>
