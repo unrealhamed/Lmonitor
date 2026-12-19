@@ -5,6 +5,8 @@ import "."
 // A still chart of something already recorded (a session's report): one or several lines over the
 // whole width, the scale at the right, a reading where the pointer is. Time runs left to right in
 // Persian too. series: [[v, ...], ...], null = no reading. lo / hi: the scale (hi 0 = from the data).
+// Optional marks (1.41.0, a session's report): bands [[from, to], ...] (0..1 of the width, e.g. "slowed
+// by heat"), drops [{at, before, low}] (a sharp fall of the frame rate) and a dashed level line.
 Item {
     id: root
     property var series: []
@@ -14,6 +16,12 @@ Item {
     property real hi: 0
     property string unit: ""
     property int minutes: 0
+    property var bands: []
+    property color bandColor: Tokens.orange
+    property var drops: []
+    property color dropColor: Tokens.danger
+    property real level: -1                 // < 0: no dashed line
+    property color levelColor: Tokens.text
     // up to this many readings missing in a row (a program drew nothing new for a moment) are joined by
     // a dashed line over a lighter fill; a longer pause stays open. No value is made up for them.
     readonly property int bridge: 3
@@ -26,6 +34,7 @@ Item {
     onSeriesChanged: cv.requestPaint()
     onColorsChanged: cv.requestPaint()
     onPeakChanged: cv.requestPaint()
+    onLevelChanged: cv.requestPaint()
     Item {
         id: up
         anchors.fill: parent
@@ -38,6 +47,12 @@ Item {
                 Text { x: root.plotW + 6; y: -7; text: Math.round(root.peak - (root.peak - root.lo) * index / root.divs) + (root.unit === "°" ? "°" : "")
                        color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8 }
             }
+        }
+        Repeater {                              // the bands, behind the lines
+            model: root.bands || []
+            Rectangle { x: modelData[0] * root.plotW; width: Math.max(3, (modelData[1] - modelData[0]) * root.plotW); height: root.height - 1
+                        color: Qt.rgba(root.bandColor.r, root.bandColor.g, root.bandColor.b, 0.16)
+                        Rectangle { width: parent.width; height: 3; radius: 1.5; color: root.bandColor } }
         }
         Canvas {
             id: cv
@@ -81,6 +96,20 @@ Item {
                     }
                     if (open) end()
                 })
+                if (root.level >= root.lo && root.level <= root.peak) {      // the dashed level line
+                    var ly = Math.round(H - (root.level - root.lo) / Math.max(1, root.peak - root.lo) * H) + 0.5
+                    c.beginPath(); c.lineWidth = 1.3; c.strokeStyle = Qt.rgba(root.levelColor.r, root.levelColor.g, root.levelColor.b, 0.75)
+                    for (var dxl = 0; dxl < width; dxl += 9) { c.moveTo(dxl, ly); c.lineTo(Math.min(width, dxl + 5), ly) }
+                    c.stroke()
+                }
+            }
+        }
+        Repeater {                              // the sharp drops: a thin line and a dot at the top
+            model: root.drops || []
+            Item {
+                x: modelData.at * root.plotW; width: 1; height: root.height
+                Rectangle { width: 1; height: parent.height; color: root.dropColor; opacity: 0.55 }
+                Rectangle { x: -4; y: -4; width: 9; height: 9; radius: 4.5; color: root.dropColor; border.width: 2; border.color: Tokens.card }
             }
         }
         MouseArea {

@@ -1915,15 +1915,28 @@ class Backend:
                 order.append(key)
             sm = s["summary"]
             g["sessions"].append({"id": s["id"], "when": self._when(s["start"]),
+                                  "day": self.day_name(s["start"]), "day_fa": self.day_name(s["start"], True), "time": time.strftime("%H:%M", time.localtime(s["start"])),
                                   "duration": SessionView.clock(s["duration"]),
                                   "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
-                                  "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark"))})
+                                  "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")),
+                                  "spark": [] if sm.get("live") else self.session_spark(s["id"])})
             g["total"] += s["duration"] or 0
             g["last_start"] = max(g["last_start"], s["start"])
             g["summaries"].append(sm)
         out = []
         for key in order:
             g = groups[key]
+            # each session against this game's usual (the middle of its other finished sessions):
+            # the same 3 % line as the report's "Compared with your earlier sessions"
+            avgs = [None if x.get("live") else x.get("avg_fps") for x in g["summaries"]]     # same order as sessions
+            for k, se in enumerate(g["sessions"]):
+                rest = sorted(v for j, v in enumerate(avgs) if j != k and v) if se["avg_fps"] else []
+                if se["live"] or len(rest) < 2:
+                    se["tone"] = ""
+                else:
+                    mid = rest[len(rest) // 2]
+                    d = (se["avg_fps"] - mid) / mid
+                    se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"
             done = [x for x in g["summaries"] if not x.get("live")]
             status = ""
             if done:
@@ -1935,6 +1948,36 @@ class Backend:
                         "status": status, "live": any(x["live"] for x in g["sessions"]),
                         "sessions": list(reversed(g["sessions"])), "t": g["last_start"]})
         out.sort(key=lambda x: -x["t"])
+        return out
+
+    def day_name(self, t, fa=False):
+        """'Today' / 'Yesterday' / the date - the list's day headers (both languages are sent: the
+        list is not built again when the language changes)."""
+        lt = time.localtime(t)
+        now = time.time()
+        if lt[:3] == time.localtime(now)[:3]:
+            return "Today"
+        if lt[:3] == time.localtime(now - 86400)[:3]:
+            return "Yesterday"
+        if fa:
+            return "%s %d %s %d" % (self.FA_DAYS[lt.tm_wday], lt.tm_mday, self.FA_MONTHS[lt.tm_mon - 1], lt.tm_year)
+        return time.strftime("%A %d %B %Y", lt).replace(" 0", " ")
+
+    SPARK_POINTS = 24
+    _sparks = {}                # session id -> its small FPS line (a finished session never changes)
+
+    def session_spark(self, sid):
+        """The FPS of a finished session in SPARK_POINTS averages, for the small line in the list."""
+        if sid in self._sparks:
+            return self._sparks[sid]
+        fps = [v for v in ((self.session_store.samples(sid) or {}).get("fps") or [])]
+        out = []
+        if len(fps) >= 4:
+            step = max(1, -(-len(fps) // self.SPARK_POINTS))
+            for i in range(0, len(fps), step):
+                c = [x for x in fps[i:i + step] if x is not None]
+                out.append(round(sum(c) / len(c), 1) if c else None)
+        self._sparks[sid] = out
         return out
 
     def _summary(self, sid):
@@ -1960,6 +2003,10 @@ class Backend:
                 "whatif": SessionReport.what_if(sm),
                 "when": self._when(sm["start"]), "live": bool(sm.get("live")),
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
+                "tone": "none" if sm.get("avg_fps") is None else "warn" if any(n["sev"] == "warn" for n in noticed)
+                        else "notice" if any(n["sev"] == "notice" for n in noticed) else "good",
+                "low1": sm.get("low1"), "c_max": SessionReport._m(sm.get("c_temp"), 1),
+                "g_max": SessionReport._m(sm.get("g_temp"), 1),
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
                 "details": self.session_detail(sid), "chart": self.session_chart(sid)}
 
@@ -1982,7 +2029,25 @@ class Backend:
             return out
         lines = {"fps": thin("fps", True), "c_temp": thin("c_temp"), "g_temp": thin("g_temp")}
         top = {k: max([x for x in smp.get(k) or [] if x is not None], default=None) for k in ("c_temp", "g_temp")}
-        return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), c_max=top["c_temp"], g_max=top["g_temp"])
+        span = max(1.0, t[-1] - t[0])
+        # where the frame rate fell sharply (the report's own drops) and where the graphics driver
+        # said "slowed by heat" (NVIDIA only; nothing is drawn where it said nothing) - 0..1 of the width
+        sm = self._summary(sid) or {}
+        drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": round(d.get("before") or 0),
+                  "low": round(d.get("low") or 0)} for d in (sm.get("drops") or [])]
+        heat, th = [], smp.get("g_therm") or []
+        i = 0
+        while i < min(n, len(th)):
+            if th[i]:
+                j = i
+                while j + 1 < min(n, len(th)) and th[j + 1]:
+                    j += 1
+                heat.append([(t[i] - t[0]) / span, (t[j] - t[0]) / span])
+                i = j + 1
+            else:
+                i += 1
+        return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), c_max=top["c_temp"], g_max=top["g_temp"],
+                    drops=drops, heat=heat)
 
     # ---- the share card of one session (1.41.0, share/ShareCard.qml): only measured numbers
     SHARE_LINK = "github.com/unrealhamed/Lmonitor"

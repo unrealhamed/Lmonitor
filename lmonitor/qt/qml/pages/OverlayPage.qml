@@ -4,8 +4,8 @@ import Lmonitor
 import "../components"
 
 // Overlay settings. 1.41.0: a simple view first - one switch, five overlays to choose (Minimal, Full,
-// Dashboard (the card design), Graph, Custom; OverlayPresets in the engine). Custom shows "What the bar
-// shows" and its design right under the choice, and keeps its own numbers while another one is tried.
+// Dashboard (the card design), Graph, Custom; OverlayPresets in the engine). Custom's "What the bar shows"
+// is the first thing under Advanced settings (opened when Custom is picked); it keeps its own numbers.
 // Then where it sits and F9 (on / off with a slide), and every other setting behind the big "Advanced
 // settings" button. Settings that match no preset show "Custom" and keep working as before. The graph
 // overlay's own settings (HudSettings) are under Advanced when Graph is chosen. Every control
@@ -140,63 +140,13 @@ Item {
                                     Note { width: parent.width; text: Tr.t(modelData.note); maximumLineCount: 2; elide: Text.ElideRight }
                                 }
                                 MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                            onClicked: backend.setOverlayPreset(modelData.key) }
+                                            onClicked: { backend.setOverlayPreset(modelData.key); if (modelData.key === "custom") page.advanced = true } }
                             }
                         }
                     }
                     Note { width: parent.width; visible: page.preset === "custom"
-                           text: Tr.t("Custom: pick below what the bar shows and how it looks. Your picks stay saved when you try another overlay.") }
+                           text: Tr.t("Custom: pick what the bar shows and how it looks under Advanced settings. Your picks stay saved when you try another overlay.") }
                 }
-            }
-
-            ListGroup {                     // ---- 1.41.0: Custom - what the bar shows, then how it looks
-                objectName: "barShows"
-                visible: page.preset === "custom"
-                width: parent.width; title: "What the bar shows"
-                Item {
-                    width: parent.width; height: chips.height + 28
-                    Column {
-                        id: chips
-                        x: 16; y: 14; width: parent.width - 32; spacing: 10
-                        Repeater {              // one line per part: its name, then its numbers
-                            model: backend.groups
-                            Item {
-                                id: gr
-                                readonly property string key: modelData.name.toUpperCase()
-                                readonly property var info: ({FPS: ["game", "Frame rate"], GPU: ["gpu", "Graphics card"], CPU: ["chip", "Processor"],
-                                                              RAM: ["ram", "Memory"], NET: ["net", "Network"], FAN: ["fan", "Fans"]})[key] || ["dots", modelData.name]
-                                width: chips.width; height: Math.max(40, gf.height + 12)
-                                Rectangle { visible: index > 0; y: -5; width: parent.width; height: 1; color: Tokens.line }
-                                Rectangle { y: 6; width: 28; height: 28; radius: 7; color: Tokens.well
-                                            Icon { anchors.centerIn: parent; name: gr.info[0] } }
-                                Text { x: 38; y: 11; width: 92; elide: Text.ElideRight; text: Tr.t(gr.info[1]); color: Tokens.text
-                                       font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
-                                Flow {
-                                    id: gf
-                                    x: 134; y: 6; width: parent.width - x; spacing: 6
-                                    Repeater {
-                                        model: modelData.items
-                                        Chip { text: Tr.t(modelData.label); on: !!page.s.show[modelData.key]
-                                               onClicked: backend.setShow(modelData.key, !page.s.show[modelData.key]) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Item {                              // the design of the same bar, in the same panel
-                    width: parent.width; height: 34
-                    Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
-                    Text { x: 16; y: 12; text: Tr.t("Design"); color: Tokens.sub; font.family: Tokens.font
-                           font.pointSize: 8.4; font.weight: Font.DemiBold }
-                }
-                ListRow { title: "Direction"
-                          Segmented { model: ["Horizontal", "Vertical"]; index: page.s.layout === "v" ? 1 : 0
-                                      onPicked: function (i) { backend.setSetting("layout", i === 1 ? "v" : "h") } } }
-                SliderItem { label: Tr.t("Text size"); unit: " pt"; from: 8; to: 18; step: 1; value: page.s.text
-                             onMoved: function (v) { backend.setSetting("text", v) } }
-                SliderItem { label: Tr.t("Background"); unit: "%"; from: 40; to: 100; step: 5; value: page.s.alpha
-                             onMoved: function (v) { backend.setSetting("alpha", v) } }
             }
 
             Row {                                   // ---- where it sits, its hotkey
@@ -236,12 +186,50 @@ Item {
                            font.pointSize: 10; font.weight: Font.DemiBold }
                     Note { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1
                            text: page.isGraph ? Tr.t("Charts, how long they show, look, and a second graph overlay")
+                                              : page.preset === "custom" ? Tr.t("What the bar shows, its design, screen, order and more")
                                               : Tr.t("Design, screen, order, settings for each game and anti-cheat safe mode") }
                 }
                 Icon { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
                        name: "chev"; size: 16; color: Tokens.accent
                        rotation: adv.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } } }
                 MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: adv.open = !adv.open }
+            }
+
+            ListGroup {                     // ---- 1.41.0: Custom - what the bar shows (under Advanced, first)
+                objectName: "barShows"
+                visible: page.advanced && page.preset === "custom"
+                width: parent.width; title: "What the bar shows"
+                Item {
+                    width: parent.width; height: chips.height + 28
+                    Column {
+                        id: chips
+                        x: 16; y: 14; width: parent.width - 32; spacing: 10
+                        Repeater {              // one line per part: its name, then its numbers
+                            model: backend.groups
+                            Item {
+                                id: gr
+                                readonly property string key: modelData.name.toUpperCase()
+                                readonly property var info: ({FPS: ["game", "Frame rate"], GPU: ["gpu", "Graphics card"], CPU: ["chip", "Processor"],
+                                                              RAM: ["ram", "Memory"], NET: ["net", "Network"], FAN: ["fan", "Fans"]})[key] || ["dots", modelData.name]
+                                width: chips.width; height: Math.max(40, gf.height + 12)
+                                Rectangle { visible: index > 0; y: -5; width: parent.width; height: 1; color: Tokens.line }
+                                Rectangle { y: 6; width: 28; height: 28; radius: 7; color: Tokens.well
+                                            Icon { anchors.centerIn: parent; name: gr.info[0] } }
+                                Text { x: 38; y: 11; width: 92; elide: Text.ElideRight; text: Tr.t(gr.info[1]); color: Tokens.text
+                                       font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
+                                Flow {
+                                    id: gf
+                                    x: 134; y: 6; width: parent.width - x; spacing: 6
+                                    Repeater {
+                                        model: modelData.items
+                                        Chip { text: Tr.t(modelData.label); on: !!page.s.show[modelData.key]
+                                               onClicked: backend.setShow(modelData.key, !page.s.show[modelData.key]) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             HudSettings {                           // ---- the graph overlay's own settings
@@ -256,7 +244,6 @@ Item {
                 readonly property real w: (width - 14) / 2
                 Column {                            // ---- design (Custom has it above, with its numbers)
                     id: designCol
-                    visible: page.preset !== "custom"
                     width: parent.w; spacing: 22
                     ListGroup {
                         width: parent.width; title: "Design"
@@ -275,7 +262,7 @@ Item {
                 }
 
                 Column {                            // ---- more options
-                    width: designCol.visible ? parent.w : parent.width; spacing: 8
+                    width: parent.w; spacing: 8
                     Item { id: disc; property bool open: true; width: 1; height: 0 }   // all shown under Advanced
                     ListGroup {
                         visible: page.more

@@ -99,7 +99,7 @@ chk("Custom is a saved preset name", E.Settings._clean(dict(base, ov_preset="cus
 chk("tiles: five, the card is called Dashboard", '{key: "custom", icon: "layers", title: "Custom"' in op and 'title: "Dashboard"' in op and 'title: "Card"' not in op
     and 'title: "Dashboard"' in read(*Q, "components", "Onboarding.qml"))
 i = op.index('objectName: "barShows"')
-chk("'What the bar shows' only with Custom, outside Advanced", 'visible: page.preset === "custom"' in op[i:i + 120] and op.index('objectName: "advanced"') > i)
+chk("'What the bar shows' only with Custom, first under Advanced (1.41.0, fourth round)", 'visible: page.advanced && page.preset === "custom"' in op[i:i + 140] and op.index('objectName: "advanced"') < i < op.index("HudSettings {"))
 pz = read(*Q, "pages", "PersonalizePage.qml")
 chk("Settings: Lite mode replaces Reduce transparency (same key)", 'title: "Lite mode for older PCs"' in pz and "Reduce transparency" not in pz and '"ui_solid"' in pz)
 yp = read(*Q, "yourpc", "YourPcPage.qml")
@@ -114,7 +114,7 @@ chk("bar and dashboard: one at a time", 'if (v) backend.setSetting("ov_design", 
 need = ("Dashboard", "Dashboard size", "The bar with the numbers you pick yourself.", "Overlays", "Bar overlay", "Dashboard overlay",
         "Overlay settings", "Lite mode for older PCs", "Lite mode is on: nothing moves on its own.",
         "Full: fans turn, air and heat move, as smooth as your screen.", "Live charts over the game.",
-        "Custom: pick below what the bar shows and how it looks. Your picks stay saved when you try another overlay.")
+        "Custom: pick what the bar shows and how it looks under Advanced settings. Your picks stay saved when you try another overlay.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, third round %s" % (miss or ""), not miss)
 
@@ -148,8 +148,9 @@ chk("page: one F9 row for every overlay, no 'See it now' / F10 / seconds",
     'objectName: "f9Row"' in op and 'backend.setSetting("f9_on", v)' in op and "tryReveal" not in op and "F10" not in op and "hotkey_secs" not in op)
 chk("page: the box is called 'Choose your overlay'", 'Tr.t("Choose your overlay")' in op and "Start from a preset" not in op)
 i = op.index('objectName: "barShows"')
-chk("Custom: what the bar shows first, its design in the same panel, above Position",
-    i < op.index('Tr.t("Design")', i) < op.index('title: "Direction"', i) < op.index('title: "Position"'))
+chk("Custom: Position and Hotkey up top like the other presets, the bar's numbers and design under Advanced",
+    op.index('title: "Position"') < op.index('objectName: "advanced"') < i < op.index('title: "Design"') and "id: designCol" in op and 'page.preset !== "custom"' not in op
+    and 'if (modelData.key === "custom") page.advanced = true' in op)
 chk("Advanced: a big button with an icon and what is inside", 'Tr.t("Advanced settings")' in op and 'name: "sliders"' in op and "Disclose" not in op)
 hs = read(*Q, "components", "HudSettings.qml")
 chk("graph overlay: Graph 1 / 2 is in Look", hs.index('title: "Look"') < hs.index('objectName: "hudPick"') and 'title: "Graph overlay"' not in hs)
@@ -160,6 +161,28 @@ need = ("Choose your overlay", "Advanced settings", "F9 turns the overlay on and
         "Charts, how long they show, look, and a second graph overlay", "Design, screen, order, settings for each game and anti-cheat safe mode")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, fourth round %s" % (miss or ""), not miss)
+
+# ---- 9. 1.41.0 fourth round, part two: the Sessions page
+sp = read(*Q, "pages", "SessionsPage.qml")
+chk("report: Compare / Share / more at the top, beside the name", sp.index("id: headActs") < sp.index("id: verdictBox") < sp.index("id: tiles")
+    and 'label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")' in sp and "// ---- actions\n" not in sp)
+chk("report: one coloured line, six numbers with the hottest temperatures",
+    "page.toneColor" in sp and "readonly property real tw: (width - 50) / 6" in sp and '"Processor, hottest"' in sp and '"Graphics, hottest"' in sp)
+chk("report: drops, 1% low and heat on the chart", "drops: chartBox.temps ? [] : (chartBox.ch.drops || [])" in sp and "bands: chartBox.ch.heat || []" in sp
+    and "level: !chartBox.temps && page.known(page.rep.low1)" in sp)
+chk("report: noticed and what would help apart, the note behind an i", sp.count("ListGroup {") >= 3 and "Show the measurements" not in sp and "page.tipOpen" in sp)
+chk("list: day headers, coloured FPS, a small line (upright in Persian)", "row.newDay" in sp and "page.fpsTone(row.se.tone)" in sp and "id: spark" in sp
+    and "Math.max(340, Math.min(420, page.width * 0.31))" in sp and "property real top" not in sp)
+pc = read(*Q, "components", "PlainChart.qml")
+chk("chart: bands, drops and a dashed level line", "property var bands" in pc and "property var drops" in pc and "property real level: -1" in pc)
+b = E.Backend if hasattr(E, "Backend") else None
+bk = read("lmonitor", "backend.py")
+chk("backend: day (both languages), tone against the game's usual, small line, chart marks",
+    '"day_fa": self.day_name(s["start"], True)' in bk and 'se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"' in bk
+    and "def session_spark(self, sid)" in bk and "drops=drops, heat=heat" in bk and '"tone": "none" if sm.get("avg_fps") is None' in bk)
+need = ("Yesterday", "Compare", "Processor, hottest", "Graphics, hottest", "Sharp drop", "Slowed by heat", "What the bar shows, its design, screen, order and more")
+miss = [k for k in need if ('"%s":' % k) not in fa]
+chk("Persian texts, Sessions %s" % (miss or ""), not miss)
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

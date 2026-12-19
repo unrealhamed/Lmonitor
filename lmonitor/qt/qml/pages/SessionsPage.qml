@@ -5,8 +5,11 @@ import "../components"
 
 // Games are noticed automatically (a program drawing frames in front, seen by
 // PresentMon); sessions of a minute or longer are saved on this PC.
-// Right side: the report of the chosen session - the main numbers, what was noticed in
-// plain words, and (on request) every detail; or two sessions compared.
+// Right side: the report of the chosen session - its name with Compare / Share / more at the top,
+// one coloured line saying how it went, the main numbers (FPS and the hottest the chips got), the
+// chart with its sharp drops and "slowed by heat" marked, what was noticed and what would likely help
+// (each apart), and (on request) every detail; or two sessions compared. 1.41.0: the list sorts each
+// game's sessions by day, colours each against the game's usual and draws its frame rate small.
 Item {
     id: page
     readonly property var d: tools.sessions
@@ -68,6 +71,9 @@ Item {
     property var picked: ({})               // session id -> true
     property string chartKind: "fps"        // the report's chart: fps / temp
     property bool menuOpen: false
+    readonly property color toneColor: rep.tone === "warn" ? Tokens.warn : rep.tone === "notice" ? Tokens.accent : rep.tone === "good" ? Tokens.good : Tokens.sub
+    function fpsTone(t) { return t === "good" ? Tokens.good : t === "low" ? Tokens.warn : Tokens.sub }
+    property bool tipOpen: false            // the "directions, not promises" note
     function known(v) { return v !== null && v !== undefined && !isNaN(v) }
     function togglePick(id) { var o = Object.assign({}, picked); if (o[id]) delete o[id]; else o[id] = true; picked = o }
     function pickedIds() { return Object.keys(picked).map(function (x) { return parseInt(x) }) }
@@ -157,7 +163,7 @@ Item {
     Column {
         id: listCol
         visible: page.items.length > 0
-        y: page.listY; width: 340; spacing: 10
+        y: page.listY; width: Math.round(Math.max(340, Math.min(420, page.width * 0.31))); spacing: 10
         readonly property real room: page.height - page.listY - 20 - (hintT.visible ? hintT.height + 10 : 0) - (delBar.visible ? 40 : 0)
         Text { id: hintT; visible: page.comparing; x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; text: Tr.t("Pick the session to compare with."); color: Tokens.accent
                font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
@@ -227,19 +233,54 @@ Item {
                                             readonly property var se: modelData
                                             readonly property bool isSel: !page.selecting && se.id === page.sel
                                             readonly property bool isOther: page.comparing && se.id === page.other
-                                            width: scol.width; height: 46
-                                            Rectangle { x: 28; y: 1; width: parent.width - 34; height: parent.height - 2; radius: 11
+                                            // a day header above the first session of each day
+                                            readonly property bool newDay: index === 0 || grp.gr.sessions[index - 1].day !== se.day
+                                            readonly property real dayH: newDay ? 26 : 0
+                                            width: scol.width; height: 46 + dayH
+                                            Text { visible: row.newDay; x: 40; y: 9; text: Tr.lang === "fa" && row.se.day_fa ? Tr.t(row.se.day_fa) : Tr.t(row.se.day || ""); color: Tokens.dim
+                                                   font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
+                                            Rectangle { x: 28; y: row.dayH + 1; width: parent.width - 34; height: 44; radius: 11
                                                         color: row.isSel || row.isOther ? Tokens.accentA(row.isOther ? 0.18 : 0.10) : rma.containsMouse ? Tokens.well : "transparent" }
-                                            Check { id: ck; visible: page.selecting; x: 38; anchors.verticalCenter: parent.verticalCenter; checked: !!page.picked[row.se.id]
+                                            Check { id: ck; visible: page.selecting; x: 38; y: row.dayH + 22 - height / 2; checked: !!page.picked[row.se.id]
                                                     onToggled: page.togglePick(row.se.id) }
                                             Column {
-                                                x: page.selecting ? 66 : 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 18; spacing: 2
+                                                x: page.selecting ? 66 : 40; y: row.dayH + 22 - height / 2; spacing: 2
+                                                width: parent.width - x - 18 - (spark.visible ? spark.width + 10 : 0)
                                                 Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold
-                                                       text: Tr.line((row.se.bench ? Tr.t("Benchmark") + " · " : "") + Tr.t(row.se.when || "") + " · " + Tr.t(row.se.duration || "")) }
-                                                Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8
-                                                       text: Tr.line((row.se.live ? Tr.t("recording now") + " · " : "")
-                                                                     + (page.known(row.se.avg_fps) ? Math.round(row.se.avg_fps) + Tr.t(" FPS avg") : Tr.t("FPS n/a"))
-                                                                     + (page.known(row.se.low1) ? Tr.t("  ·  1% low ") + Math.round(row.se.low1) : "")) }
+                                                       text: Tr.line((row.se.bench ? Tr.t("Benchmark") + " · " : "") + (row.se.time || "") + " · " + Tr.t(row.se.duration || "")) }
+                                                Row {
+                                                    Text { color: page.fpsTone(row.se.tone); font.family: Tokens.font; font.pointSize: 8
+                                                           font.weight: row.se.tone === "good" || row.se.tone === "low" ? Font.DemiBold : Font.Normal
+                                                           text: Tr.line((row.se.live ? Tr.t("recording now") + " · " : "")
+                                                                         + (page.known(row.se.avg_fps) ? Math.round(row.se.avg_fps) + Tr.t(" FPS avg") : Tr.t("FPS n/a"))) }
+                                                    Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8
+                                                           text: page.known(row.se.low1) ? Tr.line(Tr.t("  ·  1% low ") + Math.round(row.se.low1)) : "" }
+                                                }
+                                            }
+                                            Canvas {                          // its frame rate, small (finished sessions only)
+                                                id: spark
+                                                readonly property var v: row.se.spark || []
+                                                readonly property color tone: row.se.tone === "good" ? Tokens.good : row.se.tone === "low" ? Tokens.warn : Tokens.blue
+                                                visible: v.length > 1 && !page.selecting
+                                                x: parent.width - width - 18; y: row.dayH + 12; width: 56; height: 20
+                                                transform: Scale { origin.x: 28; xScale: Tr.rtl ? -1 : 1 }      // time runs left to right in Persian too
+                                                onVChanged: requestPaint()
+                                                onToneChanged: requestPaint()
+                                                onPaint: {
+                                                    var c = getContext("2d"); c.reset()
+                                                    var a = v.filter(function (x) { return x !== null })
+                                                    if (a.length < 2) return
+                                                    var lo = Math.min.apply(null, a), hi = Math.max.apply(null, a)
+                                                    var span = Math.max(1, hi - lo), dx = width / (v.length - 1), on = false
+                                                    c.lineWidth = 1.5; c.lineJoin = "round"; c.strokeStyle = tone
+                                                    c.beginPath()
+                                                    for (var i = 0; i < v.length; ++i) {
+                                                        if (v[i] === null) { on = false; continue }
+                                                        var yy = height - 2 - (v[i] - lo) / span * (height - 4)
+                                                        if (on) c.lineTo(i * dx, yy); else { c.moveTo(i * dx, yy); on = true }
+                                                    }
+                                                    c.stroke()
+                                                }
                                             }
                                             MouseArea { id: rma; anchors.fill: parent; z: -1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                                         onClicked: page.selecting ? page.togglePick(row.se.id) : page.pick(row.se.id) }
@@ -269,7 +310,7 @@ Item {
     Flickable {                                              // the report
         id: flick
         visible: page.items.length > 0 && page.sel >= 0
-        x: 354; y: page.listY; width: parent.width - x; height: parent.height - y
+        x: listCol.width + 14; y: page.listY; width: parent.width - x; height: parent.height - y
         contentWidth: width; contentHeight: dcol.height + 32
         boundsBehavior: Flickable.StopAtBounds
         Column {
@@ -306,12 +347,22 @@ Item {
                     Item {                                   // the game: its tile, its name (the pencil gives it your own), when
                         width: parent.width; height: 46
                         GameArt { id: bigArt; width: 44; anchors.verticalCenter: parent.verticalCenter; name: page.rep.game || ""; bench: !!page.rep.bench }
+                        Row {                                // ---- actions, at the top (1.41.0)
+                            id: headActs
+                            visible: !page.renaming
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                            Pill { small: true; height: 32; icon: "compare"; label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
+                                   onClicked: { page.comparing = !page.comparing; page.other = -1; page.reload() } }
+                            Pill { objectName: "shareSession"; small: true; height: 32; icon: "export"; label: Tr.t("Share"); primary: true
+                                   visible: !page.rep.live; onClicked: page.Window.window.openShare(page.sel) }
+                            Pill { small: true; height: 32; strong: true; icon: "dots"; label: ""; onClicked: page.menuOpen = !page.menuOpen }
+                        }
                         Column {
                             visible: !page.renaming
                             x: 56; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                             Row { spacing: 10
                                 Text { id: nameText; text: page.rep.game || ""; color: Tokens.text; elide: Text.ElideRight
-                                       width: Math.min(implicitWidth, rcol.width - 110)
+                                       width: Math.min(implicitWidth, rcol.width - 110 - headActs.width)
                                        font.family: Tokens.fontDisplay; font.pixelSize: 16; font.weight: Font.Bold }
                                 Icon { visible: !page.rep.bench; name: "edit"; size: 14; color: Tokens.accent; anchors.verticalCenter: parent.verticalCenter
                                        MouseArea { anchors.fill: parent; anchors.margins: -7; cursorShape: Qt.PointingHandCursor
@@ -343,14 +394,37 @@ Item {
                     Text { visible: page.renaming; width: parent.width; wrapMode: Text.WordWrap
                            text: Tr.t("This name is used for every session of this game, now and later. Leave it empty for the game's own name.")
                            color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
+                    Flow {                                   // the rest, behind the dots
+                        visible: page.menuOpen
+                        width: parent.width; spacing: 8
+                        Pill { small: true; icon: "camera"; label: Tr.t("Save as picture"); onClicked: { page.menuOpen = false; page.savedKind = "picture"; page.savePicture() } }
+                        Pill { small: true; icon: "file"; label: Tr.t("Export for AI analysis")
+                               onClicked: { page.menuOpen = false; page.savedKind = "ai"; var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 } }
+                        Pill { small: true; icon: "info"; label: page.details ? Tr.t("Hide details") : Tr.t("Show all details"); onClicked: page.details = !page.details }
+                        ConfirmButton { small: true; danger: true; icon: "trash"; label: Tr.t("Delete this session"); question: Tr.t("Delete it?")
+                                        onConfirmed: tools.sessionDelete(page.sel) }
+                    }
+                    Rectangle {                              // how it went, in one coloured line
+                        id: verdictBox
+                        visible: !!page.rep.verdict
+                        width: parent.width; height: visible ? Math.max(52, vT.implicitHeight + 26) : 0; radius: 12
+                        color: Tokens.tint(page.toneColor, 0.10); border.width: 1; border.color: Tokens.tint(page.toneColor, 0.45)
+                        Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; radius: 9; color: Tokens.tint(page.toneColor, 0.18)
+                                    Icon { anchors.centerIn: parent; size: 17; color: page.toneColor
+                                           name: page.rep.tone === "warn" ? "alert" : page.rep.tone === "good" ? "ok" : "info" } }
+                        Text { id: vT; x: 54; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 68; wrapMode: Text.WordWrap
+                               text: Tr.t(page.rep.verdict || ""); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
+                    }
                     Row {                                    // the four main numbers
                         id: tiles; width: parent.width; spacing: 10
-                        readonly property real tw: (width - 30) / 4
+                        readonly property real tw: (width - 50) / 6
                         function tile(k) { var t = (page.rep.tiles || []).filter(function (x) { return x.key === k })[0]; return t && t.text !== null && t.text !== undefined ? t.text : null }
                         Repeater {
                             model: [["Average", tiles.tile("avg_fps"), "FPS"], ["1% low", tiles.tile("low1"), "FPS"],
                                     ["0.1% low", tiles.tile("low01"), "FPS"],
-                                    ["Frame time", page.rep.ft && page.known(page.rep.ft[0]) ? String(page.rep.ft[0]) : null, "ms"]]
+                                    ["Frame time", page.rep.ft && page.known(page.rep.ft[0]) ? String(page.rep.ft[0]) : null, "ms"],
+                                    ["Processor, hottest", page.known(page.rep.c_max) ? String(Math.round(page.rep.c_max)) : null, "°C"],
+                                    ["Graphics, hottest", page.known(page.rep.g_max) ? String(Math.round(page.rep.g_max)) : null, "°C"]]
                             Rectangle {
                                 width: tiles.tw; height: 60; radius: 10; color: Tokens.well
                                 Text { x: 12; y: 10; width: parent.width - 24; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8 }
@@ -373,23 +447,31 @@ Item {
                               Repeater {
                                   model: chartBox.temps ? [[Tokens.cpu, Tr.t("Processor") + (page.known(chartBox.ch.c_max) ? " · " + Tr.t("max") + " " + Math.round(chartBox.ch.c_max) + "°" : "")],
                                                            [Tokens.gpu, Tr.t("Graphics") + (page.known(chartBox.ch.g_max) ? " · " + Tr.t("max") + " " + Math.round(chartBox.ch.g_max) + "°" : "")]]
-                                                        : [[Tokens.blue, Tr.t("This session")]]
+                                                        : [[Tokens.blue, Tr.t("This session")]].concat(
+                                                              page.known(page.rep.low1) ? [[Tokens.text, Tr.t("1% low"), "dash"]] : [],
+                                                              (chartBox.ch.drops || []).length ? [[Tokens.danger, Tr.t("Sharp drop"), "dot"]] : [])
                                   Row { spacing: 6
-                                        Rectangle { width: 10; height: 3; radius: 1.5; color: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
+                                        Rectangle { width: modelData[2] === "dot" ? 8 : 10; height: modelData[2] === "dot" ? 8 : modelData[2] === "dash" ? 2 : 3
+                                                    radius: modelData[2] === "dot" ? 4 : 1.5; color: modelData[0]; opacity: modelData[2] === "dash" ? 0.75 : 1
+                                                    anchors.verticalCenter: parent.verticalCenter }
                                         Text { text: Tr.line(modelData[1]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } }
-                              } }
+                              }
+                              Row { visible: (chartBox.ch.heat || []).length > 0; spacing: 6
+                                    Rectangle { width: 10; height: 8; radius: 2; color: Tokens.tint(Tokens.orange, 0.35); border.width: 1; border.color: Tokens.orange; anchors.verticalCenter: parent.verticalCenter }
+                                    Text { text: Tr.t("Slowed by heat"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } } }
                         PlainChart {
                             y: 48; width: parent.width; height: 196
                             series: chartBox.temps ? [chartBox.ch.c_temp, chartBox.ch.g_temp] : [chartBox.ch.fps]
                             colors: chartBox.temps ? [Tokens.cpu, Tokens.gpu] : [Tokens.blue]
                             lo: chartBox.temps ? 40 : 0; hi: chartBox.temps ? 100 : 0
                             unit: chartBox.temps ? "°" : " FPS"; minutes: chartBox.ch.mins || 0
+                            bands: chartBox.ch.heat || []
+                            drops: chartBox.temps ? [] : (chartBox.ch.drops || [])
+                            level: !chartBox.temps && page.known(page.rep.low1) ? page.rep.low1 : -1
                         }
                     }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(page.rep.verdict || ""); visible: text !== ""
-                           color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                    ListGroup {                              // what was noticed, then what would likely help
-                        visible: (page.rep.noticed || []).length + (page.rep.whatif || []).length > 0
+                    ListGroup {                              // what was noticed
+                        visible: (page.rep.noticed || []).length > 0
                         width: parent.width; title: "What we noticed"; inset: true
                         Repeater {
                             model: page.rep.noticed || []
@@ -403,25 +485,42 @@ Item {
                                             Icon { anchors.centerIn: parent; color: parent.tone
                                                    name: /temp|heat|hot|°/i.test(modelData.text) ? "flame" : /memory|\bram\b/i.test(modelData.text) ? "ram" : /graphics|gpu/i.test(modelData.text) ? "gpu"
                                                          : /processor|cpu/i.test(modelData.text) ? "chip" : modelData.sev === "warn" ? "alert" : "info" } }
+                                MouseArea { anchors.fill: parent; enabled: modelData.more !== ""; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                            onClicked: nItem.open = !nItem.open }
+                                Icon { visible: modelData.more !== ""; x: parent.width - 30; y: 16; name: "chev"; size: 13; color: Tokens.sub
+                                       rotation: nItem.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 160 } } }
                                 Column {
-                                    id: nCol; x: 56; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72; spacing: 3
+                                    id: nCol; x: 56; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 96; spacing: 3
                                     Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(modelData.text); color: Tokens.text
                                            font.family: Tokens.font; font.pointSize: 9.4 }
                                     Text { visible: modelData.tip !== ""; width: parent.width; wrapMode: Text.WordWrap
                                            text: Tr.t(modelData.tip); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
-                                    Text { visible: modelData.more !== ""; text: nItem.open ? Tr.t("Hide the measurements") : Tr.t("Show the measurements")
-                                           color: Tokens.accent; font.family: Tokens.font; font.pointSize: 8.4
-                                           MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nItem.open = !nItem.open } }
                                     Text { visible: nItem.open; width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(modelData.more)
                                            color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
                                 }
                             }
                         }
+                    }
+                    Item {                                   // what would likely help - its own title and an "i"
+                        visible: (page.rep.whatif || []).length > 0
+                        width: parent.width; height: visible ? 16 : 0
+                        Row { x: 6; spacing: 6
+                            Text { text: Tr.t("What would likely help"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
+                            Icon { name: "info"; size: 13; color: tipMa.containsMouse || page.tipOpen ? Tokens.accent : Tokens.dim; anchors.verticalCenter: parent.verticalCenter
+                                   MouseArea { id: tipMa; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                               onClicked: page.tipOpen = !page.tipOpen } } }
+                    }
+                    Text { visible: page.tipOpen || tipMa.containsMouse; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
+                           font.family: Tokens.font; font.pointSize: 8.3; lineHeight: 1.1
+                           text: Tr.t("Worked out from what this session measured. These are directions, not promises - Lmonitor never guesses exact FPS.") }
+                    ListGroup {
+                        visible: (page.rep.whatif || []).length > 0
+                        width: parent.width; inset: true
                         Repeater {                           // what a change would likely do (no promised numbers)
                             model: page.rep.whatif || []
                             Item {
                                 width: parent.width; height: Math.max(46, wiT.implicitHeight + 20)
-                                Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                                Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
                                 Rectangle { x: 16; y: 9; width: 28; height: 28; radius: 7; color: Tokens.tint(modelData.sure ? Tokens.good : Tokens.accent, 0.14)
                                             Icon { anchors.centerIn: parent; name: "spark"; color: modelData.sure ? Tokens.good : Tokens.accent } }
                                 Text { id: wiT; x: 56; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72; wrapMode: Text.WordWrap; text: Tr.t(modelData.text)
@@ -437,27 +536,6 @@ Item {
                             ListRow { first: index === 0; title: modelData.label; note: modelData.text
                                       noteColor: modelData.better === true ? Tokens.good : modelData.better === false ? Tokens.warn : Tokens.sub }
                         }
-                    }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
-                           font.family: Tokens.font; font.pointSize: 8.3; lineHeight: 1.1
-                           text: Tr.t("Worked out from what this session measured. These are directions, not promises - Lmonitor never guesses exact FPS.") }
-                    Row {                                    // ---- actions
-                        spacing: 8
-                        Pill { small: true; height: 32; icon: "compare"; label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare with another session")
-                               onClicked: { page.comparing = !page.comparing; page.other = -1; page.reload() } }
-                        Pill { objectName: "shareSession"; small: true; height: 32; icon: "export"; label: Tr.t("Share")
-                               visible: !page.rep.live; onClicked: page.Window.window.openShare(page.sel) }
-                        Pill { small: true; strong: true; icon: "dots"; label: ""; onClicked: page.menuOpen = !page.menuOpen }
-                    }
-                    Flow {                                   // the rest, behind the dots
-                        visible: page.menuOpen
-                        width: parent.width; spacing: 8
-                        Pill { small: true; icon: "camera"; label: Tr.t("Save as picture"); onClicked: { page.menuOpen = false; page.savedKind = "picture"; page.savePicture() } }
-                        Pill { small: true; icon: "export"; label: Tr.t("Export for AI analysis")
-                               onClicked: { page.savedKind = "ai"; var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 } }
-                        Pill { small: true; icon: "info"; label: page.details ? Tr.t("Hide details") : Tr.t("Show all details"); onClicked: page.details = !page.details }
-                        ConfirmButton { small: true; danger: true; icon: "trash"; label: Tr.t("Delete this session"); question: Tr.t("Delete it?")
-                                        onConfirmed: tools.sessionDelete(page.sel) }
                     }
                 }
             }

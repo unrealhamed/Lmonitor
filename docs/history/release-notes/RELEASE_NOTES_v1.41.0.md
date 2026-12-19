@@ -22,6 +22,7 @@
 - **Lite mode for older PCs** - Settings > Appearance: solid panels, nothing moves on its own and half the redraws. Animations are now simply Full or Power saver.
 - **Cooling over time** - compares your first week with your last week (it needed 6 weeks before), and is on Home too.
 - **Cooling test** - select saved tests and delete them, like sessions.
+- **Sessions** - each report opens with how the game went in one coloured line, Compare and Share at the top, and the hottest temperatures beside the FPS; the chart marks every sharp drop, the 1% low and where the card slowed from heat. The list groups sessions by day, colours each against the game's usual and shows its FPS as a small line.
 - **Overlay page** - the graph overlay's settings are under Advanced; dragging the overlay in the preview no longer scrolls the page.
 
 ### Fixed
@@ -62,6 +63,7 @@
 - **حالت سبک برای سیستم‌های ضعیف** - تنظیمات > ظاهر: پنل‌های مات، بدون حرکت خودبه‌خودی و با نصف دفعه‌های کشیدن. انیمیشن‌ها حالا فقط «کامل» یا «کم‌مصرف»اند.
 - **خنک‌کننده در طول زمان** - هفته‌ی اول را با هفته‌ی آخر مقایسه می‌کند (قبلاً ۶ هفته صبر لازم داشت) و در خانه هم هست.
 - **آزمون خنک‌کننده** - آزمون‌های ذخیره‌شده را مثل جلسه‌ها انتخاب و پاک کن.
+- **جلسه‌ها** - هر گزارش با یک خط رنگی می‌گوید بازی چطور بود، «مقایسه» و «اشتراک‌گذاری» بالا هستند و داغ‌ترین دماها کنار FPS آمده‌اند؛ روی نمودار هر افت شدید، خط ۱٪ پایین و جایی که کارت از گرما کند شد علامت دارد. فهرست جلسه‌ها را بر اساس روز می‌چیند، هر کدام را با حالت معمول همان بازی رنگ می‌کند و FPS آن را با یک نمودار کوچک نشان می‌دهد.
 - **صفحه‌ی اورلی** - تنظیمات اورلی نمودار در بخش پیشرفته است؛ کشیدن اورلی در پیش‌نمایش دیگر صفحه را جابه‌جا نمی‌کند.
 
 ### رفع شد
