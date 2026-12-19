@@ -352,7 +352,7 @@ Item {
                             visible: !page.renaming
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                             Pill { small: true; height: 32; icon: "compare"; label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
-                                   onClicked: { page.comparing = !page.comparing; page.other = -1; page.reload() } }
+                                   onClicked: { page.comparing = !page.comparing; page.other = -1; page.reload(); flick.contentY = 0 } }
                             Pill { objectName: "shareSession"; small: true; height: 32; icon: "export"; label: Tr.t("Share"); primary: true
                                    visible: !page.rep.live; onClicked: page.Window.window.openShare(page.sel) }
                             Pill { small: true; height: 32; strong: true; icon: "dots"; label: ""; onClicked: page.menuOpen = !page.menuOpen }
@@ -403,6 +403,45 @@ Item {
                         Pill { small: true; icon: "info"; label: page.details ? Tr.t("Hide details") : Tr.t("Show all details"); onClicked: page.details = !page.details }
                         ConfirmButton { small: true; danger: true; icon: "trash"; label: Tr.t("Delete this session"); question: Tr.t("Delete it?")
                                         onConfirmed: tools.sessionDelete(page.sel) }
+                    }
+                    Rectangle {                              // ---- comparison: right under the buttons that start it
+                        id: cmpBox
+                        visible: page.comparing
+                        width: parent.width; height: visible ? cCol.height + 32 : 0; radius: 12
+                        color: Tokens.accentA(0.06); border.width: 1; border.color: Tokens.accentA(0.45)
+                        Column {
+                            id: cCol; x: 18; y: 16; width: parent.width - 36; spacing: 10
+                            Text { text: Tr.t("Before and after"); color: Tokens.text; font.family: Tokens.font
+                                   font.pointSize: 10.3; font.weight: Font.DemiBold }
+                            Text { visible: page.other < 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
+                                   font.family: Tokens.font; font.pointSize: 9.4
+                                   text: Tr.t("Pick a second session of the same game in the list - for example one from before you changed something (a new driver, cleaned fans, another power plan or other game settings).") }
+                            Text { visible: page.other >= 0 && !!page.cmp.note; width: parent.width; wrapMode: Text.WordWrap
+                                   color: Tokens.warn; font.family: Tokens.font; font.pointSize: 9.4; text: Tr.t(page.cmp.note || "") }
+                            Text { visible: page.cmp.ok === true; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
+                                   text: Tr.line(Tr.t("Before: ") + (page.cmp.before || "") + "   ·   " + Tr.t("After: ") + (page.cmp.after || "")) }
+                            Repeater {
+                                model: page.cmp.ok ? page.cmp.rows : []
+                                Item {
+                                    width: cCol.width; height: 40
+                                    Rectangle { width: parent.width; height: 1; color: Tokens.line }
+                                    Text { y: 4; width: parent.width * 0.62; wrapMode: Text.WordWrap; text: Tr.t(modelData.text)
+                                           color: modelData.better === true ? Tokens.accent : modelData.better === false ? Tokens.warn : Tokens.text
+                                           font.family: Tokens.font; font.pointSize: 9.4; font.bold: modelData.better !== null }
+                                    Text { y: 24; text: Tr.t(modelData.label); color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 }
+                                    Text { anchors.right: parent.right; y: 10; text: modelData.before_text + "  →  " + modelData.after_text
+                                           color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
+                                }
+                            }
+                            Text { visible: (page.cmp.changed || []).length > 0; text: Tr.t("What changed in between"); color: Tokens.text
+                                   font.family: Tokens.font; font.pointSize: 9.4; font.bold: true }
+                            Repeater { model: page.cmp.changed || []
+                                Text { width: cCol.width; wrapMode: Text.WordWrap; text: "•  " + Tr.t(modelData); color: Tokens.sub
+                                       font.family: Tokens.font; font.pointSize: 8.6 } }
+                            Text { visible: page.cmp.ok === true; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
+                                   font.family: Tokens.font; font.pixelSize: 12
+                                   text: Tr.t("Small differences (under 3% FPS or 2 °C) count as the same: two plays of a game are never exactly alike.") }
+                        }
                     }
                     Rectangle {                              // how it went, in one coloured line
                         id: verdictBox
@@ -537,44 +576,6 @@ Item {
                                       noteColor: modelData.better === true ? Tokens.good : modelData.better === false ? Tokens.warn : Tokens.sub }
                         }
                     }
-                }
-            }
-
-            Card {                                           // ---- comparison
-                visible: page.comparing
-                width: dcol.width; height: cCol.height + 36
-                Column {
-                    id: cCol; x: 20; y: 18; width: parent.width - 40; spacing: 10
-                    Text { text: Tr.t("Before and after"); color: Tokens.text; font.family: Tokens.font
-                           font.pointSize: 10.3; font.weight: Font.DemiBold }
-                    Text { visible: page.other < 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
-                           font.family: Tokens.font; font.pointSize: 9.4
-                           text: Tr.t("Pick a second session of the same game in the list - for example one from before you changed something (a new driver, cleaned fans, another power plan or other game settings).") }
-                    Text { visible: page.other >= 0 && !!page.cmp.note; width: parent.width; wrapMode: Text.WordWrap
-                           color: Tokens.warn; font.family: Tokens.font; font.pointSize: 9.4; text: Tr.t(page.cmp.note || "") }
-                    Text { visible: page.cmp.ok === true; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
-                           text: Tr.line(Tr.t("Before: ") + (page.cmp.before || "") + "   ·   " + Tr.t("After: ") + (page.cmp.after || "")) }
-                    Repeater {
-                        model: page.cmp.ok ? page.cmp.rows : []
-                        Item {
-                            width: cCol.width; height: 40
-                            Rectangle { width: parent.width; height: 1; color: Tokens.line }
-                            Text { y: 4; width: parent.width * 0.62; wrapMode: Text.WordWrap; text: Tr.t(modelData.text)
-                                   color: modelData.better === true ? Tokens.accent : modelData.better === false ? Tokens.warn : Tokens.text
-                                   font.family: Tokens.font; font.pointSize: 9.4; font.bold: modelData.better !== null }
-                            Text { y: 24; text: Tr.t(modelData.label); color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 }
-                            Text { anchors.right: parent.right; y: 10; text: modelData.before_text + "  →  " + modelData.after_text
-                                   color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
-                        }
-                    }
-                    Text { visible: (page.cmp.changed || []).length > 0; text: Tr.t("What changed in between"); color: Tokens.text
-                           font.family: Tokens.font; font.pointSize: 9.4; font.bold: true }
-                    Repeater { model: page.cmp.changed || []
-                        Text { width: cCol.width; wrapMode: Text.WordWrap; text: "•  " + Tr.t(modelData); color: Tokens.sub
-                               font.family: Tokens.font; font.pointSize: 8.6 } }
-                    Text { visible: page.cmp.ok === true; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
-                           font.family: Tokens.font; font.pixelSize: 12
-                           text: Tr.t("Small differences (under 3% FPS or 2 °C) count as the same: two plays of a game are never exactly alike.") }
                 }
             }
 
