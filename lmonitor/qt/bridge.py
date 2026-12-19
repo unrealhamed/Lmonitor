@@ -207,6 +207,8 @@ class Bridge(QObject):
                 self._intro = {"mode": "none"}
         return self._intro
 
+    MAPS_GUIDE = "https://github.com/%s/blob/main/docs/CONTRIBUTING_LAPTOP_MAPS.md" % updater.REPO
+
     @Slot()
     def requestMap(self):
         """1.40.4: a new GitHub issue, filled in with this laptop's model (the person sees it and sends
@@ -218,8 +220,9 @@ class Bridge(QObject):
             cpu, gpu = (lay.get("cpu") or {}).get("name") or "", (lay.get("gpu") or {}).get("name") or ""
             body = ("**Model:** %s\n**CPU:** %s\n**GPU:** %s\n**Lmonitor:** %s\n\n"
                     "The inside of this laptop is not in Lmonitor's list yet.\n"
-                    "A photo of the inside (bottom cover off) or a link to a teardown video / article helps a lot:\n\n"
-                    % (label, cpu, gpu, AppInfo.VERSION))
+                    "A photo of the inside (bottom cover off) or a link to a teardown video / article helps a lot:\n\n\n\n"
+                    "Want to draw it yourself? The guide: %s\n"
+                    % (label, cpu, gpu, AppInfo.VERSION, self.MAPS_GUIDE))
             url = "https://github.com/%s/issues/new?title=%s&body=%s" % (
                 updater.REPO, quote("Laptop drawing: " + label), quote(body))
             QDesktopServices.openUrl(QUrl(url))

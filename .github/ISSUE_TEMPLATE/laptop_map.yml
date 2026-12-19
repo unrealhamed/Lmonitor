@@ -1,0 +1,34 @@
+name: Laptop drawing
+description: Ask for (or help with) the inside drawing of a laptop model on the "Your PC" page
+title: "Laptop drawing: "
+labels: [laptop-map]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! The guide is here: [Add your laptop to the drawing](https://github.com/unrealhamed/Lmonitor/blob/main/docs/CONTRIBUTING_LAPTOP_MAPS.md).
+        Please leave out serial numbers, user names and anything personal.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: As Lmonitor shows it on Home (the Copy button), for example "HP Victus by HP Laptop 15-fa0xxx"
+    validations:
+      required: true
+  - type: input
+    id: chips
+    attributes:
+      label: Processor and graphics card
+  - type: textarea
+    id: source
+    attributes:
+      label: A teardown of this model
+      description: A photo of the inside with the bottom cover off, or a link to a public teardown video / article / repair guide
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can try to add the drawing myself (a pull request)
