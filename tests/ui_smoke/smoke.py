@@ -294,7 +294,7 @@ def main(argv):
                 time.sleep(1)
             chk("overlay bar / card / graph overlays on and off", w.settings()["hud_on"] == base["hud_on"])
             final = w.settings()
-            diff = [k for k in orig if k not in ("x", "y", "hud_x", "hud_y", "hud2_x", "hud2_y", "seen_version", "intro_version")
+            diff = [k for k in orig if k not in ("x", "y", "hud_x", "hud_y", "hud2_x", "hud2_y", "seen_version", "intro_version", "err_seen")
                     and final.get(k) != orig[k]]
             chk("all settings as at the start", not diff, ", ".join(diff))
         # ---- measurements

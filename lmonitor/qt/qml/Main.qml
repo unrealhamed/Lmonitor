@@ -154,7 +154,7 @@ Window {
     width: win.width / win.zoom; height: win.height / win.zoom
     // the window goes out of focus (blurred) behind the What's new box; not with the
     // software renderer, which cannot draw effects
-    property real blurAmount: win.wnOpen || win.obOpen || share.sid >= 0 ? 1 : 0
+    property real blurAmount: win.wnOpen || win.obOpen || win.shareSid >= 0 ? 1 : 0
     Behavior on blurAmount { NumberAnimation { duration: 260 } }
     layer.enabled: blurAmount > 0 && GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: stage.blurAmount }
@@ -375,7 +375,8 @@ Window {
     }
     Shortcut { sequence: "Escape"; enabled: why.visible; onActivated: why.close() }
     // 1.41.0: share a game session as a picture (components/ShareDialog.qml)
-    function openShare(sid) { share.sid = sid }
+    property int shareSid: -1                    // the session being shared (-1: the share box is closed)
+    function openShare(sid) { shareSid = sid }
     ErrorReport {                               // 1.41.0: a new error can be reported (never by itself)
         id: errReport
         z: 54
@@ -383,11 +384,16 @@ Window {
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
     }
-    ShareDialog {
-        id: share
+    Loader {                                    // built only while it is open (1.41.0: no cost on Home)
+        id: shareLoader
         z: 56
+        active: win.shareSid >= 0
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
+        sourceComponent: ShareDialog {
+            sid: win.shareSid
+            onSidChanged: if (sid < 0) win.shareSid = -1
+        }
     }
     SearchPalette {                          // Ctrl+K: go to any page by name
         id: palette
@@ -439,11 +445,14 @@ Window {
     // the first-run screens (1.41.0): a new install only, after the intro (components/Onboarding.qml)
     property bool obDone: false
     readonly property bool obOpen: shown && !obDone && backend.onboardPending && !introOn && !wnOpen && backend.update.mandatory !== true
-    Onboarding {
+    Loader {                                    // the first-run screens: built only on a new install, while open
         z: 51
+        active: win.obOpen
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
-        open: win.obOpen
-        onClosed: { win.obDone = true; backend.onboardDone() }
+        sourceComponent: Onboarding {
+            open: true
+            onClosed: { win.obDone = true; backend.onboardDone() }
+        }
     }
 }

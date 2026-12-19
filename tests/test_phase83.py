@@ -63,7 +63,8 @@ chk("dialog: copy / save / open folder / hide model",
 tl = read("lmonitor/qt/tools.py")
 chk("tools: shareCard / shareImagePath / copyImage", all(k in tl for k in ("def shareCard", "def shareImagePath", "def copyImage")))
 chk("Sessions page has a Share button (not while recording)", 'objectName: "shareSession"' in read("lmonitor/qt/qml/pages/SessionsPage.qml"))
-chk("the window behind the share box is blurred", "share.sid >= 0" in read("lmonitor/qt/qml/Main.qml"))
+chk("the window behind the share box is blurred", "win.shareSid >= 0 ? 1 : 0" in read("lmonitor/qt/qml/Main.qml")
+    and "active: win.shareSid >= 0" in read("lmonitor/qt/qml/Main.qml"))
 
 # ---- 3. the cooling test (engine, with a fake load and fake time)
 class FakeLoad:
