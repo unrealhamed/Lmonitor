@@ -143,8 +143,8 @@ Item {
     Component.onDestruction: backend.setYourPcOpen(false)
     // Motion.active (the clock of everything that moves) is set by Main.qml: only while this
     // page is the one shown, the window is on screen and no full-screen game is in front
-    Binding { target: Motion; property: "reduced"
-              value: page.cfg.motion === "reduced" || (page.cfg.motion !== "full" && page.cfg.sys_anim === false) }
+    // 1.41.0: nothing moves on its own only in Lite mode for older PCs (Settings > Appearance)
+    Binding { target: Motion; property: "reduced"; value: page.cfg.ui_solid === true }
 
     // ---------------------------------------------------------------- on the window's toolbar
     component Sw: Row {                                  // a switch with its name
@@ -157,17 +157,66 @@ Item {
                font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
         ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: sw.on; onToggled: function (v) { sw.toggled(v) } }
     }
+    // 1.41.0: the overlay and Start with Windows in one soft box. The overlay's switch turns all
+    // overlays on / off (like the Overlay page); a click on its name opens a small menu with each
+    // overlay's own switch - the bar or the dashboard (one window: one of them at a time) and the graph overlay.
+    property bool ovMenu: false
+    component MenuRow: Item {                           // one overlay in the menu: icon, name, note, switch
+        id: mr
+        property string icon: ""
+        property string title: ""
+        property string note: ""
+        property bool on: false
+        signal toggled(bool v)
+        width: 288; height: 54
+        Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 8
+                    color: mr.on ? Tokens.accentA(0.16) : Tokens.well
+                    Icon { anchors.centerIn: parent; name: mr.icon; color: mr.on ? Tokens.accent : Tokens.sub } }
+        Column { x: 50; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 50 - 62; spacing: 2
+                 Text { width: parent.width; text: Tr.t(mr.title); elide: Text.ElideRight; color: Tokens.text
+                        font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
+                 Text { width: parent.width; text: Tr.t(mr.note); elide: Text.ElideRight; color: Tokens.dim
+                        font.family: Tokens.font; font.pointSize: 7.9 } }
+        ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                       checked: mr.on; onToggled: function (v) { mr.toggled(v) } }
+    }
     property Component acts: Component {
-        Column {
+        Item {
+            id: actsRoot
+            implicitWidth: actsCol.width; implicitHeight: actsCol.height
+            Column {
+            id: actsCol
             spacing: 6; opacity: page.headIn
-            Row {                                       // the three switches
-                anchors.right: parent.right; spacing: 16
-                Sw { label: "Overlay"; on: backend.settings.on === true
-                     onToggled: function (v) { backend.setSetting("on", v) } }
-                Sw { label: "Graph overlay"; on: (backend.hudStyles[0] || ({})).hud_on === true
-                     onToggled: function (v) { backend.setHudSetting(0, "hud_on", v) } }
-                Sw { label: "Start with Windows"; on: backend.autostart === true
-                     onToggled: function (v) { backend.setAutostart(v) } }
+            Rectangle {                                 // the switches, in one box like the panels
+                id: swBox
+                objectName: "homeSwitches"
+                anchors.right: parent.right
+                width: swRow.width + 20; height: 36; radius: 18
+                color: Tokens.cardHi; border.width: 1; border.color: Tokens.line
+                Row {
+                    id: swRow
+                    anchors.centerIn: parent; spacing: 12
+                    Rectangle {                         // the overlay's name: opens the menu
+                        id: ovName
+                        objectName: "homeOverlayMenu"
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: ovNameRow.width + 18; height: 26; radius: 13
+                        color: page.ovMenu || ovMa.containsMouse ? Tokens.well : "transparent"
+                        Row { id: ovNameRow; anchors.centerIn: parent; spacing: 5
+                              Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Overlay"); color: Tokens.text
+                                     font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
+                              Icon { anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 12; color: Tokens.sub
+                                     rotation: page.ovMenu ? -90 : 90
+                                     Behavior on rotation { NumberAnimation { duration: 160 } } } }
+                        MouseArea { id: ovMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: page.ovMenu = !page.ovMenu }
+                    }
+                    ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: backend.overlayOn
+                                   onToggled: function (v) { backend.setOverlayOn(v) } }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 18; color: Tokens.line }
+                    Sw { anchors.verticalCenter: parent.verticalCenter; label: "Start with Windows"; on: backend.autostart === true
+                         onToggled: function (v) { backend.setAutostart(v) } }
+                }
             }
             Row {
                 anchors.right: parent.right; spacing: 16
@@ -193,6 +242,51 @@ Item {
                     visible: (page.st.covered || 0) > 0
                     text: Tr.line(Tr.t("Health") + " " + page.st.score)
                     color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+                }
+            }
+            }
+            MouseArea {                                 // a click anywhere else closes the menu (and still does its job)
+                parent: actsRoot.Window.window ? actsRoot.Window.window.contentItem : actsRoot
+                anchors.fill: parent; z: 999; enabled: page.ovMenu
+                onPressed: function (mouse) {
+                    var p = ovMenuBox.mapFromItem(this, mouse.x, mouse.y), q = ovName.mapFromItem(this, mouse.x, mouse.y)
+                    var inMenu = p.x >= 0 && p.y >= 0 && p.x <= ovMenuBox.width && p.y <= ovMenuBox.height
+                    var inName = q.x >= 0 && q.y >= 0 && q.x <= ovName.width && q.y <= ovName.height
+                    if (!inMenu && !inName) page.ovMenu = false
+                    mouse.accepted = false
+                }
+            }
+            Rectangle {                                 // the menu: each overlay's own switch
+                id: ovMenuBox
+                objectName: "homeOverlayList"
+                visible: page.ovMenu
+                z: 10
+                x: swBox.x + swRow.x + ovName.x - 4; y: swBox.y + swBox.height + 8
+                width: menuCol.width; height: menuCol.height + 12; radius: 14
+                color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
+                opacity: page.ovMenu ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 140 } }
+                readonly property var st: backend.settings
+                Column {
+                    id: menuCol
+                    y: 6
+                    Text { x: 14; height: 24; verticalAlignment: Text.AlignVCenter; text: Tr.t("Overlays"); color: Tokens.dim
+                           font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
+                    MenuRow { objectName: "menuBar"; icon: "overlay"; title: "Bar overlay"; note: "The bar or the dashboard - one of them at a time."
+                              on: ovMenuBox.st.on === true && ovMenuBox.st.ov_design !== "card"
+                              onToggled: function (v) { if (v) backend.setSetting("ov_design", "bar"); backend.setSetting("on", v) } }
+                    MenuRow { objectName: "menuDashboard"; icon: "chip"; title: "Dashboard overlay"; note: "FPS, CPU, GPU and RAM with rings."
+                              on: ovMenuBox.st.on === true && ovMenuBox.st.ov_design === "card"
+                              onToggled: function (v) { if (v) backend.setSetting("ov_design", "card"); backend.setSetting("on", v) } }
+                    MenuRow { objectName: "menuGraph"; icon: "graph"; title: "Graph overlay"; note: "Live charts over the game."
+                              on: (backend.hudStyles[0] || ({})).hud_on === true
+                              onToggled: function (v) { backend.setHudSetting(0, "hud_on", v) } }
+                    Rectangle { x: 12; width: 264; height: 1; color: Tokens.line }
+                    Item { width: 288; height: 36
+                           Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Overlay settings"); color: Tokens.accent
+                                  font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
+                           MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                       onClicked: { page.ovMenu = false; actsRoot.Window.window.goTo("Overlay") } } }
                 }
             }
         }

@@ -73,7 +73,8 @@ Item {
                                   }
                               }
                           } }
-                ListRow { icon: "layers"; title: "Reduce transparency"; note: "Solid panels: easier to read, a little lighter for weak graphics."
+                ListRow { objectName: "liteMode"; icon: "layers"; title: "Lite mode for older PCs"; noteLines: 2   // 1.41.0
+                          note: "For older or low-end PCs: solid panels, no moving fans or air, lines drawn half as often. The numbers stay the same."
                           ToggleSwitch { checked: page.s.ui_solid === true; onToggled: function (v) { backend.setSetting("ui_solid", v) } } }
                 Item {                                  // interface size: a slider over the sizes there are
                     width: parent.width; height: 74
@@ -93,14 +94,12 @@ Item {
             ListGroup {
                 width: parent.width; title: "Motion"
                 ListRow { icon: "motion"; title: "Animations"
-                          note: page.s.motion === "auto" ? (page.s.sys_anim === false ? "Like Windows: animations are off there, so reduced here."
-                                                                                     : "Like Windows: fans turn, air and heat move.")
-                                : page.s.motion === "reduced" ? "Reduced: nothing moves on its own; changes are quick fades."
+                          note: page.s.ui_solid === true ? "Lite mode is on: nothing moves on its own."
                                 : page.s.motion === "saver" ? "Power saver: everything moves, a little less smoothly, with about half the processor."
-                                : "Full: fans turn, air and heat move."
-                          Segmented { model: ["Like Windows", "Full", "Power saver", "Reduced"]
-                                      index: ["auto", "full", "saver", "reduced"].indexOf(page.s.motion || "auto")
-                                      onPicked: function (i) { backend.setSetting("motion", ["auto", "full", "saver", "reduced"][i]) } } }
+                                : "Full: fans turn, air and heat move, as smooth as your screen."
+                          Segmented { model: ["Full", "Power saver"]                   // 1.41.0: two choices
+                                      index: page.s.motion === "saver" ? 1 : 0
+                                      onPicked: function (i) { backend.setSetting("motion", ["full", "saver"][i]) } } }
             }
             ListGroup {
                 width: parent.width; title: "Notifications"

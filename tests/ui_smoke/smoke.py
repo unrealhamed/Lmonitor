@@ -40,7 +40,7 @@ ALTS = {
     "hud_items": [["fps", "c_use"]], "hud_pos": ["bl", "br", "tl"], "hud_size": ["s", "l"], "hud_layout": ["h"],
     "hud_style": ["graph"], "hud_theme": ["toxic"], "hud_alpha": [30, 100], "hud_mode": ["hotkey"],
     "hud_motion": ["calm"], "hud2_size": ["l"], "hud2_layout": ["h"],
-    "safe_mode": ["on", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "saver", "reduced"],
+    "safe_mode": ["on", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "saver"],
     "graph_lines": [["c_use", "g_use", "r_use"]], "graph_secs": [60], "intro": ["off"],
     "alerts_off": [["cpu", "fps"]], "alert_cpu": [80, 100], "alert_gpu": [75, 95],
     "palette": [k for k, _, _ in _T.OVERLAY_PALETTES if k != "auto"],
@@ -324,9 +324,9 @@ def main(argv):
         if pages_cost:
             w.send("window normal")
             rep["measure"]["pages"] = {}
-            for name in PAGES + ["Your PC (reduced motion)"]:
-                if name.endswith("(reduced motion)"):
-                    w.js('backend.setSetting("motion", "reduced")')
+            for name in PAGES + ["Your PC (lite mode)"]:
+                if name.endswith("(lite mode)"):
+                    w.js('backend.setSetting("ui_solid", true)')
                     w.send("page Your PC")
                 else:
                     w.send("page " + name)
@@ -334,7 +334,7 @@ def main(argv):
                 u = usage(w.proc.pid, pages_cost, every=3)
                 rep["measure"]["pages"][name] = u
                 print("page %-26s cpu %.2f %% (max %.2f)  ram %.0f MB" % (name, u["cpu_avg"], u["cpu_max"], u["ram_end"]), flush=True)
-            w.js('backend.setSetting("motion", %s)' % json.dumps(orig["motion"]))
+            w.js('backend.setSetting("ui_solid", %s)' % json.dumps(orig.get("ui_solid", False)))
         if soak:
             w.send("page Graphs", "window normal")
             time.sleep(5)

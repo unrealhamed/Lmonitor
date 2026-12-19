@@ -4,7 +4,10 @@ What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.41.0
-- Overlay page: one switch and four presets (Minimal, Full, Card, Graph) with a live preview; the rest under Advanced
+- Overlay page: one switch and five presets (Minimal, Full, Dashboard, Graph, Custom) with a live preview; the rest under Advanced
+- The Card overlay is now called Dashboard; "What the bar shows" is only in the Custom preset
+- Home: the overlay and Start with Windows in one box; a click on "Overlay" opens a menu with the bar, dashboard and graph overlay switches
+- Settings: Animations are Full or Power saver; Reduce transparency became Lite mode for older PCs (solid panels, nothing moves on its own, half the redraws)
 - Share a game as a picture: story or wide, dark or light, English or Persian; copy, save as PNG, the PC model can be hidden
 - Tools > Cooling test: five minutes of full processor load, a score, named results compared before / after cleaning
 - Game reports say when the graphics card slowed itself down from heat (the NVIDIA driver's own reason)

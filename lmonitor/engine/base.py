@@ -511,13 +511,14 @@ class Settings:
                 # your own names for programs in Sessions / Home: {"fortniteclient-win64-shipping.exe": "Fortnite"}
                 "game_names": {},
                 # Home page: "yourpc" (the drawing of this PC) or "classic" (the 1.22 cards);
-                # motion: "auto" follows Windows' "Animation effects", or "full" / "saver" / "reduced"
-                # ("saver", 1.40.4: everything still moves, but 30 steps a second - about half the processor)
-                "home_style": "yourpc", "motion": "auto",
+                # motion (1.41.0: two choices): "full", or "saver" (1.40.4: everything still moves, but 30 steps
+                # a second - about half the processor). The old "auto" -> "full", "reduced" -> "saver".
+                "home_style": "yourpc", "motion": "full",
                 # Graphs page (1.40.0): the lines on the combined chart (keys of graph_series;
                 # "fan:<name>" for a fan), the ones hidden for now, and the time range in seconds
                 "graph_lines": ["c_temp", "g_temp"], "graph_off": [], "graph_secs": 0,
-                # Settings > Reduce transparency: every panel opaque (easier to read)
+                # Settings > Lite mode for older PCs (1.41.0; was "Reduce transparency", same key): opaque
+                # panels, no ambient motion (fans, air), 30 steps a second
                 "ui_solid": False,
                 # launch intro: "full" every time, "short" (the full one once after an update or
                 # the first start, then about one second), "off"; the version that played it in full
@@ -805,8 +806,8 @@ class Settings:
             v = cfg.get(k)
             cfg[k] = int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else dv
         cfg["ui_solid"] = cfg.get("ui_solid") is True
-        if cfg.get("motion") not in ("auto", "full", "saver", "reduced"):
-            cfg["motion"] = "auto"
+        if cfg.get("motion") not in ("full", "saver"):           # 1.41.0: two choices
+            cfg["motion"] = "saver" if cfg.get("motion") == "reduced" else "full"
         cfg.pop("view3d", None)              # the 3D view was removed in 1.28.0
         if not isinstance(cfg.get("mandatory_manifest"), dict):
             cfg["mandatory_manifest"] = None
@@ -915,8 +916,10 @@ class OverlayPresets:
     rest stay as they are. Whether the overlay is on is the page's one switch, kept as it is when a
     preset is picked. Settings that match no preset (an own pick of numbers, the bar and the graph
     overlay together, ...) are "custom" and keep working exactly as before: nothing is changed
-    until the user picks a preset. The second graph overlay is an extra of its own and is ignored."""
-    KEYS = ("minimal", "full", "card", "graph")
+    until the user picks a preset. The second graph overlay is an extra of its own and is ignored.
+    1.41.0: "custom" can also be picked - the bar with the numbers the user picks (the page shows
+    "What the bar shows" only there); picking it keeps the current numbers."""
+    KEYS = ("minimal", "full", "card", "graph", "custom")
 
     @staticmethod
     def is_on(s):
@@ -934,6 +937,8 @@ class OverlayPresets:
             return {"ov_design": "card", "hud_on": False, "on": on}
         if key == "graph":
             return {"hud_on": on, "on": False}
+        if key == "custom":
+            return {"ov_design": "bar", "hud_on": False, "on": on}
         return None
 
     @classmethod
@@ -942,6 +947,8 @@ class OverlayPresets:
             return not s.get("on") and (bool(s.get("hud_on")) or s.get("ov_preset") == "graph")
         if s.get("hud_on"):
             return False
+        if key == "custom":                 # picked by name: the bar with its own numbers
+            return s.get("ov_preset") == "custom" and s.get("ov_design") == "bar"
         if key == "card":
             return s.get("ov_design") == "card"
         if s.get("ov_design") != "bar":

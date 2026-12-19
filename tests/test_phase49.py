@@ -143,7 +143,7 @@ chk("Home: four status lines and insights", [r["t"] for r in ins["status"]] == [
     and isinstance(ins["items"], list))
 dash = q("pages", "Dashboard.qml") + q("yourpc", "YourPcPage.qml")      # 1.40.0: the switches are on Your PC's toolbar
 chk("Home: Start with Windows next to the overlay switches", 'label: "Start with Windows"; on: backend.autostart === true' in dash
-    and "backend.setAutostart(v)" in dash and 'label: "Overlay"' in dash and 'label: "Graph overlay"' in dash)
+    and "backend.setAutostart(v)" in dash and "backend.setOverlayOn(v)" in dash and 'title: "Graph overlay"' in dash)   # 1.41.0: graph overlay in the menu
 chk("Home: suggestions (smart insights)", "page.ins.items" in dash and '"Suggestions"' in dash)
 b.close()
 

@@ -85,12 +85,12 @@ from lmonitor import engine as E
 cfg = copy.deepcopy(E.Settings.DEFAULTS); cfg["motion"] = "saver"
 chk("'saver' is a kept value of motion", E.Settings._clean(cfg)["motion"] == "saver")
 cfg["motion"] = "fast"
-chk("an unknown value goes back to auto", E.Settings._clean(cfg)["motion"] == "auto")
+chk("an unknown value goes back to Full", E.Settings._clean(cfg)["motion"] == "full")
 br, pz = read("lmonitor", "qt", "bridge.py"), read("lmonitor", "qt", "qml", "pages", "PersonalizePage.qml")
 chk("the saver makes the window's motion low-end (30 a second)", 'self._b.settings.get("motion") == "saver"' in br
-    and 'if key == "motion":\n                self.powerChanged.emit()' in br)
-chk("four choices on Personalize, in the same order as the values",
-    '["Like Windows", "Full", "Power saver", "Reduced"]' in pz and pz.count('["auto", "full", "saver", "reduced"]') == 2)
+    and 'if key in ("motion", "ui_solid"):\n                self.powerChanged.emit()' in br)
+chk("two choices on Settings (1.41.0), in the same order as the values",
+    'model: ["Full", "Power saver"]' in pz and '["full", "saver"][i]' in pz and '"Like Windows", "Full"' not in pz)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 chk("its note in Persian", '"Power saver: everything moves, a little less smoothly, with about half the processor.":' in fa)
 

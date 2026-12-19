@@ -89,5 +89,34 @@ miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("Persian: the insight pattern says first week", "hotter than in its first week\\.$/" in fa and "هفته‌ی اولش" in fa)
 
+# ---- 7. (third round) Custom preset, Dashboard name, two motion choices, Lite mode, Home's overlay box
+P = E.OverlayPresets
+base = dict(E.Settings.DEFAULTS)
+cus = dict(base, ov_design="bar", hud_on=False, on=True, ov_preset="custom", show=E.Profiles.density_show("compact"))
+chk("Custom is a preset of its own, kept even when its numbers equal Minimal's", P.current(cus) == "custom")
+chk("picking Custom keeps the numbers (no 'show' written)", "show" not in P.values("custom", True) and P.values("custom", True)["ov_design"] == "bar")
+chk("Custom is a saved preset name", E.Settings._clean(dict(base, ov_preset="custom"))["ov_preset"] == "custom")
+chk("tiles: five, the card is called Dashboard", '{key: "custom", icon: "layers", title: "Custom"' in op and 'title: "Dashboard"' in op and 'title: "Card"' not in op
+    and 'title: "Dashboard"' in read(*Q, "components", "Onboarding.qml"))
+i = op.index('objectName: "barShows"')
+chk("'What the bar shows' only with Custom, outside Advanced", 'visible: page.preset === "custom"' in op[i:i + 120] and op.index('Disclose { id: adv') > i)
+pz = read(*Q, "pages", "PersonalizePage.qml")
+chk("Settings: Lite mode replaces Reduce transparency (same key)", 'title: "Lite mode for older PCs"' in pz and "Reduce transparency" not in pz and '"ui_solid"' in pz)
+yp = read(*Q, "yourpc", "YourPcPage.qml")
+chk("Lite mode: nothing moves on its own, 30 steps a second", 'property: "reduced"; value: page.cfg.ui_solid === true' in yp
+    and 'self._b.settings.get("ui_solid") is True' in read("lmonitor", "qt", "bridge.py"))
+chk("Home: one box, overlay menu with bar / dashboard / graph switches",
+    all(x in yp for x in ('objectName: "homeSwitches"', 'objectName: "homeOverlayMenu"', 'objectName: "homeOverlayList"',
+                          'title: "Bar overlay"', 'title: "Dashboard overlay"', 'title: "Graph overlay"', 'goTo("Overlay")'))
+    and 'Sw { label: "Graph overlay"' not in yp)
+chk("bar and dashboard: one at a time", 'if (v) backend.setSetting("ov_design", "card"); backend.setSetting("on", v)' in yp
+    and 'if (v) backend.setSetting("ov_design", "bar"); backend.setSetting("on", v)' in yp)
+need = ("Dashboard", "Dashboard size", "The bar with the numbers you pick yourself.", "Overlays", "Bar overlay", "Dashboard overlay",
+        "Overlay settings", "Lite mode for older PCs", "Lite mode is on: nothing moves on its own.",
+        "Full: fans turn, air and heat move, as smooth as your screen.", "Live charts over the game.",
+        "Custom: pick below what the bar shows. Picking another preset changes what the overlay shows; its place and size stay.")
+miss = [k for k in need if ('"%s":' % k) not in fa]
+chk("Persian texts, third round %s" % (miss or ""), not miss)
+
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

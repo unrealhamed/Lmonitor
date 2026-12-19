@@ -3,8 +3,8 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 
-// Overlay settings. 1.41.0: a simple view first - one switch, four presets (Minimal, Full, Card,
-// Graph; OverlayPresets in the engine), where it sits and its hotkey - and every other setting under
+// Overlay settings. 1.41.0: a simple view first - one switch, five presets (Minimal, Full, Dashboard
+// (the card design), Graph, Custom - the bar with the user's own numbers, the only one showing "What the bar shows"; OverlayPresets in the engine), where it sits and its hotkey - and every other setting under
 // "Advanced". Settings that match no preset show "Custom" and keep working as before. Style and density
 // come only from the presets; the graph overlay's own settings (HudSettings) are under Advanced when the
 // Graph preset is on - it has no page of its own any more. Every control
@@ -121,12 +121,13 @@ Item {
                     Row {
                         id: presets
                         width: parent.width; spacing: 10
-                        readonly property real w: (width - 30) / 4
-                        Repeater {
+                        readonly property real w: (width - 40) / 5
+                        Repeater {          // 1.41.0: + Custom; the card is called "Dashboard" (the key stays "card")
                             model: [{key: "minimal", icon: "overlay", title: "Minimal", note: "A slim bar: FPS and usage."},
                                     {key: "full", icon: "sliders", title: "Full", note: "The bar with every number and the frame graph."},
-                                    {key: "card", icon: "chip", title: "Card", note: "FPS, CPU, GPU and RAM in one small card."},
-                                    {key: "graph", icon: "graph", title: "Graph", note: "Live charts of FPS, frame time and temperatures."}]
+                                    {key: "card", icon: "chip", title: "Dashboard", note: "FPS, CPU, GPU and RAM with rings, in one small panel."},
+                                    {key: "graph", icon: "graph", title: "Graph", note: "Live charts of FPS, frame time and temperatures."},
+                                    {key: "custom", icon: "layers", title: "Custom", note: "The bar with the numbers you pick yourself."}]
                             Rectangle {
                                 id: tile
                                 objectName: "preset_" + modelData.key
@@ -148,7 +149,7 @@ Item {
                         }
                     }
                     Note { width: parent.width; visible: page.preset === "custom"
-                           text: Tr.t("Custom: your own settings, kept as they are. Picking a preset changes what the overlay shows; its place and size stay.") }
+                           text: Tr.t("Custom: pick below what the bar shows. Picking another preset changes what the overlay shows; its place and size stay.") }
                 }
             }
 
@@ -176,6 +177,44 @@ Item {
                 }
             }
 
+            Column {                        // ---- 1.41.0: only with the Custom preset
+                objectName: "barShows"
+                visible: page.preset === "custom"
+                width: parent.width; spacing: 10
+                SectionTitle { text: "What the bar shows" }
+                Card {
+                    width: parent.width; height: chips.height + 32
+                    Column {
+                        id: chips
+                        x: 18; y: 16; width: parent.width - 36; spacing: 10
+                        Repeater {              // one line per part: its name, then its numbers
+                            model: backend.groups
+                            Item {
+                                id: gr
+                                readonly property string key: modelData.name.toUpperCase()
+                                readonly property var info: ({FPS: ["game", "Frame rate"], GPU: ["gpu", "Graphics card"], CPU: ["chip", "Processor"],
+                                                              RAM: ["ram", "Memory"], NET: ["net", "Network"], FAN: ["fan", "Fans"]})[key] || ["dots", modelData.name]
+                                width: chips.width; height: Math.max(40, gf.height + 12)
+                                Rectangle { visible: index > 0; y: -5; width: parent.width; height: 1; color: Tokens.line }
+                                Rectangle { y: 6; width: 28; height: 28; radius: 7; color: Tokens.well
+                                            Icon { anchors.centerIn: parent; name: gr.info[0] } }
+                                Text { x: 38; y: 11; width: 92; elide: Text.ElideRight; text: Tr.t(gr.info[1]); color: Tokens.text
+                                       font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
+                                Flow {
+                                    id: gf
+                                    x: 134; y: 6; width: parent.width - x; spacing: 6
+                                    Repeater {
+                                        model: modelData.items
+                                        Chip { text: Tr.t(modelData.label); on: !!page.s.show[modelData.key]
+                                               onClicked: backend.setShow(modelData.key, !page.s.show[modelData.key]) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Disclose { id: adv; text: "Advanced"; objectName: "advanced" }
 
             HudSettings {                           // ---- the graph overlay's own settings
@@ -199,47 +238,10 @@ Item {
                                      onMoved: function (v) { backend.setSetting("text", v) } }
                         SliderItem { visible: !page.isCard; label: Tr.t("Background"); unit: "%"; from: 40; to: 100; step: 5; value: page.s.alpha
                                      onMoved: function (v) { backend.setSetting("alpha", v) } }
-                        SliderItem { visible: page.isCard; label: Tr.t("Card size"); unit: "%"; from: 80; to: 160; step: 5; value: page.s.card_size
+                        SliderItem { visible: page.isCard; label: Tr.t("Dashboard size"); unit: "%"; from: 80; to: 160; step: 5; value: page.s.card_size
                                      onMoved: function (v) { backend.setSetting("card_size", v) } }
                         SliderItem { visible: page.isCard; label: Tr.t("Background"); unit: "%"; from: 0; to: 100; step: 5; value: page.s.card_alpha
                                      onMoved: function (v) { backend.setSetting("card_alpha", v) } }
-                    }
-                    Column {
-                        visible: !page.isCard
-                        width: parent.width; spacing: 10
-                        SectionTitle { text: "What the bar shows" }
-                        Card {
-                            width: parent.width; height: chips.height + 32
-                            Column {
-                                id: chips
-                                x: 18; y: 16; width: parent.width - 36; spacing: 10
-                                Repeater {              // one line per part: its name, then its numbers
-                                    model: backend.groups
-                                    Item {
-                                        id: gr
-                                        readonly property string key: modelData.name.toUpperCase()
-                                        readonly property var info: ({FPS: ["game", "Frame rate"], GPU: ["gpu", "Graphics card"], CPU: ["chip", "Processor"],
-                                                                      RAM: ["ram", "Memory"], NET: ["net", "Network"], FAN: ["fan", "Fans"]})[key] || ["dots", modelData.name]
-                                        width: chips.width; height: Math.max(40, gf.height + 12)
-                                        Rectangle { visible: index > 0; y: -5; width: parent.width; height: 1; color: Tokens.line }
-                                        Rectangle { y: 6; width: 28; height: 28; radius: 7; color: Tokens.well
-                                                    Icon { anchors.centerIn: parent; name: gr.info[0] } }
-                                        Text { x: 38; y: 11; width: 92; elide: Text.ElideRight; text: Tr.t(gr.info[1]); color: Tokens.text
-                                               font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
-                                        Flow {
-                                            id: gf
-                                            x: 134; y: 6; width: parent.width - x; spacing: 6
-                                            Repeater {
-                                                model: modelData.items
-                                                Chip { text: Tr.t(modelData.label); on: !!page.s.show[modelData.key]
-                                                       onClicked: backend.setShow(modelData.key, !page.s.show[modelData.key]) }
-                                            }
-                                        }
-                                    }
-                                }
-                                Note { width: parent.width; text: Tr.t("Picking numbers here makes the overlay your own (Custom).") }
-                            }
-                        }
                     }
                 }
 

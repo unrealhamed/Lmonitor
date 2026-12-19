@@ -10,13 +10,15 @@
 - **Share a game** - Sessions > Share makes a clean picture of a game with your real FPS, lows, frame-time line and temperatures: story or wide, dark or light, English or Persian. Nothing is uploaded.
 - **5-minute cooling test** - Tools > Cooling test keeps the processor busy for five minutes and gives a score; run it before and after cleaning and compare. It only reads: no fan or clock is touched.
 - **Slowed down by heat** - game reports now say when the graphics card slowed itself down to stay cool (from the NVIDIA driver), with what helps.
-- **Overlay in one click** - pick Minimal, Full, Card or Graph and see it live; everything else is under Advanced.
+- **Overlay in one click** - pick Minimal, Full, Dashboard, Graph or Custom (the bar with your own numbers) and see it live; everything else is under Advanced.
 - **Every "--" explains itself** - a small i next to a missing reading tells you why, with a fix button when there is one.
 
 ### Better
 - **First start** - three short screens: which sensors work, pick your overlay, your hotkey.
 - **Errors** - when Lmonitor runs into an error, it offers a ready report; you read the whole text first and send it yourself.
 - **Laptop drawings** - a guide for adding your laptop's drawing yourself. An ASUS TUF F15 that reports only one of its two fans now keeps its own drawing.
+- **Home** - the overlay and Start with Windows sit in one box; click "Overlay" to switch the bar, the dashboard or the graph overlay on and off.
+- **Lite mode for older PCs** - Settings > Appearance: solid panels, nothing moves on its own and half the redraws. Animations are now simply Full or Power saver.
 - **Cooling over time** - compares your first week with your last week (it needed 6 weeks before), and is on Home too.
 - **Cooling test** - select saved tests and delete them, like sessions.
 - **Overlay page** - the graph overlay's settings are under Advanced; dragging the overlay in the preview no longer scrolls the page.
@@ -47,13 +49,15 @@
 - **اشتراک یک بازی** - جلسه‌ها > اشتراک‌گذاری یک عکس تمیز از بازی با FPS واقعی، پایین‌ترین‌ها، خط زمان فریم و دماها می‌سازد: استوری یا عریض، تیره یا روشن، فارسی یا انگلیسی. هیچ چیزی آپلود نمی‌شود.
 - **آزمون ۵ دقیقه‌ای خنک‌کننده** - ابزارها > آزمون خنک‌کننده پردازنده را پنج دقیقه مشغول نگه می‌دارد و امتیاز می‌دهد؛ قبل و بعد از سرویس اجرا کن و مقایسه کن. فقط می‌خواند: به هیچ فن یا فرکانسی دست نمی‌زند.
 - **کند شدن به خاطر گرما** - گزارش بازی‌ها حالا می‌گوید کی کارت گرافیک برای خنک ماندن خودش را کند کرد (از گزارش خود درایور NVIDIA)، همراه با کاری که کمک می‌کند.
-- **اورلی با یک کلیک** - یکی از حالت‌های ساده، کامل، کارت یا نمودار را انتخاب کن و زنده ببین؛ بقیه در بخش پیشرفته است.
+- **اورلی با یک کلیک** - یکی از حالت‌های ساده، کامل، داشبورد، نمودار یا دلخواه (نوار با عددهای خودت) را انتخاب کن و زنده ببین؛ بقیه در بخش پیشرفته است.
 - **هر «--» دلیلش را می‌گوید** - یک i کوچک کنار عددی که نیست دلیلش را می‌گوید و اگر راه‌حلی باشد، دکمه‌اش را هم نشان می‌دهد.
 
 ### بهتر
 - **اولین اجرا** - سه صفحه‌ی کوتاه: کدام سنسورها کار می‌کنند، انتخاب اورلی، کلید میان‌بُر.
 - **خطاها** - وقتی Lmonitor به خطایی بخورد، یک گزارش آماده پیشنهاد می‌دهد؛ اول کل متن را می‌خوانی و خودت می‌فرستی.
 - **نقشه‌ی لپ‌تاپ‌ها** - یک راهنما برای اینکه خودت نقشه‌ی لپ‌تاپت را اضافه کنی. ASUS TUF F15 که فقط یکی از دو فنش را گزارش می‌کند حالا نقشه‌ی خودش را می‌گیرد.
+- **خانه** - اورلی و اجرا با شروع ویندوز در یک کادرند؛ روی «اورلی» بزن تا نوار، داشبورد یا اورلی نمودار را جدا روشن و خاموش کنی.
+- **حالت سبک برای سیستم‌های ضعیف** - تنظیمات > ظاهر: پنل‌های مات، بدون حرکت خودبه‌خودی و با نصف دفعه‌های کشیدن. انیمیشن‌ها حالا فقط «کامل» یا «کم‌مصرف»اند.
 - **خنک‌کننده در طول زمان** - هفته‌ی اول را با هفته‌ی آخر مقایسه می‌کند (قبلاً ۶ هفته صبر لازم داشت) و در خانه هم هست.
 - **آزمون خنک‌کننده** - آزمون‌های ذخیره‌شده را مثل جلسه‌ها انتخاب و پاک کن.
 - **صفحه‌ی اورلی** - تنظیمات اورلی نمودار در بخش پیشرفته است؛ کشیدن اورلی در پیش‌نمایش دیگر صفحه را جابه‌جا نمی‌کند.

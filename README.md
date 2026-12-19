@@ -22,7 +22,7 @@
 ## Why Lmonitor
 
 - **Your own PC, drawn.** Home draws your laptop's real cooling layout - fans, heat pipes, CPU, GPU, memory, drive, battery - with the live number on each part. Click a part to look inside.
-- **An overlay in one click.** Pick Minimal, Full, Card or Graph and see it live before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game.
+- **An overlay in one click.** Pick Minimal, Full, Dashboard, Graph or your own Custom bar and see it live before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game.
 - **Share a game as a picture.** A clean card with your real FPS, lows, frame-time line and temperatures - story or wide, dark or light, English or Persian. Nothing is uploaded.
 - **A 5-minute cooling test.** Run it before and after cleaning your laptop and compare: temperature, speed held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
 - **Know when it slowed down from heat.** The graphics driver's own "slowed down by heat" is recorded in every game and said in plain words, with what to do.
@@ -56,8 +56,8 @@
 
 | | |
 |---|---|
-| ![Overlay card](docs/screenshots/overlay-card-game.png) <br><sub>Overlay <b>Card</b></sub> | ![Graph overlay](docs/screenshots/overlay-hud-game.png) <br><sub><b>Graph overlay</b> - live charts over the game</sub> |
-| ![Network usage](docs/screenshots/network-usage-en.png) <br><sub><b>Network usage</b> per day, part of the day and program</sub> | ![Settings](docs/screenshots/settings-en.png) <br><sub><b>Settings</b> - language, look, animations (Full / Power saver / Reduced)</sub> |
+| ![Overlay card](docs/screenshots/overlay-card-game.png) <br><sub>Overlay <b>Dashboard</b></sub> | ![Graph overlay](docs/screenshots/overlay-hud-game.png) <br><sub><b>Graph overlay</b> - live charts over the game</sub> |
+| ![Network usage](docs/screenshots/network-usage-en.png) <br><sub><b>Network usage</b> per day, part of the day and program</sub> | ![Settings](docs/screenshots/settings-en.png) <br><sub><b>Settings</b> - language, look, animations (Full / Power saver), Lite mode for older PCs</sub> |
 | ![Overlay settings](docs/screenshots/overlay-settings-en.png) <br><sub>Overlay settings with a live preview</sub> | ![Graph overlay settings](docs/screenshots/graph-overlay-en.png) <br><sub>Graph overlay settings</sub> |
 
 Screenshots from Lmonitor 1.40.4 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings. The overlay pictures show a full-screen test scene instead of a game; its FPS is the scene's own.

@@ -18,7 +18,7 @@ P, S, Pr = E.OverlayPresets, E.Settings, E.Profiles
 D = deepcopy(S.DEFAULTS)
 
 # ---- 1. the presets in the engine
-chk("four presets", P.KEYS == ("minimal", "full", "card", "graph"))
+chk("five presets (1.41.0: + Custom)", P.KEYS == ("minimal", "full", "card", "graph", "custom"))
 chk("a new user starts on Full (the bar with everything, as before)", P.current(D) == "full")
 def with_(**kw):
     s = deepcopy(D); s.update(kw); return s
@@ -38,7 +38,7 @@ v = P.values("minimal", True)
 chk("a preset writes only what is shown, not place / size / colors",
     set(v) == {"ov_design", "show", "hud_on", "on"} and v["on"] is True and v["hud_on"] is False)
 chk("a preset keeps the switch as it is", P.values("card", False)["on"] is False and P.values("graph", True) == {"hud_on": True, "on": False})
-chk("not a preset: nothing", P.values("custom", True) is None and P.values("x", True) is None)
+chk("not a preset: nothing (1.41.0: Custom is one)", P.values("custom", True) is not None and P.values("x", True) is None)
 sw = P.switch(with_(on=False, hud_on=False, ov_preset="graph"), True)
 chk("the switch turns on the overlay of the preset (Graph -> graph overlay)", sw.get("hud_on") is True and "on" not in sw)
 sw = P.switch(with_(on=False, show=Pr.density_show("balanced")), True)
@@ -70,7 +70,7 @@ chk("switch off, still Graph", b.set_overlay_on(False) and b.settings.data["hud_
 chk("switch on again: the graph overlay comes back", b.set_overlay_on(True) and b.settings.data["hud_on"] is True)
 chk("pick Card while on", b.set_overlay_preset("card") and b.settings.data["ov_design"] == "card"
     and b.settings.data["on"] is True and b.settings.data["hud_on"] is False)
-chk("not a preset: refused, nothing changes", not b.set_overlay_preset("custom") and b.overlay_preset() == "card")
+chk("not a preset: refused, nothing changes", not b.set_overlay_preset("x") and b.overlay_preset() == "card")
 
 # ---- 4. the Overlay page
 br, op = read("lmonitor", "qt", "bridge.py"), read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")

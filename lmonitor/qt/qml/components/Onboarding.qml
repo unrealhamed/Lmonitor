@@ -163,7 +163,7 @@ Item {
                     width: parent.width; spacing: 8
                     Repeater {
                         model: [{key: "minimal", icon: "overlay", title: "Minimal"}, {key: "full", icon: "sliders", title: "Full"},
-                                {key: "card", icon: "chip", title: "Card"}, {key: "graph", icon: "graph", title: "Graph"}]
+                                {key: "card", icon: "chip", title: "Dashboard"}, {key: "graph", icon: "graph", title: "Graph"}]
                         Rectangle {
                             objectName: "ob_preset_" + modelData.key
                             readonly property bool on: backend.overlayPreset === modelData.key

@@ -23,7 +23,7 @@ class WhatsNew:
     ENTRIES = (
         {"version": "1.41.0", "since": "1.40.4", "slides": (
             {"art": "smooth", "kind": "new", "title": "Your overlay in one click",
-             "text": "Pick Minimal, Full, Card or Graph on the Overlay page and see it live before you play."},
+             "text": "Pick Minimal, Full, Dashboard, Graph or your own Custom bar on the Overlay page and see it live before you play."},
             {"art": "frametime", "kind": "new", "title": "Share a game as a picture",
              "text": "Sessions > Share makes a clean card with your real FPS, lows and temperatures - nothing is uploaded."},
             {"art": "pipes", "kind": "new", "title": "A 5-minute cooling test",

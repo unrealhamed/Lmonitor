@@ -22,9 +22,10 @@ import lmonitor.engine as E
 # ---- settings
 cfg = E.Settings._clean(dict(E.Settings.DEFAULTS, home_style="weird", motion="x"))
 chk("home style defaults to Your PC", E.Settings.DEFAULTS["home_style"] == "yourpc" and cfg["home_style"] == "yourpc")
-chk("motion defaults to 'like Windows'", E.Settings.DEFAULTS["motion"] == "auto" and cfg["motion"] == "auto")
+chk("motion defaults to Full (1.41.0: two choices)", E.Settings.DEFAULTS["motion"] == "full" and cfg["motion"] == "full")
 cfg = E.Settings._clean(dict(E.Settings.DEFAULTS, home_style="classic", motion="reduced"))
-chk("classic / reduced are kept", cfg["home_style"] == "classic" and cfg["motion"] == "reduced")
+chk("classic is kept; the old 'reduced' becomes Power saver", cfg["home_style"] == "classic" and cfg["motion"] == "saver")
+chk("the old 'auto' becomes Full", E.Settings._clean(dict(E.Settings.DEFAULTS, motion="auto"))["motion"] == "full")
 chk("both are saved", "home_style" in E.Settings.EXTRA_KEYS and "motion" in E.Settings.EXTRA_KEYS)
 
 main = read(*Q, "Main.qml")

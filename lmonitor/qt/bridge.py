@@ -180,10 +180,11 @@ class Bridge(QObject):
     @Property(bool, notify=powerChanged)
     def lowEnd(self):
         """Draw moving things 30 times a second: a weak PC, Windows' battery saver is on, or the person
-        chose Animations > Power saver (1.40.4)."""
+        chose Animations > Power saver (1.40.4) or Lite mode for older PCs (1.41.0)."""
         if self._weak is None:
             self._weak = self._weak_pc()
-        return self._weak or self._saver or self._b.settings.get("motion") == "saver"
+        return (self._weak or self._saver or self._b.settings.get("motion") == "saver"
+                or self._b.settings.get("ui_solid") is True)
 
     def _weak_pc(self):
         """A weak PC: 4 logical processors or fewer, 4 GB of RAM or less, or no real graphics card
@@ -1203,8 +1204,8 @@ class Bridge(QObject):
             value = int(value)
         if self._b.set_setting(key, value):
             self.settingsTouched()
-            if key == "motion":
-                self.powerChanged.emit()         # Animations > Power saver: 30 steps a second
+            if key in ("motion", "ui_solid"):
+                self.powerChanged.emit()         # Power saver / Lite mode: 30 steps a second
 
     @Slot(str, bool)
     def setShow(self, key, on):

@@ -50,7 +50,7 @@ lp = read(*Q, "yourpc", "LivePanel.qml")
 # 1.40.0: live usage, the parts and the system next to the drawing; the part's details when one is open
 chk("Home shows the live panel, part details when a part is open", "LivePanel {" in page and 'showLive: page.openPart === ""' in page)
 chk("the live panel lists the parts and opens them", all(k in lp for k in ('p: "ram"', 'p: "fans"', 'p: "pipes"', 'p: "battery"', 'p: "board"', "lp.pick(modelData)", "page.open(p, -1, -1)")))
-chk("the three switches on Home", page.count("Sw { label:") == 3 and "property Component acts" in page and 'backend.setHudSetting(0, "hud_on", v)' in page
+chk("the switches on Home (1.41.0: overlay + Start with Windows in a box, the graph overlay in its menu)", page.count("Sw {") == 1 and "MenuRow {" in page and "property Component acts" in page and 'backend.setHudSetting(0, "hud_on", v)' in page
     and "backend.setAutostart(v)" in page)
 chk("panel: cards, RAM, warnings, network, disk, last session",
     all(k in lp for k in ('name: "GPU"', 'name: "CPU"', 'title: "RAM"', 'title: "Recent alerts"',
