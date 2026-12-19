@@ -445,6 +445,8 @@ Item {
                         spacing: 8
                         Pill { small: true; height: 32; icon: "compare"; label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare with another session")
                                onClicked: { page.comparing = !page.comparing; page.other = -1; page.reload() } }
+                        Pill { objectName: "shareSession"; small: true; height: 32; icon: "export"; label: Tr.t("Share")
+                               visible: !page.rep.live; onClicked: page.Window.window.openShare(page.sel) }
                         Pill { small: true; strong: true; icon: "dots"; label: ""; onClicked: page.menuOpen = !page.menuOpen }
                     }
                     Flow {                                   // the rest, behind the dots

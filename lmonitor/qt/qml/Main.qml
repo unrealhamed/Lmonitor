@@ -153,7 +153,7 @@ Window {
     width: win.width / win.zoom; height: win.height / win.zoom
     // the window goes out of focus (blurred) behind the What's new box; not with the
     // software renderer, which cannot draw effects
-    property real blurAmount: win.wnOpen || win.obOpen ? 1 : 0
+    property real blurAmount: win.wnOpen || win.obOpen || share.sid >= 0 ? 1 : 0
     Behavior on blurAmount { NumberAnimation { duration: 260 } }
     layer.enabled: blurAmount > 0 && GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: stage.blurAmount }
@@ -373,6 +373,14 @@ Window {
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
     }
     Shortcut { sequence: "Escape"; enabled: why.visible; onActivated: why.close() }
+    // 1.41.0: share a game session as a picture (components/ShareDialog.qml)
+    function openShare(sid) { share.sid = sid }
+    ShareDialog {
+        id: share
+        z: 56
+        width: win.width / win.zoom; height: win.height / win.zoom
+        transform: Scale { xScale: win.zoom; yScale: win.zoom }
+    }
     SearchPalette {                          // Ctrl+K: go to any page by name
         id: palette
         z: 60

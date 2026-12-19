@@ -1881,6 +1881,42 @@ class Backend:
         top = {k: max([x for x in smp.get(k) or [] if x is not None], default=None) for k in ("c_temp", "g_temp")}
         return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), c_max=top["c_temp"], g_max=top["g_temp"])
 
+    # ---- the share card of one session (1.41.0, share/ShareCard.qml): only measured numbers
+    SHARE_LINK = "github.com/unrealhamed/Lmonitor"
+    SHARE_POINTS = 120
+
+    def share_card(self, sid, hide_pc=False):
+        """What the card shows. Nothing is sent anywhere: the window draws it into a PNG.
+        ft: the frame time (ms) of each moment of the game, from its lowest FPS (a stutter stays
+        visible); None where nothing was measured. hide_pc leaves the PC's model name out."""
+        sm = self._summary(sid)
+        if sm is None:
+            return {}
+        r1 = lambda v: None if v is None else round(v)
+        smp = self.session_store.samples(sid) or {}
+        fps = smp.get("fps") or []
+        n = len(fps)
+        step = max(1, -(-n // self.SHARE_POINTS))
+        ft = []
+        for i in range(0, n, step):
+            c = [x for x in fps[i:i + step] if x]
+            ft.append(round(1000.0 / min(c), 1) if c else None)
+        m = SessionReport._m
+        pc = ""
+        if not hide_pc:
+            lay = self._layout or {}
+            pc = ((lay.get("system") or {}).get("label") or "") if isinstance(lay, dict) else ""
+        return {"game": self.game_name(sm["game"]), "avg": r1(sm.get("avg_fps")), "low1": r1(sm.get("low1")),
+                "low01": r1(sm.get("low01")), "ft": ft, "ft_avg": (sm.get("ft") or [None])[0],
+                "cpu": sm.get("cpu_name") or "", "gpu": sm.get("gpu_name") or "", "pc": pc,
+                "c_max": r1(m(sm.get("c_temp"), 1)), "g_max": r1(m(sm.get("g_temp"), 1)),
+                "duration": SessionView.clock(sm.get("duration") or 0),
+                "when": time.strftime("%d %b %Y", time.localtime(sm["start"])).lstrip("0"),     # the card's own language
+                "when_fa": "%d %s %d" % (time.localtime(sm["start"]).tm_mday, self.FA_MONTHS[time.localtime(sm["start"]).tm_mon - 1],
+                                         time.localtime(sm["start"]).tm_year),
+                "throttle": SessionReport.throttle_line(sm), "bench": bool(sm.get("benchmark")),
+                "link": self.SHARE_LINK}
+
     # ---- "Export for AI analysis": one plain text file with everything about one session
     AI_COLS = (("t", "time (s)"), ("fps", "FPS"), ("c_use", "CPU %"), ("c_temp", "CPU °C"), ("c_clk", "CPU MHz"),
                ("c_pow", "CPU W"), ("g_use", "GPU %"), ("g_temp", "GPU °C"), ("g_clk", "GPU MHz"), ("g_pow", "GPU W"),

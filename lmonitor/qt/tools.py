@@ -278,6 +278,35 @@ class Tools(QObject):
             Logger.error("qt session report")
             return {}
 
+    # ---- the share card (1.41.0): drawn by the window, saved / copied here; nothing is uploaded
+    @Slot(int, bool, result="QVariantMap")
+    def shareCard(self, sid, hide_pc):
+        try:
+            return self._b.share_card(sid, hide_pc)
+        except Exception:
+            Logger.error("qt share card")
+            return {}
+
+    @Slot(str, str, result=str)
+    def shareImagePath(self, game, kind):
+        """Pictures\\Lmonitor\\<game> <kind> <date>.png (kind: story / wide)."""
+        p = self.sessionImagePath(game)
+        return p[:-4] + " " + (kind or "card") + ".png"
+
+    @Slot(str, result=bool)
+    def copyImage(self, path):
+        """Put a saved picture on the clipboard (to paste it into a chat or a post)."""
+        try:
+            from PySide6.QtGui import QGuiApplication, QImage
+            img = QImage(path)
+            if img.isNull():
+                return False
+            QGuiApplication.clipboard().setImage(img)
+            return True
+        except Exception:
+            Logger.error("copy image")
+            return False
+
     @Slot(int, int, result="QVariantMap")
     def sessionCompare(self, a, b):
         try:
