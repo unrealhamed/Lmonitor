@@ -22,9 +22,11 @@
 ## Why Lmonitor
 
 - **Your own PC, drawn.** Home draws your laptop's real cooling layout - fans, heat pipes, CPU, GPU, memory, drive, battery - with the live number on each part. Click a part to look inside.
-- **An overlay that keeps up.** FPS, 1% low, frame time, temperatures, power, clocks and every fan's speed, as a slim bar, a small card or live charts over your game.
+- **An overlay in one click.** Pick Minimal, Full, Card or Graph and see it live before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game.
+- **Share a game as a picture.** A clean card with your real FPS, lows, frame-time line and temperatures - story or wide, dark or light, English or Persian. Nothing is uploaded.
+- **A 5-minute cooling test.** Run it before and after cleaning your laptop and compare: temperature, speed held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
+- **Know when it slowed down from heat.** The graphics driver's own "slowed down by heat" is recorded in every game and said in plain words, with what to do.
 - **"Why is my PC slow?"** A few seconds of watching, then plain words: which program, heat limit or Windows background job is slowing the PC right now.
-- **Know when the cooling needs a service.** *Cooling over time* compares your recent games with your PC's first month at the same power and load, and tells you when it runs hotter.
 - **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures, what limited the frame rate, what would likely help, and how it compares with your earlier sessions.
 - **Light, free and open source.** With the window hidden and the overlay bar on, Lmonitor used about **0.1 % of the processor** in our measurements. English and Persian, light and dark.
 
@@ -107,7 +109,7 @@ Lmonitor injects nothing and reads no game memory. The CPU sensors use a kernel 
 <details>
 <summary><b>What does Lmonitor send over the internet?</b></summary>
 
-Only the **update check**: at start and every 3 hours it asks GitHub for the latest release, and when you update it downloads the installer and its signed update file from GitHub. Nothing else is sent - no account, no usage tracking. The GitHub page and *Ask for this drawing* open in your browser only when you click them, and you see and send that request yourself. Everything Lmonitor keeps stays in `%APPDATA%\Lmonitor`.
+Only the **update check**: at start and every 3 hours it asks GitHub for the latest release, and when you update it downloads the installer and its signed update file from GitHub. Nothing else is sent - no account, no usage tracking. The GitHub page, *Ask for this drawing* and an error report open in your browser only when you click them; you see the whole text first and send it yourself (or not). Shared pictures are saved on your PC; you decide where they go. Everything Lmonitor keeps stays in `%APPDATA%\Lmonitor`.
 </details>
 
 ## Laptops with a detailed drawing
@@ -120,11 +122,11 @@ These families have their real cooling layout (typical for the family, from publ
 - **Dell:** G15 5510 / 5511 / 5515 · G15 5520 / 5525 / 5530 / 5535 · Inspiron 15 3500 / 3501 / 3505 · Inspiron 15 3580 / 3583 / 3593 · Vostro / Inspiron 15 3510 / 3511 / 3520
 - **Acer:** Nitro 5 AN515-44 / 45 / 55 / 57 · Predator Helios 300 PH315-52 · Aspire 5 A515-43 / 54 / 55 · Aspire E1-532 / 570 / 572
 
-Any other laptop or desktop PC gets a neutral drawing with its real parts. Not in the list? Under the drawing, **Ask for this drawing** opens a ready-made request with your exact model - add a photo of the inside if you can.
+Any other laptop or desktop PC gets a neutral drawing with its real parts. Not in the list? Under the drawing, **Ask for this drawing** opens a ready-made request with your exact model - add a photo of the inside if you can. Or add your laptop yourself: [the guide](docs/CONTRIBUTING_LAPTOP_MAPS.md) explains the file, and `python tools/validate_chassis.py` checks it.
 
 ## Contributing
 
-Bug reports and ideas are welcome: [open an issue](https://github.com/unrealhamed/Lmonitor/issues/new/choose) (attach `error.log` from `%APPDATA%\Lmonitor` if there is one). Developers: [CONTRIBUTING.md](CONTRIBUTING.md), [docs/BUILD.md](docs/BUILD.md) and [CHANGELOG.md](CHANGELOG.md).
+Bug reports and ideas are welcome: [open an issue](https://github.com/unrealhamed/Lmonitor/issues/new/choose). When Lmonitor runs into an error it offers a ready report (no user names or folders in it) - you read it first and send it yourself. Laptop drawings: [docs/CONTRIBUTING_LAPTOP_MAPS.md](docs/CONTRIBUTING_LAPTOP_MAPS.md). Developers: [CONTRIBUTING.md](CONTRIBUTING.md), [docs/BUILD.md](docs/BUILD.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License and credits
 
