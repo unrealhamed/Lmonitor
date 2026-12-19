@@ -1,6 +1,6 @@
 # Screenshots
 
-Taken from Lmonitor 1.40.4 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H),
+Taken from Lmonitor 1.40.4 (Home, the overlay page and the start animation again from 1.41.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H),
 run with administrator rights so every number is a real reading. The window is 1600 x 1000 at 100 % scale,
 captured from inside the app (no desktop around it).
 
@@ -22,7 +22,6 @@ captured from inside the app (no desktop around it).
 | `settings-*.png` | Settings (language, look, animations) |
 | `overlay-settings-*.png` / `graph-overlay-en.png` | the overlay pages with their live preview |
 | `overlay-bar-game.png` / `overlay-card-game.png` / `overlay-hud-game.png` | the bar, the card and the graph overlay over the test scene |
-| `overlay-bar.png` / `overlay-card.png` | close-ups of the bar and the card |
 
 ## Taking new ones
 Use the same size, theme and language set. Before committing, check every picture for user names, PC names,
