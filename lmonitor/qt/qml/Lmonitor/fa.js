@@ -1392,6 +1392,8 @@ var patterns = [
     [/^Restore it from the Recycle Bin if you need it: (.+)$/, "اگر لازمش داری از سطل بازیافت برگردانش: $1"],
     [/^Drive · (.+)$/, "درایو · $1"], [/^Board · (.+)$/, "مادربرد · $1"], [/^Voltage · (.+)$/, "ولتاژ · $1"],
     [/^Run as administrator for CPU temperature$/, "برای دمای CPU با دسترسی ادمین اجرا کن"],
+    [/^Graphics card slowed by heat (\d+)% of the time$/, "کارت گرافیک $1٪ از زمان به خاطر گرما کند شد"],
+    [/^The graphics driver reported slowing down because of heat for (\d+) % of the time the card was busy\.$/, "درایور گرافیک گزارش داد که در $1٪ از زمانی که کارت مشغول بود، به خاطر گرما کند شده است."],
     // generic arrows last (more exact patterns above win)
     [/^(.+?): (.+?) -> (.+)$/, function (tr, a, b, c) { return tr(a) + ": " + tr(b) + " ← " + tr(c) }],
     [/^(.+?) -> (.+)$/, function (tr, a, b) { return tr(a) + " ← " + tr(b) }]

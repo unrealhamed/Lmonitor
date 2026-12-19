@@ -1884,7 +1884,8 @@ class Backend:
     # ---- "Export for AI analysis": one plain text file with everything about one session
     AI_COLS = (("t", "time (s)"), ("fps", "FPS"), ("c_use", "CPU %"), ("c_temp", "CPU °C"), ("c_clk", "CPU MHz"),
                ("c_pow", "CPU W"), ("g_use", "GPU %"), ("g_temp", "GPU °C"), ("g_clk", "GPU MHz"), ("g_pow", "GPU W"),
-               ("vram", "VRAM GB"), ("ram", "RAM %"), ("avail", "RAM free GB"), ("g_plim", "GPU power-limited"))
+               ("vram", "VRAM GB"), ("ram", "RAM %"), ("avail", "RAM free GB"), ("g_plim", "GPU power-limited"),
+               ("g_therm", "GPU slowed by heat"))
 
     def session_ai_text(self, sid, lang="en"):
         """Markdown for an AI: a ready question, this PC, the session summary, what Lmonitor found,

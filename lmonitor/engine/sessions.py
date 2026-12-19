@@ -367,12 +367,14 @@ class SessionAnalyzer:
     def limits(cls, c):
         """Shares of the game time (only moments with a frame rate). None = not measured.
         gpu_full: GPU at 95 %+; gpu_spare: GPU under 75 %; cpu_busy: CPU at 85 %+ while the GPU
-        had power to spare; power: the driver said "power limit" while the GPU was busy."""
+        had power to spare; power: the driver said "power limit" while the GPU was busy; thermal (1.41.0):
+        the driver said "slowed down by heat" (NVIDIA's clock reasons) while the GPU was busy."""
         n = len(c.get("t", []))
         fps, gu, cu = c.get("fps", [None] * n), c.get("g_use", [None] * n), c.get("c_use", [None] * n)
         pl = c.get("g_plim", [None] * n)
+        th = c.get("g_therm", [None] * n)
         idx = [i for i in range(n) if fps[i] is not None and gu[i] is not None]
-        out = {"gpu_full": None, "gpu_spare": None, "cpu_busy": None, "power": None, "samples": len(idx)}
+        out = {"gpu_full": None, "gpu_spare": None, "cpu_busy": None, "power": None, "thermal": None, "samples": len(idx)}
         if len(idx) < cls.LIMIT_MIN:
             return out
         full = [i for i in idx if gu[i] >= 95]
@@ -385,6 +387,9 @@ class SessionAnalyzer:
         busy = [i for i in idx if gu[i] >= 80 and pl[i] is not None]
         if len(busy) >= cls.LIMIT_MIN // 2:
             out["power"] = sum(1 for i in busy if pl[i]) / len(busy)
+        hot = [i for i in idx if gu[i] >= 50 and th[i] is not None]
+        if len(hot) >= cls.LIMIT_MIN // 2:
+            out["thermal"] = sum(1 for i in hot if th[i]) / len(hot)
         return out
 
     @classmethod
@@ -485,7 +490,7 @@ class SessionRecorder:
                  "presentmon.exe", "lmonitor.exe", "python.exe", "pythonw.exe",
                  "searchindexer.exe", "msmpeng.exe"}
     KEYS = ("t", "fps", "c_use", "c_temp", "c_clk", "c_pow", "g_use", "g_temp", "g_clk",
-            "g_pow", "vram", "vram_total", "ram", "avail", "g_plim")
+            "g_pow", "vram", "vram_total", "ram", "avail", "g_plim", "g_therm")
 
     def __init__(self, fps, cpu, gpu, store, enabled=lambda: True):
         self.fps, self.cpu, self.gpu, self.store = fps, cpu, gpu, store
@@ -671,7 +676,8 @@ class SessionRecorder:
                "vram": mem[0] if mem else None,
                "vram_total": mem[1] if mem else None,
                "ram": vm.percent, "avail": vm.available / 1024 ** 3,
-               "g_plim": getattr(self.gpu, "power_limit", None)}
+               "g_plim": getattr(self.gpu, "power_limit", None),
+               "g_therm": getattr(self.gpu, "thermal", None)}       # 1.41.0: the driver's own "slowed by heat"
         for k in self.KEYS:
             c[k].append(row[k])
         cur["n"] += 1
@@ -1418,12 +1424,42 @@ class SessionReport:
          "Close programs you do not need (a browser with many tabs) before playing."),
     )
 
+    HEAT_SHARE = 0.05       # the driver's "slowed by heat" for 5 %+ of the busy time is worth saying
+
+    @classmethod
+    def throttling(cls, s):
+        """Did the chips slow themselves down? (1.41.0) Only what is measured:
+        gpu_heat / gpu_power: share of the busy time the NVIDIA driver said "heat" / "power limit"
+        (None = the driver did not say: AMD / Intel, or an older session); cpu_heat: the processor's
+        clock fell while it was hot - only when its readings came from the sensor driver (not estimated)."""
+        lim = s.get("limit") or {}
+        return {"gpu_heat": lim.get("thermal"), "gpu_power": lim.get("power"),
+                "gpu_clock": s.get("gpu_status") == "possible",
+                "cpu_heat": s.get("cpu_status") == "possible" and not s.get("c_approx")}
+
+    @classmethod
+    def throttle_line(cls, s):
+        """One short line for the share card, or "" when nothing was measured."""
+        t = cls.throttling(s)
+        if (t["gpu_heat"] or 0) >= cls.HEAT_SHARE:
+            return "Graphics card slowed by heat %.0f%% of the time" % (t["gpu_heat"] * 100)
+        if t["cpu_heat"]:
+            return "Processor slowed by heat"
+        if t["gpu_heat"] is not None:
+            return "No slowdown from heat"
+        return ""
+
     @classmethod
     def noticed(cls, s):
         """[{sev, text, tip, more}] - what was found, in plain words, worst first."""
         out = []
         more = {f["title"]: f["text"] for f in s.get("findings", [])}
+        thr = cls.throttling(s)
         for key, status, src, sev, text, tip in cls.PLAIN:
+            if key == "gpu_status" and thr["gpu_heat"] is not None:
+                continue                    # the driver said it itself (below)
+            if key == "cpu_status" and not thr["cpu_heat"]:
+                continue                    # only where the processor's readings can be trusted
             if s.get(key) == status:
                 out.append({"sev": sev, "text": text, "tip": tip, "more": more.get(src, "")})
         for f in s.get("findings", []):
@@ -1447,6 +1483,13 @@ class SessionReport:
                                 "of disk use. This does not prove they slowed the game - only that they were busy."
                                 % (SessionAnalyzer.HEAVY_CPU, SessionAnalyzer.HEAVY_MB, SessionAnalyzer.HEAVY_DISK)})
         lim = s.get("limit") or {}
+        if (thr["gpu_heat"] or 0) >= cls.HEAT_SHARE:
+            out.append({"sev": "warn",
+                        "text": "Your graphics card slowed itself down to stay cool.",
+                        "tip": "Clean the fans and air vents, keep a laptop on a hard surface or a cooling pad, "
+                               "or lower the graphics settings a little.",
+                        "more": "The graphics driver reported slowing down because of heat for %.0f %% of the time the card was busy."
+                                % (thr["gpu_heat"] * 100)})
         if (lim.get("power") or 0) >= 0.3:
             out.append({"sev": "notice",
                         "text": "Your graphics card's performance may have been limited by its power settings.",
