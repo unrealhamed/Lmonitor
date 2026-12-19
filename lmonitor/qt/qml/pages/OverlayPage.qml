@@ -3,11 +3,12 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 
-// Overlay settings. 1.41.0: a simple view first - one switch, five presets (Minimal, Full, Dashboard
-// (the card design), Graph, Custom - the bar with the user's own numbers, the only one showing "What the bar shows"; OverlayPresets in the engine), where it sits and its hotkey - and every other setting under
-// "Advanced". Settings that match no preset show "Custom" and keep working as before. Style and density
-// come only from the presets; the graph overlay's own settings (HudSettings) are under Advanced when the
-// Graph preset is on - it has no page of its own any more. Every control
+// Overlay settings. 1.41.0: a simple view first - one switch, five overlays to choose (Minimal, Full,
+// Dashboard (the card design), Graph, Custom; OverlayPresets in the engine). Custom shows "What the bar
+// shows" and its design right under the choice, and keeps its own numbers while another one is tried.
+// Then where it sits and F9 (on / off with a slide), and every other setting behind the big "Advanced
+// settings" button. Settings that match no preset show "Custom" and keep working as before. The graph
+// overlay's own settings (HudSettings) are under Advanced when Graph is chosen. Every control
 // writes through the backend (engine validation) and is saved to settings.json. The preview is the
 // same OverlayBar / OverlayCard / GraphHud the game shows.
 Item {
@@ -111,13 +112,8 @@ Item {
                 Column {
                     id: presetCol
                     x: 18; y: 16; width: parent.width - 36; spacing: 12
-                    Row {
-                        spacing: 8
-                        Text { text: Tr.t("Start from a preset"); color: Tokens.text; font.family: Tokens.font
-                               font.pointSize: 10; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
-                        Tag { visible: page.preset === "custom"; objectName: "customTag"; text: Tr.t("Custom")
-                              anchors.verticalCenter: parent.verticalCenter }
-                    }
+                    Text { objectName: "presetTitle"; text: Tr.t("Choose your overlay"); color: Tokens.text; font.family: Tokens.font
+                           font.pointSize: 10; font.weight: Font.DemiBold }
                     Row {
                         id: presets
                         width: parent.width; spacing: 10
@@ -149,44 +145,19 @@ Item {
                         }
                     }
                     Note { width: parent.width; visible: page.preset === "custom"
-                           text: Tr.t("Custom: pick below what the bar shows. Picking another preset changes what the overlay shows; its place and size stay.") }
+                           text: Tr.t("Custom: pick below what the bar shows and how it looks. Your picks stay saved when you try another overlay.") }
                 }
             }
 
-            Row {                                   // ---- where it sits, its hotkey
-                width: parent.width; spacing: 14
-                readonly property real w: (width - 14) / 2
-                ListGroup {
-                    width: parent.w; title: "Position"
-                    ListRow { title: "Place on screen"; note: "Pick a spot, or drag it in the preview."
-                              PosGrid { columns: 3
-                                        cells: page.isGraph ? ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]
-                                                            : ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]
-                                        value: page.isGraph ? (page.h.hud_pos || "") : page.s.pos
-                                        onPicked: function (v) { if (page.isGraph) backend.setHudSetting(page.hudN, "hud_pos", v); else backend.setSetting("pos", v) } } }
-                }
-                ListGroup {
-                    width: parent.w; title: "Hotkey"
-                    ListRow { visible: !page.isGraph; icon: "key"; title: "F9 slides it in and out"
-                              note: page.s.show_mode === "hotkey" ? "Hidden until you press F9 in a game" : "Always visible. Turn this on to show it only when you press F9."
-                              ToggleSwitch { checked: page.s.show_mode === "hotkey"; onToggled: function (v) { backend.setSetting("show_mode", v ? "hotkey" : "always") } } }
-                    ListRow { visible: !page.isGraph; title: "See it now"; note: "Shows the overlay for a moment"
-                              Pill { small: true; icon: "play"; label: Tr.t("Try"); onClicked: backend.tryReveal() } }
-                    ListRow { visible: page.isGraph; icon: "key"; title: "F10 shows and hides it"
-                              ToggleSwitch { checked: page.h.hud_mode === "hotkey"; onToggled: function (v) { backend.setHudSetting(page.hudN, "hud_mode", v ? "hotkey" : "always") } } }
-                }
-            }
-
-            Column {                        // ---- 1.41.0: only with the Custom preset
+            ListGroup {                     // ---- 1.41.0: Custom - what the bar shows, then how it looks
                 objectName: "barShows"
                 visible: page.preset === "custom"
-                width: parent.width; spacing: 10
-                SectionTitle { text: "What the bar shows" }
-                Card {
-                    width: parent.width; height: chips.height + 32
+                width: parent.width; title: "What the bar shows"
+                Item {
+                    width: parent.width; height: chips.height + 28
                     Column {
                         id: chips
-                        x: 18; y: 16; width: parent.width - 36; spacing: 10
+                        x: 16; y: 14; width: parent.width - 32; spacing: 10
                         Repeater {              // one line per part: its name, then its numbers
                             model: backend.groups
                             Item {
@@ -213,9 +184,65 @@ Item {
                         }
                     }
                 }
+                Item {                              // the design of the same bar, in the same panel
+                    width: parent.width; height: 34
+                    Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                    Text { x: 16; y: 12; text: Tr.t("Design"); color: Tokens.sub; font.family: Tokens.font
+                           font.pointSize: 8.4; font.weight: Font.DemiBold }
+                }
+                ListRow { title: "Direction"
+                          Segmented { model: ["Horizontal", "Vertical"]; index: page.s.layout === "v" ? 1 : 0
+                                      onPicked: function (i) { backend.setSetting("layout", i === 1 ? "v" : "h") } } }
+                SliderItem { label: Tr.t("Text size"); unit: " pt"; from: 8; to: 18; step: 1; value: page.s.text
+                             onMoved: function (v) { backend.setSetting("text", v) } }
+                SliderItem { label: Tr.t("Background"); unit: "%"; from: 40; to: 100; step: 5; value: page.s.alpha
+                             onMoved: function (v) { backend.setSetting("alpha", v) } }
             }
 
-            Disclose { id: adv; text: "Advanced"; objectName: "advanced" }
+            Row {                                   // ---- where it sits, its hotkey
+                width: parent.width; spacing: 14
+                readonly property real w: (width - 14) / 2
+                ListGroup {
+                    width: parent.w; title: "Position"
+                    ListRow { title: "Place on screen"; note: "Pick a spot, or drag it in the preview."
+                              PosGrid { columns: 3
+                                        cells: page.isGraph ? ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]
+                                                            : ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]
+                                        value: page.isGraph ? (page.h.hud_pos || "") : page.s.pos
+                                        onPicked: function (v) { if (page.isGraph) backend.setHudSetting(page.hudN, "hud_pos", v); else backend.setSetting("pos", v) } } }
+                }
+                ListGroup {
+                    width: parent.w; title: "Hotkey"
+                    ListRow { objectName: "f9Row"; icon: "key"; title: "F9 turns the overlay on and off"; noteLines: 2   // 1.41.0: every overlay
+                              note: page.s.f9_on !== false ? "Press F9 in a game: it slides in. Press it again: it slides out."
+                                                           : "Off: F9 does nothing. Use the switch at the top."
+                              ToggleSwitch { checked: page.s.f9_on !== false; onToggled: function (v) { backend.setSetting("f9_on", v) } } }
+                }
+            }
+
+            Rectangle {                     // ---- 1.41.0: Advanced is a big button now (the small link went unseen)
+                id: adv
+                objectName: "advanced"
+                property bool open: false
+                width: parent.width; height: 64; radius: 14
+                color: am.containsMouse || open ? Tokens.accentA(0.12) : Tokens.accentA(0.07)
+                border.width: 1.5; border.color: am.containsMouse || open ? Tokens.accentA(0.65) : Tokens.accentA(0.38)
+                Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: 10
+                            color: Tokens.accentA(0.14)
+                            Icon { anchors.centerIn: parent; name: "sliders"; size: 18; color: Tokens.accent } }
+                Column {
+                    x: 64; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 120; spacing: 3
+                    Text { text: Tr.t("Advanced settings"); color: Tokens.accent; font.family: Tokens.font
+                           font.pointSize: 10; font.weight: Font.DemiBold }
+                    Note { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1
+                           text: page.isGraph ? Tr.t("Charts, how long they show, look, and a second graph overlay")
+                                              : Tr.t("Design, screen, order, settings for each game and anti-cheat safe mode") }
+                }
+                Icon { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
+                       name: "chev"; size: 16; color: Tokens.accent
+                       rotation: adv.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } } }
+                MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: adv.open = !adv.open }
+            }
 
             HudSettings {                           // ---- the graph overlay's own settings
                 visible: page.advanced && page.isGraph
@@ -227,7 +254,9 @@ Item {
                 visible: page.advanced && !page.isGraph
                 width: parent.width; spacing: 14
                 readonly property real w: (width - 14) / 2
-                Column {                            // ---- design
+                Column {                            // ---- design (Custom has it above, with its numbers)
+                    id: designCol
+                    visible: page.preset !== "custom"
                     width: parent.w; spacing: 22
                     ListGroup {
                         width: parent.width; title: "Design"
@@ -246,7 +275,7 @@ Item {
                 }
 
                 Column {                            // ---- more options
-                    width: parent.w; spacing: 8
+                    width: designCol.visible ? parent.w : parent.width; spacing: 8
                     Item { id: disc; property bool open: true; width: 1; height: 0 }   // all shown under Advanced
                     ListGroup {
                         visible: page.more
@@ -255,9 +284,6 @@ Item {
                                   Segmented { model: ["Primary (Windows)"].concat(backend.screens.map(function (x) { return x.replace("\\\\.\\", "") }))
                                               index: ["primary"].concat(backend.screens).indexOf(page.s.monitor)
                                               onPicked: function (i) { backend.setSetting("monitor", ["primary"].concat(backend.screens)[i]) } } }
-                        ListRow { visible: page.s.show_mode === "hotkey"; title: "Stay on screen after F9"
-                                  Segmented { model: ["3 s", "5 s", "10 s"]; index: [3, 5, 10].indexOf(page.s.hotkey_secs)
-                                              onPicked: function (i) { backend.setSetting("hotkey_secs", [3, 5, 10][i]) } } }
                         ListRow { icon: "motion"; title: "Move with mouse"; note: backend.moving ? "Drag the bar, then press Done" : "Drag it on the real screen - the position is saved"
                                   Pill { small: true; primary: backend.moving; label: backend.moving ? Tr.t("Done") : Tr.t("Move")
                                          onClicked: backend.setMoving(!backend.moving) } }

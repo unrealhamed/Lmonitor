@@ -114,7 +114,7 @@ chk("Optimizer: presets in a row, toggles, power plan", all(x in pg["OptimizerPa
 chk("Network usage: days, parts of the day, programs", all(x in pg["NetUsagePage"] for x in ("dayList", "partsRow", "page.d.apps")))
 chk("Overlays: game picture preview and place grid", "PosGrid" in pg["OverlayPage"] and "hud_pos" in pg["OverlayPage"]
     and "ScenePreview" in pg["OverlayPage"] and "HudSettings {" in pg["OverlayPage"])
-chk("Overlays: more options keep every setting", all(x in pg["OverlayPage"] for x in ('"safe_mode"', '"profiles_on"', '"hotkey_secs"', '"monitor"'))
+chk("Overlays: more options keep every setting", all(x in pg["OverlayPage"] for x in ('"safe_mode"', '"profiles_on"', '"f9_on"', '"monitor"'))
     and all(x in pg["HudPage"] for x in ('"hud_monitor"', '"hud_motion"', '"hud_window"', "backend.resetHud(")))
 # ---- third pass: the approved design page by page
 chk("all thirteen icons of the shell and pages exist", all('"%s"' % k in read(*Q, "Lmonitor", "icons.js") for k in ("home", "chip", "graph", "overlay", "game", "sliders", "gear", "search", "chev", "back", "bell", "net", "disk")))

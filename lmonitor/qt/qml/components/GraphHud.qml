@@ -17,15 +17,14 @@ Item {
     onUprightChanged: Tr.rev++                  // texts inside check their direction again
     function checkUpright() { hud.upright = Tr.rtl && hud.parent !== null && Tr.mirrored(hud.parent) }
     transform: Scale { origin.x: hud.width / 2; xScale: hud.upright ? -1 : 1 }
-    Component.onCompleted: Qt.callLater(function () { hud.checkUpright() })
-    Connections { target: Tr; function onLangChanged() { Qt.callLater(function () { hud.checkUpright() }) } }
+    Component.onCompleted: Qt.callLater(function () { if (typeof hud.checkUpright === "function") hud.checkUpright() })   // the object may be gone by then
+    Connections { target: Tr; function onLangChanged() { Qt.callLater(function () { if (typeof hud.checkUpright === "function") hud.checkUpright() }) } }
     property var info: ({items: [], accent: "#35d6ff"})
     property var style: ({})
     readonly property var keys: style.hud_items || []
     readonly property int count: Math.max(1, keys.length)
     readonly property string size: style.hud_size || "m"
     readonly property string layout: style.hud_layout || "v"
-    readonly property bool gaming: (style.hud_style || "hud") === "hud"
     readonly property color accent: info && info.accent ? info.accent : "#35d6ff"
     readonly property real alpha: (style.hud_alpha === undefined ? 65 : style.hud_alpha) / 100
     property bool animate: true                          // false: never move (hidden page)
@@ -74,32 +73,10 @@ Item {
     // ---- panel
     Rectangle {
         anchors.fill: parent
-        radius: hud.gaming ? 4 : 12
+        radius: 12                               // 1.41.0: one clean look for every graph overlay
         color: Qt.rgba(0.02, 0.025, 0.04, hud.alpha)
         border.width: 1
-        border.color: Qt.rgba(hud.accent.r, hud.accent.g, hud.accent.b, hud.gaming ? 0.35 : 0.18)
-    }
-    Rectangle {                                  // faint accent wash, top to bottom
-        visible: hud.gaming && hud.alpha > 0
-        anchors.fill: parent; anchors.margins: 1; radius: 3
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(hud.accent.r, hud.accent.g, hud.accent.b, 0.10 * hud.alpha) }
-            GradientStop { position: 1.0; color: "transparent" }
-        }
-    }
-    // corner brackets (gaming style)
-    Repeater {
-        model: hud.gaming ? 4 : 0
-        Item {
-            id: corner
-            readonly property bool atRight: index === 1 || index === 3
-            readonly property bool atBottom: index >= 2
-            readonly property real len: Math.round(12 * hud.k)
-            x: atRight ? hud.width - len : 0; y: atBottom ? hud.height - len : 0
-            width: len; height: len
-            Rectangle { width: corner.len; height: 2; color: hud.accent; y: corner.atBottom ? corner.len - 2 : 0 }
-            Rectangle { width: 2; height: corner.len; color: hud.accent; x: corner.atRight ? corner.len - 2 : 0 }
-        }
+        border.color: Qt.rgba(hud.accent.r, hud.accent.g, hud.accent.b, 0.18)
     }
 
     // ---- tiles
@@ -120,9 +97,8 @@ Item {
                 y: -hud.gap / 2; width: parent.width; height: 1
                 color: Qt.rgba(1, 1, 1, 0.08)
             }
-            Rectangle { x: 0; y: 2; width: 3; height: hud.titlePx + 2; color: tile.c; visible: hud.gaming }
             Text {
-                x: hud.gaming ? 8 : 0; y: 0
+                x: 0; y: 0
                 text: Tr.t(tile.it.title || "").toUpperCase()
                 color: Qt.rgba(1, 1, 1, 0.62)
                 font.family: hud.labelFont; font.pixelSize: hud.titlePx; font.bold: true
@@ -152,8 +128,6 @@ Item {
                     color: tile.it.text === "--" ? Qt.rgba(1, 1, 1, 0.4) : "white"
                     font.family: hud.numFont; font.bold: true
                     font.pixelSize: tile.it.lines && tile.it.lines.length > 1 ? Math.round(hud.valuePx * 0.78) : hud.valuePx
-                    style: hud.gaming ? Text.Outline : Text.Normal
-                    styleColor: Qt.rgba(tile.c.r, tile.c.g, tile.c.b, 0.35)
                 }
                 Text {
                     anchors.baseline: parent.children[0].baseline
@@ -191,8 +165,7 @@ Item {
                     onLinesChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
-                    Connections { target: hud; function onGamingChanged() { cv.requestPaint() }
-                                  function onAccentChanged() { cv.requestPaint() } }
+                    Connections { target: hud; function onAccentChanged() { cv.requestPaint() } }
                     onPaint: {
                         plot.drawnEnd = hud.endMs
                         var ctx = getContext("2d")
@@ -225,11 +198,11 @@ Item {
                             for (var a = 0; a < sg.length; ++a) ctx.lineTo(sg[a][0], sg[a][1])
                             ctx.lineTo(sg[sg.length - 1][0], H); ctx.closePath()
                             var gr = ctx.createLinearGradient(0, 0, 0, H)
-                            gr.addColorStop(0, Qt.rgba(c.r, c.g, c.b, hud.gaming ? 0.32 : 0.22))
+                            gr.addColorStop(0, Qt.rgba(c.r, c.g, c.b, 0.22))
                             gr.addColorStop(1, Qt.rgba(c.r, c.g, c.b, 0))
                             ctx.fillStyle = gr; ctx.fill()
                             }
-                            var passes = hud.gaming ? [[5, 0.18], [1.8, 1]] : [[1.6, 1]]   // glow, line
+                            var passes = [[1.6, 1]]                                         // the line
                             for (var q = 0; q < passes.length; ++q) {
                                 ctx.beginPath(); ctx.moveTo(sg[0][0], sg[0][1])
                                 for (var b = 1; b < sg.length; ++b) ctx.lineTo(sg[b][0], sg[b][1])
@@ -241,10 +214,6 @@ Item {
                         var lastP = null                                         // the newest point
                         for (var r = pts.length - 1; r >= 0 && lastP === null; --r) lastP = pts[r]
                         if (lastP !== null) {
-                            if (hud.gaming) {
-                                ctx.fillStyle = Qt.rgba(c.r, c.g, c.b, 0.30)
-                                ctx.beginPath(); ctx.arc(lastP[0], lastP[1], 5, 0, 2 * Math.PI); ctx.fill()
-                            }
                             ctx.fillStyle = "white"
                             ctx.beginPath(); ctx.arc(lastP[0], lastP[1], 2.2, 0, 2 * Math.PI); ctx.fill()
                         }

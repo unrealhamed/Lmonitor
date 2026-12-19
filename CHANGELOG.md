@@ -5,7 +5,9 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 
 ## 1.41.0
 - Overlay page: one switch and five presets (Minimal, Full, Dashboard, Graph, Custom) with a live preview; the rest under Advanced
-- The Card overlay is now called Dashboard; "What the bar shows" is only in the Custom preset
+- The Card overlay is now called Dashboard; "What the bar shows" and its design are only in Custom, and Custom keeps your picks when you try another overlay
+- F9 turns the overlay on and off (every overlay, also the graph one; F10 and "show for a few seconds" are gone); overlays slide in from the nearest screen edge and out again
+- Advanced settings is a big button; the graph overlay's Graph 1 / Graph 2 pick moved into Look; the graph overlay has one clean look (the gaming look was removed)
 - Home: the overlay and Start with Windows in one box; a click on "Overlay" opens a menu with the bar, dashboard and graph overlay switches
 - Settings: Animations are Full or Power saver; Reduce transparency became Lite mode for older PCs (solid panels, nothing moves on its own, half the redraws)
 - Share a game as a picture: story or wide, dark or light, English or Persian; copy, save as PNG, the PC model can be hidden
@@ -18,6 +20,7 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Home is one page (Your PC, or Classic from Settings)
 - Overlay page: Style and Density come from the presets; the graph overlay's settings are under Advanced (no tab of its own)
 - Dragging the overlay in the preview no longer scrolls the page and leaves it half way (every overlay kind)
+- Switching the overlay type quickly no longer writes an error to error.log (the preview was gone before a late check ran)
 - Cooling over time: your first week against your last week (was a month; about 8 days to wait instead of 6 weeks); also on Home > System
 - Cooling test: saved tests can be selected and deleted; the Persian hint in the name field is no longer mirrored
 - A VPN (Surfshark) and other apps that keep redrawing are no longer recorded as games

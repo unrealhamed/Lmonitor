@@ -1,9 +1,10 @@
-"""The Qt overlay bar: window placement, click-through, move mode, F9 slide,
+"""The Qt overlay bar: window placement, click-through, move mode, F9 on / off with a slide,
 blur. The look itself is QML (OverlayWindow.qml / OverlayBar.qml); the numbers
 come from Backend.overlay_view.
 
-Settings stay compatible with the classic Tk bar: pos/x/y/monitor/show_mode/
-hotkey_secs/look/alpha. A custom position is saved in physical pixels relative
+Settings stay compatible with the classic Tk bar: pos/x/y/monitor/look/alpha.
+1.41.0: F9 turns the overlay itself on and off (the same switch as the app's), and every overlay
+slides in from the nearest screen edge and out again; "hidden until F9" and F10 are gone. A custom position is saved in physical pixels relative
 to its display, exactly like the Tk bar does.
 """
 import time
@@ -11,7 +12,7 @@ import time
 from PySide6.QtCore import QObject, Qt, QTimer, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
 
-from lmonitor.engine import Logger, Settings, WinApi
+from lmonitor.engine import Logger, OverlayPresets, Settings, WinApi
 
 VK_F9 = 0x78
 SLIDE = 0.35            # seconds for one slide
@@ -22,22 +23,93 @@ def ease(t):
     return 1 - (1 - t) ** 3
 
 
-class OverlayHost(QObject):
+class _Slide:
+    """Slide an overlay window in from the nearest screen edge, and out again (1.41.0).
+    state: "hidden" -> "in" -> "shown" -> "out" -> "hidden"; r: 0 = past the edge, 1 = in place."""
+
+    def _slide_setup(self):
+        self.state, self.r, self.last = "hidden", 0.0, 0.0
+        self.anim = QTimer(self)
+        self.anim.setInterval(FRAME_MS)
+        self.anim.timeout.connect(self._step)
+
+    def _edge(self, x, y):
+        """Just past the screen edge nearest to the resting place (x, y)."""
+        g, w = self.screen().geometry(), self.win
+        ww, wh = int(w.width()), int(w.height())
+        d = {"l": x - g.x(), "r": g.x() + g.width() - (x + ww), "t": y - g.y(), "b": g.y() + g.height() - (y + wh)}
+        side = min(d, key=d.get)
+        if side == "l":
+            return g.x() - ww - 6, y
+        if side == "r":
+            return g.x() + g.width() + 6, y
+        if side == "t":
+            return x, g.y() - wh - 6
+        return x, g.y() + g.height() + 6
+
+    def _now_at(self):
+        x, y = self._target()
+        if self.r >= 1.0:
+            return x, y
+        ex, ey = self._edge(x, y)
+        e = ease(max(0.0, min(1.0, self.r)))
+        return int(ex + (x - ex) * e), int(ey + (y - ey) * e)
+
+    def _slide_in(self):
+        w = self.win
+        if not w.isVisible():
+            self.state, self.r = "in", 0.0
+            w.setPosition(*self._now_at())
+            w.show()
+            self._shown()
+        elif self.state in ("out", "hidden"):
+            self.state = "in"
+        else:
+            return
+        self.last = time.time()
+        self.anim.start()
+
+    def _slide_out(self):
+        if self.win.isVisible() and self.state != "out":
+            self.state, self.last = "out", time.time()
+            self.anim.start()
+
+    def _step(self):
+        now = time.time()
+        dt, self.last = max(0.0, now - self.last), now
+        if self.state == "in":
+            self.r = min(1.0, self.r + dt / SLIDE)
+            if self.r >= 1.0:
+                self.state = "shown"
+                self.anim.stop()
+        elif self.state == "out":
+            self.r = max(0.0, self.r - dt / SLIDE)
+            if self.r <= 0.0:
+                self.state = "hidden"
+                self.anim.stop()
+                self.win.hide()
+                return
+        else:
+            self.anim.stop()
+        try:
+            self.win.setPosition(*self._now_at())
+        except Exception:
+            Logger.error("qt overlay slide")
+
+
+class OverlayHost(QObject, _Slide):
     def __init__(self, bridge, backend, parent=None):
         super().__init__(parent)
         self.bridge, self.b = bridge, backend
         self.win = None
         self.moving = False
-        self.state, self.r, self.hold_until, self.last = "hidden", 0.0, 0.0, 0.0
         self._f9 = False
         self._pos = (0, 0)
         self._look_key = None
         self.poll = QTimer(self)
-        self.poll.setInterval(40)
+        self.poll.setInterval(50)
         self.poll.timeout.connect(self._poll)
-        self.anim = QTimer(self)
-        self.anim.setInterval(FRAME_MS)
-        self.anim.timeout.connect(self._step)
+        self._slide_setup()
 
     # ---- wiring
     def attach(self, window):
@@ -49,12 +121,11 @@ class OverlayHost(QObject):
         self.apply()
 
     def _sync_poll(self):
-        """F9 and "stay on top" are only watched while the bar is switched on."""
-        need = bool(self.b.settings["on"]) or self.moving or self.state != "hidden"
-        # F9 is only read in the hotkey mode (and a slide / a drag needs it quick); always shown, the
-        # timer only keeps the bar above a game every 5 s: once a second is enough (it ran 25x a second)
-        fast = self.b.settings["show_mode"] == "hotkey" or self.moving or self.state != "hidden"
-        self.poll.setInterval(40 if fast else 1000)
+        """F9 is watched while it is allowed (also with every overlay off: it turns them on);
+        without F9 the timer only keeps the bar above a game every 5 s, once a second is enough."""
+        f9 = self.b.settings.data.get("f9_on", True) is not False
+        need = f9 or bool(self.b.settings["on"]) or self.moving
+        self.poll.setInterval(50 if f9 or self.moving else 1000)
         if need and not self.poll.isActive():
             self.poll.start()
         elif not need and self.poll.isActive():
@@ -112,14 +183,6 @@ class OverlayHost(QObject):
         fw, fh = max(1, g.width() - self.win.width()), max(1, g.height() - self.win.height())
         return {"x": max(0.0, min(1.0, (x - g.x()) / fw)), "y": max(0.0, min(1.0, (y - g.y()) / fh))}
 
-    def _slide_y(self, y, h):
-        """F9 mode: 0 = just past the display's nearest edge (top, or bottom for a low place), 1 = resting place."""
-        if self.b.settings["show_mode"] != "hotkey" or self.moving:
-            return y
-        g = self.screen().geometry()
-        y0 = g.y() + g.height() + 6 if y + h / 2 > g.y() + g.height() * 0.66 else g.y() - h - 6
-        return int(y0 + (y - y0) * ease(max(0.0, min(1.0, self.r))))
-
     def wanted(self):
         """Should the bar be on screen right now?"""
         if getattr(self.bridge, "blocked", False):       # a mandatory update waits: nothing runs
@@ -127,9 +190,7 @@ class OverlayHost(QObject):
         S = self.b.settings
         if not S["on"]:
             return False
-        if not any(self.b.overlay_model.show.values()):    # 1.31.3: the card's fixed set counts
-            return False
-        return S["show_mode"] == "always" or self.moving or self.state != "hidden"
+        return any(self.b.overlay_model.show.values())     # 1.31.3: the card's fixed set counts
 
     # ---- apply everything (cheap; called on size / setting changes)
     @Slot()
@@ -139,24 +200,30 @@ class OverlayHost(QObject):
             return
         self._sync_poll()
         try:
-            show = self.wanted()
-            if self.moving:
-                w.setFlag(Qt.WindowTransparentForInput, False)
-            else:
-                w.setFlag(Qt.WindowTransparentForInput, True)
-            if show:
-                x, y = self._target()
-                if not self.moving or self._pos == (0, 0):
-                    w.setPosition(x, self._slide_y(y, int(w.height())))
-                    self._pos = (x, y)
-                if not w.isVisible():
-                    w.show()
-                    self._look_key = None          # a new native window: style it again
+            w.setFlag(Qt.WindowTransparentForInput, not self.moving)
+            if self.wanted():
+                if self.moving:                    # dragged by hand: no slide, never pulled away
+                    self.anim.stop()
+                    self.state, self.r = "shown", 1.0
+                    if self._pos == (0, 0):
+                        self._pos = self._target()
+                        w.setPosition(*self._pos)
+                    if not w.isVisible():
+                        w.show()
+                        self._shown()
+                elif not w.isVisible() or self.state in ("out", "hidden"):
+                    self._slide_in()               # 1.41.0: in from the nearest edge
+                elif self.state == "shown":
+                    self._pos = self._target()
+                    w.setPosition(*self._pos)
                 self._look()
             elif w.isVisible():
-                w.hide()
+                self._slide_out()                  # and out again, then hidden
         except Exception:
             Logger.error("qt overlay apply")
+
+    def _shown(self):
+        self._look_key = None                      # a new native window: style it again
 
     def _look(self):
         """Keep the bar above the game. Done only when the window is new or its size changed
@@ -189,10 +256,10 @@ class OverlayHost(QObject):
                          "pos": "custom"})
         self.bridge.settingsTouched()
 
-    # ---- F9 slide (same behaviour as the Tk bar)
+    # ---- F9: the overlay on / off (1.41.0)
     def _poll(self):
         d = WinApi.key_down(VK_F9)
-        if d and not self._f9:
+        if d and not self._f9 and self.b.settings.data.get("f9_on", True) is not False:
             self.press()
         self._f9 = d
         now = time.monotonic()
@@ -205,61 +272,29 @@ class OverlayHost(QObject):
             except Exception:
                 pass
 
-    def press(self, now=None):
-        S = self.b.settings
-        if S["show_mode"] != "hotkey" or not S["on"] or self.moving:
+    def press(self):
+        """F9: every overlay of the current preset on or off - the same as the app's switch, so the
+        switch, Home and the tray all show the truth."""
+        if getattr(self.bridge, "blocked", False) or self.moving:
             return False
-        now = time.time() if now is None else now
-        if self.state == "hidden":
-            self.state, self.r, self.last = "in", 0.0, now
-            self.apply()
-            self.anim.start()
-        elif self.state == "out":
-            self.state = "in"
-        elif self.state == "shown":
-            self.hold_until = now + S["hotkey_secs"]
+        self.bridge.setOverlayOn(not OverlayPresets.is_on(self.b.settings.data))
         return True
-
-    def _step(self):
-        now = time.time()
-        dt, self.last = max(0.0, now - self.last), now
-        S = self.b.settings
-        if self.state == "in":
-            self.r = min(1.0, self.r + dt / SLIDE)
-            if self.r >= 1.0:
-                self.state, self.hold_until = "shown", now + S["hotkey_secs"]
-        elif self.state == "shown" and now >= self.hold_until:
-            self.state = "out"
-        elif self.state == "out":
-            self.r = max(0.0, self.r - dt / SLIDE)
-            if self.r <= 0.0:
-                self.state = "hidden"
-        if self.state == "hidden":
-            self.anim.stop()
-            self.apply()
-            return
-        x, y = self._target()
-        self.win.setPosition(x, self._slide_y(y, int(self.win.height())))
 
     @Slot()
     def settingsChanged(self):
         """The user changed a setting: re-place and restyle (bar)."""
-        if self.b.settings["show_mode"] != "hotkey":
-            self.state, self.r = "hidden", 0.0
-            self.anim.stop()
         self._pos = (0, 0)
         self.apply()
 
 
-VK_F10 = 0x79
 VK_CONTROL = 0x11
 VK_LBUTTON = 0x01
 HUD_MARGIN = 16          # px from the screen edge (logical)
 
 
-class HudHost(QObject):
-    """One graph overlay window (there are two): placement, click-through, F10, and
-    dragging. It floats: put the mouse on its top edge and drag it - no button, no key.
+class HudHost(QObject, _Slide):
+    """One graph overlay window (there are two): placement, click-through, a slide in and out
+    (1.41.0; F9 is read by OverlayHost), and dragging. It floats: put the mouse on its top edge and drag it - no button, no key.
     (Not while a full-screen game is in front, so it can never take a click from a game;
     holding Ctrl makes the whole overlay draggable anywhere, also over a game.)
 
@@ -272,14 +307,13 @@ class HudHost(QObject):
         self.index = index
         self.p = Settings.HUD_PREFIXES[index]    # "hud_" / "hud2_"
         self.win = None
-        self.toggled = True                  # F10 mode: shown / hidden
         self.grab = False                    # the window takes the mouse right now
         self._drag = False                   # the button is down on it
-        self._key = False
         self._ticks = 0
         self.poll = QTimer(self)
         self.poll.setInterval(40)
         self.poll.timeout.connect(self._poll)
+        self._slide_setup()
 
     def S(self, key):
         return self.b.settings[self.p + key]
@@ -293,7 +327,7 @@ class HudHost(QObject):
         self.apply()
 
     def _sync_poll(self):
-        """F10, dragging and "stay on top" are only watched while this overlay is on."""
+        """Dragging and "stay on top" are only watched while this overlay is on."""
         need = bool(self.S("on")) or self.grab or self._drag
         if need and not self.poll.isActive():
             self.poll.start()
@@ -310,9 +344,7 @@ class HudHost(QObject):
     def wanted(self):
         if getattr(self.bridge, "blocked", False):       # a mandatory update waits: nothing runs
             return False
-        if not self.S("on") or not self.S("items"):
-            return False
-        return self.S("mode") == "always" or self.toggled
+        return bool(self.S("on") and self.S("items"))
 
     def _target(self):
         sc, w = self.screen(), self.win
@@ -337,16 +369,18 @@ class HudHost(QObject):
         self._sync_poll()
         try:
             if self.wanted():
-                if not self.grab:                  # never pull it away from the mouse
+                if not w.isVisible() or self.state in ("out", "hidden"):
+                    self._slide_in()               # 1.41.0: in from the nearest edge
+                elif self.state == "shown" and not self.grab:   # never pull it away from the mouse
                     w.setPosition(*self._target())
-                if not w.isVisible():
-                    w.show()
-                    WinApi.keep_on_top_hwnd(int(w.winId()))
-                    self._through(not self.grab)
             elif w.isVisible():
-                w.hide()
+                self._slide_out()
         except Exception:
             Logger.error("qt hud apply")
+
+    def _shown(self):
+        WinApi.keep_on_top_hwnd(int(self.win.winId()))
+        self._through(not self.grab)
 
     def _through(self, on):
         """Mouse clicks go through the window (on) or the window takes them (off)."""
@@ -360,12 +394,6 @@ class HudHost(QObject):
             Logger.error("qt hud click-through")
 
     def _poll(self):
-        d = WinApi.key_down(VK_F10)
-        if d and not self._key and self.S("mode") == "hotkey":
-            self.toggled = not self.toggled
-            self.apply()
-            self.bridge.hudShownChanged()
-        self._key = d
         self._grab_check()
         self._ticks += 1
         if self._ticks % 125 == 0 and self.win is not None and self.win.isVisible():
@@ -392,7 +420,7 @@ class HudHost(QObject):
             return
         down = WinApi.key_down(VK_LBUTTON)
         grab = False
-        if w.isVisible():
+        if w.isVisible() and (self.state == "shown" or self.grab):     # not while it slides
             p, g = QCursor.pos(), w.geometry()
             inside = g.contains(p)
             on_handle = inside and p.y() - g.y() <= self.HANDLE
@@ -450,6 +478,4 @@ class HudHost(QObject):
 
     @Slot()
     def settingsChanged(self):
-        if self.S("mode") != "hotkey":
-            self.toggled = True
         self.apply()

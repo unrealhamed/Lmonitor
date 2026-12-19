@@ -29,7 +29,7 @@ c = Settings._clean(bad_cfg)
 chk("unknown / repeated charts dropped, at most 6", c["hud_items"] == ["fps", "g_temp", "c_temp", "g_use", "c_use", "r_use"])
 chk("bad position -> top right", c["hud_pos"] == "tr")
 chk("bad size / layout / style / theme -> defaults",
-    (c["hud_size"], c["hud_layout"], c["hud_style"], c["hud_theme"]) == ("m", "v", "hud", "neon"))
+    (c["hud_size"], c["hud_layout"], c["hud_style"], c["hud_theme"]) == ("m", "v", "clean", "neon"))   # 1.41.0: one clean look
 chk("opacity kept between 0 and 100", c["hud_alpha"] == 100)
 chk("bad time span -> real time", c["hud_window"] == 0)
 chk("bad visibility -> always", c["hud_mode"] == "always")
@@ -101,7 +101,7 @@ chk("nice max: 230 W -> 250 (round number)", Backend._nice_max([230], 10) in (25
 chk("nice max: floor kept for small numbers", Backend._nice_max([3], 60) == 60)
 # ---- the window and its host
 ov = read("lmonitor", "qt", "overlay.py")
-chk("graph overlay host exists, F10 toggles it", "class HudHost" in ov and "VK_F10" in ov)
+chk("graph overlay host exists, F9 (not F10) toggles it (1.41.0)", "class HudHost" in ov and "VK_F10" not in ov and "VK_F9" in ov)
 chk("click-through flags are set", ov.split("class HudHost")[1].count("WindowTransparentForInput") >= 2)
 win = read("lmonitor", "qt", "qml", "HudWindow.qml")
 chk("window size comes from the settings (never from the numbers)",
@@ -120,7 +120,7 @@ main = read("lmonitor", "qt", "qml", "Main.qml")
 chk("graph overlay settings on the Overlay page", "HudSettings {" in read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
     and '"pages/HudPage.qml"' not in main and '"Graph overlay": "Overlay"' in main)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-for s in ("Graph overlay", "F10 shows / hides", "BACKGROUND OPACITY", "Frame time"):
+for s in ("Graph overlay", "BACKGROUND OPACITY", "Frame time"):
     chk("Persian text for '%s'" % s, '"%s":' % s in fa)
 
 print("\n%d passed, %d failed" % (ok, bad))

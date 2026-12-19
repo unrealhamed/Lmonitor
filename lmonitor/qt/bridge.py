@@ -1267,7 +1267,3 @@ class Bridge(QObject):
         if self.host:
             self.host.saveMoved()
 
-    @Slot()
-    def tryReveal(self):
-        if self.host:
-            self.host.press()

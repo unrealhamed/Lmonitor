@@ -33,7 +33,7 @@ chk("graph settings under Advanced, bar settings hidden for the Graph preset",
     "visible: page.advanced && page.isGraph" in op and "visible: page.advanced && !page.isGraph" in op)
 chk("Graph 1 / Graph 2: preview, place and hotkey follow the pick",
     "backend.placeHud(page.hudN" in op and 'backend.setHudSetting(page.hudN, "hud_pos"' in op
-    and 'backend.setHudSetting(page.hudN, "hud_mode"' in op and "page.hudN = i" in op)
+    and "page.hudN = i" in op)
 chk("no 'Gaming HUD' style and no second place grid", "Gaming HUD" not in hs and "PosGrid" not in hs and '"hud_style"' not in hs)
 chk("second graph overlay can be switched on there", 'backend.setHudSetting(1, "hud_on"' in hs)
 chk("no Graph overlay tab; old links land on Overlay",
@@ -99,7 +99,7 @@ chk("Custom is a saved preset name", E.Settings._clean(dict(base, ov_preset="cus
 chk("tiles: five, the card is called Dashboard", '{key: "custom", icon: "layers", title: "Custom"' in op and 'title: "Dashboard"' in op and 'title: "Card"' not in op
     and 'title: "Dashboard"' in read(*Q, "components", "Onboarding.qml"))
 i = op.index('objectName: "barShows"')
-chk("'What the bar shows' only with Custom, outside Advanced", 'visible: page.preset === "custom"' in op[i:i + 120] and op.index('Disclose { id: adv') > i)
+chk("'What the bar shows' only with Custom, outside Advanced", 'visible: page.preset === "custom"' in op[i:i + 120] and op.index('objectName: "advanced"') > i)
 pz = read(*Q, "pages", "PersonalizePage.qml")
 chk("Settings: Lite mode replaces Reduce transparency (same key)", 'title: "Lite mode for older PCs"' in pz and "Reduce transparency" not in pz and '"ui_solid"' in pz)
 yp = read(*Q, "yourpc", "YourPcPage.qml")
@@ -114,9 +114,52 @@ chk("bar and dashboard: one at a time", 'if (v) backend.setSetting("ov_design", 
 need = ("Dashboard", "Dashboard size", "The bar with the numbers you pick yourself.", "Overlays", "Bar overlay", "Dashboard overlay",
         "Overlay settings", "Lite mode for older PCs", "Lite mode is on: nothing moves on its own.",
         "Full: fans turn, air and heat move, as smooth as your screen.", "Live charts over the game.",
-        "Custom: pick below what the bar shows. Picking another preset changes what the overlay shows; its place and size stay.")
+        "Custom: pick below what the bar shows and how it looks. Your picks stay saved when you try another overlay.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, third round %s" % (miss or ""), not miss)
+
+# ---- 8. fourth round: Custom keeps its numbers, F9 on / off with a slide, Advanced button, no gaming look
+from copy import deepcopy
+from lmonitor.backend import Backend
+b = Backend()
+b.settings.data.update(deepcopy(E.Settings.DEFAULTS))
+b.set_overlay_preset("custom")
+mine = {k: False for k in E.Metrics.KEYS}
+for k in list(mine)[:3]:
+    b.set_show(k, True); mine[k] = True
+for k in list(mine)[3:]:
+    b.set_show(k, False)
+chk("Custom: the picks are kept in ov_custom", b.settings.data["ov_custom"] == mine)
+b.set_overlay_preset("full")
+chk("Full changes what the bar shows", b.settings.data["show"] != mine and b.overlay_preset() == "full")
+b.set_overlay_preset("minimal"); b.set_overlay_preset("custom")
+chk("back to Custom: its own picks come back (the user's bug)", b.settings.data["show"] == mine and b.overlay_preset() == "custom")
+c = E.Settings._clean(dict(base, ov_custom="bad", f9_on="x", show_mode="hotkey", hud_mode="hotkey", hud_style="hud"))
+chk("old / bad settings: no hidden-until-F9, no F10, one clean look, F9 allowed",
+    c["ov_custom"] == {} and c["f9_on"] is True and c["show_mode"] == "always" and c["hud_mode"] == "always" and c["hud_style"] == "clean")
+ov = read("lmonitor", "qt", "overlay.py")
+chk("F9 is the app's own switch (the switch and the texts stay true)",
+    "self.bridge.setOverlayOn(not OverlayPresets.is_on(self.b.settings.data))" in ov and "hold_until" not in ov and "hotkey_secs" not in ov)
+chk("every overlay slides in from the nearest edge and out again",
+    "class _Slide" in ov and "class OverlayHost(QObject, _Slide)" in ov and "class HudHost(QObject, _Slide)" in ov
+    and ov.count("self._slide_in()") >= 2 and ov.count("self._slide_out()") >= 2 and "VK_F10" not in ov)
+op = read(*Q, "pages", "OverlayPage.qml")
+chk("page: one F9 row for every overlay, no 'See it now' / F10 / seconds",
+    'objectName: "f9Row"' in op and 'backend.setSetting("f9_on", v)' in op and "tryReveal" not in op and "F10" not in op and "hotkey_secs" not in op)
+chk("page: the box is called 'Choose your overlay'", 'Tr.t("Choose your overlay")' in op and "Start from a preset" not in op)
+i = op.index('objectName: "barShows"')
+chk("Custom: what the bar shows first, its design in the same panel, above Position",
+    i < op.index('Tr.t("Design")', i) < op.index('title: "Direction"', i) < op.index('title: "Position"'))
+chk("Advanced: a big button with an icon and what is inside", 'Tr.t("Advanced settings")' in op and 'name: "sliders"' in op and "Disclose" not in op)
+hs = read(*Q, "components", "HudSettings.qml")
+chk("graph overlay: Graph 1 / 2 is in Look", hs.index('title: "Look"') < hs.index('objectName: "hudPick"') and 'title: "Graph overlay"' not in hs)
+gh = read(*Q, "components", "GraphHud.qml")
+chk("graph overlay: no gaming look at all", "gaming" not in gh.replace("live charts for gaming", "") and "Gaming HUD" not in fa)
+need = ("Choose your overlay", "Advanced settings", "F9 turns the overlay on and off", "Press F9 in a game: it slides in. Press it again: it slides out.",
+        "Off: F9 does nothing. Use the switch at the top.", "Turns the overlay on and off in a game.", "Every overlay - it slides in and out",
+        "Charts, how long they show, look, and a second graph overlay", "Design, screen, order, settings for each game and anti-cheat safe mode")
+miss = [k for k in need if ('"%s":' % k) not in fa]
+chk("Persian texts, fourth round %s" % (miss or ""), not miss)
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

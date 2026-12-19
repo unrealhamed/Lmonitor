@@ -20,7 +20,7 @@ Item {
     onUprightChanged: Tr.rev++                  // texts inside check their direction again
     function checkUpright() { bar.upright = Tr.rtl && bar.parent !== null && Tr.mirrored(bar.parent) }
     transform: Scale { origin.x: bar.width / 2; xScale: bar.upright ? -1 : 1 }
-    Connections { target: Tr; function onLangChanged() { Qt.callLater(function () { bar.checkUpright() }) } }
+    Connections { target: Tr; function onLangChanged() { Qt.callLater(function () { if (typeof bar.checkUpright === "function") bar.checkUpright() }) } }
     property var model: ({groups: [], graph: null})
     property var style: ({})
     readonly property bool horizontal: (style.layout || "h") === "h"
@@ -87,7 +87,7 @@ Item {
     }
     onModelChanged: sync()
     onStyleChanged: sync()
-    Component.onCompleted: { sync(); Qt.callLater(function () { bar.checkUpright() }) }
+    Component.onCompleted: { sync(); Qt.callLater(function () { if (typeof bar.checkUpright === "function") bar.checkUpright() }) }
     Timer { id: settle; interval: 450; onTriggered: bar.reorder = false }
     Transition { id: glide; NumberAnimation { properties: "x,y"; duration: 280; easing.type: Easing.OutCubic } }
 

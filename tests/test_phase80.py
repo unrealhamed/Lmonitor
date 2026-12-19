@@ -57,8 +57,8 @@ chk("recording stopping is a change", T.Tools._signature(t, "sessions") != s1)
 
 # ---- 4. overlay bar timer: 40 ms only when needed
 sp = ov[ov.index("    def _sync_poll(self):"):ov.index("    # ---- monitor / geometry")]
-chk("bar timer: fast for hotkey / moving / sliding, else 1 s",
-    'self.b.settings["show_mode"] == "hotkey" or self.moving or self.state != "hidden"' in sp and "40 if fast else 1000" in sp)
+chk("bar timer: fast while F9 is allowed or it is moved, else 1 s (1.41.0)",
+    'self.poll.setInterval(50 if f9 or self.moving else 1000)' in sp)
 chk("stay-on-top check by time (every 5 s), not by tick count", "now - getattr(self, \"_top_t\", 0.0) >= 5.0" in ov)
 
 # ---- 5. dev control (source runs only) answers with Main.qml's ids; the guard stays

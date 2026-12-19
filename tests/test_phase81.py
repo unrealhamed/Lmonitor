@@ -80,13 +80,13 @@ chk("page: one switch for all overlays", "checked: backend.overlayOn" in op and 
 chk("page: four preset tiles + Custom", all('key: "%s"' % k in op for k in P.KEYS) and 'page.preset === "custom"' in op
     and "backend.setOverlayPreset(modelData.key)" in op)
 chk("page: position and hotkey in the simple view, the rest under Advanced",
-    'title: "Position"' in op and 'title: "Hotkey"' in op and 'Disclose { id: adv; text: "Advanced"' in op
+    'title: "Position"' in op and 'title: "Hotkey"' in op and 'objectName: "advanced"' in op and 'Tr.t("Advanced settings")' in op
     and "visible: page.advanced" in op)
 # 1.41.0: Style and Density come only from the presets (the user asked to remove them from Advanced)
 chk("page: Style and Density only through the presets", "backend.setDensity(" not in op and 'backend.setSetting("ov_design"' not in op)
 chk("page: all the other old settings are still there", all(x in op for x in (
     '"layout"', '"text"', '"alpha"', '"card_size"', '"card_alpha"', "backend.setShow(",
-    '"monitor"', '"show_mode"', '"hotkey_secs"', "backend.setMoving(", "backend.moveGroup(", '"profiles_on"',
+    '"monitor"', '"f9_on"', "backend.setMoving(", "backend.moveGroup(", '"profiles_on"',
     '"safe_mode"', "backend.resetSettings()")))
 chk("page: the Graph preset previews the graph overlay and shows its settings under Advanced",
     "page.isGraph ? ovHud" in op and "HudSettings {" in op and "visible: page.advanced && page.isGraph" in op
@@ -104,7 +104,7 @@ chk("Classic stays in Settings > Home style", 'backend.setSetting("home_style"' 
 
 # ---- 6. Persian
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-need = ("Start from a preset", "Custom", "Minimal", "Full", "Card", "Graph", "Hotkey", "Advanced", "See it now",
+need = ("Choose your overlay", "Custom", "Minimal", "Full", "Card", "Graph", "Hotkey", "Advanced settings", "F9 turns the overlay on and off",
         "A slim bar: FPS and usage.", "The bar with every number and the frame graph.", "FPS, CPU, GPU and RAM in one small card.",
         "Live charts of FPS, frame time and temperatures.", "Graph overlay settings",
         "Preview - the overlay is off. Turn it on to see it in games.")

@@ -1,7 +1,8 @@
 # Screenshots
 
-Taken from Lmonitor 1.40.4 (Home, the overlay page and the start animation again from 1.41.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H),
-run with administrator rights so every number is a real reading. The window is 1600 x 1000 at 100 % scale,
+Taken from Lmonitor 1.40.4 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), run with administrator
+rights so every number is a real reading. Home, Settings, the overlay pages and the start animation were taken again from 1.41.0
+without administrator rights: the numbers are real, only the CPU temperature shows "--" with its i (it needs the sensor driver). The window is 1600 x 1000 at 100 % scale,
 captured from inside the app (no desktop around it).
 
 - The sessions are real games (God of War Ragnarök, Roblox).

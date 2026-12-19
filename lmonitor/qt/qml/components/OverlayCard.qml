@@ -24,8 +24,8 @@ Item {
     onUprightChanged: Tr.rev++
     function checkUpright() { card.upright = Tr.rtl && card.parent !== null && Tr.mirrored(card.parent) }
     transform: Scale { origin.x: card.width / 2; xScale: card.upright ? -1 : 1 }
-    Connections { target: Tr; function onLangChanged() { Qt.callLater(function () { card.checkUpright() }) } }
-    Component.onCompleted: Qt.callLater(function () { card.checkUpright() })
+    Connections { target: Tr; function onLangChanged() { Qt.callLater(function () { if (typeof card.checkUpright === "function") card.checkUpright() }) } }
+    Component.onCompleted: Qt.callLater(function () { if (typeof card.checkUpright === "function") card.checkUpright() })   // the object may be gone by then
 
     property var model: ({groups: [], graph: null, card: null})
     property var style: ({})                       // the settings: card_size (%), card_alpha (%)

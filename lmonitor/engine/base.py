@@ -285,7 +285,7 @@ class Hud:
     POS = ("tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br", "custom")
     SIZES = ("s", "m", "l")
     LAYOUTS = ("v", "h", "grid")
-    STYLES = ("hud", "clean")
+    STYLES = ("clean",)          # 1.41.0: the "gaming" look was removed; every graph overlay is clean
     WINDOWS = (0, 60)                       # time span of a chart: 0 = real time, or 1 minute
     REALTIME_SECONDS = 10                   # real time: the last 10 s, read 4 times a second
     REALTIME_PERIOD = 0.25
@@ -474,6 +474,8 @@ class Settings:
                 # 1.31.0: the overlay's design: "bar" (the classic bar) or "card" (tiles with rings)
                 "ov_design": "bar",
                 "ov_preset": "",            # the Overlay page's last picked preset ("" = never picked; 1.41.0)
+                "ov_custom": {},            # 1.41.0: the Custom preset's own numbers, kept while another preset is used
+                "f9_on": True,              # 1.41.0: F9 turns the overlay on and off (with a slide)
                 # 1.31.3: the card's size (% of its small base size) and its background (% opacity)
                 "card_size": 100, "card_alpha": 70,
                 "text": 11, "graph": 100, "alpha": 80, "on": True,
@@ -486,7 +488,7 @@ class Settings:
                 # graph overlay (HUD) - see class Hud
                 "hud_on": False, "hud_items": ["fps", "ft", "g_temp", "c_temp"],
                 "hud_pos": "tr", "hud_x": None, "hud_y": None, "hud_monitor": "primary",
-                "hud_size": "m", "hud_layout": "v", "hud_style": "hud",
+                "hud_size": "m", "hud_layout": "v", "hud_style": "clean",
                 "hud_theme": "neon", "hud_alpha": 65, "hud_window": 0,
                 "hud_mode": "always", "hud_motion": "smooth",
                 # anti-cheat safe mode: auto / always / off (see class SafeMode)
@@ -538,7 +540,7 @@ class Settings:
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "alerts_on", "profiles_on",
                   "game_profiles", "autostart_on", "game_names", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
-                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "onboard",
+                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "f9_on", "onboard",
                   "err_offer", "err_seen")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
@@ -740,6 +742,9 @@ class Settings:
             cfg["err_seen"] = -1
         if cfg.get("ov_preset") not in ("",) + OverlayPresets.KEYS:
             cfg["ov_preset"] = ""
+        oc = cfg.get("ov_custom")
+        cfg["ov_custom"] = {k: bool(oc[k]) for k in Metrics.KEYS if k in oc} if isinstance(oc, dict) else {}
+        cfg["f9_on"] = cfg.get("f9_on") is not False
         if not isinstance(cfg["monitor"], str) or not cfg["monitor"] \
                 or len(cfg["monitor"]) > 64:
             cfg["monitor"] = "primary"
@@ -784,8 +789,8 @@ class Settings:
         cfg["on"] = bool(cfg["on"])
         cfg["driver_asked"] = bool(cfg["driver_asked"])
         cfg["sessions_on"] = bool(cfg["sessions_on"])
-        if cfg["show_mode"] not in ("always", "hotkey"):
-            cfg["show_mode"] = "always"
+        # 1.41.0: no "hidden until F9" any more: F9 turns the overlay itself on and off (f9_on)
+        cfg["show_mode"] = "always"
         if cfg["hotkey_secs"] not in (3, 5, 10):
             cfg["hotkey_secs"] = 5
         if cfg.get("home_style") not in ("yourpc", "classic"):
@@ -823,10 +828,10 @@ class Settings:
             cfg[P + "items"] = Hud.clean_items(cfg[P + "items"])
             for key, allowed, default in ((P + "pos", Hud.POS, "tr"), (P + "size", Hud.SIZES, "m"),
                                           (P + "layout", Hud.LAYOUTS, "v"),
-                                          (P + "style", Hud.STYLES, "hud"),
+                                          (P + "style", Hud.STYLES, "clean"),
                                           (P + "theme", [t[0] for t in Hud.THEMES], "neon"),
                                           (P + "window", Hud.WINDOWS, 0),
-                                          (P + "mode", ("always", "hotkey"), "always"),
+                                          (P + "mode", ("always",), "always"),     # 1.41.0: F9 toggles every overlay; F10 is gone
                                           (P + "motion", Hud.MOTIONS, "smooth")):
                 if cfg[key] not in allowed or isinstance(cfg[key], bool):
                     cfg[key] = default

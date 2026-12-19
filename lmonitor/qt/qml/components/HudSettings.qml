@@ -3,9 +3,9 @@ import Lmonitor
 import "."
 
 // The graph overlay's own settings (1.41.0: under Overlay > Advanced when the Graph preset is on; it
-// had a page of its own before). Which charts, how long, how they look, and the second graph overlay.
-// Its place and F10 are on the Overlay page itself (the position grid and the hotkey row), its look
-// style comes with the preset. Every control writes through backend.setHudSetting (validated by the
+// had a page of its own before). Which charts, how long, how they look, and the second graph overlay
+// (its pick is in "Look", so the space is used better). Its place and F9 are on the Overlay page itself
+// (the position grid and the hotkey row); there is one clean look. Every control writes through backend.setHudSetting (validated by the
 // engine) and is saved in settings.json.
 Column {
     id: hs
@@ -16,15 +16,6 @@ Column {
     readonly property var windows: [0, 60]
     spacing: 14
     component Note: Text { color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.3; wrapMode: Text.WordWrap; lineHeight: 1.1 }
-
-    ListGroup {                                         // ---- graph 1 / graph 2
-        width: parent.width; title: "Graph overlay"
-        ListRow { title: "Settings for"; note: hs.n === 1 ? "A second graph overlay with its own charts and place." : ""
-                  Segmented { objectName: "hudPick"; model: ["Graph 1", "Graph 2"]; index: hs.n; onPicked: function (i) { hs.picked(i) } } }
-        ListRow { visible: hs.n === 1; title: "Show the second graph overlay"
-                  ToggleSwitch { objectName: "hud2On"; checked: hs.h.hud_on === true
-                                 onToggled: function (v) { backend.setHudSetting(1, "hud_on", v) } } }
-    }
 
     Row {
         width: parent.width; spacing: 14
@@ -87,6 +78,11 @@ Column {
             width: parent.w; spacing: 8
             ListGroup {
                 width: parent.width; title: "Look"
+                ListRow { title: "Settings for"; note: hs.n === 1 ? "A second graph overlay with its own charts and place." : ""   // graph 1 / graph 2
+                          Segmented { objectName: "hudPick"; model: ["Graph 1", "Graph 2"]; index: hs.n; onPicked: function (i) { hs.picked(i) } } }
+                ListRow { visible: hs.n === 1; title: "Show the second graph overlay"
+                          ToggleSwitch { objectName: "hud2On"; checked: hs.h.hud_on === true
+                                         onToggled: function (v) { backend.setHudSetting(1, "hud_on", v) } } }
                 ListRow { title: "Color theme"
                           Row { spacing: 8
                                 Repeater {

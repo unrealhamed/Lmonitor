@@ -49,7 +49,7 @@
     <td><img src="docs/screenshots/graphs-fa.png" alt="نمودارها"><br><sub><b>نمودارها</b> - خط‌هایی که می‌خواهی، هر واحد با مقیاس خودش</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/settings-fa.png" alt="تنظیمات"><br><sub><b>تنظیمات</b> - زبان، ظاهر، پویانمایی (کامل / کم‌مصرف / کم)</sub></td>
+    <td><img src="docs/screenshots/settings-fa.png" alt="تنظیمات"><br><sub><b>تنظیمات</b> - زبان، ظاهر، انیمیشن‌ها (کامل / کم‌مصرف)، حالت سبک برای سیستم‌های ضعیف</sub></td>
     <td><img src="docs/screenshots/overlay-settings-fa.png" alt="تنظیمات اورلی"><br><sub><b>اورلی</b> - تنظیمات با پیش‌نمایش زنده</sub></td>
   </tr>
 </table>

@@ -10,7 +10,8 @@
 - **Share a game** - Sessions > Share makes a clean picture of a game with your real FPS, lows, frame-time line and temperatures: story or wide, dark or light, English or Persian. Nothing is uploaded.
 - **5-minute cooling test** - Tools > Cooling test keeps the processor busy for five minutes and gives a score; run it before and after cleaning and compare. It only reads: no fan or clock is touched.
 - **Slowed down by heat** - game reports now say when the graphics card slowed itself down to stay cool (from the NVIDIA driver), with what helps.
-- **Overlay in one click** - pick Minimal, Full, Dashboard, Graph or Custom (the bar with your own numbers) and see it live; everything else is under Advanced.
+- **Overlay in one click** - pick Minimal, Full, Dashboard, Graph or Custom (the bar with your own numbers, kept when you try another one) and see it live; everything else is under Advanced settings.
+- **F9 on / off** - F9 turns the overlay on and off in a game, and it slides in and out from the nearest screen edge.
 - **Every "--" explains itself** - a small i next to a missing reading tells you why, with a fix button when there is one.
 
 ### Better
@@ -49,7 +50,8 @@
 - **اشتراک یک بازی** - جلسه‌ها > اشتراک‌گذاری یک عکس تمیز از بازی با FPS واقعی، پایین‌ترین‌ها، خط زمان فریم و دماها می‌سازد: استوری یا عریض، تیره یا روشن، فارسی یا انگلیسی. هیچ چیزی آپلود نمی‌شود.
 - **آزمون ۵ دقیقه‌ای خنک‌کننده** - ابزارها > آزمون خنک‌کننده پردازنده را پنج دقیقه مشغول نگه می‌دارد و امتیاز می‌دهد؛ قبل و بعد از سرویس اجرا کن و مقایسه کن. فقط می‌خواند: به هیچ فن یا فرکانسی دست نمی‌زند.
 - **کند شدن به خاطر گرما** - گزارش بازی‌ها حالا می‌گوید کی کارت گرافیک برای خنک ماندن خودش را کند کرد (از گزارش خود درایور NVIDIA)، همراه با کاری که کمک می‌کند.
-- **اورلی با یک کلیک** - یکی از حالت‌های ساده، کامل، داشبورد، نمودار یا دلخواه (نوار با عددهای خودت) را انتخاب کن و زنده ببین؛ بقیه در بخش پیشرفته است.
+- **اورلی با یک کلیک** - یکی از حالت‌های ساده، کامل، داشبورد، نمودار یا دلخواه (نوار با عددهای خودت که با امتحان حالت دیگر هم می‌ماند) را انتخاب کن و زنده ببین؛ بقیه در تنظیمات پیشرفته است.
+- **روشن و خاموش با F9** - در بازی F9 اورلی را روشن و خاموش می‌کند و اورلی با حرکت از نزدیک‌ترین لبه‌ی صفحه وارد می‌شود و بیرون می‌رود.
 - **هر «--» دلیلش را می‌گوید** - یک i کوچک کنار عددی که نیست دلیلش را می‌گوید و اگر راه‌حلی باشد، دکمه‌اش را هم نشان می‌دهد.
 
 ### بهتر

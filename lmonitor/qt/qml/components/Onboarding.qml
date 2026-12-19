@@ -186,8 +186,7 @@ Item {
                 visible: ob.at === 2
                 width: parent.width; spacing: 14
                 Repeater {
-                    model: [{key: "F9", t: "Shows or hides the overlay in a game.", n: "Bar and card"},
-                            {key: "F10", t: "Shows or hides the graph overlay.", n: "Graph"}]
+                    model: [{key: "F9", t: "Turns the overlay on and off in a game.", n: "Every overlay - it slides in and out"}]   // 1.41.0: F10 is gone
                     Row {
                         anchors.left: parent.left; spacing: 16
                         Rectangle { width: 64; height: 52; radius: 10; color: Tokens.well; border.width: 1; border.color: Tokens.lineStrong

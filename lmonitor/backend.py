@@ -1223,7 +1223,11 @@ class Backend:
         if key not in Metrics.KEYS:
             return False
         self.settings.data["show"][key] = bool(on)
-        self.settings.note_change(["show"])
+        changed = ["show"]
+        if OverlayPresets.current(self.settings.data) == "custom":     # 1.41.0: the Custom preset keeps its own numbers
+            self.settings.data["ov_custom"] = dict(self.settings.data["show"])
+            changed.append("ov_custom")
+        self.settings.note_change(changed)
         self.overlay_changed()
         return True
 
@@ -1244,9 +1248,15 @@ class Backend:
 
     def set_overlay_preset(self, key):
         """Pick a preset on the Overlay page; the switch stays as it is."""
-        vals = OverlayPresets.values(key, OverlayPresets.is_on(self.settings.data))
+        s = self.settings.data
+        vals = OverlayPresets.values(key, OverlayPresets.is_on(s))
         if vals is None:
             return False
+        # 1.41.0: Custom keeps its own numbers - saved when another preset is picked, back when it is picked again
+        if OverlayPresets.current(s) == "custom" and key != "custom":
+            vals["ov_custom"] = dict(s["show"])
+        elif key == "custom" and s.get("ov_custom"):
+            vals["show"] = dict(s["show"], **s["ov_custom"])
         vals["ov_preset"] = key
         return self.set_many(vals)
 
