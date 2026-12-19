@@ -27,7 +27,7 @@ class WhatsNew:
             {"art": "frametime", "kind": "new", "title": "Share a game as a picture",
              "text": "Sessions > Share makes a clean card with your real FPS, lows and temperatures - nothing is uploaded."},
             {"art": "pipes", "kind": "new", "title": "A 5-minute cooling test",
-             "text": "Tools > Cooling test measures your cooling under full load, so you can compare before and after cleaning."},
+             "text": "Tools > Cooling test puts the processor, the graphics card or both under full load for five minutes, so you can compare before and after cleaning."},
             {"art": "generic", "kind": "new", "title": "Slowed down by heat?",
              "text": "Game reports now say when the graphics card slowed itself down to stay cool, and what helps."},
             {"art": "yourpc", "kind": "new", "title": "Every \"--\" explains itself",

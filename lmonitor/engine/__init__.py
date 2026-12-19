@@ -76,7 +76,7 @@ from lmonitor.engine.reports import (
 from lmonitor.engine.telemetry import (
     CalmNumbers, CardStatus, CpuLoad, OverlayModel, Telemetry, pretty_name)
 from lmonitor.engine.coolingtest import (
-    CoolingTest, CpuLoad5)
+    CoolingTest, CpuLoad5, FmaKernel, GpuLoad, on_battery)
 from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, sessions, diag, optimizer, reports, telemetry,
                              coolingtest)
 

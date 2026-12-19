@@ -162,6 +162,66 @@ need = ("Choose your overlay", "Advanced settings", "F9 turns the overlay on and
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, fourth round %s" % (miss or ""), not miss)
 
+# ---- 10. 1.41.0: the cooling test loads the processor at full power, the graphics card, or both
+import tempfile as _tf, time
+CT2 = E.CoolingTest
+class _FL:
+    def __init__(self): self.on = False; self.n = 0
+    @property
+    def running(self): return self.on
+    def start(self, limit): self.on = True; self.n += 1
+    def stop(self): self.on = False
+_d = _tf.mkdtemp()
+c2 = CT2(path=_os.path.join(_d, "a.json"), load=_FL(), gpu_load=_FL())
+c2.start("g", "gpu", now=0)
+chk("graphics card test: only the graphics load runs", c2.gpu_load.on and not c2.load.on and c2.kind == "gpu")
+for s_ in range(0, CT2.DURATION + 1):
+    c2.tick({"c_temp": None, "g_temp": 60 + min(s_, 100) / 10, "g_clk": 2400 - min(s_, 100), "g_pow": 95, "g_use": 99}, fans=[4000.0], now=s_)
+r2 = c2.result
+chk("graphics card test: its own score and words, no processor temperature needed",
+    r2["kind"] == "gpu" and r2["gpu_score"] is not None and r2["score"] == r2["gpu_score"] and r2["verdict"].startswith("g_")
+    and r2["gpu_max"] == 70 and r2["gclk_end"] == 2300 and r2["gpow_avg"] == 95 and r2["verdict"] in CT2.VERDICTS)
+c3 = CT2(path=_os.path.join(_d, "b.json"), load=_FL(), gpu_load=_FL())
+c3.start("b", "both", now=0)
+chk("both: both loads run", c3.load.on and c3.gpu_load.on)
+for s_ in range(0, CT2.DURATION + 1):
+    c3.tick({"c_temp": 88, "c_clk": 3000, "g_temp": 70, "g_clk": 2300}, now=s_)
+chk("both: the lower score counts, each part keeps its own", c3.result["cpu_score"] < c3.result["gpu_score"]
+    and c3.result["score"] == c3.result["cpu_score"] and not c3.result["verdict"].startswith("g_"))
+c3.start("b2", "both", now=0); c3.gpu_load.on = False; c3.tick({"c_temp": 70, "g_temp": 60}, now=2)
+chk("both: a closed graphics window stops the test", c3.state == "stopped" and c3.reason == "error" and not c3.load.on)
+c4 = CT2(path=_os.path.join(_d, "a.json"), load=_FL(), gpu_load=_FL())
+c4.start("g2", "gpu", now=0)
+for s_ in range(0, CT2.DURATION + 1):
+    c4.tick({"g_temp": 65, "g_clk": 2400}, now=s_)
+prev = c4.previous(c4.result)
+chk("the result is compared with the last test of the same kind", prev is not None and prev["name"] == "g"
+    and CT2.compare(prev, c4.result)["gpu_end"] is not None)
+chk("old results without a kind count as processor tests", c4.previous({"kind": "cpu", "when": 9e12}) is None)
+k = E.FmaKernel.code()
+chk("the heavy loop: AVX multiply-adds, only ymm0-5, ends with vzeroupper + ret",
+    bytes.fromhex("C4E25DB8C5") in k and k.endswith(bytes.fromhex("C5F877C3")) and len(k) < 256)
+ld = E.CpuLoad5(); ld.start(3)
+time.sleep(0.4)
+chk("the processor load runs (heavy where the processor has AVX2) and stops", ld.running and ld.heavy in (True, False))
+ld.stop()
+chk("... and stops", not ld.running)
+src2 = read("lmonitor", "engine", "coolingtest.py")
+chk("graphics load: Lmonitor's own window, its own process, no console", '"--gpu-load"' in src2 and "creationflags=0x08000000" in src2)
+gl = read("lmonitor", "qt", "gpuload.py")
+chk("graphics load window: the game's card, ends with Lmonitor or its time", "QT_D3D_ADAPTER_INDEX" in gl and "_parent_alive(parent)" in gl and "time.monotonic() >= end" in gl)
+chk("app: --gpu-load starts only the load window", 'if "--gpu-load" in sys.argv:' in read("lmonitor", "qt", "app.py"))
+chk("the shader is compiled and ships beside the window", _os.path.exists(_os.path.join(ROOT, "lmonitor", "qt", "qml", "gpuload.frag.qsb"))
+    and 'fragmentShader: "gpuload.frag.qsb"' in read(*Q, "GpuLoad.qml"))
+cp = read(*Q, "pages", "CoolingTestPage.qml")
+chk("page: choose, battery warning, time ring, phases, both parts live, rings for the score, against the last test",
+    all(x in cp for x in ('objectName: "coolKinds"', 'objectName: "coolBattery"', "component Ring", 'objectName: "coolPhases"',
+                          "component LivePart", 'objectName: "coolVsLast"', "page.padded(page.d.gline)")))
+need = ("Both", "Warming up", "Holding the load", "Last minute", "left", "not under load", "Against your last test", "Processor + graphics card",
+        "Your laptop runs on its battery, so Windows holds its power back. Plug it in for a real result.")
+miss = [k for k in need if ('"%s":' % k) not in fa]
+chk("Persian texts, cooling test %s" % (miss or ""), not miss)
+
 # ---- 9. 1.41.0 fourth round, part two: the Sessions page
 sp = read(*Q, "pages", "SessionsPage.qml")
 chk("report: Compare / Share / more at the top, beside the name", sp.index("id: headActs") < sp.index("id: verdictBox") < sp.index("id: tiles")

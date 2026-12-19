@@ -65,9 +65,10 @@ class Tools(QObject):
         return self._get("cooling")
 
     # ---- the 5-minute cooling test (1.41.0)
-    @Slot(str)
-    def coolingStart(self, name):
-        self._b.cooling_test.start(name)
+    @Slot(str, str)
+    def coolingStart(self, name, kind):
+        """kind: cpu / gpu / both (what is loaded)."""
+        self._b.cooling_test.start(name, kind)
         self._bridge.wakeSampler()
         self._bump("cooling")
 

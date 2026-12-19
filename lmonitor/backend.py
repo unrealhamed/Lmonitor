@@ -17,7 +17,7 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, Missing, CoolingTest, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, Missing, CoolingTest, FmaKernel, on_battery, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
@@ -674,12 +674,30 @@ class Backend:
         saved = list(reversed(ct.load_all()))
         for s in saved:
             s["date"] = self._date_text(s.get("when") or 0, True)
-        return {"state": ct.state, "secs": round(ct.secs()), "total": CoolingTest.DURATION, "name": ct.name,
-                "has_temp": self.telemetry.snap.get("c_temp") is not None,
+            s.setdefault("kind", "cpu")                  # results from before 1.41.0's choice: processor tests
+        snap = self.telemetry.snap or {}
+        rows = ct.rows
+        # while it runs: the hottest so far and how much each clock fell since the start (live, measured)
+        def first_clk(i):
+            v = [r[i] for r in rows if 5 <= r[0] < 35 and r[i]]
+            return sum(v) / len(v) if v else None
+        def fall(i):
+            a, b = first_clk(i), (last[i] if last and last[i] else None)
+            return None if a is None or b is None or rows[-1][0] < 40 else max(0.0, (a - b) / a * 100)
+        prev = ct.previous(res) if res and res.get("score") is not None else None
+        return {"state": ct.state, "kind": ct.kind, "secs": round(ct.secs()), "total": CoolingTest.DURATION, "name": ct.name,
+                "has_temp": snap.get("c_temp") is not None, "has_gpu_temp": snap.get("g_temp") is not None,
+                "cpu_name": self._cpu_name(), "gpu_name": self._gpu_name(), "heavy": FmaKernel.get() is not None,
+                "battery": on_battery() is True,
                 "live": None if last is None else {"c_temp": last[1], "c_clk": last[2], "c_pow": last[3],
-                                                   "c_use": last[4], "g_temp": last[5], "fan": last[6]},
-                "line": [r[1] for r in ct.rows][-300:],
+                                                   "c_use": last[4], "g_temp": last[5], "fan": last[6],
+                                                   "g_clk": last[8], "g_pow": last[9], "g_use": last[10],
+                                                   "c_hot": max([r[1] for r in rows if r[1] is not None], default=None),
+                                                   "g_hot": max([r[5] for r in rows if r[5] is not None], default=None),
+                                                   "c_fall": fall(2), "g_fall": fall(8)},
+                "line": [r[1] for r in rows][-300:], "gline": [r[5] for r in rows][-300:],
                 "result": res, "title": words[0] if words else "", "text": words[1] if words else "",
+                "prev": prev, "vs": CoolingTest.compare(prev, res) if prev else None,
                 "saved": saved, "stop": [CoolingTest.CPU_STOP, CoolingTest.GPU_STOP]}
 
     # ---- why a reading shows "--" (1.41.0, engine.Missing)

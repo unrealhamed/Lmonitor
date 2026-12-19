@@ -11,7 +11,11 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Home: the overlay and Start with Windows in one box; a click on "Overlay" opens a menu with the bar, dashboard and graph overlay switches
 - Settings: Animations are Full or Power saver; Reduce transparency became Lite mode for older PCs (solid panels, nothing moves on its own, half the redraws)
 - Share a game as a picture: story or wide, dark or light, English or Persian; copy, save as PNG, the PC model can be hidden
-- Tools > Cooling test: five minutes of full processor load, a score, named results compared before / after cleaning
+- Tools > Cooling test: five minutes of full load on the processor, the graphics card or both, a score for each,
+  named results compared before / after cleaning and each result against the last test of its kind. The processor
+  load uses AVX2 multiply-adds (full power; the first build's CRC load drew only 30-40 W); the graphics card load is a
+  small Lmonitor window drawing a heavy shader on the game's card (measured on an RTX 4070 laptop: 88-100 %, ~90-100 W).
+  While it runs: a time ring, three phases, both parts live and the temperatures over the five minutes
 - Game reports say when the graphics card slowed itself down from heat (the NVIDIA driver's own reason)
 - Every "--" has a small i: the real reason, and a fix button when there is one
 - First start: three short screens (your sensors, pick your overlay, your hotkey)

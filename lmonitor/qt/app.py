@@ -52,6 +52,9 @@ def pipeline_cache():
 
 
 def main():
+    if "--gpu-load" in sys.argv:       # 1.41.0: the cooling test's graphics card load (qt/gpuload.py), its own process
+        from lmonitor.qt.gpuload import run
+        return run(sys.argv)
     try:
         return _run()
     except SystemExit:

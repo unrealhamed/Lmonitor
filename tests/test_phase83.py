@@ -4,7 +4,7 @@
   the processor's slowdown only where its readings came from the sensor driver
 - share a session as a picture: story / wide, dark / light, English / Persian, the PC model can be
   hidden; nothing is sent anywhere (the window draws it into a PNG)
-- the 5-minute cooling test: a bounded processor load, auto-stop at 95 / 87 °C, on error, at the end
+- the 5-minute cooling test: a bounded processor load, auto-stop at 95 / 90 °C, on error, at the end
   and when Lmonitor closes; a score from what was measured; named results compared; never a fan,
   clock, voltage or power change"""
 import io, json, os as _os, re, sys, tempfile, time
@@ -77,7 +77,7 @@ tmp = tempfile.mkdtemp()
 _n = [0]
 def test():
     _n[0] += 1
-    return CT(path=_os.path.join(tmp, "ct%d.json" % _n[0]), load=FakeLoad())
+    return CT(path=_os.path.join(tmp, "ct%d.json" % _n[0]), load=FakeLoad(), gpu_load=FakeLoad())
 ct = test()
 chk("start: the load is bounded by the test length", ct.start("Before cleaning", now=0) and ct.load.limit <= CT.DURATION + 10)
 chk("one test at a time", ct.start("again", now=1) is False)
@@ -96,8 +96,8 @@ ct.tick({"c_temp": 96, "g_temp": 60}, now=5)
 chk("stops at 95 °C (processor)", ct.state == "stopped" and ct.reason == "cpu_hot" and not ct.load.on
     and ct.result["verdict"] == "too_hot")
 ct = test(); ct.start("gpu", now=0)
-ct.tick({"c_temp": 70, "g_temp": 88}, now=5)
-chk("stops at 87 °C (graphics card)", ct.state == "stopped" and ct.reason == "gpu_hot" and not ct.load.on)
+ct.tick({"c_temp": 70, "g_temp": 91}, now=5)
+chk("stops at 90 °C (graphics card)", ct.state == "stopped" and ct.reason == "gpu_hot" and not ct.load.on)
 ct = test(); ct.start("err", now=0); ct.load.on = False
 ct.tick({"c_temp": 70, "g_temp": 50}, now=3)
 chk("stops when the load died (error)", ct.state == "stopped" and ct.reason == "error")
@@ -147,7 +147,7 @@ chk("Tools > Cooling test page", '{label: "Cooling test", src: "pages/CoolingTes
 pg = read("lmonitor/qt/qml/pages/CoolingTestPage.qml")
 chk("a warning screen before the start", 'objectName: "coolWarning"' in pg and "!page.warned" in pg and 'objectName: "coolStart"' in pg)
 chk("a Stop button while it runs", 'objectName: "coolStop"' in pg)
-chk("says it is a processor test (the graphics card is not loaded)", "The graphics card is not loaded" in pg)
+chk("the processor, the graphics card or both (1.41.0)", 'objectName: "coolKinds"' in pg and "tools.coolingStart(nameIn.text, page.kind)" in pg)
 chk("linked from Cooling over time", 'objectName: "coolTestLink"' in read("lmonitor/qt/qml/pages/HardwarePage.qml"))
 
 # ---- 4. Persian texts
