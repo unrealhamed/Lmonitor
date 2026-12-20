@@ -123,7 +123,8 @@ class FpsMonitor:
     class ProcData:
         __slots__ = ("recent", "graph", "total_ms", "count", "last", "low",
                      "low_time", "name", "hist", "clock", "held", "held_hud", "modes",
-                     "chain", "chain_n", "chain_t", "seen", "fresh")
+                     "chain", "chain_n", "chain_t", "seen", "fresh", "sync_on", "sync_n",
+                     "rend", "lat", "typed")
 
         def __init__(self):
             self.recent = deque()  # (frame time, ms) of the last 60 seconds
@@ -144,6 +145,11 @@ class FpsMonitor:
             self.chain_t = 0.0       # start of that second
             self.seen = False        # its first frame came
             self.fresh = 0.0         # when it came to the front
+            self.sync_on = 0         # frames shown with V-Sync (PresentMon's SyncInterval > 0)
+            self.sync_n = 0          # frames whose SyncInterval was known
+            self.rend = deque()      # times of the RENDERED frames of the last 60 s (frame generation adds others)
+            self.lat = deque()       # (time, PC latency ms) of the last 60 s, where PresentMon gives it
+            self.typed = False       # PresentMon said the frame type of this program's frames
 
     LAG_KEEP = 2.0          # s of arrival delays looked at by lag() (1.40.0: was 4; one late batch kept the
                             # frame-time line up to a second behind for 4 s)
@@ -483,7 +489,7 @@ class FpsMonitor:
 
     # ---- reading the CSV that PresentMon prints
     def _reader(self, proc):
-        i_app = i_pid = i_ft = i_mode = i_qpc = i_sc = None
+        i_app = i_pid = i_ft = i_mode = i_qpc = i_sc = i_sync = i_type = i_lat = None
         for line in proc.stdout:
             if proc is not self.proc:
                 return
@@ -497,6 +503,12 @@ class FpsMonitor:
                     # time.perf_counter) - the exact time of each frame, however late it arrives
                     i_qpc = next((low.index(c) for c in ("cpustartqpctime", "cpustartqpctimeinms") if c in low), None)
                     i_sc = low.index("swapchainaddress") if "swapchainaddress" in low else None
+                    i_sync = low.index("syncinterval") if "syncinterval" in low else None      # V-Sync on / off
+                    # PresentMon 2.x: rendered or generated (frame generation) frames, and the latency where the game
+                    # reports it (NVIDIA Reflex's PC latency; click-to-photon needs input tracking, which stays off)
+                    i_type = low.index("frametype") if "frametype" in low else None
+                    i_lat = next((low.index(c) for c in ("mspclatency", "msclicktophotonlatency", "msallinputtophotonlatency")
+                                  if c in low), None)
                     for name in ("msbetweenpresents", "frametime"):
                         if name in low:
                             i_ft = low.index(name)
@@ -534,11 +546,46 @@ class FpsMonitor:
                     t = None
             self._frame(pid, parts[i_app].strip(), ms, now, t,
                         parts[i_sc].strip() if i_sc is not None and i_sc < len(parts) else None,
-                        parts[i_mode].strip()[:40] if i_mode is not None and i_mode < len(parts) else None)
+                        parts[i_mode].strip()[:40] if i_mode is not None and i_mode < len(parts) else None,
+                        self._sync(parts, i_sync),
+                        parts[i_type].strip() if i_type is not None and i_type < len(parts) else None,
+                        self._num(parts, i_lat))
         if proc is self.proc:
             self.status = "PresentMon: stopped"
 
-    def _frame(self, pid, name, ms, now, t, chain, mode):
+    @staticmethod
+    def _sync(parts, i):
+        """SyncInterval of a frame: True (shown with V-Sync), False (not), None (not known)."""
+        if i is None or i >= len(parts):
+            return None
+        try:
+            return int(float(parts[i])) > 0
+        except ValueError:
+            return None
+
+    @staticmethod
+    def _num(parts, i):
+        """A number column (latency ms), None when missing or "NA"."""
+        if i is None or i >= len(parts):
+            return None
+        try:
+            v = float(parts[i])
+            return v if 0 < v < 2000 else None
+        except ValueError:
+            return None
+
+    NOT_GENERATED = ("", "application", "unspecified", "notset", "na", "unknown")
+
+    @classmethod
+    def generated(cls, ftype):
+        """PresentMon's FrameType -> True (a generated frame: DLSS / FSR / XeSS frame generation, AFMF ...),
+        False (rendered by the game), None ("Repeated": shown again, neither)."""
+        s = (ftype or "").strip().lower()
+        if s == "repeated":
+            return None
+        return s not in cls.NOT_GENERATED
+
+    def _frame(self, pid, name, ms, now, t, chain, mode, sync=None, ftype=None, lat=None):
         """One frame of a program: ms its frame time, t when it ended (time.time(), None = not known)."""
         with self.lock:
             p = self.procs.get(pid)
@@ -556,6 +603,9 @@ class FpsMonitor:
             if chain is not None and not self._main_chain(p, chain, now):
                 return
             p.hist[min(4000, int(ms * 4))] += 1
+            if sync is not None:
+                p.sync_n += 1
+                p.sync_on += 1 if sync else 0
             if mode is not None:
                 p.modes[mode] = p.modes.get(mode, 0) + 1
             # Frames come from Windows' event tracing in batches; the time one arrives is not the time
@@ -569,6 +619,18 @@ class FpsMonitor:
                 if t > now or t < now - 8.0:          # first frame / after a pause: start again
                     t = now
             p.clock = t
+            gen = self.generated(ftype)
+            if ftype is not None:
+                p.typed = True
+            if gen is False:
+                p.rend.append(t)
+            if lat is not None:
+                p.lat.append((t, lat))
+            cut60 = now - 60
+            while p.rend and p.rend[0] < cut60:
+                p.rend.popleft()
+            while p.lat and p.lat[0][0] < cut60:
+                p.lat.popleft()
             self._lags.append((now, now - t))
             while self._lags and self._lags[0][0] < now - self.LAG_KEEP:
                 self._lags.popleft()
@@ -699,6 +761,34 @@ class FpsMonitor:
         with self.lock:
             p = self.procs.get(pid)
             return None if p is None else (p.count, p.total_ms, list(p.hist), dict(p.modes))
+
+    def frame_window(self, pid, since):
+        """The frames of one program that ended after `since` (time.time()) - for a session's sample
+        (1.41.0, SessionSmart): {"ms": [frame times], "sync": (frames with V-Sync, frames known) so far,
+        "last": the newest of those frames' time (the next `since`), "typed": PresentMon gives frame types,
+        "rendered": how many of them the game rendered (the rest: frame generation), "rms": the rendered frames'
+        intervals (ms), "lat": the PC latency values (ms) of the moment}.
+        None when the program is not known."""
+        with self.lock:
+            p = self.procs.get(pid)
+            if p is None:
+                return None
+            ms, last = [], since
+            for tt, m in reversed(p.recent):
+                if tt <= since:
+                    break
+                ms.append(m)
+                last = max(last, tt)
+            ms.reverse()
+            # the rendered frames of the same moment: their intervals (the first one from the frame before `since`)
+            rt = [x for x in p.rend if x > since]
+            prev = [x for x in p.rend if x <= since]
+            if prev and rt:
+                rt.insert(0, prev[-1])
+            rms = [(b - a) * 1000.0 for a, b in zip(rt, rt[1:]) if b > a]
+            lat = [v for tt, v in p.lat if tt > since]
+            return {"ms": ms, "sync": (p.sync_on, p.sync_n), "last": last, "typed": p.typed,
+                    "rendered": len([x for x in p.rend if x > since]), "rms": rms, "lat": lat}
 
     @staticmethod
     def lows(hist, n):

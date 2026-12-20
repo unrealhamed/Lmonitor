@@ -42,7 +42,8 @@ py = cur["apps"].get("powershell.exe")
 chk("a busy program is seen as busy (about one core: %.1f %% of the PC)" % (py[0] if py else -1),
     py is not None and py[0] >= 50.0 / ncpu)
 chk("the scan is light (%.0f ms of CPU, was ~700)" % cost, cost < 100)
-chk("scan every 20 s during a game (was 10)", E.SessionRecorder.SCAN_EVERY * E.SessionRecorder.STEP == 20)
+# 1.41.0: every 6 s - a drop's cause needs the app that was busy at that moment; the scan is one light call (above)
+chk("scan every 6 s during a game (was 20; 10 before the light scan)", E.SessionRecorder.SCAN_EVERY * E.SessionRecorder.STEP == 6)
 chk("Windows' own memory processes are skipped", "memory compression" in E.SessionRecorder.SKIP_APPS)
 chk("CPU sensors every 2 s while a game runs", E.CpuReader.GAME_PERIOD == 2.0
     and "self.cpu._bg.period = (CpuReader.GAME_PERIOD if game_fps is not None" in read("lmonitor", "backend.py"))

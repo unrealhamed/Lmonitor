@@ -64,7 +64,7 @@ from lmonitor.engine.network import (
 from lmonitor.engine.sensors import (
     AsusFans, BatteryReader, DriveTemps, SensorReader, battery_pct)
 from lmonitor.engine.sessions import (
-    CoolingTrend, Alerts, Baseline, Insights, SessionAnalyzer, SessionRecorder, SessionReport,
+    CoolingTrend, Alerts, Baseline, Insights, SessionAnalyzer, SessionRecorder, SessionReport, SessionSmart, screen_hz,
     SessionStore, SessionView, windows_build)
 from lmonitor.engine.diag import (
     DiagAnalyzer, DiagCollector, DiagRunner, Missing, ScanStore)

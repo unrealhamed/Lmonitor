@@ -224,10 +224,10 @@ chk("Persian texts, cooling test %s" % (miss or ""), not miss)
 
 # ---- 9. 1.41.0 fourth round, part two: the Sessions page
 sp = read(*Q, "pages", "SessionsPage.qml")
-chk("report: Compare / Share / more at the top, beside the name", sp.index("id: headActs") < sp.index("id: verdictBox") < sp.index("id: tiles")
+chk("report: Compare / Share / more at the top, beside the name", sp.index("id: headActs") < sp.index("id: verdictBox") < sp.index('objectName: "keyNumbers"')
     and 'label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")' in sp and "// ---- actions\n" not in sp)
-chk("report: one coloured line, six numbers with the hottest temperatures",
-    "page.toneColor" in sp and "readonly property real tw: (width - 50) / 6" in sp and '"Processor, hottest"' in sp and '"Graphics, hottest"' in sp)
+chk("report: one coloured line, the key numbers with the hottest temperatures",
+    "page.toneColor" in sp and "columns: width < 520 ? 2 : 4" in sp and '"Hottest"' in sp and "page.rep.c_max" in sp and "page.rep.g_max" in sp)
 chk("report: drops, 1% low and heat on the chart", "drops: chartBox.temps ? [] : (chartBox.ch.drops || [])" in sp and "bands: chartBox.ch.heat || []" in sp
     and "level: !chartBox.temps && page.known(page.rep.low1)" in sp)
 chk("report: noticed and what would help apart, the note behind an i", sp.count("ListGroup {") >= 3 and "Show the measurements" not in sp and "page.tipOpen" in sp)

@@ -2,6 +2,7 @@
 
 Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in behaviour).
 No window code lives here."""
+import ctypes
 import json
 import os
 import textwrap
@@ -9,10 +10,39 @@ import threading
 import time
 import zlib
 from collections import deque
+from ctypes import wintypes
 import psutil
 from lmonitor.engine.base import Logger, Paths, Theme, db_open
 from lmonitor.engine.readers import BackgroundReader, process_usage
 from lmonitor.engine.fps import FpsMonitor
+from lmonitor.engine.winapi import WinApi
+
+
+def screen_hz():
+    """The refresh rate (Hz) of the screen the window in front is on, or None (1.41.0: a cap at it is V-Sync)."""
+    try:
+        u = ctypes.windll.user32
+        h = u.GetForegroundWindow()
+        u.MonitorFromWindow.restype = wintypes.HANDLE
+        u.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        mon = u.MonitorFromWindow(h, 2)
+
+        class Mi(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("rc", wintypes.RECT), ("work", wintypes.RECT),
+                        ("flags", wintypes.DWORD), ("dev", wintypes.WCHAR * 32)]
+        mi = Mi()
+        mi.cb = ctypes.sizeof(mi)
+        u.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        if not mon or not u.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            return None
+        dm = ctypes.create_string_buffer(220)                    # DEVMODEW
+        ctypes.memmove(ctypes.addressof(dm) + 68, ctypes.byref(ctypes.c_ushort(220)), 2)     # dmSize
+        if not u.EnumDisplaySettingsW(mi.dev, -1, dm):          # ENUM_CURRENT_SETTINGS
+            return None
+        hz = ctypes.c_uint32.from_buffer(dm, 184).value         # dmDisplayFrequency
+        return hz if 20 <= hz <= 1000 else None
+    except Exception:
+        return None
 
 
 class SessionStore:
@@ -477,7 +507,8 @@ class SessionRecorder:
     START_AFTER = 6         # s of steady frames before a session starts
     END_AFTER = 20          # s without frames = the game ended
     MIN_SECONDS = 60
-    SCAN_EVERY = 10         # background-app scan every N samples (20 s)
+    SCAN_EVERY = 3          # background-app scan every N samples (6 s; 1.41.0: was 20 s - a drop's cause needs
+                            # the app that was busy at that moment). One Windows call (process_usage).
     CHECKPOINT = 15         # save the running session every N samples (30 s)
     IGNORE = {"lmonitor.exe", "python.exe", "pythonw.exe",     # Lmonitor's own window
               "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe",
@@ -504,7 +535,12 @@ class SessionRecorder:
                  "presentmon.exe", "lmonitor.exe", "python.exe", "pythonw.exe",
                  "searchindexer.exe", "msmpeng.exe"}
     KEYS = ("t", "fps", "c_use", "c_temp", "c_clk", "c_pow", "g_use", "g_temp", "g_clk",
-            "g_pow", "vram", "vram_total", "ram", "avail", "g_plim", "g_therm")
+            "g_pow", "vram", "vram_total", "ram", "avail", "g_plim", "g_therm",
+            # 1.41.0 (SessionSmart): the busiest core, the game in front, mains power, the game's disk reads,
+            # the median frame time, hitches and frames of the sample, the V-Sync share, the busiest other app
+            "core", "fg", "ac", "io", "ft_med", "hitch", "frames", "sync", "bg",
+            # frame generation: the RENDERED FPS and the share of generated frames; the PC latency (Reflex)
+            "rfps", "gen", "lat")
 
     def __init__(self, fps, cpu, gpu, store, enabled=lambda: True):
         self.fps, self.cpu, self.gpu, self.store = fps, cpu, gpu, store
@@ -597,7 +633,13 @@ class SessionRecorder:
             if base is None:
                 return
             self.cand = None
+            try:
+                psutil.cpu_percent(percpu=True)          # primes the per-core counters
+            except Exception:
+                pass
             self.cur = {"pid": pid, "name": name, "start": now, "base": base,
+                        "normal": self._normal(name), "hz": screen_hz(), "win_t": now, "sync0": None, "io0": None,
+                        "phist": [0] * 4001, "pcount": 0, "pms": 0.0,
                         "last": base[:2], "last_frame": now, "n": 0,
                         "c": {k: [] for k in self.KEYS}, "apps": {},
                         "scans": 0, "approx": False, "hist": base[2],
@@ -608,6 +650,82 @@ class SessionRecorder:
                 self.bench["state"] = "running"
 
     PAUSE_MAX = 1800        # s a launch may draw no frames (minimized / alt-tab) and still be the same session
+
+    def _normal(self, name):
+        """This game's normal from its earlier finished sessions (SessionSmart.learn), or None."""
+        try:
+            rows = sorted((x for x in self.store.list() if (x.get("game") or "").lower() == (name or "").lower()),
+                          key=lambda x: x["start"])
+            return SessionSmart.learn([x["summary"] for x in rows])
+        except Exception:
+            Logger.error("session normal")
+            return None
+
+    def _more(self, cur, now, f, gu):
+        """The 1.41.0 readings of one sample (all cheap; any of them may be None)."""
+        out = {"core": None, "fg": None, "ac": None, "io": None, "ft_med": None, "hitch": None, "frames": None,
+               "sync": None, "bg": None, "rfps": None, "gen": None, "lat": None}
+        try:
+            per = psutil.cpu_percent(percpu=True)
+            out["core"] = max(per) if per else None
+        except Exception:
+            pass
+        try:
+            out["fg"] = WinApi.foreground_pid() == cur["pid"]
+        except Exception:
+            pass
+        try:
+            from lmonitor.engine.coolingtest import on_battery     # a later part: imported when used
+            b = on_battery()
+            out["ac"] = None if b is None else not b
+        except Exception:
+            pass
+        try:
+            rb = psutil.Process(cur["pid"]).io_counters().read_bytes
+            if cur.get("io0"):
+                dt = max(0.5, now - cur["io0"][0])
+                out["io"] = round(max(0.0, rb - cur["io0"][1]) / dt / 2 ** 20, 1)
+            cur["io0"] = (now, rb)
+        except Exception:
+            pass
+        try:
+            w = self.fps.frame_window(cur["pid"], cur["win_t"])
+        except Exception:
+            w = None
+        if w is not None:
+            ms = w["ms"]
+            cur["win_t"] = w["last"]
+            out["frames"] = len(ms)
+            rms = w.get("rms") or []
+            if w.get("typed") and len(ms) >= 10:
+                out["gen"] = round(max(0.0, 1.0 - (w.get("rendered") or 0) / len(ms)), 2)
+            # with frame generation on, frame times and hitches are the RENDERED frames' (the game's own pace)
+            fg_on = (out["gen"] or 0) >= SessionSmart.GEN_ON and len(rms) >= 5
+            if fg_on:
+                out["rfps"] = round(1000.0 * len(rms) / sum(rms), 1)
+            series = rms if fg_on else ms
+            if len(series) >= 10 or (fg_on and len(series) >= 5):
+                med = sorted(series)[len(series) // 2]
+                out["ft_med"] = round(med, 2)
+                out["hitch"] = sum(1 for m in series if m > 2 * med)
+            lat = w.get("lat") or []
+            if lat:
+                out["lat"] = round(sum(lat) / len(lat), 1)
+            s0, s1 = cur.get("sync0"), w["sync"]
+            if s0 is not None and s1[1] - s0[1] > 0:
+                out["sync"] = round((s1[0] - s0[0]) / (s1[1] - s0[1]), 2)
+            cur["sync0"] = s1
+            # the played frames only (no loading screen, menu or alt-tab): the session's played FPS and lows
+            nm = (cur.get("normal") or {}).get("fps")
+            out_play = (out["fg"] is not False and f is not None and f >= 5
+                        and not (out["io"] is not None and out["io"] >= SessionSmart.LOAD_IO and nm and f < 0.5 * nm)
+                        and not (nm and f > SessionSmart.MENU_X * nm and (gu is None or gu < 90)))
+            if out_play:
+                for m in ms:
+                    cur["phist"][min(4000, int(m * 4))] += 1
+                cur["pcount"] += len(ms)
+                cur["pms"] += sum(ms)
+        return out
 
     @staticmethod
     def _ptime(pid):
@@ -692,11 +810,14 @@ class SessionRecorder:
                "ram": vm.percent, "avail": vm.available / 1024 ** 3,
                "g_plim": getattr(self.gpu, "power_limit", None),
                "g_therm": getattr(self.gpu, "thermal", None)}       # 1.41.0: the driver's own "slowed by heat"
+        row.update(self._more(cur, now, f, gu))
         for k in self.KEYS:
             c[k].append(row[k])
         cur["n"] += 1
         if cur["n"] % self.SCAN_EVERY == 1 and not self.safe:
-            self._scan_apps(cur)
+            top = self._scan_apps(cur)
+            if top is not None:
+                c["bg"][-1] = top               # the busiest other app at this moment ("" = none was busy)
         if cur.get("bench"):
             if now - cur["start"] >= self.BENCH_SECS:
                 self._bench_end(cur, now)
@@ -735,6 +856,13 @@ class SessionRecorder:
             e[1] += ws
             e[2] += disk
         self.procs = {"snap": snap, "t": now}
+        top = None
+        if prev:
+            busy = [(nm, v[0], v[2]) for nm, v in per.items() if v[0] >= 5.0 or v[2] >= 10.0]
+            top = ""
+            if busy:
+                nm, cpu, disk = max(busy, key=lambda x: max(x[1] / SessionSmart.BG_CPU, x[2] / SessionSmart.BG_DISK))
+                top = [nm, round(cpu, 1), round(disk, 1)]
         if cur["n"] > 1:   # the first pass only primes the CPU counters
             cur["scans"] += 1
             for name, (cpu, rss, disk) in per.items():
@@ -744,6 +872,7 @@ class SessionRecorder:
                 if len(e) < 3:
                     e.append(0.0)
                 e[2] += disk
+        return top
 
     # ---- end of a session
     def finish(self, end):
@@ -780,6 +909,17 @@ class SessionRecorder:
         # it out of the fast "independent flip" path - this shows whether that happened
         summary["present_modes"] = {k: round(v / tot, 3) for k, v in modes.items()} if tot else {}
         summary["overlay"] = meta.get("overlay")
+        try:                                     # 1.41.0: what limited the game, moment by moment
+            smart = SessionSmart.analyze(cur["c"], cur.get("normal"), cur.get("hz"))
+            pc = cur.get("pcount", 0)
+            if pc:
+                lw = FpsMonitor.lows(cur["phist"], pc)
+                smart["play_avg"] = round(1000.0 * pc / cur["pms"], 1) if cur.get("pms") else None
+                smart["play_low1"] = round(lw["low1"], 1) if lw["low1"] and pc >= SessionAnalyzer.MIN_FRAMES_LOW1 else None
+                smart["play_low01"] = round(lw["low01"], 1) if lw["low01"] and pc >= SessionAnalyzer.MIN_FRAMES_LOW01 else None
+            summary["smart"] = smart
+        except Exception:
+            Logger.error("session smart")
         summary["live"] = live
         summary["benchmark"] = bool(bench)
         try:
@@ -1398,6 +1538,391 @@ class Insights:
                     "Play a game for a minute or longer: its numbers become the usual to compare with.")
         out.sort(key=lambda o: cls.SEV.get(o["sev"], 9))
         return out[:cls.MAX]
+
+
+class SessionSmart:
+    """What limited a game, moment by moment (1.41.0) - worked out by itself from the samples (every 2 s).
+
+    Each sample gets one state:
+      pause    - the game was not in front (alt-tab, minimized) or drew no frames;
+      loading  - a loading screen: almost no frames, or the game reading a lot from the disk while its
+                 frame rate is far under its usual;
+      menu     - a menu / lobby: a frame rate far over the game's usual;
+      thermal  - the graphics driver said "slowed by heat", or the processor's clock fell while it was hot;
+      power    - the graphics driver said "power limit", or the laptop ran on its battery;
+      cap      - the frame rate sat at a level it never went over (an FPS limit or V-Sync) while the
+                 graphics card and the busiest core had power to spare;
+      gpu      - the graphics card at 95 %+;
+      cpu      - the BUSIEST processor core at 90 %+ while the graphics card waited (a game that leans on
+                 one or two threads shows only ~20 % on the processor's average);
+      other    - none of those (a mix, or something the sensors do not see).
+    pause / loading / menu are left out of every number below (the "played" samples).
+
+    A drop is a played moment under 75 % of the reference: the cap when the game was held at one, else
+    this game's normal learned from its earlier sessions (else this session's own middle frame rate).
+    Never "under the last minute": a game that is slow all along has no drops, it has a limit.
+    Each drop gets the most likely cause the sensors show, with how sure it is (high / medium), or "cause
+    not visible in the sensors" - never a guess. A hitch is a frame over twice the frame time of the
+    frames around it; they are given per minute of play. Only reads: nothing is ever changed.
+
+    Frame generation (PresentMon's FrameType): where a quarter or more of the frames are generated, limits, caps,
+    drops and hitches are worked out on the RENDERED frames (the game's own pace) and both numbers are kept
+    ("120 FPS, 60 rendered"). A cap just under the screen's refresh rate (NVIDIA Reflex / VRR keep the frame rate
+    there, e.g. 138 on a 144 Hz screen) is a cap ("vrr"), never a drop. The PC latency, where the game reports it
+    (Reflex), is averaged over the played time."""
+    VERSION = 1
+    STEP = 2.0
+    STATES = ("cap", "gpu", "cpu", "power", "thermal", "loading", "menu", "pause", "other")
+    LEFT_OUT = ("loading", "menu", "pause")
+    MIN_PLAY = 15               # played samples (30 s) before anything is said
+    CAP_SHARE = 0.25            # share of the played time on one level to call it a cap
+    CAP_TOL = 0.04              # within 4 % of the level
+    CAP_ABOVE = 0.08            # at most this share of the time over the level (a cap is a ceiling)
+    DROP = 0.75                 # under 75 % of the reference
+    SETTLE = 10                 # s at the start of a session in which no drop is counted
+    GEN_ON = 0.25               # a quarter of the frames generated (DLSS / FSR / XeSS frame generation, AFMF): it is on
+    LOAD_IO = 40.0              # MB/s the game reads from the disk: loading
+    MENU_X = 2.2                # times the usual frame rate: a menu
+    BG_CPU, BG_DISK = 15.0, 30.0    # a background app this busy (% of the PC / MB/s) at a drop
+    GPU_FULL, GPU_WAIT = 95, 85
+    CORE_FULL = 90
+    HOT_C, CLK_FALL = 90, 0.15
+
+    # ---- the texts (English, Persian): engine-made sentences carry both languages
+    T = {
+        "thermal_drv": ("The graphics driver slowed the card down because of heat.", "درایور گرافیک کارت را به خاطر گرما کند کرد."),
+        "thermal_cpu": ("The processor's clock fell while it was hot.", "فرکانس پردازنده وقتی داغ بود پایین آمد."),
+        "battery": ("The laptop ran on its battery: Windows held its power back.", "لپ‌تاپ با باتری کار می‌کرد و ویندوز توانش را محدود کرد."),
+        "power_drv": ("The graphics card hit its power limit.", "کارت گرافیک به سقف توانش رسید."),
+        "ram": ("The memory (RAM) was almost full.", "حافظه‌ی رم تقریباً پر بود."),
+        "bg": ("%s took %s at that moment.", "%s در همان لحظه %s مصرف کرد."),
+        "stream": ("The game was reading a lot from the disk (loading a new area).", "بازی داشت از دیسک زیاد می‌خواند (بارگذاری یک بخش تازه)."),
+        "vram": ("The graphics card's memory was almost full.", "حافظه‌ی کارت گرافیک تقریباً پر بود."),
+        "cpu": ("The busiest processor core was at its limit while the graphics card waited.", "شلوغ‌ترین هسته‌ی پردازنده به سقف رسیده بود و کارت گرافیک منتظر ماند."),
+        "gpu": ("The graphics card was at full load: a heavier scene.", "کارت گرافیک با تمام توان کار می‌کرد: صحنه سنگین‌تر بود."),
+        "unknown": ("Cause not visible in the sensors.", "علت در حسگرها دیده نمی‌شود."),
+    }
+    TIPS = {
+        "thermal_drv": ("Run Tools > Cooling test and clean the fans and air vents.", "ابزارها > آزمون خنک‌کننده را اجرا کن و فن‌ها و دریچه‌ها را تمیز کن."),
+        "thermal_cpu": ("Run Tools > Cooling test and clean the fans and air vents.", "ابزارها > آزمون خنک‌کننده را اجرا کن و فن‌ها و دریچه‌ها را تمیز کن."),
+        "battery": ("Plug the laptop in and choose a performance mode.", "لپ‌تاپ را به برق بزن و یک حالت پرقدرت انتخاب کن."),
+        "power_drv": ("On a laptop: plug in and choose a performance mode.", "در لپ‌تاپ: به برق بزن و یک حالت پرقدرت انتخاب کن."),
+        "ram": ("Close programs you do not need before playing.", "پیش از بازی برنامه‌هایی را که لازم نداری ببند."),
+        "bg": ("Close %s before playing.", "پیش از بازی %s را ببند."),
+        "stream": ("The game loads faster from an SSD.", "بازی از روی SSD سریع‌تر بارگذاری می‌شود."),
+        "vram": ("Lower the texture quality.", "کیفیت بافت‌ها (Texture) را پایین بیاور."),
+        "cpu": ("Lower processor-heavy settings: view distance, crowds, physics, shadows.", "تنظیمات سنگین برای پردازنده را پایین بیاور: فاصله‌ی دید، جمعیت، فیزیک، سایه‌ها."),
+        "gpu": ("Lower graphics settings or the resolution for steadier FPS.", "برای FPS یکنواخت‌تر تنظیمات گرافیک یا رزولوشن را پایین بیاور."),
+        "unknown": ("", ""),
+        "cap": ("Your FPS sat at a cap of %d. For more FPS, raise the game's frame limit%s.", "FPS روی سقف %d ماند. برای FPS بیشتر، سقف فریم بازی را بالا ببر%s."),
+    }
+
+    @staticmethod
+    def col(c, k, n):
+        v = c.get(k)
+        return v if isinstance(v, list) and len(v) == n else [None] * n
+
+    @staticmethod
+    def _med(xs):
+        xs = sorted(x for x in xs if x is not None)
+        return xs[len(xs) // 2] if xs else None
+
+    # ---- each game's normal, from its earlier sessions
+    @classmethod
+    def learn(cls, summaries):
+        """summaries: the earlier finished sessions of ONE game, oldest first -> {"fps", "ft", "n"} or None
+        (fewer than two sessions with a frame rate). Played numbers where known, else the plain average."""
+        fps = []
+        for s in summaries[-10:]:
+            if s.get("live"):
+                continue
+            sm = s.get("smart") or {}
+            v = sm.get("play_rfps") or sm.get("play_fps") or s.get("avg_fps")      # rendered FPS where frame generation was on
+            if v:
+                fps.append(v)
+        if len(fps) < 2:
+            return None
+        m = cls._med(fps)
+        return {"fps": round(m, 1), "ft": round(1000.0 / m, 2), "n": len(fps)}
+
+    # ---- the cap
+    @classmethod
+    def find_cap(cls, fps, idx, gu, core, sync, hz):
+        """A level the frame rate sat at and never went over -> {"fps", "kind": vsync / limit} or None."""
+        v = sorted(fps[i] for i in idx)
+        if len(v) < cls.MIN_PLAY:
+            return None
+        import bisect
+        best, bn = None, 0
+        for x in v[len(v) // 4:]:                       # a cap is near the top: look from the lower quarter up
+            a = bisect.bisect_left(v, x * (1 - cls.CAP_TOL))
+            b = bisect.bisect_right(v, x * (1 + cls.CAP_TOL))
+            if b - a > bn:
+                best, bn = x, b - a
+        if best is None or bn / len(v) < cls.CAP_SHARE:
+            return None
+        lvl = cls._med([f for f in v if abs(f - best) <= best * cls.CAP_TOL])
+        above = sum(1 for f in v if f > lvl * (1 + cls.CAP_TOL)) / len(v)
+        if above > cls.CAP_ABOVE:
+            return None
+        at = [i for i in idx if abs(fps[i] - lvl) <= lvl * cls.CAP_TOL]
+        g = cls._med([gu[i] for i in at])
+        k = cls._med([core[i] for i in at])
+        if (g is not None and g >= cls.GPU_FULL) or (k is not None and k >= 97):
+            return None                                 # a plateau where the hardware was full: a limit, not a cap
+        sy = [sync[i] for i in at if sync[i] is not None]
+        vs = bool(sy) and sum(sy) / len(sy) >= 0.5                 # PresentMon: shown with V-Sync
+        near_hz = bool(hz) and any(abs(lvl - hz / d) <= hz / d * 0.03 for d in (1, 2))
+        # NVIDIA Reflex / G-Sync / FreeSync keep the frame rate a little under the screen's rate (138 at 144 Hz)
+        vrr = bool(hz) and hz * 0.93 <= lvl <= hz * 0.99
+        kind = "vsync" if vs or (not sy and near_hz and not vrr) else "vrr" if vrr else "limit"
+        return {"fps": round(lvl), "kind": kind}
+
+    # ---- the whole session
+    @classmethod
+    def analyze(cls, c, normal=None, hz=None):
+        """c: the session's samples ({key: [values]}); normal: learn() of this game's earlier sessions;
+        hz: the screen's refresh rate. -> the smart summary (small: saved with the session)."""
+        n = len(c.get("t") or [])
+        col = lambda k: cls.col(c, k, n)
+        t, shown, gu, cu = col("t"), col("fps"), col("g_use"), col("c_use")
+        # frame generation: the analysis follows the RENDERED frames; the shown FPS is kept beside it
+        rfps, gen, latc = col("rfps"), col("gen"), col("lat")
+        fg_i = [i for i in range(n) if gen[i] is not None and gen[i] >= cls.GEN_ON and rfps[i]]
+        fgen = len(fg_i) >= max(5, 0.3 * len([x for x in shown if x]))
+        fps = [rfps[i] if fgen and rfps[i] else shown[i] for i in range(n)]
+        core = [k if k is not None else u for k, u in zip(col("core"), cu)]       # older sessions: the average
+        fg, ac, io, hitch = col("fg"), col("ac"), col("io"), col("hitch")
+        ftm, sync = col("ft_med"), col("sync")
+        plim, therm = col("g_plim"), col("g_therm")
+        ct, ck = col("c_temp"), col("c_clk")
+        ram, avail, vram, vtot, bg = col("ram"), col("avail"), col("vram"), col("vram_total"), col("bg")
+        out = {"v": cls.VERSION, "hz": hz, "normal": normal, "cap": None, "play_fps": None, "play_ft": None,
+               "fgen": fgen, "play_rfps": None, "lat_ms": None,
+               "play_secs": 0, "left_out_secs": 0, "ref": None, "ref_kind": None, "hitches_pm": None,
+               "share": {}, "drops": [], "timeline": [], "verdict": None, "main": None}
+        if n < 3:
+            return out
+        # 1. what is not play
+        cand = [i for i in range(n) if fps[i] is not None and fps[i] >= 5 and fg[i] is not False]
+        own = cls._med([fps[i] for i in cand])
+        usual = (normal or {}).get("fps") or own
+        state = [None] * n
+        for i in range(n):
+            f = fps[i]
+            if fg[i] is False or f is None:
+                state[i] = "pause"
+            elif f < 5 or (io[i] is not None and io[i] >= cls.LOAD_IO and usual and f < 0.5 * usual):
+                state[i] = "loading"
+            elif usual and f > cls.MENU_X * usual and (gu[i] is None or gu[i] < 90):
+                state[i] = "menu"
+        play = [i for i in range(n) if state[i] is None]
+        # 2. the cap, then what limited each played moment
+        cap = cls.find_cap(fps, play, gu, core, sync, hz)
+        loaded = [ck[i] for i in play if ck[i] is not None and cu[i] is not None and cu[i] >= 50]
+        c_base = sorted(loaded)[int(len(loaded) * 0.9)] if len(loaded) >= 8 else None
+        for i in play:
+            f = fps[i]
+            hot_cpu = (ct[i] is not None and ct[i] >= cls.HOT_C and c_base and ck[i] is not None
+                       and ck[i] < c_base * (1 - cls.CLK_FALL))
+            if therm[i] or hot_cpu:
+                state[i] = "thermal"
+            elif ac[i] is False or (plim[i] and (gu[i] or 0) >= 80):
+                state[i] = "power"
+            elif cap and abs(f - cap["fps"]) <= cap["fps"] * cls.CAP_TOL:
+                state[i] = "cap"
+            elif gu[i] is not None and gu[i] >= cls.GPU_FULL:
+                state[i] = "gpu"
+            elif core[i] is not None and core[i] >= cls.CORE_FULL and (gu[i] is None or gu[i] < cls.GPU_WAIT):
+                state[i] = "cpu"
+            else:
+                state[i] = "other"
+        out["play_secs"] = round(len(play) * cls.STEP)
+        out["left_out_secs"] = round((n - len(play)) * cls.STEP)
+        out["timeline"] = cls.runs(state, t)
+        if len(play) < cls.MIN_PLAY:
+            return out
+        pf = cls._med([fps[i] for i in play])
+        out["play_fps"] = round(cls._med([shown[i] for i in play if shown[i]]) or pf, 1)
+        if fgen:
+            out["play_rfps"] = round(pf, 1)
+        lv = [latc[i] for i in play if latc[i] is not None]
+        if len(lv) >= 5:
+            out["lat_ms"] = round(sum(lv) / len(lv), 1)
+        ft = cls._med([ftm[i] for i in play])
+        out["play_ft"] = round(ft, 2) if ft else round(1000.0 / pf, 2)
+        if cap and fgen:                                # the cap as it shows on the screen too
+            at = [i for i in play if abs(fps[i] - cap["fps"]) <= cap["fps"] * cls.CAP_TOL and shown[i]]
+            cap["shown"] = round(cls._med([shown[i] for i in at]) or cap["fps"])
+        out["cap"] = cap
+        share = {}
+        for i in play:
+            share[state[i]] = share.get(state[i], 0) + 1
+        out["share"] = {k: round(v / len(play), 3) for k, v in share.items()}
+        hs = [hitch[i] for i in play if hitch[i] is not None]
+        if len(hs) >= cls.MIN_PLAY:
+            out["hitches_pm"] = round(sum(hs) / (len(hs) * cls.STEP / 60.0), 2)
+        # 3. drops: under 75 % of the cap / this game's normal
+        if cap and share.get("cap", 0) / len(play) >= 0.5:
+            ref, kind = cap["fps"], "cap"
+        elif normal and normal.get("fps"):
+            ref, kind = normal["fps"], "normal"
+        else:
+            ref, kind = pf, "session"
+        out["ref"], out["ref_kind"] = round(ref, 1), kind
+        t0 = t[0] or 0
+        # the first seconds are left out: the game is still settling in
+        low = [i for i in play if fps[i] < ref * cls.DROP and (t[i] or t0) - t0 >= cls.SETTLE]
+        groups = []
+        for i in low:
+            if groups and i - groups[-1][-1] <= 2:
+                groups[-1].append(i)
+            else:
+                groups.append([i])
+        drops = []
+        for g in groups:
+            a, b = g[0], g[-1]
+            cause, conf, extra = cls.cause(range(max(0, a - 1), b + 1), a, b, state, gu, core, ac, plim, therm, ct, ck,
+                                           c_base, ram, avail, vram, vtot, io, bg)
+            text = cls.T[cause]
+            tip = cls.TIPS[cause]
+            if cause == "bg":
+                text = (text[0] % (extra["name"], extra["what_en"]), text[1] % (extra["name"], extra["what_fa"]))
+                tip = (tip[0] % extra["name"], tip[1] % extra["name"])
+            drops.append({"at": round((t[a] or t0) - t0), "secs": round((b - a + 1) * cls.STEP),
+                          "ref": round(ref), "low": round(min(fps[i] for i in g)), "cause": cause, "conf": conf,
+                          "text": list(text), "tip": list(tip)})
+        drops.sort(key=lambda d: d["low"] / max(1, d["ref"]))
+        out["drops"] = sorted(drops[:30], key=lambda d: d["at"])
+        out["main"] = max(share, key=share.get)
+        out["verdict"] = cls.verdict(out)
+        return out
+
+    @classmethod
+    def cause(cls, win, a, b, state, gu, core, ac, plim, therm, ct, ck, c_base, ram, avail, vram, vtot, io, bg):
+        """The most likely cause of one drop -> (key, "high" / "medium" / "unknown", extra)."""
+        win = list(win)
+        anyw = lambda f: any(f(i) for i in win)
+        if anyw(lambda i: therm[i]):
+            return "thermal_drv", "high", None
+        if anyw(lambda i: ct[i] is not None and ct[i] >= cls.HOT_C and c_base and ck[i] is not None and ck[i] < c_base * (1 - cls.CLK_FALL)):
+            return "thermal_cpu", "medium", None
+        if anyw(lambda i: ac[i] is False):
+            return "battery", "high", None
+        if anyw(lambda i: plim[i]):
+            return "power_drv", "high", None
+        if anyw(lambda i: (ram[i] is not None and ram[i] >= 90) or (avail[i] is not None and avail[i] < 1.5)):
+            return "ram", "high", None
+        # a background app: the nearest app scan (every 6 s) around the drop
+        for i in sorted(range(max(0, a - 3), min(len(bg), b + 4)), key=lambda i: abs(i - (a + b) / 2)):
+            x = bg[i]
+            if isinstance(x, (list, tuple)) and len(x) >= 3 and (x[1] >= cls.BG_CPU or x[2] >= cls.BG_DISK):
+                cpu = x[1] >= cls.BG_CPU
+                return "bg", "medium", {"name": x[0],
+                                        "what_en": ("%.0f %% of the processor" % x[1]) if cpu else ("%.0f MB/s of disk" % x[2]),
+                                        "what_fa": ("%.0f٪ پردازنده" % x[1]) if cpu else ("%.0f مگابایت بر ثانیه از دیسک" % x[2])}
+        if anyw(lambda i: io[i] is not None and io[i] >= cls.LOAD_IO):
+            return "stream", "medium", None
+        if anyw(lambda i: vram[i] is not None and vtot[i] and vram[i] / vtot[i] >= 0.95):
+            return "vram", "medium", None
+        k = max([core[i] for i in win if core[i] is not None], default=None)
+        g = min([gu[i] for i in win if gu[i] is not None], default=None)
+        if k is not None and k >= 95 and (g is None or g < 80):
+            return "cpu", "high", None
+        if k is not None and k >= cls.CORE_FULL and (g is None or g < cls.GPU_WAIT):
+            return "cpu", "medium", None
+        if g is not None and g >= 97:
+            return "gpu", "medium", None
+        return "unknown", "unknown", None
+
+    @classmethod
+    def runs(cls, state, t):
+        """The states as runs over the session: [[state, from, to]] (0..1 of the length)."""
+        n = len(state)
+        t0, t1 = (t[0] or 0), (t[-1] or 0)
+        span = max(1e-6, t1 - t0)
+        pos = lambda i: round(min(1.0, max(0.0, ((t[i] or t0) - t0) / span)), 4)
+        out = []
+        for i, s in enumerate(state):
+            if out and out[-1][0] == s:
+                out[-1][2] = pos(min(n - 1, i + 1))
+            else:
+                out.append([s, pos(i), pos(min(n - 1, i + 1))])
+        return out
+
+    WHAT = {"cap": ("your FPS sat at its cap", "FPS روی سقفش ماند"),
+            "gpu": ("the graphics card set the frame rate", "کارت گرافیک تعیین‌کننده‌ی FPS بود"),
+            "cpu": ("the processor (its busiest core) held the frame rate back", "پردازنده (شلوغ‌ترین هسته‌اش) جلوی FPS را گرفت"),
+            "power": ("the power limit held the PC back", "محدودیت توان جلوی رایانه را گرفت"),
+            "thermal": ("heat slowed the PC down", "گرما رایانه را کند کرد"),
+            "other": ("no single part was the limit", "هیچ بخشی به‌تنهایی محدودیت نبود")}
+
+    @classmethod
+    def verdict(cls, s):
+        """One sentence for the end of a game (English, Persian)."""
+        main = s.get("main") or "other"
+        en, fa = cls.WHAT.get(main, cls.WHAT["other"])
+        cap = s.get("cap")
+        if main == "cap" and cap:
+            kind = {"vsync": (" (V-Sync)", "، V-Sync"), "vrr": (" (Reflex / VRR)", "، Reflex / VRR")}.get(cap["kind"], ("", ""))
+            if cap.get("shown"):
+                en += " of %d (%d rendered)%s" % (cap["shown"], cap["fps"], kind[0])
+                fa += " (%d، %d رندرشده%s)" % (cap["shown"], cap["fps"], kind[1])
+            else:
+                en += " of %d%s" % (cap["fps"], kind[0])
+                fa += " (%d%s)" % (cap["fps"], kind[1])
+        share = (s.get("share") or {}).get(main, 0)
+        en = "Most of the time (%d %%) %s" % (round(share * 100), en)
+        fa = "بیشتر وقت‌ها (%d٪) %s" % (round(share * 100), fa)
+        d = s.get("drops") or []
+        h = s.get("hitches_pm")
+        if d:
+            known = [x for x in d if x["cause"] != "unknown"]
+            en += "; %d drop%s" % (len(d), "" if len(d) == 1 else "s")
+            fa += "؛ %d افت" % len(d)
+            if known:
+                top = max(set(x["cause"] for x in known), key=lambda k: sum(1 for x in known if x["cause"] == k))
+                en += ", mostly: %s" % cls.SHORT[top][0]
+                fa += "، بیشترش: %s" % cls.SHORT[top][1]
+        else:
+            en += "; no drops"
+            fa += "؛ بدون افت"
+        if h is not None:
+            en += ", %.1f hitches a minute." % h
+            fa += "، %.1f گیر در دقیقه." % h
+        else:
+            en += "."
+            fa += "."
+        return [en, fa]
+
+    SHORT = {"thermal_drv": ("heat", "گرما"), "thermal_cpu": ("heat", "گرما"), "battery": ("the battery", "باتری"),
+             "power_drv": ("the power limit", "سقف توان"), "ram": ("full memory", "پر بودن رم"),
+             "bg": ("a background app", "یک برنامه‌ی پس‌زمینه"), "stream": ("disk loading", "بارگذاری از دیسک"),
+             "vram": ("full graphics memory", "پر بودن حافظه‌ی گرافیک"), "cpu": ("the processor", "پردازنده"),
+             "gpu": ("heavy scenes", "صحنه‌های سنگین"), "unknown": ("not visible", "نامعلوم")}
+
+    @classmethod
+    def tips(cls, s):
+        """The tips of a session, one per cause, the most frequent first: [[en, fa]]."""
+        out, seen = [], set()
+        cap = s.get("cap")
+        if cap and cap["kind"] != "vrr" and (s.get("share") or {}).get("cap", 0) >= 0.4:      # a Reflex / VRR cap is meant to be there
+            extra = (" or turn V-Sync off", " یا V-Sync را خاموش کن") if cap["kind"] == "vsync" else ("", "")
+            lvl = cap.get("shown") or cap["fps"]
+            out.append([cls.TIPS["cap"][0] % (lvl, extra[0]), cls.TIPS["cap"][1] % (lvl, extra[1])])
+        d = s.get("drops") or []
+        order = sorted(set(x["cause"] for x in d), key=lambda k: -sum(1 for x in d if x["cause"] == k))
+        for k in order:
+            if k == "unknown":
+                continue
+            ex = next(x for x in d if x["cause"] == k)
+            tip = ex.get("tip") or ["", ""]
+            if tip[0] and tuple(tip) not in seen:
+                seen.add(tuple(tip))
+                out.append(list(tip))
+        if not d and (s.get("share") or {}).get("cpu", 0) >= 0.4:
+            out.append(list(cls.TIPS["cpu"]))
+        return out[:5]
 
 
 class SessionReport:

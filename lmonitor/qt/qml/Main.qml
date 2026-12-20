@@ -31,11 +31,12 @@ Window {
     readonly property var pages: [
         {label: "Your PC", src: "yourpc/YourPcPage.qml", group: "home", live: true},
         {label: "Classic", src: "pages/Dashboard.qml", group: "home", live: true},
+        // 1.41.0: Hardware -> Sessions -> Overlay (Your PC / Classic stay 0 / 1: the Home pages are found by index)
         {label: "Hardware", src: "pages/HardwarePage.qml", group: "hw", live: true},
+        {label: "Sessions", src: "pages/SessionsPage.qml", group: "ses", tool: "sessions"},
+        {label: "Overlay", src: "pages/OverlayPage.qml", group: "ovl"},
         {label: "Graphs", src: "pages/GraphsPage.qml", group: "graphs", live: true},
         {label: "Network usage", src: "pages/NetUsagePage.qml", group: "graphs", live: true},
-        {label: "Overlay", src: "pages/OverlayPage.qml", group: "ovl"},
-        {label: "Sessions", src: "pages/SessionsPage.qml", group: "ses", tool: "sessions"},
         {label: "Optimizer", src: "pages/OptimizerPage.qml", group: "tools", tool: "opt"},
         {label: "Storage", src: "pages/StoragePage.qml", group: "tools", tool: "storage"},
         {label: "PC check", src: "pages/ReportsPage.qml", group: "tools", tool: "reports"},
@@ -46,9 +47,9 @@ Window {
     readonly property var groups: [
         {key: "home", label: "Home", icon: "home"},
         {key: "hw", label: "Hardware", icon: "chip"},
-        {key: "graphs", label: "Graphs", icon: "graph"},
-        {key: "ovl", label: "Overlay", icon: "overlay"},
         {key: "ses", label: "Sessions", icon: "game"},
+        {key: "ovl", label: "Overlay", icon: "overlay"},
+        {key: "graphs", label: "Graphs", icon: "graph"},
         {key: "tools", label: "Tools", icon: "sliders"}
     ]
     readonly property var footGroup: ({key: "set", label: "Settings", icon: "gear"})

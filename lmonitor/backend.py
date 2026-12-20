@@ -23,7 +23,7 @@ from lmonitor.engine import (AppInfo, Missing, CoolingTest, FmaKernel, on_batter
                              Logger, MemoryReader, ReportBuilder,
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, Profiles, OverlayPresets, NetUsage, NetMeter, WhatsNew,
-                             Alerts, SessionReport, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
+                             Alerts, SessionReport, SessionSmart, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
                              DriveTemps)
 
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
@@ -2015,18 +2015,51 @@ class Backend:
         earlier = [x["summary"] for x in sorted(self.session_store.list(), key=lambda x: x["start"])
                    if x["game"] == sm["game"] and x["start"] < sm["start"] and not x["summary"].get("live")]
         own = self.settings["game_names"].get((sm["game"] or "").lower(), "")
+        smart = self.session_smart(sid, sm, earlier)
+        if smart and smart.get("play_fps"):
+            # the played numbers (no loading screens, menus or alt-tab) where the session has them
+            play = {"avg_fps": smart.get("play_avg"), "low1": smart.get("play_low1"), "low01": smart.get("play_low01")}
+            for t in tiles:
+                if play.get(t["key"]) is not None:
+                    t["value"] = play[t["key"]]
+                    t["text"] = "%.0f" % t["value"]
+            # its own drops (with their causes) take the place of the old "dropped sharply" line
+            # ... and "what limited the game" takes the place of the old graphics-card-load lines
+            noticed = [x for x in noticed if not x["text"].startswith(("The frame rate dropped sharply",
+                       "Your graphics card often had power to spare", "Your graphics card set the frame rate"))]
         return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"],
                 "title": own, "game_name": self.file_name(sm["game"]),
                 "bench": bool(sm.get("benchmark")), "trend": SessionReport.trend(sm, earlier),
                 "whatif": SessionReport.what_if(sm),
                 "when": self._when(sm["start"]), "live": bool(sm.get("live")),
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
+                "smart": smart, "tips": SessionSmart.tips(smart) if smart else [],
                 "tone": "none" if sm.get("avg_fps") is None else "warn" if any(n["sev"] == "warn" for n in noticed)
                         else "notice" if any(n["sev"] == "notice" for n in noticed) else "good",
                 "low1": sm.get("low1"), "c_max": SessionReport._m(sm.get("c_temp"), 1),
                 "g_max": SessionReport._m(sm.get("g_temp"), 1),
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
                 "details": self.session_detail(sid), "chart": self.session_chart(sid)}
+
+    _smart = {}                 # session id -> SessionSmart of an older session (worked out once from its samples)
+
+    def session_smart(self, sid, sm, earlier):
+        """What limited the game, moment by moment (1.41.0): saved with new sessions; for an older session
+        it is worked out from its samples (the newest SessionStore.KEEP_SAMPLES keep them), else None."""
+        s = sm.get("smart")
+        if isinstance(s, dict) and s.get("v") == SessionSmart.VERSION:
+            return s
+        if sid in self._smart and not sm.get("live"):
+            return self._smart[sid]
+        try:
+            smp = self.session_store.samples(sid)
+            out = SessionSmart.analyze(smp, SessionSmart.learn(earlier)) if smp else None
+        except Exception:
+            Logger.error("session smart (older)")
+            out = None
+        if not sm.get("live"):
+            self._smart[sid] = out
+        return out
 
     CHART_POINTS = 240
 
@@ -2051,8 +2084,13 @@ class Backend:
         # where the frame rate fell sharply (the report's own drops) and where the graphics driver
         # said "slowed by heat" (NVIDIA only; nothing is drawn where it said nothing) - 0..1 of the width
         sm = self._summary(sid) or {}
-        drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": round(d.get("before") or 0),
-                  "low": round(d.get("low") or 0)} for d in (sm.get("drops") or [])]
+        smart = sm.get("smart") if isinstance(sm.get("smart"), dict) else self._smart.get(sid)
+        if smart and smart.get("play_fps") is not None:          # 1.41.0: drops under the cap / this game's normal
+            drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": d.get("ref"), "low": d.get("low")}
+                     for d in smart.get("drops") or []]
+        else:
+            drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": round(d.get("before") or 0),
+                      "low": round(d.get("low") or 0)} for d in (sm.get("drops") or [])]
         heat, th = [], smp.get("g_therm") or []
         i = 0
         while i < min(n, len(th)):
@@ -2065,7 +2103,7 @@ class Backend:
             else:
                 i += 1
         return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), c_max=top["c_temp"], g_max=top["g_temp"],
-                    drops=drops, heat=heat)
+                    drops=drops, heat=heat, timeline=(smart or {}).get("timeline") or [])
 
     # ---- the share card of one session (1.41.0, share/ShareCard.qml): only measured numbers
     SHARE_LINK = "github.com/unrealhamed/Lmonitor"
