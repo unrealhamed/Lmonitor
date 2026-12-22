@@ -378,7 +378,7 @@ class SystemInfo:
     @staticmethod
     def disk_kind(d):
         """'NVMe SSD' / 'SSD' / 'HDD' / 'eMMC' / 'USB' / '' (empty = Windows does not say)."""
-        from lmonitor.hw_ident import drive_kind
+        from lmonitor.hardware.hw_ident import drive_kind
         k = drive_kind(d.get("bus"), d.get("media"), d.get("name", ""), d.get("pnp", ""), d.get("spindle"), d.get("form") or "")
         return {"nvme": "NVMe SSD", "sata_ssd": "SSD", "sata_m2": "SSD", "hdd": "HDD", "emmc": "eMMC", "usb": "USB"}.get(k, "SSD" if d.get("media") == "SSD" else "")
 
@@ -405,7 +405,7 @@ class SystemInfo:
         # Before, Get-PhysicalDisk alone gave them: on slower PCs it did not answer within its 12 s
         # and no drive was shown anywhere. Get-PhysicalDisk now only adds the health afterwards.
         try:
-            from lmonitor import disks_native
+            from lmonitor.hardware import disks_native
             self.disks, self.letter_disk = disks_native.read()
         except Exception:
             Logger.error("system info: drives (native)")

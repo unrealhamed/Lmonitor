@@ -18,7 +18,7 @@ read = lambda *p: io.open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 Q = ("lmonitor", "qt", "qml")
 
 import lmonitor.engine as E
-from lmonitor import hardware_layout as hl
+from lmonitor.hardware import hardware_layout as hl
 
 # ---- 1. the drag in the preview
 sp = read(*Q, "components", "ScenePreview.qml")

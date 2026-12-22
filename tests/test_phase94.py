@@ -3,7 +3,7 @@ This PC has only an NVMe drive, so the others are made-up answers in the form th
 import json, os as _os, struct, sys
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 from types import SimpleNamespace as NS
-from lmonitor import disks_native as D, hw_ident as H, hardware_layout as L
+from lmonitor.hardware import disks_native as D, hw_ident as H, hardware_layout as L
 from lmonitor.engine import SystemInfo
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 Q = ("lmonitor", "qt", "qml")

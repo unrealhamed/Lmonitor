@@ -148,7 +148,7 @@ ROOT = sys.argv[1]; sys.path[:0] = [ROOT, os.path.join(ROOT, "tests", "stubs")]
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts"))
 from types import SimpleNamespace as NS
-from lmonitor import hardware_layout as H
+from lmonitor.hardware import hardware_layout as H
 from PySide6.QtCore import QUrl, QObject, Slot
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent
@@ -255,7 +255,7 @@ def cmd_release(args):
         print("== stopped: Lmonitor.exe is running (the build would close it)")
         return 1
     print("== building (about 4 minutes)")
-    r = subprocess.run(["cmd", "/c", os.path.join(ROOT, "build_installer_qt.bat")], cwd=ROOT, input="\n", text=True,
+    r = subprocess.run(["cmd", "/c", os.path.join(ROOT, "scripts", "build_installer.bat")], cwd=ROOT, input="\n", text=True,
                        capture_output=True, env=_build_env())
     exe = os.path.join(ROOT, "_output", "Lmonitor_Setup_%s.exe" % ver)
     if r.returncode != 0 or not os.path.exists(exe):

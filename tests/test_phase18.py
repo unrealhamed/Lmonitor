@@ -63,7 +63,7 @@ chk("backend gives the chart interval and a CPU note", b.interval_ms() >= 250 an
 chk("CPU note names the real reason when temperature is missing", b._cpu_note(None) != "" and b._cpu_note(55.0) == "")
 import os
 chk("resources (DLL, PresentMon) are looked up next to monitor.py, not inside the package",
-    os.path.dirname(m.Paths.LHM_DLL if hasattr(m, "Paths") else __import__("lmonitor.engine").engine.Paths.LHM_DLL) == _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    os.path.dirname(m.Paths.LHM_DLL if hasattr(m, "Paths") else __import__("lmonitor.engine").engine.Paths.LHM_DLL) == _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "third_party"))
 json.dumps(b.settings_view(), default=str)
 chk("settings view is JSON friendly", True)
 b.close(); chk("close() does not raise", True)

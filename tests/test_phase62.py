@@ -40,7 +40,7 @@ chk("fan graph: recorded every tick from one fixed source, gaps not made up", "d
     and "self.graphs.add(self.telemetry.snap, fresh, time.time())" in be)
 
 # ---- partitions
-from lmonitor import partitions as P
+from lmonitor.hardware import partitions as P
 rows = [{"d": 0, "n": 1, "l": "", "s": 209715200, "t": "System"}, {"d": 0, "n": 2, "l": "", "s": 16777216, "t": "Reserved"},
         {"d": 0, "n": 3, "l": "C", "s": 5e11, "t": "Basic", "fs": "NTFS", "free": 2e11, "vs": 5e11},
         {"d": 1, "n": 1, "l": "E", "s": 4e12, "t": "Basic", "fs": "NTFS", "free": 1e12, "vs": 4e12},
@@ -52,7 +52,7 @@ chk("EFI / reserved without a volume: unknown, not 0; recovery read", d["0"][0][
 q = P.live_free([{"letter": "", "size": 1000, "free": 250, "n": 1, "kind": "data", "label": "", "fs": "NTFS", "system": False, "boot": False}])[0]
 chk("used and share used", q["used"] == 750 and q["pct"] == 75)
 chk("bridge: partitionsOf(disk), read again when stale", "def partitionsOf(self, disk)" in read("lmonitor", "qt", "bridge.py")
-    and "STALE = 15.0" in read("lmonitor", "partitions.py"))
+    and "STALE = 15.0" in read("lmonitor", "hardware", "partitions.py"))
 chk("panel: the partitions of the drive, with a count", "backend.partitionsOf(pn.c.disk)" in pn and 'Tr.t("Parts of the drive") + " · "' in pn)
 
 # ---- one clock per window

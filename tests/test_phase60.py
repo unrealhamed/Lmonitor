@@ -1,4 +1,4 @@
-"""v1.27.0 (round 3) - hardware identification for old and new parts (lmonitor/hw_ident.py):
+"""v1.27.0 (round 3) - hardware identification for old and new parts (lmonitor/hardware/hw_ident.py):
 drives from bus + device path + media + spindle + name, graphics cards from the PCI vendor and
 each generation's integrated parts, fans only from sources that name real fans."""
 import os as _os, sys
@@ -10,7 +10,7 @@ def chk(name, cond):
     global ok, bad
     if cond: ok += 1; print("PASS", name)
     else: bad += 1; print("FAIL", name)
-from lmonitor import hw_ident as H
+from lmonitor.hardware import hw_ident as H
 
 # ---- drives
 D = [  # (bus, media, model, pnp, spindle) -> kind

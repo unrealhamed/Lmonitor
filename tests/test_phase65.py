@@ -15,7 +15,8 @@ def chk(name, cond):
     else: bad += 1; print("FAIL", name)
 def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 def exists(*p): return _os.path.exists(_os.path.join(ROOT, *p))
-from lmonitor import ed25519, updater, hw_ident
+from lmonitor import ed25519, updater
+from lmonitor.hardware import hw_ident
 import lmonitor.engine as E
 
 # ---- 1. Ed25519 (RFC 8032 test vector 1 and 2)
@@ -157,19 +158,19 @@ fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 for k in ("Hold on, time traveller!", "Update now", "Close Lmonitor", "Required update", "Try again"):
     chk("fa: " + k, json.dumps(k) + ":" in fa)
 chk("docs: how to publish a mandatory release", exists("docs", "RELEASING.md") and "--mandatory" in read("docs", "RELEASING.md"))
-chk("every installer build signs its update file too", "sign_release.py" in read("build_installer_qt.bat") and "--mandatory" in read("build_installer_qt.bat"))
+chk("every installer build signs its update file too", "sign_release.py" in read("scripts", "build_installer.bat") and "--mandatory" in read("scripts", "build_installer.bat"))
 chk("tools: sign_release never ships the secret key", "release_ed25519.key" in read("tools", "sign_release.py") and not exists("release_ed25519.key"))
 
 # ---- 8. logo assets
-for p in (("Lmonitor.ico",), ("lmonitor", "qt", "qml", "Lmonitor", "logo.png"), ("lmonitor", "qt", "qml", "Lmonitor", "logo_small.png"),
+for p in (("assets", "Lmonitor.ico"), ("lmonitor", "qt", "qml", "Lmonitor", "logo.png"), ("lmonitor", "qt", "qml", "Lmonitor", "logo_small.png"),
           ("docs", "brand", "lmonitor-logo.svg"), ("docs", "brand", "lmonitor-mark-small.svg"), ("docs", "brand", "lmonitor-logo-256.png")):
     chk("logo: " + "/".join(p), exists(*p))
-ico = open(_os.path.join(ROOT, "Lmonitor.ico"), "rb").read()
+ico = open(_os.path.join(ROOT, "assets", "Lmonitor.ico"), "rb").read()
 n = int.from_bytes(ico[4:6], "little")
 sizes = sorted({(ico[6 + 16 * k] or 256) for k in range(n)})
 chk("logo: icon has 16..256 px", 16 in sizes and 32 in sizes and 48 in sizes and 256 in sizes)
 iss = read("installer.iss") if exists("installer.iss") else ""
-chk("installer: uses Lmonitor.ico", "Lmonitor.ico" in iss or "Lmonitor.ico" in read("build_qt.bat"))
+chk("installer: uses Lmonitor.ico", "Lmonitor.ico" in iss or "Lmonitor.ico" in read("scripts", "build_app.bat"))
 
 # ---- 9. desktop fan channels
 def S(kind, name, v, typ="Fan"): return (kind, kind + " chip", typ, name, v)

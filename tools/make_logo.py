@@ -84,7 +84,7 @@ def main():
     sizes = (16, 20, 24, 32, 40, 48, 64, 128, 256)
     frames = [pick(n) for n in sizes]
     # Pillow writes one frame per size; each from its own drawing (the small mark below 32 px)
-    frames[-1].save(os.path.join(ROOT, "Lmonitor.ico"), format="ICO", sizes=[(n, n) for n in sizes],
+    frames[-1].save(os.path.join(ROOT, "assets", "Lmonitor.ico"), format="ICO", sizes=[(n, n) for n in sizes],
                     append_images=frames[:-1])
     pick(256).save(os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "logo.png"), optimize=True)
     render(SMALL, 64).save(os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "logo_small.png"), optimize=True)   # the sidebar (28 px)

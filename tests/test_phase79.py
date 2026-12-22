@@ -4,7 +4,7 @@ import os as _os, sys, struct, time, tempfile
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 import lmonitor.engine as E
-from lmonitor import disks_native as DN, hardware_layout as H, hw_ident
+from lmonitor.hardware import disks_native as DN, hardware_layout as H, hw_ident
 ok = bad = 0
 def chk(name, cond):
     global ok, bad

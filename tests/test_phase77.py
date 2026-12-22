@@ -7,7 +7,8 @@ ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 from srcread import engine_source
 import lmonitor.engine as E
-from lmonitor import updater as U, hardware_layout as H, partitions as P
+from lmonitor import updater as U
+from lmonitor.hardware import hardware_layout as H, partitions as P
 ok = bad = 0
 def chk(name, cond):
     global ok, bad
@@ -170,7 +171,7 @@ if _os.name == "nt":
     import psutil
     chk("a helper program is closed by Windows when Lmonitor ends in any way", out[1:] == ["True"] and not psutil.pid_exists(int(out[0])))
     chk("PowerShell answers in UTF-8", E.powershell("\"ü® سلام\"") == "ü® سلام")
-src = {n: (engine_source() if n == "engine.py" else read("lmonitor", *n.split("/"))) for n in ("engine.py", "backend.py", "partitions.py", "hardware_layout.py", "qt/bridge.py", "qt/tools.py")}
+src = {n: (engine_source() if n == "engine.py" else read("lmonitor", *n.split("/"))) for n in ("engine.py", "backend.py", "hardware/partitions.py", "hardware/hardware_layout.py", "qt/bridge.py", "qt/tools.py")}
 import re
 chk("Windows' own programs are started by their full path", not any(re.search(r'\[\s*"(powershell|cmd\.exe|schtasks|powercfg|esentutl\.exe|control|explorer)"', t) for t in src.values()))
 
@@ -295,7 +296,7 @@ finally:
     E.time, E.WinApi.foreground_pid = _time, _fg
 fgq = read(*Q, "components", "FrameGraph.qml")
 chk("the frame-time line goes on to the right edge", "c.moveTo(width, yOf(Math.max(v[n - 1], fg.gap * 1000 - 250)))" in fgq)
-nt = read("docs", "NOTICES.txt")
+nt = read("docs", "licenses", "NOTICES.txt")
 chk("every license text the notices name is there", all(_os.path.isfile(_os.path.join(ROOT, "docs", "licenses", n)) for n in ("LGPL-3.0.txt", "GPL-3.0.txt", "GPL-2.0.txt", "MPL-2.0.txt", "Apache-2.0.txt") if n in nt) and "LGPL-3.0.txt" in nt)
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

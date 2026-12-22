@@ -5,7 +5,7 @@ ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 import psutil
 import lmonitor.engine as E
-from lmonitor import hardware_layout as H
+from lmonitor.hardware import hardware_layout as H
 from types import SimpleNamespace as NS
 ok = bad = 0
 def chk(name, cond):
@@ -89,7 +89,7 @@ except ImportError:
 chk("the update check trusts Mozilla's list too (certifi)", (len(ctx.get_ca_certs()) >= 100 or not has_certifi)
     and ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname and "certifi.where()" in read("lmonitor", "updater.py"))
 chk("every request of the updater uses it", "context=_context()" in read("lmonitor", "updater.py") and "opener=urllib.request.urlopen" not in read("lmonitor", "updater.py"))
-chk("the build carries certifi and its license note", "--collect-data certifi" in read("build_qt.bat") and "certifi" in read("docs", "NOTICES.txt") and "certifi" in read("tools", "collect_licenses.py"))
+chk("the build carries certifi and its license note", "--collect-data certifi" in read("scripts", "build_app.bat") and "certifi" in read("docs", "licenses", "NOTICES.txt") and "certifi" in read("tools", "collect_licenses.py"))
 ab = read("lmonitor", "qt", "qml", "pages", "About.qml")
 chk("no 'Could not check: Could not check:'", 'return str(e) or type(e).__name__' in read("lmonitor", "qt", "bridge.py") and '"Download failed: ") === 0' in ab)
 import json as _js

@@ -16,14 +16,14 @@ def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 def exists(*p): return _os.path.exists(_os.path.join(ROOT, *p))
 Q = ("lmonitor", "qt", "qml")
 import lmonitor.engine as E
-from lmonitor import hardware_layout as hl, hw_ident
+from lmonitor.hardware import hardware_layout as hl, hw_ident
 
 # ---- 1. the 3D view is gone, not hidden
 for p in (("lmonitor", "qt", "qml", "intro3d"), ("lmonitor", "qt", "qml", "yourpc", "real3d"), ("lmonitor", "qt", "qml", "yourpc", "parts3d"),
           ("lmonitor", "qt", "qml", "yourpc", "Laptop3D.qml"), ("lmonitor", "qt", "qml", "yourpc", "m3d.js"),
           ("lmonitor", "qt", "intro3d.py"), ("lmonitor", "qt", "intro3d_pc.py"), ("lmonitor", "qt", "mesh3d.py"), ("tools", "make_3d_assets.py")):
     chk("removed: " + "/".join(p), not exists(*p))
-bat, trim = read("build_qt.bat"), read("tools", "trim_build.py")
+bat, trim = read("scripts", "build_app.bat"), read("tools", "trim_build.py")
 chk("build: no Qt Quick 3D imports", "QtQuick3D" not in bat and "mesh3d" not in bat and "intro3d" not in bat)
 chk("trim: no Quick 3D / shader compiler kept, only the QML modules Lmonitor imports", "Quick3D" not in trim and "Qt6ShaderTools" not in trim
     and '"*.qmltypes"' not in trim and "QtQuick/Shapes/*.qmltypes" in trim)

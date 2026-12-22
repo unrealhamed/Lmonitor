@@ -1,10 +1,10 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0.."
 title Lmonitor Qt - dev run
 rem Dev run of the NEW Qt interface. First time only:
 rem     python -m pip install -r requirements.txt
 rem Runs WITHOUT admin (UI check; CPU temperature may be missing).
-rem Use  run_qt_dev.bat admin  to run elevated like the real program.
+rem Use  run_dev.bat admin  to run elevated like the real program.
 set "PY=python"
 %PY% --version >nul 2>&1
 if errorlevel 1 set "PY=py -3"

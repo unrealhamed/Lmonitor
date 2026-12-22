@@ -9,10 +9,10 @@ Everything here is for **Windows 10 / 11, 64-bit**. The build scripts were writt
 | Python 3, 64-bit, added to PATH | https://www.python.org/downloads/ |
 | Python libraries | the build scripts install them (`pip`) |
 | **Inno Setup 6.3+** (only for the installer) | https://jrsoftware.org/isdl.php |
-| **Sensor files** (below) | put them in the project folder, next to `build_qt.bat` |
+| **Sensor files** (below) | put them in the `third_party` folder |
 
 ### Sensor files (not stored in this repository)
-These third-party files are **not** in the repository (see `docs/THIRD_PARTY.md`). Put them in the project's main folder, next to `build_qt.bat`:
+These third-party files are **not** in the repository (see `docs/THIRD_PARTY.md`). Make a folder named `third_party` in the project's main folder and put them there:
 
 ```
 LibreHardwareMonitorLib.dll
@@ -41,7 +41,7 @@ python -m lmonitor.qt          :: Qt interface (open the prompt as Administrator
 
 ## 3. Build the program (Qt, recommended)
 
-Double-click `build_qt.bat`. It checks the files, installs the libraries, and builds with PyInstaller into:
+Double-click `scripts/build_app.bat`. It checks the files, installs the libraries, and builds with PyInstaller into:
 
 ```
 _build_qt\dist\Lmonitor\Lmonitor.exe
@@ -51,7 +51,7 @@ Keep the **whole** `Lmonitor` folder; the exe needs the files next to it. If an 
 
 ## 4. Build the installer
 
-Install Inno Setup 6.3+, then double-click `build_installer_qt.bat`. It runs `build_qt.bat`, reads the version from `lmonitor/engine/appinfo.py` (`AppInfo.VERSION`) and creates:
+Install Inno Setup 6.3+, then double-click `scripts/build_installer.bat`. It runs `scripts/build_app.bat`, reads the version from `lmonitor/engine/appinfo.py` (`AppInfo.VERSION`) and creates:
 
 ```
 _output\Lmonitor_Setup_<version>.exe
@@ -62,5 +62,5 @@ Upload this file to **GitHub Releases** (see `docs/RELEASING.md`), not to the re
 The installer keeps the same `AppId` as older versions, so it updates an existing installation. It never writes to `%APPDATA%\Lmonitor`; on uninstall it asks whether to delete your settings (default: keep).
 
 ## Status (what is not verified)
-- `build_qt.bat` / `build_installer_qt.bat` (Qt): written for v1.15. At the time this package was prepared the first Qt build had hit a *locked old build folder* error (a running copy of the program) that the script now handles; a finished Qt build and installer have **not** been confirmed by the author yet.
+- `scripts/build_app.bat` / `scripts/build_installer.bat` (Qt): written for v1.15. At the time this package was prepared the first Qt build had hit a *locked old build folder* error (a running copy of the program) that the script now handles; a finished Qt build and installer have **not** been confirmed by the author yet.
 - The tests in `tests/` do not build anything.

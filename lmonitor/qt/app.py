@@ -160,7 +160,7 @@ def _run():
     app.setApplicationName("Lmonitor")
     app.setQuitOnLastWindowClosed(False)   # closing the window keeps the overlay + tray
     from lmonitor.engine import Paths
-    ico = QIcon(os.path.join(Paths.HERE, "Lmonitor.ico"))
+    ico = QIcon(os.path.join(Paths.ICON_DIR, Paths.ICON))
     if not ico.isNull():
         app.setWindowIcon(ico)
     backend = Backend()

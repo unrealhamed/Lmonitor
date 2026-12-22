@@ -315,7 +315,7 @@ class GpuReader:
                 pass
             pynvml.nvmlInit()
             self.handle = pynvml.nvmlDeviceGetHandleByIndex(0)
-            from lmonitor import nvhot
+            from lmonitor.hardware import nvhot
             getattr(nvhot, "reset", lambda: None)()
             Logger.note("gpu", "connected to the graphics driver again")
         except Exception as e:
@@ -344,7 +344,7 @@ class GpuReader:
             self.fan_rpms = self._nvml_fan_rpms()
             # 1.30.0: the hot spot - NVML has none; NVAPI gives it in one cheap call (~0.3 ms)
             try:
-                from lmonitor import nvhot
+                from lmonitor.hardware import nvhot
                 self.hot_c = nvhot.hot_spot()
             except Exception:
                 self.hot_c = None
