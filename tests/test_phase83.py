@@ -110,6 +110,26 @@ ct = test(); ct.start("no temp", now=0)
 for s_ in range(0, CT.DURATION + 1):
     ct.tick({"c_temp": None, "c_clk": 3000}, now=s_)
 chk("no processor temperature: no score", ct.result["score"] is None and ct.result["verdict"] == "no_temp")
+chk("... and the load ends after LOST seconds, not at the end of the test", ct.reason == "no_sensor" and ct.rows[-1][0] == CT.LOST and not ct.load.on)
+
+# 1.42.0: the temperature is lost in the middle: the 95 / 90 / 105 limits are blind, so the load must end
+FULL = {"c_temp": 80, "g_temp": 60, "c_clk": 3000, "g_clk": 2000, "g_use": 99}
+def lose(kind, gone, back=None, **kw):
+    t = test(); t.start("lost", kind, now=0, **kw)
+    for s_ in range(0, 100):
+        t.tick(dict(FULL, **({k: None for k in gone} if s_ > 60 and (back is None or s_ < back) else {})), now=s_)
+    return t
+for kind, gone, words in (("cpu", ["c_temp"], "temp_lost"), ("gpu", ["g_temp"], "g_temp_lost"),
+                          ("both", ["c_temp"], "temp_lost"), ("both", ["g_temp"], "g_temp_lost")):
+    for kw in ({}, {"smart": True}, {"endless": True, "cond": {}}):
+        t = lose(kind, gone, **kw)
+        chk("lost %s in a %s test %s: stops, says why, not saved" % (gone[0], kind, sorted(kw)), t.state == "stopped" and t.reason == "no_sensor"
+            and t.rows[-1][0] == 60 + CT.LOST and not t.load.on and not t.gpu_load.on and t.result["score"] is None
+            and t.result["verdict"] == words and words in CT.VERDICTS and t.load_all() == [])
+chk("a short gap does not end it", lose("cpu", ["c_temp"], back=68).state == "running")
+chk("the other part's temperature is not needed", lose("cpu", ["g_temp"]).state == "running" and lose("gpu", ["c_temp"]).state == "running")
+chk("its words are in Persian too", all(('"%s":' % x) in open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "fa.js"), encoding="utf-8").read()
+    for k in ("temp_lost", "g_temp_lost") for x in CT.VERDICTS[k]))
 
 def rows(base, drop):
     return [[s_, base + min(s_, 120) / 120 * 15, 4200 - drop * min(s_, 200) / 200, 45, 100, 55, 4800, False] for s_ in range(301)]

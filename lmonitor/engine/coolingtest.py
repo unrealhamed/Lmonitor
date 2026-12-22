@@ -248,6 +248,7 @@ class CoolingTest:
     CPU_STOP, GPU_STOP = 95, 90     # °C: stop at once
     SPOT_STOP = 105                 # °C: the graphics card's hottest point
     SPOT_GAP = 20                   # ° above the card's temperature: more of it lowers the score (weak contact / old paste)
+    LOST = 10                       # s without the temperature of a part under load: stop, the heat limits above see nothing then
     GPU_START, GPU_MIN = 30, 40     # after 30 s the graphics card must be at 40 %+: else its load did not start
     KEEP = 30                       # results kept (the first test of each kind and mode stays longer: the scores count from it)
     LINE = 80                       # points of a saved test's small chart
@@ -269,6 +270,7 @@ class CoolingTest:
         self.phase = ""             # "warm" / "steady" / "cool" while it runs
         self.cond = None            # what it ran under (Precheck.state)
         self.tags = []
+        self._seen = {}             # part -> when its temperature was last read (s)
         self.cool = []              # the cool-down's readings, like rows
         self._steady = None         # when the temperature came to a stand
         self.endless = False        # runs until the person stops it; from five minutes on that is a full result
@@ -293,6 +295,7 @@ class CoolingTest:
             self.cond, self.cooldown = cond, self.smart or (self.endless and cond is not None)
             self.tags = [t for t in tags if t in CoolingSmart.TAGS]
             self.phase, self.cool, self._steady, self._ending = "warm", [], None, False
+            self._seen = {}
             self.name = (name or "").strip()[:40]          # "" = the page shows its date
             self.t0 = time.monotonic() if now is None else now
             self.rows, self.reason, self.result = [], "", None
@@ -352,12 +355,18 @@ class CoolingTest:
                 return
             self.rows.append([round(s, 1), ct, snap.get("c_clk"), snap.get("c_pow"), snap.get("c_use"), gt, fan, g_heat,
                               snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use"), snap.get("g_hot")])
+            for k, t in (("cpu", ct), ("gpu", gt)):
+                if t is not None:
+                    self._seen[k] = s
+            lost = any(self.kind in (k, "both") and s - self._seen.get(k, 0.0) >= self.LOST for k in ("cpu", "gpu"))
             if ct is not None and ct >= self.CPU_STOP:
                 self._end("cpu_hot")
             elif gt is not None and gt >= self.GPU_STOP:
                 self._end("gpu_hot")
             elif self.kind != "cpu" and snap.get("g_hot") is not None and snap["g_hot"] >= self.SPOT_STOP:
                 self._end("spot_hot")
+            elif lost:
+                self._end("no_sensor")
             elif s >= self.limit or self._settled(s):
                 self._end("")
             elif not all(ld.running for ld in self._loads()):
@@ -492,6 +501,10 @@ class CoolingTest:
         if not rows or reason in ("user", "closed", "error"):          # ended before it could say anything
             out["verdict"] = "error" if reason == "error" else "stopped"
             return out
+        if reason == "no_sensor":               # the temperature of a part under load was not read (any more)
+            mine = cpu and rows[-1][1] is None
+            out["verdict"] = ("" if mine else "g_") + ("no_temp" if (c if mine else g)["max"] is None else "temp_lost")
+            return out
         if (cpu and c["max"] is None) and (not gpu or g["max"] is None):
             out["verdict"] = "no_temp"
             return out
@@ -537,6 +550,8 @@ class CoolingTest:
         "stopped": ("The test was stopped before the end.", "There is no result. A test gives one when it ends by itself, or after five minutes without a time limit."),
         "error": ("The test could not go on.", "Something stopped the work it was doing. Close other heavy programs and try again."),
         "no_temp": ("The processor's temperature cannot be read.", "This test needs the processor's temperature. Open Lmonitor as administrator, with PawnIO installed."),
+        "temp_lost": ("Stopped: the processor's temperature could no longer be read.", "Without it, Lmonitor cannot see if the PC gets too hot. So it ended the test, and there is no result. You can try again. If it happens again, close Lmonitor and open it again."),
+        "g_temp_lost": ("Stopped: the graphics card's temperature could no longer be read.", "Without it, Lmonitor cannot see if the PC gets too hot. So it ended the test, and there is no result. You can try again. If it happens again, close Lmonitor and open it again."),
         "g_good": ("The graphics card cools very well.", "It stayed cool and kept its speed, even when fully busy."),
         "g_ok": ("The graphics card cools well enough.", "It gets warm when fully busy. That is common in gaming laptops. Keep the air vents free."),
         "g_hot": ("The graphics card gets hot when it is fully busy.", "Clean the fans and air vents. Put a laptop on a hard surface or a cooling pad."),
