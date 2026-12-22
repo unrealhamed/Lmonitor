@@ -166,6 +166,7 @@ chk("suggested: the last one before it, else the first after it, never a short, 
 dr = lambda t, s, tip=None: {"text": [t, t], "conf": "medium", "secs": s, "at": s, "ref": 60, "low": 20, "tip": tip}
 gr = R.drop_groups([dr("a", 2, ["T", "T"]), dr("b", 9), dr("a", 4, ["T", "T"])], [["T", "T"]])
 chk("drops by reason, the longest first, no tip twice", [(g["text"][0], g["secs"], len(g["items"]), g["tip"]) for g in gr] == [("b", 9, 1, None), ("a", 6, 2, None)])
+chk("the sentence against earlier sessions also shows at a lock with a known usual FPS", 'page.sm.main === "cap" || !page.sm.usual ? (page.rep.trend' in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor", "qt", "qml", "pages", "SessionsPage.qml"), encoding="utf-8").read())
 import tempfile
 st = E.SessionStore(os.path.join(tempfile.mkdtemp(), "s.db"))
 one = {"game": "a.exe", "start": 1.0, "duration": 100.0}

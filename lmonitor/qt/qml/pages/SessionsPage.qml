@@ -717,7 +717,7 @@ Item {
                                                   Tr.line(Tr.t("From your other sessions of this game without an FPS lock: ") + page.sm.usual.n
                                                           + (page.sm.usual.capped ? " · " + Tr.t("with a higher FPS lock: ") + page.sm.usual.capped : ""))]] : [],
                                 // 1.42.0: against the last sessions played the same way (at a lock the FPS is always the same: its 1% Low)
-                                !page.sm.usual ? (page.rep.trend || []).filter(function (x) { return x.label === (page.sm.main === "cap" ? "1% Low" : "Average FPS") })
+                                page.sm.main === "cap" || !page.sm.usual ? (page.rep.trend || []).filter(function (x) { return x.label === (page.sm.main === "cap" ? "1% Low" : "Average FPS") })
                                     .map(function (x) { return ["graph", Tr.t(x.label) + ": " + Tr.t(x.text),
                                                                 Tr.t("Compared with your last " + page.rep.trend_n + " sessions of this game that were like this one. You may have been in another part of the game.")] }) : [],
                                 page.known(page.sm.lat_ms) ? [["bolt", Tr.line(Tr.t("Delay until you see it") + " " + Math.round(page.sm.lat_ms) + " ms"),
