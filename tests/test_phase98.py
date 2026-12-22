@@ -84,5 +84,50 @@ chk("deleting keeps a copy first", len(ct.load_all()) == 1 and len(json.load(io.
 io.open(p, "w", encoding="utf-8").write("{broken")
 ct.tag(2, "After service")
 chk("a file that cannot be read is not written over", io.open(p, encoding="utf-8").read() == "{broken")
+
+# ---- two sessions that were not played under the same conditions
+R = E.SessionReport
+def se(start, fps, **sm):
+    return {"game": "g.exe", "start": start, "duration": 900, "avg_fps": fps, "low1": fps * .8, "g_temp": [70, 75],
+            "smart": dict({"play_fps": fps, "main": "gpu", "fgen": False, "cap": None, "batt": False}, **sm)}
+lock = lambda n: {"main": "cap", "cap": {"fps": n, "kind": "limit"}}
+fair = R.compare(se(1, 60), se(5000, 80))
+chk("same conditions: no warning, better is said", fair["unfair"] == [] and fair["rows"][0]["better"] is True)
+for name, x, y, word in (("another lock", se(1, 60, **lock(60)), se(5000, 120, **lock(120)), "60 before, 120 after"),
+                         ("a lock in one only", se(1, 60, **lock(60)), se(5000, 90), "Only the earlier one"),
+                         ("frame generation in one only", se(1, 60), se(5000, 110, fgen=True), "only in the later one"),
+                         ("battery and charger", se(1, 60, batt=True), se(5000, 80), "on the battery")):
+    r = R.compare(x, y)
+    chk("not fair: " + name, len(r["unfair"]) == 1 and word in r["unfair"][0][0] and re.search("[\u0600-\u06ff]", r["unfair"][0][1]) and r["ok"]
+        and len(r["rows"]) == 3 and all(q["better"] is None for q in r["rows"]))
+chk("the order picked does not matter", R.compare(se(5000, 90), se(1, 60, **lock(60)))["unfair"][0][0].startswith("Only the earlier"))
+chk("the same lock is fair", R.compare(se(1, 60, **lock(60)), se(5000, 60, **lock(60)))["unfair"] == [])
+chk("not known: nothing is claimed", R.compare(dict(se(1, 60), smart=None), se(5000, 80, fgen=True, batt=True, **lock(80)))["unfair"] == []
+    and R.compare(se(1, 60, batt=None), se(5000, 80, batt=True))["unfair"] == [])
+n = 60
+smp = {"t": [i * 5 for i in range(n)], "fps": [60 + i % 3 for i in range(n)], "g_use": [80] * n, "c_use": [40] * n}
+chk("on the battery: worked out from the samples", S.analyze(dict(smp, ac=[False] * n))["batt"] is True
+    and S.analyze(dict(smp, ac=[True] * n))["batt"] is False and S.analyze(smp)["batt"] is None)
+
+# ---- a preset names the steps that did not work
+O = E.Optimizer.__new__(E.Optimizer)
+O.preset_steps = lambda name: [("p", "power", ("x",)), ("s", "setting", ("game_mode",))]
+def preset(p, g):
+    O.set_power = lambda *a, **k: {"ok": p}; O.set_setting = lambda *a, **k: {"ok": g}
+    return O.apply_preset("gaming")
+r = preset(True, False)
+chk("partly done: the failed step by name", not r["ok"] and r["after"] == "only partly done" and "did not accept: Game Mode. The rest is done" in r["message"])
+r = preset(False, False)
+chk("nothing worked: said so", r["after"] == "nothing was changed" and "Power mode · Game Mode. Everything is as it was" in r["message"])
+chk("all worked", preset(True, True)["after"] == "applied")
+
+# ---- what is still missing for a grade
+P = E.PartGrades
+g = lambda t, m=50: {"c_temp": [60, t] if t else None, "ram": [m, m] if m else None}
+line = lambda c: c["lines"][0]
+chk("how many more games", "Play 2 more games, or run" in line(P.chip("cpu", [g(80)], {}, [], {}))[0] and "Play 1 more game," in line(P.chip("cpu", [g(80)] * 2, {}, [], {}))[0]
+    and line(P.ram([g(80)]))[0] == "Not enough data yet. Play 2 more games.")
+chk("the temperature was not read: more games are not asked for", "as administrator" in line(P.chip("cpu", [g(None)] * 4, {}, [], {}))[0]
+    and "last 4 games" in line(P.chip("gpu", [g(None)] * 4, {}, [], {}))[0])
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

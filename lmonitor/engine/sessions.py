@@ -1950,6 +1950,8 @@ class SessionSmart:
         for i in play:
             share[state[i]] = share.get(state[i], 0) + 1
         out["share"] = {k: round(v / len(play), 3) for k, v in share.items()}
+        plug = [ac[i] for i in play if ac[i] is not None]           # 1.42.0: on the battery for most of the played time?
+        out["batt"] = plug.count(False) >= 0.5 * len(plug) if len(plug) >= cls.MIN_PLAY else None
         hs = [hitch[i] for i in play if hitch[i] is not None]
         if len(hs) >= cls.MIN_PLAY:
             out["hitches_pm"] = round(sum(hs) / (len(hs) * cls.STEP / 60.0), 2)
@@ -2695,13 +2697,36 @@ class SessionReport:
     MIN_COMPARE_SECS = 120          # shorter sessions vary too much to compare
     SAME_FPS, SAME_TEMP, SAME_POW = 3.0, 2.0, 3.0   # smaller differences = "about the same"
 
+    @staticmethod
+    def unfair(a, b):
+        """1.42.0: why the FPS of two sessions (a: before, b: after) cannot be set against each other - only what the
+        analysis of both knows. -> [[en, fa]], empty when nothing was found."""
+        sa, sb = a.get("smart") or {}, b.get("smart") or {}
+        out = []
+        ga, gb = [bool(s.get("fgen")) if s.get("play_fps") else None for s in (sa, sb)]
+        if None not in (ga, gb) and ga != gb:
+            out.append(["Frame generation (DLSS, FSR or similar) was on only in the %s one. It adds extra frames between the real ones, so the FPS looks higher." % ("later" if gb else "earlier"),
+                        "ساخت فریم اضافه (DLSS، FSR و مانند آن) فقط در جلسه‌ی %s روشن بود. این کار بین فریم‌های واقعی، فریم اضافه می‌گذارد و FPS بیشتر دیده می‌شود." % ("بعدی" if gb else "قبلی")])
+        ha, hb = SessionSmart.held(sa), SessionSmart.held(sb)
+        if None not in (ha, hb) and (ha or hb):
+            ca, cb = [((s.get("cap") or {}).get("shown") or (s.get("cap") or {}).get("fps")) if h else None for s, h in ((sa, ha), (sb, hb))]
+            if ca and cb and abs(ca - cb) > 0.05 * max(ca, cb):
+                out.append(["The FPS lock was different: %d before, %d after." % (ca, cb), "قفل FPS فرق داشت: قبل %d، بعد %d." % (ca, cb)])
+            elif bool(ca) != bool(cb):
+                out.append(["Only the %s one was held at an FPS lock (%d). A lock does not let the FPS go higher." % ("earlier" if ca else "later", ca or cb),
+                            "فقط جلسه‌ی %s روی قفل FPS مانده بود (%d). قفل نمی‌گذارد FPS بالاتر برود." % ("قبلی" if ca else "بعدی", ca or cb)])
+        pa, pb = sa.get("batt"), sb.get("batt")
+        if None not in (pa, pb) and pa != pb:
+            out.append(["One ran with the charger, the other on the battery.", "یکی با شارژر بود و دیگری با باتری."])
+        return out
+
     @classmethod
     def compare(cls, a, b, changes=()):
         """Two session summaries; the older one is "before".
-        -> {ok, note, rows: [{label, before, after, unit, text, better}], changed: [text]}"""
+        -> {ok, note, rows: [{label, before, after, unit, text, better}], changed: [text], unfair: [[en, fa]]}"""
         if a["start"] > b["start"]:
             a, b = b, a
-        res = {"ok": False, "note": "", "rows": [], "changed": []}
+        res = {"ok": False, "note": "", "rows": [], "changed": [], "unfair": []}
         if a.get("game") != b.get("game"):
             res["note"] = ("These are two different games, so their numbers cannot be compared. Pick two sessions of the same game.")
             return res
@@ -2735,6 +2760,10 @@ class SessionReport:
         row("CPU power", m(a.get("c_pow"), 0), m(b.get("c_pow"), 0), "W", "average CPU power use", cls.SAME_POW, False, False)
         row("GPU power", m(a.get("g_pow"), 0), m(b.get("g_pow"), 0), "W", "average GPU power use", cls.SAME_POW, False, False)
         res["rows"], res["ok"] = rows, bool(rows)
+        res["unfair"] = cls.unfair(a, b) if rows else []
+        if res["unfair"]:                       # the numbers stay, but none of them is called better or worse
+            for r in rows:
+                r["better"] = None
         if not rows:
             res["note"] = "These two sessions do not have enough numbers to compare."
         ch = []                         # what changed in between - only what Lmonitor knows for sure

@@ -503,6 +503,17 @@ Item {
                                    color: Tokens.warn; font.family: Tokens.font; font.pointSize: 9.4; text: Tr.t(page.cmp.note || "") }
                             Text { visible: page.cmp.ok === true; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
                                    text: Tr.line(Tr.t("Before: ") + Tr.t(page.cmp.before || "") + "   ·   " + Tr.t("After: ") + Tr.t(page.cmp.after || "")) }
+                            Column {                         // 1.42.0: the two were not played under the same conditions
+                                objectName: "cmpUnfair"
+                                visible: (page.cmp.unfair || []).length > 0
+                                width: parent.width; spacing: 6
+                                Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.warn; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold
+                                       text: Tr.t("This is not a fair comparison.") }
+                                Repeater { model: page.cmp.unfair || []
+                                    Text { width: cCol.width; wrapMode: Text.WordWrap; text: page.both(modelData); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 } }
+                                Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4
+                                       text: Tr.t("The numbers are correct, but they do not show if your PC got faster or slower.") }
+                            }
                             Repeater {
                                 model: page.cmp.ok ? page.cmp.rows : []
                                 Item {
@@ -524,6 +535,9 @@ Item {
                             Text { visible: page.cmp.ok === true; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
                                    font.family: Tokens.font; font.pixelSize: 12
                                    text: Tr.t("Small differences (under 3% FPS or 2 °C) count as the same, because no two games are exactly alike.") }
+                            Text { visible: page.cmp.ok === true; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
+                                   font.family: Tokens.font; font.pixelSize: 12
+                                   text: Tr.t("Lmonitor cannot see the game's own settings, such as resolution and graphics quality. Check that they were the same both times.") }
                         }
                     }
                     Rectangle {                              // how it went, in one coloured line

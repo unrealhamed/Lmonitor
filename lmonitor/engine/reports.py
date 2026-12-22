@@ -464,8 +464,20 @@ class PartGrades:
     MIN_SESSIONS = 3            # with fewer (and no cooling test) a chip has no grade
     TREND = 12                  # points in a card's trend
     ORDER = {"C": 0, "B": 1, "A": 2, None: 3}
-    NO_DATA = ["Not enough data yet. Play a few games, or run the cooling test.",
-               "هنوز داده‌ی کافی نیست. چند بار بازی کن یا آزمون خنک‌کننده را اجرا کن."]
+
+    @classmethod
+    def no_data(cls, have, played, part=None):
+        """1.42.0: what exactly is still missing. have: games with this reading, played: games looked at,
+        part: "cpu" / "gpu" (the temperature, which the cooling test gives too) or None (RAM)."""
+        if part and not have and played >= cls.MIN_SESSIONS:     # more games would not help: the temperature is not read
+            if part == "cpu":
+                return ["Not enough data. The processor's temperature was not read in your last %d games. Open Lmonitor as administrator, then play." % played,
+                        "داده‌ی کافی نیست. در %d بازی آخر دمای پردازنده خوانده نشد. Lmonitor را با دسترسی مدیر باز کن و بعد بازی کن." % played]
+            return ["Not enough data. The graphics card's temperature was not read in your last %d games." % played,
+                    "داده‌ی کافی نیست. در %d بازی آخر دمای کارت گرافیک خوانده نشد." % played]
+        n = max(1, cls.MIN_SESSIONS - have)
+        return ["Not enough data yet. Play %d more %s%s." % (n, "game" if n == 1 else "games", ", or run the cooling test" if part else ""),
+                "هنوز داده‌ی کافی نیست. %d بار دیگر بازی کن%s." % (n, " یا آزمون خنک‌کننده را اجرا کن" if part else "")]
 
     @staticmethod
     def _m(pair, i):
@@ -606,7 +618,7 @@ class PartGrades:
             rules.append(("C", ["Its last cooling test stopped because it got too hot.", "آخرین آزمون خنک‌کننده‌اش متوقف شد، چون خیلی داغ شد."],
                           ["the %s got too hot in its last test" % n_en, "%s در آخرین آزمون خیلی داغ شد" % n_fa], "cooling_test"))
         if len(have) < cls.MIN_SESSIONS and vs is None and not too_hot:
-            return cls.card(k, rules, None, [], "°", chart, cls.NO_DATA)
+            return cls.card(k, rules, None, [], "°", chart, cls.no_data(len(have), len(ss), k))
         if have:
             med, top = cls._med(have), max(have)
             line = ["Hottest in your last %d games: %d °C (usually %d °C)." % (len(have), round(top), round(med)),
@@ -659,8 +671,7 @@ class PartGrades:
         chart = ["Most RAM used, last %d games" % len(have), "بیشترین مصرف RAM، %d بازی آخر" % len(have)]
         rules = cls.scan_rules(found)
         if len(have) < cls.MIN_SESSIONS:
-            return cls.card("ram", rules, None, [], "%", chart, ["Not enough data yet. Play a few games first.",
-                                                                  "هنوز داده‌ی کافی نیست. اول چند بار بازی کن."])
+            return cls.card("ram", rules, None, [], "%", chart, cls.no_data(len(have), len(ss)))
         low = sum(1 for s in ss if s.get("mem_status") == "low")
         med = cls._med(have)
         rules.insert(0, (None, ["RAM used while you play: usually %d%%, at most %d%%." % (round(med), round(max(have))),

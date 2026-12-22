@@ -431,6 +431,9 @@ var strings = {
     "Before: ": "قبل: ",
     "After: ": "بعد: ",
     "Pick another session of the same game, for example one from before you cleaned the fans or changed a setting.": "یک جلسه‌ی دیگر از همین بازی را انتخاب کن؛ مثلاً از قبل از تمیز کردن فن‌ها یا عوض کردن یک تنظیم.",
+    "This is not a fair comparison.": "این مقایسه منصفانه نیست.", "The numbers are correct, but they do not show if your PC got faster or slower.": "عددها درست‌اند، ولی نشان نمی‌دهند کامپیوترت سریع‌تر شده یا کندتر.",
+    "Lmonitor cannot see the game's own settings, such as resolution and graphics quality. Check that they were the same both times.": "Lmonitor تنظیمات داخل بازی، مثل رزولوشن و کیفیت گرافیک، را نمی‌بیند. خودت ببین هر دو بار یکی بوده باشند.",
+    "nothing was changed": "چیزی عوض نشد",
     "What changed between the two": "بین این دو چه چیزی عوض شده",
     "Small differences (under 3% FPS or 2 °C) count as the same, because no two games are exactly alike.": "تفاوت‌های کوچک (کمتر از 3% FPS یا 2 درجه) یکسان حساب می‌شوند؛ چون هیچ دو باری دقیقاً مثل هم نیست.",
     "The game was smooth: nothing slowed it down.": "بازی روان بود: چیزی کندش نکرد.", "A smooth session: nothing slowed the game down.": "بازی روان بود: چیزی کندش نکرد.",
@@ -1757,6 +1760,8 @@ var strings = {
 // Texts with numbers made by the engine: [pattern, Persian]. The Persian is a text with
 // $1, $2... or a function (tr, $1, $2...) where tr translates a part (a name, a word).
 var patterns = [
+    [/^Windows did not accept: (.+?)\. (The rest is done, and you can undo it under "Changes so far"|Everything is as it was before)\.$/, function (tr, a, b) {
+        return "ویندوز این را قبول نکرد: " + a.split(" · ").map(function (x) { return tr(x) }).join("، ") + ". " + (b.charAt(0) === "T" ? "بقیه انجام شد و می‌توانی از «تغییرهای تا الان» برش گردانی." : "همه‌چیز مثل قبل است.") }],
     [/^The PC lets the processor use only about (\d+) W\.$/, "کامپیوتر به پردازنده فقط حدود $1 W برق می‌دهد."],
     // ---- 1.42.0: the plain-language round (docs/GLOSSARY.md)
     [/^highest: (\d+)%$/, "بیشترین: $1%"],

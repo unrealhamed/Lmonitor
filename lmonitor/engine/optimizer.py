@@ -666,18 +666,18 @@ class Optimizer:
             return self._result(ok=True, title=f"{name.title()} preset", before="",
                                 after="", message="Everything is already set.")
         group = f"[{name.title()}] "
-        done, ok = [], True
+        failed = []                             # 1.42.0: the steps that did not work are named
         for text, kind, args in steps:
-            if kind == "power":
-                r = self.set_power(*args, group=group)
-            else:
-                r = self.set_setting(*args, group=group)
-            done.append(text)
-            ok = ok and r["ok"]
-        return self._result(ok=ok, title=f"{name.title()} preset",
-                            before=f"{len(done)} change(s)", after=
-                            "applied" if ok else "only partly done",
-                            message="You can undo each one under \"Changes so far\".")
+            r = self.set_power(*args, group=group) if kind == "power" else self.set_setting(*args, group=group)
+            if not r["ok"]:
+                failed.append("Power mode" if kind == "power" else GameSettings.ITEMS[args[0]]["title"])
+        if not failed:
+            return self._result(ok=True, title=f"{name.title()} preset", before=f"{len(steps)} change(s)", after="applied",
+                                message="You can undo each one under \"Changes so far\".")
+        some = len(failed) < len(steps)
+        return self._result(ok=False, title=f"{name.title()} preset", before="", after="only partly done" if some else "nothing was changed",
+                            message="Windows did not accept: " + " · ".join(failed) + (
+                                ". The rest is done, and you can undo it under \"Changes so far\"." if some else ". Everything is as it was before."))
 
 
 # =============================================================== Storage

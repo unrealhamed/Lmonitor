@@ -2925,6 +2925,7 @@ class Backend:
         sa, sb = self._summary(a), self._summary(b)
         if sa is None or sb is None:
             return {"ok": False, "note": "One of the sessions no longer exists.", "rows": [], "changed": []}
+        sa, sb = dict(sa, smart=self._smart_known(a, sa)), dict(sb, smart=self._smart_known(b, sb))
         r = SessionReport.compare(sa, sb, self.change_log.load())
         old, new = (sa, sb) if sa["start"] <= sb["start"] else (sb, sa)
         r["before"], r["after"] = self._when(old["start"]), self._when(new["start"])

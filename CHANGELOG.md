@@ -11,6 +11,10 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
   offers "Try again"; an empty name from the PC's maker ("System Product Name") is not shown; the window keeps moving while a game
   covers another screen; "1 change" and "3 changes" instead of "change(s)"; the desktop drawing keeps its labels apart
   and in order in Persian; the small words beside the parts are easier to read in a small window
+- Sessions, before and after: it says when the two cannot be compared fairly (another FPS lock, frame generation on in only one,
+  charger or battery), and then calls no number better or worse
+- Optimizer: a preset that only partly worked names the steps Windows did not accept
+- PC check: "Not enough data yet" says how many more games it needs, or that the temperature could not be read
 - Cooling test: it stops, says why and gives no result when the temperature of the part it loads cannot be read for 10 seconds
 - Cooling test: the start button is there from the first look, right under the warning (no "I understand" step)
 - Settings > Animations > Power saver: the moving air dots and the lines on the heat pipes are taken off the Home map, so it has less to draw
