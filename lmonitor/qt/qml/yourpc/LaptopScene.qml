@@ -23,6 +23,11 @@ Item {
     // says "left", so leaving only clears the light when it is still that part's own.
     function point(part, on) { if (on) hovered(part); else if (hoverPart === part) hovered("") }
     property string openPart: ""
+    // the parts that can be opened, for the drawing and for its labels
+    function canOpen(part) {
+        return part === "pipes" ? !neutral : part === "fans" ? fanList.length > 0 : part === "gpu" ? hasGpu : part === "ram" ? slots > 0
+             : driveParts.indexOf(part) >= 0 ? drives.some(function (d) { return F.drivePart(d) === part }) : part === "battery" ? bat !== null : part === "cpu"
+    }
     signal picked(string part, real x, real y)
     signal hovered(string part)
 
@@ -56,7 +61,7 @@ Item {
     readonly property var boxes: ({cpu: [cpuR[0] + cpuR[2] / 2 - 45, cpuR[1] + cpuR[3] / 2 + 45, 90, 90],
                                    gpu: [gpuR[0] + gpuR[2] / 2 - 45, gpuR[1] + gpuR[3] / 2 + 25, 90, 130],
                                    ram: [lay.ram[0] - 10, lay.ram[1] + 84, 130, 60],
-                                   nvme: [driveR[0] - 10, driveR[1] + 84, driveR[2] + 20, driveR[3] + 24],
+                                   nvme: driveBox("nvme"), m2sata: driveBox("m2sata"), ssd: driveBox("ssd"), hdd: driveBox("hdd"), drive: driveBox("drive"),
                                    battery: [batR[0] - 10, batR[1] + 84, batR[2] + 20, batR[3] + 16],
                                    pipes: [coolBox[0], coolBox[1] + 84, coolBox[2], coolBox[3] + 12],
                                    fans: [56, 170, 490, 120]})
@@ -95,17 +100,30 @@ Item {
     readonly property bool hasGpu: gpuD.discrete === true
     readonly property var sticks: hw.ram ? hw.ram.sticks : []
     readonly property int slots: hw.ram ? Math.min(2, Math.max(hw.ram.slots, sticks.length)) : 0
-    readonly property var drives: (hw.drives || []).filter(function (d) { return d.kind !== "usb" })
+    readonly property var drives: F.driveList(hw)                    // the system drive first
     readonly property var bat: hw.battery || null
     readonly property var batL: lv.battery || null
     readonly property var fansL: lv.fans || []
     readonly property var firstDrive: drives.length ? drives[0] : null
-    // 1.40.2: a 2.5" drive (hard disk or SATA SSD) is drawn as a drive in its bay, an M.2 drive as a stick
+    // Each drive is drawn as what Windows says it is (F.drivePart): an M.2 stick (NVMe or SATA), a 2.5" drive in
+    // its bay (SATA SSD or hard disk) or, when nothing says, a plain box. The system drive always has its place;
+    // the other kind is drawn too when the laptop has room for both (a bay of its own).
+    readonly property var driveParts: ["nvme", "m2sata", "ssd", "hdd", "drive"]
     function isDisk(d) { return !!d && (d.kind === "hdd" || d.kind === "sata_ssd") }
-    readonly property var m2Drives: drives.filter(function (d) { return !isDisk(d) })
-    readonly property var bayR: lay.bay || [lay.m2[0], lay.m2[1] - 10, 100, 66]
+    readonly property string drivePart: firstDrive ? F.drivePart(firstDrive) : "nvme"
     readonly property bool diskFirst: isDisk(firstDrive)
-    readonly property var driveR: diskFirst ? bayR : [lay.m2[0], lay.m2[1], 100, 16 + 28 * Math.max(0, Math.min(2, m2Drives.length) - 1)]
+    readonly property bool stickFirst: !!firstDrive && F.isM2(firstDrive)
+    readonly property bool plainFirst: !!firstDrive && !diskFirst && !stickFirst
+    readonly property var m2Drives: stickFirst || (diskFirst && lay.bay) ? drives.filter(function (d) { return F.isM2(d) }).slice(0, 2) : []
+    readonly property var bayDrive: diskFirst ? firstDrive : lay.bay ? drives.filter(isDisk)[0] || null : null
+    readonly property var bayR: lay.bay || [lay.m2[0], lay.m2[1] - 10, 100, 66]
+    readonly property var stickR: [lay.m2[0], lay.m2[1], 100, 16 + 28 * Math.max(0, m2Drives.length - 1)]
+    readonly property var plainR: [lay.m2[0], lay.m2[1] - 6, 100, 34]
+    readonly property var driveR: diskFirst ? bayR : plainFirst ? plainR : stickR
+    function driveBox(part) {            // what the picture zooms to for a kind of drive
+        var r = bayDrive && F.drivePart(bayDrive) === part ? bayR : m2Drives.some(function (d) { return F.drivePart(d) === part }) ? stickR : driveR
+        return [r[0] - 10, r[1] + 84, r[2] + 20, r[3] + 24]
+    }
     function driveLive(d) { return d && lv.drives ? lv.drives[d.id] || ({}) : ({}) }
 
     // fan speed: the sensor's RPM -> 0.5 .. 2 turns a second; not reported: a slow even turn
@@ -116,7 +134,7 @@ Item {
     readonly property real fanAvg: F.avg(fansL) || 0
 
     function introAll() {
-        var k = [caseOutline, board, fans, pipes, cpuP, gpuP, ramP, nvmeP, batP]
+        var k = [caseOutline, board, fans, pipes, cpuP, gpuP, ramP, stickP, bayP, plainP, batP]
         for (var i = 0; i < k.length; ++i) if (k[i]) k[i].intro(0)
     }
     // after the parts (1.1 s) the labels come in, then the air starts to move (1.3 s)
@@ -277,50 +295,58 @@ Item {
 
         // ---- an empty 2.5" bay (the family has one, the drive in use is an M.2 one)
         Rectangle {
-            visible: !!sc.lay.bay && !sc.diskFirst
+            visible: !!sc.lay.bay && !sc.bayDrive && !sc.drives.some(function (d) { return F.drivePart(d) === "drive" })   // an unknown drive may be in it
             x: sc.bayR[0]; y: sc.bayR[1]; width: sc.bayR[2]; height: sc.bayR[3]; radius: 5
             color: "transparent"; border.width: 1; border.color: Tokens.ypEdge; opacity: 0.45
             Text { anchors.centerIn: parent; text: Tr.t("Empty 2.5\" bay"); color: Tokens.ypSub
                    font.family: Tokens.font; font.pixelSize: 9 }
         }
 
-        // ---- the drive(s): M.2 sticks, or a 2.5" drive in its bay
+        // ---- the drive(s): M.2 sticks, a 2.5" drive in its bay, or a plain box for a drive of unknown type
         Part {
-            id: nvmeP; order: 7; part: "nvme"; box: [sc.driveR[0] - 2, sc.driveR[1] - 2, sc.driveR[2] + 4, sc.driveR[3] + 4]; visible: sc.drives.length > 0
-            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
+            id: stickP; order: 7; part: sc.m2Drives.length ? F.drivePart(sc.m2Drives[0]) : ""
+            box: [sc.stickR[0] - 2, sc.stickR[1] - 2, sc.stickR[2] + 4, sc.stickR[3] + 4]; visible: sc.m2Drives.length > 0
+            readonly property var parts: sc.m2Drives.map(F.drivePart)
+            hovered: parts.indexOf(sc.hoverPart) >= 0; dimmed: sc.openPart !== ""; selected: parts.indexOf(sc.openPart) >= 0
             Repeater {
-                model: sc.diskFirst ? 0 : Math.min(2, sc.m2Drives.length)
+                model: sc.m2Drives
                 Item {
+                    id: stick
                     readonly property real xx: sc.lay.m2[0]
                     readonly property real yy: sc.lay.m2[1] + index * 28
+                    readonly property bool sata: modelData.kind === "sata_m2"
                     Rectangle { x: parent.xx; y: parent.yy; width: 100; height: 16; radius: 3; color: Tokens.ypBody
                                 border.width: 1; border.color: Tokens.ypEdge }
                     Rectangle { x: parent.xx + 4; y: parent.yy + 4; width: 34; height: 8; radius: 1; color: Tokens.ypDie }
-                    Rectangle { id: led; x: parent.xx + 90; y: parent.yy + 6; width: 3.6; height: 3.6; radius: 1.8; color: Tokens.ypRead
-                                // blinks while the drive is reading or writing (from the page clock)
-                                readonly property var dl: sc.driveLive(sc.m2Drives[index])
-                                readonly property bool busy: (dl.read || 0) + (dl.write || 0) > 0.5
-                                opacity: led.busy && Motion.wave(0.5) < 0 ? 0.15 : 1 }
+                    Text { visible: stick.sata; x: parent.xx + 44; y: parent.yy; height: 16; verticalAlignment: Text.AlignVCenter
+                           text: "SATA"; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 8; font.weight: Font.Bold }
+                    DriveLed { x: parent.xx + 90; y: parent.yy + 6; dl: sc.driveLive(modelData) }
                 }
             }
-            Item {                                  // the 2.5" drive: a metal case, the platter of a hard disk, the connector
-                visible: sc.diskFirst
-                readonly property var r: sc.bayR
-                readonly property bool hdd: sc.diskFirst && sc.firstDrive.kind === "hdd"
-                readonly property real d: Math.min(r[2], r[3]) * 0.62
-                Rectangle { x: parent.r[0]; y: parent.r[1]; width: parent.r[2]; height: parent.r[3]; radius: 5; color: Tokens.ypBody
-                            border.width: 1; border.color: Tokens.ypEdge }
-                Rectangle { visible: parent.hdd; x: parent.r[0] + parent.r[2] * 0.42 - parent.d / 2; y: parent.r[1] + parent.r[3] / 2 - parent.d / 2
-                            width: parent.d; height: parent.d; radius: parent.d / 2; color: "transparent"; border.width: 1; border.color: Tokens.ypEdge }
-                Rectangle { visible: parent.hdd; x: parent.r[0] + parent.r[2] * 0.42 - 4; y: parent.r[1] + parent.r[3] / 2 - 4
-                            width: 8; height: 8; radius: 4; color: Tokens.ypDie }
-                Rectangle { visible: !parent.hdd; x: parent.r[0] + 8; y: parent.r[1] + 8; width: parent.r[2] * 0.4; height: parent.r[3] * 0.3; radius: 2; color: Tokens.ypDie }
-                Rectangle { x: parent.r[0] + parent.r[2] - 7; y: parent.r[1] + parent.r[3] * 0.2; width: 4; height: parent.r[3] * 0.6; radius: 1; color: Tokens.ypEdge }
-                Rectangle { id: dled; x: parent.r[0] + 8; y: parent.r[1] + parent.r[3] - 10; width: 3.6; height: 3.6; radius: 1.8; color: Tokens.ypRead
-                            readonly property var dl: sc.driveLive(sc.firstDrive)
-                            readonly property bool busy: (dl.read || 0) + (dl.write || 0) > 0.5
-                            opacity: dled.busy && Motion.wave(0.5) < 0 ? 0.15 : 1 }
-            }
+        }
+        Part {                                      // a flat metal case with its connector; the platter of a hard disk
+            id: bayP; order: 7; part: sc.bayDrive ? F.drivePart(sc.bayDrive) : ""
+            box: [sc.bayR[0] - 2, sc.bayR[1] - 2, sc.bayR[2] + 4, sc.bayR[3] + 4]; visible: !!sc.bayDrive
+            hovered: visible && sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: visible && sc.openPart === part
+            readonly property var r: sc.bayR
+            readonly property bool hdd: part === "hdd"
+            readonly property real d: Math.min(r[2], r[3]) * 0.62
+            Rectangle { x: bayP.r[0]; y: bayP.r[1]; width: bayP.r[2]; height: bayP.r[3]; radius: 5; color: Tokens.ypBody
+                        border.width: 1; border.color: Tokens.ypEdge }
+            Rectangle { visible: bayP.hdd; x: bayP.r[0] + bayP.r[2] * 0.42 - bayP.d / 2; y: bayP.r[1] + bayP.r[3] / 2 - bayP.d / 2
+                        width: bayP.d; height: bayP.d; radius: bayP.d / 2; color: "transparent"; border.width: 1; border.color: Tokens.ypEdge }
+            Rectangle { visible: bayP.hdd; x: bayP.r[0] + bayP.r[2] * 0.42 - 4; y: bayP.r[1] + bayP.r[3] / 2 - 4
+                        width: 8; height: 8; radius: 4; color: Tokens.ypDie }
+            Rectangle { visible: !bayP.hdd; x: bayP.r[0] + 8; y: bayP.r[1] + 8; width: bayP.r[2] * 0.4; height: bayP.r[3] * 0.3; radius: 2; color: Tokens.ypDie }
+            Rectangle { x: bayP.r[0] + bayP.r[2] - 7; y: bayP.r[1] + bayP.r[3] * 0.2; width: 4; height: bayP.r[3] * 0.6; radius: 1; color: Tokens.ypEdge }
+            DriveLed { x: bayP.r[0] + 8; y: bayP.r[1] + bayP.r[3] - 10; dl: sc.driveLive(sc.bayDrive) }
+        }
+        Part {
+            id: plainP; order: 7; part: "drive"; box: [sc.plainR[0] - 2, sc.plainR[1] - 2, sc.plainR[2] + 4, sc.plainR[3] + 4]; visible: sc.plainFirst
+            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
+            Rectangle { x: sc.plainR[0]; y: sc.plainR[1]; width: sc.plainR[2]; height: sc.plainR[3]; radius: 5; color: Tokens.ypBody
+                        border.width: 1; border.color: Tokens.ypEdge }
+            DriveLed { x: sc.plainR[0] + 88; y: sc.plainR[1] + sc.plainR[3] / 2 - 2; dl: sc.driveLive(sc.firstDrive) }
         }
 
         // ---- the battery
@@ -402,8 +428,12 @@ Item {
         readonly property var fanEdge: { var m = sc.fanList.length ? sc.fanList[0] : [482, 140, 52]
                                          for (var i = 1; i < sc.fanList.length; ++i) if (sc.fanList[i][0] > m[0]) m = sc.fanList[i]
                                          return [m[0] + m[2], m[1]] }
-        readonly property var want: [48, 110, 172, 234, 296, 358, 420]
-        readonly property var ly: D.spread(want, 58, 40, 440)
+        // a smaller window: the seven labels end with the case (there the drawing is small and the texts are not)
+        readonly property bool tight: !!sc.parent && !!sc.parent.b && sc.parent.b[2] === sc.boundsTight[2]
+        readonly property real y0: tight ? sc.cs[1] + 14 : 48
+        readonly property real pitch: tight ? (sc.cs[3] - 46) / 6 : 62
+        readonly property var want: [0, 1, 2, 3, 4, 5, 6].map(function (i) { return y0 + i * pitch })
+        readonly property var ly: D.spread(want, Math.min(58, pitch), 40, 440)
         // 1.40.2: each label takes the slot that fits the height of its part (a battery by the hinge gets a top
         // slot), so the leader lines never cross; heights are compared in steps of 60 (the cooling labels keep their place among near ones)
         readonly property var pys: [g.finR ? g.finR[1] + g.finR[3] - 4 : 0, sc.neutral ? 80 : g.fanEdge[1],
@@ -414,31 +444,40 @@ Item {
                                       var r = []; for (var i = 0; i < 7; ++i) r[o[i]] = g.ly[i]; return r }
         readonly property var finR: sc.lay.fins && sc.lay.fins.length ? sc.lay.fins[sc.lay.fins.length - 1] : null
         readonly property var sinkT: F.heatsink(sc.cpuL.temp, sc.cpuL.power, sc.hasGpu ? sc.gpuL.temp : null, sc.hasGpu ? sc.gpuL.power : null)
+        // a label does what a click on its part does: the same signal, from the part's own point
+        function pick(l) { sc.picked(l.key, l.px, l.py + g.y) }
         LeaderLabel {                                   // no sensor reads the cooler: worked out, and said so
+            key: "pipes"; tone: Tokens.ypCopperA; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: g.finR !== null
-            px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.slot[0]; lx: 606; ex: 588; name: "Heatsink"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.slot[0]; name: "Heatsink"
             hover: pipes.lift
             value: F.known(g.sinkT) ? "≈ " + g.sinkT + "°" : F.DASH
             sub: Tr.t("estimated")
         }
         LeaderLabel {
-            px: sc.neutral ? 540 : g.fanEdge[0]; py: sc.neutral ? 80 : g.fanEdge[1]; ly: g.slot[1]; lx: 606; ex: 588; name: sc.neutral ? "Cooling" : "Fans"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: "fans"; tone: Tokens.ypIn; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
+            px: sc.neutral ? 540 : g.fanEdge[0]; py: sc.neutral ? 80 : g.fanEdge[1]; ly: g.slot[1]; name: sc.neutral ? "Cooling" : "Fans"
             hover: fans.lift
-            value: sc.fansL.length ? F.rpm(sc.fanAvg) : F.DASH
-            sub: sc.fansL.length ? (sc.fanAvg <= 0 ? Tr.t("stopped: the laptop is cool")
-                                                   : Tr.line(sc.fansL.map(function (v) { return Math.round(v) }).join(" / ") + " rpm"))
+            value: F.fans(sc.fansL)
+            sub: sc.fansL.length ? (sc.fanAvg <= 0 ? Tr.t("stopped: the laptop is cool") : (sc.lv.fan_names || []).length === sc.fansL.length ? sc.lv.fan_names.join(" / ") : "")
                                  : (sc.lv.fan_info && sc.lv.fan_info.count > 0 ? Tr.line(sc.lv.fan_info.count + Tr.t(sc.lv.fan_info.count === 1 ? " fan" : " fans") + " · ") : "")
                                    + Tr.t("Speed not reported")
         }
         LeaderLabel {
-            px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.slot[2]; lx: 606; ex: 588; name: "CPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: "cpu"; tone: Tokens.cpu; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
+            px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.slot[2]; name: "CPU"
             hover: cpuP.lift; valueColor: Tokens.ypTemp(sc.cpuL.temp)
             value: F.deg(sc.cpuL.temp)
             sub: F.join([F.cpuModel(sc.cpuD), F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : ""])
         }
         LeaderLabel {
+            key: "gpu"; tone: Tokens.gpu; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.hasGpu
-            px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.slot[3]; lx: 606; ex: 588; name: "GPU"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.slot[3]; name: "GPU"
             hover: gpuP.lift; valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
             value: F.deg(sc.gpuL.temp)
             // with the hot spot the model is left out (the GPU tile names it): all three were cut at the edge
@@ -447,9 +486,11 @@ Item {
                          hotToo ? Tr.t("hot spot") + " " + Math.round(sc.gpuL.hot) + "°" : ""])
         }
         LeaderLabel {
+            key: sc.drivePart; tone: Tokens.ypWarm; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.drives.length > 0
-            px: sc.driveR[0] + sc.driveR[2]; py: sc.driveR[1] + Math.min(8, sc.driveR[3] / 2); ly: g.slot[4]; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
-            hover: nvmeP.lift
+            px: sc.driveR[0] + sc.driveR[2]; py: sc.driveR[1] + Math.min(8, sc.driveR[3] / 2); ly: g.slot[4]
+            hover: sc.diskFirst ? bayP.lift : sc.plainFirst ? plainP.lift : stickP.lift
             readonly property var dd: sc.firstDrive || ({})
             readonly property var dl: sc.driveLive(sc.firstDrive)
             name: Tr.t(F.driveLabel(dd.kind)) + (dd.letters && dd.letters.length ? "  " + dd.letters[0] : "")
@@ -457,18 +498,22 @@ Item {
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
         LeaderLabel {
+            key: "ram"; tone: Tokens.ram; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             // 1.29.0: also with no slots reported (memory built onto the board, common in thin laptops):
             // before, the memory had no label at all there
             visible: sc.slots > 0 || !!lv.ram
-            px: sc.lay.ram[0] + 110; py: sc.lay.ram[1] + 34; ly: g.slot[5]; lx: 606; ex: 588; name: "Memory"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.lay.ram[0] + 110; py: sc.lay.ram[1] + 34; ly: g.slot[5]; name: "Memory"
             hover: ramP.lift
             value: lv.ram ? lv.ram.used.toFixed(1) + " / " + Math.round(lv.ram.total) + " GB" : F.DASH
             sub: sc.sticks.length ? F.join([F.sticks(sc.sticks), Tr.t(sc.sticks[0].form || "")])
                  : sc.slots === 0 ? Tr.t("no memory slots reported") : ""
         }
         LeaderLabel {
+            key: "battery"; tone: Tokens.accent; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.bat !== null
-            px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.slot[6]; lx: 606; ex: 588; name: "Battery"; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.slot[6]; name: "Battery"
             hover: batP.lift; valueColor: Tokens.accent
             value: sc.batL ? F.pct(sc.batL.pct) : F.DASH
             sub: !sc.batL ? "" : sc.batL.plugged
@@ -479,7 +524,7 @@ Item {
 
         // ---- where the pointer can open a part (on top of the drawing)
         MouseArea {                                     // the whole cooler: pipes, fins, plates (the chips and fans are over it)
-            visible: !sc.neutral
+            visible: sc.canOpen("pipes")
             x: sc.coolBox[0]; y: sc.coolBox[1]; width: sc.coolBox[2]; height: sc.coolBox[3]
             containmentMask: QtObject { function contains(p: point): bool { return sc.onCooler(p.x + sc.coolBox[0], p.y + sc.coolBox[1]) } }
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -487,14 +532,16 @@ Item {
             onClicked: function (m) { var q = mapToItem(sc, m.x, m.y); sc.picked("pipes", q.x, q.y) }
         }
         Repeater {
-            model: [["cpu", sc.cpuR[0] - 4, sc.cpuR[1] - 6, sc.cpuR[2] + 8, sc.cpuR[3] + 10, true],
-                    ["gpu", sc.gpuR[0] - 4, sc.gpuR[1] - 24, sc.gpuR[2] + 8, sc.gpuR[3] + 46, sc.hasGpu],
-                    ["ram", sc.lay.ram[0] - 4, sc.lay.ram[1] - 4, 118, 52, sc.slots > 0],
-                    ["nvme", sc.driveR[0] - 4, sc.driveR[1] - 4, sc.driveR[2] + 8, sc.driveR[3] + 8, sc.drives.length > 0],
-                    ["battery", sc.batR[0] - 4, sc.batR[1] - 4, sc.batR[2] + 8, sc.batR[3] + 8, sc.bat !== null]]
-                   .concat(sc.fanList.map(function (f) { return ["fans", f[0] - f[2] - 6, f[1] - f[2] - 4, 2 * f[2] + 12, 2 * f[2] + 8, true] }))
+            model: [["cpu", sc.cpuR[0] - 4, sc.cpuR[1] - 6, sc.cpuR[2] + 8, sc.cpuR[3] + 10],
+                    ["gpu", sc.gpuR[0] - 4, sc.gpuR[1] - 24, sc.gpuR[2] + 8, sc.gpuR[3] + 46],
+                    ["ram", sc.lay.ram[0] - 4, sc.lay.ram[1] - 4, 118, 52],
+                    ["battery", sc.batR[0] - 4, sc.batR[1] - 4, sc.batR[2] + 8, sc.batR[3] + 8]]
+                   .concat(sc.m2Drives.map(function (d, i) { return [F.drivePart(d), sc.stickR[0] - 4, sc.stickR[1] + i * 28 - 4, 108, 24] }))
+                   .concat(sc.bayDrive ? [[F.drivePart(sc.bayDrive), sc.bayR[0] - 4, sc.bayR[1] - 4, sc.bayR[2] + 8, sc.bayR[3] + 8]] : [])
+                   .concat(sc.plainFirst ? [["drive", sc.plainR[0] - 4, sc.plainR[1] - 4, sc.plainR[2] + 8, sc.plainR[3] + 8]] : [])
+                   .concat(sc.fanList.map(function (f) { return ["fans", f[0] - f[2] - 6, f[1] - f[2] - 4, 2 * f[2] + 12, 2 * f[2] + 8] }))
             MouseArea {
-                visible: modelData[5]
+                visible: sc.canOpen(modelData[0])
                 x: modelData[1]; y: modelData[2]; width: modelData[3]; height: modelData[4]
                 hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onContainsMouseChanged: sc.point(modelData[0], containsMouse)

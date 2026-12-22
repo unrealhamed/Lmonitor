@@ -102,9 +102,9 @@ chk("Persian texts", all(('"%s":' % k) in fa for k in ("Model: ", "Copy", "Copie
 # ---- 1.40.4: the engine as one package by subject; the window can be driven from a file only from source
 import glob as _g
 parts = sorted(_os.path.basename(p) for p in _g.glob(_os.path.join(ROOT, "lmonitor", "engine", "*.py")))
-# 1.41.0: + coolingtest.py
-chk("engine split into parts", len(parts) == 14 and not _os.path.exists(_os.path.join(ROOT, "lmonitor", "engine.py")))
-chk("every part is loaded and exported", len(E._PARTS) == 13 and all(hasattr(E, n) for n in ("SystemInfo", "Telemetry", "FpsMonitor", "WhatsNew", "Paths")))
+# 1.41.0: + coolingtest.py, 1.41.1: + coolingsmart.py
+chk("engine split into parts", len(parts) == 16 and not _os.path.exists(_os.path.join(ROOT, "lmonitor", "engine.py")))
+chk("every part is loaded and exported", len(E._PARTS) == 15 and all(hasattr(E, n) for n in ("SystemInfo", "Telemetry", "FpsMonitor", "WhatsNew", "Paths")))
 chk("the project folder is still found", _os.path.exists(_os.path.join(E.Paths.HERE, "lmonitor", "engine", "__init__.py")))
 app_src = open(_os.path.join(ROOT, "lmonitor", "qt", "app.py"), encoding="utf-8").read()
 chk("file control only from source, without admin", 'if ctl and "--no-admin" in sys.argv and not getattr(sys, "frozen", False):' in app_src)

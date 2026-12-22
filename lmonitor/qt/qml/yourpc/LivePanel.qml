@@ -3,12 +3,13 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 import "parts"
+import "../components/scale.js" as Scale
 import "fmt.js" as F
 
 // Next to the picture on Home while nothing is opened (1.40.0): this computer, "Live usage" (GPU
-// and CPU tiles in the maker's own color with their last minute), every part with its reading (a
-// click opens it on the drawing), and the system: RAM, the latest warning, disk, network, the last
-// game. Real readings once a second from the existing sensor loop; numbers glide in 300 ms; "—"
+// and CPU tiles in the maker's own color with their last minute) and the system: the latest warning,
+// cooling over time, the last cooling test, network, the last game. 1.41.1: the parts (RAM, SSD, fans, heatsink, battery) are
+// only on the drawing next to it - they were here a second time - so all of it fits at 1280 x 800. Real readings once a second from the existing sensor loop; numbers glide in 300 ms; "—"
 // when a reading is missing. It scrolls when the window is small.
 Item {
     id: lp
@@ -17,6 +18,7 @@ Item {
     // what the rows need (never from height: the page sets height from this in a small window, and
     // while `wide` was still settling that made a binding loop)
     readonly property real contentHeight: col.height
+    readonly property var cool: backend.dashboard && backend.dashboard.cool_last ? backend.dashboard.cool_last : null
     readonly property var lv: page && page.yp ? page.yp : ({})
     readonly property var hw: page ? page.hw || ({}) : ({})
     readonly property var cards: page ? page.cards || ({}) : ({})
@@ -27,13 +29,6 @@ Item {
     readonly property var net: lv.network || ({})
     readonly property var last: page && page.now ? page.now.last || null : null
     readonly property bool hasGpu: hw.gpu ? hw.gpu.discrete === true : false
-    readonly property var sysDrive: {
-        var d = (hw.drives || []).filter(function (x) { return x.letters && x.letters.indexOf("C:") >= 0 })
-        return d.length ? d[0] : ((hw.drives || [])[0] || null)
-    }
-    readonly property var sysLive: {
-        var l = sysDrive && lv.drives ? lv.drives[sysDrive.id] || ({}) : ({}), f = sysDrive && fast.drives ? fast.drives[sysDrive.id] : null
-        return f ? Object.assign({}, l, {read: f[0], write: f[1]}) : l }
     // the maker's own color, only in this panel: NVIDIA green, AMD Radeon red, Intel blue,
     // Ryzen orange (unknown maker: the page's heat / violet colors)
     function brand(kind) {
@@ -57,8 +52,8 @@ Item {
     readonly property string cpuMakerName: ({intel: "Intel", ryzen: "AMD Ryzen"})[cpuMaker] || ""
     readonly property string gpuMakerName: ({nvidia: "NVIDIA", radeon: "AMD Radeon", intel: "Intel"})[gpuMaker] || ""
 
-    function mb(v) { return F.known(v) ? (v / 1048576).toFixed(1) + " MB/s" : F.DASH }
-    function mbsDisk(v) { return F.known(v) ? v.toFixed(1) + " MB/s" : F.DASH }
+    // 1.41.1: in the unit that fits (B/s, KB/s, MB/s, or bits), the newest reading itself: "0.0 MB/s" stood still before
+    function speed(k, v) { var x = now(k, v); return F.known(x) ? Scale.net(x, backend.settings.net_unit) : F.DASH }
     function size(bytes) { return !F.known(bytes) ? F.DASH : bytes >= 1e9 ? (bytes / 1073741824).toFixed(1) + " GB" : Math.round(bytes / 1048576) + " MB" }
     function dur(secs) {
         if (!F.known(secs) || secs <= 0) return ""
@@ -73,7 +68,7 @@ Item {
         var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2)
         if (d.getTime() >= day0) return Tr.line(Tr.t("today") + " " + hm)
         if (d.getTime() >= day0 - 86400000) return d.getHours() >= 18 ? Tr.t("last night") : Tr.line(Tr.t("yesterday") + " " + hm)
-        return Qt.formatDate(d, "d MMM")
+        return Tr.date(t, false)
     }
 
     // a number that glides to its new value (300 ms), stepped by the page's one 50 Hz clock
@@ -100,40 +95,9 @@ Item {
         }
     }
     readonly property bool laptop: page ? page.laptop : false
-    readonly property var drives: (hw.drives || []).filter(function (x) { return x.kind !== "usb" })
-    readonly property real sinkT: {
-        var dg = laptop && hasGpu, v = F.heatsink(cpu.temp, cpu.power, dg ? gpu.temp : null, dg ? gpu.power : null)
-        return F.known(v) ? v : NaN
-    }
-    readonly property var fansL: lv.fans || []
     function deg(v) { return F.known(v) ? Math.round(v) + "\u00b0C" : F.DASH }
     function mhz(v) { return F.known(v) && v > 0 ? Math.round(v) + " MHz" : "" }
     function openPart(p) { if (page) page.open(p, -1, -1) }
-    // every part that has its own picture or page, with its first reading
-    readonly property var parts: {
-        var out = [{p: "ram", icon: "ram", n: "RAM", v: lv.ram ? Math.round(lv.ram.used / lv.ram.total * 100) + "%" : F.DASH}], seen = {}
-        drives.forEach(function (d) {
-            var k = d.kind === "nvme" ? "nvme" : d.kind === "hdd" ? "hdd" : "ssd"
-            if (seen[k]) return
-            seen[k] = 1
-            var l = lv.drives ? lv.drives[d.id] || ({}) : ({})
-            out.push({p: k, icon: k === "hdd" ? "hdd" : "disk", n: k === "hdd" ? "Hard drive" : "SSD", v: F.known(l.temp) ? Math.round(l.temp) + "\u00b0" : F.mbs(l.read)})
-        })
-        out.push({p: "fans", icon: "fan", n: "Fans", v: fansL.length ? F.rpm(Math.max.apply(null, fansL)) : F.DASH})
-        out.push({p: "pipes", icon: "thermo", n: laptop ? "Heat pipes" : "Heatsink", v: isNaN(sinkT) ? F.DASH : "\u2248 " + Math.round(sinkT) + "\u00b0"})
-        if (lv.battery) out.push({p: "battery", icon: "battery", n: "Battery", v: lv.battery.pct === null || lv.battery.pct === undefined ? "—" : Math.round(lv.battery.pct) + "%"})
-        out.push({p: "board", icon: "board", n: "Motherboard", v: ""})
-        return out
-    }
-    readonly property string partKey: parts.map(function (x) { return x.p }).join(" ")   // rebuilt only when a part comes or goes
-    readonly property var keys: partKey.split(" ")
-    function partOf(k) { return parts.filter(function (x) { return x.p === k })[0] || ({}) }
-    function pick(k) {
-        if (k === "pipes") openPart(laptop ? "pipes" : "cpu")       // a desktop's cooler is shown with the processor
-        else if (laptop && (k === "ssd" || k === "hdd")) openPart("nvme")   // a laptop's drawing has one place for the drives
-        else if (k === "board" && laptop) Window.window.goTo("Hardware")
-        else openPart(k)
-    }
     readonly property var alerts: backend.alerts.recent || []
     readonly property int alertsOpen: backend.alerts.open || 0
 
@@ -186,18 +150,15 @@ Item {
         Text { anchors.right: parent.right; text: "\u2193 " + parent.a; color: Tokens.cyan; font.family: Tokens.font; font.pointSize: 8.1; font.weight: Font.Bold }
         Text { anchors.right: parent.right; text: "\u2191 " + parent.b; color: Tokens.orange; font.family: Tokens.font; font.pointSize: 8.1; font.weight: Font.Bold }
     }
-    Glide { id: gr; target: lp.lv.ram ? lp.lv.ram.used : 0 }
-    Glide { id: gdr; target: lp.sysLive.read || 0 }
-    Glide { id: gdw; target: lp.sysLive.write || 0 }
-    Glide { id: gd; target: F.known(lp.fast.net_down) ? lp.fast.net_down : lp.net.down || 0 }
-    Glide { id: gup; target: F.known(lp.fast.net_up) ? lp.fast.net_up : lp.net.up || 0 }
-
     Flickable {
         id: flick
         anchors.fill: parent; contentHeight: col.height; clip: true
         interactive: !lp.wide && contentHeight > height; boundsBehavior: Flickable.StopAtBounds
         Column {
-            id: col
+        id: col
+        width: parent.width; spacing: 12
+        Column {
+            id: rows
             width: parent.width; spacing: 8
             Item {                               // this computer
                 width: parent.width; height: 48
@@ -230,35 +191,11 @@ Item {
                        use: F.known(lp.fast.c_use) ? lp.fast.c_use : lp.cpu.use || 0; known: F.known(lp.fast.c_use) || F.known(lp.cpu.use); key: "c_use"
                        temp: lp.now("c_temp", lp.cpu.temp); clock: lp.now("c_clk", lp.cpu.clock); power: lp.now("c_pow", lp.cpu.power); onClicked: lp.openPart("cpu") }
             }
-            ListGroup {                          // the parts
-                width: parent.width; inset: true
-                opacity: lp.rowK(2); transform: Rise { i: 2 }
-                Repeater {
-                    model: lp.keys
-                    ListRow { readonly property var it: lp.partOf(modelData)
-                              minHeight: 42; icon: it.icon || ""; title: it.n || ""; value: it.v || ""
-                              clickable: true; onClicked: lp.pick(modelData)
-                              WhyDot { kind: "fan"; missing: modelData === "fans" && !lp.fansL.length } }
-                }
-            }
-            Item { width: 1; height: 1 }
             Text { x: 4; text: Tr.t("System"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold
                    opacity: lp.rowK(3) }
             ListGroup {
                 width: parent.width; inset: true
                 opacity: lp.rowK(4); transform: Rise { i: 4 }
-                ListRow {
-                    readonly property var r: lp.lv.ram || null
-                    icon: "ram"; title: "RAM"; noteLines: 2
-                    note: r ? Tr.line(Math.round(r.used / r.total * 100) + "% · " + (r.total - r.used).toFixed(1) + " GB " + Tr.t("free")) : ""
-                    clickable: true; onClicked: lp.pick("ram")
-                    Column { spacing: 5
-                             Text { anchors.right: parent.right; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.Bold
-                                    text: lp.lv.ram ? (gr.v * lp.countK).toFixed(1) + " / " + Math.round(lp.lv.ram.total) + " GB" : F.DASH }
-                             Rectangle { anchors.right: parent.right; width: 64; height: 6; radius: 3; color: Tokens.well
-                                         Rectangle { height: 6; radius: 3; color: Tokens.accent
-                                                     width: 64 * (lp.lv.ram ? Math.min(1, gr.v / lp.lv.ram.total) : 0) } } }
-                }
                 ListRow { icon: "bell"; title: "Recent alerts"; noteLines: 2
                           note: lp.alerts.length ? Tr.line(Tr.t(lp.alerts[0].title) + " · " + lp.alerts[0].when) : "No warnings so far"
                           clickable: true; onClicked: lp.Window.window.goTo("Hardware")
@@ -274,32 +211,39 @@ Item {
                     readonly property int days: { var d = 0; for (var i = 0; i < parts.length; ++i) d = Math.max(d, parts[i].days || 0); return d }
                     readonly property int matched: { var m = 0; for (var i = 0; i < parts.length; ++i) m = Math.max(m, parts[i].matched || 0); return m }
                     readonly property real clean: c && c.clean ? c.clean : 6
-                    icon: "fan"; title: "Cooling over time"; noteLines: 2
+                    icon: "fan"; title: "Cooling over time"; noteLines: 2; valueLow: true
                     note: !parts.length ? "Not enough games yet"
                           : !known ? (days < (c.need_days || 8) ? Tr.line(Tr.t("A fair comparison needs about 8 days of games: ") + days + Tr.t(" days so far"))
                                                                 : Tr.line(matched + Tr.t(" of 4 recent sessions compared so far")))
-                          : worst >= clean ? "Runs hotter than in its first week"
-                          : worst >= 3 ? "A little warmer than in its first week" : "Cooling as good as in its first week"
+                          : "Against its first week"                       // the value says how (Hardware has the whole sentence)
                     value: !known ? "" : Math.abs(worst) < 3 ? Tr.t("As before") : (worst > 0 ? "+" : "−") + Math.abs(Math.round(worst)) + "°"
                     valueColor: !known ? Tokens.sub : worst >= clean ? Tokens.hot : worst >= 3 ? Tokens.orange : Tokens.good
                     valueStrong: known && worst >= 3
                     clickable: true; onClicked: lp.Window.window.goTo("Hardware")
                 }
-                ListRow { icon: "bolt"; title: "Disk"; noteLines: 2
-                          note: lp.sysDrive ? Tr.t(F.driveLabel(lp.sysDrive.kind)) + " C:" : ""
-                          clickable: lp.sysDrive !== null && lp.sysDrive.kind !== "usb"
-                          onClicked: lp.pick(lp.sysDrive.kind === "nvme" ? "nvme" : lp.sysDrive.kind === "hdd" ? "hdd" : "ssd")
-                          Io { a: F.known(lp.sysLive.read) ? lp.mbsDisk(gdr.v) : F.DASH; b: F.known(lp.sysLive.write) ? lp.mbsDisk(gdw.v) : F.DASH } }
+                ListRow {                        // 1.41.1: the last cooling test: how it stands to the first one, and when
+                    id: coolTestRow
+                    objectName: "homeCoolTest"
+                    readonly property var vs: lp.cool ? lp.cool.vs || null : null
+                    // "3% better" is short enough for the row; "the same" says to what
+                    readonly property var words: !vs ? null : vs.tone === "good" || vs.tone === "warn" ? vs.short : vs.text
+                    icon: "thermo"; title: "Last cooling test"; noteLines: 2; valueLow: true
+                    note: lp.cool ? lp.when(lp.cool.when) : "Not tested yet"
+                    value: !lp.cool ? "" : !words ? F.DASH : Tr.lang === "fa" ? Tr.line(words[1]) : words[0]
+                    valueColor: !vs ? Tokens.sub : vs.tone === "good" ? Tokens.good : vs.tone === "warn" ? Tokens.warn : Tokens.sub
+                    clickable: true; onClicked: lp.Window.window.goTo("Cooling test")
+                }
                 ListRow { icon: "net"; title: "Network"; noteLines: 2
-                          note: Tr.line(F.join([lp.net.kind || lp.net.adapter || "", F.known(lp.net.today) ? Tr.t("today") + "\u00a0" + lp.size(lp.net.today).replace(" ", "\u00a0") : ""]))
+                          note: Tr.line(F.join([lp.net.kind || lp.net.adapter || "", lp.net.today ? Tr.t("today") + "\u00a0" + lp.net.today.replace(" ", "\u00a0") : ""]))
                           clickable: true; onClicked: lp.Window.window.goTo("Network usage")
-                          Io { a: F.known(lp.net.down) ? lp.mb(gd.v) : F.DASH; b: F.known(lp.net.up) ? lp.mb(gup.v) : F.DASH } }
+                          Io { objectName: "homeNet"; a: lp.speed("net_down", lp.net.down); b: lp.speed("net_up", lp.net.up) } }
                 ListRow { visible: lp.last !== null; icon: "game"; title: "Last game session"; noteLines: 2
                           note: lp.last ? Tr.line(F.join([lp.last.game, lp.when(lp.last.start), lp.dur(lp.last.duration)])) : ""
                           value: lp.last && F.known(lp.last.avg_fps) ? Math.round(lp.last.avg_fps) + " FPS" : F.DASH; valueColor: Tokens.accent; valueStrong: true
                           clickable: true; onClicked: lp.Window.window.goTo("Sessions") }
             }
             Item { width: 1; height: 6 }
+        }
         }
     }
 }

@@ -73,7 +73,7 @@ chk("maps: the GPU label names the hot spot", all('Tr.t("hot spot")' in read(*Q,
                                                    for f in ("LaptopScene.qml", "DesktopScene.qml")))
 chk("Hardware: the hot spot among the card's facts (1.40.0)", '["Hot spot", page.n0(page.yg.hot' in read(*Q, "pages", "HardwarePage.qml"))
 fa = read(*Q, "Lmonitor", "fa.js")
-chk("Persian", '"Hot spot": "نقطه داغ"' in fa and '"hot spot": "نقطه داغ"' in fa)
+chk("Persian", '"Hot spot": "هات‌اسپات"' in fa and '"hot spot": "نقطه داغ"' in fa)
 # a card without a hot spot: no empty item in the bar
 b = BK.Backend.__new__(BK.Backend)
 b.settings = types.SimpleNamespace(show={"g_temp": True, "g_hot": True}, __getitem__=None)

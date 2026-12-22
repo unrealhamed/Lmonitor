@@ -289,23 +289,36 @@ Item {
                 anchors.fill: parent; radius: 18; color: root.lt ? "#C3CAD4" : "#06080B"; border.width: 1; border.color: root.lt ? "#AEB6C2" : "#2A313B"
                 Rectangle {
                     id: scr
-                    x: 14; y: 14; width: root.bw - 28; height: root.bh - 36; radius: 6; color: root.lt ? "#E9EDF2" : "#0E1217"; clip: true
-                    readonly property real on: E.prog(root.openT, 3.95, 1.0, "ease")
-                    readonly property real bright: on < 0.25 ? on / 0.25 * 2.4 : E.lerp(2.4, 1, (on - 0.25) / 0.75)
-                    Image { anchors.fill: parent; asynchronous: true
-                            source: "screen_" + (root.lt ? "light" : "dark") + (Tr.rtl ? "_fa" : "_en") + ".png"
-                            sourceSize.width: 532; fillMode: Image.PreserveAspectCrop }
-                    Rectangle {                // the boot screen with the icon
-                        anchors.fill: parent; color: root.lt ? "#F4F6F9" : "#0B0E13"; opacity: 1 - E.prog(root.openT, 4.55, 0.35, "ease"); visible: opacity > 0.01
-                        Rectangle { anchors.centerIn: parent; width: 46; height: 46; radius: 13; color: Tokens.accent
-                                    readonly property real k: E.prog(root.openT, 4.05, 0.4, "pop")
-                                    scale: E.lerp(0.2, 1, k); opacity: Math.min(1, k * 3) }
+                    x: 14; y: 14; width: root.bw - 28; height: root.bh - 36; radius: 6; color: "#0E1217"; clip: true      // dark in the light theme too: a screen that is still off
+                    // 1.41.1: the screen boots Lmonitor - its logo, its name and a loading line in the app's own colours.
+                    // (It showed a picture of one particular laptop's Home page, the same on every PC.)
+                    Rectangle {
+                        anchors.fill: parent; color: "#0E1217"
+                        Rectangle {            // a soft glow of the accent behind the logo
+                            anchors.centerIn: parent; width: parent.width * 0.9; height: width; radius: width / 2
+                            gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(Tokens.accent.r, Tokens.accent.g, Tokens.accent.b, 0) }
+                                                 GradientStop { position: 0.5; color: Qt.rgba(Tokens.accent.r, Tokens.accent.g, Tokens.accent.b, 0.22) }
+                                                 GradientStop { position: 1; color: Qt.rgba(Tokens.accent.r, Tokens.accent.g, Tokens.accent.b, 0) } }
+                            opacity: E.prog(root.openT, 3.6, 0.7, "ease")       // glowing already when the inside comes into view
+                        }
+                        Column {
+                            anchors.centerIn: parent; spacing: 12
+                            readonly property real k: E.prog(root.openT, 3.6, 0.45, "pop")
+                            scale: E.lerp(0.4, 1, k); opacity: Math.min(1, k * 2.5)
+                            Image { anchors.horizontalCenter: parent.horizontalCenter; width: 64; height: 64; source: "../Lmonitor/logo.png"
+                                    sourceSize.width: 128; sourceSize.height: 128; smooth: true }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Lmonitor"; color: "#F2F5F9"
+                                   font.family: Tokens.fontDisplay; font.pixelSize: 22; font.weight: Font.Bold }
+                            Rectangle {        // the loading line
+                                anchors.horizontalCenter: parent.horizontalCenter; width: 120; height: 3; radius: 1.5; color: Qt.rgba(1, 1, 1, 0.12)
+                                Rectangle { height: parent.height; radius: 1.5; color: Tokens.accent
+                                            width: parent.width * E.prog(root.openT, 4.3, 1.4, "ease") }
+                            }
+                        }
                     }
-                    Rectangle { anchors.fill: parent; color: "white"; opacity: Math.max(0, Math.min(0.75, scr.bright - 1)) * 0.6 }
-                    Rectangle { anchors.fill: parent; color: root.lt ? "#A9B2BF" : "black"; opacity: Math.max(0, 1 - Math.min(1, scr.bright)) }
                 }
             }
-            Rectangle { anchors.fill: parent; radius: 18; color: root.lt ? "#7F8998" : "black"; opacity: 0.5 * (1 + root.lidC) }   // still turning up
+            Rectangle { anchors.fill: parent; radius: 18; color: "black"; opacity: 0.35 * (1 + root.lidC) }   // still turning up
         }
         // the screen's light on the keyboard
         Rectangle {

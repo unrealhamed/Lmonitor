@@ -16,12 +16,13 @@ Item {
     property string value: ""
     property color valueColor: Tokens.sub
     property bool valueStrong: false
+    property bool valueLow: false                 // the value on the note's line: the title gets the whole width
     property bool clickable: false
     property bool chevron: clickable
     property int minHeight: 46
     property bool big: false                      // larger texts (Hardware)
     property bool first: parent && parent.children.length > 0 && parent.children[0] === root
-    property real controlWidth: ctl.childrenRect.width + (valueT.visible ? valueT.implicitWidth + (ctl.childrenRect.width > 0 ? 8 : 0) : 0)
+    property real controlWidth: ctl.childrenRect.width + (valueT.visible && !valueLow ? valueT.implicitWidth + (ctl.childrenRect.width > 0 ? 8 : 0) : 0)
     default property alias control: ctl.data
     signal clicked()
     width: parent ? parent.width : 400
@@ -44,7 +45,7 @@ Item {
         width: parent.width - x - root.controlWidth - (root.chevron ? 40 : 16) - 12; spacing: 1
         Text { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: Tr.t(root.title); color: root.titleColor
                font.family: Tokens.font; font.pointSize: root.big ? 11 : 9.6; font.weight: Font.DemiBold }
-        Text { visible: root.note !== ""; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: root.noteLines; elide: Text.ElideRight
+        Text { id: noteT; visible: root.note !== ""; width: parent.width - (root.valueLow && valueT.visible ? valueT.implicitWidth + 10 : 0); wrapMode: Text.WordWrap; maximumLineCount: root.noteLines; elide: Text.ElideRight
                text: Tr.t(root.note); color: root.noteColor; font.family: Tokens.font; font.pointSize: root.big ? 9.8 : 8.3 }
     }
     Item {
@@ -55,7 +56,7 @@ Item {
         width: childrenRect.width; height: childrenRect.height
     }
     Text { id: valueT; visible: root.value !== ""; text: root.value; color: root.valueColor
-           anchors.right: parent.right; anchors.rightMargin: root.chevron ? 38 : 16; anchors.verticalCenter: parent.verticalCenter
+           anchors.right: parent.right; anchors.rightMargin: root.chevron ? 38 : 16; y: root.valueLow ? texts.y + noteT.y + (noteT.height - height) / 2 : (root.height - height) / 2
            font.family: Tokens.font; font.pointSize: root.big ? 10.6 : 9; font.weight: root.valueStrong ? Font.DemiBold : Font.Normal }
     Icon { visible: root.chevron; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
            name: "chev"; color: Tokens.dim; opacity: 0.75 }

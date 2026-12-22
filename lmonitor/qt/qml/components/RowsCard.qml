@@ -31,7 +31,7 @@ Card {
                        font.family: Tokens.font; font.pixelSize: sec.fs }
                 Text { id: val; visible: modelData.b !== ""; x: parent.width * 0.40; y: 8; width: parent.width * 0.60
                        horizontalAlignment: Text.AlignRight; wrapMode: Text.Wrap
-                       text: Tr.t(modelData.b)
+                       text: Tr.val(modelData.b)
                        color: modelData.kind === "row" && typeof modelData.c === "string" && modelData.c.charAt(0) === "#" ? modelData.c : Tokens.text
                        font.family: Tokens.font; font.pixelSize: sec.fs; font.bold: true }
                 Rectangle { visible: modelData.kind === "bar" && modelData.c !== null

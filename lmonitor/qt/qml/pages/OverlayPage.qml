@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import Lmonitor
 import "../components"
 
@@ -9,21 +8,24 @@ import "../components"
 // Then where it sits and F9 (on / off with a slide), and every other setting behind the big "Advanced
 // settings" button. Settings that match no preset show "Custom" and keep working as before. The graph
 // overlay's own settings (HudSettings) are under Advanced when Graph is chosen. Every control
-// writes through the backend (engine validation) and is saved to settings.json. The preview is the
-// same OverlayBar / OverlayCard / GraphHud the game shows.
+// writes through the backend (engine validation) and is saved to settings.json. The previews are the
+// same OverlayBar / OverlayCard / GraphHud the game shows. 1.41.1: the five presets come first, in large tiles - every
+// tile shows its own overlay, the real component, big enough to read - then one small card with the place picker and F9.
+// 1.41.1: the previews are fixed pictures with sample numbers (backend.sampleBars / sampleHuds, engine OverlaySample):
+// no readings, no timers, no motion. They are drawn again only when a setting, the theme or the language changes the
+// way they look (live, the page took 30 - 50 % of a processor core). The page takes one thing from the readings: which
+// ones a game's overlay cannot get on this PC (backend.overlayHints, told only when it changes).
 Item {
     id: page
     readonly property var s: backend.settings
-    Component.onCompleted: { backend.setOverlayPageOpen(true); if (isGraph) backend.setHudPageOpen(true) }
-    Component.onDestruction: { backend.setOverlayPageOpen(false); if (isGraph) backend.setHudPageOpen(false) }
+    Component.onCompleted: backend.refreshSamples()
     readonly property bool isCard: s.ov_design === "card"     // the card shows a fixed set: no density, no metrics
     readonly property var place: backend.overlayPlace
     readonly property string preset: backend.overlayPreset
     readonly property bool isGraph: preset === "graph"
     property int hudN: 0                                           // the graph overlay shown and set: 0 / 1
     readonly property var h: backend.hudStyles[hudN] || ({})
-    readonly property var hudRel: (backend.hudStates[hudN] || ({rel: {x: 1, y: 0}})).rel
-    onIsGraphChanged: backend.setHudPageOpen(isGraph)              // its preview reads live charts
+    readonly property var hudRel0: (backend.hudStates[0] || ({rel: {x: 1, y: 0}})).rel
     property alias more: disc.open
     property alias advanced: adv.open
     component Note: Text { color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.3; wrapMode: Text.WordWrap; lineHeight: 1.1 }
@@ -38,6 +40,12 @@ Item {
         Text { id: ct; anchors.centerIn: parent; text: ch.text; color: ch.on ? Tokens.accent : Tokens.text
                font.family: Tokens.font; font.pointSize: 8.4; font.weight: ch.on ? Font.DemiBold : Font.Normal }
         MouseArea { id: cma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ch.clicked() }
+    }
+    // a bar in a tile: one with many numbers stands there line by line (flat it would be cut or too small to read)
+    component TileBar: OverlayBar {
+        still: true
+        readonly property int numbers: (model && model.groups ? model.groups : []).reduce(function (n, g) { return n + g.items.length }, 0)
+        style: numbers > 6 ? Object.assign({}, backend.settings, {layout: "v"}) : backend.settings
     }
     property Component acts: Component {
         Row { spacing: 10
@@ -56,57 +64,6 @@ Item {
             id: body
             width: flick.width; spacing: 14
 
-            Card {                                  // the preview over a game picture
-                id: prev
-                width: parent.width; height: scene.height + 48 + (gaps.visible ? gaps.height + 8 : 0)
-                ScenePreview {
-                    id: scene
-                    y: 10; anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(parent.width - 20, page.height * 0.56 * 16 / 9); height: width * 9 / 16
-                    fx: page.isGraph ? page.hudRel.x : page.place.x; fy: page.isGraph ? page.hudRel.y : page.place.y
-                    minScale: 0.3
-                    overlay: page.isGraph ? ovHud : page.isCard ? ovCard : ovBar        // also while it is switched off
-                    onPlaced: function (x, y) { if (page.isGraph) backend.placeHud(page.hudN, x, y); else backend.placeOverlay(x, y) }
-                }
-                Note { anchors.horizontalCenter: parent.horizontalCenter; y: scene.y + scene.height + 11
-                       text: !backend.overlayOn ? Tr.t("Preview - the overlay is off. Turn it on to see it in games.")
-                             : page.isGraph ? Tr.t("Preview - real numbers from the last minutes. Drag it to place it.")
-                             : backend.overlay.groups.length > 0 ? Tr.t("Live preview - the numbers the game shows")
-                             : Tr.t("Preview - demo numbers. In a game the real ones show here.") }
-                Row {                               // 1.41.0: readings the overlay cannot show here, each with its reason
-                    id: gaps
-                    objectName: "missingRow"
-                    readonly property var st: backend.dashboard.status || ({})
-                    readonly property var why: backend.dashboard.why || ({})
-                    readonly property var items: {
-                        var out = []
-                        if (backend.dashboard.ready) {
-                            if (st.cpu_sensor === false) out.push({k: "cpu", t: "CPU temperature"})
-                            if (st.gpu_sensor === false) out.push({k: "gpu", t: "GPU temperature"})
-                            if (why.fps && why.fps.cause !== "nogame" && why.fps.cause !== "unsupported") out.push({k: "fps", t: "FPS"})
-                        }
-                        return out
-                    }
-                    visible: items.length > 0
-                    anchors.horizontalCenter: parent.horizontalCenter; y: scene.y + scene.height + 32; spacing: 12
-                    Text { text: Tr.t("Shows -- in games:"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
-                           anchors.verticalCenter: parent.verticalCenter }
-                    Repeater {
-                        model: gaps.items
-                        Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter
-                              Text { text: Tr.t(modelData.t); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold
-                                     anchors.verticalCenter: parent.verticalCenter }
-                              WhyDot { kind: modelData.k; missing: true; anchors.verticalCenter: parent.verticalCenter } }
-                    }
-                }
-                Component { id: ovBar
-                    OverlayBar { model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview; style: backend.settings } }
-                Component { id: ovCard
-                    OverlayCard { objectName: "previewCard"; model: backend.overlay.card ? backend.overlay : backend.preview; style: backend.settings } }
-                Component { id: ovHud
-                    GraphHud { info: backend.huds[page.hudN] || ({items: [], accent: "#35d6ff"}); style: page.h; animate: page.visible } }
-            }
-
             Card {                                  // ---- the presets
                 width: parent.width; height: presetCol.height + 32
                 Column {
@@ -114,10 +71,13 @@ Item {
                     x: 18; y: 16; width: parent.width - 36; spacing: 12
                     Text { objectName: "presetTitle"; text: Tr.t("Choose your overlay"); color: Tokens.text; font.family: Tokens.font
                            font.pointSize: 10; font.weight: Font.DemiBold }
-                    Row {
+                    Item {              // 1.41.1: all of one size: five in a row in a wide window, else three and two in the middle
                         id: presets
-                        width: parent.width; spacing: 10
-                        readonly property real w: (width - 40) / 5
+                        readonly property bool wide: width >= 1240
+                        readonly property real w: Math.floor(wide ? (width - 48) / 5 : (width - 24) / 3)
+                        readonly property real h: (wide ? 190 : 168) + 66
+                        width: parent.width; height: wide ? h : 2 * h + 12
+                        function px(i) { return wide || i < 3 ? i * (w + 12) : Math.round((width - 2 * w - 12) / 2) + (i - 3) * (w + 12) }
                         Repeater {          // 1.41.0: + Custom; the card is called "Dashboard" (the key stays "card")
                             model: [{key: "minimal", icon: "overlay", title: "Minimal", note: "A slim bar: FPS and usage."},
                                     {key: "full", icon: "sliders", title: "Full", note: "The bar with every number and the frame graph."},
@@ -128,46 +88,102 @@ Item {
                                 id: tile
                                 objectName: "preset_" + modelData.key
                                 readonly property bool on: page.preset === modelData.key
-                                width: presets.w; height: 92; radius: 12
+                                x: presets.px(index); y: presets.wide || index < 3 ? 0 : presets.h + 12; width: presets.w; height: presets.h; radius: 12
                                 color: on ? Tokens.accentA(0.12) : tma.containsMouse ? Qt.tint(Tokens.cardHi, Tokens.fg(0.05)) : Tokens.cardHi
                                 border.width: on ? 1.5 : 1; border.color: on ? Tokens.accentA(0.6) : Tokens.line
+                                ScenePreview {              // the overlay of this preset, small: a fixed picture
+                                    id: tileScene
+                                    objectName: "tilePreview_" + modelData.key
+                                    x: 6; y: 6; width: parent.width - 12; height: presets.wide ? 190 : 168
+                                    // 1.41.1: always the whole overlay, as big as the tile allows
+                                    draggable: false; still: true; minScale: 0.2; clip: true; sceneRadius: 9
+                                    fx: modelData.key === "graph" ? page.hudRel0.x : page.place.x
+                                    fy: modelData.key === "graph" ? page.hudRel0.y : page.place.y
+                                    overlay: modelData.key === "graph" ? tileHud : modelData.key === "card" ? tileCard
+                                             : modelData.key === "minimal" ? tileMin : modelData.key === "full" ? tileFull : tileCustom
+                                }
                                 Column {
-                                    x: 12; y: 12; width: parent.width - 24; spacing: 5
-                                    Icon { name: modelData.icon; size: 18; color: tile.on ? Tokens.accent : Tokens.sub }
+                                    x: 12; y: tileScene.y + tileScene.height + 8; width: parent.width - 24; spacing: 2
                                     Text { width: parent.width; text: Tr.t(modelData.title); elide: Text.ElideRight
                                            color: tile.on ? Tokens.accent : Tokens.text; font.family: Tokens.font
                                            font.pointSize: 9.6; font.weight: Font.DemiBold }
-                                    Note { width: parent.width; text: Tr.t(modelData.note); maximumLineCount: 2; elide: Text.ElideRight }
+                                    Note { width: parent.width; text: Tr.t(modelData.note); maximumLineCount: 1; elide: Text.ElideRight }
                                 }
                                 MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: { backend.setOverlayPreset(modelData.key); if (modelData.key === "custom") page.advanced = true } }
                             }
                         }
                     }
+                    Note { objectName: "sampleNote"; width: parent.width; text: Tr.t("Preview with sample values") }
                     Note { width: parent.width; visible: page.preset === "custom"
                            text: Tr.t("Custom: pick what the bar shows and how it looks under Advanced settings. Your picks stay saved when you try another overlay.") }
                 }
             }
 
-            Row {                                   // ---- where it sits, its hotkey
-                width: parent.width; spacing: 14
-                readonly property real w: (width - 14) / 2
-                ListGroup {
-                    width: parent.w; title: "Position"
-                    ListRow { title: "Place on screen"; note: "Pick a spot, or drag it in the preview."
+            Card {                                  // ---- 1.41.1: where it sits and F9, in one small card (no large preview)
+                id: placeCard
+                objectName: "placeCard"
+                readonly property bool side: width >= 860           // both side by side, else one under the other
+                readonly property real w: side ? width / 2 : width
+                width: parent.width; height: placeRows.height + (under.visible ? under.height + 16 : 0)
+                Flow {
+                    id: placeRows
+                    width: parent.width
+                    ListRow { id: posRow; objectName: "posRow"; first: true; width: placeCard.w
+                              height: placeCard.side ? Math.max(implicitHeight, f9Row.implicitHeight) : implicitHeight
+                              title: "Place on screen"; note: "Pick a spot for the overlay."
                               PosGrid { columns: 3
                                         cells: page.isGraph ? ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]
                                                             : ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]
                                         value: page.isGraph ? (page.h.hud_pos || "") : page.s.pos
+                                        at: page.isGraph ? (backend.hudStates[page.hudN] || ({rel: null})).rel : page.place      // dragged: the nearest spot
                                         onPicked: function (v) { if (page.isGraph) backend.setHudSetting(page.hudN, "hud_pos", v); else backend.setSetting("pos", v) } } }
-                }
-                ListGroup {
-                    width: parent.w; title: "Hotkey"
-                    ListRow { objectName: "f9Row"; icon: "key"; title: "F9 turns the overlay on and off"; noteLines: 2   // 1.41.0: every overlay
+                    ListRow { id: f9Row; objectName: "f9Row"; icon: "key"; first: placeCard.side; width: placeCard.w      // 1.41.0: every overlay
+                              height: placeCard.side ? posRow.height : implicitHeight
+                              title: "F9 turns the overlay on and off"; noteLines: 3
                               note: page.s.f9_on !== false ? "Press F9 in a game: it slides in. Press it again: it slides out."
                                                            : "Off: F9 does nothing. Use the switch at the top."
                               ToggleSwitch { checked: page.s.f9_on !== false; onToggled: function (v) { backend.setSetting("f9_on", v) } } }
                 }
+                Rectangle { visible: placeCard.side; x: Math.round(placeCard.w); y: 14; width: 1; height: placeRows.height - 28; color: Tokens.line }
+                Column {
+                    id: under
+                    x: 16; y: placeRows.height + 2; width: parent.width - 32; spacing: 8
+                    visible: gaps.visible || offNote.visible
+                    Note { id: offNote; objectName: "offNote"; width: parent.width; visible: !backend.overlayOn
+                           text: Tr.t("The overlay is off. Turn it on to see it in games.") }
+                    Flow {                              // readings this PC does not give the overlay, each with its reason
+                        id: gaps
+                        objectName: "missingRow"
+                        width: parent.width
+                        readonly property var items: backend.overlayHints.gaps || []
+                        visible: items.length > 0
+                        spacing: 8
+                        Text { text: Tr.t("Not readable in games:"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
+                               height: 26; verticalAlignment: Text.AlignVCenter }
+                        Repeater {
+                            model: gaps.items
+                            Rectangle {                 // the reading's name, then its "i": one piece each
+                                width: gapRow.width + 18; height: 26; radius: 13; color: Tokens.well
+                                Row { id: gapRow; anchors.centerIn: parent; spacing: 6
+                                      Text { text: Tr.t(modelData.t); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold
+                                             anchors.verticalCenter: parent.verticalCenter }
+                                      WhyDot { kind: modelData.k; missing: true; anchors.verticalCenter: parent.verticalCenter } }
+                            }
+                        }
+                    }
+                }
+                // the preset tiles' overlays (the same components, each preset's own numbers)
+                Component { id: tileMin; TileBar { model: backend.sampleBars.minimal } }
+                Component { id: tileFull; TileBar { model: backend.sampleBars.full } }
+                Component { id: tileCustom; TileBar { model: backend.sampleBars.custom } }
+                Component { id: tileCard; OverlayCard { still: true; model: backend.sampleBars.card; style: backend.settings } }
+                Component { id: tileHud                 // three charts and more stand two by two in the tile, so they can be read
+                    GraphHud {
+                        readonly property var st: backend.hudStyles[0] || ({})
+                        info: backend.sampleHuds[0]; animate: false
+                        style: (st.hud_items || []).length > 2 && st.hud_layout !== "h" ? Object.assign({}, st, {hud_layout: "grid"}) : st
+                    } }
             }
 
             Rectangle {                     // ---- 1.41.0: Advanced is a big button now (the small link went unseen)
@@ -268,7 +284,7 @@ Item {
                         visible: page.more
                         width: parent.width; title: "More options"
                         ListRow { title: "Show on"
-                                  Segmented { model: ["Primary (Windows)"].concat(backend.screens.map(function (x) { return x.replace("\\\\.\\", "") }))
+                                  Segmented { model: ["Primary (Windows)"].concat(backend.screenLabels)
                                               index: ["primary"].concat(backend.screens).indexOf(page.s.monitor)
                                               onPicked: function (i) { backend.setSetting("monitor", ["primary"].concat(backend.screens)[i]) } } }
                         ListRow { icon: "motion"; title: "Move with mouse"; note: backend.moving ? "Drag the bar, then press Done" : "Drag it on the real screen - the position is saved"
@@ -312,7 +328,7 @@ Item {
                                   Pill { small: true; label: Tr.t("Reset"); onClicked: backend.forgetGameProfile() } }
                         ListRow {                   // anti-cheat safe mode
                             id: safeRow
-                            readonly property var safe: backend.dashboard.safe || ({active: false, game: ""})
+                            readonly property var safe: backend.overlayHints.safe
                             icon: "shield"; title: "Anti-cheat safe mode"
                             note: safe.active ? Tr.line(Tr.t("Active now") + (safe.game ? "  ·  " + safe.game : "")) : Tr.t("Not active now")
                             Segmented { model: ["Automatic", "Always on", "Off"]

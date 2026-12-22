@@ -9,11 +9,31 @@ function watts(v) { return known(v) ? Math.round(v) + " W" : DASH }
 function ghz(mhz) { return known(mhz) && mhz > 0 ? (mhz / 1000).toFixed(2) + " GHz" : "" }
 function gb(v, d) { return known(v) ? v.toFixed(d === undefined ? 1 : d) + " GB" : DASH }
 function size(gbv) { return !known(gbv) ? "" : gbv >= 1000 ? (gbv / 1000).toFixed(gbv >= 10000 ? 0 : 1).replace(/\.0$/, "") + " TB" : Math.round(gbv) + " GB" }
-function rpm(v) { if (!known(v)) return DASH
-                  var s = String(Math.round(v)); return (s.length > 3 ? s.slice(0, -3) + " " + s.slice(-3) : s) + " rpm" }
+function rpm(v) { return known(v) ? Math.round(v) + " rpm" : DASH }
+// every fan of the PC in one text, the same on every page (1.41.1): "2500 / 2800 rpm"; more than three: "800 - 1400 rpm"
+function fans(a) {
+    a = (a || []).filter(known).map(Math.round)
+    if (!a.length) return DASH
+    return (a.length > 3 ? Math.min.apply(null, a) + " - " + Math.max.apply(null, a) : a.join(" / ")) + " rpm"
+}
+// the small capitals of a label; a name with its own capitals keeps them ("NVMe", "eMMC", 1.41.1)
+function caps(s) { return String(s).split(" ").map(function (w) { return /[A-Z].*[A-Z]/.test(w) ? w : w.toUpperCase() }).join(" ") }
 function mbs(v) { return known(v) ? (v >= 100 ? Math.round(v) : v.toFixed(1)) + " MB/s" : DASH }
-// a drive's type as Windows reports it (hw_ident.drive_kind); an unknown one is just "Drive" - never a guessed "SSD"
-function driveLabel(k) { return k === "nvme" ? "NVMe" : k === "hdd" ? "HDD" : k === "sata_ssd" ? "SSD" : k === "emmc" ? "eMMC" : "Drive" }
+// a drive's type as Windows reports it (hw_ident.drive_kind); an unknown one is just "Drive" - never a guess.
+// One rule for the drawing, its panel, the detail pictures and Hardware.
+function driveLabel(k) { return k === "nvme" ? "NVMe" : k === "hdd" ? "HDD" : k === "sata_ssd" ? "SATA SSD" : k === "sata_m2" ? "SATA M.2" : k === "emmc" ? "eMMC" : "Drive" }
+function driveType(d) { var k = d ? d.kind : ""                            // in full, for a line of text
+                        return k === "nvme" ? "NVMe SSD" : k === "sata_m2" ? (d.form === "mSATA" ? "mSATA SSD" : "M.2 SATA SSD") : k === "sata_ssd" ? "SATA SSD"
+                             : k === "hdd" ? "Hard drive" : k === "emmc" ? "eMMC" : k === "usb" ? "USB drive" : d && d.media === "SSD" ? "SSD" : "Drive" }
+function isM2(d) { return d.kind === "nvme" || d.kind === "sata_m2" }
+// which part of the drawing a drive is (and which detail picture opens)
+function drivePart(d) { return ({nvme: "nvme", sata_m2: "m2sata", sata_ssd: "ssd", hdd: "hdd"})[d.kind] || "drive" }
+function isSystem(d) { return (d.letters || []).indexOf("C:") >= 0 }
+function driveList(hw) {                 // the drives inside the PC, the system drive first
+    var l = ((hw || {}).drives || []).filter(function (d) { return d.kind !== "usb" })
+    return l.filter(isSystem).concat(l.filter(function (d) { return !isSystem(d) }))
+}
+function driveOf(hw, part) { return driveList(hw).filter(function (d) { return drivePart(d) === part })[0] || {} }
 // the battery: rate with its sign (+ charging, - discharging, 0 = nothing flows), Wh, health
 function rateW(v) { return known(v) ? (v > 0.05 ? "+" : v < -0.05 ? "−" : "") + Math.abs(v).toFixed(Math.abs(v) < 10 && v !== 0 ? 1 : 0) + " W" : DASH }
 function wh(v) { return known(v) ? v.toFixed(v < 100 ? 1 : 0) + " Wh" : DASH }

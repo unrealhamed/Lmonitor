@@ -109,7 +109,7 @@ Column {
                           Segmented { model: ["Smooth", "Power saver"]; index: hs.h.hud_motion === "saver" ? 1 : 0
                                       onPicked: function (i) { backend.setHudSetting(hs.n, "hud_motion", i === 1 ? "saver" : "smooth") } } }
                 ListRow { icon: "monitor"; title: "Show on"
-                          Segmented { model: ["Primary (Windows)"].concat(backend.screens.map(function (x) { return x.replace("\\\\.\\", "") }))
+                          Segmented { model: ["Primary (Windows)"].concat(backend.screenLabels)
                                       index: ["primary"].concat(backend.screens).indexOf(hs.h.hud_monitor)
                                       onPicked: function (i) { backend.setHudSetting(hs.n, "hud_monitor", ["primary"].concat(backend.screens)[i]) } } }
             }

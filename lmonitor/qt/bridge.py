@@ -18,7 +18,7 @@ from PySide6.QtGui import QDesktopServices, QFontDatabase
 
 from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
-from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, Settings, Theme, WinApi, sys32
+from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, OverlayPresets, Profiles, Settings, Theme, WinApi, sys32
 from lmonitor.qt.tools import Tools
 
 
@@ -27,6 +27,7 @@ class Bridge(QObject):
     rangeChanged = Signal()
     settingsChanged = Signal()
     overlayChanged = Signal()
+    previewChanged = Signal()          # new numbers or other settings: the window's previews
     movingChanged = Signal()
     hardwareChanged = Signal()
     qmlErrorsChanged = Signal()
@@ -35,6 +36,9 @@ class Bridge(QObject):
     hudChanged = Signal()
     liveChanged = Signal()
     hudStateChanged = Signal()
+    sampleBarsChanged = Signal()       # the Overlay page's fixed previews look different now (a setting changed)
+    sampleHudsChanged = Signal()
+    overlayHintsChanged = Signal()
     _sampled = Signal(dict)            # worker thread -> UI thread
     _overlay_sampled = Signal(dict)
     _hud_sampled = Signal(object)
@@ -73,12 +77,16 @@ class Bridge(QObject):
         self._qml_errors = []
         self._set_cache = self._prev_cache = self._fonts = self._ui_cache = None
         self._last_texts = {}
+        self._prev_src = None
+        self.overlayChanged.connect(self.previewChanged)
+        self.settingsChanged.connect(self.previewChanged)
+        self.settingsChanged.connect(self.refreshSamples)
         self._bar_game = False                   # the bar showed a game's FPS last time (fast readings)
         self.host = None                         # OverlayHost (set by app.py)
         self.hud_hosts = []                      # HudHost x2: the graph overlays (set by app.py)
         self._hud = [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
         self._live = {}                          # the window's small live charts (live_view)
-        self._hud_page = False                   # the Graph overlay page is open (preview)
+        self._hud_page = False                   # the first-run screens show the graph overlay (live)
         self._graph_fast = False                 # a page shows real-time charts
         self.tools = Tools(backend, self, self)
         self.tools.pause(not self._ui_visible)        # started at sign-in: only the tray
@@ -140,6 +148,8 @@ class Bridge(QObject):
         self._upd_timer = QTimer(self)
         self._upd_timer.setInterval(self.UPDATE_EVERY_MS)
         self._upd_timer.timeout.connect(self._auto_check)
+        self._upd_timer.timeout.connect(self._cool_reminder)      # 1.41.1: off unless switched on
+        QTimer.singleShot(60000, self._cool_reminder)
         self._upd_timer.start()
 
     # ---- updates (GitHub Releases, see lmonitor/updater.py)
@@ -581,6 +591,7 @@ class Bridge(QObject):
             self._wake.wait(max(0.05, period - (time.monotonic() - started)))
             self._wake.clear()
 
+    _nu_first, _born = False, time.monotonic()      # Windows' network records: read once by themselves
     BAR_FPS_PERIOD = 0.1         # s; the bar's FPS 10 times a second (1.40.0: was 0.2)
 
     def _overlay_loop(self):
@@ -592,7 +603,6 @@ class Bridge(QObject):
             try:
                 b = self._b
                 shown = self.host is not None and self.host.wanted()
-                wanted = shown or (self._ov_page and self._ui_visible and not self._covered)
                 hud = self._hud_wanted()
                 fps_in_bar = shown and b.overlay_model.need().get("FPS")
                 now = time.monotonic()
@@ -602,14 +612,19 @@ class Bridge(QObject):
                     if b.safe_tick() != was:            # anti-cheat safe mode switched
                         self._wake.set()
                     b.ensure_fps(fps_in_bar or (hud and b.hud_wants_fps()))
+                    if self._ui_visible and not self._nu_first and now - self._born > 12:
+                        self._nu_first = b.usage_first_read()
                     if b.game_tick():                   # a game started / ended
                         self._game_switched.emit()
+                    # 1.41.0: the PC check's full scan by itself (daily / after an update; the Tools poll follows
+                    # scanner.version, so the page shows it without a call from this thread)
+                    b.auto_scan_tick()
                     if b.settings["sessions_on"] or b.sessions.bench:
                         b.sessions.tick()
                     if b.sessions.bench_done:           # a benchmark ended: say so next to the clock
                         done, b.sessions.bench_done = b.sessions.bench_done, None
                         self._bench_finished.emit(done[1])
-                if wanted:
+                if shown:
                     # 1.30.1: while a game draws, the sensors of the bar are read every 0.5 s too
                     texts = b.overlay_read(game=bool(fps_in_bar and self._bar_game))
                     self._last_texts = texts
@@ -659,6 +674,7 @@ class Bridge(QObject):
     def _on_sampled(self, data):
         self._d = data
         self.dashboardChanged.emit()
+        self._update_hints()
         if self._hw_tab >= 0 and self._hw_open:
             self._load_hw()
 
@@ -697,17 +713,9 @@ class Bridge(QObject):
             Logger.error("hud preview")
             return [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
 
-    _ov_page = False                         # the Overlay page is open: its preview has live numbers
-
-    @Slot(bool)
-    def setOverlayPageOpen(self, on):
-        """The Overlay page shows the bar / card also while it is switched off: read its numbers."""
-        self._ov_page = bool(on)
-        self._ov_wake.set()
-
     @Slot(bool)
     def setHudPageOpen(self, on):
-        """The settings page shows a live preview: read the HUD values while it is open."""
+        """The first-run screens show the graph overlay with live numbers: read its values while they are open."""
         self._hud_page = self._b.hud_page_open = bool(on)
         self._ov_wake.set()
         if on:
@@ -888,14 +896,14 @@ class Bridge(QObject):
         except Exception:
             Logger.error("network usage view")
             self._nu_view = {"state": "error", "error": "See error.log"}
-        n["seen"] = self._b.net_usage.version
+        n["seen"], n["t"], n["lang"] = self._b.net_usage.version, time.monotonic(), self._b.settings["language"]
         self.netUsageChanged.emit()
 
     def _nu_poll(self):
-        if self._b.net_usage.version != self._nu["seen"]:
+        # (the page stays open: today's number goes on, at the pace of Home's, 1.41.1)
+        # ... and the day names follow the language at once
+        if self._b.net_usage.version != self._nu["seen"] or self._b.settings["language"] != self._nu.get("lang") or time.monotonic() - self._nu.get("t", 0) >= self._b.TODAY_EVERY:
             self._nu_build()
-        if not self._b.net_usage.busy:
-            self._nu_timer.stop()
 
     @Slot(bool)
     def setNetUsageOpen(self, on):
@@ -1024,13 +1032,72 @@ class Bridge(QObject):
             self._set_cache = d
         return self._set_cache
 
-    @Property("QVariantMap", notify=settingsChanged)
+    @Property("QVariantMap", notify=previewChanged)
     def preview(self):
-        """Bar structure for the live preview: real readings when the bar has
-        been reading, otherwise "--" (never a made-up number)."""
-        if self._prev_cache is None:
-            self._prev_cache = self._b.overlay_view(dict(self._last_texts))
+        """The bar and the card for every preview in the window: the newest readings; where there is none right now
+        (FPS without a game) the last real one, else "—" - never "N/A" or a made-up number (Backend.preview_texts)."""
+        t = self._last_texts
+        if self._prev_cache is None or self._prev_src is not t:
+            texts, last = self._b.preview_texts(t)
+            self._prev_cache, self._prev_src = dict(self._b.overlay_view(texts), last=last), t
         return self._prev_cache
+
+    # 1.41.1: the Overlay page's previews are fixed: sample numbers in the user's choice, order, colours and charts.
+    # Worked out again only when a setting changes, and told to the page only when the result is another one.
+    _smp_bars = _smp_huds = None
+
+    def _sample(self, what):
+        try:
+            return self._b.sample_bars() if what == "bars" else self._b.sample_huds()
+        except Exception:
+            Logger.error("overlay samples")
+            return {} if what == "bars" else [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
+
+    @Slot()
+    def refreshSamples(self):
+        """A setting changed / the page opens (the parts' brand colours are known only after the first reading)."""
+        if self._smp_bars is not None:
+            new = self._sample("bars")
+            if new != self._smp_bars:
+                self._smp_bars = new
+                self.sampleBarsChanged.emit()
+        if self._smp_huds is not None:
+            new = self._sample("huds")
+            if new != self._smp_huds:
+                self._smp_huds = new
+                self.sampleHudsChanged.emit()
+
+    @Property("QVariantMap", notify=sampleBarsChanged)
+    def sampleBars(self):
+        if self._smp_bars is None:
+            self._smp_bars = self._sample("bars")
+        return self._smp_bars
+
+    @Property("QVariantList", notify=sampleHudsChanged)
+    def sampleHuds(self):
+        if self._smp_huds is None:
+            self._smp_huds = self._sample("huds")
+        return self._smp_huds
+
+    # the only thing the Overlay page takes from the readings: which ones a game's overlay cannot get here, and safe
+    # mode - told when it changes, not with every reading
+    _ov_hints = {"gaps": [], "safe": {"active": False, "game": ""}}
+
+    def _update_hints(self):
+        d, gaps = self._d, []
+        can = d.get("can") or {}                # Backend.readable: the first-run screens ask the same
+        if d.get("ready"):
+            gaps = [{"k": k, "t": t} for k, t in (("cpu", "CPU temperature"), ("gpu", "GPU temperature"), ("fps", "FPS"))
+                    if can.get(k) == "missing"]
+        safe = d.get("safe") or {}
+        new = {"gaps": gaps, "safe": {"active": bool(safe.get("active")), "game": safe.get("game") or ""}}
+        if new != self._ov_hints:
+            self._ov_hints = new
+            self.overlayHintsChanged.emit()
+
+    @Property("QVariantMap", notify=overlayHintsChanged)
+    def overlayHints(self):
+        return self._ov_hints
 
     @Property("QVariantList", constant=True)
     def groups(self):
@@ -1131,6 +1198,16 @@ class Bridge(QObject):
     def screens(self):
         return self.host.screen_names() if self.host else []
 
+    @Property("QStringList", notify=hardwareChanged)
+    def screenLabels(self):
+        """The displays of `screens`, in the same order, with names for people."""
+        return self.host.screen_labels() if self.host else []
+
+    @Property("QVariantList", notify=hardwareChanged)
+    def screenHz(self):
+        """The refresh rates of `screens`, in the same order (QML's Screen does not tell it)."""
+        return self.host.screen_hz() if self.host else []
+
     def settingsTouched(self):
         self._ov_wake.set()                      # an overlay / chart may have been switched on
         self._set_cache = self._prev_cache = self._ui_cache = None
@@ -1163,6 +1240,14 @@ class Bridge(QObject):
         self._b.set_setting("alerts_on", bool(on))
         self.settingsTouched()
         self.alertsChanged.emit()
+
+    def _cool_reminder(self):
+        """Every three months, when switched on (Cooling test page): a calm message next to the clock."""
+        if self._b.cooling_due():
+            fa = self._b.settings["language"] == "fa"
+            self.trayInfo.emit("وقت آزمون خنک‌کننده است" if fa else "Time for a cooling test",
+                               "سه ماه گذشته است. آزمون تازه نشان می‌دهد رایانه هنوز به همان خنکی کار می‌کند یا نه." if fa else
+                               "Three months have passed. A new test shows whether this PC still stays as cool.")
 
     def _on_bench(self, text):
         fa = self._b.settings["language"] == "fa"

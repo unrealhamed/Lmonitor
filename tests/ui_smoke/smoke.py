@@ -46,6 +46,9 @@ ALTS = {
     "palette": [k for k, _, _ in _T.OVERLAY_PALETTES if k != "auto"],
 }
 SKIP = {"autostart_on": "writes the Windows sign-in list (tested by hand)"}
+# 1.41.1: values Lmonitor writes itself, not settings a person changes - the full scan's last version (the scan runs
+# by itself 3 minutes after the start in a new settings folder) and the game names read from game files
+INTERNAL = ("scan_ver", "game_titles")
 
 
 class Window:
@@ -243,7 +246,7 @@ def main(argv):
                 time.sleep(0.2)
             time.sleep(1.0)
             now = w.settings()
-            diff = [k for k in base if k not in ("x", "y", "hud_x", "hud_y", "hud2_x", "hud2_y", "seen_version", "intro_version")
+            diff = [k for k in base if k not in ("x", "y", "hud_x", "hud_y", "hud2_x", "hud2_y", "seen_version", "intro_version", "scan_ver", "game_titles")
                     and now.get(k) != base[k]]
             chk("every setting changed and put back (%d settings)" % len(ALTS), not diff, ", ".join(diff))
             # pages again with the changed look (dark, glass, Persian)
@@ -300,7 +303,7 @@ def main(argv):
                 time.sleep(1)
             chk("overlay bar / card / graph overlays on and off", w.settings()["hud_on"] == base["hud_on"])
             final = w.settings()
-            diff = [k for k in orig if k not in ("x", "y", "hud_x", "hud_y", "hud2_x", "hud2_y", "seen_version", "intro_version", "err_seen")
+            diff = [k for k in orig if k not in ("x", "y", "hud_x", "hud_y", "hud2_x", "hud2_y", "seen_version", "intro_version", "err_seen", "scan_ver", "game_titles")
                     and final.get(k) != orig[k]]
             chk("all settings as at the start", not diff, ", ".join(diff))
         # ---- measurements

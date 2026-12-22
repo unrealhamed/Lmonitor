@@ -213,7 +213,7 @@ chk("desktop: every cooler channel (CPU / OPT / pump / AIO) is the cooler's, not
     "function isCooler(n) { return /cpu|pump|aio|opt|liquid|water/i.test(n" in ds
     and "readonly property var caseChs: chs.filter(function (c) { return !sc.isCooler(c.name) })" in ds)
 chk("desktop: the second M.2 drive is named and can be clicked", "visible: sc.nvmes.length > 1; opacity: sc.tagK" in ds
-    and '["nvme", 214 - 4, 400,' in ds)
+    and '[sc.m2Parts[1] || "nvme", 214 - 4, 400,' in ds)
 chk("desktop: the 'Case fans' click area is where the label really is", '["fans", caseTag.x, caseTag.y, caseTag.width, caseTag.height, true]' in ds)
 chk("laptop: memory built onto the board still gets its label", "visible: sc.slots > 0 || !!lv.ram" in ls and "no memory slots reported" in ls)
 pn = read("lmonitor", "qt", "qml", "yourpc", "Panel.qml")

@@ -10,10 +10,6 @@ Item {
     readonly property var o: tools.opt
     readonly property int g: Tokens.gap
     readonly property bool busy: o.busy === true
-    property Component acts: Component {
-        Pill { icon: "refresh"; label: page.busy ? Tr.t("Working…") : Tr.t("Refresh"); onClicked: if (!page.busy) tools.optRefresh() }
-    }
-
     Flickable {
         id: flick
         anchors.fill: parent
@@ -24,7 +20,8 @@ Item {
             ResultBanner { id: banner; width: parent.width; result: page.o.last; onDismissed: tools.optDismiss() }
             Column {
                 width: parent.width; spacing: 10
-                SectionTitle { text: "Quick presets" }
+                // read again each time the page opens (tools.setPage); the icon does it now
+                SectionTitle { objectName: "optRefresh"; text: "Quick presets"; refresh: true; busy: page.busy; onRefreshed: tools.optRefresh(); z: 5 }
                 Row {                                        // ---- the presets, side by side
                     id: presets
                     width: parent.width; spacing: 14

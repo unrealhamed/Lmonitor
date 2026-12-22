@@ -22,12 +22,13 @@
 ## Why Lmonitor
 
 - **Your own PC, drawn.** Home draws your laptop's real cooling layout - fans, heat pipes, CPU, GPU, memory, drive, battery - with the live number on each part. Click a part to look inside.
-- **An overlay in one click.** Pick Minimal, Full, Dashboard, Graph or your own Custom bar and see it live before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game.
+- **An overlay in one click.** Pick Minimal, Full, Dashboard, Graph or your own Custom bar and see its design before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game.
 - **Share a game as a picture.** A clean card with your real FPS, lows, frame-time line and temperatures - story or wide, dark or light, English or Persian. Nothing is uploaded.
-- **A 5-minute cooling test.** Run it before and after cleaning your laptop and compare: temperature, speed held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
+- **A cooling test that knows when it is done.** It ends by itself when the temperature stands still. Run it before and after cleaning your laptop and compare: temperature, speed held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
 - **Know when it slowed down from heat.** The graphics driver's own "slowed down by heat" is recorded in every game and said in plain words, with what to do.
 - **"Why is my PC slow?"** A few seconds of watching, then plain words: which program, heat limit or Windows background job is slowing the PC right now.
-- **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures, what limited the frame rate, what would likely help, and how it compares with your earlier sessions.
+- **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures and what limited the frame rate: an FPS cap, the graphics card, the processor, power or heat. When a cap holds the game, it says what your PC could reach without it, from your own sessions.
+- **A grade for every part.** PC check gives the processor, graphics card, memory, storage, fans and battery an A, B or C from what Lmonitor already measured, says why, and offers one thing to do.
 - **Light, free and open source.** With the window hidden and the overlay bar on, Lmonitor used about **0.1 % of the processor** in our measurements. English and Persian, light and dark.
 
 ## Screenshots
@@ -46,7 +47,7 @@
     <td><img src="docs/screenshots/graphs-en.png" alt="Graphs"><br><sub><b>Graphs</b> - add the lines you want, each unit on its own scale</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/pc-check-en.png" alt="PC check"><br><sub><b>PC check</b> - "Is something slowing your PC right now?"</sub></td>
+    <td><img src="docs/screenshots/pc-check-en.png" alt="PC check"><br><sub><b>PC check</b> - every part graded, with the reason</sub></td>
     <td><img src="docs/screenshots/home-light-en.png" alt="Home in light mode"><br><sub><b>Light mode</b> - or dark, or like Windows</sub></td>
   </tr>
 </table>
@@ -58,9 +59,9 @@
 |---|---|
 | ![Overlay card](docs/screenshots/overlay-card-game.png) <br><sub>Overlay <b>Dashboard</b></sub> | ![Graph overlay](docs/screenshots/overlay-hud-game.png) <br><sub><b>Graph overlay</b> - live charts over the game</sub> |
 | ![Network usage](docs/screenshots/network-usage-en.png) <br><sub><b>Network usage</b> per day, part of the day and program</sub> | ![Settings](docs/screenshots/settings-en.png) <br><sub><b>Settings</b> - language, look, animations (Full / Power saver), Lite mode for older PCs</sub> |
-| ![Overlay settings](docs/screenshots/overlay-settings-en.png) <br><sub>Overlay settings with a live preview</sub> | ![Graph overlay settings](docs/screenshots/graph-overlay-en.png) <br><sub>Graph overlay settings</sub> |
+| ![Overlay settings](docs/screenshots/overlay-settings-en.png) <br><sub>Overlay page: every choice shows its design with sample numbers</sub> | ![Graph overlay settings](docs/screenshots/graph-overlay-en.png) <br><sub>Graph overlay settings</sub> |
 
-Screenshots from Lmonitor 1.40.4 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings. The overlay pictures show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings. The three pictures of the overlay over a scene are from 1.40.4: they show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install

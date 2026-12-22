@@ -27,9 +27,9 @@ Item {
     property string openPart: ""
     property bool busy: false
     readonly property var details: laptop ? ({cpu: "LaptopChips", gpu: "LaptopChips", pipes: "LaptopChips", ram: "RamSticks", nvme: "NvmeBoard",
-                                              battery: "BatteryCells"})
-                                          : ({gpu: "GpuExploded", cpu: "CpuCores", ram: "RamSticks", nvme: "NvmeBoard",
-                                              ssd: "SataBoard", hdd: "HddPlatter"})
+                                              m2sata: "NvmeBoard", ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox", battery: "BatteryCells"})
+                                          : ({gpu: "GpuExploded", cpu: "CpuCores", ram: "RamSticks", nvme: "NvmeBoard", m2sata: "NvmeBoard",
+                                              ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox"})
     // another part while one is open: the open one closes, then the new one opens (any view)
     property string pendingPart: ""
     function open(part, sx, sy) {
@@ -147,17 +147,7 @@ Item {
     Binding { target: Motion; property: "reduced"; value: page.cfg.ui_solid === true }
 
     // ---------------------------------------------------------------- on the window's toolbar
-    component Sw: Row {                                  // a switch with its name
-        id: sw
-        property string label: ""
-        property bool on: false
-        signal toggled(bool v)
-        spacing: 8
-        Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t(sw.label); color: Tokens.sub
-               font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
-        ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: sw.on; onToggled: function (v) { sw.toggled(v) } }
-    }
-    // 1.41.0: the overlay and Start with Windows in one soft box. The overlay's switch turns all
+    // The overlay in one soft box (1.41.1: Start with Windows is only in Settings). The overlay's switch turns all
     // overlays on / off (like the Overlay page); a click on its name opens a small menu with each
     // overlay's own switch - the bar or the dashboard (one window: one of them at a time) and the graph overlay.
     property bool ovMenu: false
@@ -184,13 +174,34 @@ Item {
         Item {
             id: actsRoot
             implicitWidth: actsCol.width; implicitHeight: actsCol.height
-            Column {
+            Row {                                       // 1.41.1: one line: what the PC is doing, then the switch
             id: actsCol
-            spacing: 6; opacity: page.headIn
+            spacing: 18; opacity: page.headIn
+            Row {
+                anchors.verticalCenter: parent.verticalCenter; spacing: 16
+                Row {                                   // the game in front, or idle
+                    spacing: 7
+                    Rectangle { width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
+                                color: page.game ? Tokens.ypHot : Tokens.dim }
+                    Text { text: page.game ? Tr.line(page.game.name + " · " + page.game.fps + " FPS") : Tr.t("Idle")
+                           color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
+                }
+                Text {                                  // laptop: on the charger / battery
+                    visible: page.laptop && page.yp !== null && page.yp.battery !== null
+                    readonly property var b: page.yp && page.yp.battery ? page.yp.battery : ({})
+                    text: Tr.line(Tr.t(b.plugged ? "Plugged in" : "On battery") + " · " + F.pct(b.pct))
+                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+                }
+                Text {                                  // the overlay (desktop)
+                    visible: !page.laptop
+                    text: Tr.line(Tr.t("Overlay") + " " + Tr.t(page.cfg.on ? "on" : "off"))
+                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+                }
+            }
             Rectangle {                                 // the switches, in one box like the panels
                 id: swBox
                 objectName: "homeSwitches"
-                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
                 width: swRow.width + 20; height: 36; radius: 18
                 color: Tokens.cardHi; border.width: 1; border.color: Tokens.line
                 Row {
@@ -213,35 +224,6 @@ Item {
                     }
                     ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: backend.overlayOn
                                    onToggled: function (v) { backend.setOverlayOn(v) } }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 18; color: Tokens.line }
-                    Sw { anchors.verticalCenter: parent.verticalCenter; label: "Start with Windows"; on: backend.autostart === true
-                         onToggled: function (v) { backend.setAutostart(v) } }
-                }
-            }
-            Row {
-                anchors.right: parent.right; spacing: 16
-                Row {                                   // the game in front, or idle
-                    spacing: 7
-                    Rectangle { width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
-                                color: page.game ? Tokens.ypHot : Tokens.dim }
-                    Text { text: page.game ? Tr.line(page.game.name + " · " + page.game.fps + " FPS") : Tr.t("Idle")
-                           color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
-                }
-                Text {                                  // laptop: on the charger / battery
-                    visible: page.laptop && page.yp !== null && page.yp.battery !== null
-                    readonly property var b: page.yp && page.yp.battery ? page.yp.battery : ({})
-                    text: Tr.line(Tr.t(b.plugged ? "Plugged in" : "On battery") + " · " + F.pct(b.pct))
-                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
-                }
-                Text {                                  // the overlay (desktop)
-                    visible: !page.laptop
-                    text: Tr.line(Tr.t("Overlay") + " " + Tr.t(page.cfg.on ? "on" : "off"))
-                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
-                }
-                Text {                                  // the last PC check
-                    visible: (page.st.covered || 0) > 0
-                    text: Tr.line(Tr.t("Health") + " " + page.st.score)
-                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
                 }
             }
             }

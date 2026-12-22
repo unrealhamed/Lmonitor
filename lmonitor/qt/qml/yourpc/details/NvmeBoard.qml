@@ -5,7 +5,7 @@ import "../parts"
 import "../draw.js" as D
 import "../fmt.js" as F
 
-// The M.2 drive with its heatsink (desktop) or sticker (laptop) lifted: the memory chips,
+// The M.2 drive (NVMe, or SATA: its connector has a second notch) with its heatsink (desktop) or sticker (laptop) lifted: the memory chips,
 // the cache and the controller. While Windows reads or writes, data runs along the board
 // (faster with more traffic); the bars below are the live read / write speed.
 Item {
@@ -16,15 +16,13 @@ Item {
     readonly property var bounds: [40, 160, 760, 360]
     readonly property var lv: page && page.yp ? page.yp : ({})
     readonly property var hw: page ? page.hw || ({}) : ({})
+    readonly property bool sata: part === "m2sata"              // the same stick with a SATA drive on it
     readonly property bool laptop: hw.kind === "laptop"
-    readonly property var drive: {
-        var dv2 = (hw.drives || []).filter(function (d) { return d.kind === "nvme" })
-        return dv2.length ? dv2[0] : ((hw.drives || [])[0] || ({}))
-    }
+    readonly property var drive: F.driveOf(hw, sata ? "m2sata" : "nvme")
     readonly property var dl: lv.drives && drive.id !== undefined ? lv.drives[drive.id] || ({}) : ({})
     readonly property real rd: dl.read || 0
     readonly property real wr: dl.write || 0
-    function bar(v, full) { return v > 0.05 ? Math.max(6, full * Math.min(1, Math.sqrt(v / 3500))) : 0 }
+    function bar(v, full) { return v > 0.05 ? Math.max(6, full * Math.min(1, sata ? v / 550 : Math.sqrt(v / 3500))) : 0 }
 
     property real lid: 0
     property real k: 0
@@ -46,7 +44,7 @@ Item {
     // ---- the board
     Rectangle { x: 70; y: 250; width: 460; height: 110; radius: 8; color: Tokens.ypPcb; border.width: 1; border.color: Tokens.ypPcbLine }
     Sketch { d: D.traces(76, 256, 448, 98, 18); stroke: Tokens.light ? "#A9D3C2" : "#1F4A3C"; opacity: 0.6 }
-    Sketch { d: { var s = ""; for (var i = 0; i < 10; ++i) s += D.rect(514, 262 + i * 9, 14, 5); return s } fill: "#C9A24A" }
+    Sketch { d: { var s = ""; for (var i = 0; i < 10; ++i) if (!(dv.sata && i === 1) && i !== 8) s += D.rect(514, 262 + i * 9, 14, 5); return s } fill: "#C9A24A" }
     Rectangle { x: 84; y: 296; width: 18; height: 18; radius: 9; color: Tokens.ypHole; border.width: 1; border.color: Tokens.ypLineHi }
     Rectangle {
         id: ctrl; x: 420; y: 276; width: 70; height: 58; radius: 4; border.width: 1; border.color: Tokens.ypLineHi
@@ -78,7 +76,7 @@ Item {
         Sketch { visible: !dv.laptop; d: D.fins(82, 250, 428, 110, 6, 2, true); fill: Tokens.light ? "#C3CAD4" : "#2E3540" }
         Rectangle { visible: dv.laptop; x: 110; y: 262; width: 300; height: 86; radius: 4; color: "#D8DCE3" }
         Text { visible: dv.laptop; x: 110; y: 296; width: 300; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-               text: "NVMe SSD " + F.size(dv.drive.size_gb).replace(" ", ""); color: "#2A303A"; font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.ExtraBold }
+               text: F.driveType(dv.drive) + " " + F.size(dv.drive.size_gb).replace(" ", ""); color: "#2A303A"; font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.ExtraBold }
     }
 
     // ---- read / write right now
@@ -106,5 +104,5 @@ Item {
              value: F.temp(dv.dl.temp); sub: dv.dl.health ? Tr.line(Tr.t("health: ") + Tr.t(dv.dl.health)) : "" }
     DLabel { id: lNand; ly: 220; px: 276; py: 272; delay: 1100; name: "Storage"
              value: F.size(dv.drive.size_gb) || F.DASH
-             sub: F.join([dv.drive.model || "", dv.drive.letters && dv.drive.letters.length ? dv.drive.letters.join(" ") : ""]) }
+             sub: F.join([dv.sata ? "SATA" : "", dv.drive.model || "", dv.drive.letters && dv.drive.letters.length ? dv.drive.letters.join(" ") : ""]) }
 }

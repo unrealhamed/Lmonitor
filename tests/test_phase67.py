@@ -67,9 +67,11 @@ chk("measure: real numbers of this PC", m["cpu"] is not None and m["ram_pct"] > 
 pg = read(*Q, "pages", "ReportsPage.qml")
 chk("PC check: the right-now check, then the full scan", "tools.slowCheck()" in pg and "tools.repScan()" in pg)
 chk("PC check: no unexplained 'Rebuild' button", "repBuild" not in pg and "Rebuild" not in pg)
-chk("PC check: 'needs attention' and 'good to know' apart", '"Needs attention"' in pg and '"Good to know"' in pg)
+# 1.41.0: findings that belong to a part go into its card (a warning = C, a notice = B), the rest into "Good to know"
+chk("PC check: findings in their part card, the rest in 'Good to know'", '"Good to know"' in pg and "page.extra" in pg
+    and "def split_scan(issues)" in read("lmonitor", "engine", "reports.py"))
 be = read("lmonitor", "backend.py")
-chk("issues counted = warnings + notices only", 'if i.get("sev") in ("warn", "notice")' in be and '"info_count"' in be)
+chk("only warnings and notices change a part's grade", 'if key and i.get("sev") in ("warn", "notice"):' in read("lmonitor", "engine", "reports.py"))
 chk("tray menu: 'Why is my PC slow?' opens PC check and starts the check", "Why is my PC slow?" in read("lmonitor", "qt", "app.py")
     and 'bridge.pageRequested.emit("PC check")' in read("lmonitor", "qt", "app.py") and "onPageRequested" in read(*Q, "Main.qml"))
 chk("tray menu in the window's language", "چرا رایانه‌ام کند است؟" in read("lmonitor", "qt", "app.py"))

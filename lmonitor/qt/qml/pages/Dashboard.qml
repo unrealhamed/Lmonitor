@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Lmonitor
 import "../components"
+import "../components/scale.js" as Scale
 
 // Classic Home (1.40.0): one line saying how the PC is right now, three live tiles (CPU, GPU, RAM -
 // each with its last minute), then at a glance (latest warning, network, battery, the last game)
@@ -29,6 +30,7 @@ Item {
         return Tr.line(Tr.t(h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + (n ? " · " + n : ""))
     }
 
+    function speed(k, v) { var x = known(fast[k]) ? fast[k] : v; return known(x) ? Scale.net(x, backend.settings.net_unit) : "—" }       // the newest, in the unit that fits
     function known(v) { return v !== null && v !== undefined && !isNaN(v) }
     function num(v, digits) { return known(v) ? (digits ? v.toFixed(digits) : String(Math.round(v))) : "—" }
     function deg(v) { return known(v) ? Math.round(v) + "°" : "—" }
@@ -49,6 +51,34 @@ Item {
         if (page.known(page.gpuC.temp)) parts.push("GPU " + page.deg(page.gpuC.temp))
         if (page.known(page.ramC.use)) parts.push("RAM " + Math.round(page.ramC.use) + "%")
         return {tone: Tokens.good, icon: "ok", title: Tr.t("Everything looks fine"), sub: Tr.line(page.join(parts))}
+    }
+
+    // ---- a wide live chart: its lines with their newest values, as tall as the page leaves room for (1.41.1)
+    component Wide: Card {
+        id: wd
+        property string title: ""
+        property var keys: []
+        property var names: []
+        property var vals: []
+        property var colors: []
+        property bool fit: false
+        property real floorTop: 0
+        signal clicked()
+        Text { id: wt; x: 20; y: 16; text: Tr.t(wd.title); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold }
+        Row { anchors.right: parent.right; anchors.rightMargin: 20; y: 15; spacing: 18
+              Repeater { model: wd.keys.length
+                         Row { spacing: 7
+                               Rectangle { width: 10; height: 3; radius: 1.5; color: wd.colors[index]; anchors.verticalCenter: parent.verticalCenter }
+                               Text { text: Tr.t(wd.names[index]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; anchors.verticalCenter: parent.verticalCenter }
+                               Text { text: wd.vals[index] || "—"; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter } } } }
+        Repeater {                              // the scale of the temperatures: lowest, middle, highest
+            model: wd.fit ? 3 : 0
+            Item { x: 20; y: Math.round(48 + (wd.height - 66) * index / 2); width: wd.width - 40
+                   Rectangle { x: 34; width: parent.width - 34; height: 1; color: Tokens.line }
+                   Text { y: index === 0 ? -2 : index === 1 ? -7 : -12; text: Math.round(wtr.range[1] - (wtr.range[1] - wtr.range[0]) * index / 2) + "°"; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8 } }
+        }
+        LiveTrace { id: wtr; x: wd.fit ? 54 : 20; y: 48; width: parent.width - x - 20; height: parent.height - 66; keys: wd.keys; colors: wd.colors; fit: wd.fit; minSpan: wd.fit ? 20 : 0; floorTop: wd.floorTop }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: wd.clicked() }
     }
 
     // ---- a live tile: name, temperature, the big number, power and clock, its last minute
@@ -121,6 +151,7 @@ Item {
             }
 
             Row {
+                id: lists
                 width: parent.width; spacing: 14
                 readonly property real w: (width - 14) / 2
                 ListGroup {                         // ---- at a glance
@@ -131,8 +162,8 @@ Item {
                               Tag { tone: backend.alerts.open ? Tokens.hot : Tokens.good
                                     text: backend.alerts.open ? Tr.line(backend.alerts.open + Tr.t(" open")) : Tr.t("All clear") } }
                     ListRow { icon: "net"; title: "Network"; clickable: true; onClicked: page.go("Network usage")
-                              note: page.net.adapter ? Tr.line([page.net.kind || page.net.adapter, page.net.link ? page.net.link + " Mbit/s" : ""].filter(function (x) { return x }).join(" · ")) : Tr.t("Not connected")
-                              value: "↓ " + (page.net.down || "—") }
+                              note: page.net.adapter ? Tr.line([page.net.kind || page.net.adapter, page.net.today ? Tr.t("today") + "\u00a0" + page.net.today.replace(" ", "\u00a0") : ""].filter(function (x) { return x }).join(" · ")) : Tr.t("Not connected")
+                              value: "↓ " + page.speed("net_down", page.net.down_bps) }
                     ListRow { visible: !!page.pc.battery; icon: "battery"; title: "Battery"
                               note: Tr.line((page.hwb.full_wh && page.hwb.design_wh ? Tr.t("Health") + " " + Math.round(page.hwb.full_wh / page.hwb.design_wh * 100) + "% · " : "")
                                             + (page.pc.battery ? Tr.t(page.pc.battery.plugged ? "Plugged in" : "On battery") : ""))
@@ -155,8 +186,8 @@ Item {
                                 icon: "disk"; title: Tr.line(Tr.t("Drive ") + (dv.mount || ""))
                                 note: page.known(dv.free_gb) ? Tr.line(Math.round(dv.free_gb) + Tr.t(" GB free of ") + Math.round(dv.total_gb) + " GB") : ""
                                 clickable: true; onClicked: page.go("Storage")
-                                Rectangle { width: 64; height: 6; radius: 3; color: Tokens.well
-                                            Rectangle { height: parent.height; radius: 3; width: parent.width * Math.min(1, (dv.use || 0) / 100)
+                                Rectangle { width: Math.max(120, Math.min(300, lists.w * 0.42)); height: 8; radius: 4; color: Tokens.track
+                                            Rectangle { height: parent.height; radius: 4; width: parent.width * Math.min(1, (dv.use || 0) / 100)
                                                         color: (dv.use || 0) > 75 ? Tokens.warn : Tokens.accent } }
                             }
                         }
@@ -177,6 +208,21 @@ Item {
                         ListRow { visible: (page.ins.items || []).length === 0; first: true; icon: "ok"; iconTint: Tokens.good; title: "Nothing to suggest right now" }
                     }
                 }
+            }
+
+            Row {                                   // ---- 1.41.1: the lower half: the last 30 seconds of heat and network
+                objectName: "classicCharts"
+                width: parent.width; spacing: 14
+                readonly property real w: (width - 14) / 2
+                readonly property real h: Math.max(190, Math.min(420, page.height - lists.y - lists.height - 14 - 12))
+                Wide { width: parent.w; height: parent.h; title: "Temperatures"; fit: true
+                       keys: ["c_temp", "g_temp"]; names: ["Processor", "Graphics card"]; colors: [Tokens.cpu, Tokens.gpu]
+                       vals: [page.known(page.cpuC.temp) ? Math.round(page.cpuC.temp) + "°C" : "", page.known(page.gpuC.temp) ? Math.round(page.gpuC.temp) + "°C" : ""]
+                       onClicked: page.go("Graphs") }
+                Wide { width: parent.w; height: parent.h; title: "Network"; floorTop: 131072
+                       keys: ["net_down", "net_up"]; names: ["Download", "Upload"]; colors: [Tokens.cyan, Tokens.orange]
+                       vals: [page.speed("net_down", page.net.down_bps), page.speed("net_up", page.net.up_bps)]
+                       onClicked: page.go("Network usage") }
             }
         }
     }

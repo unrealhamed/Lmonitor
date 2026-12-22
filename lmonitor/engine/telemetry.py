@@ -611,6 +611,36 @@ class OverlayModel:
             out["n_up"] = ("↑ " + fmt_net(up, unit), None)
         return out
 
+    def from_snap(self, s):
+        """The same texts out of the window's own readings (Telemetry.snap), nothing is read here: for the previews of
+        the presets that are not chosen - system() reads only what the chosen one shows. Missing ones are left out."""
+        out = {}
+
+        def put(k, v, text, color=None):
+            if v is not None:
+                out[k] = (text(v), color)
+        n = lambda unit: lambda v: f"{v:.0f}{unit}"
+        put("g_use", s.get("g_use"), n("%"), Thresholds.use(s.get("g_use")))
+        put("g_temp", s.get("g_temp"), n("°C"), Thresholds.temp(s.get("g_temp"), "gpu"))
+        put("g_hot", s.get("g_hot"), n("°C"), Thresholds.temp(s.get("g_hot"), "hot"))
+        put("g_pow", s.get("g_pow"), n("W"))
+        put("g_clk", s.get("g_clk"), n("MHz"))
+        mem = s.get("g_mem")
+        put("g_mem", mem, lambda m: f"{m[0]:.1f}/{m[1]:.0f}GB", Thresholds.use(mem[0] / mem[1] * 100) if mem else None)
+        put("c_use", s.get("c_use"), n("%"), Thresholds.use(s.get("c_use")))
+        put("c_temp", s.get("c_temp"), n("°C"), Thresholds.temp(s.get("c_temp")))
+        put("c_pow", s.get("c_pow"), n("W"))
+        put("c_clk", s.get("c_clk"), lambda v: f"{'~' if s.get('c_approx') else ''}{v:.0f}MHz")
+        vm, sw, unit = s.get("vm"), s.get("sw"), self.settings["net_unit"]
+        if vm:
+            put("r_use", vm.percent, n("%"), Thresholds.use(vm.percent))
+            put("r_amt", vm, lambda v: f"{v.used / 1024**3:.1f}/{v.total / 1024**3:.0f}GB")
+        if sw:
+            put("r_swap", sw, lambda v: f"Swap {v.percent:.0f}% {v.used / 1024**3:.1f}GB" if v.total else "Swap off", Thresholds.use(sw.percent) if sw.total else None)
+        put("n_down", s.get("net_down"), lambda v: "↓ " + fmt_net(v, unit))
+        put("n_up", s.get("net_up"), lambda v: "↑ " + fmt_net(v, unit))
+        return out
+
     CARD_GRAPH_SECS = 2.0   # s of frames in the Card's frame-time graph (1.31.5: a fixed time scale)
 
     shown_frames = None             # (time.monotonic(), FPS, frame time in ms) of the newest reading

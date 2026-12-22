@@ -13,7 +13,7 @@ def chk(name, cond):
 def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 Q = ("lmonitor", "qt", "qml")
 ll = read(*Q, "yourpc", "parts", "LeaderLabel.qml")
-chk("label: plate and line switches", "property bool plate" in ll and "property bool lineOn" in ll)
+chk("label: plain text, no panel; the line ends in a dot of the part's color", "gradient" not in ll and "Tokens.fg(" not in ll and ll.count("color: l.tone") == 1)
 page = read(*Q, "yourpc", "YourPcPage.qml")
 chk("another part while one is open: close, then open it", "property string pendingPart" in page and "switchOpen.restart()" in page)
 

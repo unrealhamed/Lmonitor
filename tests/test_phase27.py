@@ -77,7 +77,7 @@ try:
         clean = [x.replace("‏", "").replace("⁦", "").replace("⁩", "") for x in out]
         chk("arrow change translated", clean[0] == "حالت بازی: تنظیم نشده (پیش‌فرض ویندوز) ← روشن")
         chk("pattern with a drive", clean[1] == "فضای آزاد C:")
-        chk("pattern with numbers keeps the numbers", clean[2] == "C:  275 GB آزاد از 476 GB (58٪ آزاد)")
+        chk("pattern with numbers keeps the numbers", clean[2] == "C:  275 GB آزاد از 476 GB (58% آزاد)")
         chk("n/a is translated", clean[3] == "نامعلوم")
         chk("two sentences, both translated", "بیشتر از حد پیشنهادی ما (8) است." in clean[5] and clean[5].startswith("برنامه‌هایی"))
         chk("low RAM finding", clean[6].startswith("کمبود RAM: 30 ثانیه"))

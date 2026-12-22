@@ -5,7 +5,7 @@ import "../../components"
 import "../parts"
 import "../fmt.js" as F
 
-// A 3.5" hard drive with its cover lifted (new, in the style of the others): the spinning
+// A hard drive with its cover lifted (new, in the style of the others): the spinning
 // platter, and the read / write head arm that swings across the tracks while Windows reads
 // or writes and parks at the edge when the drive is idle.
 Item {
@@ -16,10 +16,9 @@ Item {
     readonly property var bounds: [60, 110, 760, 420]
     readonly property var lv: page && page.yp ? page.yp : ({})
     readonly property var hw: page ? page.hw || ({}) : ({})
-    readonly property var drive: {
-        var l = (hw.drives || []).filter(function (d) { return d.kind === "hdd" })
-        return l.length ? l[0] : ({})
-    }
+    readonly property var drive: F.driveOf(hw, "hdd")
+    // the size of the case only when the drive says it, or in a laptop (there is no room for 3.5")
+    readonly property string inch: drive.form === "2.5" || drive.form === "3.5" ? drive.form + "\"" : hw.kind === "laptop" ? "2.5\"" : ""
     readonly property var dl: lv.drives && drive.id !== undefined ? lv.drives[drive.id] || ({}) : ({})
     readonly property real rd: dl.read || 0
     readonly property real wr: dl.write || 0
@@ -115,7 +114,7 @@ Item {
                         GradientStop { position: 1; color: Tokens.light ? "#D6DCE3" : "#343B46" } } }
         Rectangle { x: 160; y: 220; width: 220; height: 120; radius: 6; color: Tokens.light ? "#EEF1F5" : "#1A1F27" }
         Text { x: 180; y: 244; text: "HDD"; color: Tokens.light ? "#2B3440" : "#C7CDD8"; font.family: Tokens.font; font.pixelSize: 15; font.weight: Font.ExtraBold }
-        Text { x: 180; y: 268; width: 190; elide: Text.ElideRight; text: F.join([F.size(dv.drive.size_gb), "3.5\""]); color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 11 }
+        Text { x: 180; y: 268; width: 190; elide: Text.ElideRight; text: F.join([F.size(dv.drive.size_gb), dv.inch]); color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 11 }
     }
 
     Item {
@@ -138,7 +137,7 @@ Item {
     }
 
     DLabel { id: lDet; ly: 190; px: 380; py: 230; lx: 600; delay: 1000; name: "Detected"; valueColor: Tokens.ypRead
-             value: dv.drive.model || F.DASH; sub: F.join([F.size(dv.drive.size_gb), Tr.t("Hard drive"), dv.drive.letters ? dv.drive.letters.join(" ") : ""]) }
+             value: dv.drive.model || F.DASH; sub: F.join([F.size(dv.drive.size_gb), Tr.t("Hard drive"), dv.inch, dv.drive.letters ? dv.drive.letters.join(" ") : ""]) }
     DLabel { id: lTemp; ly: 330; px: 486; py: 330; lx: 600; delay: 1100; name: "Temperature"; valueColor: Tokens.ypTemp(dv.dl.temp, "drive")
              value: F.temp(dv.dl.temp)
              sub: dv.busy ? Tr.t("the head is reading / writing") : Tr.t("idle: the head is parked") }

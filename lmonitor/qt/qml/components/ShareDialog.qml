@@ -6,10 +6,14 @@ import "../share"
 // Share a game session as a picture (1.41.0): a preview of share/ShareCard.qml and its options -
 // story (1080 x 1920) or wide (1600 x 900), dark or light, English or Persian, the PC's model shown
 // or not. Copy image / Save PNG / Open folder. Nothing is sent anywhere: the picture is drawn here
-// and saved in Pictures\Lmonitor. Opened by Main.qml's openShare(session id).
+// and saved in Pictures\Lmonitor. Opened by Main.qml's openShare(session id) or, for a
+// cooling test (1.41.1, share/CoolCard.qml), openCoolShare(when).
 Item {
     id: dlg
     property int sid: -1
+    property real cool: 0                        // > 0: this cooling test instead of a session
+    readonly property bool cooling: cool > 0
+    readonly property Item card: cooling ? coolCard : gameCard
     readonly property bool open: sid >= 0
     property bool wide: false
     property bool light: false
@@ -17,7 +21,7 @@ Item {
     property bool hidePc: false
     property string saved: ""                    // the last picture saved ("" = none yet)
     property string note: ""
-    readonly property var d: open ? tools.shareCard(sid, hidePc) : ({})
+    readonly property var d: !open ? ({}) : cooling ? tools.coolingCard(cool, hidePc) : tools.shareCard(sid, hidePc)
     visible: open
     onOpenChanged: if (open) { saved = ""; note = ""; fa = Tr.lang === "fa"; Qt.callLater(function () { box.forceActiveFocus() }) }
     function close() { sid = -1 }
@@ -27,7 +31,7 @@ Item {
         card.painted()
         Qt.callLater(function () {
             var ok = card.grabToImage(function (res) {
-                var path = tools.shareImagePath(dlg.d.game || "session", dlg.wide ? "wide" : "story")
+                var path = tools.shareImagePath(dlg.cooling ? "Cooling test" : dlg.d.game || "session", dlg.wide ? "wide" : "story")
                 if (res.saveToFile(path)) { dlg.saved = path; then(path) }
                 else dlg.note = "The picture could not be saved."
             })
@@ -45,7 +49,7 @@ Item {
         id: box
         objectName: "shareDialog"
         anchors.centerIn: parent
-        width: Math.min(parent.width - 60, 980); height: Math.min(parent.height - 60, 700)
+        width: Math.min(parent.width - 60, 1040); height: Math.min(parent.height - 60, 720)
         radius: Tokens.radius + 4; color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
         focus: true
         Keys.onEscapePressed: dlg.close()
@@ -60,13 +64,20 @@ Item {
             Item {
                 id: frame
                 anchors.centerIn: parent
-                readonly property real k: Math.min((pv.width - 24) / card.width, (pv.height - 24) / card.height)
-                width: card.width * k; height: card.height * k
+                readonly property real k: Math.min((pv.width - 24) / dlg.card.width, (pv.height - 24) / dlg.card.height)
+                width: dlg.card.width * k; height: dlg.card.height * k
                 clip: true
                 LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: false
                 ShareCard {
-                    id: card
-                    d: dlg.d; wide: dlg.wide; light: dlg.light; fa: dlg.fa
+                    id: gameCard
+                    visible: !dlg.cooling
+                    d: dlg.cooling ? ({}) : dlg.d; wide: dlg.wide; light: dlg.light; fa: dlg.fa
+                    transform: Scale { xScale: frame.k; yScale: frame.k }
+                }
+                CoolCard {
+                    id: coolCard
+                    visible: dlg.cooling
+                    d: dlg.cooling ? dlg.d : ({}); wide: dlg.wide; light: dlg.light; fa: dlg.fa
                     transform: Scale { xScale: frame.k; yScale: frame.k }
                 }
             }
@@ -74,10 +85,11 @@ Item {
         Column {
             id: opts
             anchors.left: pv.right; anchors.leftMargin: 24; anchors.right: parent.right; anchors.rightMargin: 24
-            y: 26; spacing: 16
-            Text { anchors.left: parent.left; text: Tr.t("Share this session"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 22; font.bold: true }
+            // 1.41.1: in the middle of the height beside the picture (it sat at the top, the rest was empty)
+            y: Math.max(26, (parent.height - height) / 2 - 20); spacing: 18
+            Text { anchors.left: parent.left; text: Tr.t(dlg.cooling ? "Share this test" : "Share this session"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 22; font.bold: true }
             Text { width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9
-                   text: Tr.t("A picture of this game with its real numbers. Nothing is uploaded: you decide where it goes.") }
+                   text: Tr.t(dlg.cooling ? "A picture of this test with its real numbers. Nothing is uploaded: you decide where it goes." : "A picture of this game with its real numbers. Nothing is uploaded: you decide where it goes.") }
             Column { width: parent.width; spacing: 6
                      Text { anchors.left: parent.left; text: Tr.t("Size"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
                      Segmented { objectName: "shareSize"; width: parent.width; model: ["Story 1080×1920", "Wide 1600×900"]; index: dlg.wide ? 1 : 0; onPicked: function (i) { dlg.wide = i === 1 } } }

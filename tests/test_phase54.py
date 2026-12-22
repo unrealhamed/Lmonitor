@@ -34,13 +34,13 @@ class NoAsus(E.AsusFans):
 NoAsus._tried, NoAsus._h, NoAsus._present = True, None, None
 chk("not an ASUS laptop: nothing, no error", NoAsus.read() == [] and NoAsus.available() is False)
 be = read("lmonitor", "backend.py")
-chk("live data uses ASUS fans when the sensor library has none", "af = AsusFans.read()" in be and '"fan_names": fan_names' in be)
+chk("live data takes the fans from fan_list (1.41.1), which uses ASUS fans when the sensor library has none", "self.fan_list()" in be and '"fan_names": fan_names' in be)
 chk("the fan chart (Graphs) too", 'out = [(n + " fan", int(r)) for n, r in AsusFans.read()]' in be)
 lap = read(*Q, "yourpc", "LaptopScene.qml")
 chk("a fan reported at 0 stands still; unknown turns evenly", "rpm <= 0 ? 0" in lap and "rpm === undefined || rpm === null ? 0.55" in lap)
 
 # ---- live panel data
-chk("network: adapter kind + today's total (kept in netmeter.db)", '"today": self._yp_today' in be and "self.net_meter.slots(midnight)" in be)
+chk("network: adapter kind + today's total (1.41.1: one number for every page)", '"today": self.net_today()[2]' in be)
 chk("system drive for the disk row", '"system_drive": sysd' in be)
 chk("network history for the 60 s chart", '"down": [v for v in list(h["net_down"])[-62:]]' in be)
 chk("last session has its length, 1% low and start", '"low1": sm.get("low1")' in be and '"start": it.get("start")' in be)
@@ -49,12 +49,12 @@ page = read(*Q, "yourpc", "YourPcPage.qml")
 lp = read(*Q, "yourpc", "LivePanel.qml")
 # 1.40.0: live usage, the parts and the system next to the drawing; the part's details when one is open
 chk("Home shows the live panel, part details when a part is open", "LivePanel {" in page and 'showLive: page.openPart === ""' in page)
-chk("the live panel lists the parts and opens them", all(k in lp for k in ('p: "ram"', 'p: "fans"', 'p: "pipes"', 'p: "battery"', 'p: "board"', "lp.pick(modelData)", "page.open(p, -1, -1)")))
-chk("the switches on Home (1.41.0: overlay + Start with Windows in a box, the graph overlay in its menu)", page.count("Sw {") == 1 and "MenuRow {" in page and "property Component acts" in page and 'backend.setHudSetting(0, "hud_on", v)' in page
-    and "backend.setAutostart(v)" in page)
-chk("panel: cards, RAM, warnings, network, disk, last session",
-    all(k in lp for k in ('name: "GPU"', 'name: "CPU"', 'title: "RAM"', 'title: "Recent alerts"',
-                          'title: "Network"', 'title: "Disk"', '"Last game session"')))
+chk("the live panel does not repeat the parts the map shows (1.41.1)", not any(k in lp for k in ('p: "ram"', 'p: "fans"', 'p: "pipes"', 'p: "battery"', 'title: "RAM"', 'title: "Disk"')))
+chk("the switches on Home (1.41.1: the overlay with its menu; Start with Windows only in Settings)", "MenuRow {" in page and "property Component acts" in page and 'backend.setHudSetting(0, "hud_on", v)' in page
+    and "setAutostart" not in page and "setAutostart" in read(*Q, "pages", "PersonalizePage.qml"))
+chk("panel: cards, warnings, network, last session",
+    all(k in lp for k in ('name: "GPU"', 'name: "CPU"', 'title: "Recent alerts"',
+                          'title: "Network"', '"Last game session"')))
 chk("CPU / GPU cards show the load (1.24.0: design M, a line of the last minute)", "LiveTrace {" in lp and "Math.round(gu.v * lp.countK)" in lp)
 chk("numbers glide in 300 ms (on the page clock since 1.27.0)", "gl.k + dt / 0.3" in lp)
 chk("every small chart of the window is the one LiveLine", "LiveLine {" in read(*Q, "components", "LiveTrace.qml"))

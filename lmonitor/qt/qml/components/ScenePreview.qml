@@ -1,24 +1,35 @@
 import QtQuick
+import QtQuick.Window
 import Lmonitor
 import "."
 
 // 1.40.0: an overlay shown where it sits on the screen, over a game picture (16:9). fx / fy: 0 =
 // left / top, 1 = right / bottom of the free room - always as you see it, also in Persian (the
 // window is drawn mirrored there, so the x is turned around here). Drag it to place it.
+// 1.41.0: realScale - the picture stands for the screen: the overlay is drawn at its real size against it
+// (picture width / screen width); draggable: false for the small preset tiles (a click picks the tile).
 Item {
     id: root
     property Component overlay
     property real fx: 0
     property real fy: 0
     property real minScale: 0.45
+    property bool realScale: false
+    property real fixedScale: 0                  // 1.41.1: >0 = drawn at this size and cut at the edge (a preset tile)
+    property bool draggable: true
+    property bool still: false                   // 1.41.1: a new place is taken at once, without the slide
+    property real sceneRadius: 14
+    readonly property real screenW: Math.max(640, Screen.width)
     readonly property Item item: ld.item
     signal placed(real fx, real fy)
-    GameScene { anchors.fill: parent }
+    GameScene { anchors.fill: parent; radius: root.sceneRadius }
     Item {
         id: box
         readonly property real iw: ld.item ? ld.item.implicitWidth : 0
         readonly property real ih: ld.item ? ld.item.implicitHeight : 0
-        readonly property real k: iw > 0 && ih > 0 ? Math.max(root.minScale, Math.min(1, (root.width * 0.94) / iw, (root.height * 0.9) / ih)) : 1
+        readonly property real k: root.fixedScale > 0 ? root.fixedScale : iw > 0 && ih > 0
+                                  ? (root.realScale ? Math.min(root.width / root.screenW, (root.width * 0.94) / iw, (root.height * 0.9) / ih)
+                                                    : Math.max(root.minScale, Math.min(1, (root.width * 0.94) / iw, (root.height * 0.9) / ih))) : 1
         readonly property real mx: root.width * 0.025
         readonly property real my: root.height * 0.04
         readonly property real roomX: Math.max(1, root.width - 2 * mx - iw * k)
@@ -28,8 +39,8 @@ Item {
         property real dy: 0
         property real px: dragging ? dx : root.fx
         property real py: dragging ? dy : root.fy
-        Behavior on px { enabled: !box.dragging; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        Behavior on py { enabled: !box.dragging; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        Behavior on px { enabled: !box.dragging && !root.still; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        Behavior on py { enabled: !box.dragging && !root.still; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         width: iw; height: ih
         transformOrigin: Item.TopLeft
         scale: k
@@ -39,6 +50,7 @@ Item {
         Loader { id: ld; sourceComponent: root.overlay }
         MouseArea {
             anchors.fill: parent
+            enabled: root.draggable
             // 1.41.0 fix: the page around it scrolls - without this the page took over a mostly vertical
             // drag (it scrolled and bounced, the overlay stayed behind half way)
             preventStealing: true

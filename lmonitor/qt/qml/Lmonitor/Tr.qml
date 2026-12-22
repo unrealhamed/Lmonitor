@@ -31,20 +31,49 @@ QtObject {
     // the sentence is marked right-to-left, and every English / number group is kept in
     // one piece (Unicode isolates), so "275.3 GB" never shows as "GB 275.3".
     readonly property var _persian: /[\u0600-\u06FF]/
-    readonly property var _ltrRun: /[A-Za-z0-9][A-Za-z0-9.,:\/+°%_\-]*(?:\s+[A-Za-z0-9.,:\/+°%_\-][A-Za-z0-9.,:\/+°%_\-]*)*/g
+    // (a range too: "110–120 FPS" was drawn as "120 FPS–110", 1.41.1)
+    // (letters with accents too: "God of War Ragnarök" was cut at the ö and turned around, 1.41.1)
+    readonly property var _ltrRun: /[+\u2212\u2248~]?[A-Za-z0-9\u00C0-\u024F][A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-\u2013]*(?:\s+[A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-][A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-]*)*/g
     function bidi(v) {
         if (!_persian.test(v) || v.charAt(0) === "\u200F") return v
-        return "\u200F" + v.replace(_ltrRun, function (m) { return "\u2066" + m + "\u2069" })
+        // (a full stop, comma or colon after the group belongs to the Persian sentence: "100." was drawn as ".100",
+        // "GPU:" as ":GPU" - a drive's "C:" stays whole, 1.41.1)
+        return "\u200F" + v.replace(_ltrRun, function (m) { var e = m.match(/[.,]*$/)[0] || (/[^ ]{2,}:$/.test(m) ? ":" : ""); return "\u2066" + m.slice(0, m.length - e.length) + "\u2069" + e })
     }
     // a whole line put together from pieces ("275 GB" + " free of " + "352 GB")
-    function line(v) { return lang === "fa" && v ? bidi(String(v)) : v }
+    // (its pieces may be marked already: the marks are taken off and set once for the whole line - "33%" after a
+    // translated word was drawn as "%33", 1.41.1)
+    function line(v) { return lang === "fa" && v ? bidi(digits(String(v).replace(/[\u200F\u2066\u2069]/g, ""))) : v }
+    // One kind of numerals in the whole window (1.41.1): the live readings, units and hardware names are in Latin
+    // digits, so the Persian sentences are too (a sentence saved by an older version may still hold Persian ones).
+    function digits(v) {
+        if (!/[\u06F0-\u06F9\u066A]/.test(v)) return v
+        return v.replace(/([\u06F0-\u06F9])\u066B(?=[\u06F0-\u06F9])/g, "$1.").replace(/\u066A/g, "%")
+                .replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0) })
+    }
+    // A date in the window's language: "22 Dec 2026" / "22 دسامبر 2026" (secs: seconds since 1970). year: false leaves
+    // the year out; clock: true adds the time.
+    readonly property var _mon: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    readonly property var _monFa: ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"]
+    function date(secs, year, clock) {
+        if (!secs) return ""
+        var d = new Date(secs * 1000), two = function (n) { return ("0" + n).slice(-2) }
+        var s = d.getDate() + " " + (lang === "fa" ? _monFa : _mon)[d.getMonth()] + (year === false ? "" : " " + d.getFullYear())
+        return line(s + (clock ? (lang === "fa" ? "، " : "  ") + two(d.getHours()) + ":" + two(d.getMinutes()) : ""))
+    }
     function t(s) {
         if (s === undefined || s === null) return ""
         if (lang !== "fa") return s
         s = String(s)
         var r = tRaw(s)
         // a piece of a line (" free of ") stays as it is; the whole line is marked by line()
-        return /^\s|\s$/.test(s) ? r : bidi(r)
+        return /^\s|\s$/.test(s) ? digits(r) : bidi(digits(r))
+    }
+    // the value of a row ("14 %", "5.2 GB (33 %)", "2300 MHz"): a value without a Persian word keeps its own left-to-right
+    // order in a Persian page ("14 %" was drawn as "% 14"), and % stands beside its number
+    function val(v) {
+        var x = t(v === undefined || v === null ? "" : String(v)).replace(/(\d) %/g, "$1%")
+        return x === "" || lang !== "fa" ? x : _persian.test(x) ? line(x) : "\u200E" + x + "\u200E"
     }
     function tRaw(s) {
         var v = one(s)

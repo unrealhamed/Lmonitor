@@ -33,7 +33,7 @@ Item {
         LayoutMirroring.enabled: Tr.rtl; LayoutMirroring.childrenInherit: true
         anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.16
         width: Math.min(520, parent.width - 80); height: 54 + list.height + 10
-        radius: 16; color: Tokens.glassStrong; border.width: 1; border.color: Tokens.line
+        radius: 16; color: Tokens.menu; border.width: 1; border.color: Tokens.line
         scale: root.open ? 1 : 0.97
         Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent }

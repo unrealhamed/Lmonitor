@@ -47,9 +47,14 @@ NVME_FAMILY = re.compile(
     r"\bmp[56]\d0\b|\b980\s?pro\b|\b970\s?(evo|pro)\b|\b960\s?(evo|pro)\b|\b950\s?pro\b|\b990\s?(evo|pro)\b)",
     re.I)
 
+# SATA drives on an M.2 stick, by the maker's part number (only when the drive does not say its form factor)
+M2_SATA = re.compile(r"\bm\.2\b|\bmzn(ln|lh|ty|te|lf)\w*|\bmtfddav\w*|\bssdsck\w*|\bsm2280s3\w*|\bct\d+mx\d+ssd4\b|\bwds\d+[gt]\d?b0b\b", re.I)
+# solid drives that only exist as SATA ones
+SATA_FAMILY = re.compile(r"\b8[4-7]0\s?(evo|pro|qvo)\b|\bct\d+(mx|bx)\d+ssd\d\b|\bsa400\w*|\bsuv\d{3}\w*|\bssdsc2\w*|\bmtfddak\w*|\bmz7\w+|\bsdssd[ah]\w*|\bwds\d+[gt]\d?b0a\b", re.I)
 
-def drive_kind(bus=None, media=None, model="", pnp="", spindle=None):
-    """-> 'nvme' / 'sata_ssd' / 'hdd' / 'emmc' / 'usb' / 'virtual' / 'other'."""
+
+def drive_kind(bus=None, media=None, model="", pnp="", spindle=None, form=""):
+    """-> 'nvme' / 'sata_ssd' (2.5" case) / 'sata_m2' (an M.2 or mSATA stick) / 'hdd' / 'emmc' / 'usb' / 'virtual' / 'other'."""
     b = BUS_TYPE.get(str(bus), str(bus or ""))
     m = MEDIA_TYPE.get(str(media), str(media or ""))
     p = (pnp or "").upper()
@@ -58,8 +63,8 @@ def drive_kind(bus=None, media=None, model="", pnp="", spindle=None):
         return "usb"
     if b in ("Virtual", "File Backed Virtual") or "VEN_MSFT&PROD_VIRTUAL" in p:
         return "virtual"
-    if b == "NVMe" or "VEN_NVME" in p or p.startswith("NVME\\") or re.search(r"\bnvme\b", name, re.I):
-        return "nvme"
+    if b == "NVMe" or "VEN_NVME" in p or p.startswith("NVME\\") or (b not in ("SATA", "ATA") and re.search(r"\bnvme\b", name, re.I)):
+        return "nvme"                                   # (a name never turns a SATA drive into an NVMe one)
     if b in ("SD", "MMC") or re.search(r"\bemmc\b|\bmmc\b", name, re.I) or "SD\\DISK" in p:
         return "emmc"
     if m == "HDD":
@@ -72,16 +77,20 @@ def drive_kind(bus=None, media=None, model="", pnp="", spindle=None):
     if sp is not None and sp >= 0xFFFFFFFF:
         sp = None                                       # "unknown"
     solid = m in ("SSD", "SCM") or sp == 0
+    stick = form in ("M.2", "mSATA") or (not form and bool(M2_SATA.search(name)))
+    sata = "sata_m2" if stick else "sata_ssd"
     if b in ("RAID", "SCSI", "Unknown", "", "SAS", "Storage Spaces") and (re.search(r"\bpcie\b|\bm\.2\s*pcie", name, re.I) or NVME_FAMILY.search(name)):
         return "nvme"                                   # behind Intel RST / VMD or an old driver
     if solid:
-        return "sata_ssd"
+        # behind a RAID / SCSI driver only a drive that answered as an ATA one (form) or has a known SATA name is
+        # SATA: anything else solid there could be NVMe too
+        if b in ("SATA", "ATA") or form or stick or SATA_FAMILY.search(name):
+            return sata
+        return "other"
     if sp is not None and sp > 0:
         return "hdd"
-    if b in ("SATA", "ATA") and re.search(r"\bssd\b|solid", name, re.I):
-        return "sata_ssd"
-    if re.search(r"\bssd\b", name, re.I) and not re.search(r"\bsshd\b|hybrid", name, re.I):
-        return "sata_ssd"
+    if b in ("SATA", "ATA") and re.search(r"\bssd\b|solid", name, re.I) and not re.search(r"\bsshd\b|hybrid", name, re.I):
+        return sata
     return "other"
 
 

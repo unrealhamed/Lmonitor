@@ -94,7 +94,7 @@ now = time.time()
 def mk(game, start, fps_):
     s = E.SessionAnalyzer.summarize(dict(c, fps=[fps_] * 100), {"game": game, "start": start, "end": start + 300},
                                     {"count": int(fps_ * 300), "total_ms": 300000.0, "low1": fps_ * 0.7})
-    return store.save(s, {"t": []})
+    return store.save(dict(s, smart={"v": E.SessionSmart.VERSION, "main": "gpu"}), {"t": []})      # (1.41.1: only sessions without a cap are compared)
 ids = [mk("a.exe", now - 9000 + i * 1000, 100.0) for i in range(3)] + [mk("a.exe", now - 500, 80.0), mk("b.exe", now - 4000, 60.0)]
 gs = b.session_groups()
 chk("one entry per program, newest played first", [g["exe"] for g in gs] == ["a.exe", "b.exe"])
@@ -119,11 +119,11 @@ sums = []
 for i, (st_, f) in enumerate([(1000, 100), (2000, 102), (3000, 98), (6000, 90), (7000, 88)]):
     sums.append({"game": "g.exe", "display": "Game", "start": float(st_), "duration": 600, "avg_fps": float(f)})
 eff = E.Insights.change_effect(sums, 5000.0, "Graphics driver")
-chk("after a driver change: games compared before / after, with counts", eff ==
-    ["Game: about 10 % less average FPS than before (3 session(s) before, 2 after)."])
+chk("after a driver change: games compared before / after, with counts", [(e["name"], round(e["d"]), e["before"], e["after"]) for e in eff] == [("Game", -10, 3, 2)])
 items = E.Insights.build(sums, base.changes(), now=5000.0 + 3600)
-chk("insight names the change and says it cannot tell the cause",
-    items and items[0]["text"] == "Graphics driver changed: 560.10 -> 566.14." and "cannot tell" in items[0]["why"])
+by = {i["text"]: i["why"] for i in items}
+chk("the change and the game are items of their own; no blame (1.41.1)", by.get("Graphics driver changed.") == "560.10 -> 566.14"
+    and "another cause" in by.get("Game: about 10 % less FPS than before.", ""))
 chk("at most 4 insights, worst first", len(E.Insights.build(sums * 3, [], now=1.0)) <= 4)
 chk("no data: says it is still learning (nothing made up)", E.Insights.build([], [])[0]["text"] == "Lmonitor is still learning your PC.")
 s = E.SessionAnalyzer.summarize(dict(c, fps=[120.0] * 50 + [90.0] * 50, g_temp=[70.0] * 50 + [82.0] * 50),

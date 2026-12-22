@@ -251,7 +251,7 @@ Item {
                 readonly property real g: art.step(0.05 + index * 0.06, 0.35 + index * 0.06)
                 x: (index % 2) * 104; y: 10 + Math.floor(index / 2) * 62; width: 96; height: 54; radius: 8
                 color: Tokens.card; border.width: 1; border.color: Tokens.line; opacity: Math.min(1, g * 2)
-                Text { x: 8; y: 6; text: ["FPS", "1% low", "GPU", "CPU"][index]; color: Tokens.dim
+                Text { x: 8; y: 6; text: Tr.t(["FPS", "1% low", "GPU", "CPU"][index]); color: Tokens.dim
                        font.family: Tokens.font; font.pixelSize: 10 }
                 Text { x: 8; y: 22; text: Math.round([144, 98, 71, 83][index] * parent.g) + (index >= 2 ? "°" : "")
                        color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 20; font.weight: Font.DemiBold }
@@ -262,9 +262,35 @@ Item {
             Item {
                 readonly property real g: art.step(0.5, 0.8)
                 x: 214; y: 20 + index * 60; width: 80; height: 50
-                Text { text: index === 0 ? "before" : "after"; color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 10 }
+                Text { text: Tr.t(index === 0 ? "before" : "after"); color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 10 }
                 Rectangle { y: 18; height: 14; radius: 4; color: index === 0 ? Tokens.fg(0.25) : Tokens.accent
                             width: (index === 0 ? 50 : 50 + 22 * parent.g) }
+            }
+        }
+    }
+
+    // ---- 1.41.1 the PC check: a card for every part, then its grade (A / B / C)
+    Item {
+        visible: art.kind === "parts"
+        anchors.centerIn: parent; width: 300; height: 150
+        Repeater {
+            model: [{i: "chip", t: "CPU", g: "A"}, {i: "gpu", t: "GPU", g: "A"}, {i: "ram", t: "RAM", g: "B"},
+                    {i: "disk", t: "Storage", g: "C"}, {i: "fan", t: "Fans", g: "A"}, {i: "battery", t: "Battery", g: "B"}]
+            Rectangle {
+                id: pcard
+                readonly property real g: art.step(0.04 + index * 0.05, 0.24 + index * 0.05)
+                readonly property real s: art.step(0.34 + index * 0.06, 0.46 + index * 0.06)       // the grade
+                readonly property color tone: modelData.g === "A" ? Tokens.good : modelData.g === "B" ? Tokens.warn : Tokens.danger
+                x: (index % 3) * 102; y: 6 + Math.floor(index / 3) * 72 + (1 - g) * 14
+                width: 96; height: 64; radius: 9; opacity: g; color: Tokens.card
+                border.width: 1; border.color: Tokens.tint(tone, 0.55 * s)
+                Icon { x: 10; y: 10; name: modelData.i; size: 17; color: Tokens.sub }
+                Text { x: 10; y: 38; width: 76; elide: Text.ElideRight; text: Tr.t(modelData.t); color: Tokens.text
+                       font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.DemiBold }
+                Rectangle { x: 62; y: 8; width: 26; height: 26; radius: 13; opacity: pcard.s; scale: 0.6 + 0.4 * pcard.s
+                            color: Tokens.tint(pcard.tone, 0.18)
+                            Text { anchors.centerIn: parent; text: modelData.g; color: pcard.tone
+                                   font.family: Tokens.fontDisplay; font.pixelSize: 15; font.weight: Font.Bold } }
             }
         }
     }
@@ -374,7 +400,7 @@ Item {
     // ---- anything else: a calm pulse
     Rectangle {
         visible: ["netusage", "hours", "meter", "frametime", "smooth", "design", "lightdark", "dashboard", "simple",
-                  "report", "alerts", "profiles", "intro", "card"].indexOf(art.kind) < 0
+                  "parts", "report", "alerts", "profiles", "intro", "card"].indexOf(art.kind) < 0
         anchors.centerIn: parent; width: 60 + 20 * Math.sin(art.t * 2 * Math.PI); height: width; radius: width / 2
         color: Tokens.accentA(0.25); border.width: 2; border.color: Tokens.accent
     }

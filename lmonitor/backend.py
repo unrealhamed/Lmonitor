@@ -17,14 +17,14 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, Missing, CoolingTest, FmaKernel, on_battery, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, Missing, CoolingTest, CoolingSmart, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, Profiles, OverlayPresets, NetUsage, NetMeter, WhatsNew,
                              Alerts, SessionReport, SessionSmart, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
-                             DriveTemps)
+                             DriveTemps, OverlaySample)
 
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
            ("Storage", "rows_storage"), ("Network", "rows_network"),
@@ -65,10 +65,12 @@ class Backend:
         self.sessions = SessionRecorder(self.fps, self.cpu, self.gpu, self.session_store,
                                         lambda: self.settings["sessions_on"])
         self.sessions.extra = self.session_extra
+        self.sessions.on_title = self.learn_title       # 1.41.1: the game's own name from its file
         self.alerts = Alerts()
         self.slowdown = SlowdownCheck()     # PC check: "is something slowing my PC right now?"
         self.baseline = Baseline()
         self.cooling_trend = CoolingTrend()          # 1.40.4: cooling.json, see engine.CoolingTrend
+        self.parts_history = PartsHistory()          # 1.41.0: one point a day for the PC check trends
         self._cooling = None
         self._ins, self._ins_t, self._base_t = None, 0.0, 0.0
         self.game, self._game_cand = None, None     # (pid, name) of the game that runs now
@@ -225,8 +227,8 @@ class Backend:
                     seen[key] = max(seen.get(key, 0), v)
                 elif key not in seen:
                     seen[key] = 0           # a header that has not turned (yet): no fan, or stopped
-                if seen[key] > 0:           # a fan that turned stays listed (0 = stopped now), no flicker
-                    (gfans if kind.startswith("Gpu") else fans).append(round(v or 0))
+                if seen[key] > 0 and v is not None and kind.startswith("Gpu"):      # 0 = stopped now
+                    gfans.append(round(v))
             elif kind == "Storage" and st == "Temperature" and name not in temps:
                 temps[name] = v
             elif kind == "Battery":
@@ -243,16 +245,13 @@ class Backend:
                     bat_extra["volts"] = round(v, 2)
                 elif st == "Level" and "degradation" in sn.lower() and v is not None:
                     bat_extra["health"] = round(100 - v)
-        fan_names = []
-        asus = None
-        if not fans:                            # the sensor library has none: ASUS laptops' own driver
-            try:
-                af = AsusFans.read()
-                asus = [n for n, _ in AsusFans.fans()] if AsusFans.available() else None
-            except Exception:
-                af = []
-            fans = [r for _, r in af]           # 0 = that fan stands still right now
-            fan_names = [n for n, _ in af]
+        # 1.41.1: the speeds come from fan_list, the one source of every page and overlay (this page read them by
+        # itself, and showed 0 for a sensor that gave no value)
+        fl = [(n, r) for n, r in self.fan_list() if r is not None and not (gfans and n.startswith("GPU fan"))]
+        fans, fan_names, asus = [r for _, r in fl], [], None
+        if self._fl_asus:                       # ASUS laptops' own driver names them "CPU" / "GPU"
+            asus = [n for n, _ in AsusFans.fans()]
+            fan_names = [n[:-4] for n, _ in fl]
         try:
             from lmonitor.hw_ident import fan_census
             hl = self._layout or {}
@@ -325,19 +324,10 @@ class Backend:
         net = tel.network
         main = net.main_adapter()
         now_t = time.time()
-        if now_t - self._yp_today_t > 60 or not self._yp_today_t:
-            self._yp_today_t = now_t
-            try:
-                lt = time.localtime(now_t)
-                midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
-                self._yp_today = sum(d + u for _, d, u in self.net_meter.slots(midnight))
-            except Exception:
-                Logger.error("your pc: today")
-                self._yp_today = None
         network = {"down": s.get("net_down"), "up": s.get("net_up"),
                    "adapter": main[0] if main else "",
                    "kind": getattr(net, "kinds", {}).get(main[0], "") if main else "",
-                   "today": self._yp_today}
+                   "today": self.net_today()[2]}
         # the system drive (the one holding C:) for the disk row
         sysd = str(inf.letter_disk.get("C", "")) if inf.letter_disk else ""
         g = self.gpu
@@ -381,7 +371,6 @@ class Backend:
         return p
 
     _yp_ct = None
-    _yp_today, _yp_today_t = None, 0.0
 
     def _yp_cores(self):
         """Load of each physical core in % (its busiest thread), from Windows' per-processor times:
@@ -481,10 +470,13 @@ class Backend:
         self.error_check()
         if self.cooling_test.state == "running":          # 1.41.0: the cooling test records every reading
             try:
-                self.cooling_test.tick(self.telemetry.snap, [float(r) for _, r in self.fan_list() if r],
+                # (a fan that reads 0 is passed on: the result says so honestly)
+                self.cooling_test.tick(self.telemetry.snap, [float(r) for _, r in self.fan_list() if r is not None],
                                        getattr(self.gpu, "thermal", None))
             except Exception:
                 Logger.error("cooling test reading")
+        elif self.cooling_open:                           # 1.41.1: is the PC ready for a fair test?
+            self._cooling_watch()
         # Reading the CPU sensors makes the sensor library visit every CPU core, which a game
         # can feel; while a game runs it is done every 2 s instead of every second. With nothing
         # on screen (idle, 1.29.0) it follows this reading's own pace (every 3.5 s): with
@@ -527,6 +519,7 @@ class Backend:
     idle = False                # nothing of Lmonitor on screen (set by the sampler: no window, no overlay)
     IDLE_PERIOD = 3.5           # s; the CPU sensors' pace while idle (= the sampler's)
 
+    _fl_asus = False            # the speeds come from the ASUS driver (fan_list)
     FAN_LIST_TTL = 0.2          # s; the bar, both graph overlays and the charts share one reading
     _fl, _fl_t, _graph_fan_t = ([], 0.0), 0.0, 0.0
     _hud_snap, _hud_fan_t, _hud_load = -1.0, 0.0, None
@@ -581,6 +574,7 @@ class Backend:
             out += [("GPU fan" + (" %d" % (i + 1) if len(gpu) > 1 else ""), r) for i, r in enumerate(gpu)]
         except Exception:
             Logger.error("fan list")
+        self._fl_asus = False
         if not out:
             if Backend._asus_fans is None:
                 try:
@@ -590,6 +584,7 @@ class Backend:
             if Backend._asus_fans:
                 try:
                     out = [(n + " fan", int(r)) for n, r in AsusFans.read()]     # ~1 ms: read every time
+                    self._fl_asus = bool(out)
                     t = now
                 except Exception:
                     pass
@@ -627,6 +622,10 @@ class Backend:
                 self.err_new = False
                 return
             if not self.err_new or size != self._err_size:
+                if self.error_report.only_old(st.data["err_seen"], self.error_report.installed()):
+                    self._err_mark(size)            # 1.41.1: an error of the copy that was installed before
+                    self.err_new = False
+                    return
                 self.err_body = self.error_report.body(self.error_facts(), since=st.data["err_seen"])
                 self._err_size = size
             self.err_new = True
@@ -665,16 +664,128 @@ class Backend:
             ct = self.__dict__["_cooling_test"] = CoolingTest()
         return ct
 
+    cooling_open = False            # the Cooling test page is on screen (tools.setPage)
+    _precheck = None
+    _watch_t = 0.0
+
+    @property
+    def precheck(self):
+        if self._precheck is None:
+            self._precheck = Precheck()
+        return self._precheck
+
+    def _cooling_watch(self):
+        """Worker thread: the idle temperatures with every reading; busy programs and the power mode every 4 s."""
+        try:
+            p, now = self.precheck, time.monotonic()
+            p.feed(self.telemetry.snap or {}, now)
+            if now - self._watch_t >= 4:
+                self._watch_t = now
+                p.mode = power_mode()
+                bat = on_battery()
+                p.ac = None if bat is None else not bat
+                p.scan(process_usage(), now, os.cpu_count() or 1, SessionRecorder.SKIP_APPS, (0, 4, os.getpid()))
+        except Exception:
+            Logger.error("cooling test precheck")
+
+    def cooling_start(self, name, kind, endless=False, tags=()):
+        """A new test with the conditions of this moment (1.41.1: it ends by itself, or `endless`)."""
+        return self.cooling_test.start(name, kind, endless=endless, smart=not endless, cond=self.precheck.state(), tags=tags)
+
+    def cooling_due(self, now=None):
+        """True once every three months without a test, when the reminder is on (off by default; nothing leaves the PC)."""
+        st = self.settings
+        if not st.data.get("cool_remind") or self.cooling_test.state == "running":
+            return False
+        now = time.time() if now is None else now
+        last = max([x.get("when") or 0 for x in self.cooling_test.load_all()] + [st.data.get("cool_reminded") or 0])
+        if now - last < CoolingSmart.REMIND:
+            return False
+        self.set_setting("cool_reminded", int(now))
+        return True
+
+    COOL_AUTO_NAME = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d")      # the names tests without one had before 1.41.1
+
+    def _cooling_rel(self, x, items):
+        """The test against its baseline by today's rule (a score saved by an older rule is worked out again), with `vs`:
+        how it stands in plain words; None for a test from before 1.41.1."""
+        rel = x.get("rel")
+        if not rel:
+            return None
+        base = None if rel.get("first") else next((i for i in items if i.get("when") == rel.get("base_when")), None)
+        if base is not None:
+            rel = CoolingSmart.relative(x, base)
+        return dict(rel, vs=CoolingSmart.standing(rel))
+
+    def _cooling_item(self, x, items=None):
+        """A saved test as the page and the share card show it: every date in one form, texts in both languages."""
+        x = dict(x)
+        x.setdefault("kind", "cpu")                  # results from before 1.41.0's choice: processor tests
+        if self.COOL_AUTO_NAME.fullmatch(x.get("name") or ""):
+            x["name"] = ""
+        x["rel"] = self._cooling_rel(x, self.cooling_test.load_all() if items is None else items)
+        x["limit_texts"] = [CoolingSmart.limit_text(v) for v in x.get("limits") or []]
+        x["tips"] = CoolingSmart.tips(x) if x.get("cond") and x.get("score") is not None else []
+        return x
+
+    def cooling_compare(self, a, b):
+        """Two saved tests side by side, the older one first: {a, b, diff, warn: [pairs of texts]}."""
+        items = {x.get("when"): x for x in self.cooling_test.load_all()}
+        if a not in items or b not in items or a == b:
+            return {}
+        a, b = (dict(items[k]) for k in sorted((a, b)))
+        for x in (a, b):                        # only a part that was under load is compared
+            for part, keys in (("gpu", ("cpu_end", "clk_end")), ("cpu", ("gpu_end", "gclk_end", "spot_max"))):
+                if (x.get("kind") or "cpu") == part:
+                    x.update((k, None) for k in keys)
+        # one scale for both scores: the newer against the older when they are alike, else none
+        warn = CoolingSmart.differs(a, b)
+        return {"a": self._cooling_item(a), "b": self._cooling_item(b), "diff": CoolingTest.compare(a, b), "warn": warn,
+                "verdict": CoolingSmart.verdict(a, b, fair=not warn)}
+
+    _cool_last_c = None
+
+    def _cool_last(self):
+        """The newest saved cooling test for Home (1.41.1): {when, kind, vs (how it stands to the baseline, None for a test
+        from before 1.41.1)}; None without a test. Read again only when the file changed."""
+        try:
+            t = os.path.getmtime(self.cooling_test.path)
+        except (OSError, AttributeError, TypeError):
+            return None
+        if self._cool_last_c is None or self._cool_last_c[0] != t:
+            every = self.cooling_test.load_all()
+            x = max(every, key=lambda v: v.get("when") or 0, default=None)
+            out = None
+            if x is not None:
+                out = {"when": x.get("when"), "kind": x.get("kind") or "cpu", "vs": (self._cooling_rel(x, every) or {}).get("vs")}
+            self._cool_last_c = (t, out)
+        return self._cool_last_c[1]
+
+    def cooling_card(self, when, hide_pc=False):
+        """The share card of one test (only measured numbers; it is drawn into a PNG, nothing is sent)."""
+        x = next((x for x in self.cooling_test.load_all() if x.get("when") == when), None)
+        if x is None:
+            return {}
+        lay = self._layout if isinstance(self._layout, dict) else {}
+        words = CoolingTest.VERDICTS.get(x.get("verdict") or "", ("", ""))
+        return dict(self._cooling_item(x), title=words[0], cpu=self.clean_cpu(self._cpu_name() or ""), gpu=self.clean_gpu(self._gpu_name() or ""),
+                    pc="" if hide_pc else self.clean_pc(lay.get("system") or {}), link=self.SHARE_LINK)
+
     def tools_cooling(self):
         """The Cooling test page: the state, the live readings, the result and the saved tests."""
         ct = self.cooling_test
-        last = ct.rows[-1] if ct.rows else None
+        last = (ct.cool or ct.rows or [None])[-1]
         res = ct.result
         words = CoolingTest.VERDICTS.get(res["verdict"]) if res else None
-        saved = list(reversed(ct.load_all()))
-        for s in saved:
-            s["date"] = self._date_text(s.get("when") or 0, True)
-            s.setdefault("kind", "cpu")                  # results from before 1.41.0's choice: processor tests
+        if (words and res.get("cpu_score") is not None and (res.get("clk_drop") or 0) >= 10 and res.get("pow_avg")
+                and (res.get("cpu_end") or 99) < 80):       # slower although cool: the PC's own power limit
+            first = words[1]
+            if res["verdict"] == "good":                    # (its usual words say "kept its speed" - here it did not)
+                first = "The processor stayed cool enough under a full load."
+            words = (words[0], first + " The PC itself held the processor at about %d W. The maker's Turbo or "
+                                          "performance mode may allow more." % round(res["pow_avg"]))
+        every = ct.load_all()
+        saved = [self._cooling_item(x, every) for x in reversed(every)]
         snap = self.telemetry.snap or {}
         rows = ct.rows
         # while it runs: the hottest so far and how much each clock fell since the start (live, measured)
@@ -682,21 +793,31 @@ class Backend:
             v = [r[i] for r in rows if 5 <= r[0] < 35 and r[i]]
             return sum(v) / len(v) if v else None
         def fall(i):
-            a, b = first_clk(i), (last[i] if last and last[i] else None)
+            a, b = first_clk(i), (last[i] if last and last[i] and not ct.cool else None)
             return None if a is None or b is None or rows[-1][0] < 40 else max(0.0, (a - b) / a * 100)
         prev = ct.previous(res) if res and res.get("score") is not None else None
-        return {"state": ct.state, "kind": ct.kind, "secs": round(ct.secs()), "total": CoolingTest.DURATION, "name": ct.name,
+        # the chart: load and cool-down in one line, thinned to at most 600 points
+        rows = rows + ct.cool
+        step = max(1, -(-len(rows) // 600))
+        shown = rows[::step]
+        cut = lambda i: [r[i] for r in shown]
+        left, most = ct.left()
+        return {"state": ct.state, "kind": ct.kind, "secs": round(ct.secs()), "total": CoolingSmart.MAX, "name": ct.name, "endless": ct.endless,
+                "phase": ct.phase, "left": left, "left_most": most, "steady": ct._steady, "load_secs": ct.rows[-1][0] if ct.rows else 0,
+                "pre": self.precheck.state(), "tags": list(CoolingSmart.TAGS), "remind": bool(self.settings.data.get("cool_remind")),
                 "has_temp": snap.get("c_temp") is not None, "has_gpu_temp": snap.get("g_temp") is not None,
                 "cpu_name": self._cpu_name(), "gpu_name": self._gpu_name(), "heavy": FmaKernel.get() is not None,
                 "battery": on_battery() is True,
                 "live": None if last is None else {"c_temp": last[1], "c_clk": last[2], "c_pow": last[3],
                                                    "c_use": last[4], "g_temp": last[5], "fan": last[6],
-                                                   "g_clk": last[8], "g_pow": last[9], "g_use": last[10],
+                                                   "g_clk": last[8], "g_pow": last[9], "g_use": last[10], "g_spot": last[11] if len(last) > 11 else None,
                                                    "c_hot": max([r[1] for r in rows if r[1] is not None], default=None),
                                                    "g_hot": max([r[5] for r in rows if r[5] is not None], default=None),
                                                    "c_fall": fall(2), "g_fall": fall(8)},
-                "line": [r[1] for r in rows][-300:], "gline": [r[5] for r in rows][-300:],
-                "result": res, "title": words[0] if words else "", "text": words[1] if words else "",
+                "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6),
+                "span": rows[-1][0] if rows else 0,
+                "result": self._cooling_item(res) if res else None,
+                "against": CoolingSmart.against(res, prev) if res and res.get("cond") else None, "title": words[0] if words else "", "text": words[1] if words else "",
                 "prev": prev, "vs": CoolingTest.compare(prev, res) if prev else None,
                 "saved": saved, "stop": [CoolingTest.CPU_STOP, CoolingTest.GPU_STOP]}
 
@@ -720,6 +841,16 @@ class Backend:
         out = {k: Missing.why(k, f) for k in ("cpu", "fan", "fps")}
         f["stale"] = bool(self.gpu.stale)
         out["gpu"] = Missing.why("gpu", f)
+        return out
+
+    def readable(self, why, cpu, gpu):
+        """kind -> ok / off / wait / missing: one answer for the first-run check and the Overlay page (1.41.1: each
+        had a rule of its own, and one said "works" while the other said "not readable")."""
+        fans = [r for _, r in self.fan_list() if r is not None]
+        have = {"cpu": cpu is not None, "gpu": gpu is not None, "fan": bool(fans), "fps": False}
+        out = {k: Missing.state(k, why.get(k) or {}, have[k]) for k in have}
+        if fans and not any(fans):
+            out["fan"] = "off"                  # they stand still right now
         return out
 
     def restart_presentmon(self):
@@ -746,13 +877,37 @@ class Backend:
             return None
 
     def game_name(self, exe):
-        """Your own name for the program if you gave it one (Sessions), else
+        """Your own name for the program if you gave it one (Sessions), else the game's own name learned from its
+        file when it was played (1.41.1: "God of War Ragnarök" for GoWR.exe), else
         'FortniteClient-Win64-Shipping.exe' -> 'FortniteClient-Win64-Shipping'"""
         exe = exe or ""
-        own = self.settings["game_names"].get(exe.lower())
+        data = getattr(self.settings, "data", self.settings)
+        own = self.settings["game_names"].get(exe.lower()) or (data.get("game_titles") or {}).get(exe.lower())
         if own:
             return own
+        # an older session: the name from the program's file, if Windows still knows where it is (looked up once)
+        tried = self.__dict__.setdefault("_title_tried", set())
+        if exe and exe.lower() not in tried:
+            tried.add(exe.lower())
+            try:
+                from lmonitor.engine.sessions import known_program_path, program_title
+                t = program_title(known_program_path(exe))
+                if t:
+                    self.learn_title(exe, t)
+                    return t
+            except Exception:
+                Logger.error("game title")
         return exe[:-4] if exe.lower().endswith(".exe") else exe
+
+    def learn_title(self, exe, title):
+        """Keep the game's own name (read from its file by the recorder; plain text in settings.json)."""
+        data = getattr(self.settings, "data", self.settings)
+        titles = data.setdefault("game_titles", {})
+        key = (exe or "").lower()
+        if key and title and titles.get(key) != title:
+            titles[key] = title[:60]
+            if hasattr(self.settings, "note_change"):
+                self.settings.note_change(["game_titles"])
 
     @staticmethod
     def file_name(exe):
@@ -788,6 +943,12 @@ class Backend:
         """The battery's charge now against its first one, in % (None = not reported)."""
         b = (self._layout or {}).get("battery") or {}
         f, d = b.get("full_wh"), b.get("design_wh")
+        if not (f and d):               # the kept drawing was read before Windows' battery report was asked (1.41.1)
+            w = getattr(self.telemetry.info, "battery_wmi", None)
+            if w and w[0]:
+                d, f = round(w[0] / 1000, 1), round(w[1] / 1000, 1)
+                if isinstance(b, dict) and b:
+                    b.update(design_wh=d, full_wh=f)
         return round(f / d * 100) if f and d else None
 
     def _home_tips(self):
@@ -856,10 +1017,10 @@ class Backend:
         warm = any(t >= 80 for t in temps)
         rows = [{"t": "Temperatures", "v": "Not measured" if not temps else ("Hot" if hot else "Warm" if warm else "Normal"),
                  "sev": "none" if not temps else ("warn" if hot else "notice" if warm else "ok")}]
-        sc = ReportBuilder.score(self.scanner.issues)
-        rows.append({"t": "PC check", "v": ("%d / 100" % sc["value"]) if sc["value"] is not None else "Not scanned yet",
-                     "sev": "none" if sc["value"] is None else ("ok" if sc["value"] >= 80 else "notice" if sc["value"] >= 60 else "warn"),
-                     "link": "PC check"})
+        # 1.41.0: the PC check's worst part grade (no 0-100 score any more)
+        worst = self.pc_grades().get("worst")
+        rows.append({"t": "PC check", "v": {"C": "Needs attention", "B": "Worth watching", "A": "Fine"}.get(worst, "Not enough data"),
+                     "sev": {"C": "warn", "B": "notice", "A": "ok"}.get(worst, "none"), "link": "PC check"})
         ev = {i.get("id"): i for i in self.scanner.issues}
         if not self.scanner.issues:
             st = {"v": "Not checked yet", "sev": "none"}
@@ -995,11 +1156,11 @@ class Backend:
         cards["gpu"]["name"] = self._gpu_name()
         if rows:
             cards["disk"]["total_gb"] = rows[0]["total"] / 1024 ** 3
-        sc = ReportBuilder.score(self.scanner.issues)
         fps = self.fps
         net = tel.network
         main = net.main_adapter()
         rx, tx = net.since_boot()
+        why = self.missing_why()
         return {
             "ready": True, "cards": cards, "pc": platform.node(), "user": self._user(),
             "network": dict({"down": fmt_net(s["net_down"], self.settings["net_unit"]),
@@ -1008,16 +1169,17 @@ class Backend:
                              "adapter": main[0] if main else "", "link": main[1] if main else 0,
                              "since_boot": fmt_size(rx + tx) if rx is not None else ""},
                             **self._net_details(net, main, h, rx, tx, s)),
-            "pc_info": self.pc_info(sc),
+            "pc_info": self.pc_info(),
             "insights": self.insights(),
             "cooling": self._cooling,
-            "status": {"score": sc["value"], "covered": sc["covered"],
-                       "total": sc["total"],
-                       "cpu_sensor": t is not None, "gpu_sensor": gt is not None,
+            "cool_last": self._cool_last(),
+            "status": {"cpu_sensor": t is not None, "gpu_sensor": gt is not None,
                        "fps": "ready" if fps.alive else (
                            "missing" if "not found" in (fps.status or "") else "idle")},
             "safe": {"active": self.safe_active, "game": self.safe_game},
-            "why": self.missing_why(),          # 1.41.0: why a reading shows "--" (engine.Missing)
+            "why": why,                         # 1.41.0: why a reading shows "--" (engine.Missing)
+            "can": self.readable(why, t, gt),   # 1.41.1: what can be read here
+            "fans": [round(r) for _, r in self.fan_list() if r is not None],     # every fan's speed, for every page
             "err_new": self.err_new and bool(self.settings.data.get("err_offer", True)),    # 1.41.0: offer a report
             "now": self.now_box(),
             # every drive with a letter (Classic Home, 1.40.0): free / total in GB, % used
@@ -1026,7 +1188,7 @@ class Backend:
             "yp": self._yp_safe() if self.yourpc_open else None,
         }
 
-    _net_x = None          # (time, adapter, ipv4, today down, today up)
+    _net_x = None          # (time, adapter, ipv4)
 
     def _net_details(self, net, main, h, rx, tx, s):
         """What the Network usage page shows live (1.28.0): both speeds with their last minute,
@@ -1045,22 +1207,47 @@ class Backend:
                         break
             except Exception:
                 pass
-            td = tu = None
-            try:
-                lt = time.localtime(now_t)
-                midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
-                sl = self.net_meter.slots(midnight)
-                td, tu = sum(d for _, d, _u in sl), sum(u for _, _d, u in sl)
-            except Exception:
-                Logger.error("network: today")
-            x = self._net_x = (now_t, name, ip, td, tu)
-        return {"down_bps": s.get("net_down"), "up_bps": s.get("net_up"),
+            x = self._net_x = (now_t, name, ip)
+        td, tu, _ = self.net_today()
+        return {"down_bps": s.get("net_down"), "up_bps": s.get("net_up"), "today": self.net_today()[2],
                 "hist_up": [v for v in list(h["net_up"])[-HIST:]],
                 "kind": getattr(net, "kinds", {}).get(name, "") if name else "",
                 "ipv4": x[2], "connected": bool(name),
                 "rx": fmt_size(rx) if rx is not None else "", "tx": fmt_size(tx) if tx is not None else "",
-                "today_down": fmt_size(x[3]) if x[3] is not None else "",
-                "today_up": fmt_size(x[4]) if x[4] is not None else ""}
+                "today_down": self._size(td) if td is not None else "", "today_up": self._size(tu) if tu is not None else ""}
+
+    TODAY_EVERY = 30.0
+    _today = (0.0, -1, (None, None, ""))
+
+    def net_today(self):
+        """Today's traffic since midnight: (down, up, both as text) - the one number of Home, Hardware and Network usage
+        (1.41.1; Home counted only what Lmonitor saw itself, the page Windows' records too). NetUsage: Windows'
+        records, and Lmonitor's own count for the time after the newest one."""
+        now, ver = time.time(), self.net_usage.version
+        t, v, val = self._today
+        if not 0 <= now - t < self.TODAY_EVERY or v != ver:
+            try:
+                if self.net_usage.pending():        # no number rather than a much too low one (642 MB instead of 8.4 GB)
+                    return None, None, ""
+                d = self.net_usage.today()
+                val = (d["down"], d["up"], self._size(d["down"] + d["up"]))
+            except Exception:
+                Logger.error("network: today")
+                val = (None, None, "")
+            self._today = (now, ver, val)
+        return val
+
+    def usage_first_read(self):
+        """Windows' records are read once by itself (a copy of its file, a few seconds in the background), so "today" on
+        Home is whole before the Network usage page was ever opened. Only as administrator and never while a game runs.
+        -> True when it started or is not needed (any more)."""
+        nu = self.net_usage
+        if nu.loaded or nu.busy or nu.error or not WinApi.is_admin():
+            return True
+        if self.game is not None or self._game_fps() is not None or self.safe_active:
+            return False
+        nu.refresh()
+        return True
 
     def _yp_safe(self):
         try:
@@ -1078,7 +1265,7 @@ class Backend:
         p = PowerManager.active()
         self._plan = p["name"] if p else ""
 
-    def pc_info(self, score=None):
+    def pc_info(self):
         """The "This PC" card: up time, battery, power plan, last PC check. Cheap: the power
         plan is read on its own thread every 5 minutes, the rest are single quick calls."""
         inf = self.telemetry.info
@@ -1100,8 +1287,6 @@ class Backend:
             self._plan_bg = BackgroundReader(self._read_plan, 300.0, "power plan")
         self._plan_bg.poke()
         out["plan"] = self._plan
-        sc = score or ReportBuilder.score(self.scanner.issues)
-        out["score"] = sc["value"]
         out["scan_when"] = self._when(self.scanner.when) if self.scanner.when else ""
         return out
 
@@ -1365,7 +1550,14 @@ class Backend:
 
     OVERLAY_TAGS = {"avg": "avg", "low": "1% low", "g_hot": "hot", "r_swap": "swap"}
     OVERLAY_PREFIX = ("Avg ", "1%Low ", "Swap ")
-    _OVERLAY_NUM = re.compile(r"^([\u2193\u2191]\s*)?(--|N/A|~?\d[\d.]*(?:/\d[\d.]*)?)\s*(.*)$")
+    _OVERLAY_NUM = re.compile(r"^([\u2193\u2191]\s*)?(--|N/A|\u2014|~?\d[\d.]*(?:/\d[\d.]*)?)\s*(.*)$")
+
+    @staticmethod
+    def overlay_dash(text):
+        """A missing reading as the overlay shows it, over a game and in the previews (1.41.1): one dash, never "N/A" or "--"
+        and no unit after it ("Avg N/A" -> "Avg —", "-- ms" -> "—", one silent fan of two -> "CPU — · GPU 2700 rpm")."""
+        t = re.sub(r"N/A|--", "—", str(text))
+        return "—" if re.match(r"—\s*ms$", t) else t
 
     @classmethod
     def overlay_parts(cls, key, text):
@@ -1386,10 +1578,60 @@ class Backend:
             tag = arrow.strip()
         return tag, value, unit.strip()
 
-    def overlay_view(self, texts):
+    # ---- the window's previews of the overlay (1.41.1): no "N/A" and no "--" there
+    DASH = {"avg": "Avg \u2014", "low": "1%Low \u2014", "r_swap": "Swap \u2014", "n_down": "\u2193 \u2014", "n_up": "\u2191 \u2014"}
+    _pv_good = None
+
+    def preview_texts(self, texts):
+        """-> (texts, last). A reading that is missing right now shows its last real value: the newest one since the
+        start, for the FPS numbers also those of the last saved game; without either a dash. last: the FPS shown is such
+        an earlier one (the page says so)."""
+        if self._pv_good is None:
+            self._pv_good = {}
+            try:
+                sm = (max(self.session_store.list(), key=lambda x: x["start"], default=None) or {}).get("summary") or {}
+                avg, low = sm.get("avg_fps"), sm.get("low1")
+                if avg:
+                    self._pv_good.update(fps=("%.0f" % avg, None), avg=("Avg %.0f" % avg, None), ft=("%.1fms" % (1000.0 / avg), None))
+                    if low:
+                        self._pv_good["low"] = ("1%%Low %.0f" % low, None)
+            except Exception:
+                Logger.error("preview values")
+        good, out, last = self._pv_good, dict(texts), False
+        try:
+            more = self.overlay_model.from_snap(self.telemetry.snap or {})
+        except Exception:
+            Logger.error("preview readings")
+            more = {}
+        if texts.get("__fans"):
+            more["fans"] = (texts["__fans"], None)
+        texts = dict(texts)
+        for key, v in more.items():             # not read for the chosen preset: the window's own newest reading
+            if texts.get(key) is None or re.search(r"N/A|--", texts[key][0]):
+                texts[key] = out[key] = v
+        for key in Metrics.KEYS:
+            v = texts.get(key)
+            if v is not None and key != "graph" and not re.search(r"N/A|--", v[0]):
+                good[key] = v
+            elif key == "g_hot" and key not in good:
+                continue                            # a card without a hot spot: overlay_view leaves it out
+            elif key in good:
+                out[key] = good[key]
+                last = last or key == "fps"
+            elif key != "graph":
+                out[key] = (re.sub(r"--", "\u2014", v[0]) if v is not None and key == "fans" and "N/A" not in v[0]
+                            else self.DASH.get(key, "\u2014"), None)
+        if texts.get("__graph"):
+            good["__graph"] = texts["__graph"]
+        elif good.get("__graph"):
+            out["__graph"] = good["__graph"]
+        return out, last
+
+    def overlay_view(self, texts, show=None):
         """Compose what the bar draws: groups in the user's order, only the
-        items that are switched on. Plain data (no colors resolved by the UI)."""
-        show, vh, gc = self.settings.show, self.value_hex(), self.group_colors()
+        items that are switched on. Plain data (no colors resolved by the UI).
+        show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's."""
+        show, vh, gc = (show if show is not None else self.settings.show), self.value_hex(), self.group_colors()
         groups = []
         for gname, items in Metrics.ordered(self.settings["order"]):
             vis = [it for it in items if show.get(it[0])]
@@ -1402,6 +1644,7 @@ class Backend:
                 text, color = texts.get(key, ("--", None))
                 if key == "g_hot" and text == "--":
                     continue                    # a card without a hot spot: nothing to show
+                text = Backend.overlay_dash(text)
                 tag, value, unit = self.overlay_parts(key, text)
                 rows.append({"key": key, "label": label, "text": text,
                              "tag": tag, "value": value, "unit": unit,
@@ -1412,9 +1655,59 @@ class Backend:
                            "items": rows,
                            "graph": any(it[0] == "graph" for it in vis)})
         # 1.31.2: the Card design's fixed values (plain texts; the card draws them its own way)
-        card = {k: texts.get(k, ("--", None))[0] for k in OverlayModel.CARD_KEYS if k != "graph"}
+        card = {k: Backend.overlay_dash(texts.get(k, ("--", None))[0]) for k in OverlayModel.CARD_KEYS if k != "graph"}
         return {"groups": groups, "graph": texts.get("__graph"), "card": card,
                 "graph_gap": texts.get("__graph_gap", 0.0), "graph_ms": texts.get("__graph_ms", 0.0)}
+
+    # ---- the Overlay page's fixed previews (1.41.1): sample numbers in the user's own choice, order and colours
+    def sample_bars(self):
+        """{"minimal", "full", "custom", "card", "bar"}: what overlay_view gives, made of OverlaySample only (nothing
+        is read). "bar": the numbers chosen now."""
+        t = dict(self.overlay_model.from_snap(OverlaySample.SNAP), **OverlaySample.FRAMES)
+        t["fans"] = (OverlaySample.fans_text(), None)
+        graph = OverlaySample.frames()
+
+        def view(show):
+            return self.overlay_view(dict(t, __graph=graph if show.get("graph") else None), show)
+        s = self.settings
+        own = dict(s["show"])
+        if OverlayPresets.current(s.data) != "custom" and s.get("ov_custom"):
+            own.update(s["ov_custom"])
+        return {"minimal": view(Profiles.density_show("compact")), "full": view(Profiles.density_show("detailed")),
+                "custom": view(own), "card": view(OverlayModel.CARD_SHOW), "bar": view(s.show)}
+
+    def sample_huds(self):
+        """The same for both graph overlays: hud_view's form, with fixed lines."""
+        return [self._sample_hud(p) for p in Settings.HUD_PREFIXES]
+
+    def _sample_hud(self, prefix):
+        S, items = self.settings, []
+        realtime = S[prefix + "window"] == 0
+        n = int(Hud.REALTIME_SECONDS / Hud.REALTIME_SLOT) if realtime else self.HUD_POINTS
+        accent, colors = Hud.theme(S[prefix + "theme"])
+        for i, key in enumerate(S[prefix + "items"]):
+            title, unit, fixed = Hud.ITEMS[key]
+            c = colors[i % len(colors)]
+            it = {"key": key, "title": title, "unit": unit, "color": c, "late_ms": 0.0}
+            if key == "fans":
+                lines = [{"name": f, "series": OverlaySample.series(f, n), "color": colors[(i + j) % len(colors)]}
+                         for j, (f, _) in enumerate(OverlaySample.FANS)]
+                it["text"] = " / ".join("%d" % v for _, v in OverlaySample.FANS)
+            elif key == "g_temp":
+                lines = [{"name": "core", "series": OverlaySample.series("g_temp", n), "color": c},
+                         {"name": "hot spot", "series": OverlaySample.series("g_hot", n), "color": self.HOT_COLOR}]
+                it["text"] = "%d / %d" % (OverlaySample.LINES["g_temp"][0], OverlaySample.LINES["g_hot"][0])
+            else:
+                lines = [{"series": OverlaySample.series(key, n)}]
+                it["text"] = self._hud_text(key, OverlaySample.LINES[key][0])
+            seen = [v for l in lines for v in l["series"]]
+            it.update(series=lines[0]["series"], lo=self._hud_text(key, min(seen)), hi=self._hud_text(key, max(seen)),
+                      max=fixed or self._nice_max(seen, 1000 if key == "fans" else self.HUD_FLOOR.get(key, 10)))
+            if len(lines) > 1:
+                it["lines"] = lines
+            items.append(it)
+        return {"items": items, "accent": accent, "realtime": realtime, "points": n, "extra": 0,
+                "end_ms": 0.0, "slot_ms": 1000.0, "delay_ms": 0.0}
 
     # ================================================= graph overlay (HUD)
     HUD_POINTS = 60                       # points per chart (the frame-time chart: 2x)
@@ -1569,6 +1862,22 @@ class Backend:
     LIVE_SECS = 30
     LIVE_KEYS = ("c_use", "g_use", "r_use", "c_temp", "g_temp", "net_down", "net_up")
 
+    NET_BRIDGE = 5.0            # s: a hole up to this long is joined, a longer one is drawn as no traffic
+
+    @staticmethod
+    def _no_holes(vals, short):
+        """A speed line without holes between its first and last reading (an adapter that came or went, a reading that
+        was late): short ones go straight on, longer ones lie at 0. Before the first reading nothing is made up."""
+        out, last = list(vals), None
+        for i, v in enumerate(vals):
+            if v is None:
+                continue
+            if last is not None:
+                for j in range(last + 1, i):
+                    out[j] = round(vals[last] + (v - vals[last]) * (j - last) / (i - last), 1) if i - last <= short else 0.0
+            last = i
+        return out
+
     def live_view(self):
         """Their lines on fixed time slots (as the real-time charts) and the newest readings."""
         w = Hud.REALTIME_PERIOD
@@ -1580,11 +1889,13 @@ class Backend:
         s = self.hud_hist.series(w * (n + extra), n + extra, latest, max(2.5, self.telemetry.interval * 2.2))
         live = self._hud_live or {}
         out = {k: [None if v is None else round(v, 1) for v in s.get(k) or []] for k in self.LIVE_KEYS}
+        for k in ("net_down", "net_up"):                    # 1.41.1: one line without holes
+            out[k] = self._no_holes(out[k], int(self.NET_BRIDGE / w))
         out.update(points=n, extra=extra, end_ms=s["end_ms"], slot_ms=w * 1000.0, delay_ms=delay * 1000.0,
                    slow_ms=slow * 1000.0, now=self._now_numbers(live))
         return out
 
-    _now_held, _now_t = None, 0.0
+    _now_held, _now_t, _net_now_t = None, 0.0, 0.0
 
     def _now_numbers(self, live):
         """The readings for the numbers of the window: all of them together, once per Refresh interval
@@ -1594,6 +1905,10 @@ class Backend:
         if (self._now_held is None or set(out) != set(self._now_held)
                 or not 0 <= now - self._now_t < self.telemetry.interval - 0.05):
             self._now_held, self._now_t = out, now
+        # 1.41.1: the network speeds every second, also with a slower Refresh interval
+        if not 0 <= now - self._net_now_t < 0.95:
+            self._net_now_t = now
+            self._now_held = dict(self._now_held, net_down=out["net_down"], net_up=out["net_up"])
         return self._now_held
 
     def _now_fresh(self, live):
@@ -1880,25 +2195,184 @@ class Backend:
         threading.Thread(target=sd.run, args=(self.slowdown_sensors,), name="slowdown check", daemon=True).start()
         return True
 
+    # ---- PC check (1.41.0): cooling over time at the top, then one graded card per part
+    COOL_TITLES = (("none", "Not enough games yet", "Every game of 10 minutes or longer is compared with your PC's first week at the same power and load."),
+                   ("learning", "Still learning your cooling", ""),
+                   ("clean", "Runs hotter than in its first week", "Cleaning the fans and new thermal paste usually bring it back."),
+                   ("warm", "A little warmer than in its first week", "Worth watching. Keep the air vents free."),
+                   ("good", "Cooling as good as in its first week", "Same power and load, then and now, across all your games."))
+
+    def cooling_summary(self):
+        """The Cooling over time verdict (the same words as the Hardware page) and its chart: the middle
+        temperature of each month (each week while there is less than two months) at the same kind of load."""
+        st = self._cooling or {}
+        parts = [st.get(k) or {} for k in ("cpu", "gpu")]
+        seen = [p for p in parts if p.get("status") and p["status"] != "none"]
+        judged = [p["diff"] for p in seen if p.get("diff") is not None and p["status"] != "learning"]
+        clean = st.get("clean") or CoolingTrend.CLEAN
+        if not seen:
+            key = "none"
+        elif not judged:
+            key = "learning"
+        else:
+            w = max(judged)
+            key = "clean" if w >= clean else "warm" if w >= 3 else "good"
+        _, title, note = next(x for x in self.COOL_TITLES if x[0] == key)
+        days = max([p.get("days") or 0 for p in seen] or [0])
+        pts = self.cooling_trend.load()
+        def bucket(t, month):
+            lt = time.localtime(t)
+            return time.strftime("%Y-%m", lt) if month else time.strftime("%G-W%V", lt)
+        month = len({bucket(p["t"], True) for p in pts}) >= 2
+        groups = {}
+        for p in pts:
+            g = groups.setdefault(bucket(p["t"], month), {"c": [], "g": [], "t": p["t"]})
+            for k in ("c", "g"):
+                if p.get(k):
+                    g[k].append(p[k][0])
+        keys = sorted(groups)[-12:]
+        med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
+        fa = self.settings["language"] == "fa"
+        def label(t):
+            lt = time.localtime(t)
+            if fa:
+                return self.FA_MONTHS[lt.tm_mon - 1] if month else "%d %s" % (lt.tm_mday, self.FA_MONTHS[lt.tm_mon - 1])
+            return time.strftime("%b" if month else "%d %b", lt).lstrip("0")
+        labels = [label(groups[k]["t"]) for k in keys]
+        return {"key": key, "title": title, "note": note, "days": days, "need_days": st.get("need_days") or CoolingTrend.NEED_DAYS,
+                "by": "month" if month else "week", "labels": labels,
+                "cpu": [med(groups[k]["c"]) for k in keys], "gpu": [med(groups[k]["g"]) for k in keys],
+                "parts": {k: st.get(k) or {} for k in ("cpu", "gpu")}}
+
+    def pc_grades(self):
+        """The PC check's grades for Home (worked out again at most every 5 minutes, or after a new scan)."""
+        now = time.monotonic()
+        c = getattr(self, "_grades", None)
+        if c is None or now - c[0] >= 300 or c[1] != self.scanner.version:
+            try:
+                g = PartGrades.build(self.part_facts())
+                worst = min((p["grade"] for p in g["parts"] if p["grade"]), key=lambda x: PartGrades.ORDER[x], default=None)
+                c = (now, self.scanner.version, {"worst": worst, "verdict": g["verdict"]})
+            except Exception:
+                Logger.error("pc grades")
+                c = (now, self.scanner.version, {})
+            self._grades = c
+        return c[2]
+
+    # ---- the full scan by itself (1.41.0): once a day, and once after an update - never during a game
+    AUTO_SCAN_EVERY = 24 * 3600
+    AUTO_SCAN_AFTER_START = 180          # s after Lmonitor started (the start stays light)
+    _started = time.monotonic()
+
+    def auto_scan_tick(self, now=None):
+        """Called every few seconds from the worker thread. -> True when it started the scan."""
+        now = time.time() if now is None else now
+        if now - getattr(self, "_auto_t", 0) < 60:           # looked at most once a minute
+            return False
+        self._auto_t = now
+        if self.scanner.running or time.monotonic() - self._started < self.AUTO_SCAN_AFTER_START:
+            return False
+        if self.sessions.cur is not None or self.safe_active:   # a game is running: never then
+            return False
+        last = self.scanner.when
+        new_version = self.settings.data.get("scan_ver") != AppInfo.VERSION
+        if last is not None and now - last < self.AUTO_SCAN_EVERY and not new_version:
+            return False
+        self.settings.data["scan_ver"] = AppInfo.VERSION        # this version was scanned (plain text, saved with the rest)
+        self.settings.note_change(["scan_ver"])
+        return bool(self.scanner.start())
+
+    def part_facts(self):
+        """What PartGrades grades from - everything already kept or read (nothing new is measured)."""
+        rows = sorted(self.session_store.list(), key=lambda x: x["start"])
+        lay = self._layout or {}
+        inf = self.telemetry.info
+        drives = []
+        try:
+            # what the drives themselves report (LibreHardwareMonitor): life left / % used (SMART) and temperature
+            life, used, temp = {}, {}, {}
+            for x in self.telemetry.sensors.read():
+                if x[0] != "Storage" or x[4] is None:
+                    continue
+                n = x[3].lower()
+                if any(w in n for w in ("remaining life", "life left", "available spare")):
+                    life[x[1]] = x[4]
+                elif "percentage used" in n:
+                    used[x[1]] = x[4]
+                elif x[2] == "Temperature":
+                    temp[x[1]] = max(temp.get(x[1], 0), x[4])
+            def mine(vals, d):
+                return next((v for n, v in vals.items() if d.get("name") and (d["name"].lower() in n.lower() or n.lower() in d["name"].lower())), None)
+            # 1.41.1: Windows' own readings where LibreHardwareMonitor gives none for a drive (as on Home)
+            wt = DriveTemps.read([d.get("id") for d in inf.disks or [] if str(d.get("id", "")).isdigit()])
+            for d in inf.disks or []:
+                lf, us, tp = mine(life, d), mine(used, d), mine(temp, d)
+                if tp is None and wt.get(str(d.get("id"))):
+                    tp = wt[str(d.get("id"))][0]
+                if us is None and lf is None and isinstance(d.get("wear"), (int, float)) and 0 <= d["wear"] <= 100:
+                    us = d["wear"]
+                drives.append({"name": d.get("name") or "", "health": d.get("health") or "", "life": None if lf is None else round(lf),
+                               "used": None if us is None else round(us), "temp": None if tp is None else round(tp)})
+        except Exception:
+            Logger.error("part facts: drives")
+        free_min = None
+        try:
+            for r in self.telemetry.storage._rows:
+                if r["total"] > 8 * 1024 ** 3:
+                    pct = round(r["free"] / r["total"] * 100)
+                    drives.append({"name": r["mount"].rstrip("\\"), "mount": r["mount"].rstrip("\\"), "health": "", "life": None, "free_pct": pct,
+                                   "free_gb": round(r["free"] / 1024 ** 3, 1), "total_gb": round(r["total"] / 1024 ** 3, 1)})
+                    free_min = pct if free_min is None else min(free_min, pct)
+        except Exception:
+            Logger.error("part facts: free space")
+        batt = self._batt_health()
+        bat = (self._layout or {}).get("battery") or {}
+        try:
+            hist = self.parts_history.add(batt, free_min)
+        except Exception:
+            hist = []
+        old = any((i.get("area") == "Drivers" and str(i.get("id", "")).startswith("gpu_") and i.get("sev") == "notice")
+                  for i in self.scanner.issues or [])
+        try:
+            fans = self.fan_list()
+        except Exception:
+            fans = []
+        tests = self.cooling_test.load_all()    # each with its standing to the baseline (as on the Cooling test page)
+        tests = [dict(x, rel=self._cooling_rel(x, tests)) for x in tests]
+        return {"sessions": [x["summary"] for x in rows], "cooling": self._cooling or {}, "tests": tests,
+                "scan": list(self.scanner.issues or []),
+                "drives": drives, "history": hist, "fans": fans, "driver_old": old, "battery": batt,
+                "battery_wh": [round(bat["full_wh"], 1), round(bat["design_wh"], 1)] if bat.get("full_wh") and bat.get("design_wh") else None,
+                "laptop": lay.get("kind") == "laptop", "battery_present": bool(lay.get("battery")) or BatteryReader.read() is not None}
+
     def tools_reports(self):
         rp = self.reports
         rep = rp.report
         sd = self.slowdown
         out = {"busy": rp.busy, "last": rp.last, "folder": rp.folder(), "built": rep is not None,
                "slow": dict(sd.result or {}, busy=sd.busy, has=sd.result is not None, when=self._when(sd.when))}
-        if rep:
-            sc = rep["score"]
-            out.update({"score": sc["value"], "covered": sc["covered"], "total": sc["total"],
-                        "generated": self._when(rep["generated"]),
-                        "scan_time": self._when(rep["scan_time"]),
-                        # "to look at" = warnings and notices; information is counted apart
-                        "issues": sum(1 for i in rep["issues"] if i.get("sev") in ("warn", "notice")),
-                        "info_count": sum(1 for i in rep["issues"] if i.get("sev") not in ("warn", "notice")),
-                        "ok_count": rep["ok_count"], "sessions": len(rep["sessions"]),
+        if rep:                                  # 1.41.0: no 0-100 score any more (the part grades say it)
+            out.update({"generated": self._when(rep["generated"]), "sessions": len(rep["sessions"]),
                         "changes": len(rep["changes"])})
+        # the full scan: its time (under the header button) and whether it runs now (by hand or by itself)
+        out["scan_time"] = self._when(self.scanner.when) if self.scanner.when else ""
+        out["scanning"] = bool(self.scanner.running)
+        out["has_scan"] = self.scanner.when is not None
+        # 1.41.0: cooling over time and the graded parts (worked out at most every 30 s: they read the sessions,
+        # the drives and the fans - cheap, but the page asks for this on every change)
+        now = time.monotonic()
+        if now - getattr(self, "_parts_t", -99) >= 30 or getattr(self, "_parts_scan", None) != self.scanner.version:
+            try:
+                self._parts = dict(PartGrades.build(self.part_facts()), cooling=self.cooling_summary())
+            except Exception:
+                Logger.error("pc check parts")
+                self._parts = {"parts": [], "verdict": None, "extra": [], "battery_note": False, "cooling": None}
+            self._parts_t, self._parts_scan = now, self.scanner.version
+        out.update(self._parts)
         return out
 
     def tools_sessions(self):
+        self.smart_warm()
         status, rec = self.sessions.status()
         items = []
         for s in self.session_store.list():
@@ -1919,6 +2393,52 @@ class Backend:
         h, m = secs // 3600, secs % 3600 // 60
         return ("%d h %d min" % (h, m)) if h else ("%d min" % max(1, m) if secs >= 60 else "%d s" % secs)
 
+    # ---- held at a cap or not, for the colours of the list (1.41.1)
+    smart_gen = 0               # grows when the older sessions were worked out: the list is built again
+    _smart_busy = False
+
+    def _smart_known(self, sid, sm):
+        """The session's analysis if it is there already (no reading of samples), else None."""
+        if sm.get("live"):
+            return None
+        s = sm.get("smart") if isinstance(sm.get("smart"), dict) else None
+        return s if s and s.get("v") == SessionSmart.VERSION else self._smart.get(sid) or s
+
+    def _uncapped_usual(self, pairs, sid, sm):
+        """The middle frame rate of this game's OTHER sessions that no cap held, on the same graphics card:
+        SessionSmart.usual. pairs: [(id, summary)] of the game."""
+        return SessionSmart.usual([o.get("avg_fps") for i, o in pairs if i != sid
+                                   and (o.get("gpu_name") or "") == (sm.get("gpu_name") or "")
+                                   and SessionSmart.held(self._smart_known(i, o)) is False])
+
+    def _smart_all(self):
+        """Works out the older sessions the list still needs (about 10 ms each)."""
+        rows = sorted(self.session_store.list(), key=lambda x: x["start"])
+        for k, x in enumerate(rows):
+            sm = x["summary"]
+            if not sm.get("live") and x["id"] not in self._smart and (sm.get("smart") or {}).get("v") != SessionSmart.VERSION:
+                self.session_smart(x["id"], sm, [y["summary"] for y in rows[:k] if y["game"] == x["game"]])
+
+    def smart_warm(self):
+        """The same on a thread of its own (the page asks): the window never waits for it."""
+        if self._smart_busy:
+            return
+        need = [x for x in self.session_store.list() if not x["summary"].get("live") and x["id"] not in self._smart
+                and (x["summary"].get("smart") or {}).get("v") != SessionSmart.VERSION]
+        if not need:
+            return
+        self._smart_busy = True
+
+        def work():
+            try:
+                self._smart_all()
+            except Exception:
+                Logger.error("sessions, older ones")
+            finally:
+                self._smart_busy = False
+                self.smart_gen += 1
+        threading.Thread(target=work, name="sessions-smart", daemon=True).start()
+
     def session_groups(self):
         """One entry per program (never two programs in one entry), newest played first, each
         with its launches (sessions) and how its latest launch compares with its usual."""
@@ -1934,6 +2454,9 @@ class Backend:
             sm = s["summary"]
             g["sessions"].append({"id": s["id"], "when": self._when(s["start"]),
                                   "day": self.day_name(s["start"]), "day_fa": self.day_name(s["start"], True), "time": time.strftime("%H:%M", time.localtime(s["start"])),
+                                  # 1.41.1: start - end and the length ("22:54 - 23:20 · 26 min")
+                                  "end": time.strftime("%H:%M", time.localtime(s["start"] + (s["duration"] or 0))),
+                                  "dur": self.total_time(s["duration"]),
                                   "duration": SessionView.clock(s["duration"]),
                                   "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                                   "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")),
@@ -1944,29 +2467,74 @@ class Backend:
         out = []
         for key in order:
             g = groups[key]
-            # each session against this game's usual (the middle of its other finished sessions):
-            # the same 3 % line as the report's "Compared with your earlier sessions"
-            avgs = [None if x.get("live") else x.get("avg_fps") for x in g["summaries"]]     # same order as sessions
-            for k, se in enumerate(g["sessions"]):
-                rest = sorted(v for j, v in enumerate(avgs) if j != k and v) if se["avg_fps"] else []
-                if se["live"] or len(rest) < 2:
-                    se["tone"] = ""
-                else:
-                    mid = rest[len(rest) // 2]
-                    d = (se["avg_fps"] - mid) / mid
-                    se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"
-            done = [x for x in g["summaries"] if not x.get("live")]
-            status = ""
-            if done:
-                fp = [t for t in SessionReport.trend(done[-1], done[:-1]) if t["label"] == "Average FPS"]
-                if fp:
-                    status = {None: "as usual", True: "faster than usual", False: "slower than usual"}[fp[0]["better"]]
+            # 1.41.1: a session held at its cap runs as it was told to: "same". Only sessions without a cap are compared,
+            # and only with this game's other ones without a cap (3 % apart is a difference). Not known yet: no colour
+            pairs = list(zip([x["id"] for x in g["sessions"]], g["summaries"]))
+            for (sid, sm), se in zip(pairs, g["sessions"]):
+                held, se["tone"] = SessionSmart.held(self._smart_known(sid, sm)), ""
+                if held:
+                    se["tone"] = "same"
+                elif held is False and se["avg_fps"]:
+                    mid = self._uncapped_usual(pairs, sid, sm)
+                    if mid:
+                        d = (se["avg_fps"] - mid["fps"]) / mid["fps"]
+                        se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"
+            done = [x for x in g["sessions"] if not x["live"]]
+            status = {"good": "faster than usual", "low": "slower than usual", "same": "as usual"}.get(done[-1]["tone"], "") if done else ""
             out.append({"exe": g["exe"], "name": g["name"], "count": len(g["sessions"]),
                         "total": self.total_time(g["total"]), "last": self._when(g["last_start"]),
                         "status": status, "live": any(x["live"] for x in g["sessions"]),
                         "sessions": list(reversed(g["sessions"])), "t": g["last_start"]})
         out.sort(key=lambda x: -x["t"])
         return out
+
+    # ---- clean hardware names for people (1.41.1: the share card showed "12th gen intel core i7-12700h")
+    @staticmethod
+    def _case(w):
+        """One word of a model name: brand words capitalised, model codes upper case ("i7-12700H", "RTX", "4070")."""
+        low = w.lower()
+        known = {"core": "Core", "ryzen": "Ryzen", "radeon": "Radeon", "geforce": "GeForce", "rtx": "RTX", "gtx": "GTX",
+                 "rx": "RX", "arc": "Arc", "iris": "Iris", "xe": "Xe", "uhd": "UHD", "laptop": "Laptop", "ti": "Ti",
+                 "super": "Super", "xt": "XT", "xtx": "XTX", "ultra": "Ultra", "pro": "Pro", "max": "Max", "graphics": "Graphics"}
+        if low in known:
+            return known[low]
+        if any(ch.isdigit() for ch in low):
+            up = low.upper()
+            return up[0].lower() + up[1:] if low[:2] in ("i3", "i5", "i7", "i9") else up
+        return w[:1].upper() + w[1:]
+
+    @classmethod
+    def clean_cpu(cls, raw):
+        """'12th Gen Intel(R) Core(TM) i7-12700H' -> 'Core i7-12700H'; 'AMD Ryzen 7 5800H with Radeon Graphics' ->
+        'Ryzen 7 5800H'."""
+        import re
+        s = re.sub(r"\((r|tm)\)|®|™", "", raw or "", flags=re.I)
+        s = re.sub(r"@.*$|\bwith\b.*$|\b\d+(st|nd|rd|th)\s+gen\b|\b(intel|amd|cpu|processor|\d+-core)\b", " ", s, flags=re.I)
+        return " ".join(cls._case(w) for w in s.split())[:40] or (raw or "")
+
+    @classmethod
+    def clean_gpu(cls, raw):
+        """'NVIDIA GeForce RTX 4070 Laptop GPU' -> 'RTX 4070 Laptop'; 'AMD Radeon RX 7600' -> 'Radeon RX 7600'."""
+        import re
+        s = re.sub(r"\((r|tm)\)|®|™", "", raw or "", flags=re.I)
+        s = re.sub(r"\b(nvidia|amd|intel\(?r?\)?|corporation|gpu)\b", " ", s, flags=re.I)
+        words = s.split()
+        if len(words) > 2 and words[0].lower() == "geforce":
+            words = words[1:]                    # "RTX 4070 Laptop" says it already
+        return " ".join(cls._case(w) for w in words)[:40] or (raw or "")
+
+    @staticmethod
+    def clean_pc(sysinfo):
+        """The PC's own model name: the family the drawing knows ('ASUS TUF Gaming F15'), else the model, without
+        the maker when the model already names it ('ASUSTeK COMPUTER INC. · ASUS TUF ...')."""
+        fam = (sysinfo.get("family") or "").strip()
+        if fam:
+            return fam[:48]
+        model, maker = (sysinfo.get("model") or "").strip(), (sysinfo.get("maker") or "").strip()
+        brand = maker.split()[0].lower().rstrip(",.") if maker else ""
+        if model and brand and (model.lower().startswith(brand[:4])):
+            return model[:48]
+        return ((maker + " " + model).strip() if model else (sysinfo.get("label") or ""))[:48]
 
     def day_name(self, t, fa=False):
         """'Today' / 'Yesterday' / the date - the list's day headers (both languages are sent: the
@@ -2012,10 +2580,25 @@ class Backend:
             v = t["value"]
             t["text"] = (None if v is None else SessionView.clock(v) if t["unit"] == "time"
                          else "%.0f" % v)
-        earlier = [x["summary"] for x in sorted(self.session_store.list(), key=lambda x: x["start"])
-                   if x["game"] == sm["game"] and x["start"] < sm["start"] and not x["summary"].get("live")]
+        rows = [x for x in sorted(self.session_store.list(), key=lambda x: x["start"])
+                if x["game"] == sm["game"] and x["start"] < sm["start"] and not x["summary"].get("live")]
+        earlier = [x["summary"] for x in rows]
         own = self.settings["game_names"].get((sm["game"] or "").lower(), "")
         smart = self.session_smart(sid, sm, earlier)
+        if smart and smart.get("main") == "cap":            # 1.41.1: what the PC could do without the cap, what the cap gains
+            smart = SessionSmart.judge(smart, sm, self.free_runs(sid, sm))
+        same = earlier
+        held = SessionSmart.held(smart)
+        if held is not None:                                # like with like: held at the same cap, or without one
+            cap = (smart.get("cap") or {}).get("fps") or 0
+            pairs = [(x["id"], x["summary"]) for x in self.session_store.list() if x["game"] == sm["game"]]
+            ids = {id(x["summary"]): x["id"] for x in rows}
+            known = [(e, self._smart_known(ids[id(e)], e)) for e in earlier]
+            same = [e for e, s in known if SessionSmart.held(s) is held
+                    and (not held or abs(((s.get("cap") or {}).get("fps") or 0) - cap) <= 0.05 * cap)]
+            if held is False:
+                u = self._uncapped_usual(pairs, sid, sm)
+                smart = dict(smart, usual=dict(u, kind="free") if u else None)
         if smart and smart.get("play_fps"):
             # the played numbers (no loading screens, menus or alt-tab) where the session has them
             play = {"avg_fps": smart.get("play_avg"), "low1": smart.get("play_low1"), "low01": smart.get("play_low01")}
@@ -2029,7 +2612,7 @@ class Backend:
                        "Your graphics card often had power to spare", "Your graphics card set the frame rate"))]
         return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"],
                 "title": own, "game_name": self.file_name(sm["game"]),
-                "bench": bool(sm.get("benchmark")), "trend": SessionReport.trend(sm, earlier),
+                "bench": bool(sm.get("benchmark")), "trend": SessionReport.trend(sm, same),
                 "whatif": SessionReport.what_if(sm),
                 "when": self._when(sm["start"]), "live": bool(sm.get("live")),
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
@@ -2046,19 +2629,53 @@ class Backend:
     def session_smart(self, sid, sm, earlier):
         """What limited the game, moment by moment (1.41.0): saved with new sessions; for an older session
         it is worked out from its samples (the newest SessionStore.KEEP_SAMPLES keep them), else None."""
-        s = sm.get("smart")
-        if isinstance(s, dict) and s.get("v") == SessionSmart.VERSION:
-            return s
+        s = sm.get("smart") if isinstance(sm.get("smart"), dict) else None
+        if s and s.get("v") == SessionSmart.VERSION:
+            # 1.41.1: the sentence in today's words (saved ones may be older wording)
+            return SessionSmart.today(s, sm.get("duration"))
         if sid in self._smart and not sm.get("live"):
             return self._smart[sid]
         try:
             smp = self.session_store.samples(sid)
-            out = SessionSmart.analyze(smp, SessionSmart.learn(earlier)) if smp else None
+            if smp and s:                   # saved by an older version: the same samples by today's rules
+                n = s.get("normal")
+                if n and "free" not in n:           # its normal, from the sessions without a cap (1.41.1)
+                    n = dict(n, free=(SessionSmart.learn(earlier) or {}).get("free"))
+                out = SessionSmart.analyze(smp, n, s.get("hz"))
+                out.update({k: s[k] for k in ("play_avg", "play_low1", "play_low01") if k in s})
+            else:
+                out = SessionSmart.analyze(smp, SessionSmart.learn(earlier)) if smp else None
+            if out or s:
+                out = SessionSmart.today(out or s, sm.get("duration"))
         except Exception:
             Logger.error("session smart (older)")
             out = None
         if not sm.get("live"):
             self._smart[sid] = out
+        return out
+
+    FREE_LOOK, FREE_NEW = 40, 6     # sessions looked at, and of those at most this many worked out from their samples now
+
+    def free_runs(self, sid, sm):
+        """This game's other sessions on this graphics card, newest first: what this PC really did in it
+        (SessionSmart.judge). capped: held at a cap of its own; full: the PC itself was the limit."""
+        rows = [x for x in sorted(self.session_store.list(), key=lambda x: -x["start"])
+                if x["game"] == sm["game"] and x["id"] != sid and not x["summary"].get("live")
+                and (x["summary"].get("gpu_name") or "") == (sm.get("gpu_name") or "")]
+        out, new = [], self.FREE_NEW
+        for x in rows[:self.FREE_LOOK]:
+            o = x["summary"]
+            s = o.get("smart") if isinstance(o.get("smart"), dict) else self._smart.get(x["id"])
+            if s is None and x["id"] not in self._smart and new > 0:
+                new -= 1
+                s = self.session_smart(x["id"], o, [y["summary"] for y in reversed(rows) if y["start"] < x["start"]])
+            if not s or not s.get("play_fps") or s.get("fgen") or (s.get("play_secs") or 0) < 120:
+                continue
+            m = SessionReport._m
+            lt = time.localtime(o["start"])
+            out.append({"fps": s["play_fps"], "capped": bool(s.get("cap")) and (s.get("share") or {}).get("cap", 0) >= SessionSmart.FREE_SHARE,
+                        "full": s.get("main") in ("gpu", "cpu", "thermal", "power"), "secs": o.get("duration"), "g_temp": m(o.get("g_temp"), 0), "c_temp": m(o.get("c_temp"), 0),
+                        "g_pow": m(o.get("g_pow"), 0), "when": [time.strftime("%d %b", lt).lstrip("0"), "%d %s" % (lt.tm_mday, self.FA_MONTHS[lt.tm_mon - 1])]})
         return out
 
     CHART_POINTS = 240
@@ -2079,12 +2696,17 @@ class Backend:
                 out.append(None if not c else round(min(c) if low else sum(c) / len(c), 1))
             return out
         lines = {"fps": thin("fps", True), "c_temp": thin("c_temp"), "g_temp": thin("g_temp")}
+        # 1.41.1: the frame time tab: the slowest frame pace of each moment (the same readings as the FPS line) and, in
+        # sessions since 1.41.0, the typical (median) frame of it
+        lines["ft"] = [None if not v else round(1000.0 / v, 1) for v in lines["fps"]]
+        med = thin("ft_med")
+        lines["ft_med"] = med if len([x for x in med if x is not None]) >= 2 else []
         top = {k: max([x for x in smp.get(k) or [] if x is not None], default=None) for k in ("c_temp", "g_temp")}
         span = max(1.0, t[-1] - t[0])
         # where the frame rate fell sharply (the report's own drops) and where the graphics driver
         # said "slowed by heat" (NVIDIA only; nothing is drawn where it said nothing) - 0..1 of the width
         sm = self._summary(sid) or {}
-        smart = sm.get("smart") if isinstance(sm.get("smart"), dict) else self._smart.get(sid)
+        smart = self._smart.get(sid) or (SessionSmart.today(sm["smart"], sm.get("duration")) if isinstance(sm.get("smart"), dict) else None)
         if smart and smart.get("play_fps") is not None:          # 1.41.0: drops under the cap / this game's normal
             drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": d.get("ref"), "low": d.get("low")}
                      for d in smart.get("drops") or []]
@@ -2116,7 +2738,7 @@ class Backend:
         sm = self._summary(sid)
         if sm is None:
             return {}
-        r1 = lambda v: None if v is None else round(v)
+        r1, r2 = (lambda v: None if v is None else round(v)), (lambda v: None if v is None else round(v, 1))
         smp = self.session_store.samples(sid) or {}
         fps = smp.get("fps") or []
         n = len(fps)
@@ -2125,14 +2747,26 @@ class Backend:
         for i in range(0, n, step):
             c = [x for x in fps[i:i + step] if x]
             ft.append(round(1000.0 / min(c), 1) if c else None)
+        # the top of the drawing: 99.5 % of the seconds fit under it, so one hitch does not flatten the rest;
+        # what is higher is cut there and marked. A game without such spikes keeps its real highest value
+        every = sorted(1000.0 / x for x in fps if x)
+        ft_max = every[-1] if every else None
+        # the typical frame, as on the Sessions page: the middle of the seconds' own typical frames
+        meds = sorted(x for x in smp.get("ft_med") or [] if x) or every
+        ft_typ = meds[len(meds) // 2] if meds else None
+        ft_top = every[int(0.995 * (len(every) - 1))] if every else None
+        if ft_top is not None:
+            if ft_max <= ft_top * 1.25:
+                ft_top = ft_max
         m = SessionReport._m
         pc = ""
         if not hide_pc:
             lay = self._layout or {}
-            pc = ((lay.get("system") or {}).get("label") or "") if isinstance(lay, dict) else ""
+            pc = self.clean_pc((lay.get("system") or {}) if isinstance(lay, dict) else {})
         return {"game": self.game_name(sm["game"]), "avg": r1(sm.get("avg_fps")), "low1": r1(sm.get("low1")),
                 "low01": r1(sm.get("low01")), "ft": ft, "ft_avg": (sm.get("ft") or [None])[0],
-                "cpu": sm.get("cpu_name") or "", "gpu": sm.get("gpu_name") or "", "pc": pc,
+                "ft_top": r2(ft_top), "ft_max": r2(ft_max), "ft_typ": r2(ft_typ),
+                "cpu": self.clean_cpu(sm.get("cpu_name") or ""), "gpu": self.clean_gpu(sm.get("gpu_name") or ""), "pc": pc,
                 "c_max": r1(m(sm.get("c_temp"), 1)), "g_max": r1(m(sm.get("g_temp"), 1)),
                 "duration": SessionView.clock(sm.get("duration") or 0),
                 "when": time.strftime("%d %b %Y", time.localtime(sm["start"])).lstrip("0"),     # the card's own language
@@ -2339,14 +2973,9 @@ class Backend:
         }
 
     def session_detail(self, sid):
-        """Sections of one session: summary, findings, drops, apps."""
-        sm = next((x["summary"] for x in self.session_store.list() if x["id"] == sid), None)
-        if sm is None:
-            return []
-        rows = (SessionView.rows_summary(sm) + [("head", "What was found")]
-                + SessionView.rows_findings(sm) + SessionView.rows_drops(sm)
-                + SessionView.rows_apps(sm))
-        return self.sections(rows)
+        """Every measured number of one session (SessionView.measures), for "All measurements"."""
+        sm = self._summary(sid)
+        return SessionView.measures(sm, bool(sm.get("smart") or self._smart.get(sid))) if sm is not None else {}
 
     # ================================================= What's new (once after an update)
     def whats_new(self):
@@ -2379,26 +3008,14 @@ class Backend:
                                     lt.tm_year)
         return time.strftime("%d %b" if short else "%A %d %B %Y", lt).lstrip("0")
 
-    def _clock_text(self, h):
-        """0-23 -> '4 PM' / '4 بعدازظهر' (which part of the day an hour is)."""
-        n = h % 12 or 12
-        if self.settings["language"] == "fa":
-            part = ("بامداد" if h < 5 else "صبح" if h < 12 else "ظهر" if h == 12
-                    else "بعدازظهر" if h < 18 else "شب")
-            return "%d %s" % (n, part)
-        return "%d %s" % (n, "AM" if h < 12 else "PM")
+    def _hm_time(self, t):
+        return time.strftime("%H:%M", time.localtime(t))
 
     @staticmethod
-    def _ampm(h):
-        """0-24 -> '12 AM', '6 AM', '12 PM' ... in both languages (the Network usage page)."""
-        return "%d %s" % (h % 12 or 12, "AM" if h % 24 < 12 else "PM")
-
-    def _ampm_time(self, t):
-        lt = time.localtime(t)
-        return "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "AM" if lt.tm_hour < 12 else "PM")
-
-    def _hours_text(self, a, b):
-        return "%s - %s" % (self._ampm(a), self._ampm(b))
+    def _hours_text(a, b):
+        """The hours a..b of a day, this PC's own time, 24 h in both languages: '06:00 – 12:00' (the day ends at 24:00).
+        Kept together left to right: a Persian line would swap the two ends."""
+        return "\u2066%02d:00 \u2013 %02d:00\u2069" % (a, b)
 
     @staticmethod
     def _size(n):
@@ -2425,7 +3042,7 @@ class Backend:
                  else "error" if nu.error and not nu.loaded else "ready" if nu.loaded else "idle")
         out = {"state": state, "busy": nu.busy, "live": NetUsage.LIVE, "error": "" if nu.error == "admin" else nu.error,
                "days": days, "hour": hour, "part": part,
-               "updated": self._date_text(nu.newest, True) + "  " + self._ampm_time(nu.newest)
+               "updated": self._date_text(nu.newest, True) + "  " + self._hm_time(nu.newest)
                if nu.newest else ""}
         if not nu.loaded:
             # Windows' records cannot be read (no admin rights / a failed copy): still show what
@@ -2437,6 +3054,8 @@ class Backend:
         ds = nu.days(days)
         top = max([d["down"] + d["up"] for d in ds] or [0]) or 1
         starts = [d["start"] for d in ds]
+        td = ds[-1]                             # Home shows the very same number (net_today)
+        self._today = (time.time(), nu.version, (td["down"], td["up"], self._size(td["down"] + td["up"])))
         if day not in starts:
             day = starts[-1]
         total_d, total_u = sum(d["down"] for d in ds), sum(d["up"] for d in ds)
@@ -2454,8 +3073,8 @@ class Backend:
         # the simple list of the page: one row per hour that had traffic, in time order
         now = time.localtime()
         today = nu.day_start(time.time()) == day
-        out["usedHours"] = [{"h": i, "range": "%02d:00 - %02d:00" % (i, (i + 1) % 24),
-                             "clock": self._clock_text(i), "text": self._size(h["down"] + h["up"]),
+        out["usedHours"] = [{"h": i, "range": self._hours_text(i, i + 1),
+                             "text": self._size(h["down"] + h["up"]),
                              "down": self._size(h["down"]), "up": self._size(h["up"]),
                              "frac": (h["down"] + h["up"]) / hmax, "now": today and i == now.tm_hour}
                             for i, h in enumerate(hours) if h["down"] or h["up"]]

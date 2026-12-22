@@ -13,6 +13,7 @@ Item {
     property real atMs: 0                      // when that reading was taken
     property real secs: 2.0                    // = OverlayModel.CARD_GRAPH_SECS
     property real lead: 0.2                    // s the right edge is behind now: the next reading is there in time
+    property bool still: false                 // 1.41.1: a fixed picture (the Overlay page's previews): drawn once, no clock
     property color color: "white"
     property real lineWidth: 1.2
     readonly property real pps: width > 0 ? width / secs : 1      // px per second
@@ -20,7 +21,7 @@ Item {
     readonly property var steps: [10, 16.7, 25, 33.3, 50, 75, 100, 150, 250, 500, 1000]
     property real topMs: 25                    // ms at the top
     property real topNow: topMs
-    Behavior on topNow { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+    Behavior on topNow { enabled: !fg.still; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
     function pickTop() {
         var v = (values || []).slice().sort(function (a, b) { return a - b })
         if (!v.length) return
@@ -36,16 +37,16 @@ Item {
     onAtMsChanged: cv.requestPaint()
     property real nowMs: Date.now()
     property real drawnAt: 0                   // atMs of the picture on screen
-    readonly property real room: Math.ceil(lead * pps)
+    readonly property real room: still ? 0 : Math.ceil(lead * pps)
     readonly property real smoothPos: cv.x - pps * (drawnAt % 1e7) / 1000      // read by the smoothness test
     Timer {
         interval: Clock.lowEnd ? 33 : 16; repeat: true
-        running: fg.visible && fg.drawnAt > 0 && (fg.nowMs - fg.drawnAt) / 1000 < fg.lead + 0.05
+        running: !fg.still && fg.visible && fg.drawnAt > 0 && (fg.nowMs - fg.drawnAt) / 1000 < fg.lead + 0.05
         onTriggered: fg.nowMs = Date.now()
     }
     Canvas {
         id: cv
-        x: fg.drawnAt <= 0 ? 0 : Math.min(0, Math.max(-fg.room, -(fg.nowMs - fg.drawnAt) / 1000 * fg.pps))
+        x: fg.still || fg.drawnAt <= 0 ? 0 : Math.min(0, Math.max(-fg.room, -(fg.nowMs - fg.drawnAt) / 1000 * fg.pps))
         width: fg.width + fg.room; height: fg.height
         renderStrategy: Canvas.Immediate       // the picture and its place change in the same frame
         onPaint: {

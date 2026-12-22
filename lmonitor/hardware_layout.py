@@ -113,11 +113,11 @@ def kind_of(inv, has_battery, gpu_name=""):
                         mobile_of(sysrow.get("PCSystemType"), nat.get("role")), nat.get("lid"), bool(nat.get("ups")))
 
 
-def drive_kind(bus, media, model="", pnp="", spindle=None):
-    """-> 'nvme' / 'sata_ssd' / 'hdd' / 'emmc' / 'usb' / 'virtual' / 'other': Windows' bus and media
+def drive_kind(bus, media, model="", pnp="", spindle=None, form=""):
+    """-> 'nvme' / 'sata_ssd' / 'sata_m2' / 'hdd' / 'emmc' / 'usb' / 'virtual' / 'other': Windows' bus and media
     type (number or text), the device path, the spindle speed and the name (hw_ident.drive_kind)."""
     from lmonitor.hw_ident import drive_kind as dk
-    return dk(bus, media, model, pnp, spindle)
+    return dk(bus, media, model, pnp, spindle, form)
 
 
 def core_split(name, cores, threads):
@@ -409,11 +409,12 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
     for L, num in (getattr(info, "letter_disk", {}) or {}).items():
         letters.setdefault(str(num), []).append(L + ":")
     for d in (getattr(info, "disks", []) or []):
-        k = drive_kind(d.get("bus"), d.get("media"), d.get("name", ""), d.get("pnp", ""), d.get("spindle"))
+        k = drive_kind(d.get("bus"), d.get("media"), d.get("name", ""), d.get("pnp", ""), d.get("spindle"), d.get("form") or "")
         if k in ("usb", "virtual"):
             continue                    # a USB stick / a virtual disk is not inside the PC
         size = d.get("size")
-        drives.append({"id": str(d.get("id")), "model": d.get("name") or "", "kind": k,
+        drives.append({"id": str(d.get("id")), "model": d.get("name") or "", "kind": k, "form": d.get("form") or "",
+                       "media": str(d.get("media") or "") if str(d.get("media") or "") in ("SSD", "HDD") else "",
                        "size_gb": round(size / 1e9) if size else None,
                        "letters": sorted(letters.get(str(d.get("id")), []))})
     drives.sort(key=lambda x: (x["letters"][0] if x["letters"] else "Z:", x["id"]))

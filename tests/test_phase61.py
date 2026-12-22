@@ -31,13 +31,14 @@ chk("overlay: lite mode drops the blur / glow layers", "readonly property bool f
 import re
 chk("intro stage = the app's own background, light and dark", "color: Tokens.bg0" in ov and "Wallpaper {" in ov and "RadialGradient" not in ov and "#0B0E13" not in ov)
 dark = [l for l in i2.splitlines() if re.search(r'#(0[0-9A-F]|1[0-9A-F]|2[0-9A-F]|3[0-9A-F])[0-9A-F]{4}"|"black"', l)
-        and "root.lt" not in l and not re.search(r"#(3AB0FF|2DD4A0)", l)]
+        and "root.lt" not in l and "#0E1217" not in l and "still turning up" not in l and not re.search(r"#(3AB0FF|2DD4A0)", l)]
 chk("light mode: no dark color without its light one in the intro", not dark)
 chk("the handoff: camera landed (5.95 + 0.8 s) before it, stage and copy go at once, no fade that dims the drawing",
     "handoffAt: laptop ? 6.76 : 7.66" in i2 and "E.prog(camT, 5.95, 0.8" in i2 and "E.prog(dCamT, 6.85, 0.8" in i2 and "fadeK: root.gone ? 1 : 0" in i2)
 chk("the toolbar comes in with the sidebar", "win.sideIn" in main.split("id: toolbar")[1][:500])
-chk("the laptop's screen: a picture per mode and language", all(_os.path.isfile(_os.path.join(ROOT, *Q, "intro2d", "screen_%s_%s.png" % (a, b)))
-    for a in ("light", "dark") for b in ("fa", "en")) and _os.path.isfile(_os.path.join(ROOT, *Q, "intro2d", "floor_light.png")))
+# 1.41.1: the laptop's screen boots Lmonitor in the app's own colours (no picture of one laptop's Home per mode / language)
+chk("the laptop's screen: Lmonitor's boot screen in every mode and language", '"../Lmonitor/logo.png"' in read(*Q, "intro2d", "Intro2D.qml")
+    and _os.path.isfile(_os.path.join(ROOT, *Q, "intro2d", "floor_light.png")))
 
 # ---- 1.28.0: the 3D layer and its loading code are gone
 br = read("lmonitor", "qt", "bridge.py")
@@ -53,7 +54,7 @@ chk("real_gpu() answers without error", isinstance(gpu_pick.real_gpu(), bool))
 # ---- no redraw at the screen's full rate on a still Home page
 lp = read(*Q, "yourpc", "LivePanel.qml")
 chk("panel numbers and bars glide on the page's clock (no animation of their own)",
-    "function onStepped(dt)" in lp and "Behavior on v" not in lp and "Glide { id: gr;" in lp and "Behavior on width" not in lp)
+    "function onStepped(dt)" in lp and "Behavior on v" not in lp and "component Glide" in lp and "Glide { id: ug;" not in lp and "Behavior on width" not in lp)
 chk("heat glow in 5 % steps", "Math.round(strength * 20) / 20" in read(*Q, "yourpc", "parts", "Glow.qml"))
 chk("the page clock: every frame, 30 a second on a weak PC", "running: m.active && !m.reduced && !m.lowEnd" in read(*Q, "Lmonitor", "Motion.qml") and "def lowEnd(self)" in br)
 

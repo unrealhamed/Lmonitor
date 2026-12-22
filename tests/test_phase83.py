@@ -147,7 +147,7 @@ chk("Tools > Cooling test page", '{label: "Cooling test", src: "pages/CoolingTes
 pg = read("lmonitor/qt/qml/pages/CoolingTestPage.qml")
 chk("a warning screen before the start", 'objectName: "coolWarning"' in pg and "!page.warned" in pg and 'objectName: "coolStart"' in pg)
 chk("a Stop button while it runs", 'objectName: "coolStop"' in pg)
-chk("the processor, the graphics card or both (1.41.0)", 'objectName: "coolKinds"' in pg and "tools.coolingStart(nameIn.text, page.kind)" in pg)
+chk("the processor, the graphics card or both (1.41.0)", 'objectName: "coolKinds"' in pg and "tools.coolingStart(nameIn.text, page.kind, page.pickEndless, page.tags)" in pg)
 chk("linked from Cooling over time", 'objectName: "coolTestLink"' in read("lmonitor/qt/qml/pages/HardwarePage.qml"))
 
 # ---- 4. Persian texts

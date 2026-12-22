@@ -45,7 +45,7 @@ chk("bigger picture in a window: narrower panel, tighter frame",
     'openPart !== "" ? 340 : windowed ? 284 : 320' in page and "[14, 122, 750, 430]" in read(*Q, "LaptopScene.qml"))
 
 # ---- 1.23.3: storage row instead of video memory; switch CPU <-> GPU inside the laptop picture
-chk("every kind of drive has its row (1.40.0; free space is on the drawing and in Storage)", 'k === "hdd" ? "hdd" : "disk"' in lp and "Video memory" not in lp)
+chk("drives are on the drawing only, not again in the panel (1.41.1)", 'title: "Disk"' not in lp and "Video memory" not in lp)
 ch = read(*Q, "details", "LaptopChips.qml")
 chk("laptop chips: the other chip can be clicked", "onClicked: dv.pick(modelData[0])" in ch and "signal pick(string part)" in ch)
 chk("the ring travels along an arc and a pulse marks the arrival", "Math.sin(Math.PI * dv.travel)" in ch and "pulseAnim.restart()" in ch)

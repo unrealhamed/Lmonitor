@@ -1,6 +1,8 @@
 import QtQuick
 import Lmonitor
 import "../components"
+import "../components/scale.js" as Scale
+import "../yourpc/fmt.js" as F
 
 // Graphs (1.40.0): one chart for any mix of readings. Each kind of unit gets its own band with
 // its own scale (temperature, usage, power, frame rate, network, fan speed), so different units
@@ -70,8 +72,8 @@ Item {
     function fmt(m, v) {
         if (v === null || v === undefined) return "—"
         var u = units[m.unit]
-        if (u.kind === "net") return Tokens.fmtNet(v, backend.settings.net_unit)
-        if (u.kind === "rpm") return Math.round(v) + Tr.t(" RPM")
+        if (u.kind === "net") return Scale.net(v, backend.settings.net_unit)
+        if (u.kind === "rpm") return Math.round(v) + " rpm"
         return Math.round(v) + u.suffix
     }
 
@@ -95,37 +97,25 @@ Item {
         }
         return out
     }
-    // temperatures: the scale fits the readings (5° steps, labelled), like the approved design
-    function laneSpan(l) {
-        var lo = 1e9, hi = -1e9
+    // the scale of a band: round numbers, each once, in the unit that fits (scale.js). Temperatures: around the
+    // readings; loads: 0-100; the rest from 0
+    function laneScale(l, tall) {
+        var u = units[l.unit], lo = 1e15, hi = -1e15, parts = tall ? 5 : 3
         l.items.forEach(function (it) { page.values(it.key).forEach(function (v) {
             if (v !== null && v !== undefined) { if (v < lo) lo = v; if (v > hi) hi = v } }) })
-        return lo > hi ? null : [lo, hi]
+        var none = lo > hi
+        if (u.fixed) return Scale.nice(0, u.fixed, {parts: tall ? 4 : 2, suffix: u.suffix, fixed: true})
+        if (u.fit) return Scale.nice(none ? 20 : Math.max(0, lo - 2), none ? 100 : Math.max(hi + 2, lo + 8), {parts: parts, least: 5, suffix: u.suffix})
+        if (u.kind === "net") return Scale.nice(0, none ? 1024 : Math.max(256, hi * 1.08), {parts: parts, kind: "net", unit: backend.settings.net_unit})
+        return Scale.nice(0, Math.max(u.step || 10, none ? 0 : hi * 1.06), {parts: parts, least: 1, suffix: u.kind === "rpm" ? "" : u.suffix})
     }
-    function laneMin(l) {
-        var u = units[l.unit]
-        if (!u.fit) return u.min || 0
-        var sp = laneSpan(l)
-        return sp ? Math.max(0, Math.floor((sp[0] - 3) / 5) * 5) : (u.min || 0)
-    }
-    function laneMax(l) {
-        var u = units[l.unit]
-        if (u.fixed) return u.fixed
-        if (u.fit) { var sp = laneSpan(l); return sp ? Math.max(laneMin(l) + 10, Math.ceil((sp[1] + 3) / 5) * 5) : 100 }
-        var m = 0
-        l.items.forEach(function (it) { page.values(it.key).forEach(function (v) { if (v !== null && v !== undefined && v > m) m = v }) })
-        if (u.kind === "net") return Math.max(1024, m * 1.15)
-        var st = u.step || 10
-        return Math.max(st, Math.ceil(m * 1.12 / st) * st)
-    }
-
-    // parts of the scale: whole numbers on its lines
-    function laneDivs(l, tall) {
-        var u = units[l.unit]
-        if (!u.fit) return tall ? 4 : 2
-        var n = Math.round((laneMax(l) - laneMin(l)) / 5), most = tall ? 5 : 3
-        for (var k = 1; k <= n; ++k) if (n % k === 0 && n / k <= most) return n / k
-        return 2
+    // lowest / average / highest of what the chart shows
+    function stats(key) {
+        var lo = 1e15, hi = -1e15, sum = 0, n = 0
+        var a = (key.indexOf("fan:") === 0 ? (shownD.fans || {})[key.substring(4)] : shownD[key]) || []
+        for (var i = 0; i < a.length; ++i) { var v = a[i]; if (v === null || v === undefined) continue
+                                             if (v < lo) lo = v; if (v > hi) hi = v; sum += v; ++n }
+        return n ? [nowOf(key), lo, sum / n, hi] : [null, null, null, null]
     }
 
     // ---- ready-made sets
@@ -170,7 +160,8 @@ Item {
                                font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
                         Text { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
                                color: Tokens.text; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold
-                               text: { var k = parent.keys      // the first of its lines that has a reading
+                               text: { var k = parent.keys      // the first of its lines that has a reading; the fans: all of them, as on every page
+                                       if (modelData.name === "Fan speed") return F.fans(k.map(page.nowOf))
                                        for (var i = 0; i < k.length; ++i) { var m = page.metric(k[i]), v = m ? page.nowOf(k[i]) : null
                                                                             if (v !== null && v !== undefined) return page.fmt(m, v) }
                                        return "—" } }
@@ -242,33 +233,37 @@ Item {
         Item {                                 // the bands: taller with more kinds of units
             id: bands
             x: 18; y: pills.y + pills.height + 16; width: parent.width - 36
-            height: Math.max(300, Math.min(540, 120 + page.lanes.length * 120))
-            readonly property real gapH: 18
-            readonly property real laneH: page.lanes.length ? (height - gapH * (page.lanes.length - 1)) / page.lanes.length : height
+            // 1.41.1: as tall as reads well - one band more, several bands less each - and the numbers of each
+            // line under it (it filled the whole page before: a flat line in a huge empty frame)
+            readonly property int count: Math.max(1, page.lanes.length)
+            readonly property bool many: page.lanes.length > 1
+            readonly property real headH: many ? 24 : 0                 // several bands: each one's name above it, never on its line
+            readonly property real gapH: many ? 18 : 0
+            readonly property real laneH: count === 1 ? Math.max(240, Math.min(400, page.height * 0.42))
+                                                      : Math.max(120, Math.min(210, page.height * 0.52 / count))
+            height: count * (laneH + headH) + (count - 1) * gapH
             Repeater {
                 model: page.lanes
                 Item {
                     readonly property var u: page.units[modelData.unit]
+                    readonly property var sc: page.laneScale(modelData, bands.laneH > 180)
                     readonly property var series: modelData.items.map(function (m) { return page.values(m.key) })
                     readonly property bool empty: series.every(function (s) { return page.last(s) === null })
-                    y: index * (bands.laneH + bands.gapH); width: bands.width; height: bands.laneH
+                    y: index * (bands.laneH + bands.headH + bands.gapH) + bands.headH; width: bands.width; height: bands.laneH
                     GraphChart {
                         width: parent.width; height: parent.height
-                        axisEnd: !Tr.rtl; divs: page.laneDivs(modelData, bands.laneH > 180)
+                        axisEnd: !Tr.rtl; ticks: parent.sc.ticks; wideLabels: page.lanes.some(function (l) { return l.unit === "net" })   // the bands end on one line
                         series: parent.series
                         colors: modelData.items.map(function (m) { return m.color })
                         fill: true
                         // a new scale glides in instead of jumping
-                        minValue: page.laneMin(modelData); maxValue: page.laneMax(modelData)
+                        minValue: parent.sc.lo; maxValue: parent.sc.hi
                         Behavior on minValue { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
                         Behavior on maxValue { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
-                        fmtKind: parent.u.kind || ""
-                        unit: parent.u.kind ? "" : parent.u.suffix
                         slotMs: page.slotMs; slots: page.points; scrollEnd: page.d.end_ms || 0; extra: page.d.extra || 0
                         delayMs: (page.slowLine ? page.d.slow_ms : page.d.delay_ms) || 0
                     }
-                    // the band's name, over the old end of the line (time runs left to right)
-                    Text { x: Tr.rtl ? parent.width - width - 6 : 6; y: 4; text: Tr.t(parent.u.name) + (parent.u.unit ? " · " + parent.u.unit : ""); color: Tokens.sub
+                    Text { visible: bands.many; x: Tr.rtl ? parent.width - width : 0; y: -21; text: Tr.t(parent.u.name) + (parent.u.unit ? " · " + parent.u.unit : ""); color: Tokens.sub
                            font.family: Tokens.font; font.pointSize: 8; font.weight: Font.DemiBold }
                     Text { visible: parent.empty; anchors.centerIn: parent; color: Tokens.dim
                            font.family: Tokens.font; font.pointSize: 9
@@ -281,11 +276,40 @@ Item {
         Item {                                 // the time axis; time runs left to right in both languages
             id: times
             x: 18; y: bands.y + bands.height + 8; width: parent.width - 36; height: 14
+            readonly property real gap: page.lanes.some(function (l) { return l.unit === "net" }) ? 72 : 48
             readonly property string ago: page.secs === 0 ? Tr.t("10 s ago") : Tr.t(page.ranges[page.rangeIndex].n + " ago")
             Text { x: Tr.rtl ? parent.width - width : 0; text: times.ago; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
-            Text { x: Tr.rtl ? 44 : parent.width - 44 - width; text: Tr.t("now"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
+            Text { x: Tr.rtl ? times.gap : parent.width - times.gap - width; text: Tr.t("now"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
         }
-        Text { id: foot; x: 18; y: times.y + 26; width: parent.width - 36; wrapMode: Text.WordWrap; color: Tokens.dim
+        Column {                               // each line in numbers: now, lowest, average, highest of what is shown
+            id: nums
+            objectName: "graphNumbers"
+            x: 18; y: times.y + 30; width: parent.width - 36
+            readonly property var cols: ["Now", "Lowest", "Average", "Highest"]
+            readonly property real cw: Math.min(130, width * 0.16)
+            Item { width: parent.width; height: 26
+                Repeater { model: nums.cols
+                    Text { x: nums.width - (4 - index) * nums.cw; width: nums.cw; text: Tr.t(modelData); color: Tokens.dim
+                           font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold } } }
+            Repeater {
+                model: page.lines.filter(function (k) { return page.off.indexOf(k) < 0 })
+                Item {
+                    id: nr
+                    readonly property var m: page.metric(modelData)
+                    readonly property var st: page.stats(modelData)
+                    width: nums.width; height: 38
+                    Rectangle { width: parent.width; height: 1; color: Tokens.line }
+                    Rectangle { x: 2; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: nr.m ? nr.m.color : Tokens.dim }
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; width: nums.width - 4 * nums.cw - 30; elide: Text.ElideRight
+                           text: nr.m ? (nr.m.raw ? nr.m.title : Tr.t(nr.m.title)) : ""; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
+                    Repeater { model: 4
+                        Text { x: nums.width - (4 - index) * nums.cw; width: nums.cw; anchors.verticalCenter: parent.verticalCenter
+                               text: nr.m ? page.fmt(nr.m, nr.st[index]) : "—"; color: index === 0 ? Tokens.text : Tokens.sub
+                               font.family: Tokens.font; font.pointSize: 9.4; font.weight: index === 0 ? Font.Bold : Font.Normal } }
+                }
+            }
+        }
+        Text { id: foot; x: 18; y: nums.y + nums.height + 12; width: parent.width - 36; wrapMode: Text.WordWrap; color: Tokens.dim
                font.family: Tokens.font; font.pointSize: 8.4
                text: (page.lines.indexOf("fps") >= 0 ? Tr.t("FPS needs a game in front.") + " " : "")
                      + Tr.t("Lines with different units get their own band and scale. Click a name to hide its line.") }

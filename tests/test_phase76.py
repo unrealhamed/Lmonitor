@@ -16,10 +16,10 @@ def read(*p):
 Q = ("lmonitor", "qt", "qml")
 
 # ---- version and What's new
-chk("version 1.40.x or newer", E.AppInfo.VERSION.startswith(("1.40.", "1.41.")))
+chk("version 1.40.x or newer", E.AppInfo.VERSION.startswith(("1.40.", "1.41.", "1.42.")))
 e = [x for x in E.WhatsNew.ENTRIES if x["version"] == "1.40.0"][0]
 fa = read(*Q, "Lmonitor", "fa.js")
-chk("What's new 1.40.0 kept, three slides (1.40.1 to 1.40.4 above it)", E.WhatsNew.ENTRIES[5] is e and len(e["slides"]) == 3)
+chk("What's new 1.40.0 kept, three slides (1.40.1 to 1.42.0 above it)", E.WhatsNew.ENTRIES[6] is e and len(e["slides"]) == 3)
 chk("What's new in Persian", all('"%s":' % sl["title"] in fa and '"%s":' % sl["text"] in fa for sl in e["slides"]))
 art = read(*Q, "components", "WhatsNewArt.qml")
 chk("What's new animations", all('art.kind === "%s"' % sl["art"] in art for sl in e["slides"]))
@@ -68,7 +68,7 @@ chk("Personalize is Settings in Persian", '"Personalize": "تنظیمات"' in f
 # ---- Graphs
 gp = read(*Q, "pages", "GraphsPage.qml")
 chk("Graphs: lines saved, hidden lines, range saved", all(x in gp for x in ('"graph_lines"', '"graph_off"', '"graph_secs"')))
-chk("Graphs: one scale per unit", "lanes" in gp and "laneMax" in gp)
+chk("Graphs: one scale per unit", "lanes" in gp and "laneScale" in gp)
 chk("Graphs: honest empty states", all(x in gp for x in ('"No sensor data"', '"No game in front"')))
 # ---- Hardware
 hw = read(*Q, "pages", "HardwarePage.qml")
@@ -108,7 +108,8 @@ pg = {n: read(*Q, "pages", n + ".qml") for n in ("About", "ReportsPage", "Storag
 pg["HudPage"] = read(*Q, "components", "HudSettings.qml")   # 1.41.0: under Overlay > Advanced
 chk("pages: no old page header left", not any("PageHeader {" in t for t in pg.values()))
 chk("About: logo, updates, data and privacy list", all(x in pg["About"] for x in ("logo.png", '"Updates"', '"Your data and privacy"', "backend.clearHistory()")))
-chk("PC check: two cards and the score ring", all(x in pg["ReportsPage"] for x in ("tools.slowCheck()", "tools.repScan()", "id: ring")))
+chk("PC check: the slowing check, the full scan and the part cards (1.41.0: no score ring)",
+    all(x in pg["ReportsPage"] for x in ("tools.slowCheck()", "tools.repScan()", 'objectName: "pcParts"')) and "id: ring" not in pg["ReportsPage"])
 chk("Storage: drives, caches, folders and files side by side", all(x in pg["StoragePage"] for x in ("tools.storClean(", "tools.storScanFolders()", "tools.storScanLarge()", '"Biggest folders"')))
 chk("Optimizer: presets in a row, toggles, power plan", all(x in pg["OptimizerPage"] for x in ("id: presets", "tools.optStartup(", "tools.optPower(", "tools.optUndo(")))
 chk("Network usage: days, parts of the day, programs", all(x in pg["NetUsagePage"] for x in ("dayList", "partsRow", "page.d.apps")))
@@ -125,7 +126,7 @@ for d in ("pages", "components", "yourpc"):
         if f.endswith(".qml"):
             used |= set(re.findall(r'\bicon: "(\w+)"', read(*Q, d, f)))
 chk("every icon named in a page is drawn %s" % sorted(used - names), used and not (used - names))
-chk("page controls sit on the title's line", "content.item.acts" in main and all("property Component acts" in read(*Q, "pages", n + ".qml") for n in ("OverlayPage", "SessionsPage", "NetUsagePage", "OptimizerPage", "StoragePage")))
+chk("page controls sit on the title's line", "content.item.acts" in main and all("property Component acts" in read(*Q, "pages", n + ".qml") for n in ("OverlayPage", "SessionsPage", "NetUsagePage")))
 from lmonitor.qt.overlay import OverlayHost
 chk("nine places, old names kept", [OverlayHost.place_of(p) for p in ("left", "center", "right", "ml", "mc", "br")] == [(0, 0), (.5, 0), (1, 0), (0, .5), (.5, .5), (1, 1)]
     and {"left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br", "custom"} == set(E.Settings.POS) and len(E.Hud.POS) == 10)

@@ -34,17 +34,19 @@ for d, _, fs in _os.walk(_os.path.join(ROOT, *Q)):
             qml += open(_os.path.join(d, f), encoding="utf-8").read()
 chk("no QML imports Qt Quick 3D, no 3D setting is read", "import QtQuick3D" not in qml and "view3d" not in qml and "real3dOk" not in qml)
 chk("an old settings file's 3D switch is dropped", "view3d" not in E.Settings._clean(dict(E.Settings.DEFAULTS, view3d=True)))
-chk("the 2D intro owns its overlay and helpers", all(exists(*Q, "intro2d", f) for f in ("IntroOverlay2D.qml", "ease.js", "screen_dark_fa.png")))
+# 1.41.1: the laptop's screen boots Lmonitor (logo, name, loading line) - no picture of one laptop's Home any more
+chk("the 2D intro owns its overlay and helpers", all(exists(*Q, "intro2d", f) for f in ("IntroOverlay2D.qml", "ease.js"))
+    and not exists(*Q, "intro2d", "screen_dark_fa.png") and '"../Lmonitor/logo.png"' in read(*Q, "intro2d", "Intro2D.qml"))
 
 # ---- 2. Disk / Network colours, the network details
 tok = read(*Q, "Lmonitor", "Tokens.qml")
 lp = read(*Q, "yourpc", "LivePanel.qml")
 chk("in = teal, out = amber, light and dark", "readonly property color ypIn: light ?" in tok and "readonly property color ypOut: light ?" in tok)
-chk("disk / network rows use them (no purple / blue left there)", lp.count("Io { a:") == 2 and "Tokens.ypWrite" not in lp.split("component Io")[1])
+chk("the network row uses them (the disk is on the drawing, 1.41.1) (no purple / blue left there)", lp.count("Io { objectName: \"homeNet\"; a:") == 1 and "Tokens.ypWrite" not in lp.split("component Io")[1])
 chk("the Network row opens the Network usage page", 'goTo("Network usage")' in lp)
 nu = read(*Q, "pages", "NetUsagePage.qml")
-chk("network page: live speeds, last minute, adapter, link speed, IPv4, since start-up, today",
-    all(k in nu for k in ("id: liveCard", "LiveTrace", '"net_up"', "page.n.adapter", "page.n.link", "page.n.ipv4", '"Since start-up"', "page.d.dayName")))
+chk("network page: live speeds, last minute, adapter, link speed, since start-up, today (IPv4 is on Hardware)",
+    all(k in nu for k in ("id: liveCard", "LiveTrace", '"net_up"', "page.n.adapter", "page.n.link", '"Since start-up"', "page.d.dayName")))
 be = read("lmonitor", "backend.py")
 chk("backend: upload history, today split, IPv4 (read every 30 s)", "def _net_details(" in be and '"hist_up"' in be and '"ipv4"' in be and "now_t - x[0] > 30" in be)
 
@@ -97,7 +99,7 @@ chk("desktop map: the PSU is a part with its own name / watts or 'not detectable
 chk("built around the motherboard (a part of its own, with its model)", 'part: "board"' in ds and '"MOTHERBOARD"' in ds and 'if (p === "board")' in pn)
 chk("values on the parts, no label column / leader lines", "component Tag" in ds and "LeaderLabel" not in ds)
 chk("case fans only as reported (1.28.1: real fan channels, none drawn when none reported)", "caseFans" in ds and "the motherboard reports no fan channels" in ds)
-chk("every part clickable, small ones on top", ds.index('["board", sc.boardB[0]') < ds.index('["cpu", sc.cpuB[0]') < ds.index('["nvme", sc.m2B[0]'))
+chk("every part clickable, small ones on top", ds.index('["board", sc.boardB[0]') < ds.index('["cpu", sc.cpuB[0]') < ds.index('[sc.m2Parts[0] || "nvme", sc.m2B[0]'))
 page = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Home lands the intro on the drawing's own case", "it.caseRect" in page)
 

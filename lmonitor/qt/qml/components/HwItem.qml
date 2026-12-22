@@ -67,7 +67,7 @@ Item {
                     readonly property var fact: root.shown[index] || ["", ""]
                     width: inner.width; height: Math.max(20, fv.height)
                     Text { width: 196; elide: Text.ElideRight; text: Tr.t(parent.fact[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 10 }
-                    Text { id: fv; x: 204; width: parent.width - 204; wrapMode: Text.WordWrap; text: parent.fact[1]; color: Tokens.text
+                    Text { id: fv; x: 204; width: parent.width - 204; wrapMode: Text.WordWrap; text: Tr.val(parent.fact[1]); color: Tokens.text
                            font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
                 }
             }

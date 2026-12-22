@@ -35,7 +35,7 @@ Item {
     readonly property var boxes: ({cpu: [cpuB[0] - 20, cpuB[1] - 20, cpuB[2] + 40, cpuB[3] + 40],
                                    ram: [ramX - 14, 84, ramW + 28, 210],
                                    gpu: [gpuX0 - 10, 288, gpuW + 20, 104],
-                                   nvme: [m2B[0] - 16, m2B[1] - 30, m2B[2] + 32, 74],
+                                   nvme: [m2B[0] - 16, m2B[1] - 30, m2B[2] + 32, 74], m2sata: [m2B[0] - 16, m2B[1] - 30, m2B[2] + 32, 74], drive: [60, 470, 230, 60],
                                    psu: [372, 466, 286, 138], ssd: [60, 470, 230, 60], hdd: [60, 530, 230, 70],
                                    fans: [44, 60, 120, 400], board: [boardB[0] - 6, boardB[1] - 6, boardB[2] + 12, boardB[3] + 12]})
 
@@ -65,10 +65,12 @@ Item {
         if (slots === 2) return n >= 2 ? [0, 1] : n === 1 ? [0] : []
         return n >= 4 ? [0, 1, 2, 3] : n === 3 ? [0, 1, 3] : n === 2 ? [1, 3] : n === 1 ? [1] : []
     }
-    readonly property var drives: (hw.drives || []).filter(function (d) { return d.kind !== "usb" })
-    readonly property var nvmes: drives.filter(function (d) { return d.kind === "nvme" })
-    readonly property var ssds: drives.filter(function (d) { return d.kind !== "nvme" && d.kind !== "hdd" })   // SATA SSDs, eMMC and drives of unknown type
+    readonly property var drives: F.driveList(hw)
+    readonly property var nvmes: drives.filter(F.isM2)                              // NVMe and SATA sticks
+    readonly property var ssds: drives.filter(function (d) { return !F.isM2(d) && d.kind !== "hdd" })   // SATA SSDs, eMMC and drives of unknown type
     readonly property var hdds: drives.filter(function (d) { return d.kind === "hdd" })
+    readonly property var m2Parts: nvmes.slice(0, 2).map(F.drivePart)
+    readonly property string flatPart: ssds.length ? F.drivePart(ssds[0]) : "ssd"       // a drive of unknown type stays "drive"
     function driveLive(d) { return d && lv.drives ? lv.drives[d.id] || ({}) : ({}) }
 
     // ---- fans (1.28.1): from the fan channels the sensor library reads (backend "fan_channels",
@@ -262,8 +264,8 @@ Item {
 
     // ---------------------------------------------------------------- M.2 drives on the board
     Part {
-        id: nvmeP; order: 5; part: "nvme"; ox: -30 * sc.apart; oy: -10 * sc.apart; box: [sc.m2B[0] - 4, sc.m2B[1] - 24, sc.m2B[2] + 8, 50]; visible: sc.nvmes.length > 0
-        hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
+        id: nvmeP; order: 5; part: sc.m2Parts[0] || "nvme"; ox: -30 * sc.apart; oy: -10 * sc.apart; box: [sc.m2B[0] - 4, sc.m2B[1] - 24, sc.m2B[2] + 8, 50]; visible: sc.nvmes.length > 0
+        hovered: sc.m2Parts.indexOf(sc.hoverPart) >= 0; dimmed: sc.openPart !== ""; selected: sc.m2Parts.indexOf(sc.openPart) >= 0
         Repeater {
             model: Math.min(2, sc.nvmes.length)
             Item {
@@ -281,7 +283,7 @@ Item {
             readonly property var dd: sc.nvmes.length ? sc.nvmes[0] : ({})
             readonly property var dl: sc.driveLive(dd)
             x: sc.m2B[0]; y: sc.m2B[1] - height - 3; width: sc.m2B[2]
-            name: "NVMe" + (dd.letters && dd.letters.length ? "  " + dd.letters[0] : "")
+            name: F.driveLabel(dd.kind) + (dd.letters && dd.letters.length ? "  " + dd.letters[0] : "")
             value: F.known(dl.temp) ? F.temp(dl.temp) : F.DASH
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
@@ -290,7 +292,7 @@ Item {
             x: 214 + sc.m2B[2] + 8; y: 406 + sc.m2B[3] / 2 - height / 2
             readonly property var dd: sc.nvmes.length > 1 ? sc.nvmes[1] : ({})
             readonly property var dl: sc.driveLive(dd)
-            text: "NVMe" + (dd.letters && dd.letters.length ? " " + dd.letters[0] : "")
+            text: F.driveLabel(dd.kind) + (dd.letters && dd.letters.length ? " " + dd.letters[0] : "")
                   + (F.known(dl.temp) ? "  " + F.temp(dl.temp) : "") + (sc.nvmes.length > 2 ? "  (+" + (sc.nvmes.length - 2) + ")" : "")
             color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: sc.fsSub; font.weight: Font.Bold
         }
@@ -365,7 +367,7 @@ Item {
 
     // ---------------------------------------------------------------- the drive cage: 2.5" SSD, 3.5" hard drive
     Part {
-        id: ssdP; order: 8; part: "ssd"; ox: -30 * sc.apart; oy: 18 * sc.apart; box: [62, 476, 226, 50]; visible: sc.ssds.length > 0
+        id: ssdP; order: 8; part: sc.flatPart; ox: -30 * sc.apart; oy: 18 * sc.apart; box: [62, 476, 226, 50]; visible: sc.ssds.length > 0
         hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
         Rectangle { x: 64; y: 478; width: 222; height: 44; radius: 6; border.width: 1; border.color: Tokens.ypLineHi
                     gradient: Gradient { orientation: Gradient.Horizontal
@@ -424,13 +426,13 @@ Item {
                 ["fans", 102 - 36, 150 - 36, 72, 72, sc.mountCh.length > 0], ["fans", 102 - 36, 268 - 36, 72, 72, sc.mountCh.length > 1],
                 ["fans", 102 - 36, 386 - 36, 72, 72, sc.mountCh.length > 2], ["fans", 600 - 36, 150 - 36, 72, 72, sc.mountCh.length > 3],
                 ["fans", caseTag.x, caseTag.y, caseTag.width, caseTag.height, true],   // the "Case fans" tag (also when none is reported)
-                ["nvme", 214 - 4, 400, sc.m2B[2] + 8 + 90, 30, sc.nvmes.length > 1],     // the second M.2 drive
+                [sc.m2Parts[1] || "nvme", 214 - 4, 400, sc.m2B[2] + 8 + 90, 30, sc.nvmes.length > 1],     // the second M.2 drive
                 ["psu", 376, 476, 278, 128, true],
-                ["ssd", 64, 478, 222, 44, sc.ssds.length > 0], ["hdd", 64, 536, 222, 62, sc.hdds.length > 0],
+                [sc.flatPart, 64, 478, 222, 44, sc.ssds.length > 0], ["hdd", 64, 536, 222, 62, sc.hdds.length > 0],
                 ["gpu", sc.gpuX0, 300, sc.gpuW + 12, 82, sc.hasGpu],
                 ["cpu", sc.cpuB[0], sc.cpuB[1], sc.cpuB[2], sc.cpuB[3], true],
                 ["ram", sc.ramX - 6, 88, sc.ramW + 12, 190, sc.slots > 0],
-                ["nvme", sc.m2B[0] - 4, sc.m2B[1] - 26, sc.m2B[2] + 8, 48, sc.nvmes.length > 0]]
+                [sc.m2Parts[0] || "nvme", sc.m2B[0] - 4, sc.m2B[1] - 26, sc.m2B[2] + 8, 48, sc.nvmes.length > 0]]
         MouseArea {
             visible: modelData[5]
             x: modelData[1]; y: modelData[2]; width: modelData[3]; height: modelData[4]

@@ -192,6 +192,8 @@ def _run():
             win = engine.rootObjects()[-1]
             win.setProperty("slot", i)
             bridge.hud_hosts.append(hud)
+            if i:                                # the two stand in line (overlay.hud_place)
+                hud.other, bridge.hud_hosts[0].other = bridge.hud_hosts[0], hud
             hud.attach(win)
         else:
             _fail("The graph overlay failed to load (see the QML errors above). "

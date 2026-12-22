@@ -21,6 +21,25 @@ Item {
     function ghz(mhz) { return mhz === null || mhz === undefined ? "—" : (mhz >= 1000 ? (mhz / 1000).toFixed(2) + " GHz" : Math.round(mhz) + " MHz") }
     function join(a) { return Tr.line(a.filter(function (x) { return x && x !== "—" }).join("  ·  ") || "—") }
     function mhz(v) { return v === null || v === undefined || isNaN(v) ? "" : Math.round(v).toString().replace(/\B(?=(\d{3})+$)/g, ",") + " MHz" }
+    // "WD PC SN560 SDDPNQE-1T00-1002" -> "WD SN560" (the rest is a part number); 1024 GB -> "1 TB"
+    function driveName(m) {
+        var w = String(m || "").replace(/^Western Digital/i, "WD").split(/\s+/)
+        var out = w.filter(function (x, i) { return !/^(NVMe|PC|SSD|M\.2)$/i.test(x) && !(i > 0 && /^[A-Z0-9]{5,}-[A-Z0-9-]+$/i.test(x)) })
+        return out.join(" ") || m || ""
+    }
+    function driveSize(g) { return !g ? "" : g >= 950 ? String(Math.round(g / 1000 * 10) / 10) + " TB" : Math.round(g) + " GB" }
+    // every part between LRI and PDI, so it stays whole and the line runs in the window's own direction:
+    // Persian "درایو C و D · 1 TB · WD SN560" (from the right), English "C and D · 1 TB · WD SN560"
+    function iso(t) { return "\u2066" + t + "\u2069" }
+    function driveLetters(l) {
+        var a = (l || []).map(function (x) { return page.iso(x.replace(":", "")) })
+        var t = a.length < 2 ? a.join("") : a.slice(0, -1).join(Tr.rtl ? "\u060C " : ", ") + (Tr.rtl ? " و " : " and ") + a[a.length - 1]
+        return t !== "" && Tr.rtl ? "درایو\u00a0" + t : t        // the space stays (a line may not break there)
+    }
+    function driveTitle(d) {
+        var size = page.driveSize(d.size_gb), name = page.driveName(d.model)
+        return (Tr.rtl ? "\u200F" : "\u200E") + [page.driveLetters(d.letters), size ? page.iso(size) : "", name ? page.iso(name) : ""].filter(function (x) { return x !== "" }).join(" · ")
+    }
     function gb(v) { return v === null || v === undefined ? "" : Math.round(v) + " GB" }
     readonly property var pc: backend.dashboard && backend.dashboard.pc_info ? backend.dashboard.pc_info : ({})
     readonly property real sinkT: { var dg = laptop && gpu.discrete === true
@@ -28,6 +47,7 @@ Item {
 
     readonly property var cpu: lay.cpu || {}
     readonly property var gpu: lay.gpu || {}
+    readonly property string integrated: (gpu.integrated || []).join(" · ")
     readonly property var ram: lay.ram || {}
     readonly property var sys: lay.system || {}
     readonly property var drives: lay.drives || []
@@ -37,7 +57,7 @@ Item {
     function over(base, map) { var o = Object.assign({}, base || {}); for (var k in map) if (F.known(fast[map[k]])) o[k] = fast[map[k]]; return o }
     readonly property var yc: over(yp.cpu, {use: "c_use", temp: "c_temp", power: "c_pow", clock: "c_clk"})
     readonly property var yg: { var o = over(yp.gpu, {use: "g_use", temp: "g_temp", power: "g_pow", clock: "g_clk", hot: "g_hot"}); if (fast.g_mem) o.vram = fast.g_mem; return o }
-    readonly property var fans: fast.fans && fast.fans.length && (yp.fans || []).length === fast.fans.length ? fast.fans.concat(yg.fans || []) : (yp.fans || []).concat(yg.fans || [])
+    readonly property var fans: backend.dashboard.fans || []        // every fan, the graphics card's too (Backend.fan_list)
     readonly property var ramNow: yp.ram ? ({used: F.known(fast.ram_gb) ? fast.ram_gb : yp.ram.used, total: yp.ram.total}) : null
     function net(k, v) { return F.known(fast[k]) ? Tokens.fmtNet(fast[k], backend.settings.net_unit) : v || "" }
 
@@ -51,78 +71,105 @@ Item {
             Row {
                 width: parent.width; spacing: 14
                 readonly property real w: (width - 14) / 2
-                Card {                                          // ---- the parts
-                    width: parent.w; height: parts.height
-                    Column {
-                        id: parts; width: parent.width
-                        HwItem { first: true; icon: "chip"; title: page.cpu.name || Tr.t("Processor"); part: "cpu"
-                                 whyKind: "cpu"; whyMissing: !F.known(page.yc.temp)
-                                 metrics: [page.n0(page.yc.use, "%"), page.n0(page.yc.temp, "°"), page.n0(page.yc.power, " W")]
-                                 metricColors: [Tokens.text, Tokens.ypTemp(page.yc.temp, "cpu")]
-                                 facts: [["Cores", page.cpu.cores ? Tr.line(page.cpu.cores + Tr.t(" cores") + (page.cpu.p_cores ? " (" + page.cpu.p_cores + " P + " + page.cpu.e_cores + " E)" : "") + " · " + page.cpu.threads + Tr.t(" threads")) : ""],
-                                         ["In use", page.n0(page.yc.use, "%")], ["Temperature", page.n0(page.yc.temp, "°")],
-                                         ["Power", page.n0(page.yc.power, " W")], ["Clock", page.mhz(page.yc.clock)]] }
-                        HwItem { visible: page.gpu.discrete === true; icon: "gpu"; title: page.gpu.name || ""; part: "gpu"
-                                 whyKind: "gpu"; whyMissing: !F.known(page.yg.temp)
-                                 metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
-                                 metricColors: [Tokens.text, Tokens.ypTemp(page.yg.temp, "gpu")]
-                                 facts: [["Video memory", page.gpu.vram_mb ? Math.round(page.gpu.vram_mb / 1024) + " GB" : ""], ["Driver", page.pc.driver || ""],
-                                         ["In use", page.n0(page.yg.use, "%")], ["Temperature", page.n0(page.yg.temp, "°")], ["Hot spot", page.n0(page.yg.hot, "°")],
-                                         ["Video memory in use", page.yg.vram ? page.yg.vram[0].toFixed(1) + " / " + Math.round(page.yg.vram[1]) + " GB" : ""],
-                                         ["Clock", page.mhz(page.yg.clock)], ["Power", page.n0(page.yg.power, " W")]] }
-                        Repeater {
-                            model: page.gpu.integrated || []
-                            HwItem { icon: "gpu"; title: modelData; facts: [["Type", Tr.t("Integrated graphics")], ["Inside", page.cpu.name || ""]] }
-                        }
-                        HwItem { visible: !!page.sys.board; icon: "board"; title: page.sys.board || ""; part: page.laptop ? "" : "board"
-                                 facts: [["Type", page.laptop ? Tr.t("Mainboard") : Tr.t("Motherboard")], ["Maker", page.sys.maker || ""],
-                                         ["Memory slots", page.ram.slots ? Tr.line((page.ram.sticks || []).length + " / " + page.ram.slots + Tr.t(" used")) : ""],
-                                         ["M.2 drives", String(page.drives.filter(function (d) { return d.kind === "nvme" }).length)]] }
-                        HwItem { icon: "ram"; part: "ram"
-                                 readonly property var st: (page.ram.sticks || []).filter(function (x) { return x.gb })
-                                 readonly property var s0: st[0] || ({})
-                                 title: Tr.line((page.ram.total_gb || "—") + " GB" + (s0.type ? " " + s0.type + (s0.speed ? "-" + s0.speed : "") : ""))
-                                 metrics: [page.ramNow ? page.ramNow.used.toFixed(1) + " GB" : "", page.ramNow ? Math.round(page.ramNow.used / page.ramNow.total * 100) + "%" : ""]
-                                 facts: [["Slots", page.ram.slots ? Tr.line(st.length + " / " + page.ram.slots + Tr.t(" used")) : ""],
-                                         ["Modules", F.join([F.sticks(st), Tr.t(s0.form || "")])],
-                                         ["In use", page.ramNow ? page.ramNow.used.toFixed(1) + " / " + Math.round(page.ramNow.total) + " GB" : ""]] }
-                        Repeater {
-                            model: page.drives
-                            HwItem {
-                                readonly property var live: { var l = (page.yp.drives || {})[modelData.id] || {}, f = (page.fast.drives || {})[modelData.id]
-                                              return f ? Object.assign({}, l, {read: f[0], write: f[1]}) : l }
-                                icon: modelData.kind === "hdd" ? "hdd" : "disk"
-                                part: modelData.kind === "nvme" ? "nvme" : modelData.kind === "hdd" ? "hdd" : modelData.kind === "sata_ssd" ? "ssd" : ""
-                                title: (modelData.letters.length ? modelData.letters.join(" ") + " · " : "") + modelData.model
-                                metrics: [live.free_gb !== null && live.free_gb !== undefined ? Tr.line(page.gb(live.free_gb) + Tr.t(" free")) : ""]
-                                facts: [["Type", Tr.t(({nvme: "NVMe SSD", sata_ssd: "SATA SSD", hdd: "Hard drive", usb: "USB drive"})[modelData.kind] || "Drive")],
-                                        ["Size", page.gb(modelData.size_gb)], ["Free", page.gb(live.free_gb)], ["Health", live.health ? Tr.t(live.health) : ""],
-                                        ["Temperature", page.n0(live.temp, "°")], ["Read", F.mbs(live.read)], ["Write", F.mbs(live.write)]]
+                Column {                    // 1.41.1: the parts, then this computer under them (the column ended half way down)
+                    width: parent.w; spacing: 22
+                    Card {                                          // ---- the parts
+                        width: parent.width; height: parts.height
+                        Column {
+                            id: parts; width: parent.width
+                            HwItem { first: true; icon: "chip"; title: page.cpu.name || Tr.t("Processor"); part: "cpu"
+                                     whyKind: "cpu"; whyMissing: !F.known(page.yc.temp)
+                                     metrics: [page.n0(page.yc.use, "%"), page.n0(page.yc.temp, "°"), page.n0(page.yc.power, " W")]
+                                     metricColors: [Tokens.text, Tokens.ypTemp(page.yc.temp, "cpu")]
+                                     facts: [["Cores", page.cpu.cores ? Tr.line(page.cpu.cores + Tr.t(" cores") + (page.cpu.p_cores ? " (" + page.cpu.p_cores + " P + " + page.cpu.e_cores + " E)" : "") + " · " + page.cpu.threads + Tr.t(" threads")) : ""],
+                                             ["In use", page.n0(page.yc.use, "%")], ["Temperature", page.n0(page.yc.temp, "°")],
+                                             ["Power", page.n0(page.yc.power, " W")], ["Clock", page.mhz(page.yc.clock)]] }
+                            HwItem { visible: page.gpu.discrete === true; icon: "gpu"; title: page.gpu.name || ""; part: "gpu"
+                                     whyKind: "gpu"; whyMissing: !F.known(page.yg.temp)
+                                     metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
+                                     metricColors: [Tokens.text, Tokens.ypTemp(page.yg.temp, "gpu")]
+                                     facts: [["Video memory", page.gpu.vram_mb ? Math.round(page.gpu.vram_mb / 1024) + " GB" : ""], ["Driver", page.pc.driver || ""],
+                                             ["In use", page.n0(page.yg.use, "%")], ["Temperature", page.n0(page.yg.temp, "°")], ["Hot spot", page.n0(page.yg.hot, "°")],
+                                             ["Video memory in use", page.yg.vram ? page.yg.vram[0].toFixed(1) + " / " + Math.round(page.yg.vram[1]) + " GB" : ""],
+                                             ["Clock", page.mhz(page.yg.clock)], ["Power", page.n0(page.yg.power, " W")],
+                                             ["Integrated graphics", page.integrated]] }
+                            // 1.41.1: a row of its own only when it is the PC's only graphics (then with its readings);
+                            // next to a graphics card it had nothing to show: it is a line in that card's facts
+                            HwItem { visible: page.gpu.discrete !== true && page.integrated !== ""; icon: "gpu"; title: page.integrated
+                                     metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
+                                     facts: [["Type", Tr.t("Integrated graphics")], ["Inside", page.cpu.name || ""], ["Clock", page.mhz(page.yg.clock)]] }
+                            HwItem { visible: !!page.sys.board; icon: "board"; title: Tr.t("Motherboard"); metrics: [page.sys.board || ""]; part: page.laptop ? "" : "board"
+                                     facts: [["Model", page.sys.board || ""], ["Maker", page.sys.maker || ""],
+                                             ["Memory slots", page.ram.slots ? Tr.line((page.ram.sticks || []).length + " / " + page.ram.slots + Tr.t(" used")) : ""],
+                                             ["M.2 drives", String(page.drives.filter(function (d) { return F.isM2(d) }).length)]] }
+                            HwItem { icon: "ram"; part: "ram"
+                                     readonly property var st: (page.ram.sticks || []).filter(function (x) { return x.gb })
+                                     readonly property var s0: st[0] || ({})
+                                     title: Tr.line((page.ram.total_gb || "—") + " GB" + (s0.type ? " " + s0.type + (s0.speed ? "-" + s0.speed : "") : ""))
+                                     metrics: [page.ramNow ? page.ramNow.used.toFixed(1) + " GB" : "", page.ramNow ? Math.round(page.ramNow.used / page.ramNow.total * 100) + "%" : ""]
+                                     facts: [["Slots", page.ram.slots ? Tr.line(st.length + " / " + page.ram.slots + Tr.t(" used")) : ""],
+                                             ["Modules", F.join([F.sticks(st), Tr.t(s0.form || "")])],
+                                             ["In use", page.ramNow ? page.ramNow.used.toFixed(1) + " / " + Math.round(page.ramNow.total) + " GB" : ""]] }
+                            Repeater {
+                                model: page.drives
+                                HwItem {
+                                    readonly property var live: { var l = (page.yp.drives || {})[modelData.id] || {}, f = (page.fast.drives || {})[modelData.id]
+                                                  return f ? Object.assign({}, l, {read: f[0], write: f[1]}) : l }
+                                    icon: modelData.kind === "hdd" ? "hdd" : "disk"
+                                    part: F.drivePart(modelData)
+                                    title: page.driveTitle(modelData)
+                                    metrics: [live.free_gb !== null && live.free_gb !== undefined ? Tr.line(page.gb(live.free_gb) + Tr.t(" free")) : ""]
+                                    facts: [["Model", modelData.model], ["Type", Tr.t(F.driveType(modelData))],
+                                            ["Size", page.gb(modelData.size_gb)], ["Free", page.gb(live.free_gb)], ["Health", live.health ? Tr.t(live.health) : ""],
+                                            ["Temperature", page.n0(live.temp, "°")], ["Read", F.mbs(live.read)], ["Write", F.mbs(live.write)]]
+                                }
+                            }
+                            HwItem { icon: "fan"; title: Tr.t("Fans"); part: "fans"
+                                     whyKind: "fan"; whyMissing: !page.fans.length
+                                     metrics: [page.fans.length ? F.fans(page.fans) : ""]
+                                     facts: [["Reported", page.fans.length ? Tr.line(page.fans.length + Tr.t(" fans report their speed")) : Tr.t("No fan reports its speed to Windows here")]] }
+                            HwItem { icon: "thermo"; title: Tr.t("Heatsink"); part: page.laptop ? "pipes" : "cpu"
+                                     small: isNaN(page.sinkT) ? "" : Tr.t("est."); metrics: [isNaN(page.sinkT) ? "" : "≈ " + Math.round(page.sinkT) + "°"]
+                                     facts: [["Heatsink, est.", isNaN(page.sinkT) ? "—" : "≈ " + Math.round(page.sinkT) + "°"],
+                                             ["How it is worked out", Tr.t("No sensor reads the heatsink. It is estimated from the temperature and the power of the chips on it: a rough guide only.")]] }
+                            HwItem { visible: !!page.yp.battery; icon: "battery"; title: Tr.t("Battery"); part: page.laptop ? "battery" : ""
+                                     readonly property var b: page.yp.battery || ({})
+                                     readonly property var hb: page.lay.battery || ({})
+                                     readonly property var full: b.full_wh || hb.full_wh
+                                     readonly property var design: b.design_wh || hb.design_wh
+                                     metrics: [page.n0(b.pct, "%")]
+                                     facts: [["State", page.yp.battery ? Tr.t(b.plugged ? "Plugged in" : "On battery") : ""],
+                                             ["Capacity", full && design ? Tr.line(design + Tr.t(" Wh when new") + " · " + full + Tr.t(" Wh now")) : ""],
+                                             ["Health", full && design ? Math.round(full / design * 100) + "%" : ""],
+                                             ["Cycles", hb.cycles ? String(hb.cycles) : ""]] }
+                            Item {                  // 1.41.1: every other reading, in the same card (it was a small link at the page's end)
+                                id: more
+                                objectName: "allDetails"
+                                property bool open: false
+                                onOpenChanged: backend.openHardware(page.tab, open)
+                                width: parent.width; height: 52
+                                Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                                Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 14; color: moreMa.containsMouse ? Tokens.well : "transparent" }
+                                Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: 9; color: Tokens.accentA(0.12)
+                                            Icon { anchors.centerIn: parent; name: "layers"; size: 18; color: Tokens.accent } }
+                                Text { x: 62; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("All details"); color: Tokens.accent
+                                       font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }
+                                Icon { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; name: "chev"; color: Tokens.accent
+                                       rotation: more.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } }
+                                MouseArea { id: moreMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: more.open = !more.open }
+                            }
+                            Column {                // its readings, by tab
+                                visible: more.open
+                                x: 16; width: parent.width - 32; topPadding: 4; bottomPadding: 16; spacing: 10
+                                Flow { width: parent.width
+                                       Segmented { model: backend.hardwareTabs; index: page.tab; onPicked: function (i) { page.tab = i; backend.openHardware(i, true) } } }
+                                Repeater {
+                                    model: more.open ? [].concat(backend.hardware[0] || [], backend.hardware[1] || []) : []
+                                    RowsCard { width: parent.width; fs: 13.5; flat: true; title: modelData.title; rows: modelData.rows }
+                                }
                             }
                         }
-                        HwItem { icon: "fan"; title: Tr.t("Fans"); part: "fans"
-                                 whyKind: "fan"; whyMissing: !page.fans.length
-                                 metrics: [page.fans.length ? F.rpm(Math.max.apply(null, page.fans)) : ""]
-                                 facts: [["Reported", page.fans.length ? Tr.line(page.fans.length + Tr.t(" fans report their speed")) : Tr.t("No fan reports its speed to Windows here")],
-                                         ["Each fan", page.fans.map(function (v) { return Math.round(v) }).join(" / ") + (page.fans.length ? " rpm" : "")]] }
-                        HwItem { icon: "thermo"; title: Tr.t("Heatsink"); part: page.laptop ? "pipes" : "cpu"
-                                 small: isNaN(page.sinkT) ? "" : Tr.t("est."); metrics: [isNaN(page.sinkT) ? "" : "≈ " + Math.round(page.sinkT) + "°"]
-                                 facts: [["Heatsink, est.", isNaN(page.sinkT) ? "—" : "≈ " + Math.round(page.sinkT) + "°"],
-                                         ["How it is worked out", Tr.t("No sensor reads the heatsink. It is estimated from the temperature and the power of the chips on it: a rough guide only.")]] }
-                        HwItem { visible: !!page.yp.battery; icon: "battery"; title: Tr.t("Battery"); part: page.laptop ? "battery" : ""
-                                 readonly property var b: page.yp.battery || ({})
-                                 readonly property var hb: page.lay.battery || ({})
-                                 readonly property var full: b.full_wh || hb.full_wh
-                                 readonly property var design: b.design_wh || hb.design_wh
-                                 metrics: [page.n0(b.pct, "%")]
-                                 facts: [["State", page.yp.battery ? Tr.t(b.plugged ? "Plugged in" : "On battery") : ""],
-                                         ["Capacity", full && design ? Tr.line(design + Tr.t(" Wh when new") + " · " + full + Tr.t(" Wh now")) : ""],
-                                         ["Health", full && design ? Math.round(full / design * 100) + "%" : ""],
-                                         ["Cycles", hb.cycles ? String(hb.cycles) : ""]] }
                     }
-                }
-                Column {
-                    width: parent.w; spacing: 22
                     Column {                                    // ---- this PC
                         width: parent.width; spacing: 10
                         SectionTitle { text: "This computer"; big: true }
@@ -137,9 +184,12 @@ Item {
                                                      : (page.lay.chassis || {}).level === "family" ? Tr.line(Tr.t("From this family's teardowns: ") + page.lay.chassis.family)
                                                      : (page.lay.chassis || {}).level === "reported" ? Tr.t("Fan count reported by this laptop; positions typical")
                                                      : Tr.t("Estimated: this model is not in Lmonitor's list yet"))]] }
-                                HwItem { icon: "monitor"; title: Tr.t("Display")
+                                HwItem { icon: "monitor"; title: Tr.t("Display"); objectName: "displayRow"
+                                         readonly property int hz: backend.screenHz[backend.screens.indexOf(Screen.name)] || 0
+                                         readonly property string label: { var i = backend.screens.indexOf(Screen.name); return i >= 0 ? backend.screenLabels[i] : Screen.name }
+                                         metrics: [Math.round(Screen.width * Screen.devicePixelRatio) + " × " + Math.round(Screen.height * Screen.devicePixelRatio), hz ? hz + " Hz" : ""]
                                          facts: [["Size", Math.round(Screen.width * Screen.devicePixelRatio) + " × " + Math.round(Screen.height * Screen.devicePixelRatio)],
-                                                 ["Refresh rate", Screen.refreshRate ? Math.round(Screen.refreshRate) + " Hz" : ""], ["Scale", Math.round(Screen.devicePixelRatio * 100) + "%"], ["Name", Screen.name]] }
+                                                 ["Refresh rate", hz ? hz + " Hz" : ""], ["Scale", Math.round(Screen.devicePixelRatio * 100) + "%"], ["Name", Tr.t(label)], ["Model", label !== Screen.name ? Screen.name : ""]] }
                                 HwItem { icon: "wifi"
                                          readonly property var n: backend.dashboard && backend.dashboard.network ? backend.dashboard.network : ({})
                                          title: n.kind || n.adapter || Tr.t("Network"); metrics: ["↓ " + (page.net("net_down", n.down) || "—"), "↑ " + (page.net("net_up", n.up) || "—")]
@@ -148,6 +198,9 @@ Item {
                             }
                         }
                     }
+                }
+                Column {
+                    width: parent.w; spacing: 22
                     ListGroup {                                 // ---- 1.40.4: the cooling, compared with its first week
                         id: coolG
                         width: parent.width; big: true; title: "Cooling over time"
@@ -186,7 +239,7 @@ Item {
                         }
                         ListRow {                               // 1.41.0: measure it now (Tools > Cooling test)
                             objectName: "coolTestLink"
-                            icon: "thermo"; title: "5-minute cooling test"; chevron: true; clickable: true
+                            icon: "thermo"; title: "Cooling test"; chevron: true; clickable: true
                             note: "Measure your cooling now - before and after cleaning, for example."
                             onClicked: page.Window.window.goTo("Cooling test")
                         }
@@ -242,26 +295,6 @@ Item {
                         }
                         Text { x: 4; width: parent.width - 8; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 9.6
                                text: Tr.t("Warnings appear as a Windows notification. Lmonitor never changes anything by itself.") }
-                    }
-                }
-            }
-            Disclose { id: more; text: "All details"; onOpenChanged: backend.openHardware(page.tab, open) }
-            Column {                            // every detail (the readings of each tab)
-                visible: more.open
-                width: parent.width; spacing: 12
-                Segmented { model: backend.hardwareTabs; index: page.tab
-                            onPicked: function (i) { page.tab = i; backend.openHardware(i, true) } }
-                Row {
-                    width: parent.width; spacing: page.g
-                    Repeater {
-                        model: 2
-                        Column {
-                            width: (parent.width - page.g) / 2; spacing: page.g
-                            Repeater {
-                                model: more.open && backend.hardware.length > index ? backend.hardware[index] : []
-                                RowsCard { width: parent.width; fs: 14.5; title: modelData.title; rows: modelData.rows }
-                            }
-                        }
                     }
                 }
             }

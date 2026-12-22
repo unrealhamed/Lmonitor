@@ -14,7 +14,7 @@ import "."                      // components/Text.qml: upright text inside the 
 // jump while they change), an 8 px grid. 176 x 104 px at 100%; Overlay > Card look sets the size
 // (card_size %) and the background (card_alpha %).
 // Data: backend.overlay.card (OverlayModel.CARD_KEYS, read whatever the bar shows) + .graph.
-// Honest: a missing reading shows "--" and an empty ring; no animation between readings.
+// Honest: a missing reading shows "—" and an empty ring; no animation between readings.
 // English only (the overlay never shows Persian). Cheap: fixed items, a reading only changes texts
 // and arc angles.
 Item {
@@ -29,6 +29,7 @@ Item {
 
     property var model: ({groups: [], graph: null, card: null})
     property var style: ({})                       // the settings: card_size (%), card_alpha (%)
+    property bool still: false                     // a fixed picture (the Overlay page): no timer, nothing moves
     property string edge: ""                       // as OverlayBar: the screen edge it touches
     readonly property var d: (model && model.card) ? model.card : ({})
     readonly property var graph: model ? model.graph : null
@@ -61,7 +62,7 @@ Item {
 
     // "67°C" -> {n: "67", u: "°C"};  "88%" -> {n: "88", u: "%"};  "4.3/16GB" -> {n: "4.3", u: "GB"}
     function split(t) {
-        t = String(t === undefined || t === null ? "--" : t)
+        t = String(t === undefined || t === null ? "\u2014" : t)
         var m = /^~?(-?[0-9.]+)(?:\/[0-9.]+)?\s*(.*)$/.exec(t)
         return m ? {n: m[1], u: m[2]} : {n: t, u: ""}
     }
@@ -70,13 +71,13 @@ Item {
     // temperature: green when cool, yellow warm, orange hot, red very hot; load: green, red when high
     function tempColor(v) { return v === null ? cTertiary : v >= 85 ? cRed : v >= 65 ? cOrange : v >= 50 ? cYellow : cGreen }
     function useColor(v) { return v !== null && v >= 80 ? cRed : cGreen }
-    function pct(t) { var v = num(t); return v === null ? "--" : Math.round(v) + "%" }
-    function deg(t) { var v = num(t); return v === null ? "--" : Math.round(v) + "°" }
-    function gb(t) { var v = num(t); return v === null ? "--" : split(t).n + (split(t).u.charAt(0) || "G") }
+    function pct(t) { var v = num(t); return v === null ? "\u2014" : Math.round(v) + "%" }
+    function deg(t) { var v = num(t); return v === null ? "\u2014" : Math.round(v) + "°" }
+    function gb(t) { var v = num(t); return v === null ? "\u2014" : split(t).n + (split(t).u.charAt(0) || "G") }
 
     component Label: Text {
         font.family: card.face
-        font.features: {"tnum": text.indexOf("--") < 0 ? 1 : 0}   // fixed-width digits; "--" stays tight
+        font.features: {"tnum": 1}   // fixed-width digits
         style: card.tStyle; styleColor: card.tStyleColor
     }
 
@@ -99,7 +100,7 @@ Item {
             id: fpsNum
             readonly property bool live: card.num(card.d.fps) !== null
             x: card.px(14); y: card.px(8)
-            text: live ? card.split(card.d.fps).n : "–"      // no game: one quiet dash (big "--" looked like "- -")
+            text: live ? card.split(card.d.fps).n : "\u2014"      // no game: one quiet dash
             color: live ? card.cLabel : card.cSecondary
             font.pixelSize: card.px(26); font.weight: Font.DemiBold
         }
@@ -110,14 +111,14 @@ Item {
         }
         Label {
             x: fpsLab.x; y: card.px(26)
-            text: card.num(card.d.ft) !== null ? card.split(card.d.ft).n + " ms" : "-- ms"
+            text: card.num(card.d.ft) !== null ? card.split(card.d.ft).n + " ms" : ""
             color: card.cTertiary; font.pixelSize: card.px(10)
         }
         FrameGraph {                                // the frame-time line (only from real frames)
             readonly property int x0: Math.max(card.px(104), fpsLab.x + card.px(46))
             visible: !!card.graph && card.graph.length > 1 && card.cardW - card.px(14) - x0 > card.px(24)
             x: x0; y: card.px(13); width: card.cardW - card.px(14) - x0; height: card.px(22)
-            values: card.graph || []
+            values: card.graph || []; still: card.still
             gap: (card.model && card.model.graph_gap) || 0; atMs: (card.model && card.model.graph_ms) || 0
             lineWidth: Math.max(1, 1.2 * card.k)
             color: Qt.rgba(1, 1, 1, 0.75)
@@ -152,11 +153,11 @@ Item {
     // ---- a small ring and its value next to it
     component Reading: Item {
         id: rd
-        property string text: "--"
+        property string text: "\u2014"
         property real frac: -1
         // 1.31.5: the arc moves smoothly to a new reading (the number next to it is the measured one)
         property real shown: Math.max(0, frac)
-        Behavior on shown { enabled: !Motion.reduced; NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
+        Behavior on shown { enabled: !Motion.reduced && !card.still; NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
         property color tone: "white"
         property bool missing: false
         readonly property int dd: card.px(14)

@@ -1,15 +1,14 @@
 # Screenshots
 
-Taken from Lmonitor 1.40.4 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), run with administrator
-rights so every number is a real reading. Home, Settings, the overlay pages and the start animation were taken again from 1.41.0
-without administrator rights: the numbers are real, only the CPU temperature shows "--" with its i (it needs the sensor driver). The window is 1600 x 1000 at 100 % scale,
-captured from inside the app (no desktop around it).
+Taken from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), run with administrator
+rights so every number is a real reading. The window is 1600 x 1000 at 100 % scale, captured from inside the app (no desktop
+around it). Only the three `overlay-*-game.png` pictures are older (1.40.4).
 
-- The sessions are real games (God of War Ragnarök, Roblox).
+- The sessions are real games (God of War Ragnarök).
 - The overlay pictures (`overlay-*-game.png`) show a full-screen **test scene** instead of a game; the FPS there is the scene's own.
-- In `network-usage-en.png` the local IP address and two program names are blurred.
+- In `network-usage-en.png` two program names are covered.
 - Files ending in `-fa` show the Persian interface; `home-light-en.png` is the light mode.
-- `hero-intro.gif` (10 s, 1200 px) and `hero-intro.mp4` (the same, smoother): the start animation landing on Home.
+- `hero-intro.gif` (11 s, 1200 px) and `hero-intro.mp4` (the same, smoother): the start animation landing on Home.
 
 | File | What it shows |
 |---|---|
@@ -19,9 +18,9 @@ captured from inside the app (no desktop around it).
 | `hardware-*.png` | Hardware with Cooling over time and warnings |
 | `graphs-*.png` / `network-usage-en.png` | Graphs and Network usage |
 | `sessions-*.png` | a game session report |
-| `pc-check-en.png` | PC check: "Is something slowing your PC right now?" |
+| `pc-check-en.png` | PC check: every part graded |
 | `settings-*.png` | Settings (language, look, animations) |
-| `overlay-settings-*.png` / `graph-overlay-en.png` | the overlay pages with their live preview |
+| `overlay-settings-*.png` / `graph-overlay-en.png` | the Overlay page (previews with sample numbers) and its advanced settings |
 | `overlay-bar-game.png` / `overlay-card-game.png` / `overlay-hud-game.png` | the bar, the card and the graph overlay over the test scene |
 
 ## Taking new ones

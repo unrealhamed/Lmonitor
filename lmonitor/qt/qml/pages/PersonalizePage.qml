@@ -17,100 +17,113 @@ Item {
         anchors.fill: parent
         contentHeight: col.height + 32
         boundsBehavior: Flickable.StopAtBounds
-        Column {
+        Item {
             id: col
-            width: Math.min(parent.width, 760); x: (parent.width - width) / 2; spacing: 28
-            ListGroup {
-                width: parent.width; title: "General"
-                ListRow { icon: "globe"; title: "Language"; note: "The window, the tray menu and the overlays."
-                          Segmented { model: ["English", "فارسی"]; index: page.s.language === "fa" ? 1 : 0
-                                      onPicked: function (i) { backend.setSetting("language", i === 1 ? "fa" : "en") } } }
-                ListRow { icon: "home"; title: "Open with"; note: "The page Lmonitor shows when it starts."
-                          Segmented { model: ["Your PC", "Classic"]; index: page.s.home_style === "classic" ? 1 : 0
-                                      onPicked: function (i) { backend.setSetting("home_style", i === 1 ? "classic" : "yourpc") } } }
-                ListRow { icon: "refresh"; title: "Read my PC again"
-                          note: page.reading ? Tr.t("Reading the parts of your PC...")
-                                : page.hw.failed_again === true ? Tr.t("Windows did not answer in time; the drawing stays as it was.")
-                                : page.hw.changed === true ? Tr.t("Done: the drawing shows the parts as they are now.")
-                                : page.hw.changed === false ? Tr.t("Done: no part has changed.")
-                                : Tr.t("After you change or add a part. Home opens with the last reading.")
-                                  + (page.hw.saved ? " " + Tr.t("Last read:") + " \u2066" + Qt.formatDateTime(new Date(page.hw.saved * 1000), "yyyy/MM/dd HH:mm") + "\u2069" : "")
-                          Pill { small: true; icon: "refresh"; enabled: !page.reading
-                                 label: Tr.t(page.reading ? "Reading..." : "Read again"); onClicked: backend.relayout() } }
-                ListRow { icon: "power"; title: "Start with Windows"
-                          note: backend.autostartError !== "" ? Tr.t("Could not change it: ") + Tr.t(backend.autostartError)
-                                : "Lmonitor starts when you sign in and waits in the tray with the overlays ready."
-                          noteColor: backend.autostartError !== "" ? Tokens.warn : Tokens.sub
-                          ToggleSwitch { checked: backend.autostart; onToggled: function (v) { backend.setAutostart(v) } } }
-                ListRow { icon: "spark"; title: "Start animation"
-                          note: page.s.sys_anim === false ? "Off while Windows' animations are off."
-                                : "Your PC lands on Home at every start. Esc or a click skips it."
-                          ToggleSwitch { checked: page.s.intro !== "off"
-                                         onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } } }
-                ListRow { icon: "info"; title: "Offer to report errors"                  // 1.41.0
-                          note: "When Lmonitor runs into an error, it offers a ready report. You read it first; only your click opens it on GitHub."
-                          ToggleSwitch { objectName: "errOffer"; checked: page.s.err_offer !== false
-                                         onToggled: function (v) { backend.setSetting("err_offer", v) } } }
+            // 1.41.1: two columns on a wide window (one column of 760 left half the page empty); one column otherwise
+            readonly property bool two: parent.width >= 1300
+            readonly property real cw: two ? (width - 24) / 2 : width
+            width: two ? Math.min(parent.width, 1560) : Math.min(parent.width, 760); x: (parent.width - width) / 2
+            height: two ? Math.max(colA.height, colB.height) : colA.height + 28 + colB.height
+            Column {
+                id: colA
+                width: col.cw; spacing: 28
+                    ListGroup {
+                        width: parent.width; title: "General"
+                        ListRow { icon: "globe"; title: "Language"; note: "The window, the tray menu and the overlays."
+                                  Segmented { model: ["English", "فارسی"]; index: page.s.language === "fa" ? 1 : 0
+                                              onPicked: function (i) { backend.setSetting("language", i === 1 ? "fa" : "en") } } }
+                        ListRow { icon: "home"; title: "Open with"; note: "The page Lmonitor shows when it starts."
+                                  Segmented { model: ["Your PC", "Classic"]; index: page.s.home_style === "classic" ? 1 : 0
+                                              onPicked: function (i) { backend.setSetting("home_style", i === 1 ? "classic" : "yourpc") } } }
+                        ListRow { icon: "refresh"; title: "Read my PC again"
+                                  note: page.reading ? Tr.t("Reading the parts of your PC...")
+                                        : page.hw.failed_again === true ? Tr.t("Windows did not answer in time; the drawing stays as it was.")
+                                        : page.hw.changed === true ? Tr.t("Done: the drawing shows the parts as they are now.")
+                                        : page.hw.changed === false ? Tr.t("Done: no part has changed.")
+                                        : Tr.t("After you change or add a part. Home opens with the last reading.")
+                                          + (page.hw.saved ? " " + Tr.t("Last read:") + " " + Tr.date(page.hw.saved, false, true) : "")
+                                  Pill { small: true; icon: "refresh"; enabled: !page.reading
+                                         label: Tr.t(page.reading ? "Reading..." : "Read again"); onClicked: backend.relayout() } }
+                        ListRow { icon: "power"; title: "Start with Windows"
+                                  note: backend.autostartError !== "" ? Tr.t("Could not change it: ") + Tr.t(backend.autostartError)
+                                        : "Lmonitor starts when you sign in and waits in the tray with the overlays ready."
+                                  noteColor: backend.autostartError !== "" ? Tokens.warn : Tokens.sub
+                                  ToggleSwitch { checked: backend.autostart; onToggled: function (v) { backend.setAutostart(v) } } }
+                        ListRow { icon: "spark"; title: "Start animation"
+                                  note: page.s.sys_anim === false ? "Off while Windows' animations are off."
+                                        : "Your PC lands on Home at every start. Esc or a click skips it."
+                                  ToggleSwitch { checked: page.s.intro !== "off"
+                                                 onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } } }
+                        ListRow { icon: "info"; title: "Offer to report errors"                  // 1.41.0
+                                  note: "When Lmonitor runs into an error, it offers a ready report. You read it first; only your click opens it on GitHub."
+                                  ToggleSwitch { objectName: "errOffer"; checked: page.s.err_offer !== false
+                                                 onToggled: function (v) { backend.setSetting("err_offer", v) } } }
+                    }
+                    ListGroup {
+                        width: parent.width; title: "Notifications"
+                        ListRow { icon: "bell"; title: "Warnings about heat and space"; note: "Choose which problems Lmonitor tells you about"
+                                  clickable: true; onClicked: Window.window.goTo("Hardware") }
+                    }
             }
-            ListGroup {
-                width: parent.width; title: "Appearance"
-                ListRow { icon: "sun"; title: "Mode"; note: "The in-game overlays always stay dark."
-                          Segmented { model: ["Light", "Dark", "Like Windows"]
-                                      index: ["light", "dark", "auto"].indexOf(page.s.ui_mode)
-                                      onPicked: function (i) { backend.setSetting("ui_mode", ["light", "dark", "auto"][i]) } } }
-                ListRow { icon: "tag"; title: "Accent color"; note: Tr.t((backend.uiAccents.filter(function (a) { return a.key === page.s.ui_accent })[0] || ({name: ""})).name)
-                          Row {
-                              spacing: 12
-                              Repeater {
-                                  model: backend.uiAccents
-                                  Rectangle {
-                                      readonly property bool on: page.s.ui_accent === modelData.key
-                                      width: 26; height: 26; radius: 13; color: modelData.hex
-                                      Rectangle { anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: "transparent"
-                                                  border.width: 2; border.color: modelData.hex; visible: parent.on }
-                                      MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
-                                                  onClicked: backend.setSetting("ui_accent", modelData.key) }
-                                  }
-                              }
-                          } }
-                ListRow { objectName: "liteMode"; icon: "layers"; title: "Lite mode for older PCs"; noteLines: 2   // 1.41.0
-                          note: "For older or low-end PCs: solid panels, no moving fans or air, lines drawn half as often. The numbers stay the same."
-                          ToggleSwitch { checked: page.s.ui_solid === true; onToggled: function (v) { backend.setSetting("ui_solid", v) } } }
-                Item {                                  // interface size: a slider over the sizes there are
-                    width: parent.width; height: 74
-                    Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
-                    Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 7; color: Tokens.well
-                                Icon { anchors.centerIn: parent; name: "text" } }
-                    Text { x: 56; y: 10; text: Tr.t("Interface size"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                    Text { x: 56; y: 28; text: Tr.t("Makes all text and controls bigger, for high-resolution screens."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3 }
-                    SliderRow { x: 56; y: 46; width: parent.width - 72; unit: "%"; from: backend.uiScales[0]; to: backend.uiScales[backend.uiScales.length - 1]; step: 1
-                                value: page.pend || page.s.ui_scale
-                                onMoved: function (v) {          // the nearest size; applied when the pointer rests (the window is laid out again)
-                                    var best = backend.uiScales[0]
-                                    for (var i = 0; i < backend.uiScales.length; ++i) if (Math.abs(backend.uiScales[i] - v) < Math.abs(best - v)) best = backend.uiScales[i]
-                                    page.pend = best; sizeT.restart() } }
-                }
-            }
-            ListGroup {
-                width: parent.width; title: "Motion"
-                ListRow { icon: "motion"; title: "Animations"
-                          note: page.s.ui_solid === true ? "Lite mode is on: nothing moves on its own."
-                                : page.s.motion === "saver" ? "Power saver: everything moves, a little less smoothly, with about half the processor."
-                                : "Full: fans turn, air and heat move, as smooth as your screen."
-                          Segmented { model: ["Full", "Power saver"]                   // 1.41.0: two choices
-                                      index: page.s.motion === "saver" ? 1 : 0
-                                      onPicked: function (i) { backend.setSetting("motion", ["full", "saver"][i]) } } }
-            }
-            ListGroup {
-                width: parent.width; title: "Notifications"
-                ListRow { icon: "bell"; title: "Warnings about heat and space"; note: "Choose which problems Lmonitor tells you about"
-                          clickable: true; onClicked: Window.window.goTo("Hardware") }
-            }
-            ListGroup {
-                width: parent.width; title: "Keyboard"
-                ListRow { icon: "search"; title: "Search pages"; value: "Ctrl K" }
-                ListRow { icon: "overlay"; title: "Show or hide the game bar"; value: "F9" }
-                ListRow { icon: "back"; title: "Back"; value: "Alt ←" }
+            Column {
+                id: colB
+                x: col.two ? col.cw + 24 : 0; y: col.two ? 0 : colA.height + 28
+                width: col.cw; spacing: 28
+                    ListGroup {
+                        width: parent.width; title: "Appearance"
+                        ListRow { icon: "sun"; title: "Mode"; note: "The in-game overlays always stay dark."
+                                  Segmented { model: ["Light", "Dark", "Like Windows"]
+                                              index: ["light", "dark", "auto"].indexOf(page.s.ui_mode)
+                                              onPicked: function (i) { backend.setSetting("ui_mode", ["light", "dark", "auto"][i]) } } }
+                        ListRow { icon: "tag"; title: "Accent color"; note: Tr.t((backend.uiAccents.filter(function (a) { return a.key === page.s.ui_accent })[0] || ({name: ""})).name)
+                                  Row {
+                                      spacing: 12
+                                      Repeater {
+                                          model: backend.uiAccents
+                                          Rectangle {
+                                              readonly property bool on: page.s.ui_accent === modelData.key
+                                              width: 26; height: 26; radius: 13; color: modelData.hex
+                                              Rectangle { anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: "transparent"
+                                                          border.width: 2; border.color: modelData.hex; visible: parent.on }
+                                              MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+                                                          onClicked: backend.setSetting("ui_accent", modelData.key) }
+                                          }
+                                      }
+                                  } }
+                        ListRow { objectName: "liteMode"; icon: "layers"; title: "Lite mode for older PCs"; noteLines: 2   // 1.41.0
+                                  note: "For older or low-end PCs: solid panels, no moving fans or air, lines drawn half as often. The numbers stay the same."
+                                  ToggleSwitch { checked: page.s.ui_solid === true; onToggled: function (v) { backend.setSetting("ui_solid", v) } } }
+                        Item {                                  // interface size: a slider over the sizes there are
+                            width: parent.width; height: 74
+                            Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                            Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 7; color: Tokens.well
+                                        Icon { anchors.centerIn: parent; name: "text" } }
+                            Text { x: 56; y: 10; text: Tr.t("Interface size"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
+                            Text { x: 56; y: 28; text: Tr.t("Makes all text and controls bigger, for high-resolution screens."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3 }
+                            SliderRow { x: 56; y: 46; width: parent.width - 72; unit: "%"; from: backend.uiScales[0]; to: backend.uiScales[backend.uiScales.length - 1]; step: 1
+                                        value: page.pend || page.s.ui_scale
+                                        onMoved: function (v) {          // the nearest size; applied when the pointer rests (the window is laid out again)
+                                            var best = backend.uiScales[0]
+                                            for (var i = 0; i < backend.uiScales.length; ++i) if (Math.abs(backend.uiScales[i] - v) < Math.abs(best - v)) best = backend.uiScales[i]
+                                            page.pend = best; sizeT.restart() } }
+                        }
+                    }
+                    ListGroup {
+                        width: parent.width; title: "Motion"
+                        ListRow { icon: "motion"; title: "Animations"
+                                  note: page.s.ui_solid === true ? "Lite mode is on: nothing moves on its own."
+                                        : page.s.motion === "saver" ? "Power saver: everything moves, a little less smoothly, with about half the processor."
+                                        : "Full: fans turn, air and heat move, as smooth as your screen."
+                                  Segmented { model: ["Full", "Power saver"]                   // 1.41.0: two choices
+                                              index: page.s.motion === "saver" ? 1 : 0
+                                              onPicked: function (i) { backend.setSetting("motion", ["full", "saver"][i]) } } }
+                    }
+                    ListGroup {
+                        width: parent.width; title: "Keyboard"
+                        ListRow { icon: "search"; title: "Search pages"; value: "Ctrl K" }
+                        ListRow { icon: "overlay"; title: "Show or hide the game bar"; value: "F9" }
+                        ListRow { icon: "back"; title: "Back"; value: "Alt ←" }
+                    }
             }
         }
     }

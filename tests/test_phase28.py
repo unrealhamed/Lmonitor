@@ -146,7 +146,8 @@ chk("no fixed dark line / bar colors left (light themes)", not left)
 chk("Diagnostics page is gone from the menu", "DiagnosticsPage.qml" not in main and '"PC check"' in main)
 chk("its file is removed", not _os.path.exists(_os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "DiagnosticsPage.qml")))
 rp = read("lmonitor", "qt", "qml", "pages", "ReportsPage.qml")
-chk("the scan and its findings live in PC check", "tools.repScan()" in rp and "tools.diag.issues" in rp)
+# 1.41.0: the findings go into the part cards and "Good to know" (tools.reports.parts / extra)
+chk("the scan and its findings live in PC check", "tools.repScan()" in rp and "page.extra" in rp and "d.parts" in rp)
 chk("scan then report", "def repScan" in read("lmonitor", "qt", "tools.py"))
 
 # ---- taskbar icon + About

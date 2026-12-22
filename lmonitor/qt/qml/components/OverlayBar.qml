@@ -2,8 +2,8 @@ import QtQuick
 import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
-// The overlay bar. Used by the real overlay window AND the live previews, so
-// what you see in the settings is what the game shows.
+// The overlay bar. Used by the real overlay window AND the previews, so what you see
+// in the settings is what the game shows (1.41.1: there with sample numbers and `still`).
 // model: {groups:[{name,color,items:[{key,label,text,tag,value,unit,color}]}], graph:[..]|null}
 // style: backend.settings
 //
@@ -32,6 +32,7 @@ Item {
     readonly property int padX: Math.round(px * 0.5)
     readonly property int padY: Math.round(px * 0.35)
     property bool reorder: false
+    property bool still: false                  // a fixed picture: no timer, nothing glides
     // which screen edge the bar touches ("left", "right", "center" = top middle, "" = free):
     // there the corners are square and the bar sits flush against that side of its window
     property string edge: ""
@@ -79,7 +80,7 @@ Item {
             for (var j = k; j < lm.count; ++j) if (lm.get(j).name === gs[k].name) { idx = j; break }
             if (idx < 0) lm.insert(k, {name: gs[k].name, tint: String(gs[k].color), html: h})
             else {
-                if (idx !== k) { bar.reorder = true; settle.restart(); lm.move(idx, k, 1) }
+                if (idx !== k) { if (!bar.still) { bar.reorder = true; settle.restart() } lm.move(idx, k, 1) }
                 if (lm.get(k).html !== h) lm.setProperty(k, "html", h)
                 if (lm.get(k).tint !== String(gs[k].color)) lm.setProperty(k, "tint", String(gs[k].color))
             }
@@ -128,7 +129,7 @@ Item {
                 Text { id: vals; text: model.html; textFormat: Text.StyledText
                        property real held: 0
                        function hold() {
-                           if (implicitWidth >= held || held - implicitWidth > bar.px * 1.3) { held = implicitWidth; shrink.stop() }
+                           if (bar.still || implicitWidth >= held || held - implicitWidth > bar.px * 1.3) { held = implicitWidth; shrink.stop() }
                            else if (!shrink.running) shrink.start()
                        }
                        onImplicitWidthChanged: hold()
@@ -146,6 +147,7 @@ Item {
                         color: Qt.rgba(1, 1, 1, 0.16) }
             FrameGraph {
                 id: sp
+                still: bar.still
                 x: Math.round(bar.px * 0.65); width: Math.round(bar.px * 5.5); height: parent.height
                 values: bar.model.graph || []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
                 color: bar.style.value_hex || Tokens.cyan

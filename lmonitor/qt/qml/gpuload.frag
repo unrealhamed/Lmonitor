@@ -21,7 +21,7 @@ void main() {
     int n = int(iters);
     for (int i = 0; i < 65536; ++i) {
         if (i >= n) break;
-        v = m * v + add;
+        v = clamp(m * v + add, -8.0, 8.0);      // (at some moments the numbers grew without end and the picture went black, 1.41.1)
         acc += abs(v);
     }
     // the picture: soft moving rings; the loop's result goes in too (a touch), so it is really computed

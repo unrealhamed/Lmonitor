@@ -17,7 +17,7 @@ Item {
     visible: opacity > 0
     opacity: open ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Motion.reduced ? 0 : 220 } }
-    onOpenChanged: if (open) { at = 0; takeKeys() }
+    onOpenChanged: if (open) { at = 0; waited = 0; takeKeys() }
     function takeKeys() { Qt.callLater(function () { if (ob.open) card.forceActiveFocus() }) }
     Component.onCompleted: if (open) takeKeys()
     function next() { if (last) finish(); else at += 1 }
@@ -29,21 +29,15 @@ Item {
     onGraphShownChanged: backend.setHudPageOpen(graphShown)
 
     readonly property var d: backend.dashboard || ({})
-    readonly property var st: d.status || ({})
     readonly property var why: d.why || ({})
     readonly property bool ready: d.ready === true
-    // one line per sensor: ok (reads now), wait (still starting), or missing with its reason
-    function state(kind) {
-        if (!ready) return "wait"
-        var w = why[kind] || {}
-        if (kind === "cpu") return st.cpu_sensor === true ? "ok" : w.cause === "reading" ? "wait" : "missing"
-        if (kind === "gpu") return st.gpu_sensor === true ? "ok" : "missing"
-        if (kind === "fan") {
-            if (!d.yp) return "wait"
-            return d.yp.fans && d.yp.fans.length > 0 ? "ok" : w.cause === "reading" ? "wait" : "missing"
-        }
-        return w.cause === "nogame" || w.cause === "unsupported" ? "ok" : "missing"     // fps: the counter is ready
-    }
+    // 1.41.1: "Checking..." ends: after 15 s without an answer the line says so
+    property int waited: 0
+    readonly property bool late: waited >= 15
+    Timer { interval: 1000; repeat: true; running: ob.open && ob.at === 0 && !ob.late; onTriggered: ob.waited += 1 }
+    // one line per sensor (Backend.readable, the same answer the Overlay page gives): ok (reads now), off (fans that
+    // stand still), wait (still starting), late (no answer), or missing with its reason
+    function state(kind) { var s = (ready ? (d.can || ({}))[kind] : "") || "wait"; return s === "wait" && late ? "late" : s }
     readonly property var fixLabel: ({admin: "Restart as administrator", pawnio: "Install PawnIO",
                                       presentmon: "Restart the frame counter"})
 
@@ -56,7 +50,8 @@ Item {
         id: card
         objectName: "onboarding"
         anchors.centerIn: parent
-        width: Math.min(parent.width - 60, 720); height: Math.min(parent.height - 60, 560)
+        width: Math.min(parent.width - 60, 720); height: Math.min(parent.height - 60, stage.y + stage.need + 24 + foot.height + 22)      // as high as this step needs (1.41.1)
+        Behavior on height { enabled: ob.open; NumberAnimation { duration: Motion.reduced ? 0 : 220; easing.type: Easing.OutCubic } }
         radius: Tokens.radius + 4; color: Tokens.card
         border.width: 1; border.color: Tokens.accentA(0.55)
         scale: ob.open ? 1 : 0.94
@@ -73,7 +68,7 @@ Item {
                                  GradientStop { position: 0.45; color: "transparent" } }
         }
         Text { anchors.left: parent.left; anchors.leftMargin: 28; y: 24
-               text: Tr.line(Tr.t("Step") + " " + (ob.at + 1) + " / " + ob.count); color: Tokens.dim
+               text: Tr.t("Step " + (ob.at + 1) + " of " + ob.count); color: Tokens.dim
                font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
         Text { objectName: "skip"; anchors.right: parent.right; anchors.rightMargin: 24; y: 22
                text: Tr.t("Skip"); color: skipMa.containsMouse ? Tokens.accent : Tokens.sub
@@ -95,11 +90,14 @@ Item {
 
         Item {                                     // the screen
             id: stage
+            readonly property real sceneH: Math.min(300, ob.height - 60 - y - 24 - foot.height - 22 - tiles.height - 12)
+            readonly property real need: ob.at === 0 ? sensCol.height : ob.at === 1 ? Math.max(120, sceneH) + 12 + tiles.height : keyCol.height
             anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 28; anchors.rightMargin: 28
-            anchors.top: sub.bottom; anchors.topMargin: 18; anchors.bottom: foot.top; anchors.bottomMargin: 14
+            anchors.top: sub.bottom; anchors.topMargin: 18; height: need
 
             // ---- 1: your sensors
             Column {
+                id: sensCol
                 visible: ob.at === 0
                 width: parent.width; spacing: 8
                 Repeater {
@@ -118,8 +116,8 @@ Item {
                                     width: 30; height: 30; radius: 8; color: Tokens.fg(0.05)
                                     Icon { anchors.centerIn: parent; name: modelData.icon; size: 17 } }
                         Text { id: stateT; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                               text: Tr.t(srow.s === "ok" ? "Works" : srow.s === "wait" ? "Checking..." : "Not available")
-                               color: srow.s === "ok" ? Tokens.green : srow.s === "wait" ? Tokens.dim : Tokens.orange
+                               text: Tr.t(srow.s === "ok" ? "Works" : srow.s === "off" ? "Off now" : srow.s === "wait" ? "Checking..." : srow.s === "late" ? "Not read" : "Not available")
+                               color: srow.s === "ok" ? Tokens.green : srow.s === "wait" || srow.s === "off" ? Tokens.dim : Tokens.orange
                                font.family: Tokens.font; font.pointSize: 9; font.weight: Font.Bold }
                         Column {
                             id: rowText
@@ -127,8 +125,9 @@ Item {
                             width: srow.width - 54 - stateT.width - 30; spacing: 4
                             Text { width: parent.width; horizontalAlignment: Text.AlignLeft; text: Tr.t(modelData.t); color: Tokens.text
                                    font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                            Text { visible: srow.showWhy; width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft
-                                   text: srow.w ? Tr.t(srow.w.text) : ""
+                            Text { visible: srow.showWhy || srow.s === "off" || srow.s === "late"; width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft
+                                   text: srow.s === "off" ? Tr.t("The fans are standing still right now: your PC is cool enough without them.")
+                                         : srow.s === "late" ? Tr.t("No answer yet. If it reads later, it shows on the Hardware page by itself.") : srow.w ? Tr.t(srow.w.text) : ""
                                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
                             Pill { visible: srow.showWhy && !!srow.w.fix; small: true; anchors.left: parent.left
                                    label: srow.w && srow.w.fix ? Tr.t(ob.fixLabel[srow.w.fix]) : ""
@@ -147,15 +146,15 @@ Item {
                     enabled: false                     // only a picture here: it is placed on the Overlay page
                     LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true   // drawn as in the game
                     anchors.horizontalCenter: parent.horizontalCenter
-                    height: Math.max(120, stage.height - tiles.height - 12); width: height * 16 / 9
+                    height: Math.max(120, stage.sceneH); width: height * 16 / 9
                     readonly property string p: backend.overlayPreset
                     fx: 0; fy: 0; minScale: 0.25
                     overlay: p === "graph" ? obHud : backend.settings.ov_design === "card" ? obCard : obBar
                 }
                 Component { id: obBar
-                    OverlayBar { model: backend.overlay.groups.length > 0 ? backend.overlay : backend.preview; style: backend.settings } }
+                    OverlayBar { model: backend.preview; style: backend.settings } }
                 Component { id: obCard
-                    OverlayCard { model: backend.overlay.card ? backend.overlay : backend.preview; style: backend.settings } }
+                    OverlayCard { model: backend.preview; style: backend.settings } }
                 Component { id: obHud
                     GraphHud { info: backend.huds[0] || ({items: [], accent: "#35d6ff"}); style: (backend.hudStyles || [])[0] || ({}); animate: ob.graphShown } }
                 Row {
@@ -183,6 +182,7 @@ Item {
 
             // ---- 3: your hotkey
             Column {
+                id: keyCol
                 visible: ob.at === 2
                 width: parent.width; spacing: 14
                 Repeater {
@@ -194,8 +194,8 @@ Item {
                                                 Text { anchors.centerIn: parent; text: modelData.key; color: Tokens.text
                                                        font.family: Tokens.fontDisplay; font.pixelSize: 18; font.weight: Font.Bold } } }
                         Column { anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                                 Text { text: Tr.t(modelData.t); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                                 Text { text: Tr.t(modelData.n); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6 } }
+                                 Text { anchors.left: parent.left; text: Tr.t(modelData.t); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
+                                 Text { anchors.left: parent.left; text: Tr.t(modelData.n); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6 } }
                     }
                 }
                 Rectangle {

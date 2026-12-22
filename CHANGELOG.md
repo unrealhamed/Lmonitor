@@ -3,6 +3,96 @@
 What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
+## 1.42.0
+- PC check, part by part: processor, graphics card, memory, storage, fans and battery (laptops) each get a grade
+  A / B / C (or "not enough data") made only from what Lmonitor already keeps, worst first, with why and one action;
+  one sentence on top follows the worst grade; cooling over time with its chart or, while it learns, its progress
+- The full scan is a button in the grade banner on top and also runs by itself once a day and after an update (never during a game); its
+  findings go into the matching part or "Good to know". The 0-100 health score is gone (it contradicted the grades)
+- Overlay page: every preset tile (all of one size) shows its overlay's real design with fixed sample numbers, drawn only
+  when a setting changes, so the page costs almost no processor time; the place and F9 are in one small card under them; a
+  new background drawn by the app in your own colours
+- Two graph overlays keep a margin from the screen's edges and stand in line, one under the other, never on top of each other
+- One source for every page: the fans are written the same way everywhere ("2500 / 2800 rpm"), "today" on Home and on Network
+  usage is the same number (Windows' records, read once by themselves as administrator, plus Lmonitor's own count since
+  then), and the first-run check and the Overlay page agree on what can be read
+- PC check says how the last cooling test stands to your baseline ("same as baseline") instead of a number out of 100
+- Classic Home: a Windows or driver change and each game that runs differently since then are short items of their own
+- First-run screens are as high as their content; the "Your PC, part by part" slide has its own picture
+- Sessions work out by themselves what limited each moment of a game: an FPS cap or V-Sync, the graphics card, the
+  processor (its busiest core), power (driver limit or battery) or heat; loading screens, menus and alt-tab are left
+  out of every number. A drop is a fall under the cap or under the game's normal learned from earlier sessions, each
+  with its likely cause and how sure (a background app by name, heat, power, memory, disk, processor, graphics card,
+  or "not visible in the sensors"), plus hitches per minute, a colour-coded timeline, tips and one sentence per game
+- A session held at its FPS cap is never "slower than usual": only sessions without a cap are compared, with this game's
+  other ones without a cap; a capped one says what the game usually reaches without that cap instead
+- Network usage: the live chart is one line without holes
+- Sessions with frame generation (DLSS / FSR / XeSS FG, AFMF; PresentMon's FrameType) show both numbers ("120 FPS, 60
+  rendered") and are analysed on the rendered frames; a Reflex / VRR cap just under the screen's rate (138 at 144 Hz)
+  counts as a cap, not a drop; the PC latency is shown where the game reports it (Reflex)
+- The Sessions page is laid out around the analysis: the verdict and four key numbers, the timeline, what limited the
+  game with its drops and tips, then the charts and details (closed until asked for)
+- The sidebar order is now Home, Hardware, Sessions, Overlay, Graphs, Tools
+- Layout pass: pages grow with the window (up to 1560 px) and use more columns when wide (Sessions report, Settings,
+  Storage, PC check); Graphs fills the page; the start animation's laptop boots Lmonitor (no picture of one laptop)
+- Sessions show the game's real name ("God of War Ragnarök", read from the game's file), start-end and length in the
+  list, one short sentence per game, the chart above the timeline, only the states that happened; the share card
+  uses clean names ("Core i7-12700H", "RTX 4070 Laptop", "ASUS TUF Gaming F15")
+- Overlay: big preset tiles with each overlay close to its real size; PC check cards as tall as what they say,
+  "Good to know" in one line each with More
+- Cooling test: the processor load only takes time nobody else wants, so internet, VPN and other programs keep working
+  (they stopped before); with "Both" the graphics card is really loaded (it stayed idle); a heavier processor loop; a
+  processor held back by the PC's own power limit while cool no longer loses points; no score for an idle card
+- Cooling test: "No time limit" (runs until you stop it), the graphics card's hot spot live, in the result, in the
+  score and as a stop at 105 °C; the time ring, phases and chart move smoothly
+- PresentMon is asked for frame types and PC latency (they were never delivered before); the Windows lock screen is
+  not a game; quitting a game is not a drop; sessions held at your own FPS cap are not marked slow
+- PC check reads the battery's wear from Windows' battery report and the drive's temperature on every PC
+- Smart cooling test: ends by itself when the temperature stands still (2.5 to 10 minutes), then measures two minutes of
+  cooling down; a check before the start (mains power, power mode, busy programs, idle temperature); live temperature,
+  speed, power and fans; says whether heat or the power limit held a part back, when and how much; a score against this
+  PC's first test in the same mode, with the reasons; compares only tests under the same conditions; tags, two tests side
+  by side, a share card and an optional reminder every three months (off by default). It still only measures
+- Sessions: a game picker on top of the list, a legend for its colours, a Frame time chart, what limited the game as a
+  band behind the chart, "All measurements" as cards; every fact is said once
+- Home fits a 1280 x 800 window: what the drawing shows is not listed again, the last cooling test is one row under
+  "Cooling over time"; Start with Windows is only in Settings;
+  Classic has live temperature and network charts; PC check cards have equal heights
+- Background programs are mentioned only when they really pressed the PC; Windows' own shell programs (LockApp, explorer
+  and others) are never games, and their old sessions are hidden
+- Persian: no English left in session details and pictures, dates in the window's language, one kind of digits, numbers
+  with their unit and % in the right order; the Storage buttons no longer cover the card titles
+- Graphs: round, different steps on every scale with the unit that fits (B/s, KB/s, MB/s), a chart as tall as its lines
+  need, and a small table with now / lowest / average / highest; Network usage shows 24-hour times in both languages
+- An error report that was copied or closed is not offered again at the next start; errors from before the installation are
+  not offered
+- The page search (Ctrl+K) has a solid background: the page's text no longer shows under its list
+- Your PC: a reading beside the laptop opens its part like the drawing does (click, or Tab and Enter);
+  each line ends in a dot of the part's own color
+- The overlay shows a dash instead of "N/A" while there is no game or no reading, the same as its previews
+- Overlay previews show the last real values (the FPS of your last game) or a dash; displays have friendly names
+- Share card: the frame time is drawn from 0 with the typical frame marked, up to its 99.5 % second; higher spikes are
+  cut there and marked
+- Cooling test: each test says in plain words how it stands to your baseline ("3% better", "same", "5% worse");
+  comparing two tests says the result in one sentence, and up to 2 °C / under 3 % counts as about the same (the rule of the Sessions comparison); "Watching..." shows its progress and ends
+- Hardware: drives as "WD SN560 · 1 TB · C and D", the display's resolution and Hz, "All details" inside the parts card
+- PC check: free space of every drive and the battery's Wh (now / when new) as bars
+- Home: in a tall window the live temperatures and the last cooling test under the list; wider drive bars in Classic, whose
+  temperature chart has a scale of at least 20 degrees
+- First start and What's New run from the right in Persian, "Checking..." ends with an honest answer; the start
+  animation's laptop screen stays dark with the glowing logo while the lid opens
+- Every drive is shown as what it really is: NVMe, M.2 SATA, 2.5" SATA SSD or hard disk, from the bus, the media type and
+  the drive's own form factor. The laptop map, its label, the zoom and the close-up follow it (before, a SATA drive opened
+  the NVMe picture); a drive Windows says nothing about is a plain "Drive". The drive's panel lists the PC's other drives
+- Sessions, smarter analysis: whose cap it is (the game's, the driver's, RTSS, V-Sync), how it stands to the screen's rate,
+  what this PC could do without it (from your other sessions of the game, else a rough estimate from the load, else it says it
+  is not known), the limiter by name with its evidence, what the cap gains in degrees and watts, and ranked tips
+- Today's network total is kept over a restart, so Home and Network usage agree from the first second; live speeds on Home use
+  the unit that fits (B/s, KB/s, MB/s) and move every second
+- Overlay: the place grid always marks where the overlay is, also after a drag, and works from the keyboard
+- Sessions: the game picker and "All measurements" look like the controls they are. Tools: each page's action sits with what it
+  acts on; Optimizer and Network usage read by themselves when they open
+
 ## 1.41.0
 - Overlay page: one switch and five presets (Minimal, Full, Dashboard, Graph, Custom) with a live preview; the rest under Advanced
 - The Card overlay is now called Dashboard; "What the bar shows" is only in Custom (first under Advanced settings), and Custom keeps your picks when you try another overlay

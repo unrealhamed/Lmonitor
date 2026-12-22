@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Window
 import Lmonitor
 import "../components"
+import "../components/scale.js" as Scale
 import "../yourpc/parts"
 
 // Network usage (opened from the Network section on Home): right now - both speeds with their
-// last minute, the connection (adapter, type, link speed, IPv4) and the totals since start-up and
+// last minute, the connection (adapter, type, link speed) and the totals since start-up and
 // today, live every second; below, the last 7 / 15 / 30 days as a list: pick a day to see its total,
 // its four parts (night, morning, afternoon, evening) and its programs; pick a part for its programs. Those numbers are Windows' own records (written about
 // once an hour); Lmonitor reads them only while this page is open.
@@ -22,15 +23,13 @@ Item {
     Component.onDestruction: backend.setNetUsageOpen(false)
 
     // 1.40.0 (the approved design): a wide live card; the days next to the chosen day
-    function speed(k) { var v = (Clock.live.now || ({}))[k]; return v === null || v === undefined ? "" : Tokens.fmtNet(v, backend.settings.net_unit) }
+    function speed(k) { var v = (Clock.live.now || ({}))[k]; return v === null || v === undefined ? "" : Scale.net(v, backend.settings.net_unit) }
     component Title: Text { color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
     component Small: Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
     property Component acts: Component {
-        Row { spacing: 8
-              Segmented { anchors.verticalCenter: parent.verticalCenter; model: ["7 days", "15 days", "30 days"]
+        Row { Segmented { anchors.verticalCenter: parent.verticalCenter; model: ["7 days", "15 days", "30 days"]
                           index: Math.max(0, page.ranges.indexOf(page.d.days || 7))
-                          onPicked: function (i) { backend.netUsageRange(page.ranges[i]) } }
-              Pill { anchors.verticalCenter: parent.verticalCenter; icon: "refresh"; label: page.d.busy ? Tr.t("Reading...") : Tr.t("Refresh"); onClicked: backend.netUsageRefresh() } }
+                          onPicked: function (i) { backend.netUsageRange(page.ranges[i]) } } }
     }
 
     Flickable {
@@ -47,7 +46,7 @@ Item {
                 Title { x: 18; y: 16; text: Tr.t("Right now") }
                 Small { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; color: Tokens.dim
                         text: page.n.connected === false ? Tr.t("Not connected")
-                              : Tr.line([page.n.kind || page.n.adapter || "", page.n.link ? (page.n.link >= 1000 ? (page.n.link / 1000) + " Gb/s" : page.n.link + " Mb/s") : "", page.n.ipv4 || ""]
+                              : Tr.line([page.n.kind || page.n.adapter || "", page.n.link ? (page.n.link >= 1000 ? (page.n.link / 1000) + " Gb/s" : page.n.link + " Mb/s") : ""]      // the address is on Hardware
                                         .filter(function (x) { return x !== "" }).join(" · ")) }
                 Row {                                       // both speeds
                     id: speeds
@@ -98,7 +97,9 @@ Item {
                 Card {                                      // the days, newest first: name, bar, amount
                     id: daysCard
                     width: Math.round((parent.width - 14) * 0.42); height: parent.tall
-                    Title { x: 18; y: 16; text: Tr.t("Days") }
+                    Title { id: daysT; x: 18; y: 16; text: Tr.t("Days") }
+                    // Windows' records are read when the page opens; this reads them again now
+                    RefreshIcon { objectName: "netRefresh"; x: daysT.x + daysT.width + 6; anchors.verticalCenter: daysT.verticalCenter; busy: page.d.busy === true; onClicked: backend.netUsageRefresh() }
                     Small { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: page.d.total ? Tr.line(Tr.t("Together ") + page.d.total) : "" }
                     ListView {
                         id: dayList
@@ -199,7 +200,7 @@ Item {
                           Small { text: page.d.peak ? Tr.line(Tr.t("Busiest hour: ") + page.d.peak.range + " · " + page.d.peak.text) : "" } }
                     Rectangle { x: 18; y: 208 + dayCard.low; width: parent.width - 36; height: 1; color: Tokens.line }
                     Title { x: 18; y: 222 + dayCard.low; width: parent.width - 150; elide: Text.ElideRight
-                            // the hour is kept together as one left-to-right piece ("7 AM - 8 AM"), also inside a Persian line
+                            // the hour is kept together as one left-to-right piece ("07:00 – 08:00"), also inside a Persian line
                             text: page.d.hourText ? (Tr.rtl ? "\u200F" : "") + Tr.t("Programs") + " · \u2066" + page.d.hourText + "\u2069"
                                   : page.d.part >= 0 ? Tr.line(Tr.t("Programs") + " · " + Tr.t(((page.d.parts || [])[page.d.part] || ({})).name || "")) : Tr.t("Programs - whole day") }
                     Pill { visible: page.d.part >= 0; anchors.right: parent.right; anchors.rightMargin: 14; y: 217 + dayCard.low; small: true; label: Tr.t("Whole day")

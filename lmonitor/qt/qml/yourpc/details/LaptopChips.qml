@@ -152,9 +152,9 @@ Item {
     }
 
     DLabel { id: lFans; ly: 270; px: 441; py: 265; delay: 900; name: "Fans"
-             value: dv.fans.length ? F.rpm(F.avg(dv.fans)) : F.DASH
+             value: F.fans(dv.fans)
              sub: !dv.fans.length ? Tr.t("Speed not reported") : F.avg(dv.fans) <= 0 ? Tr.t("stopped: the laptop is cool")
-                                  : Tr.line(dv.fans.map(function (v) { return Math.round(v) }).join(" / ") + " rpm") }
+                                  : (dv.lv.fan_names || []).join(" / ") }
     // the heatsink has no sensor: estimated from the chips (fmt.js heatsink), always marked so
     readonly property var sinkT: F.heatsink(c.temp, c.power, hasGpu ? g.temp : null, hasGpu ? g.power : null)
     DLabel { id: lPipes; ly: 170; px: 322; py: 209; delay: 1000; name: "Heatsink"; valueColor: Tokens.ypTemp(dv.sinkT, "gpu")

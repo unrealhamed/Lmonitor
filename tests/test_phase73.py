@@ -92,7 +92,7 @@ chk("card look: size and background sliders, only for the card",
 # 1.40.0: the preview shows the card at its own size (OverlayCard sizes itself from card_size)
 chk("the preview follows the card size", "style: backend.settings" in op
     and "card_size" in read("lmonitor", "qt", "qml", "components", "OverlayCard.qml"))
-chk("the preview uses the card's own data", "backend.overlay.card ? backend.overlay : backend.preview" in op)
+chk("the preview uses the card's own data", "model: backend.sampleBars.card" in op and "backend.overlay.card" not in op)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 for k in ("Card look", "CARD SIZE", "BACKGROUND",
           "Card: FPS, CPU, GPU and RAM in one small vertical card. Its size and background are below."):

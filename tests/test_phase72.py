@@ -49,7 +49,7 @@ view = Backend.overlay_view(fake, T)
 chk("overlay_view: a card dict with the picture's values",
     view.get("card") == {"fps": "120", "ft": "8.3 ms", "c_temp": "67°C", "c_use": "88%", "g_temp": "63°C",
                          "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB"})
-chk("overlay_view: missing values are '--'", Backend.overlay_view(fake, {})["card"]["g_temp"] == "--")
+chk("overlay_view: missing values are one dash", Backend.overlay_view(fake, {})["card"]["g_temp"] == "\u2014")
 
 # ---- 2. the card renders like the picture
 _os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -102,8 +102,8 @@ if r is not None:
         tones[0.88] == "#ff453a" and tones[0.69] == "#30d158" and tones[0.27] == "#30d158")
     chk("English only", not any(any("؀" <= ch <= "ۿ" for ch in t) for t in texts))
 v2, r2, errs2, texts2, rings2 = render(Backend.overlay_view(fake, {}))
-chk("no readings: '--' and empty rings, no errors",
-    r2 is not None and not errs2 and "--" in texts2 and "-- ms" in texts2 and all(m for _, _, m in rings2))
+chk("no readings: dashes and empty rings, no errors",
+    r2 is not None and not errs2 and "\u2014" in texts2 and not any("--" in t or "N/A" in t for t in texts2) and all(m for _, _, m in rings2))
 
 # ---- 3. settings page: nothing to customize for the card
 op = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")

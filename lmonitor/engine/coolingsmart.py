@@ -1,0 +1,458 @@
+"""Lmonitor engine - what the smart cooling test makes of its readings (1.41.1).
+
+Part of lmonitor.engine. No window code, no load and no hardware control here: plain calculations on what
+coolingtest.CoolingTest recorded, plus the conditions a test ran under (mains power, Windows' power mode,
+busy programs, the idle temperatures before it).
+
+- plateau: the temperatures stopped rising (under 0.5 °C a minute)
+- limits: when and how much a part was held back, by heat or by its power limit
+- relative: a score against this PC's FIRST test under the same conditions (that one is 100)
+- against: the last similar test in words ("4° hotter than 3 months ago")
+- tips: what the pattern of this test points to
+
+Texts for the window are pairs [English, Persian]. A number that was not measured takes no part in anything."""
+import ctypes
+import math
+import time
+from ctypes import wintypes
+from lmonitor.engine.base import Logger
+
+
+def power_mode():
+    """-> {plan, slider}: the power plan's name (laptop makers add their own: "Silent", "Turbo") and Windows'
+    power-mode slider ("saver" / "" / "best"). Two small Windows calls, no program is started; "" = unknown."""
+    out = {"plan": "", "slider": ""}
+    try:
+        class GUID(ctypes.Structure):
+            _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+        pp = ctypes.WinDLL("powrprof")
+        pp.PowerGetActiveScheme.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(GUID))]
+        pp.PowerReadFriendlyName.argtypes = [ctypes.c_void_p, ctypes.POINTER(GUID), ctypes.c_void_p, ctypes.c_void_p,
+                                             ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
+        k32 = ctypes.WinDLL("kernel32")
+        k32.LocalFree.argtypes = [ctypes.c_void_p]
+        k32.LocalFree.restype = ctypes.c_void_p
+        g = ctypes.POINTER(GUID)()
+        if pp.PowerGetActiveScheme(None, ctypes.byref(g)) == 0 and g:
+            buf, n = ctypes.create_unicode_buffer(256), wintypes.DWORD(512)
+            if pp.PowerReadFriendlyName(None, g, None, None, buf, ctypes.byref(n)) == 0:
+                out["plan"] = buf.value.strip()[:60]
+            k32.LocalFree(g)
+        ov = GUID()
+        if pp.PowerGetEffectiveOverlayScheme(ctypes.byref(ov)) == 0:
+            out["slider"] = {0x961CC777: "saver", 0xDED574B5: "best"}.get(ov.a, "")
+    except Exception:
+        Logger.error("cooling test power mode")
+    return out
+
+
+class Precheck:
+    """The PC before a test, watched while the Cooling test page is open: is it ready for a fair one?
+    feed() with every reading, apps() with the busy programs, state() for the page and the saved conditions."""
+    WINDOW = 60                 # s of idle temperatures looked at
+    NEED = 15                   # readings before "stable" can be said
+    STEADY = 3.0                # °C between the average of the older and the newer half
+    IDLE_USE = 15.0             # % processor use: more is not idle
+    APP_CPU = 5.0               # % of the whole processor: a program that would disturb the test
+
+    def __init__(self):
+        self.rows = []          # [t, c_temp, g_temp, c_use]
+        self.busy = []          # [{name, cpu}]
+        self.mode = {"plan": "", "slider": ""}
+        self.ac = None          # True: mains power, False: on battery, None: unknown
+        self._snap, self._t = None, 0.0
+        self.version = 0
+
+    def feed(self, snap, now):
+        if self.rows and now - self.rows[-1][0] > 10:          # the page was closed for a while: start over
+            self.rows = []
+        self.rows.append([now, snap.get("c_temp"), snap.get("g_temp"), snap.get("c_use")])
+        self.rows = [r for r in self.rows if now - r[0] <= self.WINDOW]
+        self.version += 1
+
+    def scan(self, usage, now, ncpu, skip=(), me=()):
+        """usage: {pid: (name, cpu time in 100 ns, ...)} (process_usage); compared with the last one."""
+        prev, dt = self._snap, now - self._t
+        self._snap, self._t = usage, now
+        if not prev or not 0.5 <= dt <= 60:
+            return
+        per = {}
+        for pid, row in usage.items():
+            name, old = (row[0] or "").lower(), prev.get(pid)
+            if pid in me or not name or name in skip or old is None or (old[0] or "").lower() != name:
+                continue
+            per[name] = per.get(name, 0.0) + max(0.0, (row[1] - old[1]) / 1e7 / dt * 100.0 / max(1, ncpu))
+        self.busy = [{"name": n, "cpu": round(c, 1)} for n, c in sorted(per.items(), key=lambda x: -x[1]) if c >= self.APP_CPU][:4]
+
+    def idle(self):
+        """-> {c, g, use, stable}: the idle temperatures (last readings) and whether they stand still."""
+        avg = lambda v: sum(v) / len(v) if v else None
+        col = lambda i, rows: [r[i] for r in rows if r[i] is not None]
+        rows, half = self.rows, len(self.rows) // 2
+        use = avg(col(3, rows))
+        stable = None
+        if len(rows) >= self.NEED:
+            stable = use is None or use < self.IDLE_USE
+            for i in (1, 2):
+                a, b = avg(col(i, rows[:half])), avg(col(i, rows[half:]))
+                if a is not None and b is not None and abs(b - a) > self.STEADY:
+                    stable = False
+        last = rows[-10:]
+        r1 = lambda v: None if v is None else round(v, 1)
+        return {"c": r1(avg(col(1, last))), "g": r1(avg(col(2, last))), "use": r1(use), "stable": stable,
+                "done": round(min(1.0, len(rows) / self.NEED), 2)}        # how far the watching is
+
+    def state(self):
+        return {"ac": self.ac, "plan": self.mode.get("plan", ""), "slider": self.mode.get("slider", ""),
+                "apps": [dict(a) for a in self.busy], "idle": self.idle()}
+
+
+class CoolingSmart:
+    MIN, MAX = 150, 600         # s under load: shorter than MIN never ends by itself (the first seconds are a power boost)
+    HOLD = 60                   # s the temperature must stand still
+    SLOPE = 0.5                 # °C a minute
+    COOL = 120                  # s of cooling down afterwards
+    HOT_C, HOT_G = 88, 83       # °C: from here a falling clock is called heat (the makers' limits are 90-100 / 83-87)
+    HELD = 0.05                 # a clock 5 % under its start is held back
+    REMIND = 90 * 86400         # s: the optional reminder
+    SAME_TEMP, SAME_PCT = 2.0, 3.0      # up to 2 °C / under 3 % = about the same: the rule of the Sessions comparison
+    TAGS = ("Before cleaning", "After cleaning", "After service", "New thermal paste", "Cooling pad")
+
+    # ---- while it runs
+    @staticmethod
+    def slope(rows, i, secs, span):
+        """°C a minute of column i over the last `span` seconds (least squares); None without enough readings."""
+        v = [(r[0], r[i]) for r in rows if r[0] >= secs - span and r[i] is not None]
+        if len(v) < 8 or v[-1][0] - v[0][0] < span * 0.8:
+            return None
+        mt, mv = sum(x for x, _ in v) / len(v), sum(y for _, y in v) / len(v)
+        d = sum((x - mt) ** 2 for x, _ in v)
+        return sum((x - mt) * (y - mv) for x, y in v) / d * 60 if d else None
+
+    @classmethod
+    def flat(cls, rows, cols, span, limit):
+        """Every loaded part's temperature changes less than `limit` °C a minute over `span` seconds."""
+        secs = rows[-1][0] if rows else 0
+        s = [cls.slope(rows, i, secs, span) for i in cols]
+        s = [x for x in s if x is not None]
+        return bool(s) and all(abs(x) < limit for x in s)
+
+    @classmethod
+    def noise(cls, rows, i, secs, span):
+        """How far the slope over `span` seconds can be off only because the readings jump up and down (2 standard errors)."""
+        b = cls.slope(rows, i, secs, span)
+        v = [(r[0], r[i]) for r in rows if r[0] >= secs - span and r[i] is not None]
+        if b is None:
+            return 0.0
+        mt, mv = sum(x for x, _ in v) / len(v), sum(y for _, y in v) / len(v)
+        d = sum((x - mt) ** 2 for x, _ in v)
+        e = sum((y - mv - b / 60 * (x - mt)) ** 2 for x, y in v)
+        return 2 * 60 * math.sqrt(e / (len(v) - 2) / d) if d else 0.0
+
+    @classmethod
+    def plateau(cls, rows, cols):
+        """The temperature stood still for the last minute. A sensor that jumps by a few degrees from second to second
+        (measured on an RTX 4070 laptop: 72-76 while level) hides a slope that small in one minute: then the last two
+        minutes have to be level as well."""
+        secs = rows[-1][0] if rows else 0
+        def level(i):
+            a = cls.slope(rows, i, secs, cls.HOLD)
+            if a is None:
+                return True                     # no reading: the other part decides (flat() wants at least one)
+            if abs(a) < cls.SLOPE:
+                # ... in both halves of that minute: a fall that turns into a rise is level only on average
+                half = [[r for r in rows if r[0] <= secs - x] for x in (0, 30)]
+                return all(abs(cls.slope(h, i, h[-1][0], 30) or 0) < 3 * cls.SLOPE + cls.noise(h, i, h[-1][0], 30) for h in half if h)
+            two = cls.slope(rows, i, secs, 2 * cls.HOLD)
+            return abs(a) < cls.SLOPE + cls.noise(rows, i, secs, cls.HOLD) and two is not None and abs(two) < cls.SLOPE
+        return any(cls.slope(rows, i, secs, cls.HOLD) is not None for i in cols) and all(level(i) for i in cols)
+
+    # ---- the result
+    @staticmethod
+    def _avg(v):
+        v = [x for x in v if x is not None]
+        return sum(v) / len(v) if v else None
+
+    @classmethod
+    def recovery(cls, rows, cool, idle, i):
+        """How much of the heat above idle was gone after the cool-down: {from, to, pct (None without an idle
+        temperature or with little heat to lose)}; None when it was not measured to its end."""
+        if not cool or cool[-1][0] - rows[-1][0] < cls.COOL - 10:
+            return None
+        end = cls._avg([r[i] for r in rows if r[0] >= rows[-1][0] - 15])
+        after = cls._avg([r[i] for r in cool if r[0] >= cool[-1][0] - 10])
+        if end is None or after is None:
+            return None
+        pct = None if idle is None or end - idle < 8 else round(max(0.0, min(100.0, (end - after) / (end - idle) * 100)))
+        return {"from": round(end, 1), "to": round(after, 1), "pct": pct}
+
+    @classmethod
+    def fans(cls, rows):
+        """{state: ok / zero / unknown, idle, end, secs (until 90 % of the way up)}. zero: the PC lists its fans but
+        they read 0 the whole time - with a full load that says nothing about the fans themselves."""
+        v = [(r[0], r[6]) for r in rows if r[6] is not None]
+        if not v:
+            return {"state": "unknown", "idle": None, "end": None, "secs": None}
+        if max(x for _, x in v) <= 0:
+            return {"state": "zero", "idle": 0, "end": 0, "secs": None}
+        first = cls._avg([x for s, x in v if s <= 5])
+        end = cls._avg([x for s, x in v if s >= v[-1][0] - 60])
+        up = None
+        if first is not None and end - first >= 200:
+            up = next((round(s) for s, x in v if x >= first + 0.9 * (end - first)), None)
+        return {"state": "ok", "idle": None if first is None else round(first), "end": round(end), "secs": up}
+
+    @classmethod
+    def limits(cls, rows, kind):
+        """When a loaded part's clock was held back: [{part, cause (heat / power), at, secs, share, drop, watts, temp}],
+        the longest first. heat: the graphics driver said so, or the part was at its heat range while its clock was
+        5 %+ down; power: the same while it was cool enough. Not said for a few seconds or without clocks."""
+        out, secs = [], rows[-1][0] if rows else 0
+        for part, ti, ci, pi, hot in (("cpu", 1, 2, 3, cls.HOT_C), ("gpu", 5, 8, 9, cls.HOT_G)):
+            if kind not in (part, "both"):
+                continue
+            ref = cls._avg([r[ci] for r in rows if 5 <= r[0] < 25])
+            if not ref:
+                continue
+            seen = {}
+            for a, b in zip(rows, rows[1:] + [None]):
+                if a[0] < 10 or not a[ci] or a[ti] is None or a[ci] > ref * (1 - cls.HELD):
+                    continue
+                cause = "heat" if a[ti] >= hot or (part == "gpu" and a[7]) else "power"
+                e = seen.setdefault(cause, {"at": a[0], "secs": 0.0, "clk": [], "w": [], "t": []})
+                e["secs"] += min(5.0, (b[0] - a[0]) if b else 1.0)
+                e["clk"].append(a[ci]); e["w"].append(a[pi]); e["t"].append(a[ti])
+            for cause, e in seen.items():
+                if e["secs"] < 10 or e["secs"] < secs * 0.05:
+                    continue
+                w = cls._avg(e["w"])
+                out.append({"part": part, "cause": cause, "at": round(e["at"]), "secs": round(e["secs"]), "share": round(e["secs"] / secs, 2),
+                            "drop": round((1 - cls._avg(e["clk"]) / ref) * 100), "watts": None if w is None else round(w),
+                            "temp": round(max(e["t"]))})
+        return sorted(out, key=lambda x: -x["secs"])
+
+    PARTS = {"cpu": ("The processor", "پردازنده"), "gpu": ("The graphics card", "کارت گرافیک")}
+
+    @staticmethod
+    def mmss(s):
+        return "%d:%02d" % (s // 60, s % 60)
+
+    @classmethod
+    def limit_text(cls, x):
+        en, fa = cls.PARTS[x["part"]]
+        t, share = cls.mmss(x["at"]), round(x["share"] * 100)
+        if x["cause"] == "heat":
+            return ["%s slowed down from heat: %d%% slower from %s on, for %d%% of the load (up to %d °C)." % (en, x["drop"], t, share, x["temp"]),
+                    "%s از گرما کند شد: از دقیقه‌ی %s به بعد %d%% کندتر، در %d%% از زمان بار (تا %d درجه)." % (fa, t, x["drop"], share, x["temp"])]
+        w = x["watts"]
+        return ["%s was held back by its power limit, not by heat: %d%% slower from %s on%s." % (en, x["drop"], t, ", at about %d W" % w if w else ""),
+                "%s را سقف توانش نگه داشت، نه گرما: از دقیقه‌ی %s به بعد %d%% کندتر%s." % (fa, t, x["drop"], "، حدود %d وات" % w if w else "")]
+
+    # ---- like with like
+    @staticmethod
+    def differs(a, b):
+        """What was different between two tests, as pairs of texts; [] = a fair comparison."""
+        out = []
+        if a.get("kind", "cpu") != b.get("kind", "cpu"):
+            out.append(["They loaded different parts.", "بخش‌های متفاوتی زیر بار بودند."])
+        if bool(a.get("endless")) != bool(b.get("endless")) or bool(a.get("smart")) != bool(b.get("smart")):
+            out.append(["They ended in different ways (by themselves, after five minutes, or by hand).",
+                        "پایانشان فرق داشت (خودکار، بعد از 5 دقیقه، یا با دست)."])
+        ca, cb = a.get("cond"), b.get("cond")
+        if not ca or not cb:
+            if ca or cb or not (a.get("smart") or b.get("smart")):
+                out.append(["The conditions of an older test were not saved.", "شرایط آزمون قدیمی‌تر ذخیره نشده است."])
+            return out
+        if ca.get("ac") != cb.get("ac"):
+            out.append(["One ran on mains power, the other on the battery.", "یکی با برق شهر بود و دیگری با باتری."])
+        if (ca.get("plan"), ca.get("slider")) != (cb.get("plan"), cb.get("slider")):
+            n = lambda c: c.get("plan") or "?"
+            out.append(["Different power modes: %s and %s." % (n(ca), n(cb)), "حالت توان فرق داشت: %s و %s." % (n(ca), n(cb))])
+        if bool(ca.get("apps")) != bool(cb.get("apps")):
+            out.append(["Other programs were busy during one of them.", "هنگام یکی از آن‌ها برنامه‌های دیگری هم مشغول بودند."])
+        return out
+
+    @classmethod
+    def similar(cls, a, b):
+        return bool(a.get("cond") and b.get("cond")) and not cls.differs(a, b)
+
+    @staticmethod
+    def main(r):
+        """The loaded part the test is judged by: (its last-minute temperature, idle, name)."""
+        idle = (r.get("cond") or {}).get("idle") or {}
+        c, g = (r.get("cpu_end"), idle.get("c"), "cpu"), (r.get("gpu_end"), idle.get("g"), "gpu")
+        if r.get("kind") == "gpu":
+            return g
+        if r.get("kind") == "both" and c[0] is None:
+            return g
+        return c
+
+    # ---- the score
+    @classmethod
+    def relative(cls, r, base):
+        """The score against `base`, this PC's first test under the same conditions (it is 100; better cooling goes
+        over 100): {score, base_when, first, parts: [{k, points, text}]}. Four things count, each only when both
+        tests measured it: the temperature in the last minute (2 points a degree, at most 40), the speed and power it
+        kept (1 a percent, at most 25), the fans (at most 15) and the cooling down (1 for 2 %, at most 20)."""
+        if base is None or base.get("when") == r.get("when"):
+            return {"score": 100, "first": True, "base_when": r.get("when"), "parts": []}
+        clamp = lambda v, m: int(round(max(-m, min(m, v))))
+        parts = []
+
+        def add(k, points, en, fa):
+            parts.append({"k": k, "points": points, "text": [en, fa]})
+        diffs = [(r[k] - base[k], n) for k, n in (("cpu_end", "cpu"), ("gpu_end", "gpu"))
+                 if r.get("kind") in (n, "both") and r.get(k) is not None and base.get(k) is not None]
+        dt = max(diffs)[0] if diffs else None
+        if dt is not None:
+            n = 0 if abs(dt) <= cls.SAME_TEMP else abs(round(dt))         # within the noise: no points
+            add("temp", clamp(-2 * dt, 40) if n else 0, "%d° %s under load" % (n, "hotter" if dt > 0 else "cooler") if n else "About as warm under load",
+                "%d درجه %s زیر بار" % (n, "داغ‌تر" if dt > 0 else "خنک‌تر") if n else "تقریباً همان گرما زیر بار")
+        keep = []
+        for k, n in (("clk_end", "cpu"), ("pow_avg", "cpu"), ("gclk_end", "gpu"), ("gpow_avg", "gpu")):
+            if r.get("kind") in (n, "both") and r.get(k) and base.get(k):
+                keep.append((r[k] / base[k] - 1) * 100)
+        if keep:
+            d = sum(keep) / len(keep)
+            n = 0 if abs(d) < cls.SAME_PCT else abs(round(d))
+            add("keep", clamp(d, 25) if n else 0, "%d%% %s speed and power kept" % (n, "more" if d > 0 else "less") if n else "About the same speed and power kept",
+                "%d%% سرعت و توان %s" % (n, "بیشتر" if d > 0 else "کمتر") if n else "تقریباً همان سرعت و توان")
+        fa_, fb = r.get("fan") or {}, base.get("fan") or {}
+        if fa_.get("state") == "ok" and fb.get("state") == "ok" and fa_.get("end") and fb.get("end"):
+            d = (fa_["end"] / fb["end"] - 1) * 100
+            n = abs(round(d))
+            # slower fans on a hotter PC: they do not answer the heat; faster ones at the same heat: they work harder for it
+            pts = clamp(d / 2, 15) if d < -8 and (dt or 0) >= 2 else clamp(-d / 4, 15) if d > 8 and (dt or 0) > -2 else 0
+            add("fan", pts, "Fans %d%% %s" % (n, "faster" if d > 0 else "slower") if n else "Fans as fast", "فن‌ها %d%% %s" % (n, "تندتر" if d > 0 else "کندتر") if n else "دور فن یکسان")
+        ra, rb = (r.get("recovery") or {}).get("pct"), (base.get("recovery") or {}).get("pct")
+        if ra is not None and rb is not None:
+            d = ra - rb
+            add("cool", clamp(d / 2, 20), "Lost %d%% of its heat in 2 minutes (was %d%%)" % (ra, rb), "در 2 دقیقه %d%% گرمایش را از دست داد (قبلاً %d%%)" % (ra, rb))
+        return {"score": max(0, 100 + sum(p["points"] for p in parts)), "first": False, "base_when": base.get("when"), "parts": parts}
+
+    @classmethod
+    def standing(cls, rel):
+        """A score against the baseline in plain words: {tone: good / warn / same / base, text: [en, fa], short: [en, fa],
+        n}. The rule of verdict(): when the heat and the kept speed are within the noise, or the score is under 3 % away,
+        it is the same as the baseline."""
+        if not rel:
+            return None
+        if rel.get("first"):
+            return {"tone": "base", "n": 0, "text": ["Your baseline", "مبنای تو"], "short": ["Baseline", "مبنا"]}
+        d = rel["score"] - 100
+        main = [p["points"] for p in rel.get("parts") or [] if p.get("k") in ("temp", "keep")]
+        if abs(d) < cls.SAME_PCT or (main and not any(main)):
+            return {"tone": "same", "n": 0, "text": ["Same as baseline", "مثل مبنا"], "short": ["Same", "یکسان"]}
+        n = abs(d)
+        if d > 0:
+            return {"tone": "good", "n": n, "text": ["%d%% better than baseline" % n, "%d%% بهتر از مبنا" % n], "short": ["%d%% better" % n, "%d%% بهتر" % n]}
+        return {"tone": "warn", "n": n, "text": ["%d%% worse than baseline" % n, "%d%% بدتر از مبنا" % n], "short": ["%d%% worse" % n, "%d%% بدتر" % n]}
+
+    @classmethod
+    def verdict(cls, a, b, fair=True):
+        """Two tests in one plain sentence, b (the newer one) against a: {tone: good / warn / same, text: [en, fa]}, None
+        without a temperature in both. The same rule as Sessions: up to 2 °C / under 3 % is about the same."""
+        dt = [b[k] - a[k] for k in ("cpu_end", "gpu_end") if a.get(k) is not None and b.get(k) is not None]
+        if not dt:
+            return None
+        t = max(dt, key=abs)
+        keep = [(b[k] / a[k] - 1) * 100 for k in ("clk_end", "gclk_end") if a.get(k) and b.get(k)]
+        k = sum(keep) / len(keep) if keep else 0.0
+        warm, cool = t > cls.SAME_TEMP, t < -cls.SAME_TEMP
+        fast, slow = k >= cls.SAME_PCT, k <= -cls.SAME_PCT
+        n, m = abs(round(t)), abs(round(k))
+        if not fair:
+            how = ("about as warm", "تقریباً به همان گرمی") if not (warm or cool) else \
+                ("%d° %s" % (n, "hotter" if warm else "cooler"), "%d درجه %s" % (n, "داغ‌تر" if warm else "خنک‌تر"))
+            return {"tone": "same", "text": ["The newer test ran %s, but under different conditions: it says little about the cooling itself." % how[0],
+                                             "آزمون تازه‌تر %s بود، ولی در شرایط متفاوت: درباره‌ی خودِ خنک‌کننده چیز زیادی نمی‌گوید." % how[1]]}
+        if warm and fast:
+            return {"tone": "same", "text": ["Mixed: %d° hotter, but also %d%% faster - more work makes more heat." % (n, m),
+                                             "نتیجه دوگانه است: %d درجه داغ‌تر، ولی %d%% هم سریع‌تر؛ کار بیشتر گرمای بیشتری می‌سازد." % (n, m)]}
+        if cool and slow:
+            return {"tone": "same", "text": ["Mixed: %d° cooler, but also %d%% slower - less work makes less heat." % (n, m),
+                                             "نتیجه دوگانه است: %d درجه خنک‌تر، ولی %d%% هم کندتر؛ کار کمتر گرمای کمتری می‌سازد." % (n, m)]}
+        if warm or slow:
+            en = " and ".join(x for x in ("%d° hotter" % n if warm else "", "%d%% slower" % m if slow else "") if x)
+            fa = " و ".join(x for x in ("%d درجه داغ‌تر" % n if warm else "", "%d%% کندتر" % m if slow else "") if x)
+            return {"tone": "warn", "text": ["The cooling got worse: the newer test ran %s." % en, "خنک‌کننده ضعیف‌تر شده: آزمون تازه‌تر %s بود." % fa]}
+        if cool or fast:
+            en = " and ".join(x for x in ("%d° cooler" % n if cool else "", "%d%% faster" % m if fast else "") if x)
+            fa = " و ".join(x for x in ("%d درجه خنک‌تر" % n if cool else "", "%d%% سریع‌تر" % m if fast else "") if x)
+            return {"tone": "good", "text": ["The cooling got better: the newer test ran %s." % en, "خنک‌کننده بهتر شده: آزمون تازه‌تر %s بود." % fa]}
+        return {"tone": "same", "text": ["About the same: the difference is within the normal spread of two tests (2 °C, 3%).",
+                                         "تقریباً یکسان: این تفاوت در حد نوسان عادیِ دو آزمون است (2 درجه، 3%)."]}
+
+    # ---- against the last similar test
+    @staticmethod
+    def ago(secs):
+        d = secs / 86400
+        for n, en, fa in ((365, "year", "سال"), (30, "month", "ماه"), (7, "week", "هفته"), (1, "day", "روز")):
+            if d >= n:
+                v = int(d // n)
+                return ["%d %s%s ago" % (v, en, "" if v == 1 else "s"), "%d %s پیش" % (v, fa)]
+        return ["earlier today", "کمی پیش"]
+
+    @classmethod
+    def against(cls, r, old):
+        """One sentence against the last similar test, with the likely reason: {tone, text}."""
+        if not old:
+            return None
+        t, idle, _ = cls.main(r)
+        t0, idle0, _ = cls.main(old)
+        if t is None or t0 is None:
+            return None
+        d, gap = round(t - t0), (r.get("when") or 0) - (old.get("when") or 0)
+        en, fa = cls.ago(gap)
+        if abs(t - t0) <= cls.SAME_TEMP:
+            return {"tone": "same", "text": ["About as cool as %s, in the same mode." % en, "تقریباً به خنکیِ %s، در همان حالت." % fa]}
+        warm = None if idle is None or idle0 is None else idle - idle0
+        if d > 0:
+            if warm is not None and warm >= 0.6 * d:
+                why = ("The PC also started %d° warmer, so a warmer room or recent use explains it." % round(warm),
+                       "رایانه از اول هم %d درجه گرم‌تر بود؛ پس گرمای اتاق یا کارِ قبل از آزمون دلیلش است." % round(warm))
+            elif gap >= 30 * 86400:
+                why = ("Dust in the fans and vents is the likely reason.", "گرد و خاک در فن‌ها و دریچه‌ها دلیل محتمل است.")
+            else:
+                why = ("Check that nothing blocks the air vents, then test again.", "ببین چیزی جلوی دریچه‌های هوا را نگرفته باشد و دوباره آزمون بگیر.")
+            return {"tone": "warn", "text": ["%d° hotter than %s, in the same mode. %s" % (d, en, why[0]), "%d درجه داغ‌تر از %s، در همان حالت. %s" % (d, fa, why[1])]}
+        why = ("", "")
+        if warm is not None and -warm >= 0.6 * -d:
+            why = (" The PC also started %d° cooler." % round(-warm), " رایانه از اول هم %d درجه خنک‌تر بود." % round(-warm))
+        return {"tone": "good", "text": ["%d° cooler than %s, in the same mode.%s" % (-d, en, why[0]), "%d درجه خنک‌تر از %s، در همان حالت.%s" % (-d, fa, why[1])]}
+
+    # ---- what the pattern points to
+    @classmethod
+    def tips(cls, r):
+        """At most four [English, Persian] lines; only what this test's own readings point to."""
+        out, lim = [], r.get("limits") or []
+        heat = [x for x in lim if x["cause"] == "heat"] or r.get("throttled")
+        rec = (r.get("recovery") or {}).get("pct")
+        fan = (r.get("fan") or {}).get("state")
+        if (r.get("cond") or {}).get("ac") is False:
+            out.append(["It ran on the battery, where Windows holds the power back. Plug it in for a real result.",
+                        "با باتری اجرا شد و ویندوز آن‌جا توان را کم می‌کند. برای نتیجه‌ی واقعی به برق وصلش کن."])
+        if heat:
+            out.append(["Heat could not leave fast enough: clean the fans and air vents, and lift the back of a laptop for more air.",
+                        "گرما به‌موقع بیرون نرفت: فن‌ها و دریچه‌های هوا را تمیز کن و پشت لپ‌تاپ را کمی بالا بده تا هوا بیشتر برسد."])
+        elif str(r.get("verdict") or "").replace("g_", "") in ("hot", "attention"):
+            out.append(["It got hot without slowing down from heat yet: free air vents and a clean fan lower it.",
+                        "داغ شد، ولی هنوز از گرما کند نشد: دریچه‌ی باز و فنِ تمیز دما را پایین می‌آورد."])
+        elif any(x["cause"] == "power" for x in lim):
+            out.append(["The cooling had room left: the speed is set by the maker's power limit. A performance mode of the maker may allow more.",
+                        "خنک‌کننده هنوز جا داشت: سرعت را سقف توانِ سازنده تعیین کرد. حالت پرتوانِ خودِ سازنده شاید بیشتر اجازه بدهد."])
+        if (r.get("spot_gap") or 0) > 20:
+            out.append(["The graphics card's hot spot is %d° above the card: old thermal paste or a loose cooler is possible." % round(r["spot_gap"]),
+                        "داغ‌ترین نقطه‌ی کارت گرافیک %d درجه بالاتر از خودِ کارت است: شاید خمیر حرارتی کهنه یا خنک‌کننده شل باشد." % round(r["spot_gap"])])
+        if rec is not None and rec < 50:
+            out.append(["It cooled down slowly afterwards, which points to blocked air vents or dust.",
+                        "بعد از آزمون آهسته خنک شد که نشانه‌ی دریچه‌ی بسته یا گرد و خاک است."])
+        if fan == "zero":
+            out.append(["The fans read 0 rpm the whole time. This PC may not report their speed, so Lmonitor cannot tell whether they turned. Listen for them.",
+                        "دور فن‌ها در تمام مدت 0 خوانده شد. شاید این رایانه دورشان را گزارش نمی‌دهد؛ پس Lmonitor نمی‌تواند بگوید چرخیدند یا نه. صدایشان را گوش کن."])
+        elif fan == "unknown":
+            out.append(["This PC does not report its fans' speed, so they are not part of the score.",
+                        "این رایانه دور فن‌هایش را گزارش نمی‌دهد؛ پس در امتیاز حساب نشده‌اند."])
+        if not heat and not out:
+            out.append(["Nothing to do now. Test again in a few months, under the same conditions, to see a change.", "الان کاری لازم نیست. چند ماه دیگر در همین شرایط دوباره آزمون بگیر تا تغییر را ببینی."])
+        return out[:4]

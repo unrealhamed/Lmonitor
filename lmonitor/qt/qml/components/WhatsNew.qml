@@ -42,10 +42,11 @@ Item {
         border.width: 1; border.color: Tokens.accentA(0.55)
         scale: wn.open ? 1 : 0.94
         Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+        LayoutMirroring.enabled: Tr.rtl; LayoutMirroring.childrenInherit: true      // Persian: the steps, the slides and the buttons run from the right (as in Onboarding)
         focus: true
         Keys.onEscapePressed: wn.closed()
-        Keys.onRightPressed: wn.next()
-        Keys.onLeftPressed: wn.back()
+        Keys.onRightPressed: Tr.rtl ? wn.back() : wn.next()
+        Keys.onLeftPressed: Tr.rtl ? wn.next() : wn.back()
         Keys.onReturnPressed: wn.next()
         Keys.onEnterPressed: wn.next()
         Keys.onSpacePressed: wn.next()
@@ -77,14 +78,14 @@ Item {
                     anchors.fill: parent
                     opacity: on ? 1 : 0
                     visible: opacity > 0
-                    transform: Translate { x: slide.on ? 0 : (index < wn.at ? -40 : 40)
+                    transform: Translate { x: slide.on ? 0 : ((index < wn.at) !== Tr.rtl ? -40 : 40)
                                            Behavior on x { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } } }
                     Behavior on opacity { NumberAnimation { duration: 240 } }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter; y: 0
                         width: 360; height: 176; radius: 14; color: Tokens.fg(0.035)
                         border.width: 1; border.color: Tokens.line
-                        WhatsNewArt { anchors.fill: parent; kind: slide.s.art || ""; running: slide.on }
+                        WhatsNewArt { LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true; anchors.fill: parent; kind: slide.s.art || ""; running: slide.on }
                     }
                     Rectangle {
                         id: tag
@@ -120,7 +121,7 @@ Item {
                                         onClicked: wn.at = index } }
             }
         }
-        Pill { x: 20; y: parent.height - 58; visible: wn.at > 0; label: Tr.t("Back"); onClicked: wn.back() }
+        Pill { anchors.left: parent.left; anchors.leftMargin: 20; y: parent.height - 58; visible: wn.at > 0; label: Tr.t("Back"); onClicked: wn.back() }
         Pill { anchors.right: parent.right; anchors.rightMargin: 20; y: parent.height - 58; primary: true
                label: wn.last ? Tr.t("Got it") : Tr.t("Next"); onClicked: wn.next() }
     }

@@ -3,7 +3,7 @@ import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
 // The graph overlay ("HUD"): small live charts for gaming. Used by the real overlay
-// window AND the settings preview, so the preview is exactly what the game shows.
+// window AND the settings preview, so the preview looks as in the game (there with sample lines, animate: false).
 // info:  {items: [{key, title, unit, text, series, max, lo, hi, color}], accent}
 // style: backend.settings (hud_* keys)
 // Motion "smooth": a new reading is drawn outside the plot and slides in at a constant
@@ -117,6 +117,7 @@ Item {
             }
             Text {                               // min / max of what the chart shows
                 anchors.right: parent.right; y: 0
+                visible: tile.it.lo !== "--" && tile.it.hi !== "--"      // nothing measured: no empty "-- --"
                 text: "▼" + tile.it.lo + "  ▲" + tile.it.hi
                 color: Qt.rgba(1, 1, 1, 0.42)
                 font.family: hud.numFont; font.pixelSize: hud.titlePx
@@ -124,7 +125,7 @@ Item {
             Row {
                 y: hud.titlePx + 3; spacing: 4
                 Text {
-                    text: tile.it.text
+                    text: String(tile.it.text).replace(/--/g, "\u2014")      // no reading: one quiet dash
                     color: tile.it.text === "--" ? Qt.rgba(1, 1, 1, 0.4) : "white"
                     font.family: hud.numFont; font.bold: true
                     font.pixelSize: tile.it.lines && tile.it.lines.length > 1 ? Math.round(hud.valuePx * 0.78) : hud.valuePx

@@ -75,7 +75,8 @@ d = json.load(open(p)); d["layout"]["kind"] = "unknown"; json.dump(d, open(p, "w
 chk("an unsure reading is never used from the file", len(calls) == n + 1)
 pp = read("lmonitor", "qt", "qml", "pages", "PersonalizePage.qml")
 chk("Settings has the button", 'title: "Read my PC again"' in pp and "backend.relayout()" in pp and "def relayout(self)" in read("lmonitor", "qt", "bridge.py"))
-chk("What's new for 1.40.4, 1.40.3 and 1.40.2 above 1.40.1", [x["version"] for x in E.WhatsNew.ENTRIES[1:5]] == ["1.40.4", "1.40.3", "1.40.2", "1.40.1"])
+chk("What's new for 1.40.4, 1.40.3 and 1.40.2 above 1.40.1 (1.42.0 and 1.41.0 above them)",
+    [x["version"] for x in E.WhatsNew.ENTRIES[:6]] == ["1.42.0", "1.41.0", "1.40.4", "1.40.3", "1.40.2", "1.40.1"])
 # ---- 1.40.2: the update check on an older Windows; the guessed laptop layout
 from lmonitor import updater as U
 import ssl

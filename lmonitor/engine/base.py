@@ -497,10 +497,12 @@ class Settings:
                 "ui_scale": 100,
                 # the newest version whose "What's new" box was shown (see class WhatsNew)
                 "seen_version": "",
+                "scan_ver": "",                    # 1.41.0: the version the PC check's full scan last ran on (auto scan)
                 # the three first-run screens (components/Onboarding.qml, 1.41.0): "pending" only on a new
                 # install (Settings.__init__), so people who update never see them
                 "onboard": "done",
                 "err_offer": True,      # 1.41.0: offer to report a new error (never sent by itself)
+                "cool_remind": False, "cool_reminded": 0,     # 1.41.1: remind of a cooling test every 3 months (when it last did)
                 "err_seen": -1,         # error.log's size when last looked at (-1: not yet; old errors are not offered)
                 # warnings next to the clock (see class Alerts); every game keeps its own
                 # overlay settings (see Settings.begin_game)
@@ -512,6 +514,7 @@ class Settings:
                 "autostart_on": None,
                 # your own names for programs in Sessions / Home: {"fortniteclient-win64-shipping.exe": "Fortnite"}
                 "game_names": {},
+                "game_titles": {},                 # 1.41.1: exe -> the game's own name, read from its file (Sessions)
                 # Home page: "yourpc" (the drawing of this PC) or "classic" (the 1.22 cards);
                 # motion (1.41.0: two choices): "full", or "saver" (1.40.4: everything still moves, but 30 steps
                 # a second - about half the processor). The old "auto" -> "full", "reduced" -> "saver".
@@ -537,11 +540,11 @@ class Settings:
         DEFAULTS["hud2_" + _k[4:]] = deepcopy(DEFAULTS[_k])
     DEFAULTS.update(hud2_pos="tl", hud2_items=["g_use", "c_use", "r_use"], hud2_theme="toxic")
     del _k
-    EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "alerts_on", "profiles_on",
-                  "game_profiles", "autostart_on", "game_names", "home_style", "motion", "intro", "intro_version",
+    EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "scan_ver", "alerts_on", "profiles_on",
+                  "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
                   "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "f9_on", "onboard",
-                  "err_offer", "err_seen")
+                  "err_offer", "err_seen", "cool_remind", "cool_reminded")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
@@ -736,6 +739,9 @@ class Settings:
             cfg["ov_design"] = "bar"
         if cfg.get("onboard") not in ("pending", "done"):
             cfg["onboard"] = "done"
+        cfg["cool_remind"] = cfg.get("cool_remind") is True
+        if not isinstance(cfg.get("cool_reminded"), (int, float)) or isinstance(cfg["cool_reminded"], bool) or cfg["cool_reminded"] < 0:
+            cfg["cool_reminded"] = 0
         if not isinstance(cfg.get("err_offer"), bool):
             cfg["err_offer"] = True
         if not isinstance(cfg.get("err_seen"), int) or isinstance(cfg.get("err_seen"), bool) or cfg["err_seen"] < -1:
@@ -854,6 +860,11 @@ class Settings:
         cfg["weight"] = cfg["label_weight"] = "bold"
         if not isinstance(cfg["seen_version"], str) or len(cfg["seen_version"]) > 20:
             cfg["seen_version"] = ""
+        if not isinstance(cfg.get("scan_ver"), str) or len(cfg["scan_ver"]) > 20:
+            cfg["scan_ver"] = ""
+        titles = cfg.get("game_titles") if isinstance(cfg.get("game_titles"), dict) else {}
+        cfg["game_titles"] = {str(k)[:120].lower(): " ".join(str(v).split())[:60]
+                              for k, v in list(titles.items())[-300:] if str(v).strip()}
         names = cfg["game_names"] if isinstance(cfg["game_names"], dict) else {}
         cfg["game_names"] = {str(k)[:120].lower(): " ".join(str(v).split())[:60]
                              for k, v in list(names.items())[-300:] if str(v).strip()}

@@ -41,7 +41,7 @@ chk("V-Sync: SyncInterval on at a cap near the screen's Hz", S.analyze(c2, None,
 chk("no cap when the graphics card was full at the plateau (that is a limit)",
     S.analyze(make(fps=[90.0] * 300, g_use=[99] * 300), None, 144)["cap"] is None)
 chk("verdict: one sentence in both languages", isinstance(r["verdict"], list) and len(r["verdict"]) == 2
-    and r["verdict"][0].startswith("Most of the time") and "120" in r["verdict"][0] and r["verdict"][1])
+    and r["verdict"][0].startswith("Held at its 120 FPS cap") and r["verdict"][1])
 
 # ---- 2. GPU-bound and CPU-bound (the busiest core, not the average)
 g = S.analyze(make(fps=[60.0 + (i % 40) for i in range(300)], g_use=[98] * 300), None, None)
@@ -79,7 +79,7 @@ chk("heavy disk reads at a low frame rate = loading, not a drop", S.analyze(make
 # ---- 5. a drop is under the cap / this game's normal, never "under the last minute"
 slow = S.analyze(make(fps=[40.0] * 300, g_use=[99] * 300), None, None)
 chk("a game slow all along has no drops (it has a limit)", slow["drops"] == [])
-norm = S.learn([{"smart": {"play_fps": 100}}, {"smart": {"play_fps": 110}}, {"avg_fps": 90}])
+norm = S.learn([{"smart": {"play_fps": 100, "main": "gpu"}}, {"smart": {"play_fps": 110, "main": "gpu"}}, {"avg_fps": 90}])
 chk("this game's normal learned from earlier sessions", norm["fps"] == 100 and norm["n"] == 3)
 chk("no normal from fewer than two sessions", S.learn([{"avg_fps": 80}]) is None and S.learn([{"avg_fps": 80, "live": True}] * 5) is None)
 r = S.analyze(make(fps=[60.0] * 300, g_use=[99] * 300), norm, None)
@@ -121,7 +121,7 @@ chk("hitches per minute (one per 2 s sample = 30 a minute)", h["hitches_pm"] == 
 chk("old sessions without frame times: no hitch number (not 0)", S.analyze(
     {k: v for k, v in make().items() if k not in ("hitch", "ft_med")}, None, None)["hitches_pm"] is None)
 tips = S.tips(S.analyze(make(fps=[120.0] * 300, g_use=[60] * 300), None, None))
-chk("tip for a cap: raise the frame limit", tips and "raise the game's frame limit" in tips[0][0] and tips[0][1])
+chk("tip for a cap: raise the frame limit", tips and "Raise the game's frame limit" in tips[0][0] and tips[0][1])
 chk("an old session with only the original samples still opens", S.analyze(
     {"t": [1.0 * i for i in range(40)], "fps": [60.0] * 40, "g_use": [50] * 40, "c_use": [30] * 40}, None, None)["play_fps"] == 60.0)
 chk("empty or tiny sessions: nothing said, no error", S.analyze({"t": [1, 2], "fps": [None, None]}, None, None)["verdict"] is None)
@@ -145,7 +145,7 @@ chk("page: one sentence, chips, timeline, drops with cause / how sure / tip",
     all(x in sp for x in ("page.both(page.sm.verdict)", 'objectName: "smartChips"', 'objectName: "timeline"', 'objectName: "smartDrops"',
                           "page.both(modelData.tip)", "page.rep.tips")))
 fa = read(*Q, "Lmonitor", "fa.js")
-need = ("Played", "left out", "Normal for this game", "Cap", "Hitches", "a minute", "FPS cap", "Power limit", "Heat", "Loading",
+need = ("Played", "left out", "Normal without a cap", "Cap", "Hitches", "a minute", "FPS cap", "Power limit", "Heat", "Loading",
         "Menu", "Not in front", "Mixed", "Drops", "sure", "likely", "not visible", "75% of the cap", " s")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)

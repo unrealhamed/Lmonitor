@@ -12,6 +12,9 @@ Item {
     property bool reading: false
     property string text: ""
     visible: offered || reading
+    // 1.41.1: read or copied = looked at. Only "Not now" / "Open on GitHub" counted before, so a report that was
+    // copied, or closed with a click beside it, was offered again at every start
+    function close() { backend.errorReportDismiss(); reading = false }
     LayoutMirroring.enabled: Tr.rtl; LayoutMirroring.childrenInherit: true      // Persian: from the right
 
     // ---- the notice (bottom corner)
@@ -40,7 +43,7 @@ Item {
 
     // ---- the whole report, before anything opens
     Rectangle { visible: root.reading; anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.45)
-                MouseArea { anchors.fill: parent; onClicked: root.reading = false } }
+                MouseArea { anchors.fill: parent; onClicked: root.close() } }
     Rectangle {
         objectName: "errPreview"
         visible: root.reading
@@ -73,8 +76,8 @@ Item {
             anchors.left: parent.left; anchors.leftMargin: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 18; spacing: 8
             Pill { objectName: "errOpen"; primary: true; icon: "export"; label: Tr.t("Open on GitHub")
                    onClicked: { backend.errorReportOpen(); root.reading = false } }
-            Pill { icon: "file"; label: Tr.t("Copy"); onClicked: backend.copyText(root.text) }
-            Pill { label: Tr.t("Not now"); onClicked: { backend.errorReportDismiss(); root.reading = false } }
+            Pill { icon: "file"; label: Tr.t("Copy"); onClicked: { backend.copyText(root.text); backend.errorReportDismiss() } }
+            Pill { label: Tr.t("Not now"); onClicked: root.close() }
         }
     }
 }

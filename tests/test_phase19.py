@@ -80,7 +80,7 @@ sid = store.save(summ, {k: [] for k in E.SessionRecorder.KEYS})
 ts = b.tools_sessions()
 chk("a saved session is listed with FPS", len(ts["items"]) == 1 and ts["items"][0]["avg_fps"] == 99.0)
 det = b.session_detail(sid)
-chk("session detail has sections with rows", len(det) >= 3 and sum(len(x["rows"]) for x in det) > 8)
+chk("session detail has sections with rows", len(det["groups"]) >= 3 and sum(len(x["items"]) for x in det["groups"]) > 8)
 store.delete([sid]); os.remove(store.path)
 # --- ensure_fps starts / stops only when needed, with a retry delay
 started = []

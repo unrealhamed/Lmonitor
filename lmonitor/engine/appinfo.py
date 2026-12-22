@@ -21,6 +21,18 @@ class WhatsNew:
     frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
     shows nothing. Texts are English; Persian ones are in fa.js."""
     ENTRIES = (
+        {"version": "1.42.0", "since": "1.41.0", "slides": (       # (1.41.1 was never public: its slides are here)
+            {"art": "frametime", "kind": "new", "title": "What your PC could do without the cap",
+             "text": "When an FPS cap holds a game, Sessions shows what your PC could reach without it, from your own sessions, and what the cap saves in heat and power."},
+            {"art": "parts", "kind": "new", "title": "Your PC, part by part",
+             "text": "PC check now grades each part A, B or C from what Lmonitor already measured, says why, and offers the one thing to do."},
+            {"art": "smooth", "kind": "new", "title": "See how your overlay looks",
+             "text": "Each overlay choice shows its real design with sample numbers, on a new background in your own colours."},
+            {"art": "frametime", "kind": "new", "title": "Generated frames and latency",
+             "text": "Game reports now show rendered and generated frames apart, and the PC latency when the game reports it."},
+            {"art": "pipes", "kind": "new", "title": "A smarter cooling test",
+             "text": "It ends by itself when the temperature stands still, tells heat from the power limit, and compares only tests made under the same conditions."},
+        )},
         {"version": "1.41.0", "since": "1.40.4", "slides": (
             {"art": "smooth", "kind": "new", "title": "Your overlay in one click",
              "text": "Pick Minimal, Full, Dashboard, Graph or your own Custom bar on the Overlay page and see it live before you play."},
@@ -228,7 +240,7 @@ class WhatsNew:
             {"art": "lightdark", "kind": "new", "title": "Light and dark",
              "text": "Pick Light or Dark in Personalize, with one of six accent colors. Both modes are designed with the same care."},
             {"art": "dashboard", "kind": "new", "title": "A new Home",
-             "text": "Four clear cards with the temperature in the middle of each gauge, the network, and This PC: up time, battery, power plan and your PC check score."},
+             "text": "Four clear cards with the temperature in the middle of each gauge, the network, and This PC: up time, battery and power plan."},
             {"art": "simple", "kind": "new", "title": "Fewer, better settings",
              "text": "Personalize and the overlay's look were simplified: no more themes, fonts, corner styles, glass or color pickers."},),
          },
@@ -273,7 +285,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.41.0"
+    VERSION = "1.42.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
 
@@ -367,8 +379,8 @@ class SystemInfo:
     def disk_kind(d):
         """'NVMe SSD' / 'SSD' / 'HDD' / 'eMMC' / 'USB' / '' (empty = Windows does not say)."""
         from lmonitor.hw_ident import drive_kind
-        k = drive_kind(d.get("bus"), d.get("media"), d.get("name", ""), d.get("pnp", ""), d.get("spindle"))
-        return {"nvme": "NVMe SSD", "sata_ssd": "SSD", "hdd": "HDD", "emmc": "eMMC", "usb": "USB"}.get(k, "")
+        k = drive_kind(d.get("bus"), d.get("media"), d.get("name", ""), d.get("pnp", ""), d.get("spindle"), d.get("form") or "")
+        return {"nvme": "NVMe SSD", "sata_ssd": "SSD", "sata_m2": "SSD", "hdd": "HDD", "emmc": "eMMC", "usb": "USB"}.get(k, "SSD" if d.get("media") == "SSD" else "")
 
     def disk_for(self, mount):
         """The physical drive behind a mount point such as 'C:\\' (or None)."""
@@ -406,6 +418,14 @@ class SystemInfo:
                 "$o.dd=@(Get-CimInstance Win32_DiskDrive -EA SilentlyContinue | Select-Object Index,PNPDeviceID);"
                 "$o.bdes=@((Get-CimInstance -Namespace root\\wmi -ClassName BatteryStaticData -EA SilentlyContinue).DesignedCapacity);"
                 "$o.bful=@((Get-CimInstance -Namespace root\\wmi -ClassName BatteryFullChargedCapacity -EA SilentlyContinue).FullChargedCapacity);"
+                # 1.41.1: many laptops answer the first question with "Generic failure" - Windows' own battery
+                # report knows the design capacity there (needs no admin; the file is removed again)
+                "if($o.bful[0] -and -not $o.bdes[0]){$f=Join-Path $env:TEMP 'lmonitor_battery.xml';"
+                "powercfg /batteryreport /xml /output $f /duration 1 | Out-Null;"
+                "if(Test-Path $f){[xml]$x=Get-Content $f;"
+                "$b=@($x.BatteryReport.Batteries.Battery)[0];"
+                "if($b){$o.bdes=@([double]$b.DesignCapacity);$o.bful=@([double]$b.FullChargeCapacity)};"
+                "Remove-Item $f -Force -EA SilentlyContinue}};"
                 "$o | ConvertTo-Json -Compress -Depth 3", 40)
             self._apply_wmi(json.loads(out) if out else {})
         except Exception:
@@ -445,13 +465,16 @@ class SystemInfo:
                 "@{n='Media';e={\"$($_.MediaType)\"}},"
                 "@{n='Bus';e={\"$($_.BusType)\"}},"
                 "@{n='Health';e={\"$($_.HealthStatus)\"}},"
-                "@{n='State';e={\"$($_.OperationalStatus)\"}},Size,SpindleSpeed,Model | "
+                "@{n='State';e={\"$($_.OperationalStatus)\"}},"
+                # 1.41.1: % worn as Windows reads it from the drive (needs admin; nothing when it says no)
+                "@{n='Wear';e={try{($_ | Get-StorageReliabilityCounter -EA Stop).Wear}catch{$null}}},"
+                "Size,SpindleSpeed,Model | "
                 "ConvertTo-Json -Compress", 60):
             rows.append({
                 "id": str(d.get("DeviceId")), "name": str(d.get("FriendlyName") or d.get("Model") or ""),
                 "media": str(d.get("Media") or ""), "bus": str(d.get("Bus") or ""),
                 "health": str(d.get("Health") or ""), "state": str(d.get("State") or ""),
-                "size": d.get("Size"), "spindle": d.get("SpindleSpeed"),
+                "size": d.get("Size"), "spindle": d.get("SpindleSpeed"), "wear": d.get("Wear"),
                 "pnp": getattr(self, "_pnp", {}).get(str(d.get("DeviceId")), "")})
         if not self.disks:
             self.disks = rows
@@ -464,10 +487,11 @@ class SystemInfo:
         for d in self.disks:
             r = by_id.get(d["id"])
             if r:
-                d["health"], d["state"] = r["health"], r["state"]
+                d["health"], d["state"], d["wear"] = r["health"], r["state"], r.get("wear")
                 if not d.get("media") and r["media"] not in ("", "Unspecified", "0"):
                     d["media"] = r["media"]
-                d["spindle"] = r["spindle"]
+                if d.get("spindle") is None:          # the drive's own answer (disks_native) stays
+                    d["spindle"] = r["spindle"]
 
     def _windows(self):
         import platform

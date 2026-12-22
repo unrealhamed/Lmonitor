@@ -51,7 +51,7 @@ v = b.overlay_view(texts)
 cols = {i["key"]: i["color"] for g in v["groups"] for i in g["items"]}
 chk("warning colors are kept, normal values are white", cols["g_use"] == "#ff0000" and cols["c_use"] == "#ffffff"
     and b.settings["value_color"] == "white")
-chk("missing reading shows --, never a number", {i["key"]: i["text"] for g in v["groups"] for i in g["items"]}["g_temp"] == "--")
+chk("missing reading shows one dash, never a number", {i["key"]: i["text"] for g in v["groups"] for i in g["items"]}["g_temp"] == "\u2014")
 b.settings.reset()
 chk("settings go through the engine's validation", b.set_setting("text", 99) and b.settings["text"] == 18 and b.set_setting("pos", "evil") and b.settings["pos"] == "left" and b.set_setting("bogus", 1) is False)
 chk("hardware tabs are plain data", all(isinstance(b.hardware(i), list) for i in range(6)))

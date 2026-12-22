@@ -96,7 +96,8 @@ chk("GitHub opens only from the button", "def errorReportOpen(self):" in br and 
 qml = read("lmonitor", "qt", "qml", "components", "ErrorReport.qml")
 chk("the whole text is shown before anything opens", 'objectName: "errPreview"' in qml and "readOnly: true" in qml
     and "backend.errorReportOpen()" in qml and qml.index("backend.errorReportText()") < qml.index("backend.errorReportOpen()"))
-chk("Not now / Copy", "backend.errorReportDismiss()" in qml and "backend.copyText(root.text)" in qml)
+chk("Not now / Copy", "backend.errorReportDismiss()" in qml and "backend.copyText(root.text); backend.errorReportDismiss()" in qml
+    and "onClicked: root.reading = false" not in qml)
 chk("Settings can turn the offer off", 'objectName: "errOffer"' in read("lmonitor", "qt", "qml", "pages", "PersonalizePage.qml")
     and '"err_new": self.err_new and bool(self.settings.data.get("err_offer", True))' in be)
 S = E.Settings
@@ -111,6 +112,26 @@ fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 need = ["Offer to report errors", "Lmonitor ran into an error", "See the report", "Error report", "Open on GitHub", "Not now"]
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
+
+# 1.41.1: an error written before this copy was installed is not offered, a later one is
+from lmonitor.backend import Backend
+class St(dict):
+    game, base = "", {}
+    def __init__(self, seen): self.data = {"err_seen": seen, "err_offer": True}; self.saved = 0
+    def save(self): self.saved += 1
+lg = _os.path.join(tmp, "old.log")
+with open(lg, "w", encoding="utf-8") as f: f.write("[2026-12-22 10:14:14] cooling test tick\nTraceback: x\n\n")
+def look(installed, seen=0):
+    b = Backend.__new__(Backend); b.settings = St(seen); er = R(lg); er.installed = lambda: installed
+    b.__dict__["_error_report"] = er; b.error_facts = lambda: {}
+    b.error_check(now=1e9); return b
+b = look("2026-12-22 12:02:00")
+chk("an error from before the installation: marked as seen, no offer", not b.err_new and b.settings.data["err_seen"] == _os.path.getsize(lg) and b.settings.saved == 1)
+b = look("2026-12-22 09:00:00")
+chk("an error after the installation is offered", b.err_new and "cooling test tick" in b.err_body)
+b.error_seen(); b._err_t = 0; b.error_check(now=2e9)
+chk("... and after it was read or copied, not again", not b.err_new and b.settings.saved == 1)
+chk("from source nothing is held back", look("").err_new)
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

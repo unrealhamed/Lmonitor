@@ -66,9 +66,11 @@ class Tools(QObject):
 
     # ---- the 5-minute cooling test (1.41.0)
     @Slot(str, str)
-    def coolingStart(self, name, kind):
-        """kind: cpu / gpu / both (what is loaded)."""
-        self._b.cooling_test.start(name, kind)
+    @Slot(str, str, bool)
+    @Slot(str, str, bool, "QVariantList")
+    def coolingStart(self, name, kind, endless=False, tags=()):
+        """kind: cpu / gpu / both (what is loaded); endless: until the person stops it (1.41.1)."""
+        self._b.cooling_start(name, kind, endless, [str(t) for t in tags])
         self._bridge.wakeSampler()
         self._bump("cooling")
 
@@ -93,22 +95,41 @@ class Tools(QObject):
 
     @Slot(float, float, result="QVariantMap")
     def coolingCompare(self, a, b):
-        items = {x.get("when"): x for x in self._b.cooling_test.load_all()}
-        if a not in items or b not in items:
+        try:
+            return self._b.cooling_compare(a, b)
+        except Exception:
+            Logger.error("qt cooling compare")
             return {}
-        a, b = sorted((a, b))                   # the older test first: "after" minus "before"
-        return self._b.cooling_test.compare(items[a], items[b])
+
+    @Slot(float, str)
+    def coolingTag(self, when, tag):
+        self._b.cooling_test.tag(when, tag)
+        self._bump("cooling")
+
+    @Slot(bool)
+    def coolingRemind(self, on):
+        self._b.set_setting("cool_remind", bool(on))
+        self._bump("cooling")
+
+    @Slot(float, bool, result="QVariantMap")
+    def coolingCard(self, when, hide_pc):
+        try:
+            return self._b.cooling_card(when, hide_pc)
+        except Exception:
+            Logger.error("qt cooling card")
+            return {}
 
     # ---- which page is open
     @Slot(str)
     def setPage(self, name):
         self._page = name if name in PAGES else ""
+        self._b.cooling_open = self._page == "cooling"          # its pre-check reads only then
         if not self._page:
             self._timer.stop()
             return
         b = self._b
         try:
-            if name == "opt" and not b.optimizer.refreshed and not b.optimizer.busy:
+            if name == "opt" and not b.optimizer.busy:         # 1.41.1: read again each time the page opens
                 b.optimizer.run(b.optimizer.refresh)
             elif name == "storage" and not b.storage.scanned and not b.storage.busy:
                 b.storage.run(b.storage.scan_caches)
@@ -136,7 +157,7 @@ class Tools(QObject):
                     b.scanner.running, b.scanner.progress, b.scanner.version, b.slowdown.version)
         if name == "cooling":
             ct = b.cooling_test
-            return (ct.state, len(ct.rows), id(ct.result), self._cool_gen,
+            return (ct.state, ct.phase, len(ct.rows) + len(ct.cool), id(ct.result), self._cool_gen, b.precheck.version,
                     b.telemetry.snap.get("c_temp") is not None)
         text, rec = b.sessions.status()
         if (self._state.get("sessions") or {}).get("items"):
@@ -144,7 +165,7 @@ class Tools(QObject):
             # with sessions in the list, a ticking clock must not rebuild the list (and the open
             # report) every second while a game is recorded - 200 sessions = ~20 ms on the UI thread
             text = re.sub(r"\d", "", text)
-        return (b.sessions.version, text, rec, b.settings["sessions_on"], self._sess_gen)
+        return (b.sessions.version, text, rec, b.settings["sessions_on"], self._sess_gen, getattr(b, "smart_gen", 0))
 
     _sess_gen = 0
     _cool_gen = 0

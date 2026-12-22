@@ -44,7 +44,7 @@ def run(argv):
     i = argv.index("--gpu-load")
     limit = float(argv[i + 1]) if len(argv) > i + 1 else 300
     parent = int(argv[i + 2]) if len(argv) > i + 2 else 0
-    end = time.monotonic() + max(5.0, min(limit, 900.0))
+    end = time.monotonic() + max(5.0, min(limit, 86400.0))
     try:
         idx, name = pick_adapter()
     except Exception:

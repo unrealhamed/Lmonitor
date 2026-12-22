@@ -120,7 +120,7 @@ cmp = R.compare(after, before, [{"t": 5000.0, "title": "Power plan: Balanced -> 
 texts = [r["text"] for r in cmp["rows"]]
 chk("compare: FPS +12 %", "Your average FPS increased by 12 %." in texts)
 chk("compare: GPU 7 °C cooler", "Your average GPU temperature decreased by 7 °C." in texts)
-chk("compare: small changes = about the same", "Your 1% low FPS stayed about the same." in texts
+chk("compare: small changes = about the same", "Your 1% low stayed about the same." in texts
     and "Your average CPU temperature stayed about the same." in texts)
 chk("compare: better / worse marked", next(r for r in cmp["rows"] if r["label"] == "GPU temperature")["better"] is True)
 chk("compare: what changed in between (driver, Optimizer change)", cmp["changed"] ==

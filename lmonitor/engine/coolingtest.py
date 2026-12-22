@@ -1,9 +1,9 @@
-"""Lmonitor engine - the 5-minute cooling test (1.41.0).
+"""Lmonitor engine - the cooling test (1.41.0; adaptive since 1.41.1).
 
 Part of lmonitor.engine. No window code lives here.
 
-The processor, the graphics card or both are kept fully busy for five minutes while the readings Lmonitor
-already takes once a second are recorded (temperatures, clocks, power, usage, fans, the graphics driver's
+The processor, the graphics card or both are kept fully busy until their temperature stands still (1.41.1: 2.5 to
+10 minutes; it was five minutes), then two minutes of cooling down are recorded, while the readings Lmonitor already takes once a second are recorded (temperatures, clocks, power, usage, fans, the graphics driver's
 "slowed by heat"). At the end: how hot each part got, whether its clock held, a simple score and a verdict
 in plain words. Named results ("before cleaning", "after cleaning") are kept and can be compared.
 
@@ -28,32 +28,68 @@ busy."""
 import ctypes
 import json
 import os
+import random
+import struct
 import subprocess
 import sys
 import threading
 import time
 from ctypes import wintypes
 from lmonitor.engine.base import Logger, Paths, write_file
+from lmonitor.engine.coolingsmart import CoolingSmart
 
 
 class FmaKernel:
-    """The heavy loop: f(loops, data) runs `loops` rounds of 24 256-bit float operations (8 multiply-adds
-    in two chains, 16 multiplies). Windows x64 calling convention: loops in rcx, data in rdx; only ymm0-5
-    (free to use there) are touched. Made once per process; None when the processor lacks AVX2."""
+    """The heavy loop: f(loops, data) runs `loops` rounds of 112 256-bit multiply-adds in 14 chains, each reading
+    changing numbers from `data` (4 KB) and every fourth one writing back (2 KB at +4160): arithmetic and first-level
+    cache are busy together, like in a stress program. 1.41.1: the first loop had 2 chains on constants and no memory;
+    measured with Windows' energy meter on an i7-12700H, the same ~70 W are now reached at 122 % instead of 167 % of
+    the base clock (more work per clock). Windows x64 calling convention: loops in rcx, data in rdx; xmm6-15 are
+    saved and restored. Made once per process; None when the processor lacks AVX2."""
     PF_AVX2 = 40                    # IsProcessorFeaturePresent: AVX2 (every AVX2 processor also has FMA3)
+    CHAINS, ROWS = 14, 8
+    MUL, OUT, SIZE = 4096, 4160, 8192            # in `data`: the multiplier, where the loop writes, its size in bytes
     _fn = None
     _tried = False
 
     @staticmethod
-    def code():
-        head = bytes.fromhex(
-            "C5FC1002" "C5FC100A" "C5FC1012" "C5FC101A"         # vmovups ymm0..ymm3, [rdx]
-            "C5FC106220" "C5FC106A40")                         # vmovups ymm4, [rdx+32]; ymm5, [rdx+64]
-        fma0, fma1 = bytes.fromhex("C4E25DB8C5"), bytes.fromhex("C4E25DB8CD")   # vfmadd231ps ymm0/1, ymm4, ymm5
-        mul2, mul3 = bytes.fromhex("C5DC59D5"), bytes.fromhex("C5DC59DD")       # vmulps ymm2/3, ymm4, ymm5
-        body = (fma0 + mul2 + mul3 + fma1 + mul2 + mul3) * 4 + bytes.fromhex("48FFC9")    # dec rcx
-        body += bytes([0x75, (-(len(body) + 2)) & 0xFF])                                    # jnz loop
-        return head + body + bytes.fromhex("C5F877C3")                                     # vzeroupper; ret
+    def _op(reg, src, table, wide, pp, op, base, disp):
+        """One VEX instruction reg, src, [base + disp32] (base: 2 = rdx, 4 = rsp)."""
+        b1 = (0 if reg >= 8 else 0x80) | 0x60 | table
+        b2 = ((~src & 15) << 3) | (wide << 2) | pp
+        return (bytes([0xC4, b1, b2, op, 0x80 | ((reg & 7) << 3) | base]) + (b"\x24" if base == 4 else b"")
+                + struct.pack("<i", disp))
+
+    @classmethod
+    def code(cls):
+        op, room = cls._op, struct.pack("<i", 0xA8)
+        c = b"\x48\x81\xEC" + room                                               # sub rsp, 0xA8
+        c += b"".join(op(6 + i, 0, 1, 0, 0, 0x11, 4, 16 * i) for i in range(10))       # save xmm6-15
+        c += b"".join(op(i, 0, 1, 1, 0, 0x10, 2, 32 * i) for i in range(cls.CHAINS))   # vmovups ymm0-13, [data]
+        c += op(15, 0, 1, 1, 0, 0x10, 2, cls.MUL)
+        top = len(c)
+        for k in range(cls.ROWS * cls.CHAINS):
+            i = k % cls.CHAINS
+            c += op(i, 15, 2, 1, 1, 0xA8, 2, 32 * (k % 128))                         # vfmadd213ps ymm_i, ymm15, [data]
+            if k % 4 == 3:
+                c += op(i, 0, 1, 1, 0, 0x11, 2, cls.OUT + 32 * ((k // 4) % 64))      # vmovups [data + OUT], ymm_i
+        c += b"\x48\xFF\xC9"                                                      # dec rcx
+        c += b"\x0F\x85" + struct.pack("<i", top - (len(c) + 6))                    # jnz
+        c += b"".join(op(6 + i, 0, 1, 0, 0, 0x10, 4, 16 * i) for i in range(10))
+        return c + b"\x48\x81\xC4" + room + b"\xC5\xF8\x77\xC3"                # add rsp; vzeroupper; ret
+
+    @classmethod
+    def data(cls):
+        """-> (keep alive, address): one thread's numbers, 64-byte aligned; they stay small (|x * 0.97| + 2)."""
+        raw = ctypes.create_string_buffer(cls.SIZE + 64)
+        at = (ctypes.addressof(raw) + 63) & ~63
+        f = (ctypes.c_float * (cls.SIZE // 4)).from_address(at)
+        rnd = random.Random(1)
+        for i in range(cls.MUL // 4):
+            f[i] = rnd.uniform(-2, 2)
+        for i in range(8):
+            f[cls.MUL // 4 + i] = -0.97
+        return raw, at
 
     @classmethod
     def get(cls):
@@ -88,7 +124,7 @@ class FmaKernel:
 class CpuLoad5:
     """The processor load: start() / stop(); never runs longer than `limit` seconds."""
     BUF = 1 << 24
-    LOOPS = 1_000_000               # one call of the heavy loop: about 5 ms
+    LOOPS = 800_000                 # one call of the heavy loop: about 40 ms
 
     def __init__(self):
         self._stop = threading.Event()
@@ -99,6 +135,19 @@ class CpuLoad5:
     def running(self):
         return any(t.is_alive() for t in self._threads)
 
+    @staticmethod
+    def _yield_to_all():
+        """The load only takes processor time nobody else wants (THREAD_PRIORITY_IDLE). Lmonitor itself runs above
+        normal, and the threads inherited that: the test starved the PC - internet, VPN and the graphics test's own
+        window stopped (1.41.1). An otherwise idle processor is loaded just as fully."""
+        k = ctypes.windll.kernel32
+        k.GetCurrentThread.restype = wintypes.HANDLE
+        k.SetThreadPriority.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        # ... but at full speed: Windows 11 may run quiet threads in its efficiency mode (ThreadPowerThrottling off)
+        k.SetThreadInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k.SetThreadInformation(k.GetCurrentThread(), 3, ctypes.byref((wintypes.ULONG * 3)(1, 1, 0)), 12)
+        return bool(k.SetThreadPriority(k.GetCurrentThread(), -15))
+
     def start(self, limit):
         self.stop()
         self._stop = threading.Event()
@@ -107,11 +156,10 @@ class CpuLoad5:
         fn = FmaKernel.get()
         self.heavy = fn is not None
         if fn is not None:
-            data = (ctypes.c_float * 24)(*([1.5] * 8 + [1.0001] * 8 + [0.9999] * 8))
-            addr = ctypes.addressof(data)
 
             def work():
-                keep = data             # the numbers stay alive while the thread runs
+                self._yield_to_all()
+                keep, addr = FmaKernel.data()        # each thread its own numbers (it writes to them)
                 while not stop.is_set() and time.monotonic() < end:
                     fn(self.LOOPS, addr)
                 del keep
@@ -122,6 +170,7 @@ class CpuLoad5:
             buf = ctypes.create_string_buffer(self.BUF)
 
             def work():
+                self._yield_to_all()
                 while not stop.is_set() and time.monotonic() < end:
                     crc(0, buf, self.BUF)
         self._threads = [threading.Thread(target=work, name="cooling test load", daemon=True)
@@ -131,8 +180,9 @@ class CpuLoad5:
 
     def stop(self):
         self._stop.set()
+        end = time.monotonic() + 2.0            # all together: on a busy PC the quiet threads may need a moment
         for t in self._threads:
-            t.join(timeout=1.0)
+            t.join(timeout=max(0.0, end - time.monotonic()))
         self._threads = []
 
 
@@ -160,7 +210,7 @@ class GpuLoad:
         cmd, cwd = self.command(limit)
         env = dict(os.environ)
         env.pop("QT_D3D_ADAPTER_INDEX", None)        # the load window picks the game's card itself
-        self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, creationflags=0x08000000,     # no console window
+        self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, creationflags=0x08000000 | 0x8000,     # no console window; above normal
                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def stop(self):
@@ -193,8 +243,13 @@ class CoolingTest:
     """One test at a time. tick() is called with every reading (the worker thread, once a second).
     kind: "cpu" (the processor), "gpu" (the graphics card) or "both"."""
     DURATION = 300                  # s
+    ENDLESS = 24 * 3600             # s: "no time limit" (1.41.1) still ends after a day, should it be forgotten
     CPU_STOP, GPU_STOP = 95, 90     # °C: stop at once
-    KEEP = 30                       # named results kept
+    SPOT_STOP = 105                 # °C: the graphics card's hottest point
+    SPOT_GAP = 20                   # ° above the card's temperature: more of it lowers the score (weak contact / old paste)
+    GPU_START, GPU_MIN = 30, 40     # after 30 s the graphics card must be at 40 %+: else its load did not start
+    KEEP = 30                       # results kept (the first test of each kind and mode stays longer: the scores count from it)
+    LINE = 80                       # points of a saved test's small chart
     FILE = "cooling_tests.json"
     KINDS = ("cpu", "gpu", "both")
 
@@ -207,36 +262,71 @@ class CoolingTest:
         self.kind = "cpu"
         self.name = ""
         self.t0 = 0.0
-        # [secs, c_temp, c_clk, c_pow, c_use, g_temp, fan, g_heat, g_clk, g_pow, g_use]
+        self.smart = False          # 1.41.1: ends by itself when the temperature stands still (CoolingSmart)
+        self.cooldown = False       # ... then two minutes of cooling down are recorded
+        self.phase = ""             # "warm" / "steady" / "cool" while it runs
+        self.cond = None            # what it ran under (Precheck.state)
+        self.tags = []
+        self.cool = []              # the cool-down's readings, like rows
+        self._steady = None         # when the temperature came to a stand
+        self.endless = False        # runs until the person stops it; from five minutes on that is a full result
+        # [secs, c_temp, c_clk, c_pow, c_use, g_temp, fan, g_heat, g_clk, g_pow, g_use, g_hot (hot spot)]
         self.rows = []
         self.reason = ""            # why it stopped early
         self.result = None
 
     def _loads(self):
-        return [ld for k, ld in (("cpu", self.load), ("gpu", self.gpu_load)) if self.kind in (k, "both")]
+        # the graphics window first: it needs a moment of the processor to open
+        return [ld for k, ld in (("gpu", self.gpu_load), ("cpu", self.load)) if self.kind in (k, "both")]
 
     # ---- control
-    def start(self, name, kind="cpu", now=None):
+    def start(self, name, kind="cpu", now=None, endless=False, smart=False, cond=None, tags=()):
+        """smart: adaptive length; smart and endless tests end with the cool-down when `cond` was given."""
         with self.lock:
             if self.state == "running":
                 return False
             self.kind = kind if kind in self.KINDS else "cpu"
-            self.name = (name or "").strip()[:40] or time.strftime("%Y-%m-%d %H:%M")
+            self.endless = bool(endless)
+            self.smart = bool(smart) and not self.endless
+            self.cond, self.cooldown = cond, self.smart or (self.endless and cond is not None)
+            self.tags = [t for t in tags if t in CoolingSmart.TAGS]
+            self.phase, self.cool, self._steady = "warm", [], None
+            self.name = (name or "").strip()[:40]          # "" = the page shows its date
             self.t0 = time.monotonic() if now is None else now
             self.rows, self.reason, self.result = [], "", None
             self.state = "running"
         try:
             for ld in self._loads():
-                ld.start(self.DURATION + 5)
+                ld.start(self.ENDLESS if self.endless else self.limit + 5)
         except Exception:
             Logger.error("cooling test load")
             self._end("error")
             return False
         return True
 
+    @property
+    def limit(self):
+        """The longest the load may run (s)."""
+        return self.ENDLESS if self.endless else CoolingSmart.MAX if self.smart else self.DURATION
+
+    def left(self):
+        """-> (seconds still to go, True when that is the most it can take). None while it has no end."""
+        s = self.rows[-1][0] if self.rows else 0
+        if self.phase == "cool":
+            return max(0, CoolingSmart.COOL - (self.cool[-1][0] - s if self.cool else 0)), False
+        after = CoolingSmart.COOL if self.cooldown else 0
+        if self.endless:
+            return None, False
+        if self.smart and self.phase == "steady":
+            return max(0, max(CoolingSmart.MIN, self._steady + CoolingSmart.HOLD) - s) + after, False
+        return max(0, self.limit - s) + after, self.smart
+
     def stop(self, reason="user"):
-        if self.state == "running":
-            self._end(reason)
+        if self.state == "running" and self.phase == "cool":        # the load is over: the result counts, the cool-down does not
+            self._finish("")
+        elif self.state == "running":
+            full = self.endless and reason == "user" and self.rows and self.rows[-1][0] >= self.DURATION
+            self._end("" if full else reason)
 
     def secs(self, now=None):
         now = time.monotonic() if now is None else now
@@ -252,32 +342,89 @@ class CoolingTest:
             s = now - self.t0
             ct, gt = snap.get("c_temp"), snap.get("g_temp")
             fan = max(fans) if fans else None
+            if self.phase == "cool":
+                self.cool.append([round(s, 1), ct, snap.get("c_clk"), snap.get("c_pow"), snap.get("c_use"), gt, fan, g_heat,
+                                  snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use"), snap.get("g_hot")])
+                if s - self.rows[-1][0] >= CoolingSmart.COOL:
+                    self._finish("")
+                return
             self.rows.append([round(s, 1), ct, snap.get("c_clk"), snap.get("c_pow"), snap.get("c_use"), gt, fan, g_heat,
-                              snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use")])
+                              snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use"), snap.get("g_hot")])
             if ct is not None and ct >= self.CPU_STOP:
                 self._end("cpu_hot")
             elif gt is not None and gt >= self.GPU_STOP:
                 self._end("gpu_hot")
-            elif s >= self.DURATION:
+            elif self.kind != "cpu" and snap.get("g_hot") is not None and snap["g_hot"] >= self.SPOT_STOP:
+                self._end("spot_hot")
+            elif s >= self.limit or self._settled(s):
                 self._end("")
             elif not all(ld.running for ld in self._loads()):
                 self._end("error")
+            elif self.kind != "cpu" and s >= self.GPU_START:
+                use = [r[10] for r in self.rows if r[0] >= s - 10 and r[10] is not None]
+                if len(use) >= 5 and max(use) < self.GPU_MIN:
+                    self._end("gpu_idle")       # never a score for a card that was not loaded
         except Exception:
             Logger.error("cooling test tick")
             self._end("error")
 
+    def _settled(self, s):
+        """Follows the phase; True when a smart test's temperature stood still for a minute."""
+        cols = [i for k, i in (("cpu", 1), ("gpu", 5)) if self.kind in (k, "both")]
+        near = [CoolingSmart.slope(self.rows, c, s, 30) for c in cols]
+        near = [abs(x) - CoolingSmart.noise(self.rows, c, s, 30) for x, c in zip(near, cols) if x is not None]
+        if s >= 45 and near and max(near) < 3 * CoolingSmart.SLOPE:
+            if self._steady is None:
+                self._steady = s
+        elif self._steady is not None and near and max(near) > 8 * CoolingSmart.SLOPE:
+            self._steady = None                 # it moves again (a clock or a fan changed)
+        self.phase = "steady" if self._steady is not None else "warm"
+        return (self.smart and s >= CoolingSmart.MIN and self._steady is not None and s - self._steady >= CoolingSmart.HOLD
+                and CoolingSmart.plateau(self.rows, cols))
+
     def _end(self, reason):
+        """The load ends. A full test then cools down (phase "cool"); every other end is the end."""
         for ld in (self.load, self.gpu_load):
             try:
                 ld.stop()
             except Exception:
                 Logger.error("cooling test stop")
+        if reason == "" and self.cooldown and self.rows:
+            self.phase = "cool"
+            return
+        self._finish(reason)
+
+    def _finish(self, reason):
         with self.lock:
             self.reason = reason
             self.state = "done" if reason == "" else "stopped"
-            self.result = self.summarize(self.name, self.rows, reason, self.kind)
+            self.result = dict(self.summarize(self.name, self.rows, reason, self.kind, full=self.smart), endless=self.endless)
+            if self.cond is not None:
+                self._more(self.result)
         if self.result and self.result.get("score") is not None:
             self.save(self.result)
+
+    def _more(self, r):
+        """What the smart test adds to a result: conditions, tags, limits, fans, recovery, a small chart, its score."""
+        i, key = (5, "g") if CoolingSmart.main(r)[2] == "gpu" else (1, "c")
+        idle = ((self.cond or {}).get("idle") or {}).get(key)
+        r.update(smart=self.smart, cond=self.cond, tags=list(self.tags), fan=CoolingSmart.fans(self.rows),
+                 limits=CoolingSmart.limits(self.rows, self.kind) if r["reason"] == "" else [],
+                 recovery=CoolingSmart.recovery(self.rows, self.cool, idle, i))
+        if r["limits"]:
+            r["throttled"] = any(x["cause"] == "heat" for x in r["limits"])
+        full = self.rows + self.cool
+        step = max(1, -(-len(full) // self.LINE))
+        cut = lambda k: [None if x[k] is None else round(x[k], 1) for x in full[::step]]
+        r["line"] = {"c": cut(1) if self.kind != "gpu" else [], "g": cut(5) if self.kind != "cpu" else [],
+                     "span": full[-1][0] if full else 0, "load": self.rows[-1][0] if self.rows else 0}
+        if r["reason"] == "" and r["score"] is not None:
+            r["rel"] = CoolingSmart.relative(r, self.first(r))
+
+    def first(self, r):
+        """This PC's first saved test under the same conditions as `r` (None: `r` is the first)."""
+        old = [x for x in self.load_all() if (x.get("when") or 0) < (r.get("when") or 0) and x.get("score") is not None and CoolingSmart.similar(x, r)]
+        return min(old, key=lambda x: x["when"]) if old else None
 
     # ---- the result
     @staticmethod
@@ -301,7 +448,9 @@ class CoolingTest:
             hot = p["end"] if p["end"] is not None else p["max"]
             # a simple scale from what was measured: the temperature under full load at the end, and how
             # much the clock fell from the start (a part that holds its clock and stays under `cool` = 100)
-            score = 100 - max(0.0, hot - cool) * 2.5 - (p["drop"] or 0.0) * 1.5
+            # a clock that falls while the part is cool is the maker's power limit, not the cooling (1.41.1)
+            heat_drop = (p["drop"] or 0.0) if hot >= cool + 10 else 0.0
+            score = 100 - max(0.0, hot - cool) * 2.5 - heat_drop * 1.5
             p["score"] = int(round(max(0, min(100, score))))
         return p
 
@@ -310,8 +459,8 @@ class CoolingTest:
         return "good" if score >= 80 else "ok" if score >= 60 else "hot" if score >= 40 else "attention"
 
     @classmethod
-    def summarize(cls, name, rows, reason="", kind="cpu"):
-        """-> {name, kind, when, secs, reason, cpu_* (processor), gpu_* (graphics card), fan_max, gpu_heat,
+    def summarize(cls, name, rows, reason="", kind="cpu", full=False):
+        """full: it ended by itself (a smart test), whatever its length. -> {name, kind, when, secs, reason, cpu_* (processor), gpu_* (graphics card), fan_max, gpu_heat,
         throttled, score, cpu_score, gpu_score, verdict}. Scores only for a full test with the temperature
         of the loaded part; `score` is the lower of the loaded parts' scores, `verdict` the words for it
         (graphics card ones start with "g_")."""
@@ -319,11 +468,16 @@ class CoolingTest:
         c = cls._part(rows, secs, 1, 2, 3, 70)
         g = cls._part(rows, secs, 5, 8, 9, 75)
         fans = [r[6] for r in rows if r[6] is not None]
+        spots = [(r[0], r[11], r[5]) for r in rows if len(r) > 11 and r[11] is not None]
+        gap = cls._avg([h - t for s, h, t in spots if s >= secs - 60 and t is not None])
+        if g["score"] is not None and gap is not None and gap > cls.SPOT_GAP:
+            g["score"] = int(round(max(0, g["score"] - (gap - cls.SPOT_GAP) * 2)))
         out = {"name": name, "kind": kind, "when": time.time(), "secs": round(secs), "reason": reason,
                "cpu_max": c["max"], "cpu_end": c["end"], "clk_start": c["clk_start"], "clk_end": c["clk_end"],
                "clk_drop": c["drop"], "pow_avg": c["pow"], "pow_max": c["pow_max"],
                "gpu_max": g["max"], "gpu_end": g["end"], "gclk_start": g["clk_start"], "gclk_end": g["clk_end"],
                "gclk_drop": g["drop"], "gpow_avg": g["pow"], "gpow_max": g["pow_max"],
+               "spot_max": max([h for _, h, _t in spots], default=None), "spot_gap": gap,
                "fan_max": max(fans) if fans else None, "gpu_heat": any(r[7] for r in rows),
                "throttled": None, "score": None, "cpu_score": None, "gpu_score": None, "verdict": ""}
         cpu, gpu = kind in ("cpu", "both"), kind in ("gpu", "both")
@@ -336,10 +490,16 @@ class CoolingTest:
         if reason == "cpu_hot":
             out["score"], out["cpu_score"], out["verdict"], out["throttled"] = 0, 0, "too_hot", True
             return out
+        if reason == "spot_hot":
+            out["score"], out["gpu_score"], out["verdict"], out["throttled"] = 0, 0, "g_spot_hot", True
+            return out
         if reason == "gpu_hot":
             out["score"], out["gpu_score"], out["verdict"], out["throttled"] = 0, 0, "g_too_hot", True
             return out
-        if reason or secs < cls.DURATION - 5:
+        if reason == "gpu_idle":
+            out["verdict"] = "g_idle"
+            return out
+        if reason or (not full and secs < cls.DURATION - 5):
             out["verdict"] = "stopped"
             return out
         parts = []
@@ -363,13 +523,15 @@ class CoolingTest:
         "hot": ("Your PC runs hot under a full load.", "Clean the fans and air vents and keep a laptop on a hard surface or a cooling pad."),
         "attention": ("Your cooling needs attention.", "The processor got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help - by a service shop if you are not sure."),
         "too_hot": ("Stopped: the processor reached 95 °C.", "That is too hot. Clean the fans and air vents before a long game; a service shop can renew the thermal paste."),
-        "stopped": ("The test was stopped before the end.", "No score: a score needs the full five minutes."),
+        "stopped": ("The test was stopped before the end.", "No score: only a test that ends by itself (or five minutes without a time limit) gets one."),
         "no_temp": ("No processor temperature.", "Lmonitor needs the processor's temperature for this test: run it as administrator (with the PawnIO driver)."),
         "g_good": ("The graphics card's cooling is doing well.", "It stayed cool enough and kept its speed under a full load."),
         "g_ok": ("The graphics card's cooling is OK.", "It gets warm under a full load, which is common for gaming laptops. Keep the air vents free."),
         "g_hot": ("The graphics card runs hot under a full load.", "Clean the fans and air vents and keep a laptop on a hard surface or a cooling pad."),
         "g_attention": ("The graphics card's cooling needs attention.", "It got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help - by a service shop if you are not sure."),
         "g_too_hot": ("Stopped: the graphics card reached 90 °C.", "That is too hot. Clean the fans and air vents before a long game; a service shop can renew the thermal paste."),
+        "g_spot_hot": ("Stopped: the graphics card's hot spot reached 105 °C.", "Its hottest point is too hot. Clean the fans and air vents; if it stays, a service shop can renew the thermal paste."),
+        "g_idle": ("The graphics card's test did not start.", "The card stayed almost idle, so there is no score. Close other full-screen programs and try again."),
         "g_no_temp": ("No graphics card temperature.", "Lmonitor reads it from the graphics driver; this card did not give one."),
     }
 
@@ -386,7 +548,8 @@ class CoolingTest:
         try:
             items = self.load_all()
             items.append(result)
-            write_file(self.path, json.dumps(items[-self.KEEP:]))
+            old = [x for x in items[:-self.KEEP] if (x.get("rel") or {}).get("first")]       # the baselines
+            write_file(self.path, json.dumps(old[-self.KEEP:] + items[-self.KEEP:]))
         except Exception:
             Logger.error("cooling test save")
 
@@ -399,17 +562,36 @@ class CoolingTest:
         except Exception:
             Logger.error("cooling test delete")
 
+    def tag(self, when, tag):
+        """Put a tag on a saved test, or take it off again (CoolingSmart.TAGS)."""
+        if tag not in CoolingSmart.TAGS:
+            return
+        items = self.load_all()
+        for x in items + ([self.result] if self.result else []):
+            if x.get("when") == when:
+                t = [y for y in (x.get("tags") or []) if y != tag]
+                x["tags"] = t if tag in (x.get("tags") or []) else t + [tag]
+        try:
+            write_file(self.path, json.dumps(items))
+        except Exception:
+            Logger.error("cooling test tag")
+
     @staticmethod
     def compare(a, b):
         """b against a (before -> after): differences of what both measured; None = not measured."""
         d = lambda k: None if a.get(k) is None or b.get(k) is None else b[k] - a[k]
         return {k: d(k) for k in ("cpu_end", "cpu_max", "clk_end", "clk_drop", "score", "fan_max",
-                                  "gpu_end", "gpu_max", "gclk_end", "cpu_score", "gpu_score")}
+                                  "gpu_end", "gpu_max", "gclk_end", "cpu_score", "gpu_score", "spot_max")}
 
     def previous(self, result):
         """The saved test before `result` of the same kind (old results without a kind are processor
         tests), for "against your last test"; None if there is none."""
+        if result.get("cond"):          # 1.41.1: only like with like (same parts, power, mode)
+            same = [x for x in self.load_all() if (x.get("when") or 0) < (result.get("when") or 0) and x.get("score") is not None
+                    and CoolingSmart.similar(x, result)]
+            return max(same, key=lambda x: x["when"]) if same else None
         kind = result.get("kind", "cpu")
-        same = [x for x in self.load_all() if x.get("kind", "cpu") == kind and x.get("when") != result.get("when")
+        # (a test without a time limit only against another one: a longer load gets warmer)
+        same = [x for x in self.load_all() if x.get("kind", "cpu") == kind and bool(x.get("endless")) == bool(result.get("endless")) and x.get("when") != result.get("when")
                 and (x.get("when") or 0) < (result.get("when") or 0)]
         return same[-1] if same else None

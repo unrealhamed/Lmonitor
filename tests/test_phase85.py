@@ -32,7 +32,7 @@ chk("no Style or Density rows", 'model: ["Bar", "Card"]' not in op and "backend.
 chk("graph settings under Advanced, bar settings hidden for the Graph preset",
     "visible: page.advanced && page.isGraph" in op and "visible: page.advanced && !page.isGraph" in op)
 chk("Graph 1 / Graph 2: preview, place and hotkey follow the pick",
-    "backend.placeHud(page.hudN" in op and 'backend.setHudSetting(page.hudN, "hud_pos"' in op
+    'backend.setHudSetting(page.hudN, "hud_pos"' in op
     and "page.hudN = i" in op)
 chk("no 'Gaming HUD' style and no second place grid", "Gaming HUD" not in hs and "PosGrid" not in hs and '"hud_style"' not in hs)
 chk("second graph overlay can be switched on there", 'backend.setHudSetting(1, "hud_on"' in hs)
@@ -54,7 +54,7 @@ chk("more fans than the family has: neutral, 'reported'", hl.chassis("laptop", s
 
 # ---- 5. Cooling test page
 ct = read(*Q, "pages", "CoolingTestPage.qml")
-i = ct.index('text: Tr.t("Name, e.g. Before cleaning")')
+i = ct.index('text: Tr.t("Name (optional)")')
 chk("the hint inside the name field is not flipped twice", "transform" not in ct[i:i + 200] and ct.count("xScale: Tr.rtl ? -1 : 1") == 1)
 chk("saved tests: Select, pick, Delete with a question", all(x in ct for x in (
     'objectName: "coolSelect"', "page.togglePick(w)", 'objectName: "coolDelete"', "tools.coolingDeleteMany(page.pickedList())", "ConfirmButton")))
@@ -149,7 +149,7 @@ chk("page: one F9 row for every overlay, no 'See it now' / F10 / seconds",
 chk("page: the box is called 'Choose your overlay'", 'Tr.t("Choose your overlay")' in op and "Start from a preset" not in op)
 i = op.index('objectName: "barShows"')
 chk("Custom: Position and Hotkey up top like the other presets, the bar's numbers and design under Advanced",
-    op.index('title: "Position"') < op.index('objectName: "advanced"') < i < op.index('title: "Design"') and "id: designCol" in op and 'page.preset !== "custom"' not in op
+    op.index('objectName: "placeCard"') < op.index('objectName: "advanced"') < i < op.index('title: "Design"') and "id: designCol" in op and 'page.preset !== "custom"' not in op
     and 'if (modelData.key === "custom") page.advanced = true' in op)
 chk("Advanced: a big button with an icon and what is inside", 'Tr.t("Advanced settings")' in op and 'name: "sliders"' in op and "Disclose" not in op)
 hs = read(*Q, "components", "HudSettings.qml")
@@ -199,8 +199,13 @@ chk("the result is compared with the last test of the same kind", prev is not No
     and CT2.compare(prev, c4.result)["gpu_end"] is not None)
 chk("old results without a kind count as processor tests", c4.previous({"kind": "cpu", "when": 9e12}) is None)
 k = E.FmaKernel.code()
-chk("the heavy loop: AVX multiply-adds, only ymm0-5, ends with vzeroupper + ret",
-    bytes.fromhex("C4E25DB8C5") in k and k.endswith(bytes.fromhex("C5F877C3")) and len(k) < 256)
+chk("the heavy loop: 112 multiply-adds, xmm6-15 saved and restored, ends with vzeroupper + ret (1.41.1)",
+    k.startswith(bytes.fromhex("4881ECA8000000")) and k.endswith(bytes.fromhex("4881C4A8000000C5F877C3")) and len(k) < 4096)
+import ctypes as _ct
+_keep, _at = E.FmaKernel.data()
+if E.FmaKernel.get():
+    E.FmaKernel.get()(1000, _at)
+chk("... it runs and its numbers stay small", all(abs(x) < 1000 for x in (_ct.c_float * 2048).from_address(_at)))
 ld = E.CpuLoad5(); ld.start(3)
 time.sleep(0.4)
 chk("the processor load runs (heavy where the processor has AVX2) and stops", ld.running and ld.heavy in (True, False))
@@ -215,7 +220,7 @@ chk("the shader is compiled and ships beside the window", _os.path.exists(_os.pa
     and 'fragmentShader: "gpuload.frag.qsb"' in read(*Q, "GpuLoad.qml"))
 cp = read(*Q, "pages", "CoolingTestPage.qml")
 chk("page: choose, battery warning, time ring, phases, both parts live, rings for the score, against the last test",
-    all(x in cp for x in ('objectName: "coolKinds"', 'objectName: "coolBattery"', "component Ring", 'objectName: "coolPhases"',
+    all(x in cp for x in ('objectName: "coolKinds"', 'o: "coolBattery"', "component Ring", 'objectName: "coolPhases"',
                           "component LivePart", 'objectName: "coolVsLast"', "page.padded(page.d.gline)")))
 need = ("Both", "Warming up", "Holding the load", "Last minute", "left", "not under load", "Against your last test", "Processor + graphics card",
         "Your laptop runs on its battery, so Windows holds its power back. Plug it in for a real result.")
@@ -229,10 +234,10 @@ chk("report: Compare / Share / more at the top, beside the name", sp.index("id: 
 chk("report: one coloured line, the key numbers with the hottest temperatures",
     "page.toneColor" in sp and "columns: width < 520 ? 2 : 4" in sp and '"Hottest"' in sp and "page.rep.c_max" in sp and "page.rep.g_max" in sp)
 chk("report: drops, 1% low and heat on the chart", "drops: chartBox.temps ? [] : (chartBox.ch.drops || [])" in sp and "bands: chartBox.ch.heat || []" in sp
-    and "level: !chartBox.temps && page.known(page.rep.low1)" in sp)
+    and "level: chartBox.temps || chartBox.ft || !page.known(page.rep.low1) ? -1" in sp)
 chk("report: noticed and what would help apart, the note behind an i", sp.count("ListGroup {") >= 3 and "Show the measurements" not in sp and "page.tipOpen" in sp)
 chk("list: day headers, coloured FPS, a small line (upright in Persian)", "row.newDay" in sp and "page.fpsTone(row.se.tone)" in sp and "id: spark" in sp
-    and "Math.max(340, Math.min(420, page.width * 0.31))" in sp and "property real top" not in sp)
+    and "Math.max(300, Math.min(420, page.width * 0.31))" in sp and "property real top" not in sp)
 chk("compare: its result shows right under the buttons that start it (not at the end of a long report)",
     sp.index("id: headActs") < sp.index("id: cmpBox") < sp.index("id: verdictBox") and "Card {                                           // ---- comparison" not in sp
     and "page.reload(); flick.contentY = 0" in sp)
@@ -248,4 +253,5 @@ miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, Sessions %s" % (miss or ""), not miss)
 
 print("\n%d passed, %d failed" % (ok, bad))
-sys.exit(1 if bad else 0)
+sys.stdout.flush()
+_os._exit(1 if bad else 0)      # (a plain exit could meet the sensor library still loading in its thread)

@@ -115,10 +115,18 @@ class PresentQueue:
 class FpsMonitor:
     IGNORE = {"dwm.exe", "explorer.exe", "lmonitor.exe", "systemmonitor.exe", "python.exe",
               "pythonw.exe", "presentmon.exe"}
+    # 1.41.1: the parts of Windows itself (lock screen, taskbar, Start, search, the on-screen keyboard ...): never a
+    # game, and an old session one of them left behind is not shown (SessionStore.list)
+    SHELL = {"lockapp.exe", "logonui.exe", "explorer.exe", "dwm.exe", "shellexperiencehost.exe", "shellhost.exe",
+             "startmenuexperiencehost.exe", "startmenu.exe", "searchhost.exe", "searchapp.exe", "searchui.exe",
+             "textinputhost.exe", "applicationframehost.exe", "systemsettings.exe", "sihost.exe", "ctfmon.exe",
+             "widgets.exe", "widgetboard.exe", "widgetservice.exe", "gamebar.exe", "gamebarftserver.exe",
+             "gamebarpresencewriter.exe", "peopleexperiencehost.exe", "screenclippinghost.exe", "snippingtool.exe",
+             "screensketch.exe", "consent.exe", "credentialuibroker.exe", "useroobebroker.exe", "lockscreen.exe",
+             "taskmgr.exe", "winlogon.exe", "csrss.exe", "windowsinternal.composableshell.experiences.textinput.inputapp.exe"}
     # drawn often but never a game (also ignored by game sessions)
     NOT_GAMES = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe",
-                 "msedgewebview2.exe", "searchhost.exe", "startmenuexperiencehost.exe",
-                 "shellexperiencehost.exe", "textinputhost.exe", "applicationframehost.exe"}
+                 "msedgewebview2.exe"} | SHELL
 
     class ProcData:
         __slots__ = ("recent", "graph", "total_ms", "count", "last", "low",
@@ -296,7 +304,10 @@ class FpsMonitor:
                 skip += ["--exclude", name]
             self.proc = subprocess.Popen(
                 [Paths.PRESENTMON, "--output_stdout", "--no_console_stats", "--qpc_time_ms",
-                 "--session_name", self.SESSION, "--stop_existing_session", "--no_track_gpu", "--no_track_input"] + skip,
+                 "--session_name", self.SESSION, "--stop_existing_session", "--no_track_gpu", "--no_track_input",
+                 # 1.41.1: without these two PresentMon has no FrameType / MsPCLatency columns at all (0 samples in
+                 # real games); both only listen to events a game or driver already sends
+                 "--track_frame_type", "--track_pc_latency"] + skip,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
                 errors="replace", bufsize=1,

@@ -53,7 +53,7 @@ from lmonitor.backend import Backend
 b = Backend()
 w = b.missing_why()
 chk("backend: a reason for cpu / fan / gpu / fps", set(w) == {"cpu", "fan", "gpu", "fps"} and all("text" in x for x in w.values()))
-chk("backend: the reason rides along with every second's data", '"why": self.missing_why()' in read("lmonitor", "backend.py"))
+chk("backend: the reason rides along with every second's data", 'why = self.missing_why()' in read("lmonitor", "backend.py"))
 br = read("lmonitor", "qt", "bridge.py")
 chk("bridge: fixMissing does admin / pawnio / presentmon only",
     "def fixMissing(self, fix):" in br and 'fix == "admin"' in br and 'fix == "pawnio"' in br and 'fix == "presentmon"' in br)
@@ -61,7 +61,7 @@ chk("bridge: PresentMon restarts off the window's thread", 'target=self._b.resta
 
 # ---- 3. where the "i" shows (and where not)
 lp, hw, ov = read("lmonitor/qt/qml/yourpc/LivePanel.qml"), read("lmonitor/qt/qml/pages/HardwarePage.qml"), read("lmonitor/qt/qml/pages/OverlayPage.qml")
-chk("Home: CPU / GPU temperature and the fans", lp.count("WhyDot {") == 2 and 'kind: "fan"' in lp)
+chk("Home: CPU / GPU temperature (the fans are on the map, 1.41.1)", lp.count("WhyDot {") == 1)
 chk("Hardware: CPU, GPU and fans", hw.count("whyKind:") == 3)
 chk("Overlay page: the preview lists what shows -- in games", 'objectName: "missingRow"' in ov and "WhyDot" in ov)
 clean = all("WhyDot" not in read("lmonitor/qt/qml", p) for p in ("OverlayWindow.qml", "HudWindow.qml",
@@ -106,7 +106,7 @@ chk("bridge: onboardPending / onboardDone", "def onboardPending(self):" in br an
 # ---- 5. Persian texts
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")
 need = list(M.TEXTS.values()) + ["Why it shows --", "Shows -- in games:", "Restart as administrator", "Install PawnIO",
-        "Restart the frame counter", "Step", "Skip", "Your sensors", "Pick your overlay", "Your hotkey", "Works",
+        "Restart the frame counter", "Skip", "Your sensors", "Pick your overlay", "Your hotkey", "Works",
         "Checking...", "Not available", "Start using Lmonitor", "Your games are recorded by themselves",
         "CPU temperature and power", "Graphics card temperature", "Frame counter (FPS in games)"]
 miss = [k for k in need if ('"%s":' % k) not in fa]

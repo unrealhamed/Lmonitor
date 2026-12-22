@@ -1,6 +1,7 @@
 import QtQuick
 import Lmonitor
 import "../../components"
+import "../fmt.js" as F
 
 // A label of a detail picture: the dot appears, the line draws itself to the label column,
 // then the name, the value (its number counts up the first time) and one line under it.
@@ -66,7 +67,7 @@ Item {
         opacity: l.k
         transform: Translate { x: -8 * (1 - l.k) }
         Text { x: l.lx; y: l.ly - 17; width: 230
-               text: l.latin ? l.name.toUpperCase() : Tr.t(l.name)
+               text: l.latin ? F.caps(l.name) : Tr.t(l.name)
                color: Tokens.ypCaps; font.family: Tokens.font; font.pointSize: l.latin ? 7.875 : 8.625
                font.weight: Font.Bold; font.letterSpacing: l.latin ? 1.2 : 0 }
         Text { x: l.lx; y: l.ly - 2; width: 230

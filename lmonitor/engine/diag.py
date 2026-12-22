@@ -665,6 +665,14 @@ class Missing:
         return {"cause": cause, "text": cls.TEXTS[cause], "fix": cls.FIXES.get(cause, "")}
 
     @staticmethod
+    def state(kind, why, reads):
+        """ok / wait (still starting) / missing (1.41.1). The frame counter is fine when only a game is missing."""
+        cause = why.get("cause")
+        if reads or (kind == "fps" and cause in ("nogame", "unsupported")):
+            return "ok"
+        return "wait" if cause == "reading" else "missing"
+
+    @staticmethod
     def cause(kind, f):
         if kind in ("cpu", "fan"):
             if f.get("loading"):

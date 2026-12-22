@@ -20,7 +20,7 @@ Item {
 
     // the detail scenes that exist (others: the part is only zoomed)
     readonly property var available: ["GpuExploded", "CpuCores", "RamSticks", "NvmeBoard", "SataBoard",
-                                      "HddPlatter", "LaptopChips", "BatteryCells"]
+                                      "HddPlatter", "DriveBox", "LaptopChips", "BatteryCells"]
     readonly property bool fx: GraphicsInfo.api !== GraphicsInfo.Software
     property real ox: width / 2
     property real oy: height / 2

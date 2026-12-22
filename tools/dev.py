@@ -15,7 +15,9 @@ usage (from the project folder):
                                                    picture of the laptop drawing for a model (no window)
   python tools/dev.py smoke                        the real window through every page, setting, the clock
                                                    menu and the overlays (tests/ui_smoke/smoke.py, ~4 min)
-  python tools/dev.py release --en "..." --fa "..." [--no-smoke]
+  python tools/dev.py release --en "..." --fa "..." --tests "NN NN" | --full [--no-smoke]
+                                                (--tests: only the changed parts; --full: the whole app + smoke,
+                                                 only when the user asks for it)
                                                    check, tests, the window test (smoke), build the
                                                    installer, sign the mandatory update file with these
                                                    reasons, check it - the files for the GitHub release
@@ -233,10 +235,17 @@ def cmd_release(args):
     if not os.path.exists(log) or not re.search(r"^## %s$" % re.escape(ver), open(log, encoding="utf-8").read(), re.M):
         print("CHANGELOG.md has no \"## %s\" part yet (see docs/RELEASE_TEMPLATE.md)" % ver)
         return 1
-    if cmd_check() or cmd_test([]):
+    # the user's rule (2026-12-22): a build tests only what the changes can affect (--tests "90 86 ..."); the whole
+    # suite and the full window test run only with --full, when the user asks for a test of the whole app
+    full = "--full" in args
+    picked = args[args.index("--tests") + 1].replace(",", " ").split() if "--tests" in args else []
+    if not full and not picked:
+        print("release needs --tests \"NN NN\" (the parts that changed) or --full (the whole app, when the user asks)")
+        return 2
+    if cmd_check() or cmd_test([] if full else picked):
         print("== stopped: fix the failing checks first")
         return 1
-    if "--no-smoke" not in args:
+    if full and "--no-smoke" not in args:
         print("== the window test (about 4 minutes; keep the PC unlocked)")
         if cmd_smoke([]):
             print("== stopped: the window test failed (or use --no-smoke when it cannot run now)")

@@ -61,7 +61,7 @@ Item {
             return {kicker: Tr.t("Heatsink"), kc: Tokens.ypWarm, title: Tr.t("Heat pipes"),
                     context: Tr.t(G.discrete ? "Shared by the CPU and the GPU" : "Cools the CPU"),
                     stats: [stat(Tr.t("Heatsink, est."), F.known(sink) ? "≈ " + sink + " °C" : F.DASH),
-                            stat(Tr.t("Fans"), fans.length ? F.rpm(F.avg(fans)) : F.DASH),
+                            stat(Tr.t("Fans"), fans.length ? F.fans(fans) : F.DASH),
                             stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)),
                             stat(Tr.t("GPU"), G.discrete ? F.temp(gpu.temp) : F.DASH, Tokens.ypTemp(gpu.temp, "gpu")),
                             stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH)],
@@ -120,14 +120,12 @@ Item {
                          : Tr.t("Plenty of free memory right now."),
                     spark: null}
         }
-        if (p === "nvme" || p === "ssd" || p === "hdd" || p === "nvme2") {
-            var dv = (hw.drives || []).filter(function (x) { return x.kind !== "usb" })
-            var list = dv.filter(function (x) { return p === "ssd" ? x.kind !== "nvme" && x.kind !== "hdd" : x.kind === (p === "hdd" ? "hdd" : "nvme") })
-            var dd = (p === "nvme2" ? list[1] : list[0]) || dv[0] || {}
+        if (["nvme", "m2sata", "ssd", "hdd", "drive"].indexOf(p) >= 0) {
+            var dv = F.driveList(hw), dd = F.driveOf(hw, p)
             var dl = yp.drives && dd.id !== undefined ? yp.drives[dd.id] || {} : {}
             var low = F.known(dl.free_gb) && dd.size_gb && dl.free_gb / dd.size_gb < 0.1
-            var kind = dd.kind === "nvme" ? "NVMe" : dd.kind === "hdd" ? Tr.t("Hard drive") : dd.kind === "sata_ssd" ? "SATA SSD" : Tr.t(F.driveLabel(dd.kind))
-            return {disk: dd.id,
+            var kind = Tr.t(F.driveType(dd))
+            return {disk: dd.id, others: dv.filter(function (x) { return x !== dd && x.id !== dd.id }),
                     kicker: Tr.line(Tr.t(dd.letters && dd.letters.indexOf("C:") >= 0 ? "System drive" : "Drive") + (dd.letters && dd.letters.length ? " · " + dd.letters.join(" ") : "")),
                     kc: Tokens.ypRead, title: dd.model || kind,
                     context: F.join([kind, F.size(dd.size_gb)]),
@@ -181,7 +179,7 @@ Item {
             var fi = yp.fan_info || {}
             var n = fans.length || (F.known(fi.count) ? fi.count : 0)   // the count can be known without the speeds
             return {kicker: Tr.t("Cooling"), kc: Tokens.ypRead,
-                    title: n ? Tr.line(n + Tr.t(n === 1 ? " fan" : " fans") + (fans.length ? " · " + F.rpm(F.avg(fans)) : "")) : Tr.t("Fans"),
+                    title: n ? Tr.line(n + Tr.t(n === 1 ? " fan" : " fans") + (fans.length ? " · " + F.fans(fans) : "")) : Tr.t("Fans"),
                     context: laptop ? Tr.t("Air in from the bottom, out through the back vents") : Tr.t("Air in at the front, out at the back and top"),
                     stats: fans.slice(0, 6).map(function (v, i) { var nm = (yp.fan_names || [])[i]
                         return stat(nm ? Tr.line(Tr.rtl ? Tr.t("fan") + " " + Tr.t(nm) : nm + " " + Tr.t("fan"))
@@ -221,7 +219,7 @@ Item {
         }
         if (p === "board") {
             var S = hw.system || {}, st0 = hw.ram ? hw.ram.sticks || [] : []
-            var nv = (hw.drives || []).filter(function (d) { return d.kind === "nvme" }).length
+            var nv = (hw.drives || []).filter(function (d) { return F.isM2(d) }).length
             var size = ((hw.chassis || {}).key || "")
             return {kicker: Tr.t("Motherboard"), kc: Tokens.accent,
                     title: S.board || Tr.t("Model not reported"),
@@ -247,7 +245,7 @@ Item {
         }
         var s = laptop
             ? [stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), gpuStat(G.discrete),
-               stat(Tr.t("Battery"), bat ? F.pct(bat.pct) : F.DASH, Tokens.accent), stat(Tr.t("Fans"), fans.length ? F.rpm(F.avg(fans)) : F.DASH),
+               stat(Tr.t("Battery"), bat ? F.pct(bat.pct) : F.DASH, Tokens.accent), stat(Tr.t("Fans"), fans.length ? F.fans(fans) : F.DASH),
                stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH)]
             : [stat("FPS", g ? String(g.fps) : F.DASH, Tokens.accent), stat(Tr.t("1% low"), g && g.low ? String(g.low) : F.DASH),
                stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH),
@@ -262,10 +260,10 @@ Item {
                 sl: laptop ? Tr.t("CPU temperature") : Tr.t("GPU temperature")}
     }
 
-    readonly property var icons: ({cpu: "chip", gpu: "gpu", ram: "ram", nvme: "disk", nvme2: "disk", ssd: "disk", hdd: "hdd", battery: "battery",
+    readonly property var icons: ({cpu: "chip", gpu: "gpu", ram: "ram", nvme: "disk", m2sata: "disk", drive: "disk", ssd: "disk", hdd: "hdd", battery: "battery",
                                    fans: "fan", pipes: "thermo", board: "board", psu: "psu"})
     readonly property var goal: ({cpu: ["Graphs", "Open graphs"], gpu: ["Graphs", "Open graphs"], ram: ["Graphs", "Open graphs"], fans: ["Graphs", "Open graphs"], pipes: ["Graphs", "Open graphs"],
-                                  nvme: ["Storage", "Open Storage"], nvme2: ["Storage", "Open Storage"], ssd: ["Storage", "Open Storage"], hdd: ["Storage", "Open Storage"]})[shown]
+                                  nvme: ["Storage", "Open Storage"], m2sata: ["Storage", "Open Storage"], drive: ["Storage", "Open Storage"], ssd: ["Storage", "Open Storage"], hdd: ["Storage", "Open Storage"]})[shown]
                                  || ["Hardware", "Hardware details"]
     Flickable {
         anchors.fill: parent; contentHeight: body.height + 8; clip: true
@@ -352,6 +350,25 @@ Item {
                                                 color: modelData.pct >= 90 ? Tokens.ypRed : Tokens.ypRead } }
                         Text { y: 26; text: F.known(modelData.free) ? Tr.line(partsR.bsize(modelData.free) + " " + Tr.t("free")) : (modelData.fs ? "" : Tr.t("no readable volume"))
                                color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 10 }
+                    }
+                }
+            }
+        }
+        Rise {                                              // the PC's other drives, each with its own type
+            id: othersR
+            readonly property var list: pn.c && pn.c.others ? pn.c.others : []
+            width: pn.colW; height: othersCol.height; visible: list.length > 0
+            Column {
+                id: othersCol; width: parent.width; spacing: 6
+                Text { text: Tr.line(Tr.t("Other drives") + " · " + othersR.list.length); color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.Bold }
+                Repeater {
+                    model: othersR.list
+                    Item {
+                        width: othersCol.width; height: 34
+                        Text { width: parent.width * 0.68; elide: Text.ElideRight; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                               text: Tr.line(F.join([Tr.t(F.driveType(modelData)), (modelData.letters || []).join(" ")])) }
+                        Text { anchors.right: parent.right; text: F.size(modelData.size_gb) || F.DASH; color: Tokens.ypText; font.family: Tokens.font; font.pixelSize: 12 }
+                        Text { y: 17; width: parent.width; elide: Text.ElideRight; text: modelData.model || ""; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11 }
                     }
                 }
             }

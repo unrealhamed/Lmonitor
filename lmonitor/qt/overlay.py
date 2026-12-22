@@ -12,6 +12,7 @@ import time
 from PySide6.QtCore import QObject, Qt, QTimer, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
 
+from lmonitor.qt import displays
 from lmonitor.engine import Logger, OverlayPresets, Settings, WinApi
 
 VK_F9 = 0x78
@@ -141,6 +142,13 @@ class OverlayHost(QObject, _Slide):
 
     def screen_names(self):
         return [s.name() for s in QGuiApplication.screens()]
+
+    def screen_labels(self):
+        """The same displays, named for people ("Built-in display", never "B156HAN15.H")."""
+        return displays.labels([(s.name(), s.geometry().x(), s.geometry().y()) for s in QGuiApplication.screens()])
+
+    def screen_hz(self):
+        return [round(s.refreshRate()) for s in QGuiApplication.screens()]
 
     def _target(self):
         """Resting position (logical px) of the bar."""
@@ -292,6 +300,39 @@ VK_LBUTTON = 0x01
 HUD_MARGIN = 16          # px from the screen edge (logical)
 
 
+HUD_SNAP = 48            # px: two graph overlays this close to one line stand on that line
+HUD_GAP = 10             # px between them
+
+
+def hud_place(x, y, w, h, area, other=None):
+    """Where a graph overlay of w x h asked for at (x, y) stands (1.41.1): always HUD_MARGIN away from the edges of its
+    screen (area: x, y, w, h), and in line with the other graph overlay (its x, y, w, h) when they are close - one over
+    the other on the same right / left edge, never on top of each other."""
+    l, t = area[0] + HUD_MARGIN, area[1] + HUD_MARGIN
+    r, b = area[0] + area[2] - HUD_MARGIN, area[1] + area[3] - HUD_MARGIN
+
+    def inside(x, y):
+        return max(l, min(r - w, x)), max(t, min(b - h, y))
+    x, y = inside(x, y)
+    if other is not None:
+        ox, oy, ow, oh = other
+        if abs(x + w - ox - ow) <= HUD_SNAP:
+            x = ox + ow - w
+        elif abs(x - ox) <= HUD_SNAP:
+            x = ox
+        elif abs(y - oy) <= HUD_SNAP:                   # side by side: the same top line
+            y = oy
+        if x < ox + ow + HUD_GAP and ox < x + w + HUD_GAP and y < oy + oh + HUD_GAP and oy < y + h + HUD_GAP:
+            if oy + oh + HUD_GAP + h <= b:              # under it, over it, else on the side with room
+                y = oy + oh + HUD_GAP
+            elif oy - HUD_GAP - h >= t:
+                y = oy - HUD_GAP - h
+            else:
+                x = ox - HUD_GAP - w if ox - HUD_GAP - w >= l else ox + ow + HUD_GAP
+        x, y = inside(x, y)
+    return int(x), int(y)
+
+
 class HudHost(QObject, _Slide):
     """One graph overlay window (there are two): placement, click-through, a slide in and out
     (1.41.0; F9 is read by OverlayHost), and dragging. It floats: put the mouse on its top edge and drag it - no button, no key.
@@ -307,6 +348,7 @@ class HudHost(QObject, _Slide):
         self.index = index
         self.p = Settings.HUD_PREFIXES[index]    # "hud_" / "hud2_"
         self.win = None
+        self.other = None                    # the other graph overlay's host (app.py): the second one lines up with the first
         self.grab = False                    # the window takes the mouse right now
         self._drag = False                   # the button is down on it
         self._ticks = 0
@@ -357,9 +399,10 @@ class HudHost(QObject, _Slide):
             fx, fy = OverlayHost.place_of(pos)
             x = g.x() + HUD_MARGIN + (g.width() - ww - 2 * HUD_MARGIN) * fx
             y = g.y() + HUD_MARGIN + (g.height() - wh - 2 * HUD_MARGIN) * fy
-        x = max(g.x(), min(g.x() + g.width() - ww, x))
-        y = max(g.y(), min(g.y() + g.height() - wh, y))
-        return int(x), int(y)
+        o, first = self.other, None
+        if self.index == 1 and o is not None and o.win is not None and o.wanted() and o.screen().name() == sc.name():
+            first = (*o._target(), int(o.win.width()), int(o.win.height()))
+        return hud_place(x, y, ww, wh, (g.x(), g.y(), g.width(), g.height()), first)
 
     @Slot()
     def apply(self):
@@ -375,6 +418,8 @@ class HudHost(QObject, _Slide):
                     w.setPosition(*self._target())
             elif w.isVisible():
                 self._slide_out()
+            if self.index == 0 and self.other is not None:      # the second one follows the first
+                self.other.apply()
         except Exception:
             Logger.error("qt hud apply")
 
@@ -436,6 +481,7 @@ class HudHost(QObject, _Slide):
         if self._drag and not down and w.isVisible():
             if (w.x(), w.y()) != self._target():
                 self.saveMoved()
+                w.setPosition(*self._target())      # the margin and the line with the other one (hud_place)
             if not grab:
                 self._drag = False
         if grab != self.grab:

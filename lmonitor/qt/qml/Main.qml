@@ -272,6 +272,7 @@ Window {
             width: tabRow.width + 6; height: 34; radius: 11; color: Tokens.well
             Rectangle {                 // the chosen tab: a raised tile that slides
                 id: tabTile
+                objectName: "tabTile"           // the reference pictures wait until it has arrived
                 property Item at: null
                 visible: at !== null
                 x: at ? at.x + 3 : 3; y: 3; width: at ? at.width : 0; height: 28; radius: 8
@@ -316,8 +317,9 @@ Window {
     width: toolbar.width + 32; height: parent.height - y
     Loader {
         id: content
-        // like the design: a page is at most 1120 wide, in the middle; the drawing of the PC takes all
-        width: win.page === 0 ? toolbar.width : Math.min(1120, toolbar.width)
+        // a page grows with the window up to 1560 wide (1.41.1: was 1120 - a wide window kept a third of it empty),
+        // in the middle; pages lay out in more columns when wide. The drawing of the PC takes all.
+        width: win.page === 0 ? toolbar.width : Math.min(1560, toolbar.width)
         x: (parent.width - width) / 2; y: 8; height: parent.height - y - (win.page === 0 ? 14 : 0)
         source: win.pages[win.page].src
         opacity: 0
@@ -377,7 +379,9 @@ Window {
     Shortcut { sequence: "Escape"; enabled: why.visible; onActivated: why.close() }
     // 1.41.0: share a game session as a picture (components/ShareDialog.qml)
     property int shareSid: -1                    // the session being shared (-1: the share box is closed)
-    function openShare(sid) { shareSid = sid }
+    function openShare(sid) { shareCool = 0; shareSid = sid }
+    property real shareCool: 0                  // 1.41.1: or a cooling test (its "when")
+    function openCoolShare(when) { shareCool = when; shareSid = 0 }
     ErrorReport {                               // 1.41.0: a new error can be reported (never by itself)
         id: errReport
         z: 54
@@ -392,7 +396,7 @@ Window {
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
         sourceComponent: ShareDialog {
-            sid: win.shareSid
+            sid: win.shareSid; cool: win.shareCool
             onSidChanged: if (sid < 0) win.shareSid = -1
         }
     }

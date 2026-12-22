@@ -3,6 +3,7 @@
 Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in behaviour).
 No window code lives here."""
 import ctypes
+import json
 import os
 import re
 import struct
@@ -314,6 +315,11 @@ class NetMeter:
         self._stop = threading.Event()
         self._thread = None
 
+    @property
+    def today_file(self):
+        """Today's part of Windows' records, as they were last read (NetUsage.keep_today)."""
+        return os.path.splitext(self.path)[0] + "_today.json"
+
     def _con(self):
         return db_open(self.path, "CREATE TABLE IF NOT EXISTS slots (t INTEGER PRIMARY KEY, down INTEGER, up INTEGER)")
 
@@ -327,6 +333,10 @@ class NetMeter:
                 con.commit()
             finally:
                 con.close()
+            try:
+                os.remove(self.today_file)
+            except OSError:
+                pass
 
     def tick(self, now=None):
         """One reading: the bytes since the last one go to the slot of `now`."""
@@ -445,6 +455,7 @@ class NetUsage:
         self.busy = False
         self.version = 0
         self._lock = threading.Lock()
+        self._kept = None                   # today's records of an earlier read (keep_today): {"newest", "rows"}
 
     # ---- names
     @classmethod
@@ -586,6 +597,7 @@ class NetUsage:
             rows, newest = self.parse(net, ids)
             with self._lock:
                 self.rows, self.newest, self.loaded, self.error = rows, newest, time.time(), ""
+            self.keep_today()
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
@@ -614,12 +626,47 @@ class NetUsage:
         return True
 
     # ---- views (plain data)
-    def _all_rows(self):
-        """Windows' records + Lmonitor's own count for the time after Windows' newest record."""
+    def keep_today(self):
+        """Today's part of Windows' records is kept in a small file: after a restart today's total is whole at once,
+        before (or without) a new read of Windows' records."""
+        if self.meter is None or not self.newest:
+            return
+        d0 = self.day_start(time.time())
+        try:
+            with open(self.meter.today_file, "w", encoding="utf-8") as f:
+                json.dump({"newest": self.newest, "rows": [r for r in self.rows if r[0] >= d0]}, f)
+        except OSError:
+            Logger.error("network: today's records")
+
+    def _kept_today(self, now=None):
+        """-> (rows, their newest record) kept earlier today, or None (nothing kept, or from another day)."""
+        if self.meter is None:
+            return None
+        if self._kept is None:
+            try:
+                with open(self.meter.today_file, encoding="utf-8") as f:
+                    k = json.load(f)
+                self._kept = {"newest": float(k["newest"]), "rows": [(float(h), str(a), int(d), int(u)) for h, a, d, u in k["rows"]]}
+            except (OSError, ValueError, KeyError, TypeError):
+                self._kept = {"newest": 0.0, "rows": []}
+        d0 = self.day_start(time.time() if now is None else now)
+        rows = [r for r in self._kept["rows"] if r[0] >= d0]
+        return (rows, self._kept["newest"]) if rows else None
+
+    def _all_rows(self, now=None):
+        """The one source of every total (Home, Hardware, Network usage): Windows' records + Lmonitor's own count for the
+        time after the newest of them. The one fallback, while Windows' records are not read: today's records kept
+        from the last read, and Lmonitor's own count for the rest."""
         with self._lock:
             rows, since = list(self.rows), self.newest or 0.0
+        kept = None if self.loaded or rows else self._kept_today(now)
+        d0 = self.day_start(time.time() if now is None else now)
+        if kept:
+            rows = list(kept[0])
         if self.meter is not None:
             for t, down, up in self.meter.slots(since):
+                if kept and d0 <= t < kept[1]:
+                    continue                 # that part of today is in the kept records
                 lt = time.localtime(t)
                 hour = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, lt.tm_hour, 0, 0, 0, 0, -1))
                 rows.append((hour, self.LIVE, down, up))
@@ -629,6 +676,15 @@ class NetUsage:
     def day_start(t):
         lt = time.localtime(t)
         return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+
+    def pending(self):
+        """Windows' records are about to be read and nothing of today is known from them yet: a total now would be too
+        low (only what Lmonitor counted itself)."""
+        return not self.loaded and not self.error and WinApi.is_admin() and self._kept_today() is None
+
+    def today(self, now=None):
+        """Today's traffic since midnight -> {"start", "down", "up"}: the one number every page shows."""
+        return self.days(1, now)[0]
 
     def days(self, n, now=None):
         """The last n days (today last): [{start, down, up}]."""
@@ -640,7 +696,7 @@ class NetUsage:
         starts.reverse()
         idx = {s: i for i, s in enumerate(starts)}
         out = [{"start": s, "down": 0, "up": 0} for s in starts]
-        for hour, _app, down, up in self._all_rows():
+        for hour, _app, down, up in self._all_rows(now):
             i = idx.get(self.day_start(hour))
             if i is not None:
                 out[i]["down"] += down
