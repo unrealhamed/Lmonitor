@@ -72,10 +72,12 @@ Window {
         return -1
     }
     property int page: classicHome ? 1 : 0
-    property var hist: []                    // Back: the pages before (Alt + Left, the mouse's back button)
+    // Back (the button, Alt + Left, the mouse's back button): the places before, {page, y, keep}. 1.42.0: a page
+    // comes back scrolled where it was left (`scroller`) and with what it wants to keep (`keep` / `restore`).
+    property var hist: []
     function show(i, back) {
         if (i < 0 || i === page) return
-        if (!back) { var h = hist.slice(); h.push(page); if (h.length > 40) h.shift(); hist = h }
+        if (!back) { var h = hist.slice(); h.push(place()); if (h.length > 40) h.shift(); hist = h }
         page = i
         var l = Object.assign({}, lastIn); l[groupOf(i)] = i; lastIn = l
     }
@@ -84,16 +86,75 @@ Window {
         show(i, false)
     }
     function goBack() {
-        if (!hist.length) return false
-        var h = hist.slice(); var i = h.pop(); hist = h
-        show(i, true)
+        if (covered) return closeTop()                              // a box over the page: only that one closes
+        if (partOpen && !partDirect) return closeTop()              // an opened part of the drawing first
+        if (!hist.length) return closeTop()
+        var h = hist.slice(); var was = h.pop(); hist = h
+        returning = was
+        show(was.page, true)
+        returning = null
         return true
     }
+    function place() {
+        var it = content.item
+        return {page: page, y: it && it.scroller ? it.scroller.contentY : 0, keep: it && it.keep ? it.keep() : null}
+    }
+    property var returning: null
+    Timer {                                  // the content can come a moment later: until it is long enough (or the user scrolls)
+        id: scrollBack
+        property real y: 0; property real last: 0; property int tries: 0
+        interval: 40; repeat: true
+        function begin(to) { y = to; last = 0; tries = 0; if (to > 0) { step(); restart() } else stop() }
+        function step() {
+            var f = content.item ? content.item.scroller : null
+            if (!f || f.moving || Math.abs(f.contentY - last) > 1) { stop(); return }
+            f.contentY = last = Math.max(0, Math.min(y, f.contentHeight - f.height))
+            if (++tries > 50 || (last >= y - 1 && tries > 5)) stop()
+        }
+        onTriggered: step()
+    }
+    // the keyboard (1.42.0): Tab stays inside a box that covers the page, and the page scrolls to the button it reaches
+    property Item lastFocus: null
+    function inside(it, box) { for (; it; it = it.parent) if (it === box) return true; return false }
+    onActiveFocusItemChanged: {
+        var it = activeFocusItem
+        if (!it || !it.activeFocusOnTab) { lastFocus = it; return }
+        if (covered && inside(it, stage)) {
+            var box = wnOpen ? whatsNew : obOpen ? obLoader : palette.open ? palette : shareSid >= 0 ? shareLoader : why.visible ? why : errReport.visible ? errReport : null
+            var to = box ? box.nextItemInFocusChain(true) : null
+            if (to && inside(to, box)) to.forceActiveFocus()
+            else if (lastFocus && lastFocus !== it) lastFocus.forceActiveFocus()
+            return
+        }
+        lastFocus = it
+        var f = content.item ? content.item.scroller : null
+        if (!f || !inside(it, f.contentItem)) return
+        var y = it.mapToItem(f.contentItem, 0, 0).y, room = 24
+        if (y - room < f.contentY) f.contentY = Math.max(0, y - room)
+        else if (y + it.height + room > f.contentY + f.height) f.contentY = Math.min(Math.max(0, f.contentHeight - f.height), y + it.height + room - f.height)
+    }
+    // what lies over the page, and closing it: the same for Back and Esc (Esc never leaves a page)
+    readonly property bool blocked: introOn || wnOpen || obOpen || backend.update.mandatory === true      // they have buttons of their own
+    readonly property bool covered: blocked || palette.open || why.visible || shareSid >= 0 || errReport.visible
+    readonly property bool partOpen: !!content.item && content.item.objectName === "ypPage" && content.item.openPart !== ""
+    property bool partDirect: false          // opened from another page ("Show on the map"): Back returns there
+    function closeTop() {
+        if (blocked) return false
+        if (palette.open) palette.close()
+        else if (why.visible) why.close()
+        else if (shareSid >= 0) shareSid = -1
+        else if (errReport.visible) errReport.close()
+        else if (partOpen) content.item.close()
+        else return false
+        return true
+    }
+    Connections { target: content.item; ignoreUnknownSignals: true
+                  function onOpenPartChanged() { if (content.item && content.item.openPart === "") win.partDirect = false } }
     Connections { target: backend; function onPageRequested(name) { win.goTo(name) } }
     function goTo(name) { show(indexOfLabel(name), false) }
     // Hardware > a part: Your PC opens with that part (once its drawing is ready)
     property string wantPart: ""
-    function openPart(part) { wantPart = part; show(0, false); partTimer.tries = 0; partTimer.restart() }
+    function openPart(part) { var from = page; wantPart = part; show(0, false); partDirect = from !== 0; partTimer.tries = 0; partTimer.restart() }
     Timer { id: partTimer; property int tries: 0; interval: 250; repeat: true
             onTriggered: {
                 var it = content.item
@@ -102,10 +163,14 @@ Window {
                     stop(); it.open(win.wantPart, -1, -1); win.wantPart = ""
                 } else if (tries > 40) { stop(); win.wantPart = "" }
             } }
-    Shortcut { sequences: ["Alt+Left", StandardKey.Back]; onActivated: win.goBack() }
+    // 1.42.0: "Alt+Left" only once: with StandardKey.Back beside it the key was there twice, and Qt then runs neither
+    Shortcut { sequence: "Alt+Left"; onActivated: win.goBack() }
+    Shortcut { sequence: "Back"; onActivated: win.goBack() }
+    Shortcut { sequence: "Escape"; enabled: !win.blocked && (win.covered || win.partOpen); onActivated: win.closeTop() }
     Shortcut { sequence: "Ctrl+K"; onActivated: palette.toggle() }
     Shortcut { sequence: "Ctrl+F"; onActivated: palette.toggle() }
     onPageChanged: {
+        if (page !== 0) { partTimer.stop(); wantPart = ""; partDirect = false }
         why.close(); hint.owner = null                              // an open explanation belongs to the page that was left
         tools.setPage(pages[page].tool || "")
         backend.setGraphFast(pages[page].live === true)              // 4 readings a second for the live charts
@@ -184,6 +249,11 @@ Window {
         Rectangle {                     // search (Ctrl+K): every page by name
             id: searchBtn
             x: 10; y: 54; width: parent.width - 20; height: 32; radius: 10
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button; Accessible.name: Tr.t("Search")
+            Keys.onSpacePressed: palette.toggle()
+            Keys.onReturnPressed: palette.toggle()
+            FocusRing {}
             color: searchMa.containsMouse ? Qt.tint(Tokens.well, Tokens.fg(0.04)) : Tokens.well
             Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; color: Tokens.dim }
             Text { x: 35; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Search"); color: Tokens.dim
@@ -248,6 +318,11 @@ Window {
             anchors.verticalCenter: parent.verticalCenter
             color: backMa.containsMouse ? Tokens.accentA(0.26) : Tokens.accentA(0.15)
             border.width: 1; border.color: Tokens.accentA(0.45)
+            activeFocusOnTab: visible
+            Accessible.role: Accessible.Button; Accessible.name: Tr.t("Back")
+            Keys.onSpacePressed: win.goBack()
+            Keys.onReturnPressed: win.goBack()
+            FocusRing {}
             Icon { anchors.centerIn: parent; name: "back"; size: 24; stroke: 3; color: Tokens.accent }
             MouseArea { id: backMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: win.goBack() }
@@ -291,6 +366,11 @@ Window {
                         onOnChanged: if (on) tabTile.at = this
                         Component.onCompleted: if (on) tabTile.at = this
                         width: tabTxt.implicitWidth + 30; height: 28
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.PageTab; Accessible.name: tabTxt.text
+                        Keys.onSpacePressed: win.show(modelData, false)
+                        Keys.onReturnPressed: win.show(modelData, false)
+                        FocusRing { gap: 0; radius: 8 }
                         Text { id: tabTxt; anchors.centerIn: parent; text: Tr.t(win.pages[modelData].label)
                                color: parent.on || tabMa.containsMouse ? Tokens.text : Tokens.sub
                                font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold; opacity: parent.on || tabMa.containsMouse ? 1 : 0.85 }
@@ -326,7 +406,12 @@ Window {
         x: (parent.width - width) / 2; y: 8; height: parent.height - y - (win.page === 0 ? 14 : 0)
         source: win.pages[win.page].src
         opacity: 0
-        onLoaded: { opacity = 0; fadeIn.restart() }
+        onLoaded: {
+            opacity = 0; fadeIn.restart()
+            var was = win.returning
+            if (was && was.keep && item.restore) item.restore(was.keep)
+            scrollBack.begin(was ? was.y : 0)
+        }
         NumberAnimation { id: fadeIn; target: content; property: "opacity"; from: 0; to: 1; duration: Motion.reduced ? 0 : 180; easing.type: Easing.OutCubic }
     }
     }
@@ -404,7 +489,6 @@ Window {
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
     }
-    Shortcut { sequence: "Escape"; enabled: why.visible; onActivated: why.close() }
     // 1.41.0: share a game session as a picture (components/ShareDialog.qml)
     property int shareSid: -1                    // the session being shared (-1: the share box is closed)
     function openShare(sid) { shareCool = 0; shareSid = sid }
@@ -468,6 +552,7 @@ Window {
     // closing the window while a mandatory update waits closes Lmonitor (not just to the tray)
     onClosing: function (close) { if (backend.update.mandatory === true) backend.quitApp() }
     WhatsNew {
+        id: whatsNew
         z: 50
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
@@ -478,7 +563,8 @@ Window {
     // the first-run screens (1.41.0): a new install only, after the intro (components/Onboarding.qml)
     property bool obDone: false
     readonly property bool obOpen: shown && !obDone && backend.onboardPending && !introOn && !wnOpen && backend.update.mandatory !== true
-    Loader {                                    // the first-run screens: built only on a new install, while open
+    Loader {
+        id: obLoader                            // the first-run screens: built only on a new install, while open
         z: 51
         active: win.obOpen
         width: win.width / win.zoom; height: win.height / win.zoom

@@ -25,6 +25,14 @@ Item {
     property real controlWidth: ctl.childrenRect.width + (valueT.visible && !valueLow ? valueT.implicitWidth + (ctl.childrenRect.width > 0 ? 8 : 0) : 0)
     default property alias control: ctl.data
     signal clicked()
+    activeFocusOnTab: clickable
+    Accessible.role: clickable ? Accessible.Button : Accessible.StaticText; Accessible.name: Tr.t(title)
+    Keys.enabled: clickable
+    Keys.onPressed: function (e) {
+        if (e.key !== Qt.Key_Space && e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) return
+        e.accepted = true; if (!e.isAutoRepeat) clicked()
+    }
+    FocusRing { gap: -2; radius: 14 }
     width: parent ? parent.width : 400
     implicitHeight: Math.max(minHeight, texts.height + 18, ctl.childrenRect.height + 14)
     height: visible ? implicitHeight : 0

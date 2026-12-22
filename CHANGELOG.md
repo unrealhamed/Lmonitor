@@ -13,6 +13,10 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
   and in order in Persian; the small words beside the parts are easier to read in a small window
 - Sessions: when games cannot be recorded because FPS is not counted, a card on top says why and has a button for it, also with older
   sessions in the list; the button on top no longer says "Records your games" then
+- Back returns to the same place of a page (its scroll, the Hardware tab, the chosen session) and closes an opened part of the
+  drawing first
+- Fixed: Alt + Left did nothing
+- Keyboard: Tab reaches the sidebar, tabs, buttons, switches, choices and sliders, with a visible line around the chosen one
 - Home: the line under the laptop drawing (is this your model's usual layout or a guess) is bigger and easier to read
 - Sessions, before and after: it says when the two cannot be compared fairly (another FPS lock, frame generation on in only one,
   charger or battery), and then calls no number better or worse

@@ -10,6 +10,18 @@ Rectangle {
     property var model: []
     property int index: 0
     signal picked(int i)
+    // the keyboard: Left / Right move the mark, Space / Enter choose (like components/PosGrid.qml)
+    property int mark: 0
+    activeFocusOnTab: true
+    Accessible.role: Accessible.PageTabList; Accessible.name: Tr.t(model[activeFocus ? mark : index] || "")
+    onActiveFocusChanged: if (activeFocus) mark = Math.max(0, index)
+    function move(d) { mark = Math.max(0, Math.min(model.length - 1, mark + (Tr.rtl ? -d : d))) }
+    Keys.onLeftPressed: move(-1)
+    Keys.onRightPressed: move(1)
+    Keys.onSpacePressed: if (mark !== index) picked(mark)
+    Keys.onReturnPressed: if (mark !== index) picked(mark)
+    Keys.onEnterPressed: if (mark !== index) picked(mark)
+    FocusRing {}
     implicitWidth: natural + 6
     width: implicitWidth
     height: 32; radius: 10
@@ -42,6 +54,8 @@ Rectangle {
                 readonly property real need: txt.implicitWidth + 24
                 onNeedChanged: Qt.callLater(root.measure)
                 width: Math.max(10, need + root.extra); height: parent.height
+                Rectangle { anchors.fill: parent; visible: root.activeFocus && root.mark === index; radius: 7; color: "transparent"
+                            border.width: 2; border.color: Tokens.accentA(0.7) }
                 Text { id: txt; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 8); horizontalAlignment: Text.AlignHCenter
                        elide: Text.ElideRight; text: Tr.t(modelData)
                        color: parent.on || segMouse.containsMouse ? Tokens.text : Tokens.sub

@@ -7,6 +7,7 @@ import "../components"
 // the Recycle Bin. Everything else is only measured.
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.storage
     readonly property bool busy: d.busy === true
     readonly property int g: Tokens.gap
@@ -36,6 +37,7 @@ Item {
 
     // 1.40.0: the approved design - the drives, then the cache list, then big folders / files
     Flickable {
+        id: flick
         anchors.fill: parent
         contentWidth: width; contentHeight: body.height + 32
         boundsBehavior: Flickable.StopAtBounds

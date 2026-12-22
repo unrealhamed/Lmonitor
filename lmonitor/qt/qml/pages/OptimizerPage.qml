@@ -7,6 +7,7 @@ import "../components"
 // change is checked after it is made, written to History and can be undone there.
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var o: tools.opt
     readonly property int g: Tokens.gap
     readonly property bool busy: o.busy === true

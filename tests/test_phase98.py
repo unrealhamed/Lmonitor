@@ -143,6 +143,17 @@ try:
 finally:
     BK.WinApi.admin, BK.Paths.PRESENTMON = adm, pm
 
+# ---- Back: the same place of the page, an opened part first, one key once; and the keyboard on the shared buttons
+import os
+Q = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor", "qt", "qml")
+rd = lambda *p: open(os.path.join(Q, *p), encoding="utf-8").read()
+mq = rd("Main.qml")
+chk("Alt+Left is there once (twice: Qt runs neither)", mq.count('"Alt+Left"') == 2 and "StandardKey.Back]" not in mq)     # the comment + the key
+chk("Back closes what is open first", mq.index("if (partOpen && !partDirect) return closeTop()") < mq.index("if (!hist.length) return closeTop()"))
+chk("every scrolling page says what scrolls", all("property Item scroller:" in rd("pages", f) for f in os.listdir(os.path.join(Q, "pages")) if f.endswith(".qml")))
+chk("the shared buttons work with Tab", all("activeFocusOnTab:" in rd("components", f + ".qml") and "Keys.on" in rd("components", f + ".qml")
+    for f in ("Pill", "SideButton", "ToggleSwitch", "Check", "Segmented", "ListRow", "SliderRow")))
+
 # ---- what is still missing for a grade
 P = E.PartGrades
 g = lambda t, m=50: {"c_temp": [60, t] if t else None, "ram": [m, m] if m else None}

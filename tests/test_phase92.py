@@ -91,7 +91,7 @@ chk("drive names without part numbers", [js.evaluate("(%s)(%s)" % (m.group(0).st
     ("WD PC SN560 SDDPNQE-1T00-1002", "Samsung SSD 990 PRO 1TB", "SDDPNQE-1T00-1002")] == ["WD SN560", "Samsung 990 PRO 1TB", "SDDPNQE-1T00-1002"])
 chk("All details sits in the parts card", 'objectName: "allDetails"' in hw and "Disclose" not in hw)
 se = read(*Q, "pages", "SessionsPage.qml")
-chk("Sessions: line for the frame time, green dot, arrows for Persian", "fill: !chartBox.ft" in se and "Tokens.good : Tokens.dim }" in se and "\\u2069  ←  \\u2066" in se)
+chk("Sessions: line for the frame time, green dot, arrows for Persian", "fill: !chartBox.ft" in se and "? Tokens.dim : page.d.off ? Tokens.warn : Tokens.good }" in se and "\\u2069  ←  \\u2066" in se)
 wn = read(*Q, "components", "WhatsNew.qml")
 chk("What's New runs from the right in Persian", "LayoutMirroring.enabled: Tr.rtl" in wn)
 it = read(*Q, "intro2d", "Intro2D.qml")

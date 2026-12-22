@@ -12,7 +12,10 @@ import "../yourpc/fmt.js" as F
 // rows), is one click away at the end. A value that is not reported is left out or shows "—".
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     property int tab: 0
+    function keep() { return {tab: tab, open: more.open} }
+    function restore(k) { tab = k.tab; more.open = k.open }
     readonly property int g: Tokens.gap
     readonly property var lay: backend.hardwareLayout || {}
     readonly property var yp: backend.dashboard && backend.dashboard.yp ? backend.dashboard.yp : ({})
@@ -63,6 +66,7 @@ Item {
     function net(k, v) { return F.known(fast[k]) ? Scale.net(fast[k], backend.settings.net_unit) : v || "" }
 
     Flickable {
+        id: flick
         anchors.fill: parent
         contentHeight: body.height + 32
         boundsBehavior: Flickable.StopAtBounds

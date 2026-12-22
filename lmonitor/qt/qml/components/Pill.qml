@@ -14,6 +14,13 @@ Rectangle {
     property bool strong: false                  // an icon of its own, bold and in the accent (the three dots)
     property string hint: ""                     // what it does, shown while the mouse rests on it (English)
     signal clicked()
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button; Accessible.name: Tr.t(label || hint)
+    Keys.onPressed: function (e) {
+        if (e.key !== Qt.Key_Space && e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) return
+        e.accepted = true; if (!e.isAutoRepeat) clicked()
+    }
+    FocusRing {}
     implicitWidth: row.width + (small ? 22 : 28)
     height: strong ? 32 : small ? 26 : 30; radius: 9
     opacity: enabled ? 1 : 0.45
@@ -35,5 +42,5 @@ Rectangle {
         Text { id: txt; visible: root.label !== ""; text: Tr.t(root.label); color: root.ink; anchors.verticalCenter: parent.verticalCenter
                font.family: Tokens.font; font.pointSize: root.small ? 8.4 : 8.9; font.weight: Font.DemiBold }
     }
-    HintArea { id: ma; text: root.hint; enabled: root.enabled; onClicked: root.clicked() }
+    HintArea { id: ma; text: root.hint; also: root.activeFocus; enabled: root.enabled; onClicked: root.clicked() }
 }

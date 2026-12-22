@@ -15,10 +15,17 @@ import "../components"
 // without the analysis show what they have.
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.sessions
     readonly property var items: d.items || []
     readonly property int g: Tokens.gap
     property int sel: -1
+    // not kept: comparing, picking to delete, open menus
+    function keep() { return {sel: sel, details: details, chart: chartKind} }
+    function restore(k) {
+        if (!items.some(function (s) { return s.id === k.sel })) return
+        sel = k.sel; details = k.details; chartKind = k.chart
+    }
     property var rep: ({})
     property bool details: false
     property bool comparing: false         // picking the second session in the list

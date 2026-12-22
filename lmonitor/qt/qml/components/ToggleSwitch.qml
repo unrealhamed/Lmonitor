@@ -1,11 +1,19 @@
 import QtQuick
 import Lmonitor
+import "."
 
 // On / off switch (1.40.0): the accent color when on, a white knob with a soft edge.
 Rectangle {
     id: root
     property bool checked: false
     signal toggled(bool on)
+    activeFocusOnTab: true
+    Accessible.role: Accessible.CheckBox; Accessible.checked: checked
+    Keys.onPressed: function (e) {
+        if (e.key !== Qt.Key_Space && e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) return
+        e.accepted = true; if (!e.isAutoRepeat) toggled(!checked)
+    }
+    FocusRing {}
     width: 38; height: 22; radius: 11
     opacity: enabled ? 1 : 0.45
     color: checked ? Tokens.accent : Tokens.lineStrong

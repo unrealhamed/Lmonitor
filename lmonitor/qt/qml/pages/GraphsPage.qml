@@ -11,6 +11,7 @@ import "../yourpc/fmt.js" as F
 // (backend.graphs); a reading that is missing leaves a gap and says "No number yet".
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var ranges: [{s: 0, n: "Real time"}, {s: 60, n: "1 min"}]
     readonly property int secs: backend.settings.graph_secs === 60 ? 60 : 0
     readonly property int rangeIndex: secs === 60 ? 1 : 0

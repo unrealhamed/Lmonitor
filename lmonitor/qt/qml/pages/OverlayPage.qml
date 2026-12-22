@@ -18,6 +18,7 @@ import "../components"
 // ones a game's overlay cannot get on this PC (backend.overlayHints, told only when it changes).
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var s: backend.settings
     Component.onCompleted: backend.refreshSamples()
     readonly property bool isCard: s.ov_design === "card"     // the card shows a fixed set: no density, no metrics

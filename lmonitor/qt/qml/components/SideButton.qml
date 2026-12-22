@@ -12,6 +12,13 @@ Rectangle {
     property string badge: ""
     property bool dot: false
     signal clicked()
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button; Accessible.name: Tr.t(label)
+    Keys.onPressed: function (e) {
+        if (e.key !== Qt.Key_Space && e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) return
+        e.accepted = true; if (!e.isAutoRepeat) clicked()
+    }
+    FocusRing { gap: -1 }
     height: 36; radius: 10
     color: active ? Tokens.accentA(Tokens.light ? 0.15 : 0.20) : (hover.containsMouse ? Tokens.well : "transparent")
     Behavior on color { ColorAnimation { duration: 120 } }

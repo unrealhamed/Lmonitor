@@ -12,6 +12,7 @@ import "../yourpc/parts"
 // once an hour); Lmonitor reads them only while this page is open.
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: backend.netUsage
     readonly property bool ready: d.state === "ready"
     readonly property var ranges: [7, 15, 30]
@@ -33,6 +34,7 @@ Item {
     }
 
     Flickable {
+        id: flick
         anchors.fill: parent
         contentWidth: width; contentHeight: col.height + 32
         boundsBehavior: Flickable.StopAtBounds

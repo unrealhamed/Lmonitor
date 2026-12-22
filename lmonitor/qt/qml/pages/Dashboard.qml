@@ -11,6 +11,7 @@ import "../yourpc/fmt.js" as F
 // and the sentence says less.
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: backend.dashboard
     readonly property bool ready: d && d.ready === true
     readonly property var cards: ready && d.cards ? d.cards : ({})
@@ -115,6 +116,7 @@ Item {
     }
 
     Flickable {
+        id: flick
         anchors.fill: parent
         contentHeight: body.height + 32
         boundsBehavior: Flickable.StopAtBounds

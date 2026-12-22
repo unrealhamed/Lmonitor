@@ -13,6 +13,7 @@ import "../components"
 // reads: no fan, clock or power setting is touched.
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.cooling
     readonly property bool running: d.state === "running"
     onRunningChanged: if (running) flick.contentY = 0; else if (res) toResult.start()      // the test just ended: its result comes into view

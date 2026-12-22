@@ -16,6 +16,7 @@ import "../components"
 //  - "Is something slowing your PC down right now?" as before.
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.reports
     readonly property var slow: d.slow || ({})
     readonly property bool busy: d.busy === true

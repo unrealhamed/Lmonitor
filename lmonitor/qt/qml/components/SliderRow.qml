@@ -12,6 +12,11 @@ Item {
     property real value: 0
     property string unit: ""
     signal moved(real v)
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Slider; Accessible.name: label
+    function nudge(d) { var v = Math.max(from, Math.min(to, value + (Tr.rtl ? -d : d) * step)); if (v !== value) moved(v) }
+    Keys.onLeftPressed: nudge(-1)
+    Keys.onRightPressed: nudge(1)
     height: label !== "" ? 40 : 20
     Text { visible: root.label !== ""; text: root.label; color: Tokens.text
            font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
@@ -24,6 +29,7 @@ Item {
         Rectangle {
             id: knob; width: 16; height: 16; radius: 8; y: -5; color: Tokens.accent
             scale: drag.pressed ? 1.12 : 1
+            Rectangle { anchors.fill: parent; anchors.margins: -4; radius: 12; visible: root.activeFocus; color: "transparent"; border.width: 2; border.color: Tokens.accent }
             x: Math.max(0, Math.min(1, (root.value - root.from) / (root.to - root.from))) * (track.width - width)
         }
         MouseArea {

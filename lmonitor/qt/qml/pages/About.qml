@@ -7,6 +7,7 @@ import "../components"
 // About (1.40.0): the app with its logo, updates, your data and privacy.
 Flickable {
     id: page
+    readonly property Item scroller: page       // Back returns to the same place (Main.qml)
     contentHeight: col.height + 32
     boundsBehavior: Flickable.StopAtBounds
     property bool cleared: false

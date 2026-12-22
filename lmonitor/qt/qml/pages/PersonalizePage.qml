@@ -7,6 +7,7 @@ import "../components"
 // Every switch is a real setting, saved at once (backend.setSetting).
 Item {
     id: page
+    readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var s: backend.settings
     readonly property var hw: backend.hardwareLayout || ({})       // 1.40.1: the saved reading of the parts
     readonly property bool reading: hw.refreshing === true || hw.ready !== true
