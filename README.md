@@ -39,7 +39,7 @@
     <td width="50%"><img src="docs/screenshots/part-gpu-en.png" alt="A part opened"><br><sub><b>Click a part</b> - its details, a live chart and a plain tip</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/overlay-bar-game.png" alt="The overlay bar over a full-screen scene"><br><sub><b>Overlay bar</b> over a full-screen test scene</sub></td>
+    <td><img src="docs/screenshots/overlay-settings-en.png" alt="The Overlay page with its five overlays"><br><sub><b>Five overlays</b> - Minimal, Full, Dashboard, Graph and your own Custom bar (sample numbers)</sub></td>
     <td><img src="docs/screenshots/sessions-en.png" alt="A game session report"><br><sub><b>Sessions</b> - a real game report with what limited the frame rate</sub></td>
   </tr>
   <tr>
@@ -59,9 +59,9 @@
 |---|---|
 | ![Overlay card](docs/screenshots/overlay-card-game.png) <br><sub>Overlay <b>Dashboard</b></sub> | ![Graph overlay](docs/screenshots/overlay-hud-game.png) <br><sub><b>Graph overlay</b> - live charts over the game</sub> |
 | ![Network usage](docs/screenshots/network-usage-en.png) <br><sub><b>Network usage</b> per day, part of the day and program</sub> | ![Settings](docs/screenshots/settings-en.png) <br><sub><b>Settings</b> - language, look, animations (Full / Power saver), Lite mode for older PCs</sub> |
-| ![Overlay settings](docs/screenshots/overlay-settings-en.png) <br><sub>Overlay page: every choice shows its design with sample numbers</sub> | ![Advanced overlay settings](docs/screenshots/overlay-advanced-en.png) <br><sub>Advanced settings: every number of the overlay bar, one by one</sub> |
+| ![Advanced overlay settings](docs/screenshots/overlay-advanced-en.png) <br><sub>Advanced settings: every number of the overlay bar, one by one</sub> | |
 
-Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, running on battery. Some program names are covered. The three pictures of the overlay show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, running on battery. Some program names are covered. The Overlay page shows sample numbers. The Dashboard and Graph overlay pictures show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install

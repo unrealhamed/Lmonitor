@@ -42,7 +42,7 @@
     <td width="50%"><img src="docs/screenshots/part-gpu-fa.png" alt="یک قطعه‌ی بازشده"><br><sub><b>کلیک روی یک قطعه</b> - جزئیات، نمودار زنده و یک نکته‌ی ساده</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/overlay-bar-game.png" alt="نوار اورلی روی یک صحنه‌ی تمام‌صفحه"><br><sub><b>نوار اورلی</b> روی یک صحنه‌ی آزمایشی تمام‌صفحه</sub></td>
+    <td><img src="docs/screenshots/overlay-settings-fa.png" alt="صفحه‌ی اورلی با پنج مدل"><br><sub><b>پنج اورلی</b> - ساده، کامل، داشبورد، نمودار و نوار دلخواه خودت (عددها نمونه‌اند)</sub></td>
     <td><img src="docs/screenshots/sessions-fa.png" alt="گزارش یک جلسه‌ی بازی"><br><sub><b>جلسه‌ها</b> - گزارش واقعی یک بازی و اینکه چه چیزی نرخ فریم را محدود کرد</sub></td>
   </tr>
   <tr>
@@ -51,7 +51,7 @@
   </tr>
   <tr>
     <td><img src="docs/screenshots/settings-fa.png" alt="تنظیمات"><br><sub><b>تنظیمات</b> - زبان، ظاهر، انیمیشن‌ها (کامل / کم‌مصرف)، حالت سبک برای سیستم‌های ضعیف</sub></td>
-    <td><img src="docs/screenshots/overlay-settings-fa.png" alt="تنظیمات اورلی"><br><sub><b>اورلی</b> - هر انتخاب طرحش را با عددهای نمونه نشان می‌دهد</sub></td>
+    <td><img src="docs/screenshots/pc-check-fa.png" alt="بررسی کامپیوتر"><br><sub><b>بررسی کامپیوتر</b> - نمره‌ی هر قطعه و دلیلش</sub></td>
   </tr>
 </table>
 
@@ -61,9 +61,9 @@
 | | |
 |---|---|
 | ![کارت اورلی](docs/screenshots/overlay-card-game.png) <br><sub>اورلی <b>داشبورد</b></sub> | ![اورلی نمودار](docs/screenshots/overlay-hud-game.png) <br><sub><b>اورلی نمودار</b> - نمودارهای زنده روی بازی</sub> |
-| ![بررسی کامپیوتر](docs/screenshots/pc-check-fa.png) <br><sub><b>بررسی کامپیوتر</b> - نمره‌ی هر قطعه و دلیلش</sub> | ![حالت روشن](docs/screenshots/home-light-fa.png) <br><sub><b>حالت روشن</b></sub> |
+| ![حالت روشن](docs/screenshots/home-light-fa.png) <br><sub><b>حالت روشن</b></sub> | |
 
-تصاویر از Lmonitor 1.42.0 روی لپ‌تاپ سازنده (ASUS TUF Gaming F15، RTX 4070 Laptop، Core i7-12700H)، با دسترسی مدیر و عددهای واقعی، وقتی لپ‌تاپ روی باتری بود. نام چند برنامه پوشانده شده است. سه تصویر اورلی به‌جای بازی یک صحنه‌ی آزمایشی تمام‌صفحه را نشان می‌دهند و FPS آن‌ها مال خود همان صحنه است.
+تصاویر از Lmonitor 1.42.0 روی لپ‌تاپ سازنده (ASUS TUF Gaming F15، RTX 4070 Laptop، Core i7-12700H)، با دسترسی مدیر و عددهای واقعی، وقتی لپ‌تاپ روی باتری بود. نام چند برنامه پوشانده شده است. عددهای صفحه‌ی اورلی نمونه‌اند. تصویرهای داشبورد و نمودار به‌جای بازی یک صحنه‌ی آزمایشی تمام‌صفحه را نشان می‌دهند و FPS آن‌ها مال خود همان صحنه است.
 </details>
 
 ## دانلود و نصب

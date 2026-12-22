@@ -20,8 +20,8 @@ around it); the three `overlay-*-game.png` pictures are the whole 1920 x 1080 sc
 | `sessions-*.png` | a game session report |
 | `pc-check-*.png` | PC check: every part graded |
 | `settings-*.png` | Settings (language, look, animations) |
-| `overlay-settings-*.png` / `overlay-advanced-en.png` | the Overlay page (previews with sample numbers) and its advanced settings |
-| `overlay-bar-game.png` / `overlay-card-game.png` / `overlay-hud-game.png` | the bar, the card and the graph overlay over the test scene |
+| `overlay-settings-*.png` / `overlay-advanced-en.png` | the Overlay page with its five overlays (previews with sample numbers) and its advanced settings |
+| `overlay-card-game.png` / `overlay-hud-game.png` | the card and the graph overlay over the test scene |
 
 ## Taking new ones
 Use the same size, theme and language set. Before committing, check every picture for user names, PC names,
