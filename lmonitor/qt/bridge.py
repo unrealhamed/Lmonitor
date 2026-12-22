@@ -176,7 +176,7 @@ class Bridge(QObject):
         older than 15 s (a drive's panel asks once a second while it is open)."""
         try:
             if Bridge._parts is None:
-                from lmonitor.partitions import Partitions
+                from lmonitor.hardware.partitions import Partitions
                 Bridge._parts = Partitions()
             Bridge._parts.refresh()
             a = Bridge._parts.all()

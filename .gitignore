@@ -7,7 +7,7 @@ venv/
 env/
 .pytest_cache/
 
-# Build output (made by build.bat / build_qt.bat / build_installer*.bat)
+# Build output (made by scripts/build_app.bat and scripts/build_installer.bat)
 _build/
 _build_qt/
 _output/
@@ -16,6 +16,7 @@ build/
 *.spec
 
 # Third-party binaries - download them yourself, see docs/BUILD.md and docs/THIRD_PARTY.md
+third_party/
 *.dll
 PresentMon*.exe
 PawnIO_setup.exe
@@ -44,3 +45,13 @@ settings.json
 
 # made by tools/make_installer_art.py at build time
 installer/art/
+
+# Private working files of the author, kept on this PC only
+.claude/
+CLAUDE.md
+AGENTS.md
+docs/design/
+docs/reference/
+docs/PROPOSALS.md
+docs/REVIEW_*.md
+tools/review/

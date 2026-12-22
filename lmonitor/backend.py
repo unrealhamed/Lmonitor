@@ -162,7 +162,7 @@ class Backend:
         import threading
 
         def work():
-            from lmonitor import hardware_layout as hl
+            from lmonitor.hardware import hardware_layout as hl
             try:
                 inf = self.telemetry.info
                 inf.start()
@@ -253,7 +253,7 @@ class Backend:
             asus = [n for n, _ in AsusFans.fans()]
             fan_names = [n[:-4] for n, _ in fl]
         try:
-            from lmonitor.hw_ident import fan_census
+            from lmonitor.hardware.hw_ident import fan_census
             hl = self._layout or {}
             fan_info = fan_census(asus=asus, nvml_fans=(hl.get("gpu") or {}).get("fans"),
                                   sensor_fans={k: v for k, v in seen.items()},
@@ -261,7 +261,7 @@ class Backend:
         except Exception:
             fan_info = None
         try:                                    # every fan channel with its state (the desktop map, 1.28.1)
-            from lmonitor.hw_ident import fan_channels
+            from lmonitor.hardware.hw_ident import fan_channels
             fan_ch = fan_channels(sens, self._fan_memo)
         except Exception:
             Logger.error("your pc: fan channels")
@@ -407,7 +407,7 @@ class Backend:
         """{"mode": "full" / "short" / "none", "brand", "family", "cpu", "gpu", "laptop"}.
         None when started in the tray, when Windows' "Show animations" is off, or when it is
         switched off. "short" plays the full one once after an update (or the first start)."""
-        from lmonitor import intro_info
+        from lmonitor.hardware import intro_info
         s = self.settings
         mode = s["intro"]
         if started_hidden or mode == "off" or not self.windows_animations():
@@ -557,7 +557,7 @@ class Backend:
         out, t = [], 0.0
         memo = self.__dict__.setdefault("_fl_memo", {})
         try:
-            from lmonitor.hw_ident import fan_channels
+            from lmonitor.hardware.hw_ident import fan_channels
             sens = self.telemetry.sensors.read(fast=fast)
             t = getattr(self.telemetry.sensors, "t", 0.0) or now      # no read time known: now
             for c in fan_channels(sens, memo):

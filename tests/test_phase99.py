@@ -26,7 +26,7 @@ chk("English: one change, many changes, a real arrow, % beside its number", [r.e
 chk("Persian: a text made while the page is open is upright at once (no mirrored flash)", r.born())
 op = open(os.path.join(Q, "pages", "OverlayPage.qml"), encoding="utf-8").read(); i = op.index("Lmonitor never touches a game"); s = json.loads(op[i - 1:op.index('")', i) + 1])
 chk("Persian: the anti-cheat note is translated", "\u0628\u0627\u0632\u06cc" in r.fa(s))
-from lmonitor import hardware_layout as H
+from lmonitor.hardware import hardware_layout as H
 chk("an empty name of the maker is no name", H.named("System Product Name") == "" and H.named(" To Be Filled By O.E.M. ") == "" and H.named("B650 AORUS") == "B650 AORUS")
 import lmonitor.engine as E
 chk("no proposal is on by itself", not E.proposals())

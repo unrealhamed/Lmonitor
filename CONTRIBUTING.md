@@ -23,7 +23,7 @@ python -m pip install psutil pillow
 python tests/run_all.py
 ```
 
-The QML interface cannot be tested by these tests - please run it (`run_qt_dev.bat`) and describe what you checked.
+The QML interface cannot be tested by these tests - please run it (`scripts/run_dev.bat`) and describe what you checked.
 
 ## Pull request checklist
 - [ ] The change is small and focused on one thing.

@@ -6,7 +6,7 @@ import "parts"
 import "fmt.js" as F
 
 // Home > "Your PC" (docs/design/your-pc/HANDOFF.md): a drawing of this computer, made from
-// the parts Windows reports (lmonitor/hardware_layout.py), with live readings on every part,
+// the parts Windows reports (lmonitor/hardware/hardware_layout.py), with live readings on every part,
 // and a panel with what matters right now. Everything shown is a real reading; unknown = "—".
 // Moving things (fans, air, heat) run only while this page is on screen (Motion).
 Item {

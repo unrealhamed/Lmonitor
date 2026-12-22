@@ -15,17 +15,19 @@ from copy import deepcopy
 
 # =============================================================== Paths
 class Paths:
-    # The DLLs, PresentMon and the icon live in the project folder (next to
-    # build_qt.bat), one level above this package; in a built EXE, in _MEIPASS.
+    # HERE is the project folder (one level above this package); in a built EXE, _MEIPASS, where
+    # the DLLs, PresentMon and the icon lie side by side. From source they are in third_party/ and assets/.
     HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    BIN_DIR = HERE if hasattr(sys, "_MEIPASS") else os.path.join(HERE, "third_party")
+    ICON_DIR = HERE if hasattr(sys, "_MEIPASS") else os.path.join(HERE, "assets")
     APPDATA = os.environ.get("APPDATA", HERE)
     CFG_DIR = os.path.join(APPDATA, "Lmonitor")
     OLD_CFG_DIR = os.path.join(APPDATA, "SystemMonitor")  # before the rename
     CFG_FILE = os.path.join(CFG_DIR, "settings.json")
     CFG_BACKUP = os.path.join(CFG_DIR, "settings.bak.json")
     LOG_FILE = os.path.join(CFG_DIR, "error.log")
-    LHM_DLL = os.path.join(HERE, "LibreHardwareMonitorLib.dll")
-    PRESENTMON = os.path.join(HERE, "PresentMon.exe")
+    LHM_DLL = os.path.join(BIN_DIR, "LibreHardwareMonitorLib.dll")
+    PRESENTMON = os.path.join(BIN_DIR, "PresentMon.exe")
     ICON = "Lmonitor.ico"
 
     @classmethod

@@ -1,4 +1,4 @@
-"""Makes the installer's pictures from Lmonitor's own look (run by build_installer_qt.bat):
+"""Makes the installer's pictures from Lmonitor's own look (run by scripts/build_installer.bat):
 installer/art/wizard-<w>x<h>.bmp  (the tall picture on the welcome / finish pages)
 installer/art/small-<w>x<h>.bmp   (the logo at the top right of the other pages)
 One file per Windows display scale, so the pictures stay sharp. Needs PySide6 only."""

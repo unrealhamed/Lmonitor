@@ -1,5 +1,5 @@
 ; Inno Setup script for Lmonitor (Inno Setup 6.3 or newer)
-; Built by build_installer_qt.bat:
+; Built by scripts/build_installer.bat:
 ;   ISCC /DAppVersion=x.y.z [/DSourceDir=...] installer\Lmonitor.iss
 ;
 ; Settings live in %APPDATA%\Lmonitor. The installer never writes there and
@@ -13,7 +13,7 @@
 #endif
 #define AppExe  "Lmonitor.exe"
 #ifndef SourceDir
-  #define SourceDir "..\_build\dist\Lmonitor"
+  #define SourceDir "..\_build_qt\dist\Lmonitor"
 #endif
 
 #ifndef AppIdValue
@@ -39,7 +39,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\_output
 OutputBaseFilename=Lmonitor_Setup_{#AppVersion}
-SetupIconFile=..\Lmonitor.ico
+SetupIconFile=..\assets\Lmonitor.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 Compression=lzma2/max
@@ -103,7 +103,7 @@ Type: filesandordirs; Name: "{app}\licenses"
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; official PawnIO installer (run silently below, then removed from the temp folder)
-Source: "..\PawnIO_setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Tasks: pawnio
+Source: "..\third_party\PawnIO_setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Tasks: pawnio
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"

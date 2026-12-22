@@ -62,7 +62,7 @@ chk("the page clock: every frame, 30 a second on a weak PC", "running: m.active 
 eng = engine_source()
 chk("drives: device path and spindle speed collected", "Win32_DiskDrive -EA SilentlyContinue | Select-Object Index,PNPDeviceID" in eng and "SpindleSpeed" in eng)
 chk("graphics: every adapter with its PCI id", "self.gpu_adapters.append" in eng)
-hl = read("lmonitor", "hardware_layout.py")
+hl = read("lmonitor", "hardware", "hardware_layout.py")
 chk("layout: the discrete card picked from all adapters, fans counted from real sources", "hw_ident.pick_gpu(ads)" in hl and 'layout["fans"] = hw_ident.fan_census' in hl)
 bk = read("lmonitor", "backend.py")
 chk("live: a fan that turned once stays listed; fan census each tick", "_fan_max" in bk and '"fan_info": fan_info' in bk)

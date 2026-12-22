@@ -13,7 +13,7 @@ def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 I = ("lmonitor", "qt", "qml", "intro")
 
 import lmonitor.engine as E
-from lmonitor import intro_info as ii
+from lmonitor.hardware import intro_info as ii
 
 # ---- setting
 chk("intro is short by default", E.Settings.DEFAULTS["intro"] == "short" and "intro" in E.Settings.EXTRA_KEYS)

@@ -44,9 +44,9 @@ chk("every GPU / hot spot color names its kind (%d)" % len(gpu_calls),
 chk("every drive color names its kind", all("drive" in c for c in calls if "dl.temp" in c))
 
 # ---- 2. the GPU hot spot
-nv = read("lmonitor", "nvhot.py")
+nv = read("lmonitor", "hardware", "nvhot.py")
 chk("NVIDIA: NVAPI thermal sensors, index 1 / 256", "0x65FE3AAD" in nv and "temperatures[1] / 256.0" in nv)
-from lmonitor import nvhot
+from lmonitor.hardware import nvhot
 v = nvhot.hot_spot()
 chk("nvhot: a plausible number or None (never raises) -> %r" % (v,), v is None or 10 < v < 130)
 src = engine_source()

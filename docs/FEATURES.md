@@ -50,8 +50,8 @@
   - بالای صفحه (از ۱.۴۱.۰) یک کادر گرد با کلید «اورلی» (همه‌ی اورلی‌ها، مثل صفحه‌ی اورلی). «اجرا با شروع ویندوز» از ۱.۴۱.۱ فقط در تنظیمات است. کلیک روی نام «اورلی» یک منوی کشویی باز می‌کند: کلید جدا برای «اورلی نوار»، «اورلی داشبورد» (یکی از این دو در هر زمان، چون یک پنجره‌اند) و «اورلی نمودار»، و پیوند «تنظیمات اورلی» (`homeOverlayMenu`، `homeOverlayList`).
 - **کد:**
   - صحنه‌ها: `yourpc/LaptopScene.qml` و `DesktopScene.qml`، و جزئیات در `yourpc/details/` و `DetailHost.qml`.
-  - چیدمان: `lmonitor/hardware_layout.py` و نقشه‌ی خانواده‌های لپ‌تاپ در `lmonitor/data/chassis.json`.
-  - شناسایی: `hw_ident.py` و `disks_native.py` (درایوها با IOCTL، بدون WMI).
+  - چیدمان: `lmonitor/hardware/hardware_layout.py` و نقشه‌ی خانواده‌های لپ‌تاپ در `lmonitor/data/chassis.json`.
+  - شناسایی: `lmonitor/hardware/hw_ident.py` و `disks_native.py` (درایوها با IOCTL، بدون WMI).
   - **نوع واقعی هر درایو (از ۱.۴۱.۱):** از گذرگاه (bus)، نوع رسانه و صفحه‌ی خود درایو (شکل بدنه و سرعت چرخش، `parse_identify`): NVMe، ‏M.2 SATA، ‏SSD ساتای 2.5 اینچی، هارد دیسک، و اگر چیزی معلوم نباشد فقط «درایو».
     قانون نمایش یک جاست (`yourpc/fmt.js`: ‏`drivePart`، `driveType`، `driveList`). هر نوع شکل خودش را روی نقشه و نمای نزدیک خودش را دارد (`NvmeBoard`، `SataBoard`، `HddPlatter` با چرخش آرام، `DriveBox` بی‌طرف). درایو ویندوز اول است و پنل کناری بقیه را با نوعشان فهرست می‌کند.
 - **داده:** `backend.hardwareLayout` (یک بار خوانده و در `hardware_layout.json` نگه داشته می‌شود) و `dashboard.yp` (عددهای زنده).

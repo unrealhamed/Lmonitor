@@ -152,7 +152,7 @@ iss = read("installer", "Lmonitor.iss")
 chk("installer: Windows 11 style, follows light / dark, Lmonitor's pictures", "WizardStyle=modern dynamic windows11" in iss and "WizardImageFileDynamicDark=" in iss
     and "WizardImageFile=art\\wizard-164x314.bmp" in iss and "WizardSmallImageFile=art\\small-55x55.bmp" in iss)
 chk("installer: plain welcome / done texts, fewer pages", "WelcomeLabel1=Welcome to Lmonitor" in iss and "DisableReadyPage=yes" in iss)
-chk("installer pictures are made by the build", "make_installer_art.py" in read("build_installer_qt.bat"))
+chk("installer pictures are made by the build", "make_installer_art.py" in read("scripts", "build_installer.bat"))
 fa = q("Lmonitor", "fa.js")
 need = ("Games", "Select", "Smart insights", "What you can do", "Processor", "Graphics card", "as usual",
         "slower than usual", "Lmonitor is still getting to know your PC.", "A smarter Home")

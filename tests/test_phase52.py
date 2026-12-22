@@ -1,4 +1,4 @@
-"""v1.23 phase 1 - "Your PC": which parts this computer has (lmonitor/hardware_layout.py).
+"""v1.23 phase 1 - "Your PC": which parts this computer has (lmonitor/hardware/hardware_layout.py).
 
 Only detected parts are drawn; an unknown value stays None (the page shows "-")."""
 import os as _os, sys, json
@@ -12,7 +12,7 @@ def chk(name, cond):
     else: bad += 1; print("FAIL", name)
 def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 
-from lmonitor import hardware_layout as hl
+from lmonitor.hardware import hardware_layout as hl
 
 # case type -> laptop / desktop
 chk("notebook case (10) = laptop", hl.chassis_kind([10]) == "laptop")
@@ -85,7 +85,7 @@ chk("backend detects once, in the background", "def hardware_layout(self)" in re
     and 'name="hardware layout"' in read("lmonitor", "backend.py"))
 br = read("lmonitor", "qt", "bridge.py")
 chk("bridge property + poll stops when ready", "def hardwareLayout(self)" in br and "self._layout_timer.stop()" in br)
-chk("spec table is in the build", r"lmonitor\data;lmonitor\data" in read("build_qt.bat"))
+chk("spec table is in the build", r"lmonitor\data;lmonitor\data" in read("scripts", "build_app.bat"))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

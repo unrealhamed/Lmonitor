@@ -1,4 +1,4 @@
-"""Collects the license texts of the Python libraries inside the program, next to docs/NOTICES.txt.
+"""Collects the license texts of the Python libraries inside the program, next to docs/licenses/NOTICES.txt.
 
 usage: python tools/collect_licenses.py <folder>"""
 import importlib.metadata as md
@@ -12,7 +12,7 @@ LIBS = ("psutil", "pythonnet", "clr_loader", "nvidia-ml-py", "PySide6_Essentials
 def main(folder):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     os.makedirs(folder, exist_ok=True)
-    shutil.copy(os.path.join(root, "docs", "NOTICES.txt"), folder)
+    shutil.copy(os.path.join(root, "docs", "licenses", "NOTICES.txt"), folder)
     shutil.copy(os.path.join(root, "LICENSE"), os.path.join(folder, "Lmonitor-LICENSE.txt"))
     for f in sorted(os.listdir(os.path.join(root, "docs", "licenses"))):        # the GPL 3 the LGPL of Qt / PySide6 builds on
         shutil.copy(os.path.join(root, "docs", "licenses", f), folder)

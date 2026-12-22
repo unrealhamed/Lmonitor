@@ -6,7 +6,7 @@ import "draw.js" as D
 import "fmt.js" as F
 
 // The laptop seen from below with the bottom cover off (HANDOFF section 4). Its inside follows
-// the layout chosen for this model (lmonitor/hardware_layout.py chassis(), data/chassis.json):
+// the layout chosen for this model (lmonitor/hardware/hardware_layout.py chassis(), data/chassis.json):
 // how many fans and where, the fin stacks and side vents, the heat pipes from the chips to the
 // fins, the memory, the M.2 drive and the battery. How sure that layout is (the model's family,
 // the fan count the laptop reports, or a guess) is written under the drawing - it is never

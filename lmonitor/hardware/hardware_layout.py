@@ -22,8 +22,8 @@ MEMTYPE = {20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5", 35: "LPDDR
 BUS = {"17": "NVMe", "11": "SATA", "7": "USB", "8": "RAID"}
 MEDIA = {"4": "SSD", "3": "HDD"}
 
-SPECS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "gpu_specs.json")
-CHASSIS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "chassis.json")
+SPECS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "gpu_specs.json")
+CHASSIS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "chassis.json")
 
 
 # ---------------------------------------------------------------- small rules (unit-tested)
@@ -87,7 +87,7 @@ def native_signals():
     if os.name != "nt":
         return out
     try:
-        from lmonitor import hw_ident
+        from lmonitor.hardware import hw_ident
         out["chassis"] = [fmt[5] & 0x7F for t, fmt, _ in hw_ident.smbios_structs(hw_ident._smbios_raw())
                           if t == 3 and len(fmt) > 5]
     except Exception:
@@ -116,7 +116,7 @@ def kind_of(inv, has_battery, gpu_name=""):
 def drive_kind(bus, media, model="", pnp="", spindle=None, form=""):
     """-> 'nvme' / 'sata_ssd' / 'sata_m2' / 'hdd' / 'emmc' / 'usb' / 'virtual' / 'other': Windows' bus and media
     type (number or text), the device path, the spindle speed and the name (hw_ident.drive_kind)."""
-    from lmonitor.hw_ident import drive_kind as dk
+    from lmonitor.hardware.hw_ident import drive_kind as dk
     return dk(bus, media, model, pnp, spindle, form)
 
 
@@ -296,7 +296,7 @@ def inventory(timeout=25):
     d["ok"] = bool(d)
     d["native"] = native_signals()
     if not d.get("sys"):
-        from lmonitor.intro_info import _reg
+        from lmonitor.hardware.intro_info import _reg
         b = _reg(r"HARDWARE\DESCRIPTION\System\BIOS", ("SystemManufacturer", "SystemProductName", "SystemFamily",
                                                           "BaseBoardManufacturer", "BaseBoardProduct"))
         if any(b.values()):
@@ -308,7 +308,7 @@ def inventory(timeout=25):
 
 def _cpu_registry():
     try:
-        from lmonitor.intro_info import _reg
+        from lmonitor.hardware.intro_info import _reg
         return str(_reg(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", ("ProcessorNameString",)).get("ProcessorNameString") or "")
     except Exception:
         return ""
@@ -363,7 +363,7 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
     # the graphics card: every display adapter Windows lists (old cards too, where the sensor
     # library reads nothing), classified by PCI vendor + each generation's integrated parts +
     # DXGI video memory; the discrete one is the card - not the first one listed (hw_ident)
-    from lmonitor import hw_ident
+    from lmonitor.hardware import hw_ident
     sname = (gpu.display_name() if gpu is not None else "") or ""
     ads = list(getattr(info, "gpu_adapters", []) or []) if info is not None else []
     if not ads and info is not None:
@@ -521,5 +521,5 @@ def summary(L):
     return " · ".join(parts)
 
 
-if __name__ == "__main__":          # python -m lmonitor.hardware_layout : print what this PC has
+if __name__ == "__main__":          # python -m lmonitor.hardware.hardware_layout : print what this PC has
     print(json.dumps(build(inventory()), indent=2))

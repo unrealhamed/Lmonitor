@@ -13,7 +13,7 @@ def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 Q = ("lmonitor", "qt", "qml", "yourpc")
 
 import lmonitor.engine as E
-from lmonitor import hardware_layout as hl
+from lmonitor.hardware import hardware_layout as hl
 
 # ---- 1.28.0: the 3D view was removed (setting, switch, page path)
 chk("no 3D view setting any more", "view3d" not in E.Settings.DEFAULTS and "view3d" not in E.Settings.EXTRA_KEYS
@@ -40,7 +40,7 @@ L = hl.build({"chassis": [10], "sys": [{"Manufacturer": "ASUSTeK", "Model": "ASU
               "board": [{"Product": "FX507ZI4"}], "ram": [], "cpu": []}, None, None, None, False)
 chk("layout carries the model and the chosen shape", L["system"]["family"] == "ASUS TUF Gaming F15" and L["chassis"]["key"] == "asus-tuf-f15"
     and L["chassis"]["laptop"]["fans"])
-chk("the layout table is in the build", "lmonitor\\data;lmonitor\\data" in read("build_qt.bat"))
+chk("the layout table is in the build", "lmonitor\\data;lmonitor\\data" in read("scripts", "build_app.bat"))
 
 # ---- 1.28.0: the pseudo-3D views are gone too
 for f in ("m3d.js", "Laptop3D.qml", "Desktop3D.qml", "parts3d", "real3d"):

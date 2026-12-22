@@ -65,17 +65,17 @@ seen = r.size()
 chk("nothing new right after a look", not r.has_new(seen))
 with open(log, "a", encoding="utf-8") as f:
     f.write('[2026-12-02 11:00:00] sensor read\nTraceback (most recent call last):\n'
-            '  File "C:\\Users\\Hamed\\AppData\\Local\\Temp\\_MEI42\\lmonitor\\backend.py", line 5, in x\n'
-            '  File "file:///D:/Games/Hamed/lmonitor/qt/qml/Main.qml:12:3"\n'
-            'OSError: cannot open C:\\Users\\Hamed\\Documents\\notes.txt for hamed@example.com on HAMED-PC\n')
+            '  File "C:\\Users\\Sampleuser\\AppData\\Local\\Temp\\_MEI42\\lmonitor\\backend.py", line 5, in x\n'
+            '  File "file:///D:/Games/Sampleuser/lmonitor/qt/qml/Main.qml:12:3"\n'
+            'OSError: cannot open C:\\Users\\Sampleuser\\Documents\\notes.txt for sample@example.com on SAMPLE-PC\n')
 chk("a new entry is noticed", r.has_new(seen))
 chk("a log that started again (smaller) is noticed", r.has_new(seen * 100))
 chk("an empty / missing log is never an error", not R(_os.path.join(tmp, "none.log")).has_new(0))
 facts = {"version": "1.41.0", "windows": "Windows 11 (build 26300)", "kind": "laptop", "cpu": "Core i7", "gpu": "RTX 4070"}
-b = r.body(facts, names=["Hamed", "HAMED-PC"], since=seen)
+b = r.body(facts, names=["Sampleuser", "SAMPLE-PC"], since=seen)
 chk("only the new errors", "old text" not in b and "sensor read" in b)
 chk("version, Windows, kind, chips", all(k in b for k in ("1.41.0", "Windows 11", "laptop", "Core i7", "RTX 4070")))
-chk("no user name, PC name or e-mail", "Hamed" not in b and "HAMED" not in b and "hamed@example.com" not in b)
+chk("no user name, PC name or e-mail", "Sampleuser" not in b and "SAMPLE-PC" not in b and "sample@example.com" not in b)
 chk("no folders: only Lmonitor's own part or the file name", "C:\\Users" not in b and "D:/Games" not in b
     and "<...>/lmonitor/backend.py" in b and "<...>/lmonitor/qt/qml/Main.qml:12:3" in b and "<...>/notes.txt" in b)
 u = r.url("unrealhamed/Lmonitor", b)
