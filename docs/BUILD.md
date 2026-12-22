@@ -1,6 +1,6 @@
 # Building Lmonitor (program and installer)
 
-Everything here is for **Windows 10 / 11, 64-bit**. The build scripts were written and used by the author on one PC; the Qt build and installer scripts are new in v1.15 (see "Status" at the end).
+Everything here is for **Windows 10 / 11, 64-bit**. The author builds every release with these scripts on one PC (see "Status" at the end).
 
 ## 1. What you need
 
@@ -26,7 +26,7 @@ PresentMon.exe
 PawnIO_setup.exe        <- the build script downloads this one for you
 ```
 
-- `LibreHardwareMonitorLib.dll` and its companion DLLs come from [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (the library is also published as the *LibreHardwareMonitorLib* NuGet package). **Unverified:** which exact download the author used and which version; keep the same version you tested with.
+- `LibreHardwareMonitorLib.dll` and its companion DLLs come from [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (the library is also published as the *LibreHardwareMonitorLib* NuGet package). The releases are built with version 0.9.6; keep the version you tested with.
 - `PresentMon.exe` comes from [PresentMon](https://github.com/GameTechDev/PresentMon) (releases page). **Unverified:** the exact release file name and version the author used.
 - `PawnIO_setup.exe` is the official installer from `https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe`; the scripts download it if it is missing.
 
@@ -39,9 +39,9 @@ python -m pip install -r requirements.txt
 python -m lmonitor.qt          :: Qt interface (open the prompt as Administrator for CPU temperature)
 ```
 
-## 3. Build the program (Qt, recommended)
+## 3. Build the program
 
-Double-click `scripts/build_app.bat`. It checks the files, installs the libraries, and builds with PyInstaller into:
+Double-click `scripts/build_app.bat`. It checks the files, installs the exact library versions of `requirements-build.txt`, and builds with PyInstaller into:
 
 ```
 _build_qt\dist\Lmonitor\Lmonitor.exe
@@ -55,12 +55,16 @@ Install Inno Setup 6.3+, then double-click `scripts/build_installer.bat`. It run
 
 ```
 _output\Lmonitor_Setup_<version>.exe
+_output\lmonitor-update.json      <- the signed update file of exactly this installer
 ```
 
-Upload this file to **GitHub Releases** (see `docs/RELEASING.md`), not to the repository.
+The update file needs the release key, which only the author has. Without it the installer is still made, but the script says that the update file is missing.
+
+Upload both files to **GitHub Releases** (see `docs/RELEASING.md`), not to the repository.
 
 The installer keeps the same `AppId` as older versions, so it updates an existing installation. It never writes to `%APPDATA%\Lmonitor`; on uninstall it asks whether to delete your settings (default: keep).
 
-## Status (what is not verified)
-- `scripts/build_app.bat` / `scripts/build_installer.bat` (Qt): written for v1.15. At the time this package was prepared the first Qt build had hit a *locked old build folder* error (a running copy of the program) that the script now handles; a finished Qt build and installer have **not** been confirmed by the author yet.
-- The tests in `tests/` do not build anything.
+## Status
+- The program and the installer of 1.42.0 were built with these scripts (Python 3.12, PySide6 6.12.0, PyInstaller 6.22.3).
+- They were built on one PC only; a build on another PC is not verified.
+- The build scripts do not run the tests. `python tools/dev.py release` runs the chosen tests first, then builds and signs.

@@ -3,9 +3,9 @@
 Short version: change the version number, run the tests, build the installer, tag it, upload the installer to **Releases**.
 
 ## 1. Prepare
-1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.15.2"` -> your new number (for example `1.15.3`). This one number is used by the program, the exe's version info, the installer and the *About* page.
+1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.42.0"` -> your new number (for example `1.42.1`). This one number is used by the program, the exe's version info, the installer and the *About* page.
 2. Add a `## X.Y.Z` part at the top of `CHANGELOG.md` and write the release text by [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md).
-3. Run `python tests/run_all.py`. Every line should say `ok`.
+3. Run the tests of the parts you changed: `python tools/dev.py test 83 85` (without numbers: all of them). Every line should say `ok`.
 
 ## 2. Build
 1. Run `scripts/build_installer.bat` (see `docs/BUILD.md`). It also writes the signed `_output\lmonitor-update.json` of exactly this installer (mandatory, unless `LMONITOR_OPTIONAL=1` is set). Attach both files; never mix files of two builds.
@@ -21,7 +21,7 @@ Short version: change the version number, run the tests, build the installer, ta
 
 ## 4. After publishing
 - Open the Releases page in a private/incognito window and download the file to check that it works for others.
-- Optionally add the SHA-256 of the installer to the release text: in a command prompt run `certutil -hashfile Lmonitor_Setup_1.15.3.exe SHA256`.
+- Optionally add the SHA-256 of the installer to the release text: in a command prompt run `certutil -hashfile Lmonitor_Setup_1.42.1.exe SHA256`.
 - Never upload the installer into the repository itself, only to Releases.
 
 ## 5. Signed updates and mandatory updates (from 1.28.1)
@@ -36,7 +36,7 @@ Every release should carry a signed manifest, `lmonitor-update.json`. With it, t
    - If it is lost, versions that trust this key can no longer receive mandatory updates. Optional updates still work.
 
 **Rules the updater relies on (checked in 1.29.0: breaking them broke the update)**
-- The tag is `vX.Y.Z` (with the `v`), the same version as `AppInfo.VERSION`. Lmonitor 1.29.0 and newer also read a tag without the `v`. 1.28.1 / 1.28.2 do not: with a tag like `1.29.0`, they look for the download at `/download/v1.29.0/`, which does not exist.
+- The tag is the same version as `AppInfo.VERSION`. Releases use the bare number (`1.41.0`); Lmonitor 1.29.0 and newer read it with or without a `v`. 1.28.1 / 1.28.2 need the `v`: with a tag like `1.29.0`, they look for the download at `/download/v1.29.0/`, which does not exist.
 - The installer attached is **`Lmonitor_Setup_X.Y.Z.exe` of exactly that version**.
   - A release `v1.29.0` that carries `Lmonitor_Setup_1.28.2.exe` makes 1.28.2 install itself again and again.
   - 1.29.0 and newer ignore such a release (no update offered).
@@ -51,8 +51,8 @@ Every release should carry a signed manifest, `lmonitor-update.json`. With it, t
   At the next start, Lmonitor reads that file. If the install failed, the update screen says so (with the installer's code) and offers *Try again*. After three failed tries it also offers the release page. The installer's own log is `install_log.txt` in the same folder.
 
 **Each release**
-1. Build the installer as usual (section 2).
-2. Sign it. For a normal (optional) update:
+1. Build the installer as usual (section 2). `scripts/build_installer.bat` already signs it as a mandatory update.
+2. Only to sign it differently, by hand. For an optional update:
    ```
    python tools/sign_release.py _output\Lmonitor_Setup_1.28.2.exe
    ```
