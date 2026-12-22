@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import Lmonitor
+import "../Lmonitor/terms.js" as Terms
 import "."
 
 // One part on the Hardware page (1.40.0): its name with its live readings; a click opens its facts
@@ -66,7 +67,8 @@ Item {
                 Item {
                     readonly property var fact: root.shown[index] || ["", ""]
                     width: inner.width; height: Math.max(20, fv.height)
-                    Text { width: 196; elide: Text.ElideRight; text: Tr.t(parent.fact[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 10 }
+                    InfoDot { term: Terms.of(parent.fact[0]); x: Math.min(180, fl.implicitWidth + 7); y: 2 }
+                    Text { id: fl; width: 196; elide: Text.ElideRight; text: Tr.t(parent.fact[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 10 }
                     Text { id: fv; x: 204; width: parent.width - 204; wrapMode: Text.WordWrap; text: Tr.val(parent.fact[1]); color: Tokens.text
                            font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
                 }

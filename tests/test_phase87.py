@@ -19,8 +19,8 @@ G = E.PartGrades
 
 # ---- 1. Overlay page
 gs = read(*Q, "components", "GameScene.qml")
-chk("wallpaper: drawn by the app, only the design system's colours (no colour written in it)",
-    "Canvas {" in gs and not re.search(r'"#[0-9A-Fa-f]{3,8}"', gs) and "Tokens.accent" in gs and "Tokens.bg0" in gs and "Tokens.light" in gs)
+chk("wallpaper: drawn by the app, only the design system's colours (but the dark ground of a game, also in light mode)",
+    "Canvas {" in gs and re.findall(r'"#[0-9A-Fa-f]{3,8}"', gs) == ['"#0E131A"'] and "Tokens.accent" in gs)
 chk("wallpaper: painted again when the accent / light-dark change (nothing moves otherwise)",
     all(x in gs for x in ("onC1Changed: requestPaint()", "onLightChanged: requestPaint()", "onBaseChanged: requestPaint()")) and "Timer" not in gs
     and "FrameAnimation" not in gs)
@@ -55,7 +55,7 @@ chk("cool sessions: processor / graphics / memory A, with a trend", r["cpu"]["gr
     and r["cpu"]["trend"] == [70] * 5)
 hot = cool[:-1] + [ses(97, 65, 60)]
 chk("a processor at 95 °C+ in a recent game: C, and it says why", G.chip("cpu", hot, {}, [], {})["grade"] == "C"
-    and any("heat limit" in l[0] for l in G.chip("cpu", hot, {}, [], {})["lines"]))
+    and any("as hot as it may get" in l[0] for l in G.chip("cpu", hot, {}, [], {})["lines"]))
 warmish = [ses(89, 84, 60) for _ in range(5)]
 chk("usually hot (88 / 83 °C): B", G.chip("cpu", warmish, {}, [], {})["grade"] == "B" and G.chip("gpu", warmish, {}, [], {})["grade"] == "B")
 thr = [ses(80, 70, 60, cpu_status="possible") for _ in range(2)] + cool
@@ -74,7 +74,7 @@ chk("memory ran low in 2 games: C; once: B", G.ram(low)["grade"] == "C" and G.ra
 chk("drives: unhealthy C, healthy A, 20 % life B, no report = not enough data",
     G.storage([{"name": "SSD", "health": "Unhealthy"}], [])["grade"] == "C" and G.storage([{"name": "SSD", "health": "Healthy"}], [])["grade"] == "A"
     and G.storage([{"name": "SSD", "health": "Healthy", "life": 20}], [])["grade"] == "B" and G.storage([], [])["grade"] is None)
-chk("drives: under 10 % free: B", G.storage([{"name": "SSD", "health": "Healthy"}, {"name": "C:", "mount": "C:", "free_pct": 5}], [])["grade"] == "B")
+chk("drives: under 10 % free: C (one rule, 1.42.0)", G.storage([{"name": "SSD", "health": "Healthy"}, {"name": "C:", "mount": "C:", "free_pct": 5}], [])["grade"] == "C")
 chk("fans: graded only from cooling over time", G.fans([("CPU", 2500)], {}, [])["grade"] is None
     and G.fans([("CPU", 2500)], {"cpu": {"status": "warmer", "diff": 7}}, [])["grade"] == "C"
     and G.fans([("CPU", 2500)], {"cpu": {"status": "same", "diff": 1}}, [])["grade"] == "A"
@@ -97,11 +97,11 @@ chk("grading reads only (no sensor, process or setting touched there)", not any(
 # ---- 3. PC check page
 rp = read(*Q, "pages", "ReportsPage.qml")
 chk("page: cooling over time first, then the parts, then the checks", rp.index('objectName: "pcCooling"') < rp.index('objectName: "pcParts"')
-    < rp.index('objectName: "goodToKnow"') < rp.index('Tr.t("Is something slowing your PC right now?")'))
+    < rp.index('objectName: "goodToKnow"') < rp.index('Tr.t("Is something slowing your PC down right now?")'))
 chk("cooling card: verdict, chart by month / week, the cooling test and compare buttons", all(x in rp for x in (
     "page.cool.title", "page.cool.labels", 'objectName: "pcCoolTest"', 'objectName: "pcCoolCompare"', 'goTo("Cooling test")')))
 chk("part cards: grade, plain lines, a small trend; 'not enough data' when missing", all(x in rp for x in (
-    "modelData.grade || \"–\"", "page.both(modelData)", "bare: true", 'Tr.t("Not enough data")')))
+    "modelData.grade || \"–\"", "page.both(modelData)", "bare: true", 'Tr.t("Not enough data yet")')))
 chk("all the existing checks and actions stay", all(x in rp for x in ("tools.slowCheck()", "tools.repScan()", 'tools.repSave("html")', 'tools.repSave("json")',
                                                                       "tools.repOpen()", "tools.diagOpen(", "page.extra")))
 chk("no new nav item (PC check stays under Tools)", read(*Q, "Main.qml").count('src: "pages/ReportsPage.qml"') == 1)
@@ -114,8 +114,8 @@ chk("backend: the parts and cooling over time on the page, worked out at most ev
 fe = read("docs", "FEATURES.md")
 chk("the grading rules are written in FEATURES.md", "قانون‌های نمره (`PartGrades`" in fe and "پس‌زمینه‌ی پیش‌نمایش" in fe)
 fa = read(*Q, "Lmonitor", "fa.js")
-need = ("Compare after service", "Part by part", "A = fine · B = worth watching · C = needs attention · – = not enough data", "Not enough data",
-        "The trend builds day by day.", "The trend builds as you play.", "Memory (RAM)", "Storage", "Fans", "Battery", "5-minute cooling test")
+need = ("Compare before and after cleaning", "Part by part", "A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet", "Not enough data yet",
+        "The graph grows day by day.", "The graph grows as you play.", "Memory (RAM)", "Storage", "Fans", "Battery", "Take a cooling test")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 

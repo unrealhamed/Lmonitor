@@ -52,7 +52,8 @@ Item {
                     readonly property real k: E.prog(ov.t, 0, 0.55, "pop")
                     x: -42; y: -66; width: 84; height: 84
                     scale: E.lerp(0.2, 1, k); opacity: Math.min(1, k * 2.5)
-                    Rectangle { anchors.centerIn: parent; width: 150; height: 150; radius: 75; color: "#2DD4A0"; opacity: 0.14 }
+                    Repeater { model: 8              // a soft light: faint circles over each other, no hard edge
+                               Rectangle { anchors.centerIn: parent; width: 100 + index * 16; height: width; radius: width / 2; color: "#2DD4A0"; opacity: 0.03 } }
                     Image { anchors.fill: parent; source: "../Lmonitor/logo.png"; sourceSize.width: 168; sourceSize.height: 168
                             smooth: true; mipmap: true }
                     Item {                           // the light sweep, 0.25 .. 0.8 s
@@ -141,8 +142,8 @@ Item {
                     x: -500; width: 1000; y: 82; horizontalAlignment: Text.AlignHCenter
                     opacity: false ? 1 : E.prog(ov.t, 1.6, 0.5, "ease")
                     textFormat: Text.StyledText
-                    text: Tr.line(Tr.t("Detected: ") + "<b><font color='" + Tokens.text + "'>" + Tr.t(ov.laptop ? "Laptop" : "Desktop") + "</font></b>"
-                                  + [ov.laptop ? ov.plan.family || "" : ov.plan.board || ov.plan.family || "", ov.plan.cpu || "", ov.plan.gpu || ""].filter(function (x) { return x !== "" }).map(function (x) { return " · " + x }).join(""))
+                    text: Tr.line(Tr.t("Found: ") + "@@" + Tr.t(ov.laptop ? "Laptop" : "Desktop") + "##"        // the tags go in after the direction is set
+                                  + [ov.laptop ? ov.plan.family || "" : ov.plan.board || ov.plan.family || "", ov.plan.cpu || "", ov.plan.gpu || ""].filter(function (x) { return x !== "" }).map(function (x) { return " · " + x }).join("")).replace("@@", "<b><font color='" + Tokens.text + "'>").replace("##", "</font></b>")
                     color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 15
                 }
                 }

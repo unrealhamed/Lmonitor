@@ -22,7 +22,7 @@ Item {
         id: card
         anchors.centerIn: parent
         width: Math.min(560, parent.width - 48); height: col.height + 56
-        radius: 20; color: Tokens.card; border.width: 1; border.color: Tokens.lineStrong
+        radius: 20; color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
         transform: Scale { origin.x: card.width / 2; xScale: Tr.rtl ? -1 : 1 }   // Persian: right to left (texts turn themselves back)
         Column {
             id: col
@@ -31,6 +31,7 @@ Item {
                 width: parent.width; height: Math.max(72, head.implicitHeight)   // 1.31.4: a long (Persian) title wraps
                 Image { id: logo; width: 64; height: 64; source: "../Lmonitor/logo.png"; sourceSize.width: 128; sourceSize.height: 128
                         smooth: true; mipmap: true
+                        transform: Scale { origin.x: 32; xScale: Tr.rtl ? -1 : 1 }
                                         SequentialAnimation on rotation {
                             running: mu.visible && !mu.busy && !Motion.reduced; loops: Animation.Infinite
                             PauseAnimation { duration: 2600 }
@@ -47,26 +48,26 @@ Item {
             }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 14; lineHeight: 1.25
-                text: Tr.line(Tr.t("You have version ") + (mu.u.current || "") + Tr.t(". It can no longer be used: the new version must be installed first."))
+                text: Tr.line(Tr.t("You have version ") + (mu.u.current || "") + Tr.t(". It no longer works. Install the new version first."))
             }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 14; lineHeight: 1.25
-                readonly property string why: (Tr.lang === "fa" ? mu.u.reason_fa : mu.u.reason_en) || Tr.t("it fixes something that cannot wait")
-                text: Tr.line(Tr.t("Version ") + (mu.u.version || "") + Tr.t(" is a required update: ") + why + ".")
+                readonly property string why: (Tr.lang === "fa" ? mu.u.reason_fa : mu.u.reason_en) || Tr.t("it fixes something important")
+                text: Tr.line(Tr.t("Version ") + (mu.u.version || "") + Tr.t(" is a required update: ") + why.replace(/[.\s]+$/, "") + ".")
             }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 13; lineHeight: 1.25
-                text: Tr.t("The update takes about a minute and Lmonitor restarts by itself. Your settings and game history are kept. If you close Lmonitor instead, this window comes back the next time it starts.")
+                text: Tr.t("It takes about a minute and Lmonitor opens again by itself. Your settings and games are kept. If you close Lmonitor now, you see this again next time.")
             }
             Text {                       // the install failed several times: the release page, to do it by hand
                 visible: mu.u.manual === true && !mu.busy
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12
-                text: Tr.t("It did not install several times. You can also download the installer from the release page and run it yourself.")
+                text: Tr.t("It did not install several times. You can also download it yourself from the release page and open it.")
             }
             Text {
                 visible: mu.u.retried === true && mu.st === "available"
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.warn; font.family: Tokens.font; font.pixelSize: 12
-                text: Tr.t("The last try did not finish installing. Please try again.")
+                text: Tr.t("It did not finish last time. Please try again.")
             }
             // ---- progress / state
             Column {
@@ -77,7 +78,7 @@ Item {
                     width: parent.width; wrapMode: Text.WordWrap; font.family: Tokens.font; font.pixelSize: 13
                     color: Tokens.danger
                     text: Tr.line(Tr.t("That did not work: ") + Tr.t(mu.u.text || "") + (mu.u.code !== undefined && mu.u.code !== null ? " (" + Tr.t("setup code") + " " + mu.u.code + ")" : "")
-                                  + " " + Tr.t("Your current version is untouched."))
+                                  + " " + Tr.t("Your current version is still there."))
                 }
                 UpdateProgress { visible: mu.busy; width: parent.width; u: mu.u }
             }

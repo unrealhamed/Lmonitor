@@ -132,10 +132,11 @@ class WinApi:
     SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 
     @classmethod
-    def fullscreen_app(cls, games_only=False):
+    def fullscreen_app(cls, games_only=False, over=0):
         """Is another program's window in front and covering its whole screen (a game,
         a full-screen video)? Cheap: a few window-manager calls.
-        games_only: a maximized normal window (browser, editor) does not count."""
+        games_only: a maximized normal window (browser, editor) does not count.
+        over: a window (handle); a program on another screen does not cover it."""
         try:
             u = cls.user32
             h = u.GetForegroundWindow()
@@ -160,6 +161,8 @@ class WinApi:
             mon = u.MonitorFromWindow(h, 2)               # MONITOR_DEFAULTTONEAREST
             mi = MonitorInfo()
             mi.cb = ctypes.sizeof(mi)
+            if over and mon != u.MonitorFromWindow(over, 2):
+                return False
             if not mon or not u.GetMonitorInfoW(mon, ctypes.byref(mi)):
                 return False
             m = mi.rc

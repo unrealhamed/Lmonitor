@@ -46,7 +46,7 @@ try:
     import pynvml
 except Exception:
     pynvml = None
-from lmonitor.engine.base import (
+from lmonitor.engine.base import (proposals, 
     Hud, Logger, Metrics, OEM, OverlayPresets, PS_UTF8, Paths,
     Profiles, Settings, Theme, Thresholds, db_open, powershell,
     sys32, write_file)

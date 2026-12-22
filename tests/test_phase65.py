@@ -211,7 +211,7 @@ _sleep = time.sleep; time.sleep = lambda s_: None
 try:
     nu2._load(); chk("net usage: still dirty -> a clear message", False)
 except OSError as e:
-    chk("net usage: still dirty -> a clear message", "busy writing" in str(e))
+    chk("net usage: still dirty -> a clear message", "Windows was busy" in str(e))
 finally:
     time.sleep = _sleep
 chk("net usage: the engine is let go after a failed attach", "JetTerm(self.inst)                      # let go" in engine_source())

@@ -109,7 +109,7 @@ chk("settings: a broken value is put right silently", c2["err_offer"] is True an
 
 # ---- 5. Persian texts
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-need = ["Offer to report errors", "Lmonitor ran into an error", "See the report", "Error report", "Open on GitHub", "Not now"]
+need = ["Offer to report errors", "Lmonitor had an error", "See the report", "Error report", "Open on GitHub", "Not now"]
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 

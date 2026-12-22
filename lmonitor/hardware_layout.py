@@ -314,6 +314,15 @@ def _cpu_registry():
         return ""
 
 
+JUNK = ("", "to be filled by o.e.m.", "default string", "system product name", "system manufacturer", "system version", "not applicable", "none")
+
+
+def named(x):
+    """A name the maker left empty ("System Product Name") is no name."""
+    x = str(x or "").strip()
+    return "" if x.lower() in JUNK else x
+
+
 def model_label(maker, model, version="", family="", board=""):
     """The laptop's model as the firmware names it, for a person to read and send (1.40.4: shown
     under the plain drawing of a model that is not in the list). Lenovo's model is a number (82JU)
@@ -471,9 +480,9 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
     key, tpl, level, fam_name = chassis(kind, ident, asus_fans, discrete)
     size = board_size(brow.get("Product"))
     dtab = load_chassis().get("desktop", {})
-    layout["system"] = {"maker": str(sysrow.get("Manufacturer") or "").strip(), "model": model, "family": family,
+    layout["system"] = {"maker": named(sysrow.get("Manufacturer")), "model": named(model) or named(brow.get("Product")), "family": named(family),
                         "version": version, "sku": sku,
-                        "board": str(brow.get("Product") or "").strip(), "fans_reported": asus_fans,
+                        "board": named(brow.get("Product")), "fans_reported": asus_fans,
                         "label": model_label(sysrow.get("Manufacturer"), model, version, family, brow.get("Product"))}
     layout["chassis"] = ({"key": key, "laptop": tpl, "level": level, "family": fam_name, "fans_reported": asus_fans}
                          if kind == "laptop" and tpl
@@ -501,7 +510,7 @@ def summary(L):
     if g["discrete"] and g["name"]:
         parts.append(re.sub(r"(?i)^(nvidia|amd|intel)\s+(geforce\s+)?", "", g["name"]).replace(" GPU", ""))
     elif not g["discrete"]:
-        parts.append("Integrated graphics")
+        parts.append("Built-in graphics")
     st = L["ram"]["sticks"]
     if st and all(s["gb"] == st[0]["gb"] for s in st) and st[0]["gb"]:
         parts.append("%d × %d GB" % (len(st), st[0]["gb"]))

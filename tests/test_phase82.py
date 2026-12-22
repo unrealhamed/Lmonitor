@@ -93,7 +93,7 @@ finally:
 src = read("lmonitor", "engine", "base.py")
 chk("Settings.__init__ marks only a new install", 'if not self.existed:\n            self.data["onboard"] = "pending"' in src.replace("\r\n", "\n"))
 ob = read("lmonitor/qt/qml/components/Onboarding.qml")
-chk("three screens: sensors, overlay, hotkey", '["Your sensors", "Pick your overlay", "Your hotkey"]' in ob)
+chk("three screens: sensors, overlay, hotkey", '["What Lmonitor can read", "Pick your overlay", "One key for games"]' in ob)
 chk("skippable (a button and Esc)", "Tr.t(\"Skip\")" in ob and "Keys.onEscapePressed: ob.finish()" in ob)
 chk("the sensors screen shows the real reason and its fix", "ob.why[modelData.k]" in ob and "backend.fixMissing(" in ob)
 chk("the overlay screen uses the same presets", "backend.setOverlayPreset(modelData.key)" in ob)
@@ -105,10 +105,10 @@ chk("bridge: onboardPending / onboardDone", "def onboardPending(self):" in br an
 
 # ---- 5. Persian texts
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")
-need = list(M.TEXTS.values()) + ["Why it shows --", "Shows -- in games:", "Restart as administrator", "Install PawnIO",
-        "Restart the frame counter", "Skip", "Your sensors", "Pick your overlay", "Your hotkey", "Works",
+need = list(M.TEXTS.values()) + ["Why there is no number", "Shows -- in games:", "Open again as administrator", "Install PawnIO",
+        "Start the FPS counter again", "Skip", "What Lmonitor can read", "Pick your overlay", "One key for games", "Works",
         "Checking...", "Not available", "Start using Lmonitor", "Your games are recorded by themselves",
-        "CPU temperature and power", "Graphics card temperature", "Frame counter (FPS in games)"]
+        "CPU temperature and power use", "Graphics card temperature", "FPS in games"]
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 

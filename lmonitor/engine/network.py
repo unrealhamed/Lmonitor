@@ -444,7 +444,7 @@ class NetUsage:
     VIRTUAL_TYPES = {24, 53, 131}           # loopback, virtual adapter (VPN), tunnel
     MAX_AGE = 15 * 60                       # s: Windows writes once an hour; reread after this
     SYSTEM = "System (Windows)"
-    LIVE = "Measured by Lmonitor"           # after Windows' newest record (see NetMeter)
+    LIVE = "Counted by Lmonitor"           # after Windows' newest record (see NetMeter)
 
     def __init__(self, meter=None):
         self.meter = meter
@@ -592,7 +592,7 @@ class NetUsage:
                     net, ids = self._read_copy(path, folder)
                 except OSError as e2:
                     if "(-550)" in str(e2):
-                        raise OSError("Windows was busy writing its records. Try again in a minute.")
+                        raise OSError("Windows was busy. Try again in a minute.")
                     raise
             rows, newest = self.parse(net, ids)
             with self._lock:
@@ -681,6 +681,10 @@ class NetUsage:
         """Windows' records are about to be read and nothing of today is known from them yet: a total now would be too
         low (only what Lmonitor counted itself)."""
         return not self.loaded and not self.error and WinApi.is_admin() and self._kept_today() is None
+
+    def partial(self):
+        """Today's total is only the part known so far: Windows' records are not read yet (it can still grow)."""
+        return not self.loaded and not self.error and WinApi.is_admin()
 
     def today(self, now=None):
         """Today's traffic since midnight -> {"start", "down", "up"}: the one number every page shows."""

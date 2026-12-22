@@ -59,16 +59,16 @@ Column {
                             }
                         }
                         Note { width: parent.width
-                               text: Tr.t("Pick up to 6. They are shown in the order you pick them. FPS and frame time need a game in front.") }
+                               text: Tr.t("Choose up to 6. They show in the order you choose them. FPS and Frame time need an open game.") }
                     }
                 }
             }
             ListGroup {
-                width: parent.width; title: "Time shown in each chart"
+                width: parent.width; title: "How many seconds each graph shows"
                 ListRow { title: "Length"; noteLines: 3
                           note: hs.h.hud_window === 0
-                                ? "Read 4 times a second. Frame time shows the worst frame of each moment, so stutters stand out."
-                                : "Each point is the average of its moment; the small numbers on the right are the real lowest and highest readings."
+                                ? "New numbers come 4 times a second. Frame time shows the slowest frame, so you can see each Stutter."
+                                : "The small numbers on the right are the lowest and highest of that time."
                           Segmented { model: ["10 s", "1 min"]; index: hs.windows.indexOf(hs.h.hud_window)
                                       onPicked: function (i) { backend.setHudSetting(hs.n, "hud_window", hs.windows[i]) } } }
             }
@@ -80,7 +80,7 @@ Column {
                 width: parent.width; title: "Look"
                 ListRow { title: "Settings for"; note: hs.n === 1 ? "A second graph overlay with its own charts and place." : ""   // graph 1 / graph 2
                           Segmented { objectName: "hudPick"; model: ["Graph 1", "Graph 2"]; index: hs.n; onPicked: function (i) { hs.picked(i) } } }
-                ListRow { visible: hs.n === 1; title: "Show the second graph overlay"
+                ListRow { visible: hs.n === 1; title: "Show a second graph"
                           ToggleSwitch { objectName: "hud2On"; checked: hs.h.hud_on === true
                                          onToggled: function (v) { backend.setHudSetting(1, "hud_on", v) } } }
                 ListRow { title: "Color theme"
@@ -103,20 +103,20 @@ Column {
                 ListRow { title: "Size"
                           Segmented { model: ["Small", "Medium", "Large"]; index: ["s", "m", "l"].indexOf(hs.h.hud_size)
                                       onPicked: function (i) { backend.setHudSetting(hs.n, "hud_size", ["s", "m", "l"][i]) } } }
-                SliderItem { label: Tr.t("Background opacity"); unit: "%"; from: 0; to: 100; step: 5; value: hs.h.hud_alpha || 0
+                SliderItem { label: Tr.t("How solid the background is"); unit: "%"; from: 0; to: 100; step: 5; value: hs.h.hud_alpha || 0
                              onMoved: function (v) { backend.setHudSetting(hs.n, "hud_alpha", v) } }
                 ListRow { icon: "motion"; title: "Motion"
                           Segmented { model: ["Smooth", "Power saver"]; index: hs.h.hud_motion === "saver" ? 1 : 0
                                       onPicked: function (i) { backend.setHudSetting(hs.n, "hud_motion", i === 1 ? "saver" : "smooth") } } }
-                ListRow { icon: "monitor"; title: "Show on"
-                          Segmented { model: ["Primary (Windows)"].concat(backend.screenLabels)
+                ListRow { icon: "monitor"; title: "Show on"; visible: backend.screens.length > 1
+                          Segmented { model: ["Main screen"].concat(backend.screenLabels)
                                       index: ["primary"].concat(backend.screens).indexOf(hs.h.hud_monitor)
                                       onPicked: function (i) { backend.setHudSetting(hs.n, "hud_monitor", ["primary"].concat(backend.screens)[i]) } } }
             }
             Note { x: 4; width: parent.width - 8
-                   text: Tr.t("The charts redraw only as often as their line really moves, the overlay never changes its size by itself, and mouse clicks go through it to the game.") }
+                   text: Tr.t("The graph does not change its size by itself, and your clicks go to the game.") }
             Item { width: 1; height: 2 }
-            Pill { small: true; danger: true; label: Tr.t("Reset graph overlay settings"); onClicked: backend.resetHud(hs.n) }
+            Pill { small: true; danger: true; label: Tr.t("Put the graph settings back"); onClicked: backend.resetHud(hs.n) }
         }
     }
 }

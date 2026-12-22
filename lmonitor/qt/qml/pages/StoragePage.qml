@@ -12,6 +12,7 @@ Item {
     readonly property int g: Tokens.gap
     property var sel: ({})                       // cache id -> ticked
     property bool seeded: false
+    property string job: "caches"                // what the page is reading: caches / folders / large
 
     function seed() {
         if (seeded || !d.caches || d.caches.length === 0 || !d.scanned) return
@@ -20,13 +21,18 @@ Item {
         sel = m; seeded = true
     }
     onDChanged: seed()
-    function picked() { var r = []; for (var k in sel) if (sel[k]) r.push(k); return r }
+    // the list after a check: the biggest first, without what is not on this PC or has (almost) nothing to clean
+    readonly property var rows: {
+        var l = (d.caches || []).filter(function (c) { return !c.scanned || (c.present && c.old_bytes >= 1048576) })
+        return d.scanned ? l.slice().sort(function (a, b) { return b.old_bytes - a.old_bytes }) : l
+    }
+    function picked() { return rows.filter(function (c) { return sel[c.id] }).map(function (c) { return c.id }) }      // only what is on the screen
     function pickedBytes() {
-        var b = 0, c = d.caches || []
+        var b = 0, c = rows
         for (var i = 0; i < c.length; ++i) if (sel[c[i].id]) b += c[i].old_bytes
         return b
     }
-    function fmt(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1) + Tr.t(" GB") : b >= 1048576 ? (b / 1048576).toFixed(0) + Tr.t(" MB") : Math.round(b / 1024) + Tr.t(" KB") }
+    function fmt(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1) + Tr.t(" GB") : b >= 1048576 ? (b / 1048576).toFixed(1) + Tr.t(" MB") : Math.round(b / 1024) + Tr.t(" KB") }
 
     // 1.40.0: the approved design - the drives, then the cache list, then big folders / files
     Flickable {
@@ -43,7 +49,7 @@ Item {
                     width: parent.width; height: 26
                     SectionTitle { anchors.verticalCenter: parent.verticalCenter; text: "Drives" }
                     Pill { objectName: "storRescan"; anchors.right: parent.right; small: true; icon: "refresh"; enabled: !page.busy
-                           label: page.busy ? Tr.t("Working…") : Tr.t("Re-scan"); onClicked: tools.storScanCaches() }
+                           label: page.busy ? Tr.t("Working…") : Tr.t("Check again"); onClicked: { page.job = "caches"; tools.storScanCaches() } }
                 }
                 Flow {                                           // the drives
                     width: parent.width; spacing: 14
@@ -72,16 +78,17 @@ Item {
                 readonly property real cw: (width - columnSpacing * (columns - 1)) / columns
                 Column {
                     width: sGrid.cw; spacing: 10
-                    SectionTitle { text: "Cache and temp folders"; sideColor: Tokens.accent
-                                   side: page.busy && page.d.progress ? Tr.line(Tr.t("Scanning ") + page.d.progress)
+                    SectionTitle { text: "Temporary files"; sideColor: Tokens.accent
+                                   side: page.busy && page.job === "caches" && page.d.progress ? Tr.line(Tr.t("Checking ") + page.d.progress)
                                          : page.d.scanned ? Tr.line(Tr.t("Can free about ") + page.d.reclaimable) : "" }
-                    Card {                                       // the caches: tick, name, size; the ones not on this PC are left out
-                        readonly property var rows: (page.d.caches || []).filter(function (c) { return !c.scanned || c.present })
+                    Card {                                       // the caches: tick, name, size; biggest first, nothing without a size
                         width: parent.width; height: cc.height
                         Column {
                             id: cc; width: parent.width
+                            Text { visible: page.d.scanned === true && page.rows.length === 0; width: parent.width; padding: 16; wrapMode: Text.WordWrap; color: Tokens.sub
+                                   font.family: Tokens.font; font.pointSize: 9.2; text: Tr.t("Nothing to clean. The temporary files take almost no space.") }
                             Repeater {
-                                model: parent.parent.parent.rows
+                                model: page.rows
                                 Item {
                                     width: cc.width; height: 46
                                     Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
@@ -104,10 +111,10 @@ Item {
                         ConfirmButton { id: cleanBtn; y: 4; primary: true; icon: "trash"
                                         label: Tr.line(Tr.t("Clean selected (") + page.fmt(page.pickedBytes()) + ")")
                                         ready: !page.busy && page.picked().length > 0
-                                        question: Tr.t("Delete old files?")
+                                        question: Tr.t("Delete the old files?")
                                         onConfirmed: tools.storClean(page.picked()) }
                         Text { x: cleanBtn.width + 14; y: 4; height: 30; verticalAlignment: Text.AlignVCenter; width: parent.width - x; wrapMode: Text.Wrap
-                               text: Tr.t("Only files older than a day are removed. This cannot be undone; the folders are rebuilt as needed.")
+                               text: Tr.t("Only temporary files older than a day are deleted. You cannot undo it, but Windows and your programs make them again when needed.")
                                color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
                     }
                 }
@@ -119,16 +126,16 @@ Item {
                         width: parent.width; spacing: 14
                         readonly property real w: width >= 760 ? (width - 14) / 2 : width
                         Card {                                   // the biggest folders
-                            width: parent.w; height: fc.height + 32
+                            width: parent.w; height: parent.w < parent.width ? Math.max(fc.height, lc.height) + 32 : fc.height + 32
                             Column {
                                 id: fc; x: 18; y: 16; width: parent.width - 36; spacing: 8
                                 Item { width: parent.width; height: Math.max(26, foldersT.height)      // the title wraps beside its button (1.41.1: they overlapped)
                                        Icon { id: foldersI; name: "folder"; color: Tokens.text; anchors.verticalCenter: parent.verticalCenter }
                                        Text { id: foldersT; x: foldersI.width + 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - foldersB.width - 12; wrapMode: Text.WordWrap
                                               text: Tr.t("Biggest folders"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                                       Pill { id: foldersB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; label: Tr.t("Find big folders"); onClicked: if (!page.busy) tools.storScanFolders() } }
+                                       Pill { id: foldersB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; enabled: !page.busy; label: page.busy && page.job === "folders" ? Tr.t("Working…") : Tr.t("Find big folders"); onClicked: if (!page.busy) page.job = "folders", tools.storScanFolders() } }
                                 Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.1
-                                       text: Tr.t("Measuring only. Windows, Program Files and system folders are never offered for deletion.") }
+                                       text: Tr.t("Looks in your own folder and your other drives.") + " " + Tr.t("This only measures. It never offers to delete Windows' or your programs' files.") }
                                 Repeater {
                                     model: page.d.folders || []
                                     Item { width: fc.width; height: 36
@@ -144,18 +151,19 @@ Item {
                             }
                         }
                         Card {                                   // large files
-                            width: parent.w; height: lc.height + 32
+                            width: parent.w; height: parent.w < parent.width ? Math.max(fc.height, lc.height) + 32 : lc.height + 32
                             Column {
                                 id: lc; x: 18; y: 16; width: parent.width - 36; spacing: 8
                                 Item { width: parent.width; height: Math.max(26, filesT.height)      // the title wraps beside its button (1.41.1: they overlapped)
                                        Icon { id: filesI; name: "file"; color: Tokens.text; anchors.verticalCenter: parent.verticalCenter }
                                        Text { id: filesT; x: filesI.width + 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - filesB.width - 12; wrapMode: Text.WordWrap
-                                              text: Tr.t("Large files (500 MB and up)").replace(/\(.*\)/, function (m) { return m.replace(/ /g, "\u00a0") })      // the bracket stays in one piece on its line
-                                             ; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                                       Pill { id: filesB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; label: Tr.t("Find large files"); onClicked: if (!page.busy) tools.storScanLarge() } }
+                                              text: Tr.t("Large files"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
+                                       Pill { id: filesB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; enabled: !page.busy; label: page.busy && page.job === "large" ? Tr.t("Working…") : Tr.t("Find large files"); onClicked: if (!page.busy) page.job = "large", tools.storScanLarge() } }
                                 Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.1
-                                       text: Tr.t("Files you can move to the Recycle Bin yourself. Lmonitor never deletes them on its own.") }
-                                Text { visible: page.d.large_done === true && (page.d.large || []).length === 0; text: Tr.t("No file of 500 MB or more was found."); color: Tokens.dim
+                                       text: Tr.t("500 MB and up.") + " " + Tr.t("Only you can move these to the Recycle Bin. Lmonitor never deletes them by itself.") }
+                                Text { visible: page.d.large_done === true && (page.d.large_partial === true || (page.d.large || []).length === 0); width: parent.width; wrapMode: Text.WordWrap
+                                       text: page.d.large_partial === true ? ((page.d.large || []).length ? Tr.t("Not everything could be checked in time. There may be more.") : Tr.t("Not everything could be checked in time. Nothing of 500 MB or more so far."))
+                                                                           : Tr.t("No file of 500 MB or more was found."); color: Tokens.dim
                                        font.family: Tokens.font; font.pointSize: 8.9 }
                                 Repeater {
                                     model: page.d.large || []
@@ -171,7 +179,7 @@ Item {
                                                font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold }
                                         Row { id: row2; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 6
                                             Pill { small: true; label: Tr.t("Show"); onClicked: tools.storShow(modelData.path) }
-                                            ConfirmButton { small: true; visible: modelData.deletable; label: Tr.t("Recycle"); question: Tr.t("Move to Recycle Bin?")
+                                            ConfirmButton { small: true; visible: modelData.deletable; label: Tr.t("Move to the bin"); question: Tr.t("Move to Recycle Bin?")
                                                             ready: !page.busy; onConfirmed: tools.storRecycle(modelData.path) } } }
                                 }
                             }

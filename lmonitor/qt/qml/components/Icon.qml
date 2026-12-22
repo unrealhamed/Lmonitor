@@ -25,7 +25,7 @@ Canvas {
             if (c && c.parent !== null && c.parent !== undefined) c.upright = !c.flip && Tr.rtl && Tr.mirrored(c.parent)
         })
     }
-    Component.onCompleted: turn()
+    Component.onCompleted: { if (Tr.rtl && c.parent) c.upright = !c.flip && Tr.mirrored(c.parent); turn() }      // right away, as a text does
     onParentChanged: turn()
     Connections { target: Tr; function onLangChanged() { c.turn() } function onRevChanged() { c.turn() } }
     onPaint: {

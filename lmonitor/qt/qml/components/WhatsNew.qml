@@ -38,7 +38,7 @@ Item {
         id: card
         anchors.centerIn: parent
         width: Math.min(parent.width - 60, 680); height: Math.min(parent.height - 60, 500)
-        radius: Tokens.radius + 4; color: Tokens.card
+        radius: Tokens.radius + 4; color: Tokens.menu
         border.width: 1; border.color: Tokens.accentA(0.55)
         scale: wn.open ? 1 : 0.94
         Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
@@ -62,7 +62,7 @@ Item {
         Text { anchors.horizontalCenter: parent.horizontalCenter; y: 54; color: Tokens.sub
                text: Tr.line(Tr.t("Version ") + (wn.info.version || "") + "  ·  " + Tr.t("since ") + (wn.info.since || ""))
                font.family: Tokens.font; font.pixelSize: Tokens.fsBody }
-        Pill { anchors.right: parent.right; anchors.rightMargin: 16; y: 16; height: 32
+        Pill { anchors.right: parent.right; anchors.rightMargin: 20; y: 16
                label: Tr.t("Skip"); onClicked: wn.closed() }
 
         // ---- the slide (made again for every step, so it comes in with a small move)
@@ -111,7 +111,7 @@ Item {
 
         // ---- steps and buttons
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 34; spacing: 7
+            anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 47; spacing: 7
             Repeater {
                 model: wn.slides.length
                 Rectangle { width: index === wn.at ? 22 : 8; height: 8; radius: 4

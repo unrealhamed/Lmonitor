@@ -59,11 +59,25 @@ QtObject {
         if (!secs) return ""
         var d = new Date(secs * 1000), two = function (n) { return ("0" + n).slice(-2) }
         var s = d.getDate() + " " + (lang === "fa" ? _monFa : _mon)[d.getMonth()] + (year === false ? "" : " " + d.getFullYear())
-        return line(s + (clock ? (lang === "fa" ? "، " : "  ") + two(d.getHours()) + ":" + two(d.getMinutes()) : ""))
+        return line(s + (clock ? (lang === "fa" ? "، " : ", ") + two(d.getHours()) + ":" + two(d.getMinutes()) : ""))
+    }
+    // a moment near now, the same on every page: "today 02:08" / "yesterday 21:10" / "22 Dec, 02:08"
+    function near(secs) {
+        if (!secs) return ""
+        var d = new Date(secs * 1000), now = new Date(), two = function (n) { return ("0" + n).slice(-2) }
+        var day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), day1 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+        var hm = " " + two(d.getHours()) + ":" + two(d.getMinutes())
+        return d >= day0 ? line(t("today") + hm) : d >= day1 ? line(t("yesterday") + hm) : date(secs, false, true)
+    }
+    // English as people write it: "1 change" / "3 changes" (the engine says "change(s)"), and a real arrow
+    function en(s) {
+        if (s.indexOf("(s)") > 0) s = s.replace(/(\d+)((?: [a-z]+){1,2})\(s\)/g, function (m, n, w) { return n + w + (n === "1" ? "" : "s") })
+        if (s.indexOf(" %") > 0) s = s.replace(/(\d) %/g, "$1%")
+        return s.indexOf(" -> ") > 0 ? s.replace(/ -> /g, " \u2192 ") : s
     }
     function t(s) {
         if (s === undefined || s === null) return ""
-        if (lang !== "fa") return s
+        if (lang !== "fa") return en(String(s))
         s = String(s)
         var r = tRaw(s)
         // a piece of a line (" free of ") stays as it is; the whole line is marked by line()

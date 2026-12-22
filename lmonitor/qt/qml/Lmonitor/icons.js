@@ -6,6 +6,7 @@ var paths = {
     "tower": "M7 3h10v18H7zM10 6.5h4M10 9.5h4M12 17h.01",
     "graph": "M3 3v18h18M7 15l4-4 3 3 5-6",
     "chip": "M7 7h10v10H7zM10 10h4v4h-4zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
+    "dash": "M4 17.5a8.5 8.5 0 1 1 16 0M12 15l4-5M12 15h.01M7 13.5h.01M9 9.5h.01M4 17.5h3M17 17.5h3",
     "net": "M8 4v16M8 20l-4-4M16 20V4M16 4l4 4",
     "overlay": "M3 5h18v14H3zM6 8.5h7",
     "hud": "M3 5h18v14H3zM6 15l3-3 3 2 4-5",

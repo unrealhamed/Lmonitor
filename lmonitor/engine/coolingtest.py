@@ -29,6 +29,7 @@ import ctypes
 import json
 import os
 import random
+import shutil
 import struct
 import subprocess
 import sys
@@ -264,6 +265,7 @@ class CoolingTest:
         self.t0 = 0.0
         self.smart = False          # 1.41.1: ends by itself when the temperature stands still (CoolingSmart)
         self.cooldown = False       # ... then two minutes of cooling down are recorded
+        self._ending = False        # one thread ends the test; the others leave it alone meanwhile
         self.phase = ""             # "warm" / "steady" / "cool" while it runs
         self.cond = None            # what it ran under (Precheck.state)
         self.tags = []
@@ -290,7 +292,7 @@ class CoolingTest:
             self.smart = bool(smart) and not self.endless
             self.cond, self.cooldown = cond, self.smart or (self.endless and cond is not None)
             self.tags = [t for t in tags if t in CoolingSmart.TAGS]
-            self.phase, self.cool, self._steady = "warm", [], None
+            self.phase, self.cool, self._steady, self._ending = "warm", [], None, False
             self.name = (name or "").strip()[:40]          # "" = the page shows its date
             self.t0 = time.monotonic() if now is None else now
             self.rows, self.reason, self.result = [], "", None
@@ -335,7 +337,7 @@ class CoolingTest:
     def tick(self, snap, fans=(), g_heat=None, now=None):
         """One reading while the test runs. snap: the telemetry reading (c_temp, c_clk, c_pow, c_use,
         g_temp, g_clk, g_pow, g_use)."""
-        if self.state != "running":
+        if self.state != "running" or self._ending:
             return
         now = time.monotonic() if now is None else now
         try:
@@ -384,18 +386,24 @@ class CoolingTest:
 
     def _end(self, reason):
         """The load ends. A full test then cools down (phase "cool"); every other end is the end."""
+        with self.lock:                         # the Stop button and a reading may both want to end it: the first one does
+            if self._ending or self.state != "running":
+                return
+            self._ending = True
         for ld in (self.load, self.gpu_load):
             try:
                 ld.stop()
             except Exception:
                 Logger.error("cooling test stop")
         if reason == "" and self.cooldown and self.rows:
-            self.phase = "cool"
+            self.phase, self._ending = "cool", False
             return
         self._finish(reason)
 
     def _finish(self, reason):
         with self.lock:
+            if self.state != "running":
+                return
             self.reason = reason
             self.state = "done" if reason == "" else "stopped"
             self.result = dict(self.summarize(self.name, self.rows, reason, self.kind, full=self.smart), endless=self.endless)
@@ -423,7 +431,7 @@ class CoolingTest:
 
     def first(self, r):
         """This PC's first saved test under the same conditions as `r` (None: `r` is the first)."""
-        old = [x for x in self.load_all() if (x.get("when") or 0) < (r.get("when") or 0) and x.get("score") is not None and CoolingSmart.similar(x, r)]
+        old = [x for x in self.load_all() if (x.get("when") or 0) < (r.get("when") or 0) and x.get("score") is not None and not x.get("reason") and CoolingSmart.similar(x, r)]
         return min(old, key=lambda x: x["when"]) if old else None
 
     # ---- the result
@@ -481,6 +489,9 @@ class CoolingTest:
                "fan_max": max(fans) if fans else None, "gpu_heat": any(r[7] for r in rows),
                "throttled": None, "score": None, "cpu_score": None, "gpu_score": None, "verdict": ""}
         cpu, gpu = kind in ("cpu", "both"), kind in ("gpu", "both")
+        if not rows or reason in ("user", "closed", "error"):          # ended before it could say anything
+            out["verdict"] = "error" if reason == "error" else "stopped"
+            return out
         if (cpu and c["max"] is None) and (not gpu or g["max"] is None):
             out["verdict"] = "no_temp"
             return out
@@ -518,35 +529,57 @@ class CoolingTest:
         return out
 
     VERDICTS = {
-        "good": ("Your cooling is doing well.", "The processor stayed cool enough and kept its speed under a full load."),
-        "ok": ("Your cooling is OK.", "It gets warm under a full load, which is common for laptops. Keep the air vents free."),
-        "hot": ("Your PC runs hot under a full load.", "Clean the fans and air vents and keep a laptop on a hard surface or a cooling pad."),
-        "attention": ("Your cooling needs attention.", "The processor got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help - by a service shop if you are not sure."),
-        "too_hot": ("Stopped: the processor reached 95 °C.", "That is too hot. Clean the fans and air vents before a long game; a service shop can renew the thermal paste."),
-        "stopped": ("The test was stopped before the end.", "No score: only a test that ends by itself (or five minutes without a time limit) gets one."),
-        "no_temp": ("No processor temperature.", "Lmonitor needs the processor's temperature for this test: run it as administrator (with the PawnIO driver)."),
-        "g_good": ("The graphics card's cooling is doing well.", "It stayed cool enough and kept its speed under a full load."),
-        "g_ok": ("The graphics card's cooling is OK.", "It gets warm under a full load, which is common for gaming laptops. Keep the air vents free."),
-        "g_hot": ("The graphics card runs hot under a full load.", "Clean the fans and air vents and keep a laptop on a hard surface or a cooling pad."),
-        "g_attention": ("The graphics card's cooling needs attention.", "It got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help - by a service shop if you are not sure."),
-        "g_too_hot": ("Stopped: the graphics card reached 90 °C.", "That is too hot. Clean the fans and air vents before a long game; a service shop can renew the thermal paste."),
-        "g_spot_hot": ("Stopped: the graphics card's hot spot reached 105 °C.", "Its hottest point is too hot. Clean the fans and air vents; if it stays, a service shop can renew the thermal paste."),
-        "g_idle": ("The graphics card's test did not start.", "The card stayed almost idle, so there is no score. Close other full-screen programs and try again."),
-        "g_no_temp": ("No graphics card temperature.", "Lmonitor reads it from the graphics driver; this card did not give one."),
+        "good": ("Your PC cools very well.", "The processor stayed cool and kept its speed, even when fully busy."),
+        "ok": ("Your PC cools well enough.", "It gets warm when fully busy. That is common in laptops. Keep the air vents free."),
+        "hot": ("Your PC gets hot when it is fully busy.", "Clean the fans and air vents. Put a laptop on a hard surface or a cooling pad."),
+        "attention": ("The cooling needs attention.", "The processor got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help. If you are not sure, ask a service shop."),
+        "too_hot": ("Stopped: the processor reached 95 °C.", "That is too hot. Clean the fans and air vents before a long game. A service shop can also renew the thermal paste."),
+        "stopped": ("The test was stopped before the end.", "There is no result. A test gives one when it ends by itself, or after five minutes without a time limit."),
+        "error": ("The test could not go on.", "Something stopped the work it was doing. Close other heavy programs and try again."),
+        "no_temp": ("The processor's temperature cannot be read.", "This test needs the processor's temperature. Open Lmonitor as administrator, with PawnIO installed."),
+        "g_good": ("The graphics card cools very well.", "It stayed cool and kept its speed, even when fully busy."),
+        "g_ok": ("The graphics card cools well enough.", "It gets warm when fully busy. That is common in gaming laptops. Keep the air vents free."),
+        "g_hot": ("The graphics card gets hot when it is fully busy.", "Clean the fans and air vents. Put a laptop on a hard surface or a cooling pad."),
+        "g_attention": ("The graphics card's cooling needs attention.", "It got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help. If you are not sure, ask a service shop."),
+        "g_too_hot": ("Stopped: the graphics card reached 90 °C.", "That is too hot. Clean the fans and air vents before a long game. A service shop can also renew the thermal paste."),
+        "g_spot_hot": ("Stopped: the hottest spot of the graphics card reached 105 °C.", "That is too hot. Clean the fans and air vents. If it stays this way, a service shop can renew the thermal paste."),
+        "g_idle": ("The graphics card's test did not start.", "The card had almost nothing to do, so there is no result. Close other full-screen programs and try again."),
+        "g_no_temp": ("The graphics card's temperature cannot be read.", "This graphics card does not tell its temperature."),
     }
 
     # ---- named results
+    def _read(self):
+        """The saved tests. Raises when the file is there but cannot be read: a list that was not read is never
+        written back (1.42.0: a failed read counted as "no tests", and the next save would have wiped them)."""
+        if not os.path.exists(self.path):
+            return []
+        with open(self.path, encoding="utf-8") as f:
+            v = json.load(f)
+        if not isinstance(v, list):
+            raise ValueError("cooling_tests.json is not a list")
+        return [x for x in v if isinstance(x, dict) and "name" in x]
+
     def load_all(self):
         try:
-            with open(self.path, encoding="utf-8") as f:
-                v = json.load(f)
-            return [x for x in v if isinstance(x, dict) and "name" in x] if isinstance(v, list) else []
+            return self._read()
         except (OSError, ValueError):
             return []
 
+    def _keep_copy(self, name):
+        """The file as it is now, next to it under another name."""
+        try:
+            if os.path.exists(self.path):
+                shutil.copyfile(self.path, os.path.join(os.path.dirname(self.path), name))
+        except OSError:
+            Logger.error("cooling test copy")
+
     def save(self, result):
         try:
-            items = self.load_all()
+            try:
+                items = self._read()
+            except ValueError:                  # damaged: put aside, the new test starts a new list
+                self._keep_copy("cooling_tests.damaged.json")
+                items = []
             items.append(result)
             old = [x for x in items[:-self.KEEP] if (x.get("rel") or {}).get("first")]       # the baselines
             write_file(self.path, json.dumps(old[-self.KEEP:] + items[-self.KEEP:]))
@@ -557,7 +590,8 @@ class CoolingTest:
         """One saved test (its "when") or several (a list: the page's Select mode, 1.41.0)."""
         gone = set(when) if isinstance(when, (list, tuple, set)) else {when}
         try:
-            items = [x for x in self.load_all() if x.get("when") not in gone]
+            items = [x for x in self._read() if x.get("when") not in gone]
+            self._keep_copy("cooling_tests.bak.json")       # the list before the last delete
             write_file(self.path, json.dumps(items))
         except Exception:
             Logger.error("cooling test delete")
@@ -566,7 +600,10 @@ class CoolingTest:
         """Put a tag on a saved test, or take it off again (CoolingSmart.TAGS)."""
         if tag not in CoolingSmart.TAGS:
             return
-        items = self.load_all()
+        try:
+            items = self._read()
+        except (OSError, ValueError):
+            return Logger.error("cooling test tag")
         for x in items + ([self.result] if self.result else []):
             if x.get("when") == when:
                 t = [y for y in (x.get("tags") or []) if y != tag]
@@ -588,10 +625,10 @@ class CoolingTest:
         tests), for "against your last test"; None if there is none."""
         if result.get("cond"):          # 1.41.1: only like with like (same parts, power, mode)
             same = [x for x in self.load_all() if (x.get("when") or 0) < (result.get("when") or 0) and x.get("score") is not None
-                    and CoolingSmart.similar(x, result)]
+                    and not x.get("reason") and CoolingSmart.similar(x, result)]
             return max(same, key=lambda x: x["when"]) if same else None
         kind = result.get("kind", "cpu")
         # (a test without a time limit only against another one: a longer load gets warmer)
-        same = [x for x in self.load_all() if x.get("kind", "cpu") == kind and bool(x.get("endless")) == bool(result.get("endless")) and x.get("when") != result.get("when")
+        same = [x for x in self.load_all() if not x.get("reason") and x.get("kind", "cpu") == kind and bool(x.get("endless")) == bool(result.get("endless")) and x.get("when") != result.get("when")
                 and (x.get("when") or 0) < (result.get("when") or 0)]
         return same[-1] if same else None

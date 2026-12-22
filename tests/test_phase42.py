@@ -1,6 +1,6 @@
 """v1.20.0 - a smarter companion, still simple.
 
-- Sessions: a report with the main numbers first (average / 1% / 0.1% low FPS, hottest CPU /
+- Sessions: a report with the main numbers first (average / 1% / 0.1% Low FPS, hottest CPU /
   GPU, average CPU / GPU power, time played, frame time), what was noticed in plain words,
   all details on request, two sessions compared, saved as a picture.
 - Warnings about the hardware (hot, heating up fast, thermal slowdown, memory / VRAM almost
@@ -40,7 +40,7 @@ chk("a failing reading does not count as good", b2.ok_at == 0.0 and b2.runs == 1
 hw = engine_source()
 chk("CPU / GPU readers hide values of a stopped sensor", "self.stale = self._bg.stale()" in hw
     and "if h.cpu_hw is not None and not self.stale:" in hw and "if self.available and not self.stale:" in hw)
-chk("Hardware page says the sensor stopped", "the sensor stopped answering" in hw)
+chk("Hardware page says the sensor stopped", "the sensor does not answer right now" in hw)
 
 # ================================================================ warnings
 A = E.Alerts
@@ -68,7 +68,7 @@ al, out = run([dict(cool, g_temp=60 + i * 1.5, g_use=10 + i * 4) for i in range(
 chk("same rise while the load went up (a game started): no warning", "gpu_jump" not in [a["key"] for a in out])
 al, out = run([dict(cool, g_use=99)] * 10, thermal=True)
 chk("driver says 'slowed down by heat' under load: warning", [a["key"] for a in out] == ["gpu_throttle"]
-    and "reducing its performance because of high temperature" in out[0]["title"])
+    and "got hot and slowed itself down" in out[0]["title"])
 al, out = run([dict(cool, g_use=99)] * 10, thermal=None)
 chk("driver does not say: no throttle warning", out == [])
 al, out = run([dict(cool, g_mem=(7.8, 8.0))] * 40)
@@ -98,7 +98,7 @@ chk("summary: average power of CPU and GPU", s["c_pow"][0] == 45 and s["g_pow"][
 chk("summary: frame times (avg, 1%, 0.1%)", [round(x, 1) for x in s["ft"]] == [10.0, 16.7, 25.0])
 chk("summary: power plan and driver kept for comparisons", s["plan"] == "Balanced" and s["driver"] == "560.10")
 s2 = E.SessionAnalyzer.summarize(c, meta, {"count": 5000, "total_ms": 50000.0, "low1": 60.0, "low01": 40.0})
-chk("0.1% low needs 10,000 frames: not shown with 5,000", s2["low01"] is None and s2["low1"] == 60.0)
+chk("0.1% Low needs 10,000 frames: not shown with 5,000", s2["low01"] is None and s2["low1"] == 60.0)
 c_old = {k: v for k, v in c.items() if k != "c_pow"}
 chk("old sessions without CPU power still work", E.SessionAnalyzer.summarize(c_old, meta, {"count": 0})["c_pow"] == [None, None])
 R = E.SessionReport
@@ -109,8 +109,8 @@ chk("report: a smooth game says so", R.noticed(s) == [] and "smooth" in R.verdic
 hot_s = dict(s, gpu_status="possible")
 nt = R.noticed(hot_s)
 chk("report: GPU throttling in plain words, with what to do", nt and nt[0]["sev"] == "warn"
-    and "graphics card slowed itself down" in nt[0]["text"] and nt[0]["tip"])
-chk("report: no FPS measured -> said honestly", "not measured" in R.verdict(dict(s, avg_fps=None), []))
+    and "slowed itself down" in nt[0]["text"] and nt[0]["tip"])
+chk("report: no FPS measured -> said honestly", "could not be measured" in R.verdict(dict(s, avg_fps=None), []))
 # comparison
 before = dict(s, start=1000.0, duration=600, avg_fps=100.0, low1=60.0, g_temp=[80.0, 85.0], c_temp=[70.0, 80.0])
 after = dict(s, start=99999.0, duration=600, avg_fps=112.0, low1=61.0, g_temp=[73.0, 78.0], c_temp=[71.0, 80.0],
@@ -120,7 +120,7 @@ cmp = R.compare(after, before, [{"t": 5000.0, "title": "Power plan: Balanced -> 
 texts = [r["text"] for r in cmp["rows"]]
 chk("compare: FPS +12 %", "Your average FPS increased by 12 %." in texts)
 chk("compare: GPU 7 °C cooler", "Your average GPU temperature decreased by 7 °C." in texts)
-chk("compare: small changes = about the same", "Your 1% low stayed about the same." in texts
+chk("compare: small changes = about the same", "Your 1% Low stayed about the same." in texts
     and "Your average CPU temperature stayed about the same." in texts)
 chk("compare: better / worse marked", next(r for r in cmp["rows"] if r["label"] == "GPU temperature")["better"] is True)
 chk("compare: what changed in between (driver, Optimizer change)", cmp["changed"] ==
@@ -200,7 +200,7 @@ q = lambda *p: read("lmonitor", "qt", "qml", *p)
 sess, ovl, hwp, about, main = q("pages", "SessionsPage.qml"), q("pages", "OverlayPage.qml"), q("pages", "HardwarePage.qml"), \
     q("pages", "About.qml"), q("Main.qml")
 chk("Sessions: report, compare, picture, details on request", all(x in sess for x in (
-    "tools.sessionReport(", "tools.sessionCompare(", "tools.cropImage(", "detailsOpen.open ? (page.rep.details", '"Not measured"')))
+    "tools.sessionReport(", "tools.sessionCompare(", "tools.cropImage(", "detailsOpen.open ? ((page.rep.details", '"Not measured"')))
 chk("Overlay: one card for per-game settings", "backend.gameProfile" in ovl and '"profiles_on"' in ovl)
 chk("Hardware: warnings switch and recent warnings", "backend.setAlertsOn" in hwp and "backend.alerts.recent" in hwp)
 chk("About: update notes and privacy", "backend.update.notes" in about and "Your data and privacy" in about)
@@ -210,8 +210,8 @@ chk("every page is still in the window", all(('label: "%s", src:' % l) in main f
 fa = q("Lmonitor", "fa.js")
 need = ("Settings for each game", "Warn me about problems", "Recent warnings", "What we noticed", "Not measured",
         "Compare with another session", "Save as picture", "Before and after", "Your data and privacy",
-        "A smooth session: nothing slowed the game down.", "Your graphics card slowed itself down because it got too hot.",
-        "Your graphics card is reducing its performance because of high temperature.")
+        "The game was smooth: nothing slowed it down.", "The graphics card got too hot and slowed itself down.",
+        "The graphics card got hot and slowed itself down.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("1.20.1: empty Sessions says when recording is off, with a button", "Turn on recording" in sess

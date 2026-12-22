@@ -8,7 +8,7 @@ import "intro2d"
 
 Window {
     id: win
-    // "Interface size" (Personalize) makes everything bigger or smaller: the content is
+    // "Text and button size" (Personalize) makes everything bigger or smaller: the content is
     // laid out on a smaller / larger sheet and scaled to the window.
     readonly property real zoom: backend.ui.zoom || 1
     width: 1320; height: 820
@@ -106,6 +106,7 @@ Window {
     Shortcut { sequence: "Ctrl+K"; onActivated: palette.toggle() }
     Shortcut { sequence: "Ctrl+F"; onActivated: palette.toggle() }
     onPageChanged: {
+        why.close(); hint.owner = null                              // an open explanation belongs to the page that was left
         tools.setPage(pages[page].tool || "")
         backend.setGraphFast(pages[page].live === true)              // 4 readings a second for the live charts
     }
@@ -175,6 +176,7 @@ Window {
         Row {                           // the Lmonitor logo
             x: 16; y: 16; spacing: 9
             Image { width: 24; height: 24; source: "Lmonitor/logo_small.png"; sourceSize.width: 48; sourceSize.height: 48
+                    transform: Scale { origin.x: 12; xScale: Tr.rtl ? -1 : 1 }          // the sidebar is mirrored in Persian; the logo is not
                     smooth: true; mipmap: true }
             Text { anchors.verticalCenter: parent.verticalCenter; text: "Lmonitor"; color: Tokens.text
                    font.family: Tokens.fontDisplay; font.pixelSize: 16; font.weight: Font.DemiBold }
@@ -219,15 +221,15 @@ Window {
                 Rectangle { id: led; x: 10; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4
                             color: parent.g ? Tokens.good : Tokens.lineStrong
                             Rectangle { anchors.centerIn: parent; width: 14; height: 14; radius: 7; z: -1
-                                        visible: parent.parent.g !== null; color: Tokens.tint(Tokens.good, 0.22) } }
+                                        visible: !!parent.parent.g; color: Tokens.tint(Tokens.good, 0.22) } }
                 Column {
                     id: gameCol; x: 28; width: parent.width - 34; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                     Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text
-                           text: parent.parent.g ? parent.parent.g.name : Tr.t("No game in front")
+                           text: parent.parent.g ? parent.parent.g.name : Tr.t("No game is open")
                            font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.DemiBold }
                     Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub
                            text: parent.parent.g ? Tr.line(parent.parent.g.fps + " FPS")
-                                                 : (backend.overlayOn ? Tr.t("Overlays wait for a game") : Tr.t("The overlay is off"))
+                                                 : (backend.overlayOn ? Tr.t("The overlay is ready") : Tr.t("The overlay is off"))
                            font.family: Tokens.font; font.pixelSize: 12 }
                 }
             }
@@ -314,7 +316,8 @@ Window {
     id: pageArea
     clip: true
     x: toolbar.x - 16; y: toolbar.y + toolbar.height
-    width: toolbar.width + 32; height: parent.height - y
+    width: toolbar.width + 32
+    height: parent.height - y - (updBar.visible ? updBar.height + 24 : updLoad.visible ? updLoad.height + 24 : 0)    // the last rows stay above the bar
     Loader {
         id: content
         // a page grows with the window up to 1560 wide (1.41.1: was 1120 - a wide window kept a third of it empty),
@@ -330,29 +333,34 @@ Window {
     // A new version: shown on every page until installed or "Later" (comes back for the
     // next version, or after a restart).
     property string laterVersion: ""
+    property bool laterFail: false
     Rectangle {
         id: updBar
-        readonly property bool on: backend.update.state === "available" && backend.update.version !== stage.laterVersion
-        visible: on
+        readonly property bool on: backend.update.mandatory !== true && backend.update.state === "available" && backend.update.version !== stage.laterVersion
+        // a download that failed: say so here too, with a way to try it again
+        readonly property bool failed: backend.update.mandatory !== true && backend.update.state === "error" && backend.update.download === true && !stage.laterFail
+        Connections { target: backend; function onUpdateChanged() { if (["downloading", "verifying"].indexOf(backend.update.state) >= 0) stage.laterFail = false } }
+        visible: on || failed
         z: 10
         x: toolbar.x; y: stage.height - height - 16
         width: toolbar.width; height: 56; radius: Tokens.radius
-        color: Tokens.card; border.width: 1; border.color: Tokens.accentA(0.6)
+        color: Tokens.menu; border.width: 1; border.color: Tokens.accentA(0.6)
         Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: Tokens.accent }
         Text { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 330; elide: Text.ElideRight
-               text: Tr.line(Tr.t("A new version is available: ") + (backend.update.version || ""))
+               text: updBar.failed ? Tr.t("The download did not work. Your current version is still there.") : Tr.line(Tr.t("A new version is available: ") + (backend.update.version || ""))
                color: Tokens.text; font.family: Tokens.font; font.pixelSize: 14; font.bold: true }
         Row {
             anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-            Pill { primary: true; label: Tr.t("Install now"); onClicked: backend.installUpdate() }
-            Pill { label: Tr.t("Later"); onClicked: stage.laterVersion = backend.update.version }
+            Pill { primary: true; label: Tr.t(updBar.failed ? "Try again" : "Install now"); onClicked: backend.installUpdate() }
+            Pill { label: Tr.t("Later"); onClicked: { if (updBar.failed) stage.laterFail = true; else stage.laterVersion = backend.update.version } }
         }
     }
     Rectangle {                              // while it downloads (1.31.2: the real progress, size and speed)
+        id: updLoad
         visible: !backend.update.mandatory && ["downloading", "verifying", "ready"].indexOf(backend.update.state) >= 0
         z: 10; x: toolbar.x; y: stage.height - height - 16
         width: toolbar.width; height: upg.implicitHeight + 32; radius: Tokens.radius
-        color: Tokens.card; border.width: 1; border.color: Tokens.accentA(0.6)
+        color: Tokens.menu; border.width: 1; border.color: Tokens.accentA(0.6)
         UpdateProgress { id: upg; x: 22; y: 16; width: parent.width - 44; u: backend.update; visible: parent.visible }
     }
     Card {                                  // shown instead of a blank page when a page cannot load
@@ -361,14 +369,34 @@ Window {
         Text { x: 20; y: 16; text: Tr.t("This page could not be loaded"); color: Tokens.danger
                font.family: Tokens.font; font.pixelSize: 18; font.bold: true }
         Text { x: 20; y: 50; width: parent.width - 40; height: parent.height - 66; wrapMode: Text.WrapAnywhere
-               elide: Text.ElideRight; color: Tokens.sub; text: backend.qmlErrors || Tr.t("See the console window.")
+               elide: Text.ElideRight; color: Tokens.sub; text: backend.qmlErrors || Tr.t("Details are in the console window.")
                font.family: "Consolas"; font.pixelSize: 11 }
     }
     }
     // 1.41.0: why a reading shows "--" (components/WhyDot.qml opens it), above every page
     function explainMissing(kind, item) {
         var p = item.mapToItem(why, item.width / 2, 0)
-        why.at = Qt.point(p.x, p.y); why.kind = kind
+        why.at = Qt.point(p.x, p.y); why.term = null; why.kind = kind
+    }
+    // 1.42.0: what a word means (components/InfoDot.qml), in the same box
+    function explainTerm(title, text, item) {
+        var p = item.mapToItem(why, item.width / 2, 0)
+        hint.owner = null
+        why.at = Qt.point(p.x, p.y); why.kind = ""; why.term = [title, text]
+    }
+    // 1.42.0: the hint of the item under the mouse (components/HintArea.qml)
+    function showHint(text, item) {
+        if (why.visible) return
+        var a = item.mapToItem(hint, 0, 0), b = item.mapToItem(hint, item.width, item.height)       // mirrored in Persian
+        hint.at = Qt.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
+        hint.text = text; hint.owner = item
+    }
+    function hideHint(item) { if (hint.owner === item) hint.owner = null }
+    HintBox {
+        id: hint
+        z: 57
+        width: win.width / win.zoom; height: win.height / win.zoom
+        transform: Scale { xScale: win.zoom; yScale: win.zoom }
     }
     WhyBox {
         id: why

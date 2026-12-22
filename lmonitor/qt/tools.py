@@ -8,6 +8,7 @@ polled while no tool page is open.
 """
 import os
 import re
+import threading
 import time
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -76,7 +77,8 @@ class Tools(QObject):
 
     @Slot()
     def coolingStop(self):
-        self._b.cooling_test.stop("user")
+        # the loads may need two seconds to end: not on the window's thread; the page follows with its next poll
+        threading.Thread(target=self._b.cooling_test.stop, args=("user",), name="cooling test stop", daemon=True).start()
         self._bump("cooling")
 
     @Slot(float)
@@ -109,6 +111,8 @@ class Tools(QObject):
     @Slot(bool)
     def coolingRemind(self, on):
         self._b.set_setting("cool_remind", bool(on))
+        if on:                                  # three months from now, not at once
+            self._b.set_setting("cool_reminded", int(time.time()))
         self._bump("cooling")
 
     @Slot(float, bool, result="QVariantMap")
@@ -138,7 +142,7 @@ class Tools(QObject):
         except Exception:
             Logger.error("qt tools open")
         self._sig.pop(name, None)
-        self._poll()
+        self._poll(True)                    # once also while nobody looks: an opened page never stands there empty
         if not self.paused:
             self._timer.start()
 
@@ -185,9 +189,9 @@ class Tools(QObject):
             self._poll()
             self._timer.start()
 
-    def _poll(self):
+    def _poll(self, now=False):
         name = self._page
-        if not name or self.paused:
+        if not name or (self.paused and not now):
             return
         try:
             sig = self._signature(name)

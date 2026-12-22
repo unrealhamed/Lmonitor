@@ -6,7 +6,7 @@ function temp(v) { return known(v) ? Math.round(v) + " °C" : DASH }
 function deg(v) { return known(v) ? Math.round(v) + "°" : DASH }        // on the drawing: short
 function pct(v) { return known(v) ? Math.round(v) + "%" : DASH }
 function watts(v) { return known(v) ? Math.round(v) + " W" : DASH }
-function ghz(mhz) { return known(mhz) && mhz > 0 ? (mhz / 1000).toFixed(2) + " GHz" : "" }
+function mhz(v) { return known(v) && v > 0 ? Math.round(v) + " MHz" : "" }     // one form of a clock on every page
 function gb(v, d) { return known(v) ? v.toFixed(d === undefined ? 1 : d) + " GB" : DASH }
 function size(gbv) { return !known(gbv) ? "" : gbv >= 1000 ? (gbv / 1000).toFixed(gbv >= 10000 ? 0 : 1).replace(/\.0$/, "") + " TB" : Math.round(gbv) + " GB" }
 function rpm(v) { return known(v) ? Math.round(v) + " rpm" : DASH }
@@ -37,11 +37,17 @@ function driveOf(hw, part) { return driveList(hw).filter(function (d) { return d
 // the battery: rate with its sign (+ charging, - discharging, 0 = nothing flows), Wh, health
 function rateW(v) { return known(v) ? (v > 0.05 ? "+" : v < -0.05 ? "−" : "") + Math.abs(v).toFixed(Math.abs(v) < 10 && v !== 0 ? 1 : 0) + " W" : DASH }
 function wh(v) { return known(v) ? v.toFixed(v < 100 ? 1 : 0) + " Wh" : DASH }
-function batHealth(live, hw) { return live && known(live.health) ? live.health : hw && known(hw.health) ? hw.health : null }
+function batHealth(live, hw) {              // one health for every page: what it holds now against new, never over 100
+    var l = live || {}, h = hw || {}, f = l.full_wh || h.full_wh, d = l.design_wh || h.design_wh
+    var v = f && d ? f / d * 100 : known(l.health) ? l.health : known(h.health) ? h.health : null
+    return v === null ? null : Math.min(100, Math.round(v))
+}
+// the newest reading over the once-a-second one; map: {use: "g_use", ...}
+function over(base, fast, map) { var o = Object.assign({}, base || {}); for (var k in map) if (fast && known(fast[map[k]])) o[k] = fast[map[k]]; return o }
 function join(a) { return a.filter(function (x) { return x !== "" && x !== null && x !== undefined }).join(" · ") }
 function avg(a) { if (!a || !a.length) return null; var s = 0; for (var i = 0; i < a.length; ++i) s += a[i]; return s / a.length }
 function duration(secs) { if (!known(secs)) return ""
-                          var h = Math.floor(secs / 3600), m = Math.round(secs % 3600 / 60)
+                          var all = Math.round(secs / 60), h = Math.floor(all / 60), m = all % 60
                           return h ? h + " h " + m + " min" : m + " min" }
 function shortGpu(n) { return (n || "").replace(/^(NVIDIA|AMD|Intel\(R\)|Intel)\s+/i, "").replace(/^GeForce\s+/i, "").replace(/\s+GPU$/i, "") }
 function cpuModel(c) { return c && c.model ? (c.brand === "RYZEN" ? "Ryzen " : /^ultra/i.test(c.model) ? "Core " : "Core ") + c.model : (c ? c.name : "") }

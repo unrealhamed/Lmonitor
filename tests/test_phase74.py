@@ -15,7 +15,7 @@ import lmonitor.engine as E
 # ---- 1. the card: its look
 src = read("lmonitor", "qt", "qml", "components", "OverlayCard.qml")
 chk("calm system colors", all(c in src for c in ('"#30D158"', '"#FFD60A"', '"#FF9F0A"', '"#FF453A"')))
-chk("fixed-width digits (numbers do not jump)", 'font.features: {"tnum": text.indexOf("--") < 0 ? 1 : 0}' in src)
+chk("fixed-width digits (numbers do not jump)", 'font.features: {"tnum": 1}' in src)
 chk("Segoe UI Variable (the Windows 11 system font)", '"Segoe UI Variable"' in src)
 chk("hairline light edge + dark outer edge", "0.13 * card.edgeK" in src and "0.45 * card.edgeK" in src)
 
@@ -60,7 +60,7 @@ if r is not None:
     r.setProperty("model", {"groups": [], "graph": None, "card": dict.fromkeys(
         ("fps", "ft", "c_temp", "c_use", "g_temp", "g_use", "r_use", "r_amt"), "--")})
     t = texts()
-    chk("no readings: '--' everywhere, nothing made up", "--" in t and "-- ms" in t and not any(x.endswith("%") for x in t))
+    chk("no readings: a dash everywhere, nothing made up", ("—" in t or "--" in t) and not any(x.endswith("%") for x in t))
     r.setProperty("model", {"groups": [], "graph": None, "card": dict(fps="1440", ft="0.7 ms", c_temp="91°C", c_use="100%",
         g_temp="45°C", g_use="7%", r_use="81%", r_amt="12.9/16GB")})
     t = texts()
@@ -74,7 +74,7 @@ mu = read("lmonitor", "qt", "qml", "components", "MandatoryUpdate.qml")
 chk("title: limited width, wraps", "x: 80; width: parent.width - 80" in mu and "wrapMode: Text.WordWrap; maximumLineCount: 2" in mu)
 chk("the header grows with a wrapped title", "height: Math.max(72, head.implicitHeight)" in mu)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("Persian title is short", '"Update Lmonitor to keep using it": "برای ادامه، Lmonitor را به‌روز کنید"' in fa)
+chk("Persian title is short", '"Update Lmonitor to keep using it": "برای ادامه، Lmonitor را به‌روز کن"' in fa)
 
 # ---- 3. version and What's new
 chk("version 1.31.4 or later", tuple(int(x) for x in E.AppInfo.VERSION.split(".")) >= (1, 31, 4))

@@ -30,10 +30,10 @@ Item {
             x: 16; y: 14; width: parent.width - 32; spacing: 10
             Row { anchors.left: parent.left; spacing: 8
                   Icon { name: "info"; size: 15; color: Tokens.orange; anchors.verticalCenter: parent.verticalCenter }
-                  Text { text: Tr.t("Lmonitor ran into an error"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4
+                  Text { text: Tr.t("Lmonitor had an error"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4
                          font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }
             Text { width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6
-                   text: Tr.t("A report is ready. You can read it, and send it on GitHub if you like - nothing is sent by itself.") }
+                   text: Tr.t("A report is ready. You can read it and, if you like, send it on GitHub. Nothing is sent by itself.") }
             Row { anchors.left: parent.left; spacing: 8
                   Pill { objectName: "errSee"; small: true; primary: true; label: Tr.t("See the report")
                          onClicked: { root.text = backend.errorReportText(); root.reading = true } }
@@ -56,7 +56,7 @@ Item {
         Text { id: pn; anchors.left: parent.left; anchors.leftMargin: 22; anchors.top: pt.bottom; anchors.topMargin: 6
                width: parent.width - 44; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft
                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
-               text: Tr.t("This is everything the report holds. User names, the PC's name and folders were removed. \"Open on GitHub\" opens it in your browser; you can still change it or not send it.") }
+               text: Tr.t("This is all the report holds. Your user name, the PC's name and folders are removed. \"Open on GitHub\" opens it in your browser. You can still change it or not send it.") }
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 22
             anchors.top: pn.bottom; anchors.topMargin: 14; anchors.bottom: btns.top; anchors.bottomMargin: 14

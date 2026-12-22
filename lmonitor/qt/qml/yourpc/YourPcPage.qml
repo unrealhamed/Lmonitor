@@ -145,6 +145,7 @@ Item {
     // page is the one shown, the window is on screen and no full-screen game is in front
     // 1.41.0: nothing moves on its own only in Lite mode for older PCs (Settings > Appearance)
     Binding { target: Motion; property: "reduced"; value: page.cfg.ui_solid === true }
+    Binding { target: Motion; property: "saver"; value: page.cfg.motion === "saver" }
 
     // ---------------------------------------------------------------- on the window's toolbar
     // The overlay in one soft box (1.41.1: Start with Windows is only in Settings). The overlay's switch turns all
@@ -158,14 +159,16 @@ Item {
         property string note: ""
         property bool on: false
         signal toggled(bool v)
-        width: 288; height: 54
+        // as wide as its longest line (within the menu's limits); a longer note takes a second line, nothing is cut
+        readonly property real want: 50 + Math.max(mrT.implicitWidth, mrN.implicitWidth) + 66
+        width: parent ? parent.width : 288; height: Math.max(54, mrCol.height + 18)
         Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 8
                     color: mr.on ? Tokens.accentA(0.16) : Tokens.well
                     Icon { anchors.centerIn: parent; name: mr.icon; color: mr.on ? Tokens.accent : Tokens.sub } }
-        Column { x: 50; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 50 - 62; spacing: 2
-                 Text { width: parent.width; text: Tr.t(mr.title); elide: Text.ElideRight; color: Tokens.text
+        Column { id: mrCol; x: 50; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 50 - 62; spacing: 2
+                 Text { id: mrT; width: parent.width; text: Tr.t(mr.title); wrapMode: Text.WordWrap; color: Tokens.text
                         font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
-                 Text { width: parent.width; text: Tr.t(mr.note); elide: Text.ElideRight; color: Tokens.dim
+                 Text { id: mrN; width: parent.width; text: Tr.t(mr.note); wrapMode: Text.WordWrap; color: Tokens.dim
                         font.family: Tokens.font; font.pointSize: 7.9 } }
         ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                        checked: mr.on; onToggled: function (v) { mr.toggled(v) } }
@@ -243,7 +246,9 @@ Item {
                 objectName: "homeOverlayList"
                 visible: page.ovMenu
                 z: 10
-                x: swBox.x + swRow.x + ovName.x - 4; y: swBox.y + swBox.height + 8
+                // under its name, moved back when it would leave the window: the toolbar ends at the page's edge and is often
+                // narrower than the menu, so x may be below 0
+                x: Math.min(actsRoot.width - width, swBox.x + swRow.x + ovName.x - 4); y: swBox.y + swBox.height + 8
                 width: menuCol.width; height: menuCol.height + 12; radius: 14
                 color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
                 opacity: page.ovMenu ? 1 : 0
@@ -252,19 +257,20 @@ Item {
                 Column {
                     id: menuCol
                     y: 6
+                    width: Math.min(Math.max(260, mBar.want, mDash.want, mGraph.want), 340)
                     Text { x: 14; height: 24; verticalAlignment: Text.AlignVCenter; text: Tr.t("Overlays"); color: Tokens.dim
                            font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
-                    MenuRow { objectName: "menuBar"; icon: "overlay"; title: "Bar overlay"; note: "The bar or the dashboard - one of them at a time."
+                    MenuRow { id: mBar; objectName: "menuBar"; icon: "overlay"; title: "Bar overlay"; note: "One thin line with numbers. Either the bar or the dashboard shows, not both."
                               on: ovMenuBox.st.on === true && ovMenuBox.st.ov_design !== "card"
                               onToggled: function (v) { if (v) backend.setSetting("ov_design", "bar"); backend.setSetting("on", v) } }
-                    MenuRow { objectName: "menuDashboard"; icon: "chip"; title: "Dashboard overlay"; note: "FPS, CPU, GPU and RAM with rings."
+                    MenuRow { id: mDash; objectName: "menuDashboard"; icon: "dash"; title: "Dashboard overlay"; note: "A small box with FPS, CPU, GPU and RAM."
                               on: ovMenuBox.st.on === true && ovMenuBox.st.ov_design === "card"
                               onToggled: function (v) { if (v) backend.setSetting("ov_design", "card"); backend.setSetting("on", v) } }
-                    MenuRow { objectName: "menuGraph"; icon: "graph"; title: "Graph overlay"; note: "Live charts over the game."
+                    MenuRow { id: mGraph; objectName: "menuGraph"; icon: "graph"; title: "Graph overlay"; note: "Moving graphs on top of the game."
                               on: (backend.hudStyles[0] || ({})).hud_on === true
                               onToggled: function (v) { backend.setHudSetting(0, "hud_on", v) } }
-                    Rectangle { x: 12; width: 264; height: 1; color: Tokens.line }
-                    Item { width: 288; height: 36
+                    Rectangle { x: 12; width: menuCol.width - 24; height: 1; color: Tokens.line }
+                    Item { width: menuCol.width; height: 36
                            Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Overlay settings"); color: Tokens.accent
                                   font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -312,7 +318,7 @@ Item {
             anchors.centerIn: parent
             width: Math.min(parent.width - 60, 420)
             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-            text: Tr.t("Windows did not say whether this is a laptop or a desktop PC, so no drawing is shown. Every reading is in the panel.")
+            text: Tr.t("Windows did not say if this is a laptop or a desktop PC, so there is no drawing. All numbers are at the side.")
             color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 14
         }
 
@@ -465,7 +471,7 @@ Item {
 
         Row {                                           // hint at the bottom
             anchors.left: parent.left; anchors.bottom: parent.bottom; spacing: 8
-            visible: page.known
+            visible: page.known && page.laptop              // a desktop's case reaches down here; the panel says it too
             property real openK: page.openPart === "" ? 1 : 0
             Behavior on openK { NumberAnimation { duration: 250 } }
             opacity: openK * page.headIn

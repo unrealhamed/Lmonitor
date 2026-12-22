@@ -12,11 +12,11 @@ Canvas {
     // a picture keeps its left and right in Persian too
     transform: Scale { origin.x: root.width / 2; xScale: root.mirrorBack && Tr.rtl ? -1 : 1 }
     property bool mirrorBack: true
-    readonly property color base: Tokens.bg0
+    readonly property color base: "#0E131A"        // a game's picture: dark in light mode too, so white overlay text on it can be read
     readonly property color c1: Tokens.accent
     readonly property color c2: Tokens.violet
     readonly property color c3: Tokens.blue
-    readonly property bool light: Tokens.light
+    readonly property bool light: false
     renderStrategy: Canvas.Cooperative
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()

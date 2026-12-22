@@ -113,14 +113,14 @@ chk("Overlay page: card mode hides density, opacity, contents, orientation, text
 # ---- 4. required-update window and the download bar
 mu = read("lmonitor", "qt", "qml", "components", "MandatoryUpdate.qml")
 chk("required update: plain text", "Update Lmonitor to keep using it" in mu and "time travel" not in mu.lower()
-    and "Your settings and game history are kept" in mu)
+    and "Your settings and games are kept" in mu)
 chk("required update uses the new download bar", "UpdateProgress {" in mu)
 chk("the update banner uses it too", "UpdateProgress {" in read("lmonitor", "qt", "qml", "Main.qml"))
 br = read("lmonitor", "qt", "bridge.py")
 chk("bridge sends done / total bytes", '"done": int(done), "total": int(total or 0)' in br)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-for k in ("Update Lmonitor to keep using it", "Downloading version ", "Installing - Lmonitor will restart by itself",
-          "Your settings and game history stay as they are.", " s left", " min left"):
+for k in ("Update Lmonitor to keep using it", "Downloading version ", "Installing. Lmonitor opens again by itself",
+          "Your settings and games are kept.", " s left", " min left"):
     chk("Persian text: " + k.strip(), '"%s":' % k in fa)
 
 v = QQuickView(); v.engine().addImportPath(Q)
@@ -143,10 +143,10 @@ if up is not None:
     t = texts_now()
     chk("download: speed and time left from real samples", "50%" in t and any("MB/s" in x and "left" in x for x in t))
     up.setProperty("u", {"state": "verifying", "version": "1.31.2"})
-    chk("verifying: says so", any("signature" in x for x in texts_now()))
+    chk("verifying: says so", any("genuine" in x for x in texts_now()))
     up.setProperty("u", {"state": "ready", "version": "1.31.2"})
     t = texts_now()
-    chk("installing: restart and a check mark", "✓" in t and any("restart" in x for x in t))
+    chk("installing: restart and a check mark", "✓" in t and any("opens again" in x for x in t))
 
 # ---- 5. version and What's new
 chk("version 1.31.2 or later", tuple(int(x) for x in E.AppInfo.VERSION.split(".")) >= (1, 31, 2))

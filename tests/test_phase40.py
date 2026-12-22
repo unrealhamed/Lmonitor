@@ -117,7 +117,7 @@ for old in ("HwCard", "Ring", "StatCard", "UsageBar", "PerfChart", "Dot", "Gauge
         chk("unused component removed: " + old, False)
 chk("unused old components removed", True)
 fa = qml("Lmonitor", "fa.js")
-need = ("This PC", "Up time", "Battery", "Power plan", "Light", "Dark", "Interface size", "Usage history", "Since start-up",
+need = ("This PC", "Up time", "Battery", "Power plan", "Light", "Dark", "Text and button size", "Usage history", "Since start-up",
         "A new look", "Light and dark", "A new Home", "Fewer, better settings")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)

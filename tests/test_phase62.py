@@ -53,7 +53,7 @@ q = P.live_free([{"letter": "", "size": 1000, "free": 250, "n": 1, "kind": "data
 chk("used and share used", q["used"] == 750 and q["pct"] == 75)
 chk("bridge: partitionsOf(disk), read again when stale", "def partitionsOf(self, disk)" in read("lmonitor", "qt", "bridge.py")
     and "STALE = 15.0" in read("lmonitor", "partitions.py"))
-chk("panel: the partitions of the drive, with a count", "backend.partitionsOf(pn.c.disk)" in pn and 'Tr.t("Partitions") + " · "' in pn)
+chk("panel: the partitions of the drive, with a count", "backend.partitionsOf(pn.c.disk)" in pn and 'Tr.t("Parts of the drive") + " · "' in pn)
 
 # ---- one clock per window
 lp = read(*Q, "yourpc", "LivePanel.qml")

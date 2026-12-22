@@ -29,39 +29,39 @@ Item {
                 width: col.cw; spacing: 28
                     ListGroup {
                         width: parent.width; title: "General"
-                        ListRow { icon: "globe"; title: "Language"; note: "The window, the tray menu and the overlays."
+                        ListRow { icon: "globe"; title: "Language"; note: "The language of the window, the menu next to the clock and the overlay."
                                   Segmented { model: ["English", "فارسی"]; index: page.s.language === "fa" ? 1 : 0
                                               onPicked: function (i) { backend.setSetting("language", i === 1 ? "fa" : "en") } } }
-                        ListRow { icon: "home"; title: "Open with"; note: "The page Lmonitor shows when it starts."
+                        ListRow { icon: "home"; title: "First page"; note: "The page you see when Lmonitor opens."
                                   Segmented { model: ["Your PC", "Classic"]; index: page.s.home_style === "classic" ? 1 : 0
                                               onPicked: function (i) { backend.setSetting("home_style", i === 1 ? "classic" : "yourpc") } } }
-                        ListRow { icon: "refresh"; title: "Read my PC again"
-                                  note: page.reading ? Tr.t("Reading the parts of your PC...")
-                                        : page.hw.failed_again === true ? Tr.t("Windows did not answer in time; the drawing stays as it was.")
-                                        : page.hw.changed === true ? Tr.t("Done: the drawing shows the parts as they are now.")
+                        ListRow { icon: "refresh"; title: "Find my PC's parts again"
+                                  note: page.reading ? Tr.t("Finding the parts of your PC...")
+                                        : page.hw.failed_again === true ? Tr.t("Windows did not answer in time. The drawing stays as it was.")
+                                        : page.hw.changed === true ? Tr.t("Done: the drawing shows your parts as they are now.")
                                         : page.hw.changed === false ? Tr.t("Done: no part has changed.")
-                                        : Tr.t("After you change or add a part. Home opens with the last reading.")
+                                        : Tr.t("Use it after you change or add a part.")
                                           + (page.hw.saved ? " " + Tr.t("Last read:") + " " + Tr.date(page.hw.saved, false, true) : "")
                                   Pill { small: true; icon: "refresh"; enabled: !page.reading
                                          label: Tr.t(page.reading ? "Reading..." : "Read again"); onClicked: backend.relayout() } }
                         ListRow { icon: "power"; title: "Start with Windows"
                                   note: backend.autostartError !== "" ? Tr.t("Could not change it: ") + Tr.t(backend.autostartError)
-                                        : "Lmonitor starts when you sign in and waits in the tray with the overlays ready."
+                                        : "Lmonitor opens when you sign in and waits next to the clock."
                                   noteColor: backend.autostartError !== "" ? Tokens.warn : Tokens.sub
                                   ToggleSwitch { checked: backend.autostart; onToggled: function (v) { backend.setAutostart(v) } } }
                         ListRow { icon: "spark"; title: "Start animation"
-                                  note: page.s.sys_anim === false ? "Off while Windows' animations are off."
-                                        : "Your PC lands on Home at every start. Esc or a click skips it."
+                                  note: page.s.sys_anim === false ? "It is off because animations are off in Windows."
+                                        : "A short animation of your PC when Lmonitor opens. Esc or a click skips it."
                                   ToggleSwitch { checked: page.s.intro !== "off"
                                                  onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } } }
                         ListRow { icon: "info"; title: "Offer to report errors"                  // 1.41.0
-                                  note: "When Lmonitor runs into an error, it offers a ready report. You read it first; only your click opens it on GitHub."
+                                  note: "When Lmonitor has an error, it prepares a report. You read it first. Nothing is sent unless you send it on GitHub yourself."
                                   ToggleSwitch { objectName: "errOffer"; checked: page.s.err_offer !== false
                                                  onToggled: function (v) { backend.setSetting("err_offer", v) } } }
                     }
                     ListGroup {
                         width: parent.width; title: "Notifications"
-                        ListRow { icon: "bell"; title: "Warnings about heat and space"; note: "Choose which problems Lmonitor tells you about"
+                        ListRow { icon: "bell"; title: "Warnings"; note: "Heat, a full drive, full RAM, a worn battery, falling FPS. Choose which ones you want."
                                   clickable: true; onClicked: Window.window.goTo("Hardware") }
                     }
             }
@@ -71,7 +71,7 @@ Item {
                 width: col.cw; spacing: 28
                     ListGroup {
                         width: parent.width; title: "Appearance"
-                        ListRow { icon: "sun"; title: "Mode"; note: "The in-game overlays always stay dark."
+                        ListRow { icon: "sun"; title: "Light or dark"; note: "The overlay in games always stays dark."
                                   Segmented { model: ["Light", "Dark", "Like Windows"]
                                               index: ["light", "dark", "auto"].indexOf(page.s.ui_mode)
                                               onPicked: function (i) { backend.setSetting("ui_mode", ["light", "dark", "auto"][i]) } } }
@@ -91,15 +91,15 @@ Item {
                                       }
                                   } }
                         ListRow { objectName: "liteMode"; icon: "layers"; title: "Lite mode for older PCs"; noteLines: 2   // 1.41.0
-                                  note: "For older or low-end PCs: solid panels, no moving fans or air, lines drawn half as often. The numbers stay the same."
+                                  note: "For older or slower PCs. Nothing moves by itself, so Lmonitor uses less. The numbers stay the same."
                                   ToggleSwitch { checked: page.s.ui_solid === true; onToggled: function (v) { backend.setSetting("ui_solid", v) } } }
                         Item {                                  // interface size: a slider over the sizes there are
                             width: parent.width; height: 74
                             Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
                             Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 7; color: Tokens.well
                                         Icon { anchors.centerIn: parent; name: "text" } }
-                            Text { x: 56; y: 10; text: Tr.t("Interface size"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                            Text { x: 56; y: 28; text: Tr.t("Makes all text and controls bigger, for high-resolution screens."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3 }
+                            Text { x: 56; y: 10; text: Tr.t("Text and button size"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
+                            Text { x: 56; y: 28; text: Tr.t("Makes everything in this window bigger or smaller."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3 }
                             SliderRow { x: 56; y: 46; width: parent.width - 72; unit: "%"; from: backend.uiScales[0]; to: backend.uiScales[backend.uiScales.length - 1]; step: 1
                                         value: page.pend || page.s.ui_scale
                                         onMoved: function (v) {          // the nearest size; applied when the pointer rests (the window is laid out again)
@@ -111,17 +111,18 @@ Item {
                     ListGroup {
                         width: parent.width; title: "Motion"
                         ListRow { icon: "motion"; title: "Animations"
-                                  note: page.s.ui_solid === true ? "Lite mode is on: nothing moves on its own."
-                                        : page.s.motion === "saver" ? "Power saver: everything moves, a little less smoothly, with about half the processor."
-                                        : "Full: fans turn, air and heat move, as smooth as your screen."
-                                  Segmented { model: ["Full", "Power saver"]                   // 1.41.0: two choices
+                                  note: page.s.ui_solid === true ? "Lite mode is on, so nothing moves by itself."
+                                        : page.s.motion === "saver" ? "Power saver: fans still turn, a little less smoothly. The moving air dots and the lines on the heat pipes are hidden. The processor has less work."
+                                        : "Full: fans turn and air moves, very smoothly."
+                                  Segmented { enabled: page.s.ui_solid !== true; opacity: enabled ? 1 : 0.4       // Lite mode decides by itself
+                                              model: ["Full", "Power saver"]                   // 1.41.0: two choices
                                               index: page.s.motion === "saver" ? 1 : 0
                                               onPicked: function (i) { backend.setSetting("motion", ["full", "saver"][i]) } } }
                     }
                     ListGroup {
                         width: parent.width; title: "Keyboard"
                         ListRow { icon: "search"; title: "Search pages"; value: "Ctrl K" }
-                        ListRow { icon: "overlay"; title: "Show or hide the game bar"; value: "F9" }
+                        ListRow { icon: "overlay"; title: "Show or hide the overlay in games"; value: "F9" }
                         ListRow { icon: "back"; title: "Back"; value: "Alt ←" }
                     }
             }

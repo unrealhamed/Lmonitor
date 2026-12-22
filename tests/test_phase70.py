@@ -1,6 +1,6 @@
-"""v1.30.1 - the bar's other numbers follow the game too: Avg and 1% low are measured over the newest
+"""v1.30.1 - the bar's other numbers follow the game too: Avg and 1% Low are measured over the newest
 10 s of frames on every reading (Avg was the average of every frame since the program was first
-seen; 1% low was worked out only every 2 s over 60 s), and while a game draws the bar's sensors
+seen; 1% Low was worked out only every 2 s over 60 s), and while a game draws the bar's sensors
 are read every 0.5 s with the NVIDIA card and network polled that often (was once a second)."""
 import os as _os, sys, types
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -14,7 +14,7 @@ def chk(name, cond):
     else: bad += 1; print("FAIL", name)
 import lmonitor.engine as E
 
-# ---- 1. Avg / 1% low over the newest frames, on every reading
+# ---- 1. Avg / 1% Low over the newest frames, on every reading
 class Clk:
     t = 1000.0
 clk = Clk()
@@ -64,7 +64,7 @@ try:
     chk("stutter older than 10 s is gone from 1%% low (%.1f)" % low4, low4 is not None and low4 > 140)
     chk("Avg back to 144 (%.1f)" % avg4, 142 < avg4 < 146)
 
-    # a game just started: fewer than 30 frames -> no 1% low yet (not a guess)
+    # a game just started: fewer than 30 frames -> no 1% Low yet (not a guess)
     m2 = E.FpsMonitor()
     q = m2.procs[77] = m2.ProcData()
     q.name = "game.exe"
@@ -73,7 +73,7 @@ try:
         tt += 1 / 60; q.recent.append((tt, 1000 / 60)); q.last = tt
     clk.t = tt + 0.05
     st = m2.snapshot(False)
-    chk("fewer than 30 frames: no 1% low yet", st is not None and st[2] is None)
+    chk("fewer than 30 frames: no 1% Low yet", st is not None and st[2] is None)
     chk("sessions still use their own counters (unchanged)", E.FpsMonitor.counters.__doc__.startswith("-> (frames, total ms"))
 finally:
     E._patch("time", real_time)

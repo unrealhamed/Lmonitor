@@ -77,7 +77,7 @@ class Telemetry:
 
     # ---- text rows for the Hardware page
     # ("head", title) | ("row", label, value[, color]) | ("bar", label, value, frac)
-    STOPPED = "n/a (the sensor stopped answering - no old value is shown)"
+    STOPPED = "not known (the sensor does not answer right now)"
 
     def _cpu_hint(self, v):
         if v is not None:
@@ -85,11 +85,11 @@ class Telemetry:
         if self.cpu.stale:
             return self.STOPPED
         if self.cpu.available and not self.driver_ok():
-            return "n/a (PawnIO driver missing)"
+            return "not known (PawnIO is not installed)"
         if not self.cpu.available and getattr(self.host, "loading", False):
             return "reading..."
         if not self.cpu.available:
-            return "n/a (sensor library not loaded)"
+            return "not known (the sensor reader did not start)"
         return "n/a"
 
     def _gpu_vendor(self):
@@ -110,21 +110,19 @@ class Telemetry:
                 ("row", "Vendor", vendor),
                 ("row", "Cores", fmt_value(phys, "d")),
                 ("row", "Threads", fmt_value(logical, "d")),
-                ("row", "Usage", fmt_value(s.get("c_use"), ".0f", " %"),
-                 Thresholds.use(s.get("c_use"))),
+                ("row", "Usage", fmt_value(s.get("c_use"), ".0f", " %")),        # a busy part is no warning: no colour
                 ("row", "Temperature", self._cpu_hint(ct) or f"{ct:.0f} °C",
                  Thresholds.temp(ct)),
                 ("row", "Clock", fmt_value(cc, ".0f", " MHz")
                  + (" (Windows value)" if cc and s.get("c_approx") else "")),
                 ("row", "Power", self._cpu_hint(cp) or f"{cp:.0f} W"),
                 ("head", "GPU"), ("row", "Vendor", self._gpu_vendor()),
-                ("row", "Model", pretty_name(self.gpu.display_name())
+                ("row", "Model", pretty_name(self.gpu.display_name()) + (" Laptop" if "laptop" in self.gpu.display_name().lower() else "")      # another part than the desktop card
                  if self.gpu.display_name() else
                  (self.info.gpu_drivers[0][0] if self.info.gpu_drivers
                   else "Not detected")),
                 ("row", "Driver", self._gpu_driver()),
-                ("row", "Usage", fmt_value(s.get("g_use"), ".0f", " %"),
-                 Thresholds.use(s.get("g_use"))),
+                ("row", "Usage", fmt_value(s.get("g_use"), ".0f", " %")),
                 ("row", "Temperature", self._gpu_hint(s.get("g_temp")) or fmt_value(s.get("g_temp"), ".0f", " °C"),
                  Thresholds.temp(s.get("g_temp"), "gpu")),
                 ("row", "Hot spot", fmt_value(s.get("g_hot"), ".0f", " °C") if s.get("g_hot") is not None
@@ -159,7 +157,7 @@ class Telemetry:
                      ("row", "Free", fmt_size(vm.available)),
                      ("bar", "Usage", f"{vm.percent:.0f} %", vm.percent / 100)]
         if sw is not None:
-            rows.append(("row", "Swap (page file)", "off" if not sw.total else
+            rows.append(("row", "RAM reserve on the drive (page file)", "off" if not sw.total else
                          f"{fmt_size(sw.used)} of {fmt_size(sw.total)}"))
         return rows
 
@@ -190,7 +188,7 @@ class Telemetry:
         rows = [("row", " ", " "), ("head", "Drive health")]  # blank line first
         disks = self.info.disks
         if not disks:
-            rows.append(("row", "Drives", "n/a (Windows did not answer)"
+            rows.append(("row", "Drives", "not known (Windows did not answer)"
                          if self.info.ready else "reading..."))
             return rows
         self.host.enable_extras()
@@ -214,7 +212,7 @@ class Telemetry:
                                  Thresholds.temp(v, "drive") if st == "Temperature" else None))
                     shown += 1
             if not shown:
-                rows.append(("row", "  Wear / SMART", "not provided by this drive"))
+                rows.append(("row", "  Wear / SMART", "this drive does not say"))
         return rows
 
     def rows_network(self):
@@ -230,12 +228,12 @@ class Telemetry:
         if not items:
             rows.append(("row", "Interfaces", "none connected"))
         for name, speed, down, up in (real or items):
-            link = f"{speed} Mbit/s" if speed else "link speed n/a"
+            link = f"{speed} Mbit/s" if speed else "connection speed not known"
             rows.append(("head", f"{name[:36]}  ({link})"))
             rows.append(("row", "Speed", f"↓ {fmt_rate(down)}   ↑ {fmt_rate(up)}"))
         if hidden:
             rows.append(("head", "Other adapters"))
-            rows.append(("row", "Virtual / VPN / filter layers", f"{hidden} (not listed)"))
+            rows.append(("row", "VPN and other virtual ones", f"{hidden} (not listed)"))
         return rows
 
     def rows_sensors(self):
@@ -277,7 +275,7 @@ class Telemetry:
             except Exception:
                 Logger.error("sensors tab fans")
         if not shown and fan is None:
-            rows.append(("row", "Fans", "n/a (no readable fan sensor)"))
+            rows.append(("row", "Fans", "not known (this PC does not tell)"))
         board = [x for x in data if x[0] in ("Motherboard", "SuperIO",
                                              "EmbeddedController", "Cooler")]
         temps = [x for x in board if x[2] == "Temperature"][:5]
@@ -292,8 +290,8 @@ class Telemetry:
                                       if x[2] == "Voltage"][:4]:
             rows.append(("row", f"Voltage · {name[:22]}", f"{v:.2f} V"))
         if not board:
-            why = ("run as Administrator" if not self.is_admin() else
-                   "driver or board not supported")
+            why = ("open as administrator" if not self.is_admin() else
+                   "not supported on this PC")
             rows.append(("row", "Motherboard sensors", f"n/a ({why})"))
         return rows
 
@@ -313,7 +311,7 @@ class Telemetry:
         rows = [("head", "Windows"),
                 ("row", "Version", inf.windows or ("reading..." if not inf.ready
                                                    else "n/a")),
-                ("row", "Administrator", "yes" if self.is_admin() else "no"),
+                ("row", "Administrator rights", "yes" if self.is_admin() else "no"),
                 ("head", "Hardware"),
                 ("row", "CPU", h.cpu_name_raw or inf.cpu_registry or "n/a"),
                 ("row", "Motherboard", h.board_name or "n/a")]
@@ -323,7 +321,7 @@ class Telemetry:
                 inf.nvidia_driver if "nvidia" in name.lower() else "") or "n/a"))
         if inf.nvidia_driver:
             rows.append(("row", "NVIDIA driver", inf.nvidia_driver))
-        rows += [("row", "PawnIO driver", "installed" if self.driver_ok()
+        rows += [("row", "PawnIO (reads the sensors)", "installed" if self.driver_ok()
                   else "missing"),
                  ("head", AppInfo.NAME),
                  ("row", "Version", AppInfo.VERSION),

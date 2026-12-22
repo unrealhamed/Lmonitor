@@ -8,7 +8,7 @@ import "."                      // components/Text.qml: upright text in Persian
 // style: backend.settings
 //
 // 1.30.0 design: read at a glance. Per group its name in the group's color, then the numbers,
-// all at one size (small units / names were hard to read over a game); tags ("avg", "1% low",
+// all at one size (small units / names were hard to read over a game); tags ("avg", "1% Low",
 // "hot") a little quieter. No "|" characters between groups: a thin line. Kept short: one
 // space between items.
 // Cheap: two Text objects per group (label + one styled text with all its numbers); a reading
@@ -62,7 +62,7 @@ Item {
             var value = it.value !== undefined ? it.value : it.text
             if (i > 0) s += "&nbsp;"
             // everything at the same size (feedback: small units / tags were hard to read);
-            // tags ("1% low", "hot") a little quieter so the numbers lead
+            // tags ("1% Low", "hot") a little quieter so the numbers lead
             if (it.tag) s += "<font color='" + unitC + "'>" + esc(it.tag) + "</font>&nbsp;"
             s += "<font color='" + it.color + "'>" + (vb ? "<b>" : "") + esc(value) + esc(it.unit || "")
                  + (vb ? "</b>" : "") + "</font>"
@@ -171,6 +171,13 @@ Item {
                 Text { id: vv; text: model.html; textFormat: Text.StyledText
                        font.family: bar.fontName; font.pixelSize: bar.px }
             }
+        }
+        FrameGraph {                            // the frame-time graph under the lines
+            visible: !!bar.model.graph && bar.model.graph.length > 1
+            still: bar.still
+            width: Math.round(bar.px * 8); height: visible ? Math.round(bar.px * 1.6) : 0
+            values: bar.model.graph || []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
+            color: bar.style.value_hex || Tokens.cyan
         }
     }
 }

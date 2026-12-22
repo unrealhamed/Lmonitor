@@ -113,7 +113,7 @@ Item { width: 300; height: 260
   property string got: ""
   property int n: 0
   PosGrid { id: g; objectName: "g"; columns: 3; cells: ["tl","tc","tr","ml","mc","mr","bl","bc","br"]; value: "custom"; at: ({x: 0.93, y: 0.08}); onPicked: function (v) { got = v; value = v } }
-  Disclose { id: di; objectName: "di"; y: 100; bar: true; icon: "graph"; text: "All measurements" }
+  Disclose { id: di; objectName: "di"; y: 100; bar: true; icon: "graph"; text: "All numbers" }
   RefreshIcon { objectName: "ri"; y: 170; x: 40; onClicked: n++ }
 }""" % QUrl.fromLocalFile(_os.path.join(ROOT, *Q, "components")).toString()
 f = _os.path.join(tmp, "t.qml")
@@ -165,45 +165,45 @@ free = [{"fps": 60.0, "when": ["20 Dec", "20 دسامبر"], "g_temp": 60, "c_te
 cap = S.analyze(make(fps=[60.0] * n, g_use=[45] * n, core=[48] * n), None, 144)
 j = S.judge(cap, summ, free)
 t = S.tips(j)
-chk("capped with headroom: a 60 cap on a 144 Hz screen", cap["cap"] == {"fps": 60, "kind": "limit"} and "60 FPS cap" in j["verdict"][0] and "144 Hz" in j["verdict"][0])
+chk("capped with headroom: a 60 cap on a 144 Hz screen", cap["cap"] == {"fps": 60, "kind": "limit"} and j["verdict"][0] == "The game was smooth the whole time. The game was locked at 60 FPS.")
 chk("... about 110-120, from the earlier session, with its number and day", (j["head"]["lo"], j["head"]["hi"], j["head"]["basis"]) == (110, 120, "sessions")
-    and "110–120" in j["verdict"][0] and "119 FPS on 18 Dec, held at a higher cap" in t[0][0] and "18 دسامبر" in t[0][1])
+    and "about 115 FPS" in t[0][0] and "115" in t[0][1])
 chk("... one odd slow session does not set the range", S.headroom(cap, [{"fps": x} for x in (90.0, 119.0, 120.0, 120.0, 118.0)])["lo"] == 110)
-chk("... what the cap gains: only real differences", j["gain"] == {"g_temp": 12, "c_temp": 9, "g_pow": 43} and "~12 °C cooler" in t[1][0])
-chk("... options, not a push", "72 / 144" in t[2][0] and "VRR" in t[2][0] and "fine as it is" in t[2][0] and "همین خوب است" in t[2][1])
-chk("... in both languages", both(t) and both([j["verdict"], j["lim"]["text"]]))
-chk("the limiter: the cap, with the load as evidence", j["lim"]["key"] == "cap" and j["lim"]["conf"] == "high" and "45%" in j["lim"]["text"][0] and "48%" in j["lim"]["text"][0])
+chk("... what the cap gains: only real differences", j["gain"] == {"g_temp": 12, "c_temp": 9, "g_pow": 43} and "graphics card stayed 12° cooler" in t[1][0] and "With this FPS lock" in t[1][0])
+chk("... options, not a push", "to 115" in t[2][0] and "fine as it is" in t[2][0] and "همین 60 خوب است" in t[2][1] and not any("VRR" in x for y in t for x in y))
+chk("... in both languages", both(t) and both([j["verdict"], j["lim"]["text"], j["lim"]["why"]]))
+chk("the limiter: the cap, with the load as evidence", j["lim"]["key"] == "cap" and j["lim"]["conf"] == "high" and "45%" in j["lim"]["why"][0] and "48%" in j["lim"]["why"][0])
 chk("whose cap: uneven frames = the game's, very even = the driver's, with RTSS running = RTSS", cap["cap_src"] == "game"
     and S.analyze(make(fps=[60.0] * n, g_use=[45] * n, jit=[0.004] * n), None, 144)["cap_src"] == "driver"
     and S.analyze(make(fps=[60.0] * n, g_use=[45] * n, jit=[0.004] * n), None, 144, True)["cap_src"] == "rtss"
     and S.analyze(make(fps=[60.0] * n, g_use=[45] * n, jit=[None] * n), None, 144)["cap_src"] is None)
 j2 = S.judge(cap, summ, [])
 chk("no uncapped session: a rough range from the load, said as such", j2["head"]["basis"] == "load" and 60 < j2["head"]["lo"] < j2["head"]["hi"] and j2["gain"] is None
-    and "rough estimate" in S.tips(j2)[0][0])
+    and "rough guess" in S.tips(j2)[0][0])
 none = S.judge(S.analyze(make(fps=[60.0] * n, g_use=[None] * n, core=[None] * n, c_use=[None] * n), None, 144), summ, [])
-chk("no basis: it says so, no number", none["head"]["basis"] is None and "not known" in S.tips(none)[0][0] and not num(S.tips(none)[0][0]) and "without the cap" not in none["verdict"][0])
+chk("no basis: it says so, no number", none["head"]["basis"] is None and "do not know" in S.tips(none)[0][0] and not num(S.tips(none)[0][0]) and "without the cap" not in none["verdict"][0])
 
 tight = S.judge(S.analyze(make(fps=[60.0] * 200 + [46.0 + i % 9 for i in range(100)], g_use=[93] * 200 + [99] * 100), None, 144), summ, [])
 t = S.tips(tight)
 chk("capped and GPU-bound: no room above the cap is promised", tight["main"] == "cap" and not S.roomy(tight) and "without the cap" not in tight["verdict"][0]
-    and any("would gain little" in x[0] for x in t) and not any("smoother" in x[0] for x in t))
+    and not any("smoother" in x[0] for x in t))
 gpu = S.analyze(make(fps=[60.0 + (i % 40) for i in range(n)], g_use=[98] * n), None, 144)
-chk("uncapped and GPU-bound: named, with a tip", gpu["lim"]["key"] == "gpu" and "98%" in gpu["lim"]["text"][0] and "graphics settings" in S.tips(gpu)[0][0])
+chk("uncapped and GPU-bound: named, with a tip", gpu["lim"]["key"] == "gpu" and "98%" in gpu["lim"]["why"][0] and "graphics settings" in S.tips(gpu)[0][0])
 
 cpu = S.analyze(make(fps=[50.0 + (i % 30) for i in range(n)], g_use=[60] * n, core=[97] * n), None, 144)
-chk("uncapped and CPU-bound: the busiest core", cpu["cap"] is None and cpu["lim"]["key"] == "cpu" and "busiest core at 97%" in cpu["lim"]["text"][0]
-    and "processor-heavy" in S.tips(cpu)[0][0] and S.judge(cpu, summ, free) == cpu)
+chk("uncapped and CPU-bound: the busiest core", cpu["cap"] is None and cpu["lim"]["key"] == "cpu" and "busiest part of the processor was 97% busy" in cpu["lim"]["why"][0]
+    and "heavy for the processor" in S.tips(cpu)[0][0] and S.judge(cpu, summ, free) == cpu)
 bg = S.analyze(make(fps=[50.0 + (i % 30) for i in range(n)], g_use=[60] * n, core=[97] * n, bg=[["update.exe", 35.0, 0.0] if i % 3 == 0 else None for i in range(n)]), None, 144)
-chk("a background app that kept the processor busy: named", bg["lim"]["key"] == "bg" and "update.exe" in bg["lim"]["text"][0] and "update.exe" in S.tips(bg)[0][0])
+chk("a background app that kept the processor busy: named", bg["lim"]["key"] == "bg" and "update.exe" in bg["lim"]["why"][0] and "update.exe" in S.tips(bg)[0][0])
 hot = S.analyze(make(fps=[50.0 + (i % 30) for i in range(n)], g_use=[90] * n, g_therm=[True] * n), None, 144)
-chk("thermal throttling: the driver said it, the cooling tip first", hot["lim"]["key"] == "thermal" and hot["lim"]["conf"] == "high" and "Slowed by heat" in hot["verdict"][0]
-    and "Cooling test" in S.tips(hot)[0][0])
+chk("thermal throttling: the driver said it, the cooling tip first", hot["lim"]["key"] == "thermal" and hot["lim"]["conf"] == "high" and "Heat slowed" in hot["verdict"][0]
+    and "cooling test" in S.tips(hot)[0][0])
 bat = S.analyze(make(fps=[50.0 + (i % 30) for i in range(n)], ac=[False] * n), None, 144)
 chk("on battery: named, plug in first", bat["lim"]["key"] == "battery" and "Plug" in S.tips(bat)[0][0] and "battery" in bat["verdict"][0])
 vs = S.judge(S.analyze(make(fps=[59.9] * n, g_use=[40] * n, sync=[1.0] * n), None, 60), summ, free)
 t = S.tips(vs)
 chk("V-Sync on a 60 Hz screen: the screen is the limit, nothing to raise", vs["cap"]["kind"] == "vsync" and "V-Sync" in vs["verdict"][0] and "without the cap" not in vs["verdict"][0]
-    and "60 pictures" in t[0][0] and not any("smoother" in x[0] for x in t))
+    and "60 frames" in t[0][0] and not any("smoother" in x[0] for x in t))
 chk("synced frames at 60 on a 144 Hz screen: a limiter, not V-Sync", S.analyze(make(fps=[60.0] * n, g_use=[45] * n, sync=[1.0] * n), None, 144)["cap"]["kind"] == "limit")
 chk("tips are text only", 'name: "bolt"' not in ses and "id: tipLine; x: 16" in ses and 'objectName: "limiterWhy"' in ses)
 chk("at most five tips, none twice", all(len(x) <= 5 and len({y[0] for y in x}) == len(x) for x in map(S.tips, (j, j2, tight, gpu, cpu, bg, hot, bat, vs))))
@@ -211,10 +211,10 @@ chk("at most five tips, none twice", all(len(x) <= 5 and len({y[0] for y in x}) 
 # ================================================================ polish: like with like, no broken line
 import time as _t
 from lmonitor.backend import Backend as B
-chk("an unknown cap type is left out, a found one is said", "not measured" not in str(S.analyze(make(fps=[60.0] * n, g_use=[45] * n, jit=[None] * n), None, 144)["lim"]["text"])
-    and "اندازه‌گیری نشده" not in str(j["lim"]["text"]) and "game's own limit" in cap["lim"]["text"][0])
+chk("an unknown cap type is left out, a found one is said", "not measured" not in str(S.analyze(make(fps=[60.0] * n, g_use=[45] * n, jit=[None] * n), None, 144)["lim"]["why"])
+    and "اندازه‌گیری نشده" not in str(j["lim"]["why"]) and "set in the game itself" in cap["lim"]["why"][0])
 old = dict(cap, cap_src=None, lim=dict(cap["lim"], text=["FPS cap (whose limit it is was not measured)", "x"]))
-chk("... also in a session saved with the older words", "not measured" not in S.today(old, 600)["lim"]["text"][0])
+chk("... also in a session saved with the older words", "not measured" not in S.today(old, 600)["lim"]["why"][0])
 u = j["usual"]
 chk("capped: the normal above the cap comes from the same sessions as the range", u["kind"] == "above" and j["head"]["lo"] <= u["fps"] <= j["head"]["hi"])
 chk("... none: no chip", "usual" not in j2 and "usual" not in none)

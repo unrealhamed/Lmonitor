@@ -599,7 +599,7 @@ class Autostart:
             if code == 0:
                 return ""
             if not WinApi.is_admin():
-                return "Needs administrator rights (start Lmonitor normally, then try again)"
+                return "Administrator rights are needed. Open Lmonitor the usual way and try again."
             return (out or "Windows refused")[-200:]
         except Exception as e:
             Logger.error("autostart")

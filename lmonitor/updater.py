@@ -191,10 +191,10 @@ def download(info, folder, opener=_urlopen, progress=None):
     update needs its signed size and SHA-256 (else UpdateError). An interrupted or wrong download
     leaves nothing behind (the .part file is removed)."""
     if info.get("mandatory") and not (info.get("signed") and info.get("sha256") and info.get("size")):
-        raise UpdateError("A mandatory update needs a signed manifest")
+        raise UpdateError("The information of this update is not complete.")
     # 1.40.0: never an installer that cannot be checked (it will run with administrator rights)
     if not re.fullmatch(r"[0-9a-f]{64}", str(info.get("sha256") or "").lower()):
-        raise UpdateError("This release cannot be checked. Download it from the release page.")
+        raise UpdateError("We could not make sure this version is safe. Download it from the release page.")
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, info["name"])
     part, h = path + ".part", hashlib.sha256()
@@ -202,7 +202,7 @@ def download(info, folder, opener=_urlopen, progress=None):
         try:
             r = _get(info["url"], opener, 60)
         except urllib.error.HTTPError as e:
-            raise UpdateError("%s was not found on the release (HTTP %s)" % (info["name"], e.code))
+            raise UpdateError("The new version was not found on the download page (error %s)." % e.code)
         done, total = 0, info.get("size")
         with r, open(part, "wb") as f:
             for chunk in iter(lambda: r.read(1 << 16), b""):
@@ -210,13 +210,13 @@ def download(info, folder, opener=_urlopen, progress=None):
                 h.update(chunk)
                 done += len(chunk)
                 if total and done > total:
-                    raise UpdateError("Downloaded file is larger than expected")
+                    raise UpdateError("The downloaded file was not complete. Try again.")
                 if progress:
                     progress(done, total)
         if info["size"] is not None and os.path.getsize(part) != info["size"]:
-            raise UpdateError("Downloaded file has the wrong size")
+            raise UpdateError("The downloaded file was not complete. Try again.")
         if info["sha256"] and h.hexdigest() != info["sha256"].lower():
-            raise UpdateError("Downloaded file does not match its SHA-256")
+            raise UpdateError("The downloaded file was not the right one, so it was not installed.")
         os.replace(part, path)
         return path
     finally:

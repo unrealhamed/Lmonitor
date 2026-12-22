@@ -95,9 +95,9 @@ chk("failed readings are never shown as live", "self.telemetry.snap = {}" in be 
 # ---- FPS that follows the game
 F = E.FpsMonitor
 steady = [1000 / 60.0] * 600
-chk("1% low: one hitch of half a second does not hold the number down for 10 s", abs(F.low_now(steady[:20] + [500.0] + steady) - 60) < 1)
-chk("1% low: frames that are slow again and again do show", F.low_now(([50.0] + [10.0] * 49) * 12) <= 21)
-chk("1% low: not guessed from a few frames", F.low_now([10.0] * 29) is None and F.low_now([10.0] * 98 + [20.0]) == 50.0 and F.low_now([40.0] * 130) == 25.0)
+chk("1% Low: one hitch of half a second does not hold the number down for 10 s", abs(F.low_now(steady[:20] + [500.0] + steady) - 60) < 1)
+chk("1% Low: frames that are slow again and again do show", F.low_now(([50.0] + [10.0] * 49) * 12) <= 21)
+chk("1% Low: not guessed from a few frames", F.low_now([10.0] * 29) is None and F.low_now([10.0] * 98 + [20.0]) == 50.0 and F.low_now([40.0] * 130) == 25.0)
 chk("frames come through a trace session of Lmonitor's own", F.SESSION == "LmonitorFrames" and '"--session_name", self.SESSION' in src_engine)
 class Pr:
     def __init__(self, lines): self.stdout = lines
@@ -238,10 +238,10 @@ chk("battery health is never over 100 %", L["battery"]["health"] == 100)
 ls, ds, lc = read(*Q, "yourpc", "LaptopScene.qml"), read(*Q, "yourpc", "DesktopScene.qml"), read(*Q, "yourpc", "details", "LaptopChips.qml")
 chk("an estimated laptop shows dashed places, not fans", "visible: sc.fansSure" in ls and "model: sc.fansSure || sc.neutral ? [] : sc.fanList" in ls and 'level !== "estimate" || fansL.length > 0' in ls)
 chk("the inside view has as many fans as the layout", "dv.fanN === 1 ? [125] : [-125, 125]" in lc and "dv.fanN >= 3" in lc)
-chk("the desktop drawing says its places are not measured", "their places are not measured" in ds)
+chk("the desktop drawing says its places are not measured", "in their usual places" in ds)
 chk("modules of different sizes are not shown as equal", "F.sticks(" in ls and "F.sticks(" in ds and "sticks[0].gb" not in ls + ds)
 
-# ---- Avg, 1% low and the frame time after a switch, and at 1 FPS (simulated clock)
+# ---- Avg, 1% Low and the frame time after a switch, and at 1 FPS (simulated clock)
 class Clk:
     t = 5000.0
     time = staticmethod(lambda: Clk.t); perf_counter = monotonic = time
@@ -288,7 +288,7 @@ try:
     o = play(5, a=40.0); o = play(4, a=41.2)
     chk("the frame time moves when the FPS changes by less than 1", abs(num(o[-1][0], "ft") - 41.2) < 0.15)
     o = play(12, a=900.0)[50:]
-    chk("at 1 FPS: always a line and a number, no guessed 1% low", all(x[1] and len(x[1]) > 1 and num(x[0], "fps") >= 1 and "--" in x[0]["low"][0] for x in o))
+    chk("at 1 FPS: always a line and a number, no guessed 1% Low", all(x[1] and len(x[1]) > 1 and num(x[0], "fps") >= 1 and "--" in x[0]["low"][0] for x in o))
     d = [x[0]["__graph_ms"] for x in o]
     chk("at 1 FPS: the line moves on evenly (no jumps back)", all(80 < b - a < 130 for a, b in zip(d, d[1:])))
 finally:

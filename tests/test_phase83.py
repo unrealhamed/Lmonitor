@@ -36,12 +36,12 @@ t = SR.throttling(s)
 chk("throttling(): gpu_heat from the driver", abs(t["gpu_heat"] - 0.2) < 1e-9 and t["cpu_heat"] is False)
 chk("share line says how long", SR.throttle_line(s) == "Graphics card slowed by heat 20% of the time")
 texts = [x["text"] for x in SR.noticed(s)]
-chk("the report says it in plain words", "Your graphics card slowed itself down to stay cool." in texts)
+chk("the report says it in plain words", "The graphics card slowed itself down to stay cool." in texts)
 chk("the clock guess is not said twice when the driver spoke",
     not any(x["text"] == txt for x in SR.noticed(s) for k, st, src, sev, txt, tip in SR.PLAIN if k == "gpu_status"))
 cool = {"limit": dict(lim, thermal=0.01)}
-chk("a little heat is not a finding", SR.throttle_line(cool) == "No slowdown from heat"
-    and "Your graphics card slowed itself down to stay cool." not in [x["text"] for x in SR.noticed(cool)])
+chk("a little heat is not a finding", SR.throttle_line(cool) == "Heat did not slow anything down"
+    and "The graphics card slowed itself down to stay cool." not in [x["text"] for x in SR.noticed(cool)])
 chk("nothing measured -> no line", SR.throttle_line({"limit": {}}) == "")
 chk("CPU: only with trusted readings", SR.throttling({"cpu_status": "possible", "c_approx": True})["cpu_heat"] is False
     and SR.throttling({"cpu_status": "possible", "c_approx": False})["cpu_heat"] is True)
@@ -54,12 +54,12 @@ chk("share_card: no network, PC model can be hidden", "def share_card(self, sid,
 chk("share link is the plain project address", 'SHARE_LINK = "github.com/unrealhamed/Lmonitor"' in be)
 card = read("lmonitor/qt/qml/share/ShareCard.qml")
 chk("card sizes: story 1080x1920 and wide 1600x900", "1080" in card and "1920" in card and "1600" in card and "900" in card)
-chk("card shows avg / 1% / 0.1% low, frame time, temps, length, link",
-    all(k in card for k in ('"Average FPS"', '"1% low"', '"0.1% low"', '"Frame time"', "c_max", "g_max", "duration", "d.link")))
+chk("card shows avg / 1% / 0.1% Low, frame time, temps, length, link",
+    all(k in card for k in ('"Average FPS"', '"1% Low"', '"0.1% Low"', '"Frame time"', "c_max", "g_max", "duration", "d.link")))
 chk("card date in its own language", "card.fa ? card.d.when_fa : card.d.when" in card)
 dlg = read("lmonitor/qt/qml/components/ShareDialog.qml")
 chk("dialog: copy / save / open folder / hide model",
-    all(k in dlg for k in ('"Copy image"', '"Save PNG"', '"Open folder"', '"Hide my PC\'s model"')))
+    all(k in dlg for k in ('"Copy image"', '"Save picture"', '"Open folder"', '"Hide my PC\'s model"')))
 tl = read("lmonitor/qt/tools.py")
 chk("tools: shareCard / shareImagePath / copyImage", all(k in tl for k in ("def shareCard", "def shareImagePath", "def copyImage")))
 chk("Sessions page has a Share button (not while recording)", 'objectName: "shareSession"' in read("lmonitor/qt/qml/pages/SessionsPage.qml"))
@@ -145,21 +145,21 @@ chk("the sampler feeds the test", "self.cooling_test.tick(" in be)
 mq = read("lmonitor/qt/qml/Main.qml")
 chk("Tools > Cooling test page", '{label: "Cooling test", src: "pages/CoolingTestPage.qml", group: "tools", tool: "cooling"}' in mq)
 pg = read("lmonitor/qt/qml/pages/CoolingTestPage.qml")
-chk("a warning screen before the start", 'objectName: "coolWarning"' in pg and "!page.warned" in pg and 'objectName: "coolStart"' in pg)
+chk("a warning screen before the start", 'objectName: "coolWarning"' in pg and "!page.warned" in pg and "coolAccept" not in pg and 'objectName: "coolStart"' in pg)
 chk("a Stop button while it runs", 'objectName: "coolStop"' in pg)
 chk("the processor, the graphics card or both (1.41.0)", 'objectName: "coolKinds"' in pg and "tools.coolingStart(nameIn.text, page.kind, page.pickEndless, page.tags)" in pg)
 chk("linked from Cooling over time", 'objectName: "coolTestLink"' in read("lmonitor/qt/qml/pages/HardwarePage.qml"))
 
 # ---- 4. Persian texts
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")
-need = ["Share", "Share this session", "Copy image", "Save PNG", "Hide my PC's model", "Game session", "free and open source",
-        "Your graphics card slowed itself down to stay cool.", "Processor slowed by heat", "No slowdown from heat",
-        "Cooling test", "5-minute cooling test", "Before you start", "I understand", "Start the test", "Saved tests"]
+need = ["Share", "Share this session", "Copy image", "Save picture", "Hide my PC's model", "Game session", "free and open source",
+        "The graphics card slowed itself down to stay cool.", "The processor slowed down from heat", "Heat did not slow anything down",
+        "Cooling test", "Take a cooling test", "Before you start", "Start the test", "Saved tests"]
 need += [x for v in CT.VERDICTS.values() for x in v]
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("Persian patterns for the numbers", "Graphics card slowed by heat (\\d+)% of the time" in fa
-    and "because of heat for (\\d+) % of the time the card was busy" in fa)
+    and "slowed by heat for (\\d+) % of the time it was busy" in fa)
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

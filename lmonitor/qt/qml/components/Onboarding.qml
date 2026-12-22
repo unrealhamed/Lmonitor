@@ -38,8 +38,8 @@ Item {
     // one line per sensor (Backend.readable, the same answer the Overlay page gives): ok (reads now), off (fans that
     // stand still), wait (still starting), late (no answer), or missing with its reason
     function state(kind) { var s = (ready ? (d.can || ({}))[kind] : "") || "wait"; return s === "wait" && late ? "late" : s }
-    readonly property var fixLabel: ({admin: "Restart as administrator", pawnio: "Install PawnIO",
-                                      presentmon: "Restart the frame counter"})
+    readonly property var fixLabel: ({admin: "Open again as administrator", pawnio: "Install PawnIO",
+                                      presentmon: "Start the FPS counter again"})
 
     Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.45) }
     MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons
@@ -52,7 +52,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 60, 720); height: Math.min(parent.height - 60, stage.y + stage.need + 24 + foot.height + 22)      // as high as this step needs (1.41.1)
         Behavior on height { enabled: ob.open; NumberAnimation { duration: Motion.reduced ? 0 : 220; easing.type: Easing.OutCubic } }
-        radius: Tokens.radius + 4; color: Tokens.card
+        radius: Tokens.radius + 4; color: Tokens.menu
         border.width: 1; border.color: Tokens.accentA(0.55)
         scale: ob.open ? 1 : 0.94
         Behavior on scale { NumberAnimation { duration: Motion.reduced ? 0 : 260; easing.type: Easing.OutBack } }
@@ -70,7 +70,7 @@ Item {
         Text { anchors.left: parent.left; anchors.leftMargin: 28; y: 24
                text: Tr.t("Step " + (ob.at + 1) + " of " + ob.count); color: Tokens.dim
                font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
-        Text { objectName: "skip"; anchors.right: parent.right; anchors.rightMargin: 24; y: 22
+        Text { objectName: "skip"; anchors.right: parent.right; anchors.rightMargin: 28; y: 22
                text: Tr.t("Skip"); color: skipMa.containsMouse ? Tokens.accent : Tokens.sub
                font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold
                MouseArea { id: skipMa; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true
@@ -78,13 +78,13 @@ Item {
         Text { id: title
                anchors.left: parent.left; anchors.leftMargin: 28; y: 48; width: parent.width - 56
                horizontalAlignment: Text.AlignLeft
-               text: Tr.t(["Your sensors", "Pick your overlay", "Your hotkey"][ob.at]); color: Tokens.text
+               text: Tr.t(["What Lmonitor can read", "Pick your overlay", "One key for games"][ob.at]); color: Tokens.text
                font.family: Tokens.font; font.pixelSize: 24; font.bold: true }
         Text { id: sub
                anchors.left: parent.left; anchors.leftMargin: 28; anchors.top: title.bottom; anchors.topMargin: 6
                width: parent.width - 56; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft
-               text: Tr.t(["A live check of what Lmonitor can read on this PC. Nothing here is a guess.",
-                           "What the overlay shows over your games. You can change it any time on the Overlay page.",
+               text: Tr.t(["This is what Lmonitor can read on this PC right now.",
+                           "The numbers you see on top of your games. You can change it at any time.",
                            "One key is all you need in a game."][ob.at])
                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4; lineHeight: 1.15 }
 
@@ -101,10 +101,10 @@ Item {
                 visible: ob.at === 0
                 width: parent.width; spacing: 8
                 Repeater {
-                    model: [{k: "cpu", icon: "chip", t: "CPU temperature and power"},
+                    model: [{k: "cpu", icon: "chip", t: "CPU temperature and power use"},
                             {k: "gpu", icon: "gpu", t: "Graphics card temperature"},
                             {k: "fan", icon: "fan", t: "Fan speeds"},
-                            {k: "fps", icon: "game", t: "Frame counter (FPS in games)"}]
+                            {k: "fps", icon: "game", t: "FPS in games"}]
                     Rectangle {
                         id: srow
                         objectName: "sensor_" + modelData.k
@@ -126,8 +126,8 @@ Item {
                             Text { width: parent.width; horizontalAlignment: Text.AlignLeft; text: Tr.t(modelData.t); color: Tokens.text
                                    font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
                             Text { visible: srow.showWhy || srow.s === "off" || srow.s === "late"; width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft
-                                   text: srow.s === "off" ? Tr.t("The fans are standing still right now: your PC is cool enough without them.")
-                                         : srow.s === "late" ? Tr.t("No answer yet. If it reads later, it shows on the Hardware page by itself.") : srow.w ? Tr.t(srow.w.text) : ""
+                                   text: srow.s === "off" ? Tr.t("The fans are off right now: your PC is cool enough without them.")
+                                         : srow.s === "late" ? Tr.t("No answer yet. When it comes, you see it on the Hardware page.") : srow.w ? Tr.t(srow.w.text) : ""
                                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
                             Pill { visible: srow.showWhy && !!srow.w.fix; small: true; anchors.left: parent.left
                                    label: srow.w && srow.w.fix ? Tr.t(ob.fixLabel[srow.w.fix]) : ""
@@ -152,17 +152,17 @@ Item {
                     overlay: p === "graph" ? obHud : backend.settings.ov_design === "card" ? obCard : obBar
                 }
                 Component { id: obBar
-                    OverlayBar { model: backend.preview; style: backend.settings } }
+                    OverlayBar { still: true; model: scene.p === "full" ? backend.sampleBars.full : backend.sampleBars.minimal; style: backend.settings } }
                 Component { id: obCard
-                    OverlayCard { model: backend.preview; style: backend.settings } }
+                    OverlayCard { still: true; model: backend.sampleBars.card; style: backend.settings } }
                 Component { id: obHud
-                    GraphHud { info: backend.huds[0] || ({items: [], accent: "#35d6ff"}); style: (backend.hudStyles || [])[0] || ({}); animate: ob.graphShown } }
+                    GraphHud { info: backend.sampleHuds[0] || ({items: [], accent: "#35d6ff"}); style: (backend.hudStyles || [])[0] || ({}); animate: false } }
                 Row {
                     id: tiles
                     width: parent.width; spacing: 8
                     Repeater {
                         model: [{key: "minimal", icon: "overlay", title: "Minimal"}, {key: "full", icon: "sliders", title: "Full"},
-                                {key: "card", icon: "chip", title: "Dashboard"}, {key: "graph", icon: "graph", title: "Graph"}]
+                                {key: "card", icon: "dash", title: "Dashboard"}, {key: "graph", icon: "graph", title: "Graph"}]
                         Rectangle {
                             objectName: "ob_preset_" + modelData.key
                             readonly property bool on: backend.overlayPreset === modelData.key
@@ -186,7 +186,7 @@ Item {
                 visible: ob.at === 2
                 width: parent.width; spacing: 14
                 Repeater {
-                    model: [{key: "F9", t: "Turns the overlay on and off in a game.", n: "Every overlay - it slides in and out"}]   // 1.41.0: F10 is gone
+                    model: [{key: "F9", t: "Shows and hides the overlay in a game.", n: "Press it again to bring it back."}]   // 1.41.0: F10 is gone
                     Row {
                         anchors.left: parent.left; spacing: 16
                         Rectangle { width: 64; height: 52; radius: 10; color: Tokens.well; border.width: 1; border.color: Tokens.lineStrong
@@ -208,7 +208,7 @@ Item {
                               Text { text: Tr.t("Your games are recorded by themselves"); color: Tokens.text; font.family: Tokens.font
                                      font.pointSize: 9.6; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }
                         Text { width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft
-                               text: Tr.t("Every game you play for a minute or more is saved on the Sessions page: its FPS, the drops and what caused them. Nothing leaves your PC.")
+                               text: Tr.t("When you play for a minute or more, Lmonitor saves it. On the Sessions page you see how smooth the game was, and why. Nothing leaves your PC.")
                                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; lineHeight: 1.15 }
                     }
                 }

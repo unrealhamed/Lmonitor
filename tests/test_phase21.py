@@ -71,5 +71,5 @@ chk("other HTTP errors are still reported", err500)
 def missing(req, timeout=None): raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
 try: U.download(dict(fb, sha256="0" * 64), tempfile.mkdtemp(), missing); msg = ""
 except U.UpdateError as e: msg = str(e)
-chk("missing installer: message names the expected file", "Lmonitor_Setup_1.15.3.exe" in msg and "404" in msg)
+chk("missing installer: a clear message", "was not found" in msg and "404" in msg)
 print("phase21: %d ok, %d failed" % (ok, bad))

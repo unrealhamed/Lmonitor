@@ -41,7 +41,7 @@ chk("V-Sync: SyncInterval on at a cap near the screen's Hz", S.analyze(c2, None,
 chk("no cap when the graphics card was full at the plateau (that is a limit)",
     S.analyze(make(fps=[90.0] * 300, g_use=[99] * 300), None, 144)["cap"] is None)
 chk("verdict: one sentence in both languages", isinstance(r["verdict"], list) and len(r["verdict"]) == 2
-    and r["verdict"][0].startswith("Held at its 120 FPS cap") and r["verdict"][1])
+    and r["verdict"][0] == "The game was smooth the whole time. The game was locked at 120 FPS." and r["verdict"][1])
 
 # ---- 2. GPU-bound and CPU-bound (the busiest core, not the average)
 g = S.analyze(make(fps=[60.0 + (i % 40) for i in range(300)], g_use=[98] * 300), None, None)
@@ -112,7 +112,7 @@ chk("the game reading from the disk during play (not a loading screen): loading 
 chk("full memory: sure", drop_with(ram=(100, 103, 95))["cause"] == "ram")
 u = drop_with()
 chk("nothing in the sensors: 'cause not visible', never a guess", u["cause"] == "unknown" and u["conf"] == "unknown"
-    and u["text"][0] == "Cause not visible in the sensors.")
+    and u["text"][0] == "Lmonitor could not see the reason.")
 chk("every cause has its text and tip in both languages", all(len(S.T[k]) == 2 and len(S.TIPS[k]) == 2 for k in S.T))
 
 # ---- 7. hitches per minute and tips
@@ -121,7 +121,7 @@ chk("hitches per minute (one per 2 s sample = 30 a minute)", h["hitches_pm"] == 
 chk("old sessions without frame times: no hitch number (not 0)", S.analyze(
     {k: v for k, v in make().items() if k not in ("hitch", "ft_med")}, None, None)["hitches_pm"] is None)
 tips = S.tips(S.analyze(make(fps=[120.0] * 300, g_use=[60] * 300), None, None))
-chk("tip for a cap: raise the frame limit", tips and "Raise the game's frame limit" in tips[0][0] and tips[0][1])
+chk("tip for a cap: raise the frame limit", tips and "Raise the FPS lock" in tips[0][0] and tips[0][1])
 chk("an old session with only the original samples still opens", S.analyze(
     {"t": [1.0 * i for i in range(40)], "fps": [60.0] * 40, "g_use": [50] * 40, "c_use": [30] * 40}, None, None)["play_fps"] == 60.0)
 chk("empty or tiny sessions: nothing said, no error", S.analyze({"t": [1, 2], "fps": [None, None]}, None, None)["verdict"] is None)
@@ -142,11 +142,11 @@ chk("report: the analysis, older sessions worked out from their samples", "def s
     and '"smart": smart, "tips": SessionSmart.tips(smart)' in be and 'timeline=(smart or {}).get("timeline")' in be)
 sp = read(*Q, "pages", "SessionsPage.qml")
 chk("page: one sentence, chips, timeline, drops with cause / how sure / tip",
-    all(x in sp for x in ("page.both(page.sm.verdict)", 'objectName: "smartChips"', 'objectName: "timeline"', 'objectName: "smartDrops"',
+    all(x in sp for x in ("page.part(page.sm.verdict, true)", 'objectName: "smartChips"', 'objectName: "timeline"', 'objectName: "smartDrops"',
                           "page.both(modelData.tip)", "page.rep.tips")))
 fa = read(*Q, "Lmonitor", "fa.js")
-need = ("Played", "left out", "Normal without a cap", "Cap", "Hitches", "a minute", "FPS cap", "Power limit", "Heat", "Loading",
-        "Menu", "Not in front", "Mixed", "Drops", "sure", "likely", "not visible", "75% of the cap", " s")
+need = ("Played", "not counted", "Usual without an FPS lock", "Cap", "Stutter", "a minute", "FPS lock", "Power limit", "Heat", "Loading",
+        "Menu", "The game was behind another window", "Different reasons", "When FPS fell", "sure", "likely", "not known", "75% of the FPS lock", " s")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 # ---- 9. follow-up: frame generation, Reflex / VRR caps, latency, the menu order, the redesign
@@ -161,12 +161,12 @@ r = S.analyze(fgc, None, 144)
 chk("frame generation: analysed on the rendered frames, both numbers kept",
     r["fgen"] is True and r["play_fps"] == 120.0 and r["play_rfps"] == 60.0 and r["cap"]["fps"] == 60 and r["cap"]["shown"] == 120)
 chk("frame generation: a fall of the rendered frames is a drop even when the shown FPS stays", len(r["drops"]) == 1 and r["drops"][0]["low"] == 30)
-chk("frame generation: the verdict says both", "120 (60 rendered)" in r["verdict"][0] and "رندرشده" in r["verdict"][1])
+chk("frame generation: the verdict says both", "locked at 120 FPS" in r["verdict"][0] and "made 60 of them" in r["verdict"][0] and "60 تا را ساخت" in r["verdict"][1])
 chk("no frame generation: the shown FPS is analysed", S.analyze(make(fps=[120.0] * n, g_use=[60] * n, gen=[0.0] * n), None, 144)["fgen"] is False)
 vr = S.analyze(make(fps=[138.0 + (i % 3) * 0.4 for i in range(n)], g_use=[70] * n, sync=[0.0] * n), None, 144)
 chk("Reflex / VRR: 138 on a 144 Hz screen is a cap, not a drop", vr["cap"]["kind"] == "vrr" and vr["drops"] == [] and vr["main"] == "cap")
 chk("... and no 'raise the frame limit' tip for it (it is meant to be there)",
-    not any("frame limit" in x[0] for x in S.tips(vr)) and "Reflex / VRR" in vr["verdict"][0])
+    not any("FPS lock" in x[0] for x in S.tips(vr)) and "just right for your screen" in vr["verdict"][0])
 lat = S.analyze(make(lat=[25.0] * n), None, None)
 chk("PC latency averaged over the played time; none when the game does not report it",
     lat["lat_ms"] == 25.0 and S.analyze(make(), None, None)["lat_ms"] is None)
@@ -185,8 +185,8 @@ chk("redesign: verdict, key numbers, timeline, limits, drops, then details close
     < sp.index('objectName: "smartDrops"') < sp.index('objectName: "sessionDetails"') and "visible: detailsOpen.open" in sp)
 chk("redesign: key numbers wrap to two columns in a small window", "columns: width < 520 ? 2 : 4" in sp)
 chk("redesign: only the design system's colours (no colour written in the page)", not __import__("re").search(r'"#[0-9A-Fa-f]{3,8}"', sp))
-chk("old sessions: analysis falls back to what they have", "if smp else None" in be and "page.sm && page.sm.verdict ? page.both(page.sm.verdict) : Tr.t(page.rep.verdict" in sp)
-need2 = ("rendered", "average", "Moment by moment", "What limited the game", "Also noticed", "Charts and details", "PC latency", "Hottest",
+chk("old sessions: analysis falls back to what they have", "if smp else None" in be and "page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict" in sp)
+need2 = ("drawn by the game", "average", "Moment by moment", "What decided the FPS", "Also noticed", "Charts and details", "Delay until you see it", "Hottest",
          "°C processor / graphics")
 miss2 = [k for k in need2 if ('"%s":' % k) not in fa]
 chk("Persian texts, follow-up %s" % (miss2 or ""), not miss2)

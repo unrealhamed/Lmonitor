@@ -35,8 +35,8 @@ src = engine_source()
 chk("the design is loaded from settings.json", 'for k in ("pos", "x", "y", "layout", "ov_design"' in src)
 
 # ---- 2. the classic bar is unchanged
-chk("OverlayBar.qml unchanged (1.40.0: its frame graph is new, its groups keep their width for 10 s; 1.41.0: a late check skips a bar that is gone; 1.41.1: `still` for the fixed previews)",
-    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "4b24c7716e8b2ff7d9feeb9389f900db608f9811c7e3d83d22039a1ed1ed941a")
+chk("OverlayBar.qml unchanged (1.40.0: its frame graph is new, its groups keep their width for 10 s; 1.41.0: a late check skips a bar that is gone; 1.41.1: `still` for the fixed previews; 1.42.0: the graph under the lines too)",
+    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "6a752feea1ad0bc48484396847058e23bfe80ee9ced59b0fd517aededfbb8d74")
 ow = read("lmonitor", "qt", "qml", "OverlayWindow.qml")
 chk("overlay window: one design at a time (Loader: bar or card)",
     'sourceComponent: w.card ? cardDesign : barDesign' in ow and 'backend.settings.ov_design === "card"' in ow)
@@ -115,7 +115,7 @@ chk("a stuck reader: speeds shown as -- (not its last ones)", nw2.total() == (No
 # ---- 5. the two QML errors from error.log
 mq = read("lmonitor", "qt", "qml", "Main.qml")
 chk('"Later": writes the property where it is (stage), not win', "win.laterVersion" not in mq
-    and "onClicked: stage.laterVersion = backend.update.version" in mq)
+    and "stage.laterVersion = backend.update.version" in mq)
 sp = read("lmonitor", "qt", "qml", "pages", "SessionsPage.qml")
 chk("Sessions: a click picks the session (opening a game does not rebuild the rows)",
     "page.pick(row.se.id)" in sp)

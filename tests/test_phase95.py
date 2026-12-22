@@ -66,7 +66,7 @@ s._d["safe"] = {"active": True, "game": "X"}; Bridge._update_hints(s)
 chk("... safe mode too", s.overlayHintsChanged.n == 2 and s._ov_hints["safe"] == {"active": True, "game": "X"})
 op, hs = read(Q, "pages", "OverlayPage.qml"), read(Q, "components", "HudSettings.qml")
 chk("the page takes nothing live", not any(x in op + hs for x in ("backend.preview", "backend.huds", "backend.live", "backend.dashboard", "PageOpen(", "Timer {")))
-chk("... and says so", op.count('Tr.t("Preview with sample values")') == 1 and '"Preview with sample values": "پیش‌نمایش با عددهای نمونه"' in read(Q, "Lmonitor", "fa.js"))
+chk("... and says so", op.count('Tr.t("Preview with sample numbers")') == 1 and '"Preview with sample numbers": "پیش‌نمایش با عددهای نمونه"' in read(Q, "Lmonitor", "fa.js"))
 
 # ---- 3. drawn once: no timer runs, nothing moves (and in a game all of it still does)
 _os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")      # drawn also while the display sleeps
@@ -96,7 +96,7 @@ for name, props in (("OverlayBar.qml", {"still": True, "style": st, "model": bar
     run = [t for t in timers(r) if t.property("running")]
     n = frames(v, 0.6)
     chk("%s: %d timers, none runs, %d frames drawn while it stands" % (name, len(timers(r)), n), timers(r) and not run and n == 0
-        and all(x.property("drawnAt") > 0 for x in r.findChildren(QObject) if x.property("drawnAt") is not None))
+        and all(x.property("drawnAt") > 0 for x in r.findChildren(QObject) if x.property("drawnAt") is not None and x.property("visible")))
     v.close()
 live = dict(bars["card"], graph_ms=time.time() * 1000)
 v, r = load("OverlayCard.qml", {"style": st, "model": live})

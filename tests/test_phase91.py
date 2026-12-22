@@ -1,5 +1,5 @@
 """1.41.1, fixes from the app reference: one kind of digits and dates, no shell programs as games, background programs
-only when they really pressed the PC, "All measurements" as cards, and the smart cooling test (ends on a plateau, tells
+only when they really pressed the PC, "All numbers" as cards, and the smart cooling test (ends on a plateau, tells
 heat from the power limit, scores against this PC's first test, compares only like with like)."""
 import json, math, os as _os, re, sys, tempfile, time
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
@@ -41,7 +41,7 @@ chk("saved LockApp sessions are hidden", [x["summary"]["game"] for x in st.list(
 st.save({"game": "Game2.exe", "start": time.time() - 90, "end": time.time(), "duration": 90.0, "avg_fps": 58.0, "low1": 43.0, "low01": None,
          "smart": {"play_avg": 60.0, "play_low1": 46.0, "play_low01": 30.0}}, {k: [] for k in E.SessionRecorder.KEYS})
 sm = st.list()[0]["summary"]
-chk("one 1% low everywhere: the played time's", (sm["avg_fps"], sm["low1"], sm["low01"]) == (60.0, 46.0, None))
+chk("one 1% Low everywhere: the played time's", (sm["avg_fps"], sm["low1"], sm["low01"]) == (60.0, 46.0, None))
 
 # ---- background programs
 s = {"apps": [{"name": "claude.exe", "cpu": 0.2, "mb": 1500}, {"name": "enc.exe", "cpu": 22.0, "mb": 300}], "ram": [50, 60], "mem_status": "ok"}
@@ -96,7 +96,7 @@ chk("no plateau: ten minutes at most", c4.rows[-1][0] == CS.MAX)
 c5, _ = run(hot=22)
 chk("a clock that falls at its heat range: heat, with when and how much", any(x["cause"] == "heat" and x["drop"] >= 15 for x in c5.result["limits"]) and c5.result["throttled"])
 c6, _ = run(fans=(0.0,))
-chk("fans that read 0 are said to read 0, and do not count", c6.result["fan"]["state"] == "zero" and any("0 rpm" in t[0] for t in CS.tips(c6.result))
+chk("fans that read 0 are said to read 0, and do not count", c6.result["fan"]["state"] == "zero" and any("showed 0" in t[0] for t in CS.tips(c6.result))
     and not any(p["k"] == "fan" for p in c6.result["rel"]["parts"]))
 c7, _ = run(fans=())
 chk("no fan reading: unknown", c7.result["fan"]["state"] == "unknown")
@@ -109,10 +109,10 @@ chk("stopped by hand: no score, nothing saved", c9.result["score"] is None and c
 day = 86400
 old, new = dict(r, when=1e9, cpu_end=70.0), dict(r, when=1e9 + 92 * day, cpu_end=74.0)
 a = CS.against(new, old)
-chk("4 degrees hotter than 3 months ago, same mode: dust is likely", a["tone"] == "warn" and "4° hotter than 3 months ago" in a["text"][0] and "Dust" in a["text"][0])
+chk("4 degrees hotter than 3 months ago, same mode: dust is likely", a["tone"] == "warn" and "4° hotter than 3 months ago" in a["text"][0] and "dust" in a["text"][0])
 a = CS.against(dict(new, cond=cond(idle={"c": 49.0, "g": 40.0})), old)
-chk("... but a warmer start explains it instead", "warmer room" in a["text"][0] and "Dust" not in a["text"][0])
-chk("... and a few days are not dust", "Dust" not in CS.against(dict(new, when=1e9 + 3 * day), old)["text"][0])
+chk("... but a warmer start explains it instead", "warmer room" in a["text"][0] and "dust" not in a["text"][0])
+chk("... and a few days are not dust", "dust" not in CS.against(dict(new, when=1e9 + 3 * day), old)["text"][0])
 c1.tag(r["when"], "After service"); c1.tag(r["when"], "Cooling pad")
 chk("tags are switched on and off", next(x for x in c1.load_all() if x["when"] == r["when"])["tags"] == ["After service"])
 for i in range(CT.KEEP + 3): c1.save({"name": "n%d" % i, "when": 5e9 + i})
@@ -149,7 +149,7 @@ chk("Cooling page: pre-check, live chart, reasons, tags, share, reminder", all(x
     "component TagPicker", 'objectName: "coolShare"', 'objectName: "coolRemind"')))
 chk("measurement only: nothing in it sets a fan, clock or power value", not re.search(r"PowerSet|PowerWrite|setactive|SetFan|nvapi_set", src, re.I))
 chk("only the design system's colours", not re.search(r'"#[0-9A-Fa-f]{3,8}"', sp + cp))
-new_fa = ("Ready for a fair test?", "Smart length", "Steady", "Cooling down", "before", "after", "Frame time")
+new_fa = ("Ready for a fair test?", "Ends by itself", "Steady", "Cooling down", "before", "after", "Frame time")
 chk("Persian texts", all('"%s":' % k in fa for k in new_fa))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

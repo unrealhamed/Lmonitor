@@ -37,7 +37,7 @@ r = S.analyze(dict(base, disk_mb=150.0, procs=[P("steam.exe", io=120.0)]))
 chk("busy drives: the program that reads / writes most", r["findings"][0]["kind"] == "disk" and r["findings"][0]["items"][0][0] == "steam.exe")
 r = S.analyze(dict(base, procs=[P("MsMpEng.exe", 12.0, io=30.0)]))
 bgf = [x for x in r["findings"] if x["kind"] == "background"]
-chk("Windows' background work is named for what it is", bgf and bgf[0]["items"][0][0] == "Microsoft Defender (virus scan)")
+chk("Windows' background work is named for what it is", bgf and bgf[0]["items"][0][0] == "Microsoft Defender (looking for viruses)")
 r = S.analyze(dict(base, c_temp=99.0))
 chk("processor at its heat limit", any(x["kind"] == "cpu_hot" for x in r["findings"]))
 r = S.analyze(dict(base, gpu_thermal=True))
@@ -74,7 +74,7 @@ be = read("lmonitor", "backend.py")
 chk("only warnings and notices change a part's grade", 'if key and i.get("sev") in ("warn", "notice"):' in read("lmonitor", "engine", "reports.py"))
 chk("tray menu: 'Why is my PC slow?' opens PC check and starts the check", "Why is my PC slow?" in read("lmonitor", "qt", "app.py")
     and 'bridge.pageRequested.emit("PC check")' in read("lmonitor", "qt", "app.py") and "onPageRequested" in read(*Q, "Main.qml"))
-chk("tray menu in the window's language", "چرا رایانه‌ام کند است؟" in read("lmonitor", "qt", "app.py"))
+chk("tray menu in the window's language", "چرا کامپیوترم کند است؟" in read("lmonitor", "qt", "app.py"))
 
 # ---- 3. performance
 en = engine_source()
@@ -101,7 +101,7 @@ chk("overlay bar: the same numbers are not drawn again", "if data == self._ov:" 
 chk("the sampler says when Lmonitor is idle", "self._b.idle = not busy" in read("lmonitor", "qt", "bridge.py"))
 
 # ---- 4. hardware page
-chk("network tab: real cards listed, virtual / filter layers counted", "Virtual / VPN / filter layers" in en and "real = [it for it in items if it[0] not in net.virtual]" in en)
+chk("network tab: real cards listed, virtual / filter layers counted", "VPN and other virtual ones" in en and "real = [it for it in items if it[0] not in net.virtual]" in en)
 chk("sensors tab: every fan Lmonitor reads (ASUS driver too)", "self.fan_source()" in en and "self.telemetry.fan_source = lambda: self.fan_list()" in be)
 chk("system tab: no meaningless 'Publisher: Not set'", '"Publisher"' not in en)
 
@@ -133,8 +133,8 @@ if _os.path.exists(arch):
 chk("version 1.29.0 or later, with its What's new", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 29, 0)
     and any(e["version"] == "1.29.0" for e in E.WhatsNew.ENTRIES))
 fa = read(*Q, "Lmonitor", "fa.js")
-for k in ("Is something slowing your PC right now?", "Nothing is slowing your PC right now.", "Why is my PC slow?",
-          "Microsoft Defender (virus scan)", "Needs attention"):
+for k in ("Is something slowing your PC down right now?", "Nothing is slowing your PC down right now.", "Why is my PC slow?",
+          "Microsoft Defender (looking for viruses)", "Needs attention"):
     chk("fa: " + k, '"%s":' % k in fa)
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

@@ -33,14 +33,16 @@ Item {
             var ok = card.grabToImage(function (res) {
                 var path = tools.shareImagePath(dlg.cooling ? "Cooling test" : dlg.d.game || "session", dlg.wide ? "wide" : "story")
                 if (res.saveToFile(path)) { dlg.saved = path; then(path) }
-                else dlg.note = "The picture could not be saved."
+                else dlg.fail("The picture could not be saved.")
             })
-            if (!ok) dlg.note = "The picture could not be saved."
+            if (!ok) dlg.fail("The picture could not be saved.")
         })
     }
-    function savePng() { render(function (p) { dlg.note = "Saved in Pictures\\Lmonitor." }) }
-    function copy() { render(function (p) { dlg.note = tools.copyImage(p) ? "Copied. Paste it into a chat or a post." : "The picture could not be copied." }) }
-    function folder() { if (saved !== "") tools.showFile(saved); else render(function (p) { tools.showFile(p); dlg.note = "Saved in Pictures\\Lmonitor." }) }
+    property bool failed: false
+    function fail(t) { failed = true; note = t }
+    function savePng() { render(function (p) { dlg.failed = false; dlg.note = "Saved in Pictures\\Lmonitor." }) }
+    function copy() { render(function (p) { if (tools.copyImage(p)) { dlg.failed = false; dlg.note = "Copied. Paste it into a chat or a post." } else dlg.fail("The picture could not be copied.") }) }
+    function folder() { if (saved !== "") tools.showFile(saved); else render(function (p) { tools.showFile(p); dlg.failed = false; dlg.note = "Saved in Pictures\\Lmonitor." }) }
 
     Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.5) }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: dlg.close(); onWheel: function (w) { w.accepted = true } }
@@ -89,10 +91,10 @@ Item {
             y: Math.max(26, (parent.height - height) / 2 - 20); spacing: 18
             Text { anchors.left: parent.left; text: Tr.t(dlg.cooling ? "Share this test" : "Share this session"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 22; font.bold: true }
             Text { width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9
-                   text: Tr.t(dlg.cooling ? "A picture of this test with its real numbers. Nothing is uploaded: you decide where it goes." : "A picture of this game with its real numbers. Nothing is uploaded: you decide where it goes.") }
+                   text: Tr.t(dlg.cooling ? "A picture of this test with its real numbers. Nothing is sent: you decide where it goes." : "A picture of this game with its real numbers. Nothing is sent: you decide where it goes.") }
             Column { width: parent.width; spacing: 6
                      Text { anchors.left: parent.left; text: Tr.t("Size"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
-                     Segmented { objectName: "shareSize"; width: parent.width; model: ["Story 1080×1920", "Wide 1600×900"]; index: dlg.wide ? 1 : 0; onPicked: function (i) { dlg.wide = i === 1 } } }
+                     Segmented { objectName: "shareSize"; width: parent.width; model: ["Tall 1080×1920", "Wide 1600×900"]; index: dlg.wide ? 1 : 0; onPicked: function (i) { dlg.wide = i === 1 } } }
             Column { width: parent.width; spacing: 6
                      Text { anchors.left: parent.left; text: Tr.t("Look"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
                      Segmented { width: parent.width; model: ["Dark", "Light"]; index: dlg.light ? 1 : 0; onPicked: function (i) { dlg.light = i === 1 } } }
@@ -104,10 +106,10 @@ Item {
                    ToggleSwitch { objectName: "shareHidePc"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: dlg.hidePc; onToggled: function (v) { dlg.hidePc = v } } }
             Flow { width: parent.width; spacing: 8
                    Pill { objectName: "shareCopy"; primary: true; icon: "camera"; label: Tr.t("Copy image"); onClicked: dlg.copy() }
-                   Pill { objectName: "shareSave"; icon: "dl"; label: Tr.t("Save PNG"); onClicked: dlg.savePng() }
+                   Pill { objectName: "shareSave"; icon: "dl"; label: Tr.t("Save picture"); onClicked: dlg.savePng() }
                    Pill { icon: "folder"; label: Tr.t("Open folder"); onClicked: dlg.folder() } }
             Text { visible: dlg.note !== ""; width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft
-                   text: Tr.t(dlg.note); color: Tokens.green; font.family: Tokens.font; font.pointSize: 8.8 }
+                   text: Tr.t(dlg.note); color: dlg.failed ? Tokens.danger : Tokens.green; font.family: Tokens.font; font.pointSize: 8.8 }
         }
         Pill { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 22; label: Tr.t("Close"); onClicked: dlg.close() }
     }

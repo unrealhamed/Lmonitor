@@ -40,8 +40,9 @@ Item {
                                    fans: [44, 60, 120, 400], board: [boardB[0] - 6, boardB[1] - 6, boardB[2] + 12, boardB[3] + 12]})
 
     readonly property var lv: live || ({})
-    readonly property var cpuL: lv.cpu || ({})
-    readonly property var gpuL: lv.gpu || ({})
+    // the same numbers as the tiles beside the drawing (the newest readings)
+    readonly property var cpuL: F.over(lv.cpu, Clock.live.now, {use: "c_use", temp: "c_temp", power: "c_pow"})
+    readonly property var gpuL: F.over(lv.gpu, Clock.live.now, {use: "g_use", temp: "g_temp", hot: "g_hot", power: "g_pow"})
     readonly property var cpuD: hw.cpu || ({})
     readonly property var gpuD: hw.gpu || ({})
     readonly property var sys: hw.system || ({})
@@ -52,7 +53,7 @@ Item {
     readonly property var cpuB: [292, 116, 104, 104]
     readonly property real ramX: 420
     readonly property real ramW: 4 * 12 + 3 * 7
-    readonly property var m2B: [252, 248, 136, 18]
+    readonly property var m2B: [246, 264, 136, 18]
     // the graphics card hangs from its slot; longer cards reach further toward the front
     readonly property real gpuW: Math.max(250, Math.min(404, (spec.length || 300) / 300 * 360))
     readonly property real gpuX0: 532 - gpuW
@@ -150,12 +151,12 @@ Item {
         property int align: Text.AlignLeft
         spacing: 1
         opacity: sc.tagK
-        Text { width: parent.width; horizontalAlignment: parent.align; text: Tr.t(parent.name); color: Tokens.ypCaps; elide: Text.ElideRight
+        Text { width: parent.width; horizontalAlignment: parent.align; text: Tr.line(Tr.t(parent.name)); color: Tokens.ypCaps; elide: Text.ElideRight
                font.family: Tokens.font; font.pixelSize: sc.fsCaps; font.weight: Font.Bold; font.letterSpacing: sc.capsSpacing }
         Text { width: parent.width; horizontalAlignment: parent.align; visible: text !== ""; text: parent.value; color: parent.valueColor
                font.family: Tokens.font; font.pixelSize: sc.fsValue; font.weight: Font.Bold; elide: Text.ElideRight
                font.features: { "tnum": 1 } }                  // digits of one width: values do not jump as they change
-        Text { width: parent.width; horizontalAlignment: parent.align; visible: text !== ""; text: parent.sub; color: Tokens.ypDim
+        Text { width: parent.width; horizontalAlignment: parent.align; visible: text !== ""; text: Tr.line(parent.sub); color: Tokens.ypDim
                font.family: Tokens.font; font.pixelSize: sc.fsSub; elide: Text.ElideRight }
     }
 
@@ -183,7 +184,7 @@ Item {
     // how sure this drawing is (never shown as a measurement), in the free strip under the board
     Text {
         x: 150; y: 448; width: 500; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; opacity: sc.tagK
-        text: Tr.t("Typical tower: only detected parts are shown, their places are not measured")
+        text: Tr.t("A usual desktop case with only your own parts. Their exact places are not known")
         color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: sc.fsSub * 0.92
     }
 
@@ -197,8 +198,8 @@ Item {
         // power-delivery heatsinks around the socket, the chipset, the 24-pin
         Rectangle { x: 270; y: 86; width: 150; height: 18; radius: 4; color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLine }
         Sketch { d: D.fins(273, 89, 144, 12, 4, 1.3, true); fill: Tokens.ypChip }
-        Rectangle { x: 262; y: 112; width: 18; height: 110; radius: 4; color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLine }
-        Sketch { d: D.fins(265, 115, 12, 104, 4, 1.3, false); fill: Tokens.ypChip }
+        Rectangle { x: 262; y: 112; width: 18; height: 88; radius: 4; color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLine }
+        Sketch { d: D.fins(265, 115, 12, 82, 4, 1.3, false); fill: Tokens.ypChip }
         Rectangle { x: 500; y: 92; width: 22; height: 70; radius: 3; color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLine }
         Rectangle { x: 470; y: 392; width: 46; height: 40; radius: 6; color: Tokens.ypPart; border.width: 1; border.color: Tokens.ypLine }
         Sketch { d: D.fins(473, 396, 40, 32, 4, 1.3, true); fill: Tokens.ypChip }
@@ -208,9 +209,9 @@ Item {
         Rectangle { x: 210; y: 376; width: 240; height: 6; radius: 2; color: "transparent"; border.width: 1; border.color: Tokens.ypLine }
         // its name, top-left
         Column {
-            x: sc.boardB[0] + 12; y: sc.boardB[1] + 8; spacing: 1; opacity: sc.tagK
+            x: sc.boardB[0] + 12; y: sc.boardB[1] + 4; spacing: 0; opacity: sc.tagK
             Text { text: Tr.t("MOTHERBOARD"); color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: sc.fsCaps; font.weight: Font.Bold; font.letterSpacing: sc.capsSpacing }
-            Text { width: 230; elide: Text.ElideRight; text: sc.sys.board || Tr.t("Model not reported"); color: Tokens.ypSub
+            Text { width: 230; elide: Text.ElideRight; text: sc.sys.board || Tr.t("Model not known"); color: Tokens.ypSub
                    font.family: Tokens.font; font.pixelSize: sc.fsSub * 1.15; font.weight: Font.DemiBold }
         }
     }
@@ -240,6 +241,10 @@ Item {
               sub: F.join([F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : "", sc.cpuCh && sc.cpuCh.confirmed ? F.rpm(sc.cpuCh.rpm) : ""]) }
     }
 
+    // the graphics card's power cable: under every label
+    Sketch { visible: sc.hasGpu; d: "M" + (sc.gpuX0 + sc.gpuW * 0.62 + 12) + ",300 C" + (sc.gpuX0 + sc.gpuW * 0.62 + 12) + ",270 600,280 610,320 L612,470"
+             stroke: Tokens.light ? "#CBD1D9" : "#1D232B"; sw: 6; opacity: 0.9 }
+
     // ---------------------------------------------------------------- memory slots (filled = a detected stick)
     Part {
         id: ramP; order: 4; part: "ram"; ox: 70 * sc.apart; oy: -20 * sc.apart; box: [sc.ramX - 4, 88, sc.ramW + 8, 200]
@@ -249,7 +254,7 @@ Item {
             Item {
                 readonly property bool on: sc.filled.indexOf(index) >= 0
                 readonly property real xx: sc.ramX + (sc.slots === 2 ? [19, 38][index] : index * 19)
-                Rectangle { x: parent.xx; y: 92; width: 12; height: 160; radius: 2
+                Rectangle { x: parent.xx; y: 92; width: 12; height: 146; radius: 2
                             color: parent.on ? Tokens.ypPartHi : Tokens.ypSlot; border.width: 1
                             border.color: parent.on ? Tokens.ypLineHi : (Tokens.light ? "#D2D8E0" : "#20262F") }
                 Rectangle { visible: parent.on; x: parent.xx + 2; y: 96; width: 8; height: 16; radius: 2; color: Tokens.accentA(0.85) }
@@ -257,7 +262,7 @@ Item {
                          d: { var s = ""; for (var k = 0; k < 5; ++k) s += D.rect(parent.xx + 3, 120 + k * 25, 6, 16); return s } }
             }
         }
-        Tag { x: sc.ramX - 30; y: 283 - height; width: sc.ramW + 60; align: Text.AlignHCenter
+        Tag { x: sc.ramX - 30; y: 239; width: sc.ramW + 60; align: Text.AlignHCenter
               name: "RAM"; value: sc.lv.ram ? sc.lv.ram.used.toFixed(1) + " / " + Math.round(sc.lv.ram.total) + " GB" : F.DASH
               sub: F.sticks(sc.sticks) }
     }
@@ -299,8 +304,6 @@ Item {
     }
 
     // ---------------------------------------------------------------- the graphics card in its slot
-    Sketch { visible: sc.hasGpu; d: "M" + (sc.gpuX0 + sc.gpuW * 0.62 + 12) + ",300 C" + (sc.gpuX0 + sc.gpuW * 0.62 + 12) + ",270 600,280 610,320 L612,470"
-             stroke: Tokens.light ? "#CBD1D9" : "#1D232B"; sw: 6; opacity: 0.9 }
     Part {
         id: gpuP; order: 6; part: "gpu"; ox: -60 * sc.apart; oy: 34 * sc.apart; box: [sc.gpuX0 - 2, 290, sc.gpuW + 22, 92]; visible: sc.hasGpu
         hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
@@ -317,10 +320,9 @@ Item {
                   rps: sc.gpuFanRps * (1 + index * 0.06); hover: gpuP.lift }
         }
         Rectangle { x: sc.gpuX0 + sc.gpuW; y: 296; width: 12; height: 88; radius: 2; color: Tokens.ypChip; border.width: 1; border.color: Tokens.ypLineHi }  // bracket at the back
-        Tag { x: sc.gpuX0 + sc.gpuW - 104; y: 316; width: 96; align: Text.AlignRight
+        Tag { x: sc.gpuX0 + sc.gpuW - 120; y: 316; width: 112; align: Text.AlignRight
               name: "GPU"; value: F.temp(sc.gpuL.temp); valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
-              sub: F.join([F.known(sc.gpuL.hot) ? Tr.t("hot spot") + " " + F.temp(sc.gpuL.hot) : "",
-                           F.shortGpu(sc.gpuD.name), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : ""]) }
+              sub: F.join([F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : "", F.known(sc.gpuL.hot) ? Tr.t("hot spot") + " " + Math.round(sc.gpuL.hot) + "°" : ""]) }
     }
 
     // ---------------------------------------------------------------- fans: the front intakes and the back exhaust
@@ -341,12 +343,12 @@ Item {
                       bladeColor: Tokens.light ? "#B0B9C4" : "#323A46"; rps: sc.fanRps(parent.ch.rpm); hover: frontFans.lift }
             }
         }
-        Tag { id: caseTag; x: 54; y: 456 - height; width: 96; align: Text.AlignHCenter
+        Tag { id: caseTag; x: 54; y: 446 - height; width: 96; align: Text.AlignHCenter
               name: "Case fans"
               value: sc.caseFans.length ? F.rpm(F.avg(sc.caseFans)) : ""
               sub: sc.caseConf.length ? Tr.line(sc.caseConf.length + Tr.t(sc.caseConf.length === 1 ? " fan" : " fans")
                                                 + (sc.extraFans ? " (+" + sc.extraFans + ")" : ""))
-                   : sc.caseOpen.length ? Tr.t("no speed yet") : Tr.t("not reported") }
+                   : sc.caseOpen.length ? Tr.t("has not turned yet") : Tr.t("not reported") }
     }
 
     // ---------------------------------------------------------------- the power supply (a physical part)
@@ -362,21 +364,21 @@ Item {
               name: "Power supply"
               value: sc.psuL && F.known(sc.psuL.out_w) ? sc.psuL.out_w + " W" : sc.psuS && sc.psuS.watts ? sc.psuS.watts + " W" : F.DASH
               valueColor: Tokens.ypText
-              sub: sc.psuName !== "" ? sc.psuName : Tr.t("Model not detectable") }
+              sub: sc.psuName !== "" ? sc.psuName : Tr.t("Model cannot be found out") }
     }
 
     // ---------------------------------------------------------------- the drive cage: 2.5" SSD, 3.5" hard drive
     Part {
-        id: ssdP; order: 8; part: sc.flatPart; ox: -30 * sc.apart; oy: 18 * sc.apart; box: [62, 476, 226, 50]; visible: sc.ssds.length > 0
+        id: ssdP; order: 8; part: sc.flatPart; ox: -30 * sc.apart; oy: 18 * sc.apart; box: [62, 470, 226, 60]; visible: sc.ssds.length > 0
         hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
-        Rectangle { x: 64; y: 478; width: 222; height: 44; radius: 6; border.width: 1; border.color: Tokens.ypLineHi
+        Rectangle { x: 64; y: 472; width: 222; height: 56; radius: 6; border.width: 1; border.color: Tokens.ypLineHi
                     gradient: Gradient { orientation: Gradient.Horizontal
                         GradientStop { position: 0; color: Tokens.light ? "#D9DEE5" : "#2E343E" }
                         GradientStop { position: 1; color: Tokens.light ? "#CBD1D9" : "#22272F" } } }
         Tag {
             readonly property var dd: sc.ssds.length ? sc.ssds[0] : ({})
             readonly property var dl: sc.driveLive(dd)
-            x: 76; y: 482; width: 200
+            x: 76; y: 477; width: 200
             name: Tr.t(F.driveLabel(dd.kind)) + (dd.letters && dd.letters.length ? "  " + dd.letters[0] : "")
             value: F.known(dl.temp) ? F.temp(dl.temp) : F.DASH
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free") + " · " + F.size(dd.size_gb)) : F.size(dd.size_gb)
@@ -402,7 +404,7 @@ Item {
 
     // ---- air: in at the front, out at the back and the top (only with confirmed case fans)
     Repeater {
-        model: [{d: "M110,150 C250,150 420,160 600,150", c: 0}, {d: "M110,268 C230,262 360,230 452,30", c: 0},
+        model: Motion.saver ? [] : [{d: "M110,150 C250,150 420,160 600,150", c: 0}, {d: "M110,268 C230,262 360,230 452,30", c: 0},
                 {d: "M110,386 C250,380 300,340 360,30", c: 1}]
         Airflow { d: modelData.d; count: 4; duration: 3.6 + index * 0.3; speed: 1
                   visible: sc.caseFans.length > 0 && !Motion.reduced && (modelData.c === 0 || sc.hasGpu)
@@ -413,9 +415,9 @@ Item {
     Text {
         x: sc.caseR[0]; y: sc.caseR[1] + sc.caseR[3] + 6; width: sc.caseR[2]; opacity: sc.tagK
         horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: sc.fsSub
-        text: sc.caseConf.length ? Tr.t("Case fans: the ones the motherboard reports turning, in their usual places")
-              : sc.caseOpen.length ? Tr.t("Case fans: fan channels found, but none has shown a speed yet")
-              : Tr.t("Case fans: the motherboard reports no fan channels")
+        text: sc.caseConf.length ? Tr.t("Case fans: the ones that turn, in their usual places")
+              : sc.caseOpen.length ? Tr.t("Case fans: found, but none has turned yet")
+              : Tr.t("Case fans: the motherboard says nothing about them")
     }
 
     // ---------------------------------------------------------------- where the pointer opens a part

@@ -68,7 +68,7 @@ chk("mirrored layout: fan and pipes flipped (x -> 600 - x)", m["fans"][0][0] == 
 chk("inventory reads SKU and the product version too", "SystemSKUNumber" in hl.SCRIPT and "Win32_ComputerSystemProduct" in hl.SCRIPT)
 ls = read(*Q, "yourpc", "LaptopScene.qml")
 chk("2D laptop drawn from the layout (fans / pipes / chips / battery)", "model: sc.fanList" in ls and "lay.pipes" in ls and "sc.cpuR[0]" in ls and "sc.batR[0]" in ls)
-chk("the drawing says how sure it is", "typical of this family, not measured" in ls and "positions are typical, not measured" in ls and "the fan places (?) are a guess" in ls)
+chk("the drawing says how sure it is", "This drawing shows the usual layout of this laptop model. It was not drawn from your own device." in ls and "their places are a guess" in ls and "the places of the fans (?) are not sure" in ls)
 
 # ---- 4. the power supply: real sources only
 def smbios(*structs):
@@ -91,14 +91,14 @@ p = Backend._psu_reading(p, "Corsair HX1000i", "Temperature", "Temperature #1", 
 chk("PSU readings: output power, temperature", p["name"] == "Corsair HX1000i" and p["out_w"] == 312 and p["temp"] == 41 and p["in_w"] is None)
 pn = read(*Q, "yourpc", "Panel.qml")
 psu = pn.split('if (p === "psu") {')[1].split('if (p === "board")')[0]
-chk("PSU panel: model or 'not detectable', never the CPU + GPU power", "Model not detectable" in psu and "yp.power" not in psu and "cpu.power" not in psu)
+chk("PSU panel: model or 'not detectable', never the CPU + GPU power", "Model cannot be found out" in psu and "yp.power" not in psu and "cpu.power" not in psu)
 ds = read(*Q, "yourpc", "DesktopScene.qml")
-chk("desktop map: the PSU is a part with its own name / watts or 'not detectable'", 'name: "Power supply"' in ds and "Model not detectable" in ds and "lv.power" not in ds)
+chk("desktop map: the PSU is a part with its own name / watts or 'not detectable'", 'name: "Power supply"' in ds and "Model cannot be found out" in ds and "lv.power" not in ds)
 
 # ---- 5. the desktop map
 chk("built around the motherboard (a part of its own, with its model)", 'part: "board"' in ds and '"MOTHERBOARD"' in ds and 'if (p === "board")' in pn)
 chk("values on the parts, no label column / leader lines", "component Tag" in ds and "LeaderLabel" not in ds)
-chk("case fans only as reported (1.28.1: real fan channels, none drawn when none reported)", "caseFans" in ds and "the motherboard reports no fan channels" in ds)
+chk("case fans only as reported (1.28.1: real fan channels, none drawn when none reported)", "caseFans" in ds and "the motherboard says nothing about them" in ds)
 chk("every part clickable, small ones on top", ds.index('["board", sc.boardB[0]') < ds.index('["cpu", sc.cpuB[0]') < ds.index('[sc.m2Parts[0] || "nvme", sc.m2B[0]'))
 page = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Home lands the intro on the drawing's own case", "it.caseRect" in page)
@@ -120,8 +120,8 @@ chk("version 1.28.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= 
 w = E.WhatsNew.pending("1.23.2", "1.28.0")
 chk("What's new: 1.28.0 first; retired 3D slides never shown", w["slides"][0]["title"] == "A clearer desktop map" and not any("3D" in s["title"] for s in w["slides"]))
 fa = read(*Q, "Lmonitor", "fa.js")
-chk("Persian texts", all('"%s":' % k in fa for k in ("Usage history and details", "IPv4 address", "Model not detectable", "Case fans",
-                                                     "typical of this family, not measured", "A clearer desktop map", "MOTHERBOARD")))
+chk("Persian texts", all('"%s":' % k in fa for k in ("Usage history and details", "IPv4 address", "Model cannot be found out", "Case fans",
+                                                     "This drawing shows the usual layout of this laptop model. It was not drawn from your own device.", "A clearer desktop map", "MOTHERBOARD")))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

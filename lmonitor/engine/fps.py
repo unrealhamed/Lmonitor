@@ -177,17 +177,17 @@ class FpsMonitor:
     # overlay shows a game's frames, Lmonitor now asks Windows to hand over the session's buffers
     # every FLUSH_PERIOD (one cheap system call); PresentMon itself writes out what it got every
     # 100 ms. Frames then arrive ~0.1 - 0.2 s after they were drawn instead of up to ~1 s.
-    # 1.30.1: Avg and 1% low follow the game too: both are measured over the newest STATS_WINDOW s
+    # 1.30.1: Avg and 1% Low follow the game too: both are measured over the newest STATS_WINDOW s
     # of frames, on every reading. Before, Avg was the average of EVERY frame since PresentMon
     # first saw the program (menus, loading screens, alt-tab - it hardly moved after a few
-    # minutes), and 1% low was worked out only every 2 s over the last 60 s.
-    STATS_WINDOW = 3.0      # s (1.40.0: was 10, Avg was seconds behind every change; now the same as 1% low)
-    # 1.40.0: 1% low = the FPS that 99 % of the newest frames reach (the 99th percentile frame time, as
+    # minutes), and 1% Low was worked out only every 2 s over the last 60 s.
+    STATS_WINDOW = 3.0      # s (1.40.0: was 10, Avg was seconds behind every change; now the same as 1% Low)
+    # 1.40.0: 1% Low = the FPS that 99 % of the newest frames reach (the 99th percentile frame time, as
     # graphics driver overlays show it), over the newest LOW_WINDOW s. Before, it was the average of the
     # slowest 1 %: with ~600 frames that is 6 frames, so a single hitch of half a second held the number
     # at "12" for 10 s while the game ran at a steady 60.
     LOW_WINDOW = 3.0        # s
-    LOW_FRAMES = 30         # fewer frames than this in it: no 1% low (it would be a guess)
+    LOW_FRAMES = 30         # fewer frames than this in it: no 1% Low (it would be a guess)
     BUSY, BUSY_S = 5, 2.0   # a program in front is followed once it drew BUSY frames in BUSY_S s: an app that
                             # is only repainted now and then (a chat, an editor) is not a game at "1 FPS"
     # a trace session of Lmonitor's own: another program that starts PresentMon with its usual session
@@ -231,7 +231,7 @@ class FpsMonitor:
         p = self.procs.get(fg)
         if fg != self._front:
             self._front = fg
-            if p is not None:       # it came to the front: Avg and 1% low start again (in the background
+            if p is not None:       # it came to the front: Avg and 1% Low start again (in the background
                 p.fresh = now       # games are slowed down, those frames held both numbers down for seconds)
         if p is not None and now - p.last <= self.ALIVE and p.name.lower() not in self.NOT_GAMES:
             busy = self._busy(p, now)
@@ -647,7 +647,7 @@ class FpsMonitor:
                 self._lags.popleft()
             if ms > self.ALIVE * 1000.0:
                 # it did not draw for seconds (minimized, loading): a pause, not a frame time. It made Avg
-                # and 1% low wrong until it was out of their window; they start again after it
+                # and 1% Low wrong until it was out of their window; they start again after it
                 p.recent.clear()
             else:
                 p.recent.append((t, ms))
@@ -755,7 +755,7 @@ class FpsMonitor:
 
     @classmethod
     def low_now(cls, times):
-        """1% low of frame times (ms, newest first): see LOW_WINDOW. None with fewer than LOW_FRAMES."""
+        """1% Low of frame times (ms, newest first): see LOW_WINDOW. None with fewer than LOW_FRAMES."""
         if len(times) < cls.LOW_FRAMES:
             return None
         n, span = 0, 0.0
@@ -803,7 +803,7 @@ class FpsMonitor:
 
     @staticmethod
     def lows(hist, n):
-        """1% / 0.1% low FPS from a frame-time histogram of n frames."""
+        """1% / 0.1% Low FPS from a frame-time histogram of n frames."""
         out = {"low1": None, "low01": None}
         for key, frac in (("low1", 0.01), ("low01", 0.001)):
             k = max(1, int(n * frac))
@@ -827,7 +827,7 @@ class FpsMonitor:
     graph_gap = 0.0         # 1.31.5: s from the newest graphed frame to the graph's right edge
 
     def snapshot(self, want_graph, graph_secs=None):
-        """-> (fps, average, 1% low, last frametime, graph list) or None.
+        """-> (fps, average, 1% Low, last frametime, graph list) or None.
         graph_secs (1.31.5, the Card): the graph holds every frame of the newest graph_secs seconds
         (on the frames' own clock, up to GRAPH_MAX) instead of the newest GRAPH_POINTS frames, and
         graph_gap is set to how long ago (s) the newest of them ended - so a graph with a fixed time
@@ -854,7 +854,7 @@ class FpsMonitor:
                 _, fps, last = p.held           # frames are late: keep the last good number
             else:
                 return None
-            # Avg and 1% low of the newest STATS_WINDOW s of frames (on the frames' own clock)
+            # Avg and 1% Low of the newest STATS_WINDOW s of frames (on the frames' own clock)
             newest = p.recent[-1][0] if p.recent else now
             times = []
             for t, ms in reversed(p.recent):

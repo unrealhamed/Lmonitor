@@ -74,7 +74,7 @@ chk("a damaged file: simply read again", len(calls) == n + 1)
 d = json.load(open(p)); d["layout"]["kind"] = "unknown"; json.dump(d, open(p, "w")); n = len(calls); wait(FB())
 chk("an unsure reading is never used from the file", len(calls) == n + 1)
 pp = read("lmonitor", "qt", "qml", "pages", "PersonalizePage.qml")
-chk("Settings has the button", 'title: "Read my PC again"' in pp and "backend.relayout()" in pp and "def relayout(self)" in read("lmonitor", "qt", "bridge.py"))
+chk("Settings has the button", "title: \"Find my PC's parts again\"" in pp and "backend.relayout()" in pp and "def relayout(self)" in read("lmonitor", "qt", "bridge.py"))
 chk("What's new for 1.40.4, 1.40.3 and 1.40.2 above 1.40.1 (1.42.0 and 1.41.0 above them)",
     [x["version"] for x in E.WhatsNew.ENTRIES[:6]] == ["1.42.0", "1.41.0", "1.40.4", "1.40.3", "1.40.2", "1.40.1"])
 # ---- 1.40.2: the update check on an older Windows; the guessed laptop layout
@@ -91,7 +91,7 @@ chk("the update check trusts Mozilla's list too (certifi)", (len(ctx.get_ca_cert
 chk("every request of the updater uses it", "context=_context()" in read("lmonitor", "updater.py") and "opener=urllib.request.urlopen" not in read("lmonitor", "updater.py"))
 chk("the build carries certifi and its license note", "--collect-data certifi" in read("build_qt.bat") and "certifi" in read("docs", "NOTICES.txt") and "certifi" in read("tools", "collect_licenses.py"))
 ab = read("lmonitor", "qt", "qml", "pages", "About.qml")
-chk("no 'Could not check: Could not check:'", 'text = str(e) or type(e).__name__' in read("lmonitor", "qt", "bridge.py") and '"Download failed: ") === 0' in ab)
+chk("no 'Could not check: Could not check:'", 'return str(e) or type(e).__name__' in read("lmonitor", "qt", "bridge.py") and '"Download failed: ") === 0' in ab)
 import json as _js
 T = H.load_chassis()
 lap = T["laptop"]

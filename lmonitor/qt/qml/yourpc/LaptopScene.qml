@@ -93,8 +93,9 @@ Item {
     readonly property var boundsTight: [14, 122, 724, 430]     // a smaller window: the labels' real width (no spare)
 
     readonly property var lv: live || ({})
-    readonly property var cpuL: lv.cpu || ({})
-    readonly property var gpuL: lv.gpu || ({})
+    // the same numbers as the tiles beside the drawing (the newest readings)
+    readonly property var cpuL: F.over(lv.cpu, Clock.live.now, {use: "c_use", temp: "c_temp", power: "c_pow"})
+    readonly property var gpuL: F.over(lv.gpu, Clock.live.now, {use: "g_use", temp: "g_temp", hot: "g_hot", power: "g_pow"})
     readonly property var cpuD: hw.cpu || ({})
     readonly property var gpuD: hw.gpu || ({})
     readonly property bool hasGpu: gpuD.discrete === true
@@ -199,8 +200,8 @@ Item {
         }
 
         Column {                                        // the board's own name, on a free corner of it
-            x: 68; y: 216; opacity: sc.labelReveal * (1 - 0.88 * sc.focusK); visible: !!(sc.hw.system && sc.hw.system.board) && sc.lay.board[0][0] <= 60
-            Text { text: Tr.t("Mainboard"); color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: 8; font.weight: Font.DemiBold }
+            x: 68; y: 216; opacity: sc.labelReveal * (1 - sc.focusK); visible: !!(sc.hw.system && sc.hw.system.board) && sc.lay.board[0][0] <= 60
+            Text { text: Tr.t("Motherboard"); color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: 8; font.weight: Font.DemiBold }
             Text { text: sc.hw.system ? sc.hw.system.board || "" : ""; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 10 }
         }
 
@@ -368,7 +369,7 @@ Item {
 
         // ---- air: in from the bottom, through the fans, out of the vents
         Repeater {
-            model: sc.fansSure ? sc.lay.air || [] : []
+            model: sc.fansSure && !Motion.saver ? sc.lay.air || [] : []
             Airflow { d: modelData; count: 5; duration: 2.6; speed: sc.airSpeed; reveal: sc.flowReveal * (1 - 0.88 * sc.focusK)
                       cool: Tokens.ypRead; warm: Tokens.ypHot }
         }
@@ -376,23 +377,24 @@ Item {
         // ---- how sure this layout is (never shown as a measurement)
         Text {
             x: sc.cs[0]; y: sc.cs[1] + sc.cs[3] + 10; width: sc.cs[2]
-            opacity: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            opacity: sc.labelReveal * (1 - sc.focusK)
+            wrapMode: sc.level === "family" && !sc.neutral ? Text.WordWrap : Text.NoWrap; maximumLineCount: 2
             elide: Text.ElideRight; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11
             text: sc.neutral
-                  ? Tr.t("The inside of this model is not in Lmonitor's list yet: its parts are shown, not where they sit.")
+                  ? Tr.t("Lmonitor does not know the inside of this model yet. You see its parts, but not their real places.")
                   : sc.level === "family"
-                  ? Tr.line(Tr.t("Layout: ") + sc.ch.family + " · " + Tr.t("typical of this family, not measured"))
+                  ? Tr.t("This drawing shows the usual layout of this laptop model. It was not drawn from your own device.")
                   : sc.level === "reported"
-                  ? Tr.line(Tr.t("Layout: ") + sc.fanList.length + Tr.t(sc.fanList.length === 1 ? " fan reported by this laptop" : " fans reported by this laptop")
-                            + " · " + Tr.t("positions are typical, not measured"))
-                  : Tr.t("Layout: estimated - this model is not in Lmonitor's list, the fan places (?) are a guess")
+                  ? Tr.line(Tr.t("Drawing: ") + sc.fanList.length + Tr.t(sc.fanList.length === 1 ? " fan (the laptop says so)" : " fans (the laptop says so)")
+                            + " · " + Tr.t("their places are a guess"))
+                  : Tr.t("A guess: Lmonitor does not know this model, so the places of the fans (?) are not sure")
         }
 
         // ---- 1.40.4: a model that is not in the list says its exact name, to send for a drawing
         Row {
             x: sc.cs[0]; y: sc.cs[1] + sc.cs[3] + 30; spacing: 8
             visible: sc.neutral && !!sc.modelLabel
-            opacity: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            opacity: sc.labelReveal * (1 - sc.focusK)
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, sc.cs[2] - copyB.width - reqT.implicitWidth - 40); elide: Text.ElideRight
@@ -447,7 +449,7 @@ Item {
         // a label does what a click on its part does: the same signal, from the part's own point
         function pick(l) { sc.picked(l.key, l.px, l.py + g.y) }
         LeaderLabel {                                   // no sensor reads the cooler: worked out, and said so
-            key: "pipes"; tone: Tokens.ypCopperA; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: "pipes"; tone: Tokens.ypCopperA; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: g.finR !== null
             px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.slot[0]; name: "Heatsink"
@@ -456,17 +458,17 @@ Item {
             sub: Tr.t("estimated")
         }
         LeaderLabel {
-            key: "fans"; tone: Tokens.ypIn; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: "fans"; tone: Tokens.ypIn; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             px: sc.neutral ? 540 : g.fanEdge[0]; py: sc.neutral ? 80 : g.fanEdge[1]; ly: g.slot[1]; name: sc.neutral ? "Cooling" : "Fans"
             hover: fans.lift
             value: F.fans(sc.fansL)
-            sub: sc.fansL.length ? (sc.fanAvg <= 0 ? Tr.t("stopped: the laptop is cool") : (sc.lv.fan_names || []).length === sc.fansL.length ? sc.lv.fan_names.join(" / ") : "")
+            sub: sc.fansL.length ? (sc.fanAvg <= 0 ? Tr.t("off: the laptop is cool") : (sc.lv.fan_names || []).length === sc.fansL.length ? sc.lv.fan_names.join(" / ") : "")
                                  : (sc.lv.fan_info && sc.lv.fan_info.count > 0 ? Tr.line(sc.lv.fan_info.count + Tr.t(sc.lv.fan_info.count === 1 ? " fan" : " fans") + " · ") : "")
-                                   + Tr.t("Speed not reported")
+                                   + Tr.t("Speed not known")
         }
         LeaderLabel {
-            key: "cpu"; tone: Tokens.cpu; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: "cpu"; tone: Tokens.cpu; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.slot[2]; name: "CPU"
             hover: cpuP.lift; valueColor: Tokens.ypTemp(sc.cpuL.temp)
@@ -474,7 +476,7 @@ Item {
             sub: F.join([F.cpuModel(sc.cpuD), F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : ""])
         }
         LeaderLabel {
-            key: "gpu"; tone: Tokens.gpu; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: "gpu"; tone: Tokens.gpu; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.hasGpu
             px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.slot[3]; name: "GPU"
@@ -482,11 +484,11 @@ Item {
             value: F.deg(sc.gpuL.temp)
             // with the hot spot the model is left out (the GPU tile names it): all three were cut at the edge
             readonly property bool hotToo: !Tr.rtl && F.known(sc.gpuL.hot)
-            sub: F.join([hotToo ? "" : F.shortGpu(sc.gpuD.name).replace(" Laptop", ""), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : "",
+            sub: F.join([hotToo ? "" : F.shortGpu(sc.gpuD.name), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : "",
                          hotToo ? Tr.t("hot spot") + " " + Math.round(sc.gpuL.hot) + "°" : ""])
         }
         LeaderLabel {
-            key: sc.drivePart; tone: Tokens.ypWarm; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: sc.drivePart; tone: Tokens.ypWarm; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.drives.length > 0
             px: sc.driveR[0] + sc.driveR[2]; py: sc.driveR[1] + Math.min(8, sc.driveR[3] / 2); ly: g.slot[4]
@@ -498,7 +500,7 @@ Item {
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
         LeaderLabel {
-            key: "ram"; tone: Tokens.ram; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: "ram"; tone: Tokens.ram; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             // 1.29.0: also with no slots reported (memory built onto the board, common in thin laptops):
             // before, the memory had no label at all there
@@ -507,10 +509,10 @@ Item {
             hover: ramP.lift
             value: lv.ram ? lv.ram.used.toFixed(1) + " / " + Math.round(lv.ram.total) + " GB" : F.DASH
             sub: sc.sticks.length ? F.join([F.sticks(sc.sticks), Tr.t(sc.sticks[0].form || "")])
-                 : sc.slots === 0 ? Tr.t("no memory slots reported") : ""
+                 : sc.slots === 0 ? Tr.t("RAM slots not known") : ""
         }
         LeaderLabel {
-            key: "battery"; tone: Tokens.accent; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - 0.88 * sc.focusK)
+            key: "battery"; tone: Tokens.accent; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.bat !== null
             px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.slot[6]; name: "Battery"
@@ -519,7 +521,7 @@ Item {
             sub: !sc.batL ? "" : sc.batL.plugged
                  ? (F.known(sc.batL.rate_w) && sc.batL.rate_w > 0 ? Tr.line(Tr.t("Charging") + " · +" + Math.round(sc.batL.rate_w) + " W")
                                                                     : Tr.t(sc.batL.pct >= 99 ? "Plugged in · full" : "Plugged in"))
-                 : Tr.line(F.join([Tr.t("On battery"), sc.batL.secs_left ? F.duration(sc.batL.secs_left) + Tr.t(" left") : ""]))
+                 : Tr.line(F.join([Tr.t("On battery"), sc.batL.secs_left ? Tr.t(F.duration(sc.batL.secs_left)) + Tr.t(" left") : ""]))
         }
 
         // ---- where the pointer can open a part (on top of the drawing)

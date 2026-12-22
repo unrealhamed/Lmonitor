@@ -94,7 +94,7 @@ chk("page: the Graph preset previews the graph overlay and shows its settings un
     and "backend.sampleHuds[0]" in op and "setHudPageOpen" not in op and 'goTo("Graph overlay")' not in op)
 mq = read("lmonitor", "qt", "qml", "Main.qml")
 chk("sidebar: 'On' and the footer count the graph overlay too", 'backend.overlayOn ? Tr.t("On")' in mq
-    and 'backend.overlayOn ? Tr.t("Overlays wait for a game")' in mq)
+    and 'backend.overlayOn ? Tr.t("The overlay is ready")' in mq)
 
 # ---- 5. Home is one page
 chk("Home: only the chosen page (no Your PC / Classic tabs)", 'if (key === "home") return [homePage]' in mq
@@ -106,8 +106,8 @@ chk("Classic stays in Settings > Home style", 'backend.setSetting("home_style"' 
 # ---- 6. Persian
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 need = ("Choose your overlay", "Custom", "Minimal", "Full", "Card", "Graph", "Hotkey", "Advanced settings", "F9 turns the overlay on and off",
-        "A slim bar: FPS and usage.", "The bar with every number and the frame graph.", "FPS, CPU, GPU and RAM in one small card.",
-        "Live charts of FPS, frame time and temperatures.", "Graph overlay settings",
+        "A thin bar with FPS and how busy your PC is.", "Every number, with a small graph.", "FPS, CPU, GPU and RAM in one small card.",
+        "Moving graphs of FPS, Frame time and temperatures.", "Graph overlay settings",
         "Preview - the overlay is off. Turn it on to see it in games.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)

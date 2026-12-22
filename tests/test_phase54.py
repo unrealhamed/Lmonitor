@@ -1,5 +1,5 @@
 """v1.23.1 - live usage panel, the three switches on Home, real ASUS fan speeds, and the
-"Export for AI analysis" file of a session."""
+"Save a file for an AI to read" file of a session."""
 import os as _os, sys, tempfile, json, getpass
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -43,7 +43,7 @@ chk("a fan reported at 0 stands still; unknown turns evenly", "rpm <= 0 ? 0" in 
 chk("network: adapter kind + today's total (1.41.1: one number for every page)", '"today": self.net_today()[2]' in be)
 chk("system drive for the disk row", '"system_drive": sysd' in be)
 chk("network history for the 60 s chart", '"down": [v for v in list(h["net_down"])[-62:]]' in be)
-chk("last session has its length, 1% low and start", '"low1": sm.get("low1")' in be and '"start": it.get("start")' in be)
+chk("last session has its length, 1% Low and start", '"low1": sm.get("low1")' in be and '"start": it.get("start")' in be)
 
 page = read(*Q, "yourpc", "YourPcPage.qml")
 lp = read(*Q, "yourpc", "LivePanel.qml")
@@ -87,8 +87,8 @@ chk("Sessions: button + where the file went", "tools.sessionAiExport(page.sel)" 
 
 # ---- Persian, What's new, version
 fa = read(*Q, "Lmonitor", "fa.js")
-chk("Persian texts", all('"%s":' % k in fa for k in ("Live usage", "Last game session", "Export for AI analysis",
-                                                    "stopped: the laptop is cool", "Real fan speeds on ASUS laptops")))
+chk("Persian texts", all('"%s":' % k in fa for k in ("Right now", "Last game session", "Save a file for an AI to read",
+                                                    "off: the laptop is cool", "Real fan speeds on ASUS laptops")))
 e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.23.1")
 chk("What's new 1.23.1", len(e["slides"]) == 3)
 chk("version 1.23.1 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 23, 1))

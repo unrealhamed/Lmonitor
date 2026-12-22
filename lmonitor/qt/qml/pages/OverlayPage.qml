@@ -1,5 +1,6 @@
 import QtQuick
 import Lmonitor
+import "../Lmonitor/terms.js" as Terms
 import "../components"
 
 // Overlay settings. 1.41.0: a simple view first - one switch, five overlays to choose (Minimal, Full,
@@ -79,10 +80,10 @@ Item {
                         width: parent.width; height: wide ? h : 2 * h + 12
                         function px(i) { return wide || i < 3 ? i * (w + 12) : Math.round((width - 2 * w - 12) / 2) + (i - 3) * (w + 12) }
                         Repeater {          // 1.41.0: + Custom; the card is called "Dashboard" (the key stays "card")
-                            model: [{key: "minimal", icon: "overlay", title: "Minimal", note: "A slim bar: FPS and usage."},
-                                    {key: "full", icon: "sliders", title: "Full", note: "The bar with every number and the frame graph."},
-                                    {key: "card", icon: "chip", title: "Dashboard", note: "FPS, CPU, GPU and RAM with rings, in one small panel."},
-                                    {key: "graph", icon: "graph", title: "Graph", note: "Live charts of FPS, frame time and temperatures."},
+                            model: [{key: "minimal", icon: "overlay", title: "Minimal", note: "A thin bar with FPS and how busy your PC is."},
+                                    {key: "full", icon: "sliders", title: "Full", note: "Every number, with a small graph."},
+                                    {key: "card", icon: "dash", title: "Dashboard", note: "FPS, CPU, GPU and RAM with rings, in one small box."},
+                                    {key: "graph", icon: "graph", title: "Graph", note: "Small moving graphs of the numbers you choose."},
                                     {key: "custom", icon: "layers", title: "Custom", note: "The bar with the numbers you pick yourself."}]
                             Rectangle {
                                 id: tile
@@ -114,9 +115,9 @@ Item {
                             }
                         }
                     }
-                    Note { objectName: "sampleNote"; width: parent.width; text: Tr.t("Preview with sample values") }
+                    Note { objectName: "sampleNote"; width: parent.width; text: Tr.t("Preview with sample numbers") }
                     Note { width: parent.width; visible: page.preset === "custom"
-                           text: Tr.t("Custom: pick what the bar shows and how it looks under Advanced settings. Your picks stay saved when you try another overlay.") }
+                           text: Tr.t("Custom: under Advanced settings, choose what the bar shows and how it looks. Your choices are kept, even if you try another overlay.") }
                 }
             }
 
@@ -141,8 +142,8 @@ Item {
                     ListRow { id: f9Row; objectName: "f9Row"; icon: "key"; first: placeCard.side; width: placeCard.w      // 1.41.0: every overlay
                               height: placeCard.side ? posRow.height : implicitHeight
                               title: "F9 turns the overlay on and off"; noteLines: 3
-                              note: page.s.f9_on !== false ? "Press F9 in a game: it slides in. Press it again: it slides out."
-                                                           : "Off: F9 does nothing. Use the switch at the top."
+                              note: page.s.f9_on !== false ? "Press F9 in a game to show it. Press F9 again to hide it."
+                                                           : "F9 is off. Use the switch at the top of this page."
                               ToggleSwitch { checked: page.s.f9_on !== false; onToggled: function (v) { backend.setSetting("f9_on", v) } } }
                 }
                 Rectangle { visible: placeCard.side; x: Math.round(placeCard.w); y: 14; width: 1; height: placeRows.height - 28; color: Tokens.line }
@@ -159,7 +160,7 @@ Item {
                         readonly property var items: backend.overlayHints.gaps || []
                         visible: items.length > 0
                         spacing: 8
-                        Text { text: Tr.t("Not readable in games:"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
+                        Text { text: Tr.t("Hard to read in games:"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
                                height: 26; verticalAlignment: Text.AlignVCenter }
                         Repeater {
                             model: gaps.items
@@ -201,9 +202,9 @@ Item {
                     Text { text: Tr.t("Advanced settings"); color: Tokens.accent; font.family: Tokens.font
                            font.pointSize: 10; font.weight: Font.DemiBold }
                     Note { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1
-                           text: page.isGraph ? Tr.t("Charts, how long they show, look, and a second graph overlay")
-                                              : page.preset === "custom" ? Tr.t("What the bar shows, its design, screen, order and more")
-                                              : Tr.t("Design, screen, order, settings for each game and anti-cheat safe mode") }
+                           text: page.isGraph ? Tr.t("Which graphs, how many seconds, how they look, and a second one")
+                                              : page.preset === "custom" ? Tr.t("What the bar shows, its look, screen, order and more")
+                                              : Tr.t("Look, screen, order, settings for each game and safe mode") }
                 }
                 Icon { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
                        name: "chev"; size: 16; color: Tokens.accent
@@ -238,8 +239,10 @@ Item {
                                     x: 134; y: 6; width: parent.width - x; spacing: 6
                                     Repeater {
                                         model: modelData.items
-                                        Chip { text: Tr.t(modelData.label); on: !!page.s.show[modelData.key]
-                                               onClicked: backend.setShow(modelData.key, !page.s.show[modelData.key]) }
+                                        Row { spacing: 3
+                                            Chip { text: Tr.t(modelData.label); on: !!page.s.show[modelData.key]
+                                                   onClicked: backend.setShow(modelData.key, !page.s.show[modelData.key]) }
+                                            InfoDot { term: Terms.of(modelData.label); anchors.verticalCenter: parent.verticalCenter } }
                                     }
                                 }
                             }
@@ -283,11 +286,11 @@ Item {
                     ListGroup {
                         visible: page.more
                         width: parent.width; title: "More options"
-                        ListRow { title: "Show on"
-                                  Segmented { model: ["Primary (Windows)"].concat(backend.screenLabels)
+                        ListRow { title: "Show on"; visible: backend.screens.length > 1
+                                  Segmented { model: ["Main screen"].concat(backend.screenLabels)
                                               index: ["primary"].concat(backend.screens).indexOf(page.s.monitor)
                                               onPicked: function (i) { backend.setSetting("monitor", ["primary"].concat(backend.screens)[i]) } } }
-                        ListRow { icon: "motion"; title: "Move with mouse"; note: backend.moving ? "Drag the bar, then press Done" : "Drag it on the real screen - the position is saved"
+                        ListRow { icon: "motion"; title: "Move with mouse"; note: backend.moving ? "Drag the bar, then press Done" : "Drag it on your screen. Its place is remembered."
                                   Pill { small: true; primary: backend.moving; label: backend.moving ? Tr.t("Done") : Tr.t("Move")
                                          onClicked: backend.setMoving(!backend.moving) } }
                         Item {                      // the order of the groups on the bar
@@ -307,7 +310,7 @@ Item {
                                                   Icon { name: "back"; size: 13; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter; opacity: index > 0 ? 1 : 0.3
                                                          MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: backend.moveGroup(modelData, -1) } }
                                                   Text { text: modelData.toUpperCase(); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
-                                                  Icon { name: "chev"; size: 13; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter
+                                                  Icon { name: "chev"; size: 13; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter; opacity: index < page.s.order.groups.length - 1 ? 1 : 0.3
                                                          MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: backend.moveGroup(modelData, 1) } } }
                                         }
                                     }
@@ -320,8 +323,8 @@ Item {
                             icon: "game"; title: "Settings for each game"
                             note: !gp.on ? "Every game uses the same overlay settings."
                                   : gp.game ? Tr.line(Tr.t("Playing now: ") + gp.game + Tr.t(". Changes you make now are kept for this game only."))
-                                  : gp.count > 0 ? Tr.line(gp.count + Tr.t(" game(s) have their own settings"))
-                                  : "Change the overlay while a game runs and that game keeps its own settings."
+                                  : gp.count > 0 ? Tr.line(gp.count + (gp.count === 1 ? Tr.t(" game has its own settings") : Tr.t(" games have their own settings")))
+                                  : "Change the overlay while a game is open, and that game keeps its own settings."
                             ToggleSwitch { checked: profRow.gp.on === true; onToggled: function (v) { backend.setSetting("profiles_on", v) } }
                         }
                         ListRow { visible: backend.gameProfile.has_own === true; title: "Use the normal settings for this game"
@@ -337,11 +340,13 @@ Item {
                         }
                     }
                     Note { visible: page.more; x: 4; width: parent.width - 8
-                           text: Tr.t("Lmonitor never touches a game: it injects nothing and reads no game memory. But games with kernel anti-cheat (Warzone, Valorant, Fortnite...) can object to hardware-sensor drivers. While such a game runs, safe mode stops using the sensor driver, so CPU temperature, power and clock show -- until you close the game. FPS, GPU, RAM and the overlays keep working.") }
+                           text: page.s.safe_mode === "off" ? Tr.t("Safe mode is off. Lmonitor keeps reading every sensor in every game. Some games with strict anti-cheat (Warzone, Valorant, Fortnite...) may not like that.")
+                                 : Tr.t("Lmonitor never touches a game. But some games with strict anti-cheat (Warzone, Valorant, Fortnite...) do not like programs that read sensors. While such a game is open, Lmonitor stops reading the CPU's temperature, power use and speed; they show \"—\". FPS, GPU, RAM and the overlay keep working.") }
                     Note { visible: page.more; x: 4; width: parent.width - 8
-                           text: Tr.t("No tool can promise what an anti-cheat will accept. Use at your own risk.") }
+                           text: Tr.t("No program can promise what an anti-cheat accepts. The choice is yours.") }
                     Item { width: 1; height: 2 }
-                    Pill { visible: page.more; small: true; danger: true; label: Tr.t("Reset overlay settings"); onClicked: backend.resetSettings() }
+                    ConfirmButton { objectName: "overlayReset"; visible: page.more; small: true; danger: true; label: Tr.t("Put the overlay settings back")
+                                    question: Tr.t("Put only the overlay's look and place back?"); onConfirmed: backend.resetSettings() }
                 }
             }
         }

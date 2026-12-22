@@ -12,6 +12,7 @@ Rectangle {
     property bool danger: false
     property bool small: false
     property bool strong: false                  // an icon of its own, bold and in the accent (the three dots)
+    property string hint: ""                     // what it does, shown while the mouse rests on it (English)
     signal clicked()
     implicitWidth: row.width + (small ? 22 : 28)
     height: strong ? 32 : small ? 26 : 30; radius: 9
@@ -34,6 +35,5 @@ Rectangle {
         Text { id: txt; visible: root.label !== ""; text: Tr.t(root.label); color: root.ink; anchors.verticalCenter: parent.verticalCenter
                font.family: Tokens.font; font.pointSize: root.small ? 8.4 : 8.9; font.weight: Font.DemiBold }
     }
-    MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: root.enabled
-                cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }
+    HintArea { id: ma; text: root.hint; enabled: root.enabled; onClicked: root.clicked() }
 }

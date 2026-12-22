@@ -66,5 +66,5 @@ Item {
     DLabel { id: lDet; ly: 150; px: 365; py: 246; lx: 600; delay: 700; name: "Detected"; valueColor: Tokens.ypRead
              value: dv.drive.model || F.DASH; sub: Tr.t("Windows does not say what kind of drive this is") }
     DLabel { id: lTemp; ly: 420; px: 440; py: 320; lx: 600; delay: 800; name: "Temperature"; valueColor: Tokens.ypTemp(dv.dl.temp, "drive")
-             value: F.temp(dv.dl.temp); sub: dv.dl.health ? Tr.line(Tr.t("health: ") + Tr.t(dv.dl.health)) : "" }
+             value: F.temp(dv.dl.temp); sub: dv.dl.health ? Tr.line(Tr.t("Health: ") + Tr.t(dv.dl.health)) : "" }
 }

@@ -27,7 +27,7 @@
 - **A cooling test that knows when it is done.** It ends by itself when the temperature stands still. Run it before and after cleaning your laptop and compare: temperature, speed held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
 - **Know when it slowed down from heat.** The graphics driver's own "slowed down by heat" is recorded in every game and said in plain words, with what to do.
 - **"Why is my PC slow?"** A few seconds of watching, then plain words: which program, heat limit or Windows background job is slowing the PC right now.
-- **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures and what limited the frame rate: an FPS cap, the graphics card, the processor, power or heat. When a cap holds the game, it says what your PC could reach without it, from your own sessions.
+- **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures and what limited the frame rate: an FPS lock, the graphics card, the processor, power or heat. When an FPS lock holds the game, it says what your PC could reach without it, from your own sessions.
 - **A grade for every part.** PC check gives the processor, graphics card, memory, storage, fans and battery an A, B or C from what Lmonitor already measured, says why, and offers one thing to do.
 - **Light, free and open source.** With the window hidden and the overlay bar on, Lmonitor used about **0.1 % of the processor** in our measurements. English and Persian, light and dark.
 
@@ -43,7 +43,7 @@
     <td><img src="docs/screenshots/sessions-en.png" alt="A game session report"><br><sub><b>Sessions</b> - a real game report with what limited the frame rate</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/hardware-en.png" alt="Hardware page with Cooling over time"><br><sub><b>Hardware</b> - every part, <i>Cooling over time</i> and warnings</sub></td>
+    <td><img src="docs/screenshots/hardware-en.png" alt="Hardware page with PC cooling"><br><sub><b>Hardware</b> - every part, <i>PC cooling</i> and warnings</sub></td>
     <td><img src="docs/screenshots/graphs-en.png" alt="Graphs"><br><sub><b>Graphs</b> - add the lines you want, each unit on its own scale</sub></td>
   </tr>
   <tr>
@@ -59,9 +59,9 @@
 |---|---|
 | ![Overlay card](docs/screenshots/overlay-card-game.png) <br><sub>Overlay <b>Dashboard</b></sub> | ![Graph overlay](docs/screenshots/overlay-hud-game.png) <br><sub><b>Graph overlay</b> - live charts over the game</sub> |
 | ![Network usage](docs/screenshots/network-usage-en.png) <br><sub><b>Network usage</b> per day, part of the day and program</sub> | ![Settings](docs/screenshots/settings-en.png) <br><sub><b>Settings</b> - language, look, animations (Full / Power saver), Lite mode for older PCs</sub> |
-| ![Overlay settings](docs/screenshots/overlay-settings-en.png) <br><sub>Overlay page: every choice shows its design with sample numbers</sub> | ![Graph overlay settings](docs/screenshots/graph-overlay-en.png) <br><sub>Graph overlay settings</sub> |
+| ![Overlay settings](docs/screenshots/overlay-settings-en.png) <br><sub>Overlay page: every choice shows its design with sample numbers</sub> | ![Advanced overlay settings](docs/screenshots/overlay-advanced-en.png) <br><sub>Advanced settings: every number of the overlay bar, one by one</sub> |
 
-Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings. The three pictures of the overlay over a scene are from 1.40.4: they show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with real readings. Most were taken with administrator rights; the light mode and network usage pictures were not, so the processor's temperature is missing there. Two program names are covered. The three pictures of the overlay over a scene are from 1.40.4: they show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install

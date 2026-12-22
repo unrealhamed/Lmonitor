@@ -34,7 +34,7 @@ class ReportBuilder:
         if not issues:
             return {"value": None, "covered": 0, "total": len(cls.AREAS),
                     "deductions": [], "unknown": [],
-                    "text": "No scan yet - press Scan PC first."}
+                    "text": "Not checked yet. Press \"Check my PC\" first."}
         answered = {i["area"] for i in issues if i["sev"] != "unknown"}
         covered = len([a for a in cls.AREAS if a in answered])
         unknown = [{"area": i["area"], "title": i["title"]}
@@ -106,8 +106,8 @@ class ReportBuilder:
         rows = []
         for label, key, idx, unit, better in (
                 ("Average FPS", "avg_fps", None, "", "up"),
-                ("1% low FPS", "low1", None, "", "up"),
-                ("0.1% low FPS", "low01", None, "", "up"),
+                ("1% Low FPS", "low1", None, "", "up"),
+                ("0.1% Low FPS", "low01", None, "", "up"),
                 ("GPU temperature (max)", "g_temp", 1, " °C", "down"),
                 ("CPU temperature (max)", "c_temp", 1, " °C", "down")):
             a, b = pick(old, key, idx), pick(new, key, idx)
@@ -207,7 +207,7 @@ td,th{{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(128,128,128,
             for k, v in (("Processor", sy.get("cpu")), ("Graphics card", sy.get("gpu")),
                          ("Graphics driver", sy.get("gpu_driver")),
                          ("Memory (RAM)", "%s GB" % sy["ram_gb"] if sy.get("ram_gb") else None),
-                         ("Graphics memory", "%s GB" % sy["vram_gb"] if sy.get("vram_gb") else None),
+                         ("VRAM", "%s GB" % sy["vram_gb"] if sy.get("vram_gb") else None),
                          ("Windows", sy.get("windows")),
                          ("Lmonitor runs as administrator", "yes" if sy.get("admin") else "no (CPU sensors need it)")):
                 parts.append(f"<tr><td>{e(k)}</td><td>{e(v or 'not known')}</td></tr>")
@@ -247,7 +247,7 @@ td,th{{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(128,128,128,
                          + f'<tr><td>Unchanged</td><td>{sc_ch["same"]}</td></tr></table>')
         parts.append("<h2>Game sessions</h2>")
         if rep["sessions"]:
-            parts.append("<table><tr><th>Game</th><th>Date</th><th>Length</th><th>Avg FPS</th><th>1% low</th><th>0.1% low</th></tr>")
+            parts.append("<table><tr><th>Game</th><th>Date</th><th>Length</th><th>Avg FPS</th><th>1% Low</th><th>0.1% Low</th></tr>")
             for s in rep["sessions"]:
                 parts.append(f'<tr><td>{e(s["game"])}</td><td>{tm(s["start"])}</td>'
                              f'<td>{int(s["duration"] // 60)} min</td><td>{f1(s["avg_fps"])}</td>'
@@ -305,7 +305,7 @@ class Reports:
             except Exception:
                 Logger.error("report")
                 self.last = {"ok": False, "title": "Report failed",
-                             "message": "The report could not be made - see error.log."}
+                             "message": "The report could not be made. The reason is in error.log."}
             finally:
                 self.busy = False
                 self.version += 1
@@ -464,8 +464,8 @@ class PartGrades:
     MIN_SESSIONS = 3            # with fewer (and no cooling test) a chip has no grade
     TREND = 12                  # points in a card's trend
     ORDER = {"C": 0, "B": 1, "A": 2, None: 3}
-    NO_DATA = ["Not enough data yet: play a few games of a minute or more, or run the cooling test.",
-               "هنوز داده‌ی کافی نیست: چند بازی یک دقیقه‌ای یا بیشتر انجام بده، یا آزمون خنک‌کننده را اجرا کن."]
+    NO_DATA = ["Not enough data yet. Play a few games, or run the cooling test.",
+               "هنوز داده‌ی کافی نیست. چند بار بازی کن یا آزمون خنک‌کننده را اجرا کن."]
 
     @staticmethod
     def _m(pair, i):
@@ -529,23 +529,33 @@ class PartGrades:
                    else "gpu" if area == "Drivers" and (iid.startswith("gpu") or "graphics" in (i.get("title") or "").lower()) else None)
             if key and i.get("sev") in ("warn", "notice"):
                 out.setdefault(key, []).append(i)
-            else:
-                extra.append(dict(i, plain=PartGrades.PLAIN.get(iid)))
+            elif not (i.get("sev") == "info" and iid in PartGrades.FILLER):
+                extra.append(dict(i, plain=PartGrades.plain(i)))
         return out, extra
+
+    # nothing to know and nothing to do while they are only "info" (1.42.0): not shown; the saved report still has them
+    FILLER = ("services", "win_settings", "power", "ev_other")
+
+    @staticmethod
+    def plain(i):
+        """The plain sentence of a finding; Windows' game settings: the one that is worth a look."""
+        iid = str(i.get("id") or "")
+        if iid == "win_settings":
+            ev = " ".join(str(x) for x in i.get("evidence") or [])
+            iid = "game_mode" if "Game Mode is off" in ev else "game_rec"
+        return PartGrades.PLAIN.get(iid)
 
     # "Good to know": one plain sentence each (1.41.1; the title and technical lines are behind "More")
     PLAIN = {
-        "ev_other": ["Windows noted some errors this week. Most are harmless - ignore them unless your PC crashes or slows down.",
-                     "ویندوز این هفته چند خطا ثبت کرده. بیشترشان بی‌خطرند - تا وقتی رایانه کند نشده یا از کار نیفتاده، نادیده بگیر."],
-        "power": ["Your PC uses its maker's own power plan. That is fine unless games feel slow.",
-                  "رایانه‌ات از طرح برق سازنده‌اش استفاده می‌کند. تا وقتی بازی‌ها کند نیستند مشکلی نیست."],
-        "services": ["Some Windows services run in the background. That is normal - leave them as they are.",
-                     "چند سرویس ویندوز در پس‌زمینه کار می‌کنند. این عادی است - به آن‌ها دست نزن."],
-        "win_settings": ["Here is how Windows' own gaming settings are set right now.",
-                         "تنظیمات بازی خود ویندوز الان این‌طور است."],
-        "startup": ["Some programs start together with Windows. Fewer of them means a faster start.",
-                    "چند برنامه همراه ویندوز باز می‌شوند. هر چه کمتر باشند، ویندوز سریع‌تر بالا می‌آید."],
-        "devices": ["Windows reports a device that does not work properly.",
+        "power": ["Windows is saving power, so games get less FPS.",
+                  "ویندوز در حال صرفه‌جویی در برق است، برای همین FPS بازی‌ها کمتر می‌شود."],
+        "game_mode": ["Windows' Game Mode is off. When it is on, Windows gives your game priority.",
+                      "«حالت بازی» ویندوز خاموش است. وقتی روشن باشد، ویندوز به بازی‌ات اولویت می‌دهد."],
+        "game_rec": ["Windows records your games all the time in the background. That can cost a little FPS.",
+                     "ویندوز مدام در پس‌زمینه از بازی‌هایت فیلم می‌گیرد. این کار شاید کمی از FPS کم کند."],
+        "startup": ["Some programs open together with Windows. With fewer of them, Windows starts faster.",
+                    "چند برنامه با ویندوز باز می‌شوند. هرچه کمتر باشند، ویندوز زودتر آماده می‌شود."],
+        "devices": ["Windows says one of your devices does not work properly.",
                     "ویندوز می‌گوید یکی از دستگاه‌ها درست کار نمی‌کند."],
     }
 
@@ -554,9 +564,23 @@ class PartGrades:
         """Scan findings in a card: a warning = C, a notice = B; the title in the app's language (fa.js)."""
         rules = []
         for i in found:
-            act = ("open:" + i["open"]) if i.get("open") else None
-            rules.append(("C" if i["sev"] == "warn" else "B", [i.get("title") or "", ""], [i.get("title") or "", ""], act))
+            iid, title = str(i.get("id") or ""), i.get("title") or ""
+            act = "storage" if iid.startswith("disk_") else ("open:" + i["open"]) if i.get("open") else None
+            say = PartGrades.SCAN.get(iid)
+            if iid.startswith("disk_"):
+                d = iid[5:].upper()
+                say = ["%s is getting full" % d, "%s دارد پر می‌شود" % d]
+            elif iid.startswith("gpu_"):
+                say = PartGrades.SCAN["no_driver" if "not installed" in title else "old_driver"]
+            say = say or [title, ""]
+            rules.append(("C" if i["sev"] == "warn" else "B", [say[0] + ".", say[1] + "."] if say[1] else say, say, act))
         return rules
+
+    # a finding of the full scan in a card, in both languages: [English, Persian]
+    SCAN = {"no_driver": ["The graphics driver is not installed", "درایور گرافیک نصب نیست"],
+            "old_driver": ["The graphics driver is over a year old", "درایور گرافیک بیش از یک سال قدیمی است"],
+            "ram_size": ["This PC has little RAM", "RAM این کامپیوتر کم است"],
+            "pagefile": ["The RAM reserve on the drive is off", "ذخیره‌ی RAM روی درایو خاموش است"]}
 
     # ---- processor / graphics card
     @classmethod
@@ -565,57 +589,66 @@ class PartGrades:
         n_en, n_fa = ("processor", "پردازنده") if k == "cpu" else ("graphics card", "کارت گرافیک")
         temps = [cls._m(s.get(temp_key), 1) for s in ss]
         have = [t for t in temps if t is not None]
-        chart = ["Hottest temp, last %d games" % len(have), "داغ‌ترین دما، %d بازی آخر" % len(have)]
+        chart = ["Hottest temperature, last %d games" % len(have), "داغ‌ترین دما، %d بازی آخر" % len(have)]
         if k == "cpu":
             slowed = sum(1 for s in ss if s.get("cpu_status") == "possible" and not s.get("c_approx"))
         else:
             slowed = sum(1 for s in ss if ((s.get("limit") or {}).get("thermal") or 0) >= 0.05 or s.get("gpu_status") == "possible")
         # the last cooling test of this part, against this PC's baseline (1.41.1: the words of the Cooling test page, no
         # 0-100 score; a test from before the baseline has none)
-        vs = next(((t["rel"] or {}).get("vs") for t in reversed(tests) if t.get("kind", "cpu") in (k, "both") and t.get("rel")), None)
+        mine = [t for t in tests if t.get("kind", "cpu") in (k, "both")]
+        vs = next(((t["rel"] or {}).get("vs") for t in reversed(mine) if t.get("rel")), None)
+        too_hot = bool(mine) and mine[-1].get("reason") in (("cpu_hot",) if k == "cpu" else ("gpu_hot", "spot_hot"))
+        if f.get("driver_old"):                 # said below in its own words
+            found = [i for i in found if not (str(i.get("id") or "").startswith("gpu_") and i.get("sev") == "notice")]
         rules = cls.scan_rules(found)
-        if len(have) < cls.MIN_SESSIONS and vs is None:
+        if too_hot:
+            rules.append(("C", ["Its last cooling test stopped because it got too hot.", "آخرین آزمون خنک‌کننده‌اش متوقف شد، چون خیلی داغ شد."],
+                          ["the %s got too hot in its last test" % n_en, "%s در آخرین آزمون خیلی داغ شد" % n_fa], "cooling_test"))
+        if len(have) < cls.MIN_SESSIONS and vs is None and not too_hot:
             return cls.card(k, rules, None, [], "°", chart, cls.NO_DATA)
         if have:
             med, top = cls._med(have), max(have)
             line = ["Hottest in your last %d games: %d °C (usually %d °C)." % (len(have), round(top), round(med)),
-                    "داغ‌ترین در %d بازی آخر: %d درجه (معمولاً %d درجه)." % (len(have), round(top), round(med))]
+                    "داغ‌ترین لحظه در %d بازی آخر: %d درجه (معمولاً %d درجه)." % (len(have), round(top), round(med))]
             if top >= hot_c:
-                rules.append(("C", ["It reached %d °C, its heat limit." % round(top), "به %d درجه رسید که سقف گرمای آن است." % round(top)],
-                              ["the %s runs hot" % n_en, "%s داغ می‌شود" % n_fa], "cooling_test"))
+                rules.append(("C", ["It reached %d °C. That is as hot as it may get." % round(top), "به %d درجه رسید؛ از این داغ‌تر نباید بشود." % round(top)],
+                              ["the %s gets very hot" % n_en, "%s خیلی داغ می‌شود" % n_fa], "cooling_test"))
                 rules.insert(0, (None, line, None, None))
             elif med >= warm_c:
-                rules.append(("B", ["It usually reaches %d °C in games: on the warm side." % round(med),
-                                    "در بازی‌ها معمولاً به %d درجه می‌رسد: کمی گرم است." % round(med)],
-                              ["the %s runs warm" % n_en, "%s گرم کار می‌کند" % n_fa], "cooling_test"))
+                rules.append(("B", ["It usually reaches %d °C in games. That is a little warm." % round(med),
+                                    "در بازی‌ها معمولاً به %d درجه می‌رسد. کمی گرم است." % round(med)],
+                              ["the %s gets a little warm" % n_en, "%s کمی گرم می‌شود" % n_fa], "cooling_test"))
                 rules.insert(0, (None, line, None, None))
             else:
                 rules.insert(0, ("A", line, None, None))
         if slowed:
-            rules.append(("C" if slowed >= 2 else "B", ["It slowed itself down from heat in %d of them." % slowed,
-                                                        "در %d تا از آن‌ها از گرما خودش را کند کرد." % slowed],
-                          ["the %s slows down from heat" % n_en, "%s از گرما کند می‌شود" % n_fa], "cooling_test"))
+            rules.append(("C" if slowed >= 2 else "B", ["In %d of your last %d games it got hot and slowed itself down." % (slowed, len(ss)),
+                                                        "در %d بازی از %d بازی آخر از گرما کند شد." % (slowed, len(ss))],
+                          ["the %s gets slower from heat" % n_en, "%s از گرما کند می‌شود" % n_fa], "cooling_test"))
         st, d = trend.get("status"), trend.get("diff")
         if st in ("same", "cooler", "warmer") and d is not None:
             if st == "warmer" and d >= 3:
-                rules.append(("C" if d >= 6 else "B", ["%d° hotter than in its first week at the same load." % round(d),
-                                                       "با همان بار %d درجه داغ‌تر از هفته‌ی اولش است." % round(d)],
-                              ["the %s runs hotter than it used to" % n_en, "%s داغ‌تر از قبل کار می‌کند" % n_fa], "cooling_test"))
+                rules.append(("C" if d >= 6 else "B", ["With the same work it is %d° hotter than in its first week." % round(d),
+                                                       "با همان کار، %d درجه داغ‌تر از هفته‌ی اولش است." % round(d)],
+                              ["the %s gets hotter than before" % n_en, "%s داغ‌تر از قبل می‌شود" % n_fa], "cooling_test"))
             else:
-                rules.append(("A", ["As cool as in its first week at the same load.", "با همان بار به خنکیِ هفته‌ی اولش است."], None, None))
-        if vs is not None:                      # the baseline itself says nothing about good or bad: no grade
+                rules.append(("A", ["With the same work it is as cool as in its first week.", "با همان کار، به خنکی هفته‌ی اولش است."], None, None))
+        if vs is not None and vs["tone"] == "base" and not too_hot:
+            rules.append((None, ["One cooling test so far. The next one is compared with it.", "تا حالا یک آزمون خنک‌کننده گرفته‌ای. بعدی با آن مقایسه می‌شود."], None, None))
+        elif vs is not None and not too_hot:    # the baseline itself says nothing about good or bad: no grade
             g = {"good": "A", "same": "A", "warn": "C" if vs["n"] >= 20 else "B"}.get(vs["tone"])
             rules.append((g, ["Last cooling test: %s." % (vs["text"][0][0].lower() + vs["text"][0][1:]), "آخرین آزمون خنک‌کننده: %s." % vs["text"][1]],
-                          ["the %s cooled worse in its last test" % n_en, "%s در آخرین آزمون بدتر خنک شد" % n_fa], "cooling_test"))
+                          ["the %s stayed less cool in its last test" % n_en, "%s در آخرین آزمون کمتر خنک ماند" % n_fa], "cooling_test"))
         if k == "gpu":
             if f.get("driver_old"):
-                rules.append(("B", ["Its driver is over a year old (full scan).", "درایورش بیش از یک سال قدیمی است (اسکن کامل)."],
+                rules.append(("B", ["Its driver (the program that runs the card) is over a year old.", "درایورش (برنامه‌ای که کارت را راه می‌اندازد) بیش از یک سال قدیمی است."],
                               ["the graphics driver is old", "درایور گرافیک قدیمی است"], None))
             full = sum(1 for s in ss if any(x.get("title") == "VRAM" and x.get("sev") == "notice" for x in s.get("findings") or []))
             if full >= 2:
-                rules.append(("B", ["Its memory was almost full in %d games: lower the texture quality." % full,
-                                    "حافظه‌اش در %d بازی تقریباً پر بود: کیفیت بافت‌ها را پایین بیاور." % full],
-                              ["the graphics memory gets full", "حافظه‌ی گرافیک پر می‌شود"], None))
+                rules.append(("B", ["Its memory (VRAM) was almost full in %d games. Lowering \"Texture quality\" in the game helps." % full,
+                                    "حافظه‌اش (VRAM) در %d بازی تقریباً پر بود. پایین آوردن «کیفیت بافت» در بازی کمک می‌کند." % full],
+                              ["VRAM gets full", "VRAM پر می‌شود"], None))
         return cls.card(k, rules, None, [round(t) for t in temps if t is not None], "°", chart)
 
     # ---- memory
@@ -623,27 +656,29 @@ class PartGrades:
     def ram(cls, ss, found=()):
         peaks = [cls._m(s.get("ram"), 1) for s in ss]
         have = [p for p in peaks if p is not None]
-        chart = ["Peak memory use, last %d games" % len(have), "بیشترین مصرف رم، %d بازی آخر" % len(have)]
+        chart = ["Most RAM used, last %d games" % len(have), "بیشترین مصرف RAM، %d بازی آخر" % len(have)]
         rules = cls.scan_rules(found)
         if len(have) < cls.MIN_SESSIONS:
-            return cls.card("ram", rules, None, [], "%", chart, ["Not enough data yet: play a few games of a minute or more.",
-                                                                  "هنوز داده‌ی کافی نیست: چند بازی یک دقیقه‌ای یا بیشتر انجام بده."])
+            return cls.card("ram", rules, None, [], "%", chart, ["Not enough data yet. Play a few games first.",
+                                                                  "هنوز داده‌ی کافی نیست. اول چند بار بازی کن."])
         low = sum(1 for s in ss if s.get("mem_status") == "low")
         med = cls._med(have)
-        rules.insert(0, (None, ["Memory use while playing: usually %d%%, at most %d%%." % (round(med), round(max(have))),
-                                "مصرف رم هنگام بازی: معمولاً %d%%، حداکثر %d%%." % (round(med), round(max(have)))], None, None))
+        rules.insert(0, (None, ["RAM used while you play: usually %d%%, at most %d%%." % (round(med), round(max(have))),
+                                "RAM پرشده موقع بازی: معمولاً %d%%، حداکثر %d%%." % (round(med), round(max(have)))], None, None))
         if low:
-            rules.append(("C" if low >= 2 else "B", ["It ran low in %d of your last %d games." % (low, len(ss)),
-                                                     "در %d بازی از %d بازی آخر کم آمد." % (low, len(ss))],
-                          ["memory runs low in games", "رم در بازی‌ها کم می‌آید"], "slow_check"))
+            rules.append(("C" if low >= 2 else "B", ["It almost ran out in %d of your last %d games." % (low, len(ss)),
+                                                     "در %d بازی از %d بازی آخر تقریباً تمام شد." % (low, len(ss))],
+                          ["RAM almost runs out in games", "RAM در بازی‌ها کم می‌آید"], "slow_check"))
         elif med >= 90:
             rules.append(("B", ["It is usually almost full while you play.", "هنگام بازی معمولاً تقریباً پر است."],
-                          ["memory is almost full in games", "رم در بازی‌ها تقریباً پر است"], "slow_check"))
+                          ["RAM is almost full in games", "RAM در بازی‌ها تقریباً پر است"], "slow_check"))
         else:
-            rules.append(("A", ["It never ran low in your last %d games." % len(ss), "در %d بازی آخر هیچ‌وقت کم نیامد." % len(ss)], None, None))
+            rules.append(("A", ["There was always enough in your last %d games." % len(ss), "در %d بازی آخر همیشه کافی بود." % len(ss)], None, None))
         return cls.card("ram", rules, None, [round(p) for p in have], "%", chart)
 
     # ---- drives
+    FREE_C, FREE_B = 10, 20                     # % free: the Storage page and the scan (diag.LOW_FREE_PCT) use the same
+
     @classmethod
     def storage(cls, drives, history, found=()):
         """drives: [{name, health ("Healthy" / "Warning" / "Unhealthy" / ""), life (% left), used (% worn), temp (°C)}]
@@ -652,41 +687,43 @@ class PartGrades:
                  or d.get("used") is not None]
         trend = [round(h["disk_free"]) for h in history if h.get("disk_free") is not None]
         chart = ["Free space on the fullest drive, by day", "فضای خالی پرترین درایو، روزبه‌روز"]
-        rules = cls.scan_rules(found)
         free = [d for d in drives if d.get("free_pct") is not None]
+        # the free space of this moment is read below: an older scan does not say it once more
+        rules = cls.scan_rules([i for i in found if not (free and str(i.get("id") or "").startswith("disk_"))])
         if free:
             w = min(free, key=lambda d: d["free_pct"])
-            line = ["Free space: %d%% on %s." % (w["free_pct"], w.get("mount") or w["name"]),
+            line = ["Free space: %d%% on drive %s." % (w["free_pct"], str(w.get("mount") or w["name"]).rstrip(":\\")),
                     "فضای خالی %s: %d%%." % (w.get("mount", "").rstrip(":") or w["name"], w["free_pct"])]
-            if w["free_pct"] < 10:
-                rules.append(("B", line, ["%s is almost full" % (w.get("mount") or w["name"]), "%s تقریباً پر است" % (w.get("mount") or w["name"])], "storage"))
+            if w["free_pct"] < cls.FREE_B:      # one rule for the whole app: under 10 % red, under 20 % yellow
+                rules.append(("C" if w["free_pct"] < cls.FREE_C else "B", line, ["%s is %s" % (w.get("mount") or w["name"], "almost full" if w["free_pct"] < cls.FREE_C else "getting full"),
+                                               "%s %s" % ((w.get("mount") or w["name"]).rstrip(":"), "تقریباً پر است" if w["free_pct"] < cls.FREE_C else "دارد پر می‌شود")], "storage"))
             else:
                 rules.append((None, line, None, None))
         if not known:
             return cls.card("storage", rules, None, trend, "%", chart, ["Not enough data: Windows did not report your drives' health.",
-                                                                         "داده‌ی کافی نیست: ویندوز سلامت درایوها را گزارش نکرد."])
+                                                                         "داده‌ی کافی نیست. ویندوز نگفت درایوها سالم‌اند یا نه."])
         bad = [d for d in known if d.get("health") == "Unhealthy"]
         warn = [d for d in known if d.get("health") == "Warning"]
         if bad or warn:
             d = (bad or warn)[0]
-            rules.insert(0, ("C", ["Windows reports %s as %s: back up your files." % (d["name"], d["health"].lower()),
-                                   "ویندوز وضعیت %s را «%s» گزارش می‌کند: از فایل‌هایت نسخه‌ی پشتیبان بگیر." % (d["name"], "ناسالم" if bad else "هشدار")],
-                             ["a drive reports a problem", "یک درایو مشکل گزارش می‌کند"], None))
+            rules.insert(0, ("C", ["Windows says %s is not well (%s). Copy your important files somewhere else." % (d["name"], d["health"].lower()),
+                                   "ویندوز می‌گوید حال %s خوب نیست («%s»). از فایل‌های مهمت جای دیگری کپی بگیر." % (d["name"], "ناسالم" if bad else "هشدار")],
+                             ["a drive has a problem", "یک درایو مشکل دارد"], None))
         elif any(d.get("health") for d in known):
-            rules.insert(0, ("A", ["Windows reports %s healthy." % ("the drive as" if len(known) == 1 else "all %d drives as" % len(known)),
-                                   "ویندوز %s را سالم گزارش می‌کند." % ("درایو" if len(known) == 1 else "هر %d درایو" % len(known))], None, None))
+            rules.insert(0, ("A", ["Windows says %s healthy." % ("the drive is" if len(known) == 1 else "all %d drives are" % len(known)),
+                                   "ویندوز می‌گوید %s." % ("درایو سالم است" if len(known) == 1 else "هر %d درایو سالم‌اند" % len(known))], None, None))
         worn = [d for d in known if d.get("life") is not None or d.get("used") is not None]
         if worn:
             w = min(worn, key=lambda d: d["life"] if d.get("life") is not None else 100 - d["used"])
             left = w["life"] if w.get("life") is not None else 100 - w["used"]
             g = "C" if left < 10 else "B" if left < 30 else "A"
-            rules.append((g, ["Wear: %d%% used (from the drive)." % (100 - left), "فرسودگی: %d%% مصرف‌شده (گزارش خود درایو)." % (100 - left)],
-                          ["a drive is wearing out", "یک درایو در حال فرسوده شدن است"], None))
+            rules.append((g, ["The drive says %d%% of its life is used." % (100 - left), "خود درایو می‌گوید %d%% عمرش مصرف شده است." % (100 - left)],
+                          ["a drive is wearing out", "یک درایو دارد فرسوده می‌شود"], None))
         temps = [d for d in known if d.get("temp") is not None]
         if temps:
             w = max(temps, key=lambda d: d["temp"])
             rules.append(("B" if w["temp"] >= 70 else "A", ["Temperature: %d °C now." % w["temp"], "دما: الان %d درجه." % w["temp"]],
-                          ["a drive runs hot", "یک درایو داغ است"], None))
+                          ["a drive is hot", "یک درایو داغ است"], None))
         return cls.card("storage", rules, None, trend, "%", chart)
 
     # ---- fans
@@ -695,8 +732,8 @@ class PartGrades:
         """The speeds as every page writes them ("2500 / 2800 rpm", fmt.js fans()); fans at 0 stand still."""
         text = " / ".join(str(int(r)) for r in rpm) if len(rpm) <= 3 else "%d - %d" % (min(rpm), max(rpm))
         if not any(rpm):
-            return ["Fans now: standing still, the PC is cool enough.", "فن‌ها الان ایستاده‌اند؛ رایانه به اندازه‌ی کافی خنک است."]
-        return ["Fans now: %s rpm." % text, "دور فن‌ها الان: %s rpm." % text]
+            return ["The fans are standing still now. The PC is cool enough.", "فن‌ها الان ایستاده‌اند. کامپیوتر به اندازه‌ی کافی خنک است."]
+        return ["Fan speed now: %s rpm." % text, "سرعت فن‌ها الان: %s rpm." % text]
 
     @classmethod
     def fans(cls, fans, cool, tests):
@@ -704,28 +741,28 @@ class PartGrades:
         part running warmer at the same load); without it there is no grade."""
         rpm = [r for _, r in fans if r is not None]
         test_max = [t.get("fan_max") for t in tests if t.get("fan_max")]
-        chart = ["Fastest fan in the cooling tests", "بیشترین دور فن در آزمون‌های خنک‌کننده"]
+        chart = ["Highest fan speed in the cooling tests", "بیشترین سرعت فن در آزمون‌های خنک‌کننده"]
         parts = [(n, (cool.get(k) or {})) for k, n in (("cpu", ("processor", "پردازنده")), ("gpu", ("graphics card", "کارت گرافیک")))]
         judged = [(n, p) for n, p in parts if p.get("status") in ("same", "cooler", "warmer") and p.get("diff") is not None]
         rules = []
         if rpm:
             rules.append((None, cls.fans_now(rpm), None, None))
         elif not test_max:
-            return cls.card("fans", [], None, [], " rpm", chart, ["Not enough data: Windows does not report this PC's fans.",
-                                                                    "داده‌ی کافی نیست: ویندوز فن‌های این رایانه را گزارش نمی‌کند."])
+            return cls.card("fans", [], None, [], " rpm", chart, ["Not enough data. This PC does not tell its fans' speed.",
+                                                                    "داده‌ی کافی نیست. این کامپیوتر سرعت فن‌هایش را نمی‌گوید."])
         if test_max:
-            rules.append((None, ["Fastest in the cooling tests: %d rpm." % max(test_max), "بیشترین دور در آزمون‌های خنک‌کننده: %d دور در دقیقه." % max(test_max)], None, None))
+            rules.append((None, ["Highest speed in the cooling tests: %d rpm." % max(test_max), "بیشترین سرعت در آزمون‌های خنک‌کننده: %d rpm." % max(test_max)], None, None))
         if not judged:
-            rules.append((None, ["A grade needs about 8 days of games (cooling over time).", "نمره به حدود 8 روز بازی نیاز دارد (خنک‌کننده در طول زمان)."], None, None))
+            rules.append((None, ["The grade comes after about 8 days of playing.", "نمره بعد از حدود 8 روز بازی می‌آید."], None, None))
             return cls.card("fans", rules, None, test_max, " rpm", chart)
         n, p = max(judged, key=lambda x: x[1]["diff"])
         d = p["diff"]
         if d >= 3:
-            rules.append(("C" if d >= 6 else "B", ["The %s runs %d° hotter than at first: the fans may be dusty." % (n[0], round(d)),
-                                                   "%s %d درجه داغ‌تر از اول کار می‌کند: شاید فن‌ها گرد و خاک گرفته باشند." % (n[1], round(d))],
+            rules.append(("C" if d >= 6 else "B", ["The %s is %d° hotter than at first. There may be dust in the fans." % (n[0], round(d)),
+                                                   "%s %d درجه داغ‌تر از اول است. شاید فن‌ها گرد و خاک گرفته باشند." % (n[1], round(d))],
                           ["the fans may be dusty", "شاید فن‌ها گرد و خاک گرفته باشند"], "cooling_test"))
         else:
-            rules.append(("A", ["The cooling keeps up as in the first week.", "خنک‌کننده مثل هفته‌ی اول از پس کار برمی‌آید."], None, None))
+            rules.append(("A", ["It stays as cool as in the first week.", "کامپیوتر به خنکی هفته‌ی اول است."], None, None))
         return cls.card("fans", rules, None, test_max, " rpm", chart)
 
     # ---- battery (laptops)
@@ -734,14 +771,14 @@ class PartGrades:
         trend = [round(h["batt"]) for h in history if h.get("batt") is not None]
         chart = ["Battery health, by day", "سلامت باتری، روزبه‌روز"]
         if health is None:
-            return cls.card("battery", [], None, trend, "%", chart, ["Not enough data: Windows did not report the battery's capacity today.",
-                                                                       "داده‌ی کافی نیست: ویندوز امروز ظرفیت باتری را گزارش نکرد."])
-        line = ["It holds %d%% of the charge it held when new." % health, "%d%% شارژی را که در نو بودن نگه می‌داشت نگه می‌دارد." % health]
+            return cls.card("battery", [], None, trend, "%", chart, ["Not enough data. Windows did not say today how much the battery can hold.",
+                                                                       "داده‌ی کافی نیست. ویندوز امروز نگفت باتری چقدر شارژ نگه می‌دارد."])
+        line = ["It holds %d%% of the charge it held when new." % health, "%d%% شارژ روز اولش را نگه می‌دارد." % health]
         if health < 60:
             rules = [("C", line, ["the battery has worn a lot", "باتری خیلی فرسوده شده"], None),
-                     (None, ["A new battery gives much longer time unplugged.", "باتری نو زمان خیلی بیشتری بدون برق می‌دهد."], None, None)]
+                     (None, ["A new battery lasts much longer without the charger.", "باتری نو خیلی بیشتر بدون شارژر دوام می‌آورد."], None, None)]
         elif health < 80:
-            rules = [("B", line, ["the battery has some wear", "باتری کمی فرسوده شده"], None),
+            rules = [("B", line, ["the battery is a little worn", "باتری کمی فرسوده شده"], None),
                      (None, ["Some wear is normal after a few years.", "کمی فرسودگی بعد از چند سال عادی است."], None, None)]
         else:
             rules = [("A", line, None, None)]
@@ -758,14 +795,14 @@ class PartGrades:
             return (" و " if fa else " and ").join(s)
         if c:
             if len(c) == 1:
-                return ["One thing needs attention: %s." % join(c), "یک چیز به توجه نیاز دارد: %s." % join(c, True)]
-            return ["%d things need attention: %s." % (len(c), join(c)), "%d چیز به توجه نیاز دارد: %s." % (len(c), join(c, True))]
+                return ["One thing needs attention: %s." % join(c), "یک چیز را باید ببینی: %s." % join(c, True)]
+            return ["%d things need attention: %s." % (len(c), join(c)), "%d چیز را باید ببینی: %s." % (len(c), join(c, True))]
         if b:
-            return ["Mostly fine. Worth watching: %s." % join(b), "بیشتر چیزها خوب است. زیر نظر داشته باش: %s." % join(b, True)]
+            return ["Mostly fine. Keep an eye on this: %s." % join(b), "بیشتر چیزها خوب است. حواست به این باشد: %s." % join(b, True)]
         if any(p["grade"] for p in parts):
-            return ["Everything Lmonitor can check looks fine.", "همه‌ی چیزهایی که Lmonitor می‌تواند بررسی کند خوب است."]
-        return ["Not enough data yet: play a few games and the checks fill in by themselves.",
-                "هنوز داده‌ی کافی نیست: چند بازی انجام بده تا بررسی‌ها خودشان پر شوند."]
+            return ["Everything Lmonitor could check is fine.", "همه‌ی چیزهایی که Lmonitor بررسی کرد خوب است."]
+        return ["Not enough data yet. Play a few games; the rest fills in by itself.",
+                "هنوز داده‌ی کافی نیست. چند بار بازی کن؛ بقیه خودش پر می‌شود."]
 
 
 class PartsHistory:

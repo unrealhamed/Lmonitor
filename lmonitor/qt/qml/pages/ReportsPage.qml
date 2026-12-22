@@ -4,16 +4,16 @@ import Lmonitor
 import "../components"
 
 // PC check (1.41.0 redesign; reads only - nothing is changed):
-//  - the grade banner on top: one sentence, "Full scan" and the last scan's time in it (1.41.1). The scan also runs by itself once a day and
+//  - the grade banner on top: one sentence, "Full check" and the last scan's time in it (1.41.1). The scan also runs by itself once a day and
 //    after an update (backend.auto_scan_tick, never during a game); its findings go into the matching part card,
 //    the rest into "Good to know" under the cards. No 0-100 score any more: it contradicted the part grades.
 //  - one sentence on top that follows the worst grade;
-//  - "Cooling over time": the verdict, a chart month by month (week by week at first) or, while it is still
+//  - "PC cooling": the verdict, a chart month by month (week by week at first) or, while it is still
 //    learning, how many of the days it needs are there; the cooling test buttons;
 //  - "Part by part": the cards worst first (C highlighted), each with its grade, why (B / C) and one action where
 //    it helps, plain lines and a labelled trend (engine PartGrades, rules in FEATURES.md); the grade legend in the
 //    header's corner. Grade letters stay A / B / C in Latin in both languages.
-//  - "Is something slowing your PC right now?" as before.
+//  - "Is something slowing your PC down right now?" as before.
 Item {
     id: page
     readonly property var d: tools.reports
@@ -33,10 +33,10 @@ Item {
                                       ram: ["ram", "Memory (RAM)", Tokens.ram], storage: ["disk", "Storage", Tokens.disk],
                                       fans: ["fan", "Fans", Tokens.cyan], battery: ["battery", "Battery", Tokens.green]})
     // the one action of a B / C card
-    function actionLabel(a) { return a === "cooling_test" ? "Run the cooling test" : a === "slow_check" ? "See what uses memory"
+    function actionLabel(a) { return a === "cooling_test" ? "Take the cooling test" : a === "slow_check" ? "See what uses RAM"
                                      : a === "storage" ? "Free up space" : a && a.indexOf("open:") === 0 ? "Open settings" : "" }
     function act(a) { if (a === "cooling_test") page.Window.window.goTo("Cooling test")
-                      else if (a === "slow_check") { tools.slowCheck(); flick.contentY = flick.contentHeight }
+                      else if (a === "slow_check") { tools.slowCheck(); flick.contentY = Math.max(0, flick.contentHeight - flick.height) }
                       else if (a === "storage") page.Window.window.goTo("Storage")
                       else if (a && a.indexOf("open:") === 0) tools.diagOpen(a.slice(5)) }
     function coolValue(p) { return !p || !p.status || p.status === "none" ? "" : p.status === "learning" ? Tr.t("Learning")
@@ -64,9 +64,9 @@ Item {
                 Row { id: scanRow; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 12
                     Text { anchors.verticalCenter: parent.verticalCenter; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4
                            text: page.scanning ? Tr.t(tools.diag && tools.diag.progress ? tools.diag.progress : "Working…")
-                                 : Tr.line(Tr.t("Last scan: ") + (page.d.scan_time ? Tr.t(page.d.scan_time) : Tr.t("none yet"))) }
+                                 : Tr.line(Tr.t("Last check: ") + (page.d.scan_t ? Tr.date(page.d.scan_t, true, true) : Tr.t("none yet"))) }
                     Pill { objectName: "fullScan"; anchors.verticalCenter: parent.verticalCenter; small: true; icon: "shield"; enabled: !page.scanning
-                           label: page.scanning ? Tr.t("Scanning…") : Tr.t("Full scan"); onClicked: tools.repScan() } }
+                           label: page.scanning ? Tr.t("Checking…") : Tr.t("Full check"); onClicked: tools.repScan() } }
             }
 
             Card {                                          // ---- cooling over time: verdict, month by month, the test
@@ -84,17 +84,17 @@ Item {
                             Rectangle { width: 40; height: 40; radius: Tokens.radius; color: Tokens.tint(coolCard.tone, 0.16)
                                         Icon { anchors.centerIn: parent; name: "fan"; size: 20; color: coolCard.tone } }
                             Column { width: parent.width - 52; spacing: 3; anchors.verticalCenter: parent.verticalCenter
-                                Text { text: Tr.t("Cooling over time"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
+                                Text { text: Tr.t("PC cooling"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
                                 Text { width: parent.width; wrapMode: Text.WordWrap; text: page.cool ? Tr.t(page.cool.title) : ""; color: Tokens.text
                                        font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }
                                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
                                        text: !page.cool ? "" : page.cool.key === "learning"
-                                             ? Tr.line(Tr.t("A fair comparison needs about 8 days of games: ") + page.cool.days + Tr.t(" days so far"))
+                                             ? Tr.line(Tr.t("A good comparison needs about 8 days of games: ") + page.cool.days + Tr.t(" days so far"))
                                              : Tr.t(page.cool.note || "") } } }
                         Flow { id: coolBtns; anchors.right: parent.right; spacing: 8; width: Math.min(implicitWidth, 360)
                             Pill { objectName: "pcCoolTest"; small: true; primary: true; icon: "thermo"; label: Tr.t("Cooling test")
                                    onClicked: page.Window.window.goTo("Cooling test") }
-                            Pill { objectName: "pcCoolCompare"; small: true; icon: "compare"; label: Tr.t("Compare after service")
+                            Pill { objectName: "pcCoolCompare"; small: true; icon: "compare"; label: Tr.t("Compare before and after cleaning")
                                    onClicked: page.Window.window.goTo("Cooling test") } }
                     }
                     Row {                                   // each part's change against its first week
@@ -121,7 +121,7 @@ Item {
                     }
                     Column {                                // still learning: how many of the days it needs are there
                         objectName: "coolProgress"
-                        visible: !!page.cool && (page.cool.key === "learning" || page.cool.key === "none")
+                        visible: !!page.cool && page.cool.key === "none"          // learning: each part has its own bar above
                         width: parent.width; spacing: 6
                         readonly property int days: page.cool ? Math.min(page.cool.days || 0, page.cool.need_days || 8) : 0
                         Rectangle { width: parent.width; height: 8; radius: 4; color: Tokens.well
@@ -138,12 +138,12 @@ Item {
                     }
                     Text { visible: !!page.cool && page.cool.key !== "learning" && page.cool.key !== "none" && (page.cool.cpu || []).length > 1
                            color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8
-                           text: page.cool && page.cool.by === "month" ? Tr.t("The middle temperature of each month, in games of 10 minutes or longer.")
-                                                                        : Tr.t("The middle temperature of each week, in games of 10 minutes or longer. Month by month from the second month.") }
+                           text: page.cool && page.cool.by === "month" ? Tr.t("The usual temperature of each month, in games of 10 minutes or more.")
+                                                                        : Tr.t("The usual temperature of each week, in games of 10 minutes or more. After the first month you see it month by month.") }
                     Text { visible: !!page.cool && page.cool.key !== "learning" && page.cool.key !== "none" && (page.cool.cpu || []).length <= 1
                            width: parent.width; wrapMode: Text.WordWrap
                            color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
-                           text: Tr.t("The chart fills in as you play: every game of 10 minutes or longer adds a point.") }
+                           text: Tr.t("The graph grows as you play: every game of 10 minutes or more adds a point.") }
                 }
             }
 
@@ -154,7 +154,7 @@ Item {
                 Item { width: parent.width; height: 18
                     Text { x: 6; text: Tr.t("Part by part"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
                     Text { anchors.right: parent.right; anchors.rightMargin: 6; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2
-                           text: Tr.t("A = fine · B = worth watching · C = needs attention · – = not enough data") } }
+                           text: Tr.t("A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet") } }
                 Grid {
                     id: partGrid
                     // 1.41.1: as many columns as fit (a card is at least ~360 wide); each card as tall as what it says
@@ -207,7 +207,8 @@ Item {
                                                font.family: Tokens.fontDisplay; font.pixelSize: 18; font.weight: Font.Bold }
                                     }
                                 }
-                                Text { visible: !modelData.grade; text: Tr.t("Not enough data"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
+                                Text { visible: !modelData.grade && !(modelData.lines || []).some(function (l) { return String(l[0]).indexOf("Not enough data") === 0 })     // the line under it says so already
+                                       text: Tr.t("Not enough data yet"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
                                 Item {                      // B / C: why, in plain words, and one action
                                     visible: pc.bad && !!modelData.why
                                     width: parent.width; height: visible ? Math.max(whyT.implicitHeight, actBtn.visible ? actBtn.height : 0) : 0
@@ -233,7 +234,7 @@ Item {
                                                    text: Tr.line(Math.round(modelData.free_gb) + Tr.t(" GB free of ") + Math.round(modelData.total_gb) + " GB") }
                                             Rectangle { y: 20; width: parent.width; height: 6; radius: 3; color: Tokens.track
                                                 Rectangle { height: 6; radius: 3; width: parent.width * Math.max(0.01, 1 - modelData.free_pct / 100)
-                                                            color: modelData.free_pct < 10 ? Tokens.danger : modelData.free_pct < 25 ? Tokens.warn : Tokens.accent } } } }
+                                                            color: modelData.free_pct < 10 ? Tokens.danger : modelData.free_pct < 20 ? Tokens.warn : Tokens.accent } } } }
                                 }
                                 Column {                    // 1.41.1: what the battery holds now and held when new
                                     objectName: "batteryWh"
@@ -268,8 +269,8 @@ Item {
                                 }
                                 Text { id: trendNote; visible: !pc.hasTrend; width: parent.width; wrapMode: Text.WordWrap
                                        color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2
-                                       text: Tr.t(modelData.key === "battery" ? "The trend builds day by day."
-                                                  : "The trend builds as you play.") }
+                                       text: Tr.t(modelData.key === "battery" ? "The graph grows day by day."
+                                                  : "The graph grows as you play.") }
                             }
                         }
                     }
@@ -279,19 +280,19 @@ Item {
                 objectName: "batteryNote"
                 visible: page.d.battery_note === true
                 x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
-                text: Tr.t("Battery: Windows does not report this laptop's battery capacity, so it has no grade.")
+                text: Tr.t("Battery: Windows does not say how healthy this battery is, so it has no grade.")
             }
             ListGroup {                                     // ---- the full scan's other findings
                 objectName: "goodToKnow"
                 width: parent.width; inset: true; title: "Good to know"
-                side: page.d.has_scan ? "" : Tr.t("The full scan runs by itself once a day.")
+                side: page.d.has_scan ? "" : Tr.t("The full check runs by itself once a day.")
                 Item {
                     visible: page.extra.length === 0
                     width: parent.width; height: visible ? 46 : 0
                     Text { x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 32; wrapMode: Text.WordWrap
                            color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
-                           text: page.scanning ? Tr.t("Scanning…") : page.d.has_scan ? Tr.t("Nothing else to know from the last full scan.")
-                                                                                     : Tr.t("No full scan yet - it runs by itself, or press Full scan at the top.") }
+                           text: page.scanning ? Tr.t("Checking…") : page.d.has_scan ? Tr.t("Nothing else needs your attention.")
+                                                                                     : Tr.t("No full check yet. It runs by itself, or press \"Full check\" at the top.") }
                 }
                 Column {
                     visible: page.extra.length > 0
@@ -334,10 +335,10 @@ Item {
                     x: 18; y: 17; width: parent.width - 36; spacing: 10
                     Row { spacing: 8
                           Icon { name: "motion"; color: Tokens.text; anchors.verticalCenter: parent.verticalCenter }
-                          Text { text: Tr.t("Is something slowing your PC right now?"); color: Tokens.text
+                          Text { text: Tr.t("Is something slowing your PC down right now?"); color: Tokens.text
                                  font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold } }
                     Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.15
-                           text: Tr.t("Lmonitor watches your PC for a few seconds: which programs keep the processor, memory and drives busy, Windows' own background work, heat limits and the power state.") }
+                           text: Tr.t("Lmonitor watches your PC for a few seconds and tells you what is slowing it down: a program, Windows itself, heat or the battery.") }
                     Flow {
                         visible: page.slow.has === true && !page.slow.busy
                         width: parent.width; spacing: 6
@@ -351,13 +352,13 @@ Item {
                         }
                     }
                     Text { visible: page.slow.busy === true; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9
-                           text: Tr.t("Measuring - keep using the PC as you were.") }
+                           text: Tr.t("Checking. Keep using the PC as before.") }
                     Row {
                         visible: page.slow.has === true && !page.slow.busy && page.slow.ok === true
                         spacing: 8
                         Icon { name: "ok"; color: Tokens.good; anchors.verticalCenter: parent.verticalCenter }
                         Text { color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold
-                               text: Tr.t("Nothing is slowing your PC right now.") }
+                               text: Tr.t("Nothing is slowing your PC down right now.") }
                     }
                     Text { visible: page.slow.error === true && !page.slow.busy; color: Tokens.warn
                            font.family: Tokens.font; font.pointSize: 8.9; text: Tr.t("The check could not finish. Try again in a moment.") }

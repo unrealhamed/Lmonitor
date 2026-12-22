@@ -107,7 +107,7 @@ chk("slow refresh setting keeps more points outside", s["slow_ms"] >= 5500.0 and
 # 1.40.0: the page is one large chart you build (no separate large view)
 chk("lines are added and removed", "function add(" in page and "function remove(" in page)
 chk("the last line cannot be removed", "if (lines.length <= 1) return" in page)
-chk("fans get their own scale next to % and temperature", 'unit: "rpm"' in page and "function laneMax(" in page)
+chk("fans get their own scale next to % and temperature", 'unit: "rpm"' in page and "Scale.nice(" in page)
 chk("the chart draws every chosen line", "series: parent.series" in page)
 
 # ---- accuracy: a VPN's traffic also passes the real adapter, so it must not be added

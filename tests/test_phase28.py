@@ -119,7 +119,7 @@ chk("checked at most every 5 s", b.safe_tick(101.0) is True)
 b.settings.data["safe_mode"] = "off"
 chk("'off' switches it off again", b.safe_tick(110.0) is False and not host.suspended and b.sessions.safe is False)
 chk("game sessions do not look at other programs in safe mode", "and not self.safe:" in src and SessionRecorder.safe is False)
-chk("the CPU card says why the temperature is missing", '"Paused by anti-cheat safe mode"' in read("lmonitor", "backend.py"))
+chk("the CPU card says why the temperature is missing", '"Paused while a game with anti-cheat is open"' in read("lmonitor", "backend.py"))
 chk("nothing is hidden or disguised (plain statement in the code)", "Nothing is hidden or disguised" in src)
 
 # ---- Personalize
@@ -154,10 +154,10 @@ chk("scan then report", "def repScan" in read("lmonitor", "qt", "tools.py"))
 chk("built exe keeps Windows' own taskbar identity (icon, pinning)", 'if not getattr(sys, "frozen", False):\n            try:\n                cls.shell32.SetCurrentProcessExplicitAppUserModelID' in src)
 chk("main window gets the icon", "engine.rootObjects()[0].setIcon(ico)" in app)
 about = read("lmonitor", "qt", "qml", "pages", "About.qml")
-chk("About: the author's text (spelling fixed in 1.22)", "Lmonitor is an overlay and system monitor for Windows." in about
+chk("About: the author's text (spelling fixed in 1.22)", "Lmonitor shows how your PC is doing" in about
     and "Made by unrealhamed, a new developer, together with Claude." in about and "github.com/unrealhamed/Lmonitor" in about)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-for s in ("Anti-cheat safe mode", "Graph 2", "PC check", "INTERFACE AND TEXT SIZE", "Made by a Claude and new developer named unrealhamed."):
+for s in ("Safe mode for games with anti-cheat", "Graph 2", "PC check", "INTERFACE AND TEXT SIZE", "Made by a Claude and new developer named unrealhamed."):
     chk("Persian text for '%s'" % s[:30], '"%s":' % s in fa)
 
 print("\n%d passed, %d failed" % (ok, bad))

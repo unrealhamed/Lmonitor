@@ -8,6 +8,7 @@ QtObject {
     id: m
     property bool active: false
     property bool reduced: false        // "Reduced motion": no ambient movement at all
+    property bool saver: false          // Animations > Power saver: no air specks and no heat dashes (1.42.0)
     property real t: 0                  // seconds, only grows while running
     property real sceneScale: 1         // screen pixels per drawing unit (sharp highlight layers)
     property bool lowEnd: false         // a weak PC (backend.lowEnd): 30 steps a second instead of every frame

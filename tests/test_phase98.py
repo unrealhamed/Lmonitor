@@ -1,0 +1,88 @@
+"""Phase 98 (1.42.0): the plain-language round.
+- the words with an "i" (terms.js), their Persian (fa.js) and docs/GLOSSARY.md say the same
+- the verdict answers "was it smooth?" first; saved checks speak plainly, also in older sessions
+- hints and menus stay inside the window; a cooling-test file that cannot be read is never written over"""
+import io, json, os as _os, re, sys, tempfile
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.stdout.reconfigure(encoding="utf-8")
+ok = bad = 0
+def chk(name, cond):
+    global ok, bad
+    ok, bad = ok + bool(cond), bad + (not cond)
+    print(("ok   " if cond else "FAIL ") + name)
+def read(*p):
+    return io.open(_os.path.join(ROOT, *p), encoding="utf-8").read()
+Q = ("lmonitor", "qt", "qml")
+fa, tj, gl = read(*Q, "Lmonitor", "fa.js"), read(*Q, "Lmonitor", "terms.js"), read("docs", "GLOSSARY.md")
+terms = {k: json.loads("[" + v + "]") for k, v in re.findall(r"^    (\w+): \[(.*)\],?$", tj, re.M)}
+chk("terms found", len(terms) >= 15)
+need = {"fps", "low1", "low01", "ft", "stutter", "cpu", "gpu", "ram", "vram", "rpm", "w", "mhz"}
+chk("every technical word the texts keep has its line", need <= set(terms))
+tr = dict((json.loads(a), json.loads(b)) for a, b in re.findall(r'("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")', fa[:fa.index("var patterns")]))
+chk("each has its Persian line", all(v[1] in tr and re.search("[\u0600-\u06ff]", tr[v[1]]) for v in terms.values()))
+chk("GLOSSARY.md has the same lines", all(v[1] in gl and tr.get(v[1], "?") in gl for v in terms.values()))
+chk("every label points to a real term", set(re.findall(r': "(\w+)"[,}]', tj[tj.index("var labels"):])) <= set(terms))
+
+import lmonitor.engine as E
+S, V = E.SessionSmart, E.SessionView
+hard = re.compile("VRR|headroom|GPU-bound|power limit|baseline|throttl", re.I)
+base = {"main": "cap", "cap": {"fps": 60, "kind": "limit"}, "share": {"cap": 1.0}, "hitches_pm": 0.2, "drops": []}
+v = S.verdict(base)
+chk("smooth: said first", v[0].startswith("The game was smooth") and v[1].startswith("بازی کل مدت روان بود."))
+v = S.verdict(dict(base, drops=[{"cause": "thermal_cpu"}] * 3 + [{"cause": "gpu"}]))
+chk("drops: how often and mostly why", v[0].startswith("Mostly smooth, but the game slowed down 4 times, mostly because of the processor's heat.") and "بیشتر به‌خاطر گرمای پردازنده" in v[1])
+allt = [x for d in (S.T, S.TIPS, S.LEAD, S.SRC, S.CONF, S.SHORT) for x in d.values()]
+chk("no jargon in the sentences of a session", not any(hard.search(x[1]) for x in allt))
+S.LAPTOP = True
+t = S.cap_tips(dict(base, hz=144, head={"lo": 110, "hi": 120, "basis": "sessions", "n": 1, "best": 119}, gain={"g_temp": 6}))
+S.LAPTOP = False
+chk("the user's own example: can do / in return / two choices", [x[1].replace("\u00a0", " ") for x in t][:2] == [
+    "لپ‌تاپت در این بازی می‌تواند حدود 115 FPS بدهد. در جلسه‌های دیگرت به آن رسیده‌ای.", "با این قفل FPS، کارت گرافیک 6 درجه خنک‌تر ماند."]
+    and "115" in t[2][1] and "همین 60 خوب است" in t[2][1])
+old = {"gpu_status": "possible", "g_temp": [80, 91], "ram": [50, 62], "findings": [
+    {"title": "GPU temperature / clock", "sev": "warn", "text": "Possible thermal throttling: GPU clock fell under 1500 MHz"},
+    {"title": "RAM", "sev": "ok", "text": "RAM was fine (peak 62% used)"}]}
+f = V.findings(old)
+chk("an older session's checks in today's words", f[0]["text"] == "It got hot and slowed itself down. Hottest: 91 °C." and f[1]["text"] == "There was enough RAM. Fullest: 62%." and not hard.search(f[0]["text"]))
+
+sr = read("lmonitor", "engine", "sessions.py")
+chk("compare: every row has its Persian name", all('"%s": "' % n in fa for n in re.findall(r'"(average [CG]PU [a-z ]+)"', sr)) and '"average CPU power use"' in sr)
+
+# ---- the line under the verdict: what it means, never a raw number (those are in the "i")
+S.LAPTOP = True
+c = dict(base, hz=144)
+L = {"key": "cap", "g": 52, "k": 48, "conf": "high"}
+chk("half the graphics card used at an FPS lock: room for more", S.limiter_text(L, c) == ["The graphics card used only about half of its power, so your laptop has room for more FPS.",
+    "کارت گرافیک فقط حدود نصف توانش را به کار گرفت، پس لپ‌تاپت جا برای FPS بیشتر دارد."])
+chk("no room is said when a part was almost full", "much higher" in S.limiter_text(dict(L, g=93), c)[0] and S.limiter_text(dict(L, k=92), c)[0].startswith("The processor"))
+chk("at the screen's own rate: easy, no promise", "easily" in S.limiter_text(L, dict(c, hz=60))[0] and "do not know" in S.limiter_text(dict(L, g=None), c)[0])
+chk("the other sessions were no faster: said, not contradicted", "not much faster" in S.limiter_text(L, dict(c, head={"lo": 60, "hi": 65, "basis": "sessions"}))[0])
+S.LAPTOP = False
+lims = [dict(L, key=k, app="x.exe", cpu=20, c=95) for k in ("cap", "gpu", "cpu", "power", "thermal", "battery", "bg", "other")]
+chk("no digit in any meaning, the numbers are in the facts", not any(re.search(r"\d", x) for l in lims for x in S.limiter_text(l, c)) and all("52%" in x for l in lims for x in S.limiter_facts(l, c)))
+chk("one name for the FPS lock", "سقف FPS" not in fa + sr + gl and not re.search("FPS (limit|cap)[^a-z]", tj + gl + read(*Q, "pages", "SessionsPage.qml")))
+pg = E.PartGrades
+sc = lambda i, sev, ev=(): {"id": i, "area": "Settings", "sev": sev, "title": "x", "evidence": list(ev)}
+ex = pg.split_scan([sc("services", "info"), sc("win_settings", "info"), sc("ev_other", "info"), sc("power", "info"), sc("win_settings", "notice", ["Noticed: Game Mode is off"]), sc("power", "notice")])[1]
+chk("Good to know: only what needs a look", [(x["id"], x["sev"]) for x in ex] == [("win_settings", "notice"), ("power", "notice")] and "Game Mode is off" in ex[0]["plain"][0] and "less FPS" in ex[1]["plain"][0])
+
+# ---- popups inside the window
+hb, ri, sp, yp = read(*Q, "components", "HintBox.qml"), read(*Q, "components", "RefreshIcon.qml"), read(*Q, "pages", "SessionsPage.qml"), read(*Q, "yourpc", "YourPcPage.qml")
+chk("one hint box, clamped to the window", "root.width - width - 12" in hb and "root.height - 12" in hb and "WordWrap" in hb and "HintArea" in ri and "tipT" not in ri + sp)
+chk("the Home overlay menu fits, with a dashboard icon", 'icon: "dash"' in yp and '"dash":' in read(*Q, "Lmonitor", "icons.js").replace("dash:", '"dash":'))
+chk("the intro can be closed and stays closed", 'backend.setSetting("ses_intro", false)' in sp and E.Settings.DEFAULTS["ses_intro"] is True
+    and E.Settings._clean(dict(E.Settings.DEFAULTS, ses_intro=False))["ses_intro"] is False and E.Settings._clean(dict(E.Settings.DEFAULTS, ses_intro=5))["ses_intro"] is True)
+
+# ---- the saved cooling tests are never lost to a failed read
+d = tempfile.mkdtemp(); p = _os.path.join(d, "cooling_tests.json")
+ct = E.CoolingTest.__new__(E.CoolingTest); ct.path = p
+io.open(p, "w", encoding="utf-8").write('[{"name": "a", "when": 1}, {"name": "b", "when": 2}]')
+chk("saved tests read", len(ct.load_all()) == 2)
+ct.delete(1)
+chk("deleting keeps a copy first", len(ct.load_all()) == 1 and len(json.load(io.open(_os.path.join(d, "cooling_tests.bak.json"), encoding="utf-8"))) == 2)
+io.open(p, "w", encoding="utf-8").write("{broken")
+ct.tag(2, "After service")
+chk("a file that cannot be read is not written over", io.open(p, encoding="utf-8").read() == "{broken")
+print("\n%d passed, %d failed" % (ok, bad))
+sys.exit(1 if bad else 0)

@@ -38,7 +38,7 @@ B = {"when": 1, "kind": "gpu", "gpu_end": 77.0, "gclk_end": 2000, "gpow_avg": 90
 st = lambda **k: CS.standing(CS.relative(dict(B, when=2, **k), B))
 chk("2 degrees cooler = the same as the baseline (it was 103%)", st(gpu_end=75.0)["tone"] == "same")
 x = st(gpu_end=73.0)
-chk("4 degrees cooler: 8%% better, good: %s" % x, (x["tone"], x["n"], x["text"][1]) == ("good", 8, "8% بهتر از مبنا"))
+chk("4 degrees cooler: 8%% better, good: %s" % x, (x["tone"], x["n"], x["text"][1]) == ("good", 8, "8% بهتر از اولین آزمونت"))
 x = st(gpu_end=80.0)
 chk("3 degrees hotter: 6%% worse, warn: %s" % x, (x["tone"], x["n"]) == ("warn", 6))
 chk("the first test is the baseline; an old one has no answer", CS.standing({"first": True, "score": 100})["tone"] == "base" and CS.standing(None) is None)
@@ -46,7 +46,7 @@ ck, cc, lp = read(*Q, "pages", "CoolingTestPage.qml"), read(*Q, "share", "CoolCa
 chk("no bare percent of the baseline is left", not any("rel.score" in t or "cool.score" in t for t in (ck, cc, lp)))
 chk("one colour rule", all('=== "good" ? Tokens.good' in t and '=== "warn" ? Tokens.warn' in t for t in (ck, cc, lp)))
 sc = read(*Q, "share", "ShareCard.qml")
-chk("share card: from 0, the typical frame named", 'card.tr("Typical frame")' in sc and '[[0, "0"]' in sc and "ft_typ" in read("lmonitor", "backend.py"))
+chk("share card: from 0, the typical frame named", 'card.tr("Usual frame")' in sc and '[[0, "0"]' in sc and "ft_typ" in read("lmonitor", "backend.py"))
 da = read(*Q, "pages", "Dashboard.qml")
 chk("Classic temperatures: a scale and 20 degrees at least", "minSpan: wd.fit ? 20 : 0" in da and "wtr.range[1]" in da)
 hw = read(*Q, "pages", "HardwarePage.qml")
@@ -80,16 +80,16 @@ v = b.overlay_view({"fps": ("N/A", None), "avg": ("Avg N/A", None), "low": ("1%L
                     "fans": ("CPU -- · GPU 2700 rpm", None)})
 it = {i["key"]: i for g in v["groups"] for i in g["items"]}
 chk("bar: no N/A and no -- anywhere", not re.search("N/A|--", json.dumps(v, ensure_ascii=False)))
-chk("bar: FPS / average / 1% low / frame time are one dash without a unit", all((it[k]["value"], it[k]["unit"]) == ("—", "") for k in ("fps", "avg", "low", "ft"))
-    and it["avg"]["tag"] == "avg" and it["low"]["tag"] == "1% low")
+chk("bar: FPS / average / 1% Low / frame time are one dash without a unit", all((it[k]["value"], it[k]["unit"]) == ("—", "") for k in ("fps", "avg", "low", "ft"))
+    and it["avg"]["tag"] == "avg" and it["low"]["tag"] == "1% Low")
 chk("bar: real numbers stay, a silent fan is a dash", (it["c_temp"]["value"], it["c_temp"]["unit"]) == ("49", "°C") and it["fans"]["value"] == "CPU — · GPU 2700 rpm")
 chk("card: the same dash", v["card"]["fps"] == "—" and v["card"]["ft"] == "—" and v["card"]["c_temp"] == "49°C")
-# Home: the last cooling test is a row of "System", right after "Cooling over time"; no temperature chart there
+# Home: the last cooling test is a row of "System", right after "PC cooling"; no temperature chart there
 sysrows = lp[lp.index('Tr.t("System")'):]
-order = [sysrows.index(t) for t in ('title: "Recent alerts"', 'title: "Cooling over time"', 'title: "Last cooling test"', 'title: "Network"', 'title: "Last game session"')]
+order = [sysrows.index(t) for t in ('title: "Recent alerts"', 'title: "PC cooling"', 'title: "Last cooling test"', 'title: "Network"', 'title: "Last game session"')]
 chk("Home: the rows in order", order == sorted(order))
 chk("Home: no temperatures chart, no separate card", "homeHeat" not in lp and "PlainChart" not in lp and lp.count("LiveTrace {") == 1 and 'goTo("Cooling test")' in lp)
-call("set", "fa"); chk("Persian: Not tested yet", bare(call("t", "Not tested yet")) == "هنوز آزمونی نگرفته‌ای"); call("set", "en")
+call("set", "fa"); chk("Persian: Not tested yet", bare(call("t", "No saved test")) == "آزمون ذخیره‌شده‌ای نیست"); call("set", "en")
 sp = read(*Q, "components", "SearchPalette.qml")
 chk("page search: a solid background like the menus", "color: Tokens.menu" in sp and "glassStrong" not in sp)
 ls = read(*Q, "yourpc", "LaptopScene.qml"); ll = read(*Q, "yourpc", "parts", "LeaderLabel.qml")

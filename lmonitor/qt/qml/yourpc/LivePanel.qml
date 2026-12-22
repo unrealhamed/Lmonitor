@@ -6,7 +6,7 @@ import "parts"
 import "../components/scale.js" as Scale
 import "fmt.js" as F
 
-// Next to the picture on Home while nothing is opened (1.40.0): this computer, "Live usage" (GPU
+// Next to the picture on Home while nothing is opened (1.40.0): this computer, "Right now" (GPU
 // and CPU tiles in the maker's own color with their last minute) and the system: the latest warning,
 // cooling over time, the last cooling test, network, the last game. 1.41.1: the parts (RAM, SSD, fans, heatsink, battery) are
 // only on the drawing next to it - they were here a second time - so all of it fits at 1280 x 800. Real readings once a second from the existing sensor loop; numbers glide in 300 ms; "—"
@@ -57,18 +57,12 @@ Item {
     function size(bytes) { return !F.known(bytes) ? F.DASH : bytes >= 1e9 ? (bytes / 1073741824).toFixed(1) + " GB" : Math.round(bytes / 1048576) + " MB" }
     function dur(secs) {
         if (!F.known(secs) || secs <= 0) return ""
-        var h = Math.floor(secs / 3600), m = Math.round(secs % 3600 / 60)
+        var all = Math.round(secs / 60), h = Math.floor(all / 60), m = all % 60
         if (Tr.rtl) return h ? h + " ساعت و " + m + " دقیقه" : m + " دقیقه"
         return h ? h + " h " + m + " min" : m + " min"
     }
     function when(t) {
-        if (!t) return ""
-        var d = new Date(t * 1000), now = new Date()
-        var day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-        var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2)
-        if (d.getTime() >= day0) return Tr.line(Tr.t("today") + " " + hm)
-        if (d.getTime() >= day0 - 86400000) return d.getHours() >= 18 ? Tr.t("last night") : Tr.line(Tr.t("yesterday") + " " + hm)
-        return Tr.date(t, false)
+        return Tr.near(t)
     }
 
     // a number that glides to its new value (300 ms), stepped by the page's one 50 Hz clock
@@ -168,12 +162,12 @@ Item {
                 Text { x: 46; y: 0; width: parent.width - 46; elide: Text.ElideRight; color: Tokens.text
                        text: { var y = lp.hw.system || ({}); return (y.family && y.family.length > 2 ? y.family : "") || y.model || y.family || Tr.t("Your PC") }   // some firmware names the family "X"
                        font.family: Tokens.font; font.pointSize: 10.5; font.weight: Font.Bold }
-                Text { x: 46; y: 22; text: Tr.t("Click a part to look closer"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 }
+                Text { x: 46; y: 22; text: Tr.t("Click a part to see it closer"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 }
             }
             Item {
                 width: parent.width; height: 16
                 opacity: lp.rowK(1); transform: Rise { i: 1 }
-                Text { x: 4; text: Tr.t("Live usage"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
+                Text { x: 4; text: Tr.t("Right now"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
                 Row { anchors.right: parent.right; anchors.rightMargin: 4; spacing: 6
                       Rectangle { width: 6; height: 6; radius: 3; color: Tokens.accent; anchors.verticalCenter: parent.verticalCenter
                                   opacity: Motion.reduced ? 1 : 0.55 + 0.45 * Motion.wave(2) }
@@ -211,10 +205,10 @@ Item {
                     readonly property int days: { var d = 0; for (var i = 0; i < parts.length; ++i) d = Math.max(d, parts[i].days || 0); return d }
                     readonly property int matched: { var m = 0; for (var i = 0; i < parts.length; ++i) m = Math.max(m, parts[i].matched || 0); return m }
                     readonly property real clean: c && c.clean ? c.clean : 6
-                    icon: "fan"; title: "Cooling over time"; noteLines: 2; valueLow: true
+                    icon: "fan"; title: "PC cooling"; noteLines: 2; valueLow: true
                     note: !parts.length ? "Not enough games yet"
-                          : !known ? (days < (c.need_days || 8) ? Tr.line(Tr.t("A fair comparison needs about 8 days of games: ") + days + Tr.t(" days so far"))
-                                                                : Tr.line(matched + Tr.t(" of 4 recent sessions compared so far")))
+                          : !known ? (days < (c.need_days || 8) ? Tr.line(Tr.t("A good comparison needs about 8 days of games: ") + days + Tr.t(" days so far"))
+                                                                : Tr.line(matched + Tr.t(" of 4 games so far")))
                           : "Against its first week"                       // the value says how (Hardware has the whole sentence)
                     value: !known ? "" : Math.abs(worst) < 3 ? Tr.t("As before") : (worst > 0 ? "+" : "−") + Math.abs(Math.round(worst)) + "°"
                     valueColor: !known ? Tokens.sub : worst >= clean ? Tokens.hot : worst >= 3 ? Tokens.orange : Tokens.good
@@ -228,13 +222,13 @@ Item {
                     // "3% better" is short enough for the row; "the same" says to what
                     readonly property var words: !vs ? null : vs.tone === "good" || vs.tone === "warn" ? vs.short : vs.text
                     icon: "thermo"; title: "Last cooling test"; noteLines: 2; valueLow: true
-                    note: lp.cool ? lp.when(lp.cool.when) : "Not tested yet"
+                    note: lp.cool ? lp.when(lp.cool.when) : "No saved test"
                     value: !lp.cool ? "" : !words ? F.DASH : Tr.lang === "fa" ? Tr.line(words[1]) : words[0]
                     valueColor: !vs ? Tokens.sub : vs.tone === "good" ? Tokens.good : vs.tone === "warn" ? Tokens.warn : Tokens.sub
                     clickable: true; onClicked: lp.Window.window.goTo("Cooling test")
                 }
                 ListRow { icon: "net"; title: "Network"; noteLines: 2
-                          note: Tr.line(F.join([lp.net.kind || lp.net.adapter || "", lp.net.today ? Tr.t("today") + "\u00a0" + lp.net.today.replace(" ", "\u00a0") : ""]))
+                          note: lp.net.adapter === "" ? Tr.t("Not connected") : Tr.line(F.join([lp.net.kind || lp.net.adapter || "", lp.net.today ? Tr.t(lp.net.today_part ? "today at least" : "today") + "\u00a0" + lp.net.today.replace(" ", "\u00a0") : ""]))
                           clickable: true; onClicked: lp.Window.window.goTo("Network usage")
                           Io { objectName: "homeNet"; a: lp.speed("net_down", lp.net.down); b: lp.speed("net_up", lp.net.up) } }
                 ListRow { visible: lp.last !== null; icon: "game"; title: "Last game session"; noteLines: 2

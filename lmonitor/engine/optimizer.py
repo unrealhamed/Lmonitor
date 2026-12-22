@@ -93,8 +93,8 @@ class StartupManager:
                ("HKLM", "Run", RUN, "HKLM Run"),
                ("HKLM", "Run32", r"Software\WOW6432Node\Microsoft\Windows"
                                  r"\CurrentVersion\Run", "HKLM Run (32-bit)")]
-    FOLDERS = [("HKCU", "APPDATA", "Startup folder (user)"),
-               ("HKLM", "PROGRAMDATA", "Startup folder (all users)")]
+    FOLDERS = [("HKCU", "APPDATA", "Startup folder (you)"),
+               ("HKLM", "PROGRAMDATA", "Startup folder (everyone)")]
     ENABLED = b"\x02\x00\x00\x00" + b"\x00" * 8
 
     @staticmethod
@@ -214,33 +214,33 @@ class GameSettings:
     MOUSE = r"Control Panel\Mouse"
     ITEMS = {
         "game_mode": {
-            "title": "Game Mode", "sub": "Lets Windows favour the game you play",
+            "title": "Game Mode", "sub": "Windows gives your game priority",
             "values": [("HKCU", r"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1)],
             "other": (0,), "default_on": True,
             "on": "On", "off": "Off", "button": "Turn on"},
         "hags": {
-            "title": "Hardware-accelerated GPU scheduling",
-            "sub": "Can lower input delay. Takes effect after a restart.",
+            "title": "Let the graphics card plan its own work",
+            "sub": "The game may answer the mouse and keyboard a little faster. Works after a restart.",
             "values": [("HKLM", r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2)],
             "other": (1,), "need_set": True,
             "on": "On", "off": "Off", "button": "Turn on"},
         "capture": {
             "title": "Background game recording",
-            "sub": "Windows keeps recording the last minutes of a game. Off frees a little FPS.",
+            "sub": "Windows keeps filming the last minutes of your game. Switching it off can give a little more FPS.",
             "values": [("HKCU", r"Software\Microsoft\Windows\CurrentVersion\GameDVR",
                         "AppCaptureEnabled", 0),
                        ("HKCU", r"System\GameConfigStore", "GameDVR_Enabled", 0)],
             "other": (1, 1), "default_on": True, "good_is_off": True,
             "on": "Off", "off": "On", "button": "Turn off"},
         "fso": {
-            "title": "Full-screen optimizations",
-            "sub": "Lets Windows show notifications and the volume over full-screen games.",
+            "title": "Windows' help for full-screen games",
+            "sub": "Windows can show messages and the volume over a full-screen game.",
             "values": [("HKCU", r"System\GameConfigStore", "GameDVR_FSEBehaviorMode", 0)],
             "other": (2,), "default_on": True,
             "on": "On", "off": "Off", "button": "Turn on"},
         "mouse": {
-            "title": "Enhance pointer precision",
-            "sub": "Mouse acceleration. Many players switch it off for steady aim.",
+            "title": "Faster mouse when you move fast",
+            "sub": "Many players switch it off, so aiming is always the same.",
             "values": [("HKCU", MOUSE, "MouseSpeed", "0"), ("HKCU", MOUSE, "MouseThreshold1", "0"),
                        ("HKCU", MOUSE, "MouseThreshold2", "0")],
             "other": ("1", "6", "10"), "default_on": True, "good_is_off": True,
@@ -267,7 +267,7 @@ class GameSettings:
         if good:
             text = it["on"]
         elif all(v is None for v in cur.values()):
-            text = "Not set (Windows default)"
+            text = "Not set (Windows decides)"
         else:
             text = it["off"]
         return cur, good, text
@@ -297,6 +297,11 @@ class GameSettings:
             Logger.error("mouse setting")
 
     @classmethod
+    def back(cls, before):
+        """Do Windows' values stand again as `before` says? (read back after an undo)"""
+        return all(Reg.get(*k.split("|", 2)) == old for k, old in before.items())
+
+    @classmethod
     def restore(cls, before):
         known = {"|".join(v[:3]) for it in cls.ITEMS.values() for v in it["values"]}
         if not set(before) <= known:            # see StartupManager.restore
@@ -317,8 +322,8 @@ class TempCleaner:
     MIN_AGE = 24 * 3600
     MAX_ENTRIES = 300000
     LOCATIONS = [
-        ("user_temp", "Your temp folder", lambda: os.environ.get("TEMP") or ""),
-        ("win_temp", "Windows temp folder",
+        ("user_temp", "Your programs' temporary files", lambda: os.environ.get("TEMP") or ""),
+        ("win_temp", "Windows' temporary files",
          lambda: os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Temp"))]
 
     @staticmethod
@@ -500,8 +505,7 @@ class Optimizer:
                 Logger.error("optimizer action")
                 self.last = {"ok": False, "title": "Action failed",
                              "before": "", "after": "", "message":
-                             "Something went wrong. Nothing was changed that "
-                             "could not be undone - see error.log."}
+                             "Something went wrong. Everything changed can still be undone. The details are in error.log."}
             finally:
                 self.busy = False
                 self.version += 1
@@ -524,7 +528,7 @@ class Optimizer:
     def set_startup(self, key, enable, group=""):
         item = StartupManager.find(key)
         if item is None:
-            return self._result(ok=False, title="Startup item not found", before="",
+            return self._result(ok=False, title="The program was not found", before="",
                                 after="", message="It is no longer in the list.")
         word = "Enable" if enable else "Disable"
         title = f"{group}{word} at startup: {item['name']}"
@@ -542,9 +546,8 @@ class Optimizer:
             ok=ok, id=cid, title=title,
             before="Enabled" if item["enabled"] else "Disabled",
             after=("Enabled" if enable else "Disabled") if ok else "unchanged",
-            message=(f"{n_on} program(s) now start with Windows. You can undo this "
-                     "in History." if ok else "Windows did not keep the change - "
-                     "it was put back."))
+            message=(f"Now {n_on} program(s) open with Windows. You can undo this "
+                     "under \"Changes so far\"." if ok else "Windows did not keep the change, so it was undone."))
 
     # ---- power plan
     def set_power(self, guid, group=""):
@@ -552,21 +555,21 @@ class Optimizer:
         plans = PowerManager.plans() or []
         name = next((p["name"] for p in plans if p["guid"] == guid), None)
         if old is None or name is None:
-            return self._result(ok=False, title="Power plan", before="", after="",
-                                message="Windows did not list that plan.")
+            return self._result(ok=False, title="Power mode", before="", after="",
+                                message="Windows does not have that power mode.")
         PowerManager.set_active(guid)
         now = PowerManager.active()
         ok = now is not None and now["guid"] == guid
         if not ok and old:
             PowerManager.set_active(old["guid"])
-        title = f"{group}Power plan: {name}"
+        title = f"{group}Power mode: {name}"
         cid = self._log("power", title, old["name"], name if ok else old["name"],
                         {"type": "power", "guid": old["guid"]}, ok)
         self.plans = PowerManager.plans()
         return self._result(ok=ok, id=cid, title=title, before=old["name"],
                             after=name if ok else "unchanged",
-                            message="You can undo this in History." if ok else
-                            "Windows did not switch - the old plan was kept.")
+                            message="You can undo this under \"Changes so far\"." if ok else
+                            "Windows did not switch. The old power mode stays.")
 
     # ---- game settings
     def set_setting(self, sid, group="", good=True):
@@ -584,8 +587,8 @@ class Optimizer:
         self.settings[sid] = GameSettings.read(sid)
         return self._result(ok=good2, id=cid, title=title, before=text,
                             after=text2 if good2 else "unchanged",
-                            message="You can undo this in History." if good2 else
-                            "Windows did not keep the change - it was put back.")
+                            message="You can undo this under \"Changes so far\"." if good2 else
+                            "Windows did not keep the change, so it was undone.")
 
     # ---- temp files (cannot be undone)
 
@@ -603,16 +606,23 @@ class Optimizer:
             PowerManager.set_active(rv["guid"])
         elif t == "setting":
             GameSettings.restore(rv["before"])
-        self.log.update(change_id, status="reverted")
         self.refresh()
+        now = {"startup": lambda: "Enabled" if (StartupManager.find(rv["key"]) or {}).get("enabled") else "Disabled",
+               "power": lambda: PowerManager.active() == rv["guid"],
+               "setting": lambda: GameSettings.back(rv["before"])}.get(t)
+        ok = now is None or now() in (True, item["before"])          # read back: said only when it is so
+        if not ok:
+            return self._result(ok=False, title="Undo", before="", after="",
+                                message="Windows did not keep the change. Nothing was undone.")
+        self.log.update(change_id, status="reverted")
         return self._result(ok=True, title="Undone: " + item["title"],
                             before=item["after"], after=item["before"],
                             message="Back to how it was.")
 
     # ---- presets (a few changes together; each is logged on its own)
-    PRESETS = (("gaming", "Gaming", "Most FPS and steady frame times"),
-               ("quiet", "Quiet", "Cooler and quieter for everyday work"),
-               ("battery", "Battery saver", "Longest time away from the charger"))
+    PRESETS = (("gaming", "Gaming", "The most FPS, for games"),
+               ("quiet", "Quiet", "Cooler and quieter, for everyday work"),
+               ("battery", "Battery saver", "The battery lasts longest"))
     # the plan each preset wants: Windows' own plan, or the maker's plan with such a name
     PLAN_NAMES = {"gaming": ("turbo", "performance"), "quiet": ("silent", "quiet"), "battery": ("power saver", "saver", "eco")}
 
@@ -633,7 +643,7 @@ class Optimizer:
         act = next((p for p in self.plans or [] if p["active"]), None)
         target = self.preset_plan(name)
         if target and act and act["guid"] != target["guid"]:
-            steps.append((f"Power plan: {act['name']} -> {target['name']}",
+            steps.append((f"Power mode: {act['name']} -> {target['name']}",
                           "power", (target["guid"],)))
         if name == "gaming":
             for sid in ("game_mode", "capture", "mouse"):
@@ -646,8 +656,8 @@ class Optimizer:
 
     def preset_note(self, name):
         if self.plans is not None and self.preset_plan(name) is None:
-            return ("High performance is not offered by this PC, so it is skipped." if name == "gaming"
-                    else "This PC has no power plan for it.")
+            return ("This PC has no \"High performance\" mode, so that step was skipped." if name == "gaming"
+                    else "This PC has no power mode for it.")
         return ""
 
     def apply_preset(self, name):
@@ -666,8 +676,8 @@ class Optimizer:
             ok = ok and r["ok"]
         return self._result(ok=ok, title=f"{name.title()} preset",
                             before=f"{len(done)} change(s)", after=
-                            "applied" if ok else "partly applied",
-                            message="; ".join(done) + ". Undo each one in History.")
+                            "applied" if ok else "only partly done",
+                            message="You can undo each one under \"Changes so far\".")
 
 
 # =============================================================== Storage
@@ -693,7 +703,7 @@ class StorageGuard:
         """Why this path must not be deleted ('' = no objection)."""
         ps = cls.parts(path)
         if any(p in cls.GAME_OR_SYSTEM for p in ps):
-            return "Game, save or system files"
+            return "Game or Windows files"
         if any(p in cls.PERSONAL for p in ps):
             return "Personal files"
         return ""
@@ -738,6 +748,7 @@ class Storage:
     LARGE_SHOW, FOLDER_SHOW = 30, 20
     SKIP = {"windows", "program files", "program files (x86)", "programdata",
             "$recycle.bin", "system volume information", "appdata"}
+    large_partial = False           # the time was up before every folder was seen
     BUDGET_S = 25
 
     @staticmethod
@@ -745,21 +756,21 @@ class Storage:
         """(id, title, path, note)"""
         la = os.environ.get("LOCALAPPDATA") or ""
         j = lambda *a: os.path.join(la, *a) if la else ""
-        locs = [(lid, t, g(), "Windows recreates them as needed")
+        locs = [(lid, t, g(), "Windows makes them again when needed.")
                 for lid, t, g in TempCleaner.LOCATIONS]
         locs += [
-            ("nv_dx", "NVIDIA shader cache", j("NVIDIA", "DXCache"),
-             "Rebuilt by games; first launch may stutter a little"),
-            ("nv_gl", "NVIDIA OpenGL cache", j("NVIDIA", "GLCache"),
-             "Rebuilt by games"),
-            ("d3d", "DirectX shader cache", j("D3DSCache"),
-             "Rebuilt by games; first launch may stutter a little"),
-            ("dumps", "Crash dumps", j("CrashDumps"),
-             "Only useful when debugging a crash"),
-            ("chrome", "Chrome cache", j("Google", "Chrome", "User Data", "Default", "Cache"),
-             "Pages load slower once; sign-ins are kept"),
-            ("edge", "Edge cache", j("Microsoft", "Edge", "User Data", "Default", "Cache"),
-             "Pages load slower once; sign-ins are kept")]
+            ("nv_dx", "Graphics files saved for games (NVIDIA)", j("NVIDIA", "DXCache"),
+             "Games make them again. The first start may be a little less smooth."),
+            ("nv_gl", "Graphics files saved for games (NVIDIA OpenGL)", j("NVIDIA", "GLCache"),
+             "Games make them again by themselves."),
+            ("d3d", "Graphics files saved for games (DirectX)", j("D3DSCache"),
+             "Games make them again. The first start may be a little less smooth."),
+            ("dumps", "Files left by crashed programs", j("CrashDumps"),
+             "Only useful for finding out why a program crashed."),
+            ("chrome", "Saved files of Chrome", j("Google", "Chrome", "User Data", "Default", "Cache"),
+             "Web pages open slower once. You stay signed in."),
+            ("edge", "Saved files of Edge", j("Microsoft", "Edge", "User Data", "Default", "Cache"),
+             "Web pages open slower once. You stay signed in.")]
         return locs
 
     def __init__(self, log):
@@ -782,8 +793,7 @@ class Storage:
             except Exception:
                 Logger.error("storage action")
                 self.last = {"ok": False, "title": "Action failed", "before": "",
-                             "after": "", "message": "Something went wrong; "
-                             "nothing was deleted - see error.log."}
+                             "after": "", "message": "Something went wrong. Nothing was deleted. The details are in error.log."}
             finally:
                 self.busy = False
                 self.progress = ""
@@ -872,6 +882,8 @@ class Storage:
                     if not isdir:
                         total += st.st_size
                         files += 1
+                if not files and time.time() >= deadline:
+                    continue                    # never reached: not shown as "0 KB"
                 out.append({"path": k, "bytes": total, "files": files,
                             "partial": time.time() >= deadline,
                             "reason": StorageGuard.reason(k)})
@@ -881,7 +893,7 @@ class Storage:
 
     def scan_large(self, roots=None, min_bytes=None):
         min_bytes = self.LARGE_MIN if min_bytes is None else min_bytes
-        out = []
+        out, late = [], False
         for root in (roots or self.scan_roots()):
             deadline = time.time() + self.BUDGET_S
             for path, st, isdir in self._walk(root, deadline, skip=self.SKIP - {"appdata"}):
@@ -889,8 +901,9 @@ class Storage:
                     out.append({"path": path, "bytes": st.st_size, "mtime": st.st_mtime,
                                 "reason": StorageGuard.reason(path),
                                 "deletable": StorageGuard.deletable(path)})
+            late = late or time.time() >= deadline
         out.sort(key=lambda d: -d["bytes"])
-        self.large = out[:self.LARGE_SHOW]
+        self.large, self.large_partial = out[:self.LARGE_SHOW], late
         self.version += 1
 
     # ---- the only things that delete
@@ -910,7 +923,7 @@ class Storage:
             skipped += r["skipped"]
             self.caches[lid] = StorageCleaner.scan(path)
         free1 = self._free(locs[0][2])
-        title = f"Cleaned {len(locs)} location(s)"
+        title = f"Cleaned {len(locs)} place(s)"
         self.log.add({"t": time.time(), "kind": "storage", "title": title,
                       "before": "", "after": fmt_size(freed) + " freed",
                       "revert": None, "verified": True, "status": "applied"})
@@ -918,8 +931,8 @@ class Storage:
             ok=True, title=title,
             before=f"{free0 / 1024 ** 3:.2f} GB free" if free0 is not None else "",
             after=f"{free1 / 1024 ** 3:.2f} GB free" if free1 is not None else "",
-            message=f"{deleted} file(s) removed, {fmt_size(freed)} freed"
-                    + (f"; {skipped} in use were left" if skipped else "")
+            message=f"{deleted} file(s) deleted, {fmt_size(freed)} freed"
+                    + (f"; {skipped} were in use and stayed" if skipped else "")
                     + ". This cannot be undone.")
 
     @staticmethod
@@ -933,7 +946,7 @@ class Storage:
         known = any(i["path"] == path for i in (self.large or []))
         if not known or not StorageGuard.deletable(path):
             return self._result(ok=False, title="Not deleted", before="", after="",
-                                message="This file is not one Lmonitor may delete.")
+                                message="Lmonitor does not delete this file, to be safe.")
         size = os.path.getsize(path)
         try:
             self._to_recycle(path)
@@ -950,14 +963,14 @@ class Storage:
         return self._result(
             ok=gone, title=title, before=fmt_size(size),
             after="in the Recycle Bin" if gone else "unchanged",
-            message=("Restore it from the Recycle Bin if you need it: " + path)
-            if gone else "Windows did not move the file - it was left where it is.")
+            message=("Need it back? It is in the Recycle Bin: " + path)
+            if gone else "Windows did not move the file. It is still where it was.")
 
     def show(self, path):
         known = any(i["path"] == path for i in (self.large or []) + (self.folders or []))
         if not known or not os.path.exists(path):
             return self._result(ok=False, title="Show", before="", after="",
-                                message="That path is no longer there.")
+                                message="This folder or file is no longer there.")
         try:
             subprocess.Popen([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe"), "/select,", path],
                              creationflags=0x08000000 if os.name == "nt" else 0)
@@ -995,16 +1008,16 @@ class SlowdownCheck:
     CPU_HOT = 95.0           # °C: most processors slow themselves down from about here
     GPU_HOT = 87.0
     # Windows' own background work, by process name -> what it is
-    BACKGROUND = {"msmpeng.exe": "Microsoft Defender (virus scan)",
-                  "mpdefendercoreservice.exe": "Microsoft Defender (virus scan)",
+    BACKGROUND = {"msmpeng.exe": "Microsoft Defender (looking for viruses)",
+                  "mpdefendercoreservice.exe": "Microsoft Defender (looking for viruses)",
                   "tiworker.exe": "Windows Update (installing)",
                   "trustedinstaller.exe": "Windows Update (installing)",
                   "mousocoreworker.exe": "Windows Update",
                   "wuauclt.exe": "Windows Update",
-                  "searchindexer.exe": "Windows Search (indexing files)",
-                  "searchprotocolhost.exe": "Windows Search (indexing files)",
-                  "compattelrunner.exe": "Windows compatibility check",
-                  "onedrive.exe": "OneDrive (syncing files)",
+                  "searchindexer.exe": "Windows Search (listing your files)",
+                  "searchprotocolhost.exe": "Windows Search (listing your files)",
+                  "compattelrunner.exe": "Windows checking your programs",
+                  "onedrive.exe": "OneDrive (copying files)",
                   "sdxhelper.exe": "Microsoft Office (updating)",
                   "officeclicktorun.exe": "Microsoft Office (updating)"}
     BACKGROUND_CPU = 8.0     # % of the whole processor
@@ -1125,60 +1138,60 @@ class SlowdownCheck:
                 a[0] += p["cpu"]
                 a[1] += p.get("io_mb") or 0.0
         if bg:
-            f.append({"sev": "notice", "kind": "background", "title": "Windows is working in the background",
+            f.append({"sev": "notice", "kind": "background", "title": "Windows is doing its own work",
                       "items": [[k, "%d%% CPU · %.0f MB/s" % (round(v[0]), v[1])] for k, v in sorted(bg.items(), key=lambda x: -x[1][0])],
-                      "explain": "Windows runs these by itself now and then. They take processor time and drive speed while they run, so games and programs can feel slower.",
-                      "fix": "Usually it is done within minutes - let it finish, ideally not while you play. Windows Update and virus scans can be scheduled for times you are away."})
+                      "explain": "Windows does this now and then. Until it is done, games and programs may be slower.",
+                      "fix": "It is usually done in a few minutes. Let it finish, and play after that."})
         cpu = m.get("cpu")
         if cpu is not None and cpu >= cls.CPU_BUSY:
             top = cls._top(procs, "cpu", floor=1.0)
             f.append({"sev": "warn", "kind": "cpu", "title": "The processor is almost fully busy",
                       "items": [[k, "%d%%" % round(v)] for k, v in top],
-                      "explain": "The processor was almost fully in use. Everything else has to wait for it, which feels like lag and stutter.",
-                      "fix": "Close what you do not need from the list (Task Manager: Ctrl + Shift + Esc). If it is a game or a video export, that is simply its work."})
+                      "explain": "Everything else has to wait for the processor. That feels slow and not smooth.",
+                      "fix": "Close what you do not need from this list. If it is a game or a video being made, this is normal."})
         else:
             hog = cls._top(procs, "cpu", n=1, floor=cls.PROC_CPU)
             if hog:
-                f.append({"sev": "notice", "kind": "cpu_one", "title": "One program uses a lot of the processor",
+                f.append({"sev": "notice", "kind": "cpu_one", "title": "One program keeps the processor very busy",
                           "items": [[hog[0][0], "%d%%" % round(hog[0][1])]],
-                          "explain": "It keeps a large part of the processor busy even though the processor as a whole still has room.",
-                          "fix": "If you are not using it right now, closing it frees that time for your game or work."})
+                          "explain": "One program keeps a large part of the processor busy.",
+                          "fix": "If you are not using it now, close it. Your game gets faster."})
         ram, avail, commit = m.get("ram_pct"), m.get("ram_avail_gb"), m.get("commit_pct")
         if (ram is not None and ram >= cls.RAM_FULL) or (avail is not None and avail < cls.RAM_LOW_GB) \
                 or (commit is not None and commit >= cls.COMMIT_FULL):
             top = cls._top(procs, "rss_gb", floor=0.05)
-            f.append({"sev": "warn", "kind": "ram", "title": "Memory is almost full",
+            f.append({"sev": "warn", "kind": "ram", "title": "RAM is almost full",
                       "items": [[k, "%.1f GB" % v] for k, v in top],
-                      "explain": "When memory runs out, Windows moves data to the drive, which is much slower - programs pause and games stutter.",
-                      "fix": "Close programs you are not using, starting with the biggest in the list. Many browser tabs add up too."})
+                      "explain": "When RAM is full, Windows uses the drive instead, which is much slower. Programs and games then pause.",
+                      "fix": "Close programs you do not need. Start with the biggest one. Many browser tabs also add up."})
         top_io = cls._top(procs, "io_mb", floor=cls.PROC_IO_MB)
         disk = m.get("disk_mb")
         if top_io or (disk is not None and disk >= cls.DISK_BUSY_MB):
             f.append({"sev": "notice", "kind": "disk", "title": "The drives are very busy",
                       "items": [[k, "%.0f MB/s" % v] for k, v in (top_io or cls._top(procs, "io_mb", floor=1.0))],
-                      "explain": "While a drive is this busy, opening programs and loading games takes longer - especially on a hard drive.",
-                      "fix": "Downloads, game updates, copies and backups do this. Let them finish, or pause them while you play."})
+                      "explain": "While a drive is this busy, programs and games take longer to open.",
+                      "fix": "Downloads, game updates and copying files do this. Let them finish, or stop them while you play."})
         ct, gt = m.get("c_temp"), m.get("g_temp")
         if ct is not None and ct >= cls.CPU_HOT:
-            f.append({"sev": "warn", "kind": "cpu_hot", "title": "The processor is at its heat limit",
+            f.append({"sev": "warn", "kind": "cpu_hot", "title": "The processor is as hot as it may get",
                       "items": [["CPU", "%d °C" % round(ct)]],
-                      "explain": "At this temperature the processor slows itself down to protect itself, so you lose performance.",
-                      "fix": "Make sure the vents are free (a laptop on a bed or a lap blocks them), clean dust from the fans, and check that the fans run."})
+                      "explain": "At this heat the processor slows itself down so it is not damaged. Your PC gets slower.",
+                      "fix": "Keep the air vents free: a bed or your lap blocks them. Clean the fans and check that they turn."})
         if m.get("gpu_thermal") or (gt is not None and gt >= cls.GPU_HOT):
-            f.append({"sev": "warn", "kind": "gpu_hot", "title": "The graphics card is slowing down from heat",
+            f.append({"sev": "warn", "kind": "gpu_hot", "title": "The graphics card is slower because of heat",
                       "items": [["GPU", "%d °C" % round(gt)]] if gt is not None else [],
-                      "explain": "The graphics driver reports that it holds the card's speed down because it is hot (or it is close to that).",
-                      "fix": "Give the PC more air, clean the card's fans, or cap the frame rate in the game so the card works less."})
+                      "explain": "The card is hot, so it makes itself slower.",
+                      "fix": "Leave room for the air and clean the fans. You can also set an FPS lock in the game, so the card works less."})
         if m.get("saver"):
             f.append({"sev": "notice", "kind": "saver", "title": "Battery saver is on",
                       "items": [],
-                      "explain": "Windows limits the processor and background activity to make the battery last longer.",
-                      "fix": "Plug the laptop in, or turn Battery saver off in Settings > System > Power & battery."})
+                      "explain": "Windows slows the PC down so the battery lasts longer.",
+                      "fix": "Plug in the charger, or switch Battery saver off in Windows Settings > System > Power & battery."})
         elif m.get("on_battery"):
-            f.append({"sev": "info", "kind": "battery", "title": "Running on battery",
+            f.append({"sev": "info", "kind": "battery", "title": "The laptop is on its battery",
                       "items": [],
-                      "explain": "Most laptops run slower on battery - the processor and graphics card get less power.",
-                      "fix": "Plug it in for full speed when you play."})
+                      "explain": "Most laptops are slower on the battery, because the parts get less electricity.",
+                      "fix": "Plug in the charger when you play."})
         g_use = m.get("g_use")
         summary = [["Processor", "--" if cpu is None else "%d%%" % round(cpu)],
                    ["Memory", "--" if ram is None else "%d%%" % round(ram)],

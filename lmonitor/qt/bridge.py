@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 
 from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
 from PySide6.QtCore import QUrl
@@ -18,7 +19,7 @@ from PySide6.QtGui import QDesktopServices, QFontDatabase
 
 from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
-from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, OverlayPresets, Profiles, Settings, Theme, WinApi, sys32
+from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, OverlayPresets, Profiles, Settings, Theme, WinApi, proposals, sys32
 from lmonitor.qt.tools import Tools
 
 
@@ -207,6 +208,11 @@ class Bridge(QObject):
         except Exception:
             return False
 
+    @Property("QVariantList", notify=settingsChanged)
+    def proposals(self):
+        """Design proposals switched on for the review pictures (engine.proposals); always empty in the app."""
+        return proposals()
+
     @Property("QVariantMap", constant=True)
     def introPlan(self):
         """The launch intro to play now (qml/intro2d/Intro2D.qml); decided once per start."""
@@ -356,14 +362,15 @@ class Bridge(QObject):
         if self._upd.get("mandatory"):
             self._upd = self._mandatory_state("available")        # -> the error, with setup's code
         else:
-            self._upd = {"state": "error", "text": self._failed_text() + " (setup code %s)" % self._install_failed}
+            self._upd = {"state": "error", "known": True, "text": self._failed_text() + " (setup code %s)" % self._install_failed}
+            self._keep_error = True             # the check at the start does not wipe it (checkUpdate)
 
     _install_failed = None
     MAX_TRIES = 3
 
     def _failed_text(self):
         if self._install_failed == 0:
-            return "The installer finished, but Lmonitor is still the old version."
+            return "The installation finished, but Lmonitor is still the old version."
         return "The update could not be installed."
 
     def _mandatory_state(self, state, **extra):
@@ -440,8 +447,8 @@ class Bridge(QObject):
                         os.remove(d["path"])
                     except OSError:
                         pass
-                    self._upd = self._mandatory_state("error", text="The downloaded file did not match the signed update.") \
-                        if i.get("mandatory") else {"state": "error", "text": "The downloaded file did not match the signed update."}
+                    self._upd = self._mandatory_state("error", text="The downloaded file was not the right one, so it was not installed.") \
+                        if i.get("mandatory") else {"state": "error", "text": "The downloaded file was not the right one, so it was not installed."}
                     self.updateChanged.emit()
                     return
                 if i.get("mandatory"):                # a later start sees that an install was tried
@@ -456,13 +463,26 @@ class Bridge(QObject):
                                  creationflags=updater.START_FLAGS)        # no window (see updater)
             except Exception as e:                    # nothing was started: stay, say so
                 Logger.error("update install start")
-                text = "The installer could not be started: " + (str(e) or type(e).__name__)
+                text = "The installation could not start: " + (str(e) or type(e).__name__)
                 self._upd = self._mandatory_state("error", text=text) if i.get("mandatory") else {"state": "error", "text": text}
                 self.updateChanged.emit()
                 return
             QCoreApplication.quit()
 
-    def _update_job(self, download):
+    @staticmethod
+    def _plain_error(e):
+        """A network error in plain words; its own text goes to error.log."""
+        Logger.note("update", "%s: %s" % (type(e).__name__, e))
+        if "CERTIFICATE_VERIFY_FAILED" in str(e):
+            return "Windows could not make a safe connection to GitHub."
+        if isinstance(e, urllib.error.HTTPError):
+            return "GitHub did not answer. Try again later."
+        if isinstance(e, OSError) and (isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError))):
+            return "No internet connection right now. Lmonitor tries again later."
+        return str(e) or type(e).__name__
+
+    def _update_job(self, download, quiet=False):
+        """quiet: only a new version replaces what the page says (after a failed install)."""
         mand = bool((self._info or {}).get("mandatory"))
         try:
             if download:
@@ -493,12 +513,11 @@ class Bridge(QObject):
                 if info is None:
                     self._remember_mandatory(None)
         except Exception as e:
-            text = str(e) or type(e).__name__
-            if "CERTIFICATE_VERIFY_FAILED" in text:
-                text = "Windows could not confirm GitHub's secure connection (certificate)."
+            text = self._plain_error(e)
             text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
-            d = self._mandatory_state("error", text=text) if (mand and download) else {"state": "error", "text": text}
-        self._update_done.emit(d)
+            d = self._mandatory_state("error", text=text) if (mand and download) else {"state": "error", "text": text, "download": download}
+        if not (quiet and d["state"] in ("none", "error")):
+            self._update_done.emit(d)
 
     @Slot()
     def relayout(self):
@@ -509,8 +528,14 @@ class Bridge(QObject):
             Logger.error("qt relayout")
         self._layout_poll()
 
+    _keep_error = False
+
     @Slot()
     def checkUpdate(self):
+        if self._keep_error:                      # an install that failed: said until the person looks again
+            self._keep_error = False
+            threading.Thread(target=self._update_job, args=(False, True), daemon=True).start()
+            return
         if self._upd.get("mandatory"):            # a known mandatory update stays on screen while checking
             threading.Thread(target=self._update_job, args=(False,), daemon=True).start()
             return
@@ -545,9 +570,12 @@ class Bridge(QObject):
     # ---- worker threads
     HIDDEN_PERIOD = 3.5        # s between samples while nobody looks (stays under the gap limit)
 
+    _alerts_going = frozenset()
+    window_id = 0              # the main window's handle (set by app.py)
+
     def _game_check(self):
         """Is a full-screen program (a game) in front? Then the window is not drawn at all."""
-        covered = WinApi.fullscreen_app()
+        covered = WinApi.fullscreen_app(over=self.window_id)
         if covered != self._covered:
             self._covered = covered            # read by this thread right away
             self._covered_seen.emit(covered)   # the QML side on the UI thread
@@ -562,6 +590,7 @@ class Bridge(QObject):
         self._wake.set()
 
     def _loop(self):
+        told = False
         while not self._stop.is_set():
             started = time.monotonic()
             shown = self._ui_visible
@@ -570,10 +599,13 @@ class Bridge(QObject):
                 shown = self._ui_visible and not covered
                 self._b.sample()
                 new = self._b.alerts.take()
-                if new:
+                going = set(self._b.alerts.active)
+                if new or going != self._alerts_going:     # also when one is over: the pages say "Now" / "Over"
+                    self._alerts_going = going
                     self._alerts_new.emit(new)
-                if shown:                       # nobody sees it otherwise: skip the work
+                if shown or not told:           # nobody sees it otherwise: skip the work (the first one always: no empty pages)
                     self._sampled.emit(self._b.dashboard(self._range))
+                    told = True
             except Exception:
                 Logger.error("qt sampler")
                 if shown:                       # the readings failed: "--" on the page, not the last numbers
@@ -895,7 +927,7 @@ class Bridge(QObject):
             self._nu_view = self._b.net_usage_view(n["days"], n["day"], n["hour"], n.get("part", -1))
         except Exception:
             Logger.error("network usage view")
-            self._nu_view = {"state": "error", "error": "See error.log"}
+            self._nu_view = {"state": "error", "error": "Details are in the file error.log."}
         n["seen"], n["t"], n["lang"] = self._b.net_usage.version, time.monotonic(), self._b.settings["language"]
         self.netUsageChanged.emit()
 
@@ -1231,9 +1263,13 @@ class Bridge(QObject):
 
     @Property("QVariantMap", notify=alertsChanged)
     def alerts(self):
-        rec = [{"key": a["key"], "title": a["title"], "tip": a["tip"],
-                "when": time.strftime("%H:%M", time.localtime(a["t"]))} for a in list(self._b.alerts.recent)]
-        return {"on": bool(self._b.settings["alerts_on"]), "recent": rec}
+        al, seen, rec = self._b.alerts, set(), []
+        now = set(al.active)
+        for a in list(al.recent):               # the newest first: only that one of a kind can still be going on
+            rec.append({"key": a["key"], "title": a["title"], "tip": a["tip"], "open": a["key"] in now and a["key"] not in seen,
+                        "when": time.strftime("%H:%M", time.localtime(a["t"]))})
+            seen.add(a["key"])
+        return {"on": bool(self._b.settings["alerts_on"]), "recent": rec, "open": len(now)}
 
     @Slot(bool)
     def setAlertsOn(self, on):
@@ -1246,16 +1282,18 @@ class Bridge(QObject):
         if self._b.cooling_due():
             fa = self._b.settings["language"] == "fa"
             self.trayInfo.emit("وقت آزمون خنک‌کننده است" if fa else "Time for a cooling test",
-                               "سه ماه گذشته است. آزمون تازه نشان می‌دهد رایانه هنوز به همان خنکی کار می‌کند یا نه." if fa else
+                               "سه ماه گذشته است. یک آزمون تازه نشان می‌دهد کامپیوترت هنوز به همان خنکی می‌ماند یا نه." if fa else
                                "Three months have passed. A new test shows whether this PC still stays as cool.")
 
     def _on_bench(self, text):
         fa = self._b.settings["language"] == "fa"
-        msgs = {"Benchmark finished": ("بنچمارک تمام شد", "نتیجه را در «جلسه‌ها» ببین."),
-                "Benchmark cancelled: no game was started": ("بنچمارک لغو شد", "هیچ بازی‌ای اجرا نشد."),
+        msgs = {"Benchmark finished": ("سنجش FPS تمام شد", "نتیجه را در «جلسه‌ها» ببین."),
+                "Benchmark cancelled: no game was started": ("سنجش FPS لغو شد", "هیچ بازی‌ای اجرا نشد."),
                 "Benchmark stopped: the game was closed before the minute was over":
-                    ("بنچمارک متوقف شد", "بازی قبل از تمام شدن یک دقیقه بسته شد.")}
-        en = {"Benchmark finished": ("Benchmark finished", "Open Sessions to see the result.")}
+                    ("سنجش FPS متوقف شد", "بازی قبل از تمام شدن یک دقیقه بسته شد.")}
+        en = {"Benchmark finished": ("The FPS measurement is done", "Open Sessions to see the result."),
+              "Benchmark cancelled: no game was started": ("The FPS measurement was cancelled", "No game was opened."),
+              "Benchmark stopped: the game was closed before the minute was over": ("The FPS measurement stopped", "The game was closed before the minute was over.")}
         title, body = (msgs.get(text) if fa else en.get(text)) or (text, "")
         self.trayInfo.emit(title, body)
         self.tools._bump("sessions")

@@ -31,7 +31,7 @@ dash = q("pages", "Dashboard.qml")
 # 1.40.0 Classic scrolls, so nothing is cut off; at most three suggestions
 chk("insights: at most three, the page scrolls", "model: Math.min(3, (page.ins.items || []).length)" in dash and "Flickable {" in dash)
 chk("plain words when the frame counter is not running",
-    "The frame counter (PresentMon) is not running" in engine_source() and "Waiting for PresentMon: " not in engine_source())
+    "The part that counts FPS (PresentMon) is not running" in engine_source() and "Waiting for PresentMon: " not in engine_source())
 A = E.Alerts
 def run(seq):
     al, out, t = A(), [], 1000.0

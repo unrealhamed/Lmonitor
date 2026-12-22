@@ -77,14 +77,14 @@ hw = read(*Q, "pages", "HardwarePage.qml")
 chk("no '6 weeks' or 'first month' left on Hardware", "6 weeks" not in hw and "first month" not in hw and "last month" not in hw)
 lp = read(*Q, "yourpc", "LivePanel.qml")
 chk("Home > System: one Cooling over time row that opens Hardware",
-    'objectName: "homeCooling"' in lp and 'title: "Cooling over time"' in lp and lp.count('goTo("Hardware")') >= 2)
+    'objectName: "homeCooling"' in lp and 'title: "PC cooling"' in lp and lp.count('goTo("Hardware")') >= 2)
 
 # ---- Persian
 fa = read(*Q, "Lmonitor", "fa.js")
-need = ("Settings for", "Show the second graph overlay", "A second graph overlay with its own charts and place.",
+need = ("Settings for", "Show a second graph", "A second graph overlay with its own charts and place.",
         "Picking numbers here makes the overlay your own (Custom).", "Pick the tests to delete.", " test(s) picked", " test(s)?",
-        "Runs hotter than in its first week", "A fair comparison needs about 8 days of games: ",
-        " game(s) in the last week, at the same power and load")
+        "Hotter than in its first week", "A good comparison needs about 8 days of games: ",
+        " game(s) in the last week, with the same amount of work")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("Persian: the insight pattern says first week", "hotter than in its first week\\.$/" in fa and "هفته‌ی اولش" in fa)
@@ -112,9 +112,9 @@ chk("Home: one box, overlay menu with bar / dashboard / graph switches",
 chk("bar and dashboard: one at a time", 'if (v) backend.setSetting("ov_design", "card"); backend.setSetting("on", v)' in yp
     and 'if (v) backend.setSetting("ov_design", "bar"); backend.setSetting("on", v)' in yp)
 need = ("Dashboard", "Dashboard size", "The bar with the numbers you pick yourself.", "Overlays", "Bar overlay", "Dashboard overlay",
-        "Overlay settings", "Lite mode for older PCs", "Lite mode is on: nothing moves on its own.",
-        "Full: fans turn, air and heat move, as smooth as your screen.", "Live charts over the game.",
-        "Custom: pick what the bar shows and how it looks under Advanced settings. Your picks stay saved when you try another overlay.")
+        "Overlay settings", "Lite mode for older PCs", "Lite mode is on, so nothing moves by itself.",
+        "Full: fans turn and air moves, very smoothly.", "Moving graphs on top of the game.",
+        "Custom: under Advanced settings, choose what the bar shows and how it looks. Your choices are kept, even if you try another overlay.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, third round %s" % (miss or ""), not miss)
 
@@ -156,9 +156,9 @@ hs = read(*Q, "components", "HudSettings.qml")
 chk("graph overlay: Graph 1 / 2 is in Look", hs.index('title: "Look"') < hs.index('objectName: "hudPick"') and 'title: "Graph overlay"' not in hs)
 gh = read(*Q, "components", "GraphHud.qml")
 chk("graph overlay: no gaming look at all", "gaming" not in gh.replace("live charts for gaming", "") and "Gaming HUD" not in fa)
-need = ("Choose your overlay", "Advanced settings", "F9 turns the overlay on and off", "Press F9 in a game: it slides in. Press it again: it slides out.",
-        "Off: F9 does nothing. Use the switch at the top.", "Turns the overlay on and off in a game.", "Every overlay - it slides in and out",
-        "Charts, how long they show, look, and a second graph overlay", "Design, screen, order, settings for each game and anti-cheat safe mode")
+need = ("Choose your overlay", "Advanced settings", "F9 turns the overlay on and off", "Press F9 in a game to show it. Press F9 again to hide it.",
+        "F9 is off. Use the switch at the top of this page.", "Shows and hides the overlay in a game.", "Shows or hides everything",
+        "Which graphs, how many seconds, how they look, and a second one", "Look, screen, order, settings for each game and safe mode")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, fourth round %s" % (miss or ""), not miss)
 
@@ -222,8 +222,8 @@ cp = read(*Q, "pages", "CoolingTestPage.qml")
 chk("page: choose, battery warning, time ring, phases, both parts live, rings for the score, against the last test",
     all(x in cp for x in ('objectName: "coolKinds"', 'o: "coolBattery"', "component Ring", 'objectName: "coolPhases"',
                           "component LivePart", 'objectName: "coolVsLast"', "page.padded(page.d.gline)")))
-need = ("Both", "Warming up", "Holding the load", "Last minute", "left", "not under load", "Against your last test", "Processor + graphics card",
-        "Your laptop runs on its battery, so Windows holds its power back. Plug it in for a real result.")
+need = ("Both", "Warming up", "Holding the load", "Last minute", "left", "not tested", "Against your last test", "Processor + graphics card",
+        "The laptop is on its battery, so Windows makes it slower. Plug it in for a correct result.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, cooling test %s" % (miss or ""), not miss)
 
@@ -233,9 +233,9 @@ chk("report: Compare / Share / more at the top, beside the name", sp.index("id: 
     and 'label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")' in sp and "// ---- actions\n" not in sp)
 chk("report: one coloured line, the key numbers with the hottest temperatures",
     "page.toneColor" in sp and "columns: width < 520 ? 2 : 4" in sp and '"Hottest"' in sp and "page.rep.c_max" in sp and "page.rep.g_max" in sp)
-chk("report: drops, 1% low and heat on the chart", "drops: chartBox.temps ? [] : (chartBox.ch.drops || [])" in sp and "bands: chartBox.ch.heat || []" in sp
+chk("report: drops, 1% Low and heat on the chart", "drops: chartBox.temps ? [] : (chartBox.ch.drops || [])" in sp and "bands: chartBox.ch.heat || []" in sp
     and "level: chartBox.temps || chartBox.ft || !page.known(page.rep.low1) ? -1" in sp)
-chk("report: noticed and what would help apart, the note behind an i", sp.count("ListGroup {") >= 3 and "Show the measurements" not in sp and "page.tipOpen" in sp)
+chk("report: noticed and what would help apart, the note behind an i", sp.count("ListGroup {") >= 3 and "Show the measurements" not in sp and "These come from what was measured in this session" in sp)
 chk("list: day headers, coloured FPS, a small line (upright in Persian)", "row.newDay" in sp and "page.fpsTone(row.se.tone)" in sp and "id: spark" in sp
     and "Math.max(300, Math.min(420, page.width * 0.31))" in sp and "property real top" not in sp)
 chk("compare: its result shows right under the buttons that start it (not at the end of a long report)",
@@ -248,7 +248,7 @@ bk = read("lmonitor", "backend.py")
 chk("backend: day (both languages), tone against the game's usual, small line, chart marks",
     '"day_fa": self.day_name(s["start"], True)' in bk and 'se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"' in bk
     and "def session_spark(self, sid)" in bk and "drops=drops, heat=heat" in bk and '"tone": "none" if sm.get("avg_fps") is None' in bk)
-need = ("Yesterday", "Compare", "Processor, hottest", "Graphics, hottest", "Sharp drop", "Slowed by heat", "What the bar shows, its design, screen, order and more")
+need = ("Yesterday", "Compare", "Processor, hottest", "Graphics, hottest", "FPS fell suddenly", "Slowed by heat", "What the bar shows, its look, screen, order and more")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, Sessions %s" % (miss or ""), not miss)
 

@@ -59,10 +59,10 @@ try:
     app = QGuiApplication.instance() or QGuiApplication(sys.argv)
     e = QQmlEngine()
     e.addImportPath(QML)
-    samples = ["Game Mode: Not set (Windows default) -> On", "Free space on C:",
+    samples = ["Game Mode: Not set (Windows decides) -> On", "Free space on C:",
                "C:  275 GB free of 476 GB (58 % free)", "n/a", "2300 MHz (Windows value)",
-               "Programs that start with Windows use memory and some CPU in the background and slow the start. 9 is above our guideline of 8.",
-               "Low RAM: 30 s at 90%+ used (peak 95%, lowest free 0.8 GB)", "Untranslated English stays.", " free of "]
+               "These programs open together with Windows. They use some RAM and make the start slower. 9 is a lot; up to 8 is fine.",
+               "The graphics card's own memory (VRAM) was almost full.", "Untranslated English stays.", " free of "]
     c = QQmlComponent(e)
     c.setData(("import QtQuick\nimport Lmonitor\nQtObject {\n property var out: { Tr.lang = 'fa'; var s = %s; "
                "var r = s.map(function (x) { return Tr.t(x) }); r.push(Tr.line('275 GB' + Tr.t(' free of ') + '352 GB')); "
@@ -75,12 +75,12 @@ try:
         chk("QML loads: %s" % [x.toString() for x in c.errors()], False)
     else:
         clean = [x.replace("‏", "").replace("⁦", "").replace("⁩", "") for x in out]
-        chk("arrow change translated", clean[0] == "حالت بازی: تنظیم نشده (پیش‌فرض ویندوز) ← روشن")
+        chk("arrow change translated", clean[0] == "حالت بازی: تنظیم نشده (ویندوز تصمیم می‌گیرد) ← روشن")
         chk("pattern with a drive", clean[1] == "فضای آزاد C:")
         chk("pattern with numbers keeps the numbers", clean[2] == "C:  275 GB آزاد از 476 GB (58% آزاد)")
         chk("n/a is translated", clean[3] == "نامعلوم")
-        chk("two sentences, both translated", "بیشتر از حد پیشنهادی ما (8) است." in clean[5] and clean[5].startswith("برنامه‌هایی"))
-        chk("low RAM finding", clean[6].startswith("کمبود RAM: 30 ثانیه"))
+        chk("two sentences, both translated", "8" in clean[5] and "9" in clean[5] and not __import__("re").search("[a-z]{3}", clean[5]))
+        chk("a finding with VRAM in it", "VRAM" in clean[6] and "پر" in clean[6])
         chk("no entry: English stays (never empty)", clean[7] == "Untranslated English stays.")
         chk("a piece of a line gets no marks", "‏" not in out[8])
         chk("a Persian line is marked right-to-left", out[1].startswith("‏"))

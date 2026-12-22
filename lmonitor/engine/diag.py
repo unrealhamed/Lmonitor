@@ -202,10 +202,8 @@ class DiagAnalyzer:
     def unknown(cls, id_, area, title, facts, key):
         why = (facts.get("errors") or {}).get(key) or "Windows did not answer"
         return cls.issue(id_, area, title, "unknown", [why],
-                         "This check could not be done, so nothing can be said "
-                         "about it - it is not a sign of a problem.",
-                         "Run the scan again. If it stays unknown, the Windows "
-                         "component may be disabled or blocked.")
+                         "This could not be checked. It does not mean something is wrong.",
+                         "Run the check again. If it stays unknown, that part of Windows may be switched off.")
 
     @classmethod
     def analyze(cls, facts, now=None):
@@ -224,24 +222,22 @@ class DiagAnalyzer:
     def startup(cls, f):
         items = f.get("startup")
         if items is None:
-            return [cls.unknown("startup", "Startup", "Startup items", f, "startup")]
+            return [cls.unknown("startup", "Startup", "Programs that open with Windows", f, "startup")]
         on = [i for i in items if i["enabled"]]
         off = len(items) - len(on)
-        ev = [f"{len(on)} enabled, {off} disabled (Run keys, Startup folders)"]
+        ev = [f"{len(on)} on, {off} off"]
         ev += [f"{i['name']}  -  {i['where']}" for i in on[:6]]
         if len(on) > 6:
             ev.append(f"+{len(on) - 6} more")
         many = len(on) >= cls.STARTUP_MANY
         return [cls.issue(
-            "startup", "Startup", "Programs that start with Windows",
+            "startup", "Startup", "Programs that open with Windows",
             "notice" if many else "ok", ev,
-            ("Programs that start with Windows use memory and some CPU in the "
-             "background and slow the start. "
-             + (f"{len(on)} is above our guideline of {cls.STARTUP_MANY}."
-                if many else "The number is reasonable.")
-             + " Only you know which ones you need, so Lmonitor judges none."),
-            "Open Startup Apps and switch off what you do not need at every start. "
-            "You can switch it on again at any time.",
+            ("These programs open together with Windows. They use some RAM and make the start slower. "
+             + (f"{len(on)} is a lot; up to {cls.STARTUP_MANY} is fine."
+                if many else "The number is fine.")
+             + " Only you know which ones you need."),
+            "Open the list and switch off what you do not need. You can switch it on again at any time.",
             "ms-settings:startupapps")]
 
     # ---- power plan
@@ -249,32 +245,28 @@ class DiagAnalyzer:
     def power(cls, f):
         p = f.get("power")
         if p is None:
-            return [cls.unknown("power", "Power", "Power plan", f, "power")]
+            return [cls.unknown("power", "Power", "Power mode", f, "power")]
         kind = cls.PLANS.get(p["guid"], "custom")
         bat = f.get("battery") or {}
         laptop, plugged = bat.get("present"), bat.get("plugged")
-        ev = [f"Active plan: {p['name']}"]
+        ev = [f"Power mode now: {p['name']}"]
         if laptop:
             ev.append("Laptop, " + ("plugged in" if plugged else "on battery"))
         if kind == "saver" and not (laptop and not plugged):
             return [cls.issue(
-                "power", "Power", "Power plan limits performance", "notice", ev,
-                "Power saver holds the CPU back to save energy. That costs frame "
-                "rate in games" + (" - and you are plugged in, so there is no "
-                                   "battery reason for it." if laptop else "."),
-                "Switch to Balanced, or to High performance for gaming.",
+                "power", "Power", "The power mode slows your PC down", "notice", ev,
+                "Power saver makes the processor slower to save electricity, so games get less FPS" + (". The charger is in, so you do not need to save power." if laptop else "."),
+                "Choose \"Balanced\", or \"High performance\" for games.",
                 "control powercfg.cpl")]
         if kind == "custom":
             return [cls.issue(
-                "power", "Power", "Power plan", "info", ev,
-                "This is a custom plan, so Lmonitor cannot say whether it limits "
-                "performance.", "Nothing to do unless games feel slow; then try "
-                "Balanced or High performance.", "control powercfg.cpl")]
-        note = {"balanced": "Balanced is fine for most PCs.",
-                "high": "High performance keeps clocks up - good for gaming.",
-                "ultimate": "Ultimate Performance keeps clocks up - good for gaming.",
-                "saver": "Power saver on battery is normal."}[kind]
-        return [cls.issue("power", "Power", "Power plan", "ok", ev, note,
+                "power", "Power", "Power mode", "info", ev,
+                "This power mode was made by you or the maker, so Lmonitor cannot say if it slows the PC down.", "Nothing to do. If games feel slow, try \"Balanced\" or \"High performance\".", "control powercfg.cpl")]
+        note = {"balanced": "\"Balanced\" is good for most PCs.",
+                "high": "\"High performance\" keeps the PC fast. Good for games.",
+                "ultimate": "\"Ultimate Performance\" keeps the PC fast. Good for games.",
+                "saver": "Saving power on the battery is normal."}[kind]
+        return [cls.issue("power", "Power", "Power mode", "ok", ev, note,
                           "No change needed.", "control powercfg.cpl")]
 
     # ---- disk space
@@ -301,59 +293,43 @@ class DiagAnalyzer:
             out.append(cls.issue(
                 "disk_" + d["mount"].rstrip(":\\").lower(), "Storage",
                 f"Free space on {d['mount'].rstrip(chr(92))}", sev, ev,
-                ("Windows and games need free space for updates, the page file, "
-                 "shader caches and saves. Below "
-                 f"{cls.CRIT_FREE_PCT} % or {cls.LOW_FREE_GB} GB free (our limits) "
-                 "things get slow or fail." if low else "Enough free space."),
-                ("Uninstall games you no longer play, empty the recycle bin or use "
-                 "Storage Sense. Storage & Cleanup (next) lists what is safe to "
-                 "remove." if low else "No change needed."),
+                ("Windows and games need free space to work and to update. With less than "
+                 f"{cls.CRIT_FREE_PCT} % or {cls.LOW_FREE_GB} GB free, things get slow or stop working." if low else "There is enough free space."),
+                ("Remove games you no longer play and empty the Recycle Bin. The Storage page shows what is safe to delete." if low else "No change needed."),
                 "ms-settings:storagesense" if low else None))
         return out
 
     # ---- event log
     GROUPS = [
-        ("kernel41", "Unexpected shutdowns / restarts",
+        ("kernel41", "The PC switched off suddenly",
          lambda p, i: "kernel-power" in p and i == 41, "warn",
-         "Windows found that the PC did not shut down cleanly: it crashed, hung, "
-         "or lost power (Microsoft: Kernel-Power event 41). The event alone does "
-         "not say which.",
-         "Check temperatures and the power supply, undo any overclock, and test "
-         "the memory. Event Viewer shows the details."),
-        ("whea", "Hardware errors reported (WHEA)",
+         "Your PC did not shut down normally. It crashed, froze or lost power. Windows does not say which one.",
+         "If it happens again: look at the temperatures, check the power cable, and undo any overclocking."),
+        ("whea", "A part reported an error",
          lambda p, i: "whea" in p, None,
-         "The CPU / PCIe hardware reported an error to Windows. Corrected "
-         "(Warning) errors are usually harmless when they are rare; "
-         "uncorrected (Error) ones are serious.",
-         "Update the BIOS and chipset / GPU drivers, undo overclocking and XMP / "
-         "EXPO if you use it, and re-seat cards and memory if it keeps happening."),
-        ("tdr", "Graphics driver stopped responding",
+         "A part of your PC reported an error to Windows. Now and then it is harmless. Often, or marked \"Error\", it is serious.",
+         "Update the drivers and the BIOS from the maker's site, and undo any overclocking. If it goes on, a service shop can check the parts."),
+        ("tdr", "The graphics driver stopped for a moment",
          lambda p, i: p == "display" and i == 4101, "notice",
-         "The graphics driver hung and Windows reset it (Timeout Detection and "
-         "Recovery). You may have seen the screen flicker or a game crash.",
-         "Install the latest graphics driver, close overlays and tools you do "
-         "not need, and check GPU temperature and any overclock."),
-        ("storage", "Disk / file system errors",
+         "The graphics driver froze and Windows started it again. The screen may have flickered or a game may have closed.",
+         "Install the newest graphics driver. If it happens again, look at the graphics card's temperature and undo any overclocking."),
+        ("storage", "Drive errors",
          lambda p, i: (p in ("disk", "storport", "stornvme", "iastora", "iastorv")
                        and i in (7, 11, 51, 129, 153, 157))
                       or ("ntfs" in p and i in (50, 55, 98, 140)), "warn",
-         "Windows logged errors from a drive or the file system (for example "
-         "paging errors, retried I/O, or file system corruption). A failing "
-         "drive, a loose cable or a driver can cause them.",
-         "Back up important files first. Then check the drive's health (Hardware "
-         "> Storage) and run 'chkdsk' on the volume."),
-        ("bugcheck", "Blue screen (crash) reports",
+         "Windows had trouble reading or writing a drive. The drive may be failing, or a cable is loose.",
+         "First copy your important files somewhere else. Then see the drive's health under Hardware > Storage."),
+        ("bugcheck", "Blue screen (crash)",
          lambda p, i: ("systemerrorreporting" in p or p == "bugcheck") and i == 1001, "warn",
-         "Windows recorded that it restarted after a crash (blue screen).",
-         "Note the stop code in Event Viewer; common causes are drivers, "
-         "memory and overheating."),
+         "Windows crashed with a blue screen and started again.",
+         "Common reasons: a driver, the RAM, or too much heat. The error code is in Event Viewer."),
     ]
 
     @classmethod
     def events(cls, f):
         ev = f.get("events")
         if ev is None:
-            return [cls.unknown("events", "Event Log", "System Event Log (7 days)",
+            return [cls.unknown("events", "Event Log", "Windows' list of errors (7 days)",
                                 f, "events")]
         out, used = [], set()
         for key, title, test, sev, why, fix in cls.GROUPS:
@@ -367,7 +343,7 @@ class DiagAnalyzer:
                 s = "warn" if errs else ("notice" if len(hit) >= 5 else "info")
             ids = sorted({(e["p"], e["id"]) for e in hit})[:4]
             last = max(e["t"] for e in hit)
-            evid = [f"{len(hit)} event(s) in 7 days, last {last.replace('T', ' ')}",
+            evid = [f"{len(hit)} time(s) in 7 days, last on {last.replace('T', ' ')}",
                     "Sources: " + ", ".join(f"{p} {i}" for p, i in ids)]
             if key == "kernel41" and len(hit) == 1:
                 s = "notice"     # a single one can be a power cut
@@ -380,19 +356,16 @@ class DiagAnalyzer:
                 top[(e["p"], e["id"])] = top.get((e["p"], e["id"]), 0) + 1
             best = sorted(top.items(), key=lambda kv: -kv[1])[:3]
             out.append(cls.issue(
-                "ev_other", "Event Log", "Other errors in the System log", "info",
-                [f"{len(rest)} error event(s) in 7 days"]
+                "ev_other", "Event Log", "Other errors in Windows' list", "info",
+                [f"{len(rest)} error(s) in 7 days"]
                 + [f"{p} {i}: {n}x" for (p, i), n in best],
-                "These are not ones Lmonitor recognises as a PC-health problem. "
-                "Many Windows errors are harmless, so this is only shown for "
-                "your information.",
-                "Only act if you also see crashes or slowdowns - then look the "
-                "source up in Event Viewer.", "eventvwr.msc"))
+                "Lmonitor does not see these as a problem with your PC. Many Windows errors are harmless.",
+                "Only look into them if your PC also crashes or gets slow.", "eventvwr.msc"))
         if not out:
             out.append(cls.issue(
-                "ev_clean", "Event Log", "System Event Log (7 days)", "ok",
-                [f"{len(ev)} warning/error events checked, no known problem"],
-                "No crash, hardware error or disk error was logged in the last 7 days.",
+                "ev_clean", "Event Log", "Windows' list of errors (7 days)", "ok",
+                [f"{len(ev)} notes of Windows checked, no known problem"],
+                "No crash, part error or drive error in the last 7 days.",
                 "No change needed.", "eventvwr.msc"))
         return out
 
@@ -410,34 +383,27 @@ class DiagAnalyzer:
                   + (f"  dated {d['date']}" if d["date"] else "")]
             if "basic display" in name.lower() or "basic render" in name.lower():
                 out.append(cls.issue(
-                    "gpu_" + name.lower()[:12], "Drivers", "No graphics driver installed",
+                    "gpu_" + name.lower()[:12], "Drivers", "The graphics driver is not installed",
                     "warn", ev,
-                    "Windows is using its basic display driver, so games run very "
-                    "slowly and the GPU is not used properly.",
-                    "Install the driver from NVIDIA / AMD / Intel or via Windows Update.",
+                    "Windows uses a simple driver instead, so games run very slowly.",
+                    "Install the driver from the NVIDIA, AMD or Intel site, or from Windows Update.",
                     "devmgmt.msc"))
                 continue
             age = cls._days(d["date"], today)
             if age is None:
                 out.append(cls.issue(
                     "gpu_" + name.lower()[:12], "Drivers", f"Graphics driver: {name}",
-                    "unknown", ev + ["Windows did not give a driver date"],
-                    "Without the date Lmonitor cannot tell how old it is. It also "
-                    "cannot know the newest version (no online check in this "
-                    "version).", "Check the vendor's driver app or website.", None))
+                    "unknown", ev + ["Windows did not say how old the driver is"],
+                    "So Lmonitor cannot tell if it is old.", "Look in the app or site of your graphics card's maker.", None))
                 continue
             old = age > cls.DRIVER_OLD_DAYS
             ev.append(f"{age // 30} months old")
             out.append(cls.issue(
                 "gpu_" + name.lower()[:12], "Drivers", f"Graphics driver: {name}",
                 "notice" if old else "ok", ev,
-                ("A driver this old (our limit: 12 months) may miss fixes and "
-                 "optimisations for new games. Lmonitor cannot check online "
-                 "whether a newer one exists." if old else
-                 "The driver date is recent. Lmonitor cannot check online whether "
-                 "a newer version exists."),
-                ("Look for a newer driver in the NVIDIA / AMD / Intel app or on "
-                 "their website." if old else "No change needed."), None))
+                ("The driver is over a year old. New games may run better with a newer one. Lmonitor does not look online for it." if old else
+                 "The driver is recent. Lmonitor does not look online for a newer one."),
+                ("Look for a newer driver in the NVIDIA, AMD or Intel app or on their site." if old else "No change needed."), None))
         return out
 
     @staticmethod
@@ -456,43 +422,37 @@ class DiagAnalyzer:
             return [cls.unknown("devices", "Drivers", "Devices with problems", f, "devices")]
         if not dev:
             return [cls.issue("devices", "Drivers", "Devices with problems", "ok",
-                              ["Windows reports no device with an error"],
-                              "Every device Windows knows about reports no error.",
+                              ["Windows sees no device with a problem"],
+                              "All devices work without an error.",
                               "No change needed.", "devmgmt.msc")]
         ev = [f"{d['name']}  (code {d['code']})" for d in dev[:5]]
         if len(dev) > 5:
             ev.append(f"+{len(dev) - 5} more")
         return [cls.issue(
             "devices", "Drivers", "Devices with problems", "notice", ev,
-            "Windows reports an error code for these devices (usually a missing or "
-            "failing driver). Some are harmless, e.g. unused virtual devices.",
-            "Open Device Manager, select the device and read the message under "
-            "Properties; update or reinstall its driver.", "devmgmt.msc")]
+            "Windows says these devices do not work properly. Usually a driver is missing. Some are harmless.",
+            "Open Device Manager, double-click the device and read the message. Then install its driver again.", "devmgmt.msc")]
 
     # ---- memory and page file
     @classmethod
     def memory(cls, f):
         m = f.get("memory")
         if m is None:
-            return [cls.unknown("memory", "Memory", "Memory and page file", f, "memory")]
+            return [cls.unknown("memory", "Memory", "RAM and its reserve on the drive", f, "memory")]
         out = []
         ram, sw = m["ram_gb"], m["swap_gb"]
         out.append(cls.issue(
-            "ram_size", "Memory", "Installed memory",
+            "ram_size", "Memory", "Installed RAM",
             "notice" if ram < 8 else "ok", [f"{ram:.1f} GB RAM"],
-            ("Many current games want 16 GB; under 8 GB (our limit) they stutter "
-             "or fail." if ram < 8 else "Enough for most current games (16 GB or "
-                                        "more is comfortable)."),
-            "More RAM is the fix; check that both memory slots are used." if ram < 8
+            ("Many new games want 16 GB. With under 8 GB they pause or do not start." if ram < 8 else "Enough for most games today. 16 GB or more is comfortable."),
+            "Adding RAM is the fix. Also check that both RAM slots are used." if ram < 8
             else "No change needed."))
         out.append(cls.issue(
-            "pagefile", "Memory", "Page file",
+            "pagefile", "Memory", "RAM reserve on the drive (page file)",
             "notice" if sw <= 0 else "ok",
-            [f"Page file total: {sw:.1f} GB" if sw > 0 else "No page file is set"],
-            ("Without a page file some games and programs crash when memory runs "
-             "low." if sw <= 0 else "A page file exists."),
-            "Set 'Automatically manage paging file size' in Advanced system "
-            "settings > Performance." if sw <= 0 else "No change needed.",
+            [f"RAM reserve on the drive: {sw:.1f} GB" if sw > 0 else "The RAM reserve on the drive is off"],
+            ("Without it, some games close when RAM runs out." if sw <= 0 else "It is on."),
+            "Switch on \"Automatically manage paging file size\" in Windows' performance options." if sw <= 0 else "No change needed.",
             "SystemPropertiesPerformance.exe" if sw <= 0 else None))
         return out
 
@@ -501,24 +461,22 @@ class DiagAnalyzer:
     def services(cls, f):
         s = f.get("services")
         if s is None:
-            return [cls.unknown("services", "Services", "Selected services", f, "services")]
+            return [cls.unknown("services", "Services", "Some Windows services", f, "services")]
         out = []
         au = s.get("Audiosrv")
         if au and au["status"] != "Running":
             out.append(cls.issue(
-                "audiosrv", "Services", "Windows Audio service is not running", "warn",
+                "audiosrv", "Services", "Windows' sound service is not running", "warn",
                 [f"Audiosrv: {au['status']} (start type {au['start']})"],
-                "Without it there is no sound.", "Start 'Windows Audio' in Services.",
+                "Without it there is no sound.", "Open Services and start \"Windows Audio\".",
                 "services.msc"))
         lines = [f"{n}: {v['status']}, start type {v['start']}"
                  for n, v in sorted(s.items()) if n != "Audiosrv"]
         out.append(cls.issue(
-            "services", "Services", "Selected services (information only)", "info",
-            lines or ["None of the selected services was found"],
-            "SysMain (Superfetch), Windows Search and Telemetry (DiagTrack) can use "
-            "disk and CPU in the background, but disabling services has side "
-            "effects and the benefit varies. Lmonitor only reports them.",
-            "Leave them as they are unless you know why you want to change them.",
+            "services", "Services", "Some Windows services (just so you know)", "info",
+            lines or ["None of these services was found"],
+            "These parts of Windows work in the background. Switching them off rarely helps and can break things.",
+            "Leave them as they are.",
             "services.msc"))
         return out
 
@@ -527,11 +485,11 @@ class DiagAnalyzer:
     def settings(cls, f):
         s = f.get("settings")
         if s is None:
-            return [cls.unknown("settings", "Settings", "Windows gaming settings", f, "settings")]
+            return [cls.unknown("settings", "Settings", "Windows' game settings", f, "settings")]
         names = {1: "on", 0: "off", 2: "on"}
         ev = []
         gm = s.get("game_mode")
-        ev.append("Game Mode: " + ("not set (Windows default)" if gm is None
+        ev.append("Game Mode: " + ("not set (Windows decides)" if gm is None
                                    else names.get(gm, str(gm))))
         hags = s.get("hags")
         ev.append("Hardware-accelerated GPU scheduling: " + (
@@ -546,17 +504,13 @@ class DiagAnalyzer:
         if gm == 0:
             issues.append("Game Mode is off")
         if cap == 1:
-            issues.append("background recording is on")
+            issues.append("Windows is recording your games in the background")
         return [cls.issue(
-            "win_settings", "Settings", "Windows gaming settings",
+            "win_settings", "Settings", "Windows' game settings",
             "notice" if issues else "info", ev + (["Noticed: " + ", ".join(issues)]
                                                   if issues else []),
-            "Game Mode asks Windows to favour the game. Background recording keeps "
-            "capturing video and can cost some performance. GPU scheduling and Fast "
-            "Startup help some PCs and hurt others, so Lmonitor shows them without "
-            "an opinion.",
-            "Turn Game Mode on in Settings > Gaming; switch background recording "
-            "off if you do not use it.", "ms-settings:gaming-gamemode")]
+            "Game Mode gives your game priority. Background recording films all the time and can cost some speed.",
+            "Switch Game Mode on in Windows Settings > Gaming. Switch background recording off if you do not use it.", "ms-settings:gaming-gamemode")]
 
     # ---- one scan = facts + issues
     @classmethod
@@ -603,7 +557,7 @@ class DiagRunner:
             self.version += 1
 
     def _progress(self, i, n, name):
-        self.progress = f"Checking {name} ({i + 1}/{n})"
+        self.progress = f"Checking… {i + 1} of {n}"
 
 
 # =============================================================== Safe Optimizer
@@ -622,16 +576,16 @@ class Missing:
     PawnIO page in the browser), "presentmon" (start the frame counter again)."""
     PAWNIO_URL = "https://github.com/namazso/PawnIO.Setup/releases"
     TEXTS = {
-        "reading": "Lmonitor is still reading the sensors - a few seconds after the start.",
-        "safe": "Paused while a game with anti-cheat runs (anti-cheat safe mode). It comes back when you close the game.",
-        "admin": "Lmonitor is not running as administrator, and Windows only gives this reading to administrators.",
-        "pawnio": "The PawnIO driver is not installed. Lmonitor needs it to read the processor's sensors.",
-        "library": "The sensor library did not start. Restarting Lmonitor usually fixes it; error.log has the details.",
-        "stopped": "The sensor stopped answering, so no old value is shown. It comes back by itself when it answers again.",
-        "unsupported": "This PC does not report this reading. Nothing to fix - some hardware simply has no sensor for it.",
-        "presentmon_file": "The frame counter (PresentMon.exe) is missing. Installing Lmonitor again puts it back.",
-        "presentmon": "The frame counter (PresentMon) is not running.",
-        "nogame": "No game is drawing frames right now. FPS shows as soon as a game is in front.",
+        "reading": "Lmonitor has just started and is still reading. Wait a few seconds.",
+        "safe": "Paused while a game with anti-cheat is open. It comes back when you close the game.",
+        "admin": "Windows only gives this number to a program opened as administrator.",
+        "pawnio": "A small helper (PawnIO) is not installed. Lmonitor needs it to read the processor's temperature.",
+        "library": "The part that reads the temperatures did not start. Opening Lmonitor again usually fixes it.",
+        "stopped": "The sensor does not answer right now. The number comes back by itself.",
+        "unsupported": "This PC does not give this number. There is nothing to fix.",
+        "presentmon_file": "The part that counts FPS (PresentMon) is missing. Install Lmonitor again to put it back.",
+        "presentmon": "The part that counts FPS (PresentMon) is not running.",
+        "nogame": "No game is open. FPS shows as soon as you play.",
     }
     FIXES = {"admin": "admin", "pawnio": "pawnio", "presentmon": "presentmon"}
     _pawn = (None, 0.0)

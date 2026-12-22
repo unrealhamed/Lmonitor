@@ -37,14 +37,14 @@ Item {
         scale: root.open ? 1 : 0.97
         Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent }
-        Text { id: icon; anchors.left: parent.left; anchors.leftMargin: 18; y: 17; text: "\uE721"; color: Tokens.dim; font.family: Tokens.iconFont; font.pixelSize: 16 }
+        Text { id: icon; anchors.left: parent.left; anchors.leftMargin: 18; anchors.verticalCenter: field.verticalCenter; text: "\uE721"; color: Tokens.dim; font.family: Tokens.iconFont; font.pixelSize: 16 }
         TextInput {
             id: field
             anchors.left: icon.right; anchors.leftMargin: 12; anchors.right: parent.right; anchors.rightMargin: 18
-            y: 14; height: 26; verticalAlignment: TextInput.AlignVCenter
+            y: 14; height: 26; verticalAlignment: TextInput.AlignVCenter; horizontalAlignment: TextInput.AlignLeft
                         color: Tokens.text; font.family: Tokens.font; font.pixelSize: 16; selectByMouse: true
             selectionColor: Tokens.accentA(0.35)
-            Text { anchors.fill: parent; verticalAlignment: Text.AlignVCenter; visible: !field.text
+            Text { anchors.fill: parent; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignLeft; visible: !field.text
                    text: Tr.t("Search pages"); color: Tokens.dim; font: field.font }
             Keys.onEscapePressed: root.close()
             Keys.onDownPressed: root.sel = Math.min(root.hits.length - 1, root.sel + 1)
@@ -56,7 +56,7 @@ Item {
         Column {
             id: list; x: 8; y: 60; width: parent.width - 16
             Repeater {
-                model: root.hits.slice(0, 8)
+                model: root.hits
                 Rectangle {
                     width: list.width; height: 38; radius: 9
                     color: index === root.sel ? Tokens.accentA(Tokens.light ? 0.14 : 0.22) : "transparent"

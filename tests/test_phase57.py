@@ -67,7 +67,7 @@ chk("Home: waits for the handoff", "introHolding === true" in page and "function
 lp = read("lmonitor", "qt", "qml", "yourpc", "LivePanel.qml")
 chk("panel: rows 70 ms apart, numbers count up 0.9 s", "function entrance()" in lp and "i * 0.07" in lp and "duration: 900" in lp)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("Persian texts", '"Detected: "' in fa)
+chk("Persian texts", '"Found: "' in fa)
 e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.25.0")
 chk("What's new 1.25.0 with its art", e["slides"][0]["art"] == "intro" and 'art.kind === "intro"' in read("lmonitor", "qt", "qml", "components", "WhatsNewArt.qml"))
 chk("version 1.25.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 25, 0))

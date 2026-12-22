@@ -151,7 +151,7 @@ QtObject {
              : s === "ok" ? accent : dim
     }
     function statusText(s) {
-        return Tr.t(({ok: "Optimal", warm: "Warm", hot: "Hot", high: "High load",
+        return Tr.t(({ok: "Optimal", warm: "Warm", hot: "Hot", high: "Very busy",
                       low: "Low space", full: "Almost full"})[s] || "No data")
     }
 }

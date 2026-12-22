@@ -45,7 +45,7 @@ chk("bigger picture in a window: narrower panel, tighter frame",
     'openPart !== "" ? 340 : windowed ? 284 : 320' in page and "[14, 122, 750, 430]" in read(*Q, "LaptopScene.qml"))
 
 # ---- 1.23.3: storage row instead of video memory; switch CPU <-> GPU inside the laptop picture
-chk("drives are on the drawing only, not again in the panel (1.41.1)", 'title: "Disk"' not in lp and "Video memory" not in lp)
+chk("drives are on the drawing only, not again in the panel (1.41.1)", 'title: "Disk"' not in lp and "VRAM" not in lp)
 ch = read(*Q, "details", "LaptopChips.qml")
 chk("laptop chips: the other chip can be clicked", "onClicked: dv.pick(modelData[0])" in ch and "signal pick(string part)" in ch)
 chk("the ring travels along an arc and a pulse marks the arrival", "Math.sin(Math.PI * dv.travel)" in ch and "pulseAnim.restart()" in ch)
@@ -56,7 +56,7 @@ import lmonitor.engine as E
 e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.23.2")
 chk("What's new 1.23.2", len(e["slides"]) == 3)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("Persian texts", all('"%s":' % k for k in ("estimated", "Heatsink, est.", "Heatsink temperature")) and '"Heatsink, est.":' in fa)
+chk("Persian texts", all('"%s":' % k for k in ("estimated", "Heatsink, a guess", "Heatsink temperature")) and '"Heatsink, a guess":' in fa)
 chk("version 1.23.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 23, 2))
 
 print("\n%d passed, %d failed" % (ok, bad))

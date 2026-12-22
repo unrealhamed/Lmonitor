@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import Lmonitor
+import "../Lmonitor/terms.js" as Terms
 import "../components"
 
 // Games are noticed automatically (a program drawing frames in front, seen by
@@ -10,7 +11,7 @@ import "../components"
 // Right (around the engine's SessionSmart), every fact in one place: its name with Compare / Share / more, one
 // sentence for the game, the key numbers, the chart (FPS / frame time / temperatures) with what limited the game as
 // a band behind it, then - only where they add something - the limits (two or more), the drops with their causes, what
-// would help and what else was noticed, and "All measurements" as cards, closed until asked for. Old sessions
+// would help and what else was noticed, and "All numbers" as cards, closed until asked for. Old sessions
 // without the analysis show what they have.
 Item {
     id: page
@@ -76,21 +77,34 @@ Item {
     readonly property var sm: rep.smart || null
     // engine texts carry both languages; Tr.line keeps a Persian one right-to-left also when it starts with "FPS" or a file name
     function both(pair) { return pair ? (Tr.lang === "fa" ? Tr.line(pair[1]) : pair[0]) : "" }
+    // the verdict answers "was it smooth?" in its first sentence; the rest comes under it
+    function part(pair, first) {
+        var t = pair ? pair[Tr.lang === "fa" ? 1 : 0] || "" : "", m = t.match(/^(.*?[.!?؟])\s+(.*)$/)
+        t = m ? m[first ? 1 : 2] : first ? t : ""
+        return Tr.lang === "fa" && t !== "" ? Tr.line(t) : t
+    }
     readonly property var stateColors: ({cap: Tokens.accent, gpu: Tokens.gpu, cpu: Tokens.cpu, power: Tokens.warn, thermal: Tokens.danger,
                                          loading: Tokens.dim, menu: Tokens.dim, pause: Tokens.dim, other: Tokens.lineStrong})
-    readonly property var stateNames: ({cap: "FPS cap", gpu: "Graphics card", cpu: "Processor", power: "Power limit", thermal: "Heat",
-                                        loading: "Loading", menu: "Menu", pause: "Not in front", other: "Mixed"})
+    readonly property var stateNames: ({cap: "FPS lock", gpu: "Graphics card", cpu: "Processor", power: "Power limit", thermal: "Heat",
+                                        loading: "Loading", menu: "Menu", pause: "The game was behind another window", other: "Different reasons"})
+    // a card's width in a list of n, at most `most` in a row: 5 -> 3 + 2, 6 -> 3 + 3; two in a row -> the last odd one takes the width
+    function cardWidth(i, n, most, w) {
+        var rows = Math.ceil(n / most), base = Math.floor(n / rows), more = n % rows
+        if (most === 2) { base = 2; more = 0 }
+        var c = i < more * (base + 1) ? base + 1 : base
+        if (most === 2 && n % 2 && i === n - 1) c = 1
+        return Math.floor((w - 10 * (c - 1)) / c)
+    }
     function leftOut(k) { return k === "loading" || k === "menu" || k === "pause" }
-    readonly property var stateWhy: ({cap: "The frame rate sat at its cap while the PC had power to spare.",
-                                      gpu: "The graphics card worked at full load and set the frame rate.",
-                                      cpu: "The busiest processor core was at its limit while the graphics card waited.",
-                                      power: "Power was held back: the graphics driver's power limit, or the battery.",
-                                      thermal: "Heat slowed the processor or the graphics card down.",
-                                      other: "No single part was the limit: a mix, or something the sensors do not see."})
+    readonly property var stateWhy: ({cap: "The FPS lock held the game at one number.",
+                                      gpu: "The graphics card worked at full power. More FPS needs lower graphics settings.",
+                                      cpu: "The graphics card had to wait for the processor.",
+                                      power: "The PC did not get enough electricity to go faster: on the battery, or at the graphics card's limit.",
+                                      thermal: "The processor or the graphics card got hot and slowed down.",
+                                      other: "No single reason: a mix, or something Lmonitor cannot see."})
     function mmss(s) { s = Math.max(0, Math.round(s || 0)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
                        return (h ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + s % 60).slice(-2) }
     function fpsTone(t) { return t === "good" ? Tokens.good : t === "low" ? Tokens.warn : Tokens.sub }
-    property bool tipOpen: false            // the "directions, not promises" note
     function known(v) { return v !== null && v !== undefined && !isNaN(v) }
     function togglePick(id) { var o = Object.assign({}, picked); if (o[id]) delete o[id]; else o[id] = true; picked = o }
     function pickedIds() { return Object.keys(picked).map(function (x) { return parseInt(x) }) }
@@ -112,7 +126,8 @@ Item {
     property Component acts: Component {
         Row { spacing: 8
               // one minute of the game in front, recorded the same way every time: easy to compare
-              Pill { icon: page.d.bench ? "stop" : "play"; label: page.d.bench ? Tr.t("Cancel benchmark") : Tr.t("Run a benchmark")
+              Pill { icon: page.d.bench ? "stop" : "play"; label: page.d.bench ? "Cancel measuring" : "Measure FPS (1 minute)"
+                     hint: page.d.bench ? "" : "Records the FPS of your game for one minute, always the same way. Good for comparing, for example before and after you change a setting. Click it, then go back to your game: it starts by itself."
                      danger: !!page.d.bench
                      onClicked: page.d.bench ? tools.benchStop() : tools.benchStart() }
               Pill { visible: page.items.length > 0; label: page.selecting ? Tr.t("Cancel") : Tr.t("Select sessions")
@@ -123,7 +138,7 @@ Item {
                   Row { id: recRow; anchors.centerIn: parent; spacing: 7
                         Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
                                     color: page.d.enabled === true ? Tokens.good : Tokens.dim }        // on is fine: green, not a red "live" dot
-                        Text { text: page.d.enabled === true ? Tr.t("Records games") : Tr.t("Not recording"); color: Tokens.text
+                        Text { text: page.d.enabled === true ? Tr.t("Records your games") : Tr.t("Not recording"); color: Tokens.text
                                font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold } }
                   MouseArea { id: recMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                               onClicked: tools.sessionsOn(page.d.enabled !== true) }
@@ -133,13 +148,35 @@ Item {
     Column {                                                 // ---- over the list: recording off / how the frame counter is
         id: notice
         width: parent.width; spacing: 14
+        Card {                                               // 1.42.0: what this page is, in one line, until it is closed
+            objectName: "sessionsIntro"
+            visible: backend.settings.ses_intro !== false
+            width: parent.width; height: visible ? Math.max(46, introT.height + 24) : 0
+            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "info"; color: Tokens.accent; size: 17 }
+            Text { id: introT; x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48 - 52; wrapMode: Text.WordWrap; color: Tokens.text
+                   text: Tr.t("Every time you play, Lmonitor records it by itself and tells you how smooth the game was, and why.")
+                   font.family: Tokens.font; font.pointSize: 9.2 }
+            Item { objectName: "introClose"; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28
+                   Rectangle { anchors.fill: parent; radius: 8; color: introMa.containsMouse ? Tokens.fg(0.10) : "transparent" }
+                   Icon { anchors.centerIn: parent; name: "x"; size: 13; color: introMa.containsMouse ? Tokens.text : Tokens.sub }
+                   HintArea { id: introMa; text: "Close"; onClicked: backend.setSetting("ses_intro", false) } }
+        }
+        Card {                                               // the one-minute measurement: what to do now
+            objectName: "benchNote"
+            visible: !!page.d.bench
+            width: parent.width; height: visible ? 52 : 0
+            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "play"; color: Tokens.accent; size: 17 }
+            Text { x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 66; elide: Text.ElideRight; color: Tokens.text
+                   text: Tr.t(page.d.bench === "running" ? "Measuring FPS. It takes one minute." : "FPS measurement: go back to your game. It starts by itself.")
+                   font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
+        }
         Card {
-            visible: page.d.enabled !== true && page.items.length > 0
+            visible: page.d.enabled === false && page.items.length > 0
             width: parent.width; height: visible ? 66 : 0
             Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "alert"; color: Tokens.warn; size: 20 }
             Column { x: 52; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                      Text { text: Tr.t("Recording is off"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                     Text { text: Tr.t("New games are not saved. Turn it on and play for a minute or longer."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.5 } }
+                     Text { text: Tr.t("New games are not saved. Turn it on, then play for at least a minute."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.5 } }
             Pill { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; primary: true; small: true
                    label: Tr.t("Turn on recording"); onClicked: tools.sessionsOn(true) }
         }
@@ -147,7 +184,7 @@ Item {
     readonly property real listY: notice.height > 0 ? notice.height + 14 : 0
 
     Card {                                                   // nothing recorded yet
-        visible: page.items.length === 0
+        visible: page.d.enabled !== undefined && page.items.length === 0      // not before the list was read
         y: page.listY; width: parent.width; height: emptyCol.height + 72
         Column {
             id: emptyCol
@@ -159,8 +196,8 @@ Item {
             Text { width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4; lineHeight: 1.15
                    text: page.d.enabled === true
-                         ? Tr.t("Play a game while Lmonitor runs. Sessions of one minute or longer are saved here with FPS, 1% lows, temperatures and what slowed the game down.")
-                         : Tr.t("Turn it on and play a game for a minute or longer - its report then appears here.") }
+                         ? Tr.t("Play a game for at least a minute while Lmonitor is open. Here you then see how smooth it was, and why.")
+                         : Tr.t("Turn it on and play for at least a minute. The report then shows here.") }
             Text { visible: page.d.enabled === true && !!page.d.status; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Tr.t(page.d.status || ""); color: Tokens.dim
                    font.family: Tokens.font; font.pointSize: 8.4 }
             Item { width: 1; height: 2; visible: page.d.enabled !== true }
@@ -198,7 +235,7 @@ Item {
                                rotation: page.gamesOpen ? 180 : 0; Behavior on rotation { NumberAnimation { duration: 160 } } } }
             MouseArea { id: pma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.gamesOpen = !page.gamesOpen }
         }
-        Text { id: hintT; visible: page.comparing; x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; text: Tr.t("Pick the session to compare with."); color: Tokens.accent
+        Text { id: hintT; visible: page.comparing; x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; text: Tr.t(page.other >= 0 ? "Pick another one to change it." : "Pick the session to compare with."); color: Tokens.accent
                font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
         Card {
             id: listCard
@@ -237,15 +274,16 @@ Item {
                                 x: page.selecting ? 46 : 20; y: row.dayH + 22 - height / 2; spacing: 2
                                 width: parent.width - x - 18 - (spark.visible ? spark.width + 10 : 0)
                                 Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold
-                                       text: Tr.line((row.se.bench ? Tr.t("Benchmark") + " · " : "") + (row.se.time || "") + (row.se.end ? (Tr.rtl ? " تا " : "–") + row.se.end : "")
+                                       text: Tr.line((row.se.bench ? Tr.t("FPS measurement") + " · " : "") + (row.se.time || "") + (row.se.end ? (Tr.rtl ? " تا " : "–") + row.se.end : "")
                                                      + " · " + Tr.t(row.se.dur || row.se.duration || "")) }
                                 Row {
                                     Text { color: page.fpsTone(row.se.tone); font.family: Tokens.font; font.pointSize: 8
                                            font.weight: row.se.tone === "good" || row.se.tone === "low" ? Font.DemiBold : Font.Normal
                                            text: Tr.line((row.se.live ? Tr.t("recording now") + " · " : "")
-                                                         + (page.known(row.se.avg_fps) ? Math.round(row.se.avg_fps) + Tr.t(" FPS avg") : Tr.t("FPS n/a"))) }
+                                                         + (page.known(row.se.avg_fps) ? Math.round(row.se.avg_fps) + Tr.t(" FPS avg") : Tr.t("FPS not measured"))) }
+                                    Text { visible: page.known(row.se.low1); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8; text: "  ·  " }
                                     Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8
-                                           text: page.known(row.se.low1) ? Tr.line(Tr.t("  ·  1% low ") + Math.round(row.se.low1)) : "" }
+                                           text: page.known(row.se.low1) ? Tr.line("1% Low " + Math.round(row.se.low1)) : "" }
                                 }
                             }
                             Canvas {                          // its frame rate, small (finished sessions only)
@@ -286,7 +324,7 @@ Item {
             visible: page.toned && !page.selecting
             x: 6; width: parent.width - 12; spacing: 12
             Repeater {
-                model: [[Tokens.good, "Faster than this game's usual"], [Tokens.warn, "Slower than usual"], [Tokens.blue, "As expected, or at its cap"]]
+                model: [[Tokens.good, "Faster than this game's usual"], [Tokens.warn, "Slower than usual"], [Tokens.blue, "As usual, or at the FPS lock"]]
                 Row { spacing: 6
                       Rectangle { width: 10; height: 3; radius: 1.5; color: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
                       Text { text: Tr.t(modelData[1]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8 } }
@@ -298,10 +336,10 @@ Item {
             width: parent.width; height: 30
             readonly property int n: page.pickedIds().length
             Text { x: 6; anchors.verticalCenter: parent.verticalCenter; color: Tokens.sub; font.family: Tokens.font; visible: !delBtn.asking
-                   font.pointSize: 8.8; text: Tr.line(delBar.n + Tr.t(" session(s) picked")) }
+                   font.pointSize: 8.8; text: delBar.n === 1 ? Tr.t("1 session picked") : Tr.line(delBar.n + Tr.t(" sessions picked")) }
             ConfirmButton { id: delBtn; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; danger: true; small: true; icon: "trash"
                             ready: delBar.n > 0; label: Tr.t("Delete")
-                            question: Tr.line(Tr.t("Delete ") + delBar.n + Tr.t(" session(s)?"))
+                            question: delBar.n === 1 ? Tr.t("Delete 1 session?") : Tr.line(Tr.t("Delete ") + delBar.n + Tr.t(" sessions?"))
                             onConfirmed: { tools.sessionsDelete(page.pickedIds()); page.endSelect() } }
         }
     }
@@ -357,7 +395,7 @@ Item {
         id: flick
         visible: page.items.length > 0 && page.sel >= 0
         x: listCol.width + 14; y: page.listY; width: parent.width - x; height: parent.height - y
-        contentWidth: width; contentHeight: dcol.height + 32
+        contentWidth: width; contentHeight: dcol.height + 32; clip: page.listY > 0      // (never over the intro line)
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: dcol; width: parent.width; spacing: 14
@@ -370,7 +408,7 @@ Item {
                 Column {
                     id: savedCol; x: 14; y: 12; width: parent.width - 28 - (openPic.visible ? openPic.width + 12 : 0); spacing: 4
                     Text { text: page.savedKind === "ai"
-                                 ? (page.saved === "!" ? Tr.t("The file could not be saved.") : Tr.t("File for AI analysis saved here:"))
+                                 ? (page.saved === "!" ? Tr.t("The file could not be saved.") : Tr.t("The file for an AI is saved here:"))
                                  : (page.saved === "!" ? Tr.t("The picture could not be saved.") : Tr.t("Picture saved here:"))
                            color: page.saved === "!" ? Tokens.danger : Tokens.text
                            font.family: Tokens.font; font.pointSize: 9.4; font.bold: true }
@@ -397,7 +435,7 @@ Item {
                             id: headActs
                             visible: !page.renaming
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                            Pill { small: true; height: 32; icon: "compare"; label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
+                            Pill { small: true; height: 32; icon: "compare"; visible: page.comparing || (!!page.cur && page.cur.sessions.length > 1); label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
                                    onClicked: { page.comparing = !page.comparing; page.other = -1; page.reload(); flick.contentY = 0 } }
                             Pill { objectName: "shareSession"; small: true; height: 32; icon: "export"; label: Tr.t("Share"); primary: true
                                    visible: !page.rep.live; onClicked: page.Window.window.openShare(page.sel) }
@@ -438,13 +476,13 @@ Item {
                         }
                     }
                     Text { visible: page.renaming; width: parent.width; wrapMode: Text.WordWrap
-                           text: Tr.t("This name is used for every session of this game, now and later. Leave it empty for the game's own name.")
+                           text: Tr.t("This name is shown for every session of this game. Leave it empty for the game's own name.")
                            color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
                     Flow {                                   // the rest, behind the dots
                         visible: page.menuOpen
                         width: parent.width; spacing: 8
                         Pill { small: true; icon: "camera"; label: Tr.t("Save as picture"); onClicked: { page.menuOpen = false; page.savedKind = "picture"; page.savePicture() } }
-                        Pill { small: true; icon: "file"; label: Tr.t("Export for AI analysis")
+                        Pill { small: true; icon: "file"; label: Tr.t("Save a file for an AI to read")
                                onClicked: { page.menuOpen = false; page.savedKind = "ai"; var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 } }
                         ConfirmButton { small: true; danger: true; icon: "trash"; label: Tr.t("Delete this session"); question: Tr.t("Delete it?")
                                         onConfirmed: tools.sessionDelete(page.sel) }
@@ -460,7 +498,7 @@ Item {
                                    font.pointSize: 10.3; font.weight: Font.DemiBold }
                             Text { visible: page.other < 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
                                    font.family: Tokens.font; font.pointSize: 9.4
-                                   text: Tr.t("Pick a second session of the same game in the list - for example one from before you changed something (a new driver, cleaned fans, another power plan or other game settings).") }
+                                   text: Tr.t("Pick another session of the same game, for example one from before you cleaned the fans or changed a setting.") }
                             Text { visible: page.other >= 0 && !!page.cmp.note; width: parent.width; wrapMode: Text.WordWrap
                                    color: Tokens.warn; font.family: Tokens.font; font.pointSize: 9.4; text: Tr.t(page.cmp.note || "") }
                             Text { visible: page.cmp.ok === true; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
@@ -478,14 +516,14 @@ Item {
                                            color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
                                 }
                             }
-                            Text { visible: (page.cmp.changed || []).length > 0; text: Tr.t("What changed in between"); color: Tokens.text
+                            Text { visible: (page.cmp.changed || []).length > 0; text: Tr.t("What changed between the two"); color: Tokens.text
                                    font.family: Tokens.font; font.pointSize: 9.4; font.bold: true }
                             Repeater { model: page.cmp.changed || []
                                 Text { width: cCol.width; wrapMode: Text.WordWrap; text: "•  " + Tr.t(modelData); color: Tokens.sub
                                        font.family: Tokens.font; font.pointSize: 8.6 } }
                             Text { visible: page.cmp.ok === true; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
                                    font.family: Tokens.font; font.pixelSize: 12
-                                   text: Tr.t("Small differences (under 3% FPS or 2 °C) count as the same: two plays of a game are never exactly alike.") }
+                                   text: Tr.t("Small differences (under 3% FPS or 2 °C) count as the same, because no two games are exactly alike.") }
                         }
                     }
                     Rectangle {                              // how it went, in one coloured line
@@ -498,13 +536,18 @@ Item {
                                            name: page.rep.tone === "warn" ? "alert" : page.rep.tone === "good" ? "ok" : "info" } }
                         Column { id: vCol; x: 54; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 68; spacing: 3
                         Text { id: vT; width: parent.width; wrapMode: Text.WordWrap
-                               text: page.sm && page.sm.verdict ? page.both(page.sm.verdict) : Tr.t(page.rep.verdict || "")
-                               color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                        // 1.41.1: the limiter by name, what shows it, and how sure
-                        Text { objectName: "limiterWhy"; visible: !!(page.sm && page.sm.lim); width: parent.width; wrapMode: Text.WordWrap
-                               text: page.sm && page.sm.lim ? page.both(page.sm.lim.text) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 } }
+                               text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict || "")
+                               color: Tokens.text; font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }
+                        Text { objectName: "verdictWhy"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, false) : ""
+                               color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
+                        // what it means for the user; the measured numbers and how sure are in the "i" only (1.42.0)
+                        Item { objectName: "limiterWhy"; visible: !!(page.sm && page.sm.lim); width: parent.width; height: meanT.height
+                               Text { id: meanT; width: Math.min(implicitWidth, parent.width - 24); wrapMode: Text.WordWrap
+                                      text: page.sm && page.sm.lim ? page.both(page.sm.lim.text) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
+                               Icon { name: "info"; size: 13; anchors.left: meanT.right; anchors.leftMargin: 7; y: (meanT.height - height) / 2; color: factMa.containsMouse ? Tokens.accent : Tokens.dim
+                                      HintArea { id: factMa; objectName: "limiterFacts"; anchors.margins: -6; raw: true; text: page.sm && page.sm.lim ? page.both(page.sm.lim.why) : "" } } } }
                     }
-                    Grid {                                   // (a) the key numbers: FPS, 1% low, hitches, the hottest temperatures
+                    Grid {                                   // (a) the key numbers: FPS, 1% Low, hitches, the hottest temperatures
                         id: keyNums
                         objectName: "keyNumbers"
                         width: parent.width; columns: width < 520 ? 2 : 4; columnSpacing: 10; rowSpacing: 10
@@ -513,23 +556,25 @@ Item {
                         readonly property bool fgen: !!(page.sm && page.sm.fgen && page.sm.play_rfps)
                         Repeater {
                             model: [
-                                ["FPS", page.sm && page.sm.play_fps ? String(Math.round(page.sm.play_fps)) : keyNums.tile("avg_fps"),
-                                 keyNums.fgen ? Tr.line(Math.round(page.sm.play_rfps) + " " + Tr.t("rendered")) : Tr.t("average")],
-                                ["1% low", keyNums.tile("low1"), "FPS"],
-                                ["Hitches", page.sm && page.known(page.sm.hitches_pm) ? page.sm.hitches_pm.toFixed(1) : null, Tr.t("a minute")],
+                                ["FPS", keyNums.tile("avg_fps"),
+                                 keyNums.fgen ? Tr.line(Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : Tr.t("average")],
+                                ["1% Low", keyNums.tile("low1"), "FPS"],
+                                ["Stutter", page.sm && page.known(page.sm.hitches_pm) ? page.sm.hitches_pm.toFixed(1) : null, Tr.t("a minute")],
                                 ["Hottest", page.known(page.rep.c_max) || page.known(page.rep.g_max)
                                             ? "\u2066" + [page.known(page.rep.c_max) ? "CPU " + Math.round(page.rep.c_max) + "°" : "", page.known(page.rep.g_max) ? "GPU " + Math.round(page.rep.g_max) + "°" : ""]
                                                          .filter(function (x) { return x !== "" }).join(" · ") + "\u2069" : null,
-                                 Tr.t("the highest reading")]]
+                                 Tr.t("the highest temperature")]]
                             Rectangle {
                                 width: keyNums.tw; height: 78; radius: Tokens.radius; color: Tokens.well
-                                Text { x: 14; y: 11; width: parent.width - 28; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.sub
+                                InfoDot { term: Terms.of(modelData[0]); anchors.right: parent.right; anchors.rightMargin: 10; y: 10 }
+                                Text { x: 14; y: 11; width: parent.width - 44; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.sub
                                        font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
                                 Text { x: 14; y: 28; width: parent.width - 28; elide: Text.ElideRight
                                        text: modelData[1] !== null && modelData[1] !== undefined ? modelData[1] : Tr.t("Not measured")
                                        color: modelData[1] !== null && modelData[1] !== undefined ? Tokens.text : Tokens.dim
                                        font.family: Tokens.fontDisplay; font.weight: Font.Bold
-                                       font.pixelSize: modelData[1] === null || modelData[1] === undefined ? 13 : 24
+                                       height: 28; verticalAlignment: Text.AlignVCenter
+                                       font.pixelSize: modelData[1] === null || modelData[1] === undefined ? 13 : modelData[0] === "Hottest" && keyNums.tw < 210 ? 17 : 24
                                        fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13 }
                                 Text { x: 14; y: 56; width: parent.width - 28; elide: Text.ElideRight; text: modelData[2]; color: Tokens.dim
                                        visible: modelData[1] !== null && modelData[1] !== undefined
@@ -544,25 +589,21 @@ Item {
                         Repeater {
                             id: chipRep
                             model: !page.sm ? [] : [].concat(
-                                page.sm.left_out_secs < 30 ? [] : [["clock", Tr.line(Tr.t("Played") + " " + page.mmss(page.sm.play_secs) + "  ·  " + Tr.t("left out") + " " + page.mmss(page.sm.left_out_secs)),
-                                  Tr.t("Loading screens, menus and time out of the game are left out of every number.")]],
-                                // 1.41.1: held at a cap: what this game does above it; without a cap: the normal of the ones without
-                                page.sm.usual ? [["graph", Tr.line(Tr.t(page.sm.usual.kind === "above" ? "Without this cap usually" : "Normal without a cap") + " ~" + Math.round(page.sm.usual.fps) + " FPS"),
-                                                  Tr.line(Tr.t(page.sm.usual.kind === "above" ? "From your faster sessions of this game: " : "From your other sessions of this game without a cap: ") + page.sm.usual.n
-                                                          + (page.sm.usual.capped ? " · " + Tr.t("held at a higher cap: ") + page.sm.usual.capped : ""))]] : [],
-                                page.known(page.sm.lat_ms) ? [["bolt", Tr.line(Tr.t("PC latency") + " " + Math.round(page.sm.lat_ms) + " ms"),
-                                                                Tr.t("From the game's own report (NVIDIA Reflex), averaged over the played time.")]] : [],
-                                page.sm.hz ? [["monitor", Tr.line(Tr.t("Screen") + " " + page.sm.hz + " Hz"), ""]] : [])
+                                page.sm.left_out_secs < 30 ? [] : [["clock", Tr.line(Tr.t("Played") + " " + page.mmss(page.sm.play_secs) + "  ·  " + Tr.t("not counted") + " " + page.mmss(page.sm.left_out_secs)),
+                                  Tr.t("Loading screens, menus and time outside the game are not counted.")]],
+                                // without a cap: the normal of the ones without (with a cap the first tip says what the PC can do)
+                                page.sm.usual && page.sm.usual.kind !== "above" ? [["graph", Tr.line(Tr.t("Usual without an FPS lock") + " ~" + Math.round(page.sm.usual.fps) + " FPS"),
+                                                  Tr.line(Tr.t("From your other sessions of this game without an FPS lock: ") + page.sm.usual.n
+                                                          + (page.sm.usual.capped ? " · " + Tr.t("with a higher FPS lock: ") + page.sm.usual.capped : ""))]] : [],
+                                page.known(page.sm.lat_ms) ? [["bolt", Tr.line(Tr.t("Delay until you see it") + " " + Math.round(page.sm.lat_ms) + " ms"),
+                                                                Tr.t("How long it takes until your click shows on the screen. The game reports it (NVIDIA Reflex).")]] : [],
+                                page.sm.hz ? [["monitor", Tr.line(Tr.t("Screen") + " " + page.sm.hz + " Hz"), Tr.line(Tr.t("Your screen can show up to " + page.sm.hz + " frames a second."))]] : [])
                             Rectangle {
                                 width: chipRow.width + 22; height: 30; radius: 9; color: Tokens.well
                                 Row { id: chipRow; anchors.centerIn: parent; spacing: 7
                                     Icon { name: modelData[0]; size: 13; color: Tokens.sub; anchors.verticalCenter: parent.verticalCenter }
                                     Text { text: modelData[1]; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } }
-                                MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: modelData[2] !== "" }
-                                Rectangle { visible: chipMa.containsMouse; z: 5; y: parent.height + 6; width: Math.min(320, tipT.implicitWidth + 20); height: tipT.height + 14
-                                            radius: 8; color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
-                                            Text { id: tipT; x: 10; y: 7; width: Math.min(300, implicitWidth); wrapMode: Text.WordWrap; text: modelData[2]
-                                                   color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.4 } }
+                                HintArea { text: modelData[2]; raw: true; cursorShape: Qt.ArrowCursor; acceptedButtons: Qt.NoButton }      // its hint in the window's box, never cut (1.42.0)
                             }
                         }
                     }
@@ -584,13 +625,14 @@ Item {
                             width: parent.width; height: Math.max(32, chartKey.y + chartKey.height)
                             Segmented { id: chartSeg; objectName: "chartKind"; model: ["FPS", "Frame time", "Temperatures"]; index: chartBox.temps ? 2 : chartBox.ft ? 1 : 0
                                         onPicked: function (i) { page.chartKind = ["fps", "ft", "temp"][i] } }
-                            Flow { id: chartKey; x: chartSeg.width + 16; y: 8; width: parent.width - x; spacing: 14; layoutDirection: Tr.rtl ? Qt.LeftToRight : Qt.RightToLeft
+                            InfoDot { id: chartDot; term: ({fps: "fps", ft: "ft"})[page.chartKind] || ""; x: chartSeg.width + 8; y: 8 }
+                            Flow { id: chartKey; x: chartSeg.width + 34; y: 8; width: parent.width - x; spacing: 14; layoutDirection: Tr.rtl ? Qt.LeftToRight : Qt.RightToLeft
                                   Repeater {
                                       model: chartBox.temps ? [[Tokens.cpu, Tr.t("Processor")], [Tokens.gpu, Tr.t("Graphics")]]
-                                             : chartBox.ft ? [[Tokens.blue, Tr.t("Slowest frames")]].concat(chartBox.med ? [[Tokens.gpu, Tr.t("Typical frame")]] : [])
+                                             : chartBox.ft ? [[Tokens.blue, Tr.t("Slowest frames")]].concat(chartBox.med ? [[Tokens.gpu, Tr.t("Usual frames")]] : [])
                                              : [[Tokens.blue, Tr.t("This session")]].concat(
-                                                                  page.known(page.rep.low1) ? [[Tokens.text, Tr.t("1% low"), "dash"]] : [],
-                                                                  (chartBox.ch.drops || []).length ? [[Tokens.danger, Tr.t("Sharp drop"), "dot"]] : [])
+                                                                  page.known(page.rep.low1) ? [[Tokens.text, Tr.t("1% Low"), "dash"]] : [],
+                                                                  (chartBox.ch.drops || []).length ? [[Tokens.danger, Tr.t("FPS fell suddenly"), "dot"]] : [])
                                       Row { spacing: 6
                                             Rectangle { width: modelData[2] === "dot" ? 8 : 10; height: modelData[2] === "dot" ? 8 : modelData[2] === "dash" ? 2 : 3
                                                         radius: modelData[2] === "dot" ? 4 : 1.5; color: modelData[0]; opacity: modelData[2] === "dash" ? 0.75 : 1
@@ -624,7 +666,7 @@ Item {
                                                   opacity: page.leftOut(modelData) ? 0.45 : 0.9 }
                                       Text { text: Tr.t(page.stateNames[modelData] || ""); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } }
                             }
-                            Text { visible: chartBox.ft; text: Tr.t("Lower and flatter is smoother."); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2 }
+                            Text { visible: chartBox.ft; text: Tr.t("The lower and flatter the line, the smoother the game."); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2 }
                         }
                     }
                     Column {                                 // the whole width (1.41.1)
@@ -635,14 +677,10 @@ Item {
                             visible: (page.rep.whatif || []).length + (page.rep.tips || []).length > 0
                             width: parent.width; height: visible ? 16 : 0
                             Row { x: 6; spacing: 6
-                                Text { text: Tr.t("What would likely help"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
-                                Icon { name: "info"; size: 13; color: tipMa.containsMouse || page.tipOpen ? Tokens.accent : Tokens.dim; anchors.verticalCenter: parent.verticalCenter
-                                       MouseArea { id: tipMa; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                                   onClicked: page.tipOpen = !page.tipOpen } } }
+                                Text { text: Tr.t("What you can do"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
+                                Icon { name: "info"; size: 13; color: tipMa.containsMouse ? Tokens.accent : Tokens.dim; anchors.verticalCenter: parent.verticalCenter
+                                       HintArea { id: tipMa; anchors.margins: -6; text: "These come from what was measured in this session. They are ideas, not promises." } } }
                         }
-                        Text { visible: page.tipOpen || tipMa.containsMouse; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
-                               font.family: Tokens.font; font.pointSize: 8.3; lineHeight: 1.1
-                               text: Tr.t("Worked out from what this session measured. These are directions, not promises - Lmonitor never guesses exact FPS.") }
                         ListGroup {
                             visible: (page.rep.whatif || []).length + (page.rep.tips || []).length > 0
                             width: parent.width; inset: true
@@ -687,7 +725,7 @@ Item {
                                     .filter(function (k) { return page.sm.share[k] >= 0.05 })
                                     .sort(function (a, b) { return page.sm.share[b] - page.sm.share[a] })
                                 visible: limRows.length > 1              // one limit alone: the sentence on top says it
-                                width: twoCol.cw; inset: true; title: "What limited the game"
+                                width: twoCol.cw; inset: true; title: "What decided the FPS"
                                 side: page.sm ? Tr.line(Tr.t("of the played time") + " " + page.mmss(page.sm.play_secs)) : ""
                                 Repeater {
                                     model: limGroup.limRows
@@ -713,9 +751,9 @@ Item {
                             ListGroup {                              // every drop: when, how far, the likely cause, how sure, a tip
                                 objectName: "smartDrops"
                                 visible: !!(page.sm && (page.sm.drops || []).length)
-                                width: twoCol.cw; inset: true; title: "Drops"
+                                width: twoCol.cw; inset: true; title: "When FPS fell"
                                 side: page.sm && page.sm.ref ? Tr.line(Tr.t("under") + " " + Math.round(page.sm.ref * 0.75) + " FPS · "
-                                                                       + Tr.t(page.sm.ref_kind === "cap" ? "75% of the cap" : page.sm.ref_kind === "normal" ? "75% of this game's normal" : "75% of this session's usual")) : ""
+                                                                       + Tr.t(page.sm.ref_kind === "cap" ? "75% of the FPS lock" : page.sm.ref_kind === "normal" ? "75% of what is usual in this game" : "75% of what was usual in this session")) : ""
                                 Repeater {
                                     model: page.sm ? (page.sm.drops || []) : []
                                     Item {
@@ -730,7 +768,7 @@ Item {
                                                 Rectangle { readonly property color tone: modelData.conf === "high" ? Tokens.good : modelData.conf === "medium" ? Tokens.accent : Tokens.dim
                                                             width: confT.implicitWidth + 14; height: 18; radius: 6; color: Tokens.tint(tone, 0.14); anchors.verticalCenter: parent.verticalCenter
                                                             Text { id: confT; anchors.centerIn: parent; color: parent.tone; font.family: Tokens.font; font.pointSize: 7.4; font.weight: Font.DemiBold
-                                                                   text: Tr.t(modelData.conf === "high" ? "sure" : modelData.conf === "medium" ? "likely" : "not visible") } } }
+                                                                   text: Tr.t(modelData.conf === "high" ? "sure" : modelData.conf === "medium" ? "likely" : "not known") } } }
                                             Text { width: parent.width; wrapMode: Text.WordWrap; text: page.both(modelData.text); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9 }
                                             Text { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: page.both(modelData.tip); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
                                         }
@@ -770,13 +808,13 @@ Item {
                             }
                         }
                     }
-                    Disclose { id: detailsOpen; objectName: "sessionDetails"; bar: true; icon: "graph"; text: "All measurements" }      // for those who want every number
+                    Disclose { id: detailsOpen; objectName: "sessionDetails"; bar: true; icon: "graph"; text: "All numbers" }      // for those who want every number
                     Column {
                         visible: detailsOpen.open
                         width: parent.width; spacing: 16
                         ListGroup {                              // the same game over time
                             visible: (page.rep.trend || []).length > 0
-                            width: parent.width; title: "Compared with your earlier sessions of this game"; inset: true
+                            width: parent.width; title: "Against your earlier sessions of this game"; inset: true
                             Repeater {
                                 model: page.rep.trend || []
                                 ListRow { first: index === 0; title: modelData.label; note: modelData.text
@@ -784,21 +822,23 @@ Item {
                             }
                         }
                         Repeater {                           // every measured number, in cards (1.41.1); nothing the report shows on top
-                            model: detailsOpen.open ? (page.rep.details.groups || []) : []
+                            model: detailsOpen.open ? ((page.rep.details || {}).groups || []) : []
                             Column {
                                 id: mg
                                 objectName: "measureGroup"
                                 readonly property var items: modelData.items || []
                                 width: parent.width; spacing: 8
                                 Text { x: 6; text: Tr.t(modelData.title); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
-                                Grid {
+                                Flow {                       // up to 4 in a row, the rows as even as they can be: never one card alone beside a gap
                                     id: mGrid
-                                    width: parent.width; columns: Math.max(2, Math.min(mg.items.length, Math.floor((width + 10) / 180))); columnSpacing: 10; rowSpacing: 10
+                                    readonly property int most: width >= 710 ? 4 : 2
+                                    width: parent.width; spacing: 10
                                     Repeater {
                                         model: mg.items
                                         Rectangle {
-                                            width: (mGrid.width - 10 * (mGrid.columns - 1)) / mGrid.columns; height: 84; radius: Tokens.radius; color: Tokens.well
-                                            Text { x: 14; y: 11; width: parent.width - 28; elide: Text.ElideRight; text: Tr.t(modelData.label); color: Tokens.sub
+                                            width: page.cardWidth(index, mg.items.length, mGrid.most, mGrid.width); height: 84; radius: Tokens.radius; color: Tokens.well
+                                            InfoDot { term: Terms.of(modelData.label); anchors.right: parent.right; anchors.rightMargin: 10; y: 10 }
+                                            Text { x: 14; y: 11; width: parent.width - 44; elide: Text.ElideRight; text: Tr.t(modelData.label); color: Tokens.sub
                                                    font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
                                             Text { x: 14; y: 30; width: parent.width - 28; elide: Text.ElideRight; text: Tr.t(modelData.value); color: Tokens.text
                                                    font.family: Tokens.fontDisplay; font.pixelSize: modelData.value.length > 14 ? 14 : 19; font.weight: Font.Bold }
@@ -815,14 +855,15 @@ Item {
                             objectName: "measureChecks"
                             visible: ((page.rep.details || {}).checks || []).length > 0
                             width: parent.width; spacing: 8
-                            Text { x: 6; text: Tr.t("Checks"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
-                            Grid {
+                            Text { x: 6; text: Tr.t("What Lmonitor checked"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
+                            Flow {
                                 id: ckGrid
-                                width: parent.width; columns: width >= 720 ? 2 : 1; columnSpacing: 10; rowSpacing: 10
+                                readonly property int most: width >= 720 ? 2 : 1
+                                width: parent.width; spacing: 10
                                 Repeater {
-                                    model: detailsOpen.open ? (page.rep.details.checks || []) : []
+                                    model: detailsOpen.open ? ((page.rep.details || {}).checks || []) : []
                                     Rectangle {
-                                        width: (ckGrid.width - 10 * (ckGrid.columns - 1)) / ckGrid.columns; height: Math.max(74, ckT.y + ckT.height + 12); radius: Tokens.radius; color: Tokens.well
+                                        width: page.cardWidth(index, ((page.rep.details || {}).checks || []).length, ckGrid.most, ckGrid.width); height: Math.max(74, ckT.y + ckT.height + 12); radius: Tokens.radius; color: Tokens.well
                                         Text { x: 14; y: 13; width: parent.width - 28 - ckTag.width - 8; elide: Text.ElideRight; text: Tr.t(modelData.title); color: Tokens.text
                                                font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
                                         Tag { id: ckTag; anchors.right: parent.right; anchors.rightMargin: 12; y: 11; text: Tr.t(modelData.word)
@@ -835,8 +876,8 @@ Item {
                         }
                         ListGroup {                          // the programs that really pressured the PC
                             visible: ((page.rep.details || {}).apps || []).length > 0
-                            width: parent.width; title: "Background apps that were busy"; inset: true
-                            Repeater { model: detailsOpen.open ? (page.rep.details.apps || []) : []
+                            width: parent.width; title: "Programs that were busy during the game"; inset: true
+                            Repeater { model: detailsOpen.open ? ((page.rep.details || {}).apps || []) : []
                                        ListRow { first: index === 0; title: modelData.name; value: "CPU " + modelData.cpu + "  ·  RAM " + modelData.ram } }
                         }
                     }

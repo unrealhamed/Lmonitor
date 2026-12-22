@@ -83,7 +83,7 @@ def _make_tray(app, win, bridge, backend, ico):
     menu.addSeparator()
     menu.addAction(a_exit)
     # the menu speaks the window's language (1.29.0; it was English only)
-    TEXTS = {"fa": ("باز کردن Lmonitor", "نمایش اورلی", "چرا رایانه‌ام کند است؟", "خروج"),
+    TEXTS = {"fa": ("باز کردن Lmonitor", "نمایش اورلی", "چرا کامپیوترم کند است؟", "خروج"),
              "en": ("Open Lmonitor", "Show overlay", "Why is my PC slow?", "Exit")}
 
     def menu_texts():
@@ -123,7 +123,7 @@ def _make_tray(app, win, bridge, backend, ico):
             told.append(1)
             fa = backend.settings["language"] == "fa"
             tray.showMessage("Lmonitor", "Lmonitor همین‌جا روشن است. برای باز کردن روی آیکون بزن و برای خروج راست‌کلیک کن." if fa else
-                             "Still running here. Click the icon to open it, right-click to exit.", QSystemTrayIcon.MessageIcon.Information, 4000)
+                             "Lmonitor is still on, here. Click the icon to open it. Right-click to exit.", QSystemTrayIcon.MessageIcon.Information, 4000)
     win.visibleChanged.connect(on_visibility)
     return tray
 
@@ -225,8 +225,8 @@ def _run():
         def told(version):
             fa = backend.settings["language"] == "fa"
             tray.showMessage("Lmonitor",
-                             ("نسخهٔ جدید %s آماده است. برای نصب، Lmonitor را باز کن." if fa else
-                              "Version %s is available. Open Lmonitor to install it.") % version,
+                             ("نسخه‌ی جدید %s آماده است. برای نصب، Lmonitor را باز کن." if fa else
+                              "The new version %s is ready. Open Lmonitor to install it.") % version,
                              QSystemTrayIcon.MessageIcon.Information, 8000)
         bridge.updateFound.connect(told)
         # a warning about the hardware (see engine.Alerts): shown next to the clock
@@ -238,6 +238,7 @@ def _run():
     # Started by Windows at sign-in, the taskbar is often not ready yet: then there was no
     # icon at all and Lmonitor ran invisibly ("it does not start with Windows"). Now it
     # tries again every 2 s for 3 minutes; if there is still no taskbar, the window opens.
+    bridge.window_id = int(win.winId())
     bridge.tools.main_window = win             # "Save as picture" draws this window
     tray = _make_tray(app, win, bridge, backend, ico)
     if tray is not None:

@@ -111,7 +111,7 @@ Item {
                     model: tile.it.lines || []
                     Row { spacing: 3
                           Rectangle { width: 6; height: 6; radius: 3; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                          Text { text: modelData.name; color: Qt.rgba(1, 1, 1, 0.62); font.family: hud.labelFont
+                          Text { text: Tr.t(modelData.name); color: Qt.rgba(1, 1, 1, 0.62); font.family: hud.labelFont
                                  font.pixelSize: hud.titlePx } }
                 }
             }

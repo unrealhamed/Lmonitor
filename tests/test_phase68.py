@@ -215,7 +215,7 @@ chk("desktop: every cooler channel (CPU / OPT / pump / AIO) is the cooler's, not
 chk("desktop: the second M.2 drive is named and can be clicked", "visible: sc.nvmes.length > 1; opacity: sc.tagK" in ds
     and '[sc.m2Parts[1] || "nvme", 214 - 4, 400,' in ds)
 chk("desktop: the 'Case fans' click area is where the label really is", '["fans", caseTag.x, caseTag.y, caseTag.width, caseTag.height, true]' in ds)
-chk("laptop: memory built onto the board still gets its label", "visible: sc.slots > 0 || !!lv.ram" in ls and "no memory slots reported" in ls)
+chk("laptop: memory built onto the board still gets its label", "visible: sc.slots > 0 || !!lv.ram" in ls and "RAM slots not known" in ls)
 pn = read("lmonitor", "qt", "qml", "yourpc", "Panel.qml")
 chk("fans panel marks the cooler's channels", 'Tr.t(" (cooler)")' in pn)
 import json as _json, re as _re

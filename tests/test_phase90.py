@@ -49,7 +49,7 @@ chk("a cool processor held by its power limit keeps its score", c.state == "done
 c, _ = run("cpu", 300, c_temp=90, c_clk=lambda s: 4000 if s < 35 else 2600)
 chk("... a hot one that slows down loses points", c.result["cpu_score"] < 40)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("Persian texts of the new results", all(x in fa for x in ("The graphics card's test did not start.", "The PC itself held the processor at about", "performance mode may allow more.")))
+chk("Persian texts of the new results", all(x in fa for x in ("The graphics card's test did not start.", "The PC lets the processor use only about", "performance mode may make it faster.")))
 
 fp = read("lmonitor", "engine", "fps.py")
 chk("PresentMon is asked for frame types and PC latency", '"--track_frame_type"' in fp and '"--track_pc_latency"' in fp)
@@ -62,14 +62,14 @@ f = [60.0] * n; f[150] = f[151] = 20.0
 r = S.analyze(dict(base, fps=f), None, 144)
 chk("... a drop in the middle still is", len(r["drops"]) == 1)
 r["drops"].append(dict(r["drops"][0], at=596))
-chk("saved analyses follow the same rule", len(S.today(r, 598)["drops"]) == 1 and "1 drop" in S.today(r, 598)["verdict"][0])
+chk("saved analyses follow the same rule", len(S.today(r, 598)["drops"]) == 1 and "slowed down once" in S.today(r, 598)["verdict"][0])
 be = read("lmonitor", "backend.py")
 chk("a session at the player's own cap is not marked slow", 'get("main") == "cap"' in be)
 
 chk("battery: Windows' report when the first question fails", "powercfg /batteryreport" in read("lmonitor", "engine", "appinfo.py")
     and "battery_wmi" in be)
 chk("drive temperature: Windows' own reading as a fallback", "tp = wt[str(d.get" in be)
-ex = E.PartGrades.split_scan([{"id": "ev_other", "area": "Event Log", "sev": "info", "title": "x"}])[1]
+ex = E.PartGrades.split_scan([{"id": "startup", "area": "Startup", "sev": "notice", "title": "x"}])[1]
 chk("Good to know: a plain sentence in both languages", len(ex[0]["plain"]) == 2 and all(ex[0]["plain"]))
 chk("Persian engine lines are marked right-to-left", all("Tr.line(pair[1])" in read("lmonitor", "qt", "qml", "pages", p)
     for p in ("SessionsPage.qml", "ReportsPage.qml")))
@@ -77,7 +77,7 @@ hw = read("lmonitor", "qt", "qml", "pages", "HardwarePage.qml")
 chk("Hardware: this computer under the parts", hw.index("---- the parts") < hw.index("---- this PC") < hw.index("1.40.4: the cooling"))
 chk("names with accented letters stay in one piece in Persian lines (Ragnarok with o-umlaut)",
     read("lmonitor", "qt", "qml", "Lmonitor", "Tr.qml").count("\\u00C0-\\u024F") >= 4)
-chk("a slower but cool processor is not said to have kept its speed", "The processor stayed cool enough under a full load." in be and "The processor stayed cool enough under a full load." in fa)
+chk("a slower but cool processor is not said to have kept its speed", "The processor stayed cool enough while fully busy." in be and "The processor stayed cool enough while fully busy." in fa)
 chk("graphics load: the picture's numbers cannot run away (it went black)", "clamp(m * v + add" in read("lmonitor", "qt", "qml", "gpuload.frag"))
 # ---- no time limit, hot spot, gliding bars
 def endless(secs, stop=True, **snap):

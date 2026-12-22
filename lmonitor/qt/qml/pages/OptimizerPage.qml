@@ -21,7 +21,7 @@ Item {
             Column {
                 width: parent.width; spacing: 10
                 // read again each time the page opens (tools.setPage); the icon does it now
-                SectionTitle { objectName: "optRefresh"; text: "Quick presets"; refresh: true; busy: page.busy; onRefreshed: tools.optRefresh(); z: 5 }
+                SectionTitle { objectName: "optRefresh"; text: "Ready-made choices"; refresh: true; busy: page.busy; onRefreshed: tools.optRefresh(); z: 5 }
                 Row {                                        // ---- the presets, side by side
                     id: presets
                     width: parent.width; spacing: 14
@@ -45,15 +45,15 @@ Item {
                                 Repeater { model: modelData.steps
                                     Text { width: pc.width; wrapMode: Text.Wrap; text: Tr.t(modelData); color: Tokens.sub
                                            font.family: Tokens.font; font.pointSize: 8.6 } }
-                                Text { visible: modelData.steps.length === 0 && modelData.note === ""; text: Tr.t("Already set - nothing to change."); color: Tokens.sub
+                                Text { visible: modelData.steps.length === 0 && modelData.note === ""; text: page.o.refreshed === true ? Tr.t("Everything is already set this way.") : Tr.t("Working…"); color: Tokens.sub
                                        font.family: Tokens.font; font.pointSize: 8.6 }
                                 Text { visible: modelData.note !== ""; width: pc.width; wrapMode: Text.Wrap; text: Tr.t(modelData.note)
                                        color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
                             }
-                            ConfirmButton { x: 18; y: parent.height - 46; primary: modelData.steps.length > 0
-                                            label: modelData.steps.length ? Tr.line(Tr.t("Apply ") + modelData.steps.length + Tr.t(" change(s)")) : modelData.note !== "" ? Tr.t("Not available") : Tr.t("Applied")
+                            ConfirmButton { visible: page.o.refreshed === true; x: 18; y: parent.height - 46; primary: modelData.steps.length > 0
+                                            label: modelData.steps.length ? Tr.line(Tr.t("Apply ") + modelData.steps.length + Tr.t(modelData.steps.length === 1 ? " change" : " changes")) : modelData.note !== "" ? Tr.t("Not available") : Tr.t("Applied")
                                             ready: !page.busy && modelData.steps.length > 0
-                                            question: Tr.line(Tr.t("Apply ") + modelData.steps.length + Tr.t(" change(s)?"))
+                                            question: Tr.line(Tr.t("Apply ") + modelData.steps.length + Tr.t(modelData.steps.length === 1 ? " change?" : " changes?"))
                                             onConfirmed: tools.optPreset(modelData.name) }
                         }
                     }
@@ -78,13 +78,13 @@ Item {
                         }
                     }
                     ListGroup {
-                        width: parent.width; title: "Power plan"
+                        width: parent.width; title: "Power mode"
                         ListRow {
                             readonly property var act: (page.o.plans || []).filter(function (x) { return x.active })[0] || null
-                            title: page.o.plans_ok ? (act ? act.name : "—") : "Windows did not list its power plans."
-                            note: !page.o.plans_ok ? "" : ({"Balanced": "Fast when it is needed, quiet when idle. Best for most people.", "High performance": "The processor stays fast. Warmer and louder.",
-                                    "Power saver": "Slower, with the longest time on battery.", "Silent": "The maker's quiet plan: slower fans, a little less speed.", "Turbo": "The maker's fastest plan: warmer and louder.",
-                                    "Performance": "The maker's everyday plan."})[act ? act.name : ""] || "Windows' own power plan: how fast the processor may run."
+                            title: page.o.refreshed !== true ? "Working…" : page.o.plans_ok ? (act ? act.name : "—") : "Windows did not give its list of power modes."
+                            note: !page.o.plans_ok ? "" : ({"Balanced": "Fast when needed, quiet when not. Best for most people.", "High performance": "The processor always stays fast. Warmer and louder.",
+                                    "Power saver": "Slower, but the battery lasts longest.", "Silent": "The maker's quiet mode: slower fans, a little less speed.", "Turbo": "The maker's fastest mode: warmer and louder.",
+                                    "Performance": "The maker's everyday mode."})[act ? act.name : ""] || "Decides how fast the processor may run."
                             Segmented {
                                 visible: page.o.plans_ok === true && (page.o.plans || []).length > 1
                                 model: (page.o.plans || []).map(function (p) { return p.name })
@@ -97,9 +97,9 @@ Item {
                 Column {
                     width: parent.w; spacing: 8
                     ListGroup {
-                        width: parent.width; title: "Startup programs"
+                        width: parent.width; title: "Programs that open with Windows"
                         side: { var a = page.o.startup || []; return a.length ? Tr.line(a.filter(function (x) { return x.enabled }).length + Tr.t(" of ") + a.length + Tr.t(" on")) : "" }
-                        ListRow { visible: (page.o.startup || []).length === 0; first: true; title: page.o.refreshed === false ? "Working…" : "No startup programs found." }
+                        ListRow { visible: (page.o.startup || []).length === 0; first: true; title: page.o.refreshed !== true ? "Working…" : "No program opens with Windows." }
                         Repeater {
                             model: page.o.startup || []
                             ListRow {
@@ -114,8 +114,8 @@ Item {
                         }
                     }
                     Text { x: 4; width: parent.width - 8; wrapMode: Text.Wrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.3
-                           text: Tr.t("Switching one off only stops it from starting with Windows. Nothing is deleted.") }
-                    Disclose { id: hist; text: "History" }
+                           text: Tr.t("Switching one off only stops it from opening with Windows. Nothing is deleted.") }
+                    Disclose { id: hist; text: "Changes so far" }
                     ListGroup {
                         visible: hist.open
                         width: parent.width
@@ -124,7 +124,7 @@ Item {
                             model: hist.open ? (page.o.history || []) : []
                             ListRow {
                                 first: index === 0
-                                title: modelData.title; note: Tr.line(modelData.when + " · " + Tr.t(modelData.status))
+                                title: modelData.title; note: Tr.line(Tr.date(modelData.t, true, true) + " · " + Tr.t(modelData.status))
                                 Pill { visible: modelData.undo; small: true; icon: "undo"; label: Tr.t("Undo"); onClicked: if (!page.busy) tools.optUndo(modelData.id) }
                             }
                         }

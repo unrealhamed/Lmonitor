@@ -62,9 +62,20 @@ Item {
                                         font.family: Tokens.fontDisplay; font.pixelSize: 19; font.weight: Font.DemiBold } }
                     }
                 }
-                Item {                                      // the last minute: both lines from the same bottom
-                    x: speeds.x + speeds.width + 30; y: 46; width: parent.width - x - 18; height: 86
-                    LiveTrace { anchors.fill: parent; keys: ["net_down", "net_up"]; colors: [Tokens.cyan, Tokens.orange]; floorTop: 65536; fillTop: 0.34 }
+                Item {                                      // the last minute: both lines from the same bottom, with a scale, the time and the two colours' names
+                    x: speeds.x + speeds.width + 30; y: 62; width: parent.width - x - 18; height: 72
+                                        LiveTrace { id: nowTrace; width: parent.width; height: parent.height; keys: ["net_down", "net_up"]; colors: [Tokens.cyan, Tokens.orange]; floorTop: 65536; fillTop: 0.34 }
+                    Rectangle { width: parent.width; height: 1; color: Tokens.line }
+                    Small { anchors.right: parent.right; y: -18; color: Tokens.dim
+                            text: Tr.line(Tr.t("Top of the chart: ") + "\u2066" + Scale.net(nowTrace.range[1], backend.settings.net_unit) + "\u2069") }
+                    Item { y: parent.height + 8; width: parent.width; height: 14
+                           Small { x: Tr.rtl ? parent.width - width : 0; color: Tokens.dim; text: Tr.t("30 seconds ago") }
+                           Small { x: Tr.rtl ? 0 : parent.width - width; color: Tokens.dim; text: Tr.t("now") }
+                           Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 16
+                                 Repeater { model: [[Tokens.cyan, "Download"], [Tokens.orange, "Upload"]]
+                                            Row { spacing: 6
+                                                  Rectangle { width: 8; height: 8; radius: 4; color: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
+                                                  Small { color: Tokens.dim; text: Tr.t(modelData[1]) } } } } }
                 }
                 Row { x: 18; y: 142; spacing: 6
                       Small { color: Tokens.dim; text: Tr.t("Since start-up") + ":" }
@@ -80,13 +91,13 @@ Item {
                     Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                            color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.3; font.weight: Font.DemiBold
                            text: page.d.state === "admin" ? Tr.t("Needs administrator rights")
-                                 : page.d.state === "error" ? Tr.t("Windows' records could not be read")
-                                 : Tr.t("Reading Windows' records...") }
+                                 : page.d.state === "error" ? Tr.t("Windows' internet list could not be read")
+                                 : Tr.t("Reading Windows' list...") }
                     Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                            color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9
-                           text: page.d.state === "admin" ? Tr.t("Windows keeps these records where only administrators can read them. Start Lmonitor normally (it asks for administrator rights).")
+                           text: page.d.state === "admin" ? Tr.t("Windows shows this list only to a program opened as administrator. Open Lmonitor the usual way and press Yes.")
                                  : page.d.state === "error" ? Tr.t(page.d.error || "")
-                                 : Tr.t("This takes a few seconds. Windows writes these records about once an hour, for the last 30 to 60 days.") }
+                                 : Tr.t("This takes a few seconds. Windows adds to its list about once an hour and keeps 30 to 60 days.") }
                 }
             }
 
@@ -100,7 +111,7 @@ Item {
                     Title { id: daysT; x: 18; y: 16; text: Tr.t("Days") }
                     // Windows' records are read when the page opens; this reads them again now
                     RefreshIcon { objectName: "netRefresh"; x: daysT.x + daysT.width + 6; anchors.verticalCenter: daysT.verticalCenter; busy: page.d.busy === true; onClicked: backend.netUsageRefresh() }
-                    Small { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: page.d.total ? Tr.line(Tr.t("Together ") + page.d.total) : "" }
+                    Small { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: page.d.total ? Tr.line(Tr.t("Total ") + page.d.total) : "" }
                     ListView {
                         id: dayList
                         x: 8; y: 50; width: parent.width - 16; height: parent.height - 60; clip: true
@@ -206,7 +217,7 @@ Item {
                     Pill { visible: page.d.part >= 0; anchors.right: parent.right; anchors.rightMargin: 14; y: 217 + dayCard.low; small: true; label: Tr.t("Whole day")
                            onClicked: backend.netUsagePart(page.d.part) }
                     Small { visible: (page.d.apps || []).length === 0; anchors.horizontalCenter: parent.horizontalCenter; y: 300 + dayCard.low
-                            text: page.d.partial ? Tr.t("Windows' records need administrator rights.") : Tr.t("Nothing was used in this time") }
+                            text: page.d.partial ? Tr.t("Administrator rights are needed to see each program.") : Tr.t("Nothing was used in this time") }
                     Column {
                         id: appsCol
                         x: 18; y: 256 + dayCard.low; width: parent.width - 36; spacing: 11
@@ -232,9 +243,9 @@ Item {
                 font.family: Tokens.font; font.pointSize: 8.3
                 // Windows' records could not be read: the numbers are Lmonitor's own count
                 text: page.d.partial
-                      ? (page.d.partial === "admin" ? Tr.t("Windows' records need administrator rights.")
-                                                    : Tr.t("Windows' records could not be read") + (page.d.error ? ": " + Tr.t(page.d.error) : ".")) + " " + Tr.t("Shown: what Lmonitor measured itself (totals only, no programs).")
-                      : Tr.t("Pick a day, a part of it, then an hour, to see which programs used the network.") + " " + Tr.line(Tr.t("Newest record from Windows: ") + (page.d.updated || "—"))
+                      ? (page.d.partial === "admin" ? Tr.t((page.d.apps || []).length > 1 ? "The list of programs is from the last reading as administrator." : "Administrator rights are needed to see each program.")
+                                                    : Tr.t("Windows' internet list could not be read") + (page.d.error ? ": " + Tr.t(page.d.error) : ".")) + " " + Tr.t((page.d.apps || []).length > 1 ? "Newer use is only counted as a total." : "Here you see only the total that Lmonitor counted itself.")
+                      : Tr.t("Choose a day, a part of it, then an hour. You then see which programs used the internet.") + " " + Tr.line(Tr.t("Newest entry from Windows: ") + (page.d.updated || "—"))
             }
         }
     }

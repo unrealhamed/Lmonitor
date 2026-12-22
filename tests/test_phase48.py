@@ -80,7 +80,7 @@ saved = next(x["summary"] for x in st.list() if x["id"] == sid)
 chk("session keeps the display mode shares and the overlay state", saved["present_modes"] ==
     {"Hardware: Independent Flip": 0.8, "Composed: Flip": 0.2} and saved["overlay"] is True)
 rows = [x for g in E.SessionView.measures(saved)["groups"] for x in g["items"]]
-chk("shown in the details", any(r["value"] == "Hardware: Independent Flip" and "80 %" in r["note"] for r in rows))
+chk("a name only Windows understands is not on the page (1.42.0)", not any("Independent Flip" in str(r["value"]) for r in rows))
 a = dict(saved, start=1.0, duration=600, benchmark=True, overlay=True, avg_fps=100.0)
 bb = dict(saved, start=9e9, duration=600, benchmark=True, overlay=False, avg_fps=110.0)
 chk("compare: overlay on -> off listed", "Overlay: on -> off" in E.SessionReport.compare(a, bb)["changed"])

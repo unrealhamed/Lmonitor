@@ -153,19 +153,19 @@ Item {
 
     DLabel { id: lFans; ly: 270; px: 441; py: 265; delay: 900; name: "Fans"
              value: F.fans(dv.fans)
-             sub: !dv.fans.length ? Tr.t("Speed not reported") : F.avg(dv.fans) <= 0 ? Tr.t("stopped: the laptop is cool")
+             sub: !dv.fans.length ? Tr.t("Speed not known") : F.avg(dv.fans) <= 0 ? Tr.t("off: the laptop is cool")
                                   : (dv.lv.fan_names || []).join(" / ") }
     // the heatsink has no sensor: estimated from the chips (fmt.js heatsink), always marked so
     readonly property var sinkT: F.heatsink(c.temp, c.power, hasGpu ? g.temp : null, hasGpu ? g.power : null)
     DLabel { id: lPipes; ly: 170; px: 322; py: 209; delay: 1000; name: "Heatsink"; valueColor: Tokens.ypTemp(dv.sinkT, "gpu")
              value: F.known(dv.sinkT) ? "≈ " + dv.sinkT + " °C" : F.DASH
              sub: Tr.line(Tr.t("estimated") + " · " + Tr.t(dv.hasGpu ? "one cooler for both chips" : "one cooler")) }
-    DLabel { id: lCpu; ly: 360; px: 272; py: 363; delay: 1100; valueColor: Tokens.ypHeat
+    DLabel { id: lCpu; ly: 360; px: 272; py: 363; delay: 1100; valueColor: Tokens.ypTemp(dv.c.temp, "cpu")
              opacity: dv.hasGpu && dv.onGpu ? 0.45 : 1
              Behavior on opacity { NumberAnimation { duration: 400 } }
              name: "CPU" + (dv.cd.model ? " · " + dv.cd.model : ""); value: F.temp(dv.c.temp)
              sub: F.join([F.known(dv.c.use) ? F.pct(dv.c.use) : "", dv.cd.cores ? Tr.line(dv.cd.cores + Tr.t(" cores")) : ""]) }
-    DLabel { id: lGpu; visible: dv.hasGpu; ly: 450; px: 355; py: 411; delay: 1200; valueColor: Tokens.ypWarm
+    DLabel { id: lGpu; visible: dv.hasGpu; ly: 450; px: 355; py: 411; delay: 1200; valueColor: Tokens.ypTemp(dv.g.temp, "gpu")
              opacity: dv.onGpu ? 1 : 0.45
              Behavior on opacity { NumberAnimation { duration: 400 } }
              name: "GPU · " + F.shortGpu(dv.gd.name); value: F.temp(dv.g.temp)

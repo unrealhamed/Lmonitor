@@ -207,15 +207,15 @@ class Metrics:
     # group name, [(key, menu label, column width in the vertical layout)]
     GROUPS = [
         ("FPS", [("fps", "FPS", 5), ("avg", "Average", 8),
-                 ("low", "1% Low", 9), ("ft", "Frametime", 8),
+                 ("low", "1% Low", 9), ("ft", "Frame time", 8),
                  ("graph", "Graph", 0)]),
-        ("GPU", [("g_use", "Usage", 5), ("g_temp", "Temp", 6), ("g_hot", "Hot spot", 6),
-                 ("g_pow", "Power", 5), ("g_clk", "Clock", 8),
+        ("GPU", [("g_use", "Usage", 5), ("g_temp", "Temperature", 6), ("g_hot", "Hot spot", 6),
+                 ("g_pow", "Power", 5), ("g_clk", "Speed", 8),
                  ("g_mem", "VRAM", 11)]),
-        ("CPU", [("c_use", "Usage", 5), ("c_temp", "Temp", 6),
-                 ("c_pow", "Power", 5), ("c_clk", "Clock", 8)]),
+        ("CPU", [("c_use", "Usage", 5), ("c_temp", "Temperature", 6),
+                 ("c_pow", "Power", 5), ("c_clk", "Speed", 8)]),
         ("RAM", [("r_use", "Usage", 5), ("r_amt", "Used", 12),
-                 ("r_swap", "Swap", 16)]),
+                 ("r_swap", "RAM reserve", 16)]),
         ("NET", [("n_down", "Download", 11), ("n_up", "Upload", 11)]),
         # 1.28.2: every fan the PC reports, each with its own name and speed
         ("FAN", [("fans", "Fan speeds", 22)]),
@@ -319,6 +319,11 @@ class Hud:
 
 
 # =============================================================== Thresholds
+def proposals():
+    """The design proposals being looked at (docs/PROPOSALS.md), "P7,P8": off for everybody; tools/review sets it."""
+    return [x for x in os.environ.get("LMONITOR_PROPS", "").split(",") if x]
+
+
 class Thresholds:
     """(limit, color): the first limit the value reaches wins, else white.
 
@@ -501,6 +506,7 @@ class Settings:
                 # the three first-run screens (components/Onboarding.qml, 1.41.0): "pending" only on a new
                 # install (Settings.__init__), so people who update never see them
                 "onboard": "done",
+                "ses_intro": True,      # 1.42.0: the one line on top of Sessions that says what the page is (closed with its x)
                 "err_offer": True,      # 1.41.0: offer to report a new error (never sent by itself)
                 "cool_remind": False, "cool_reminded": 0,     # 1.41.1: remind of a cooling test every 3 months (when it last did)
                 "err_seen": -1,         # error.log's size when last looked at (-1: not yet; old errors are not offered)
@@ -516,8 +522,8 @@ class Settings:
                 "game_names": {},
                 "game_titles": {},                 # 1.41.1: exe -> the game's own name, read from its file (Sessions)
                 # Home page: "yourpc" (the drawing of this PC) or "classic" (the 1.22 cards);
-                # motion (1.41.0: two choices): "full", or "saver" (1.40.4: everything still moves, but 30 steps
-                # a second - about half the processor). The old "auto" -> "full", "reduced" -> "saver".
+                # motion (1.41.0: two choices): "full", or "saver" (1.40.4: 30 steps a second - about half
+                # the processor; 1.42.0: and no air specks / heat dashes on the Home map). The old "auto" -> "full", "reduced" -> "saver".
                 "home_style": "yourpc", "motion": "full",
                 # Graphs page (1.40.0): the lines on the combined chart (keys of graph_series;
                 # "fan:<name>" for a fan), the ones hidden for now, and the time range in seconds
@@ -544,7 +550,7 @@ class Settings:
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
                   "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "f9_on", "onboard",
-                  "err_offer", "err_seen", "cool_remind", "cool_reminded")
+                  "err_offer", "ses_intro", "err_seen", "cool_remind", "cool_reminded")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
@@ -851,6 +857,7 @@ class Settings:
             if cfg[P + "pos"] == "custom" and cfg[P + "x"] is None:
                 cfg[P + "pos"] = "tr"
         # ---- safe mode / window look
+        cfg["ses_intro"] = cfg.get("ses_intro") is not False
         if cfg["safe_mode"] not in ("auto", "always", "off"):
             cfg["safe_mode"] = "auto"
         if cfg["ui_scale"] not in Theme.UI_SCALES or isinstance(cfg["ui_scale"], bool):
@@ -891,6 +898,17 @@ class Settings:
                 write_file(Paths.CFG_FILE, json.dumps(out))
         except Exception:
             Logger.error("settings save")
+
+    # the overlay settings that "Put the overlay settings back" does not touch: shown or not
+    OVERLAY_STAY = ("on", "hud_on", "hud2_on")
+
+    def reset_overlay(self):
+        """The overlays' look, place and numbers back to the start. Everything else stays -> the changed keys."""
+        keys = [k for k in self.profile_keys() + ("look", "bg", "palette", "font", "weight", "label_weight", "value_color", "ov_preset", "ov_custom")
+                if k not in self.OVERLAY_STAY]
+        for k in keys:
+            self.data[k] = deepcopy(self.DEFAULTS[k])
+        return keys
 
     def reset(self):
         seen, onboard = self.data.get("seen_version", ""), self.data.get("onboard", "done")

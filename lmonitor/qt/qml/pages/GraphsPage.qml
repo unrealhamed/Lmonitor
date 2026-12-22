@@ -8,7 +8,7 @@ import "../yourpc/fmt.js" as F
 // its own scale (temperature, usage, power, frame rate, network, fan speed), so different units
 // are never drawn against one shared, misleading scale. Ready-made sets on the side; the chosen
 // lines, hidden lines and the time range (real time or one minute) are remembered. Every value is a real reading
-// (backend.graphs); a reading that is missing leaves a gap and says "No sensor data".
+// (backend.graphs); a reading that is missing leaves a gap and says "No number yet".
 Item {
     id: page
     readonly property var ranges: [{s: 0, n: "Real time"}, {s: 60, n: "1 min"}]
@@ -53,10 +53,10 @@ Item {
     readonly property var fanNames: fanKey === "" ? [] : fanKey.split("\u0001")
     readonly property var fanColors: ["#8E8E93", "#5E9EA0", "#B08D57", "#7C83B0"]
     readonly property var all: base.concat(fanNames.map(function (n, i) {
-        return {key: "fan:" + n, title: n, unit: "rpm", color: fanColors[i % fanColors.length], raw: true} }))
+        return {key: "fan:" + n, title: n, unit: "rpm", color: fanColors[i % fanColors.length]} }))
     function metric(key) {
         for (var i = 0; i < all.length; ++i) if (all[i].key === key) return all[i]
-        if (key.indexOf("fan:") === 0) return {key: key, title: key.substring(4), unit: "rpm", color: fanColors[0], raw: true}
+        if (key.indexOf("fan:") === 0) return {key: key, title: key.substring(4), unit: "rpm", color: fanColors[0]}
         return null
     }
     function values(key) { return (key.indexOf("fan:") === 0 ? (d.fans || {})[key.substring(4)] : d[key]) || [] }
@@ -69,6 +69,8 @@ Item {
         for (var i = vals.length - 1; i >= 0; --i) if (vals[i] !== null && vals[i] !== undefined) return vals[i]
         return null
     }
+    // the readings inside the chart's frame: the oldest slots wait outside it (the chart is drawn a little late)
+    function inView(vals) { var x = d.extra || 0; return x > 0 && vals.length > points ? vals.slice(Math.max(0, vals.length - points - Math.ceil(((slowLine ? d.slow_ms : d.delay_ms) || 0) / slotMs) - 1)) : vals }
     function fmt(m, v) {
         if (v === null || v === undefined) return "—"
         var u = units[m.unit]
@@ -101,7 +103,7 @@ Item {
     // readings; loads: 0-100; the rest from 0
     function laneScale(l, tall) {
         var u = units[l.unit], lo = 1e15, hi = -1e15, parts = tall ? 5 : 3
-        l.items.forEach(function (it) { page.values(it.key).forEach(function (v) {
+        l.items.forEach(function (it) { page.inView(page.values(it.key)).forEach(function (v) {
             if (v !== null && v !== undefined) { if (v < lo) lo = v; if (v > hi) hi = v } }) })
         var none = lo > hi
         if (u.fixed) return Scale.nice(0, u.fixed, {parts: tall ? 4 : 2, suffix: u.suffix, fixed: true})
@@ -113,6 +115,7 @@ Item {
     function stats(key) {
         var lo = 1e15, hi = -1e15, sum = 0, n = 0
         var a = (key.indexOf("fan:") === 0 ? (shownD.fans || {})[key.substring(4)] : shownD[key]) || []
+        a = inView(a)
         for (var i = 0; i < a.length; ++i) { var v = a[i]; if (v === null || v === undefined) continue
                                              if (v < lo) lo = v; if (v > hi) hi = v; sum += v; ++n }
         return n ? [nowOf(key), lo, sum / n, hi] : [null, null, null, null]
@@ -141,7 +144,7 @@ Item {
     Column {                                   // the ready-made sets
         id: side
         width: page.sideW; spacing: 10
-        SectionTitle { text: "Presets" }
+        SectionTitle { text: "Ready-made graphs" }
         Card {
             width: parent.width; height: presetCol.height
             Column {
@@ -162,8 +165,9 @@ Item {
                                color: Tokens.text; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold
                                text: { var k = parent.keys      // the first of its lines that has a reading; the fans: all of them, as on every page
                                        if (modelData.name === "Fan speed") return F.fans(k.map(page.nowOf))
+                                       if (modelData.name === "Gaming" && page.nowOf("fps") === null) return Tr.t("No game")
                                        for (var i = 0; i < k.length; ++i) { var m = page.metric(k[i]), v = m ? page.nowOf(k[i]) : null
-                                                                            if (v !== null && v !== undefined) return page.fmt(m, v) }
+                                                                            if (v !== null && v !== undefined) return page.fmt(m, v) + (k[i] === "fps" ? " FPS" : "") }
                                        return "—" } }
                         MouseArea { id: pMa; anchors.fill: parent; hoverEnabled: true; enabled: parent.keys.length > 0
                                     cursorShape: Qt.PointingHandCursor
@@ -173,7 +177,7 @@ Item {
             }
         }
         Text { x: 4; width: parent.width - 8; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4; lineHeight: 1.15
-               text: Tr.t("A preset fills the chart. Add or remove single lines on the chart itself.") }
+               text: Tr.t("Choose one to fill the graph. You can add or remove lines yourself.") }
     }
 
     Card {                                     // the chart
@@ -267,7 +271,7 @@ Item {
                            font.family: Tokens.font; font.pointSize: 8; font.weight: Font.DemiBold }
                     Text { visible: parent.empty; anchors.centerIn: parent; color: Tokens.dim
                            font.family: Tokens.font; font.pointSize: 9
-                           text: modelData.unit === "fps" ? Tr.t("No game in front") : Tr.t("No sensor data") }
+                           text: modelData.unit === "fps" ? Tr.t("No game is open") : Tr.t("No number yet") }
                 }
             }
             Text { visible: page.lanes.length === 0; anchors.centerIn: parent; color: Tokens.dim
@@ -311,20 +315,28 @@ Item {
         }
         Text { id: foot; x: 18; y: nums.y + nums.height + 12; width: parent.width - 36; wrapMode: Text.WordWrap; color: Tokens.dim
                font.family: Tokens.font; font.pointSize: 8.4
-               text: (page.lines.indexOf("fps") >= 0 ? Tr.t("FPS needs a game in front.") + " " : "")
-                     + Tr.t("Lines with different units get their own band and scale. Click a name to hide its line.") }
+               text: (page.lines.indexOf("fps") >= 0 ? Tr.t("FPS shows when a game is open.") + " " : "")
+                     + Tr.t("Click a name to hide its line.") }
 
         Rectangle {                            // + Add: every reading, with a tick for the ones on the chart
-            id: addMenu
+            id: addMenu; objectName: "addMenu"
             property bool open: false
             visible: open
             z: 5
             x: Math.min(parent.width - width - 12, pills.x + addBtn.x); y: pills.y + addBtn.y + addBtn.height + 6
-            width: 260; height: Math.min(380, menuCol.height + 12); radius: 12
+            width: 260; radius: 12
+            // never below the page's end: a smaller window gets a shorter list that scrolls
+            height: Math.min(menuCol.height + 12, open ? Math.max(120, page.height - addMenu.parent.mapToItem(page, 0, y).y - 12) : 380)
             color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
             MouseArea { anchors.fill: parent }
+            Rectangle {                        // there is more below / above: where the list is
+                visible: menuFl.contentHeight > menuFl.height + 1
+                x: parent.width - 5; width: 3; radius: 1.5; color: Tokens.lineStrong
+                y: 6 + menuFl.visibleArea.yPosition * menuFl.height; height: Math.max(20, menuFl.visibleArea.heightRatio * menuFl.height)
+            }
             Flickable {
-                anchors.fill: parent; anchors.margins: 6; contentHeight: menuCol.height; clip: true
+                id: menuFl
+                anchors.fill: parent; anchors.margins: 6; contentHeight: menuCol.height; clip: true; boundsBehavior: Flickable.StopAtBounds
                 Column {
                     id: menuCol; width: parent.width
                     Repeater {

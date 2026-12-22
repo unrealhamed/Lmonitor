@@ -57,7 +57,7 @@ iss = [{"id": "x", "area": "Power", "title": "t", "sev": "info", "evidence": ["e
 b.scanner.issues = iss; b.scanner.when = time.time(); b.scanner.summary = {"info": 1, "ok": 1}
 td = b.tools_diag()["issues"]
 chk("diagnostic issues carry a Windows page to open and a page Lmonitor can fix it in",
-    td[0]["open_text"] == "Open Power Options" and td[0]["goto"] == "Optimizer" and td[1]["open"] == "" and td[1]["goto"] == "")
+    td[0]["open_text"] == "Open power settings" and td[0]["goto"] == "Optimizer" and td[1]["open"] == "" and td[1]["goto"] == "")
 o = b.tools_opt()
 chk("optimizer data: presets for gaming, quiet and battery (1.40.0)", [p["name"] for p in o["presets"]] == ["gaming", "quiet", "battery"])
 s = b.tools_storage()

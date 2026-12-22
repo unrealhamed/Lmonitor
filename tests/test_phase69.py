@@ -73,7 +73,7 @@ chk("maps: the GPU label names the hot spot", all('Tr.t("hot spot")' in read(*Q,
                                                    for f in ("LaptopScene.qml", "DesktopScene.qml")))
 chk("Hardware: the hot spot among the card's facts (1.40.0)", '["Hot spot", page.n0(page.yg.hot' in read(*Q, "pages", "HardwarePage.qml"))
 fa = read(*Q, "Lmonitor", "fa.js")
-chk("Persian", '"Hot spot": "هات‌اسپات"' in fa and '"hot spot": "نقطه داغ"' in fa)
+chk("Persian", '"Hot spot": "داغ‌ترین نقطه"' in fa and '"hot spot": "داغ‌ترین نقطه"' in fa)
 # a card without a hot spot: no empty item in the bar
 b = BK.Backend.__new__(BK.Backend)
 b.settings = types.SimpleNamespace(show={"g_temp": True, "g_hot": True}, __getitem__=None)
@@ -93,7 +93,7 @@ chk("bar: core and hot spot", [i["key"] for i in it] == ["g_temp", "g_hot"] and 
 # ---- 3. the overlay bar: number / unit / tag
 P = BK.Backend.overlay_parts
 chk("parts: 62°C", P("g_temp", "62°C") == ("", "62", "°C"))
-chk("parts: Avg / 1% low", P("avg", "Avg 118") == ("avg", "118", "") and P("low", "1%Low 90") == ("1% low", "90", ""))
+chk("parts: Avg / 1% Low", P("avg", "Avg 118") == ("avg", "118", "") and P("low", "1%Low 90") == ("1% Low", "90", ""))
 chk("parts: arrows become the tag", P("n_down", "↓ 1.2 MB/s") == ("↓", "1.2", "MB/s"))
 chk("parts: N/A, --, fan list stay whole", P("fps", "N/A") == ("", "N/A", "") and P("ft", "-- ms") == ("", "--", "ms")
     and P("fans", "CPU 2400 · GPU 2700 rpm")[1] == "CPU 2400 · GPU 2700 rpm")

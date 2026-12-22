@@ -48,11 +48,11 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
                 Text { text: up.st === "downloading" ? Tr.line(Tr.t("Downloading version ") + (up.u.version || ""))
-                           : up.st === "verifying" ? Tr.t("Checking the signature...")
-                           : up.st === "ready" ? Tr.t("Installing - Lmonitor will restart by itself")
+                           : up.st === "verifying" ? Tr.t("Checking that the file is genuine...")
+                           : up.st === "ready" ? Tr.t("Installing. Lmonitor opens again by itself")
                            : ""
                        color: Tokens.text; font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.DemiBold }
-                Text { text: up.st !== "downloading" ? Tr.t("Your settings and game history stay as they are.")
+                Text { text: up.st !== "downloading" ? Tr.t("Your settings and games are kept.")
                            : (up.u.total || 0) > 0
                              ? Tr.line(up.mb(up.u.done || 0) + " / " + up.mb(up.u.total) + " MB"
                                        + (up.speed > 0 ? "  ·  " + up.mb(up.speed) + " MB/s" : "")

@@ -4,6 +4,31 @@ What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.42.0
+- Visual review of every page, box and menu (Persian and English, 1920 x 1080 and 1280 x 800, dark and light): about 140 fixes.
+  Among them: a warning that is still going on says so and goes away when it is over; free space is counted as Windows counts it;
+  the map and the tiles beside it show the same number; a VPN or another tool is never shown as a game in the sidebar; a report of a
+  game that paused often is not green any more; "All details" in Persian no longer flashes mirrored; a failed update says so and
+  offers "Try again"; an empty name from the PC's maker ("System Product Name") is not shown; the window keeps moving while a game
+  covers another screen; "1 change" and "3 changes" instead of "change(s)"; the desktop drawing keeps its labels apart
+  and in order in Persian; the small words beside the parts are easier to read in a small window
+- Cooling test: the start button is there from the first look, right under the warning (no "I understand" step)
+- Settings > Animations > Power saver: the moving air dots and the lines on the heat pipes are taken off the Home map, so it has less to draw
+- Storage: the temporary files that take the most space come first; rows with almost nothing to clean are hidden and never cleaned unseen
+- Settings > About: two columns when the window is wide enough
+- Share card: one sentence says whether the game was smooth
+- Network usage: the "right now" chart shows its top speed, its time and which colour is download and which is upload
+- Plain language: every text of the app (English and Persian) rewritten for people who know nothing about computers, with one
+  glossary (docs/GLOSSARY.md); each technical word that stays (FPS, 1% Low, Frame time, Stutter, CPU, GPU, RAM, VRAM, rpm, W, MHz...)
+  has a small "i" with a one-line meaning, and Settings > About lists them all. What's New of older versions is history and stays
+- Sessions: a one-line intro that can be closed; the verdict first says whether the game was smooth, then why, then what that means for you
+  (the measured numbers are in its "i"); FPS, 1% Low, Stutter and Hottest are explained; "All numbers" has plain titles and checks, also for older sessions
+- One name for the FPS cap everywhere: "FPS lock". "Measure FPS (1 minute)" says what it does. The cards of "All numbers" fill their
+  rows; frames are called Frame; the two frame-time cards that repeated 1% Low / 0.1% Low are gone
+- PC check: "Good to know" shows only what needs a look; the rest stays in the saved report
+- Menus and hints stay inside the window: the Home overlay menu wraps its text and shifts to fit, every hint uses one box that
+  flips and shifts, the Graphs "add a line" menu ends at the page's end. The overlay dashboard has a dashboard icon
+- Persian: the wallpaper's coloured glow no longer sits behind the top bar
+- Cooling test: a saved file that cannot be read is never written over (it is put aside), and deleting tests keeps a copy first
 - PC check, part by part: processor, graphics card, memory, storage, fans and battery (laptops) each get a grade
   A / B / C (or "not enough data") made only from what Lmonitor already keeps, worst first, with why and one action;
   one sentence on top follows the worst grade; cooling over time with its chart or, while it learns, its progress

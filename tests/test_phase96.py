@@ -53,7 +53,7 @@ chk("the first-run check and the Overlay page ask the same", "d.can" in ob and '
 
 # ---- fans: one source, one form
 F = [("CPU fan", 2500), ("GPU fan", 2800)]
-chk("PC check writes both fans", PartGrades.fans(F, {}, [])["lines"][0][0] == "Fans now: 2500 / 2800 rpm.")
+chk("PC check writes both fans", PartGrades.fans(F, {}, [])["lines"][0][0] == "Fan speed now: 2500 / 2800 rpm.")
 chk("fans at 0 stand still, no '0, 0'", "standing still" in PartGrades.fans([("a", 0), ("b", 0)], {}, [])["lines"][0][0])
 be = read("lmonitor", "backend.py")
 live = be[be.index("def yourpc_live"):be.index("def _yp_cores")]
@@ -86,8 +86,8 @@ def line(t, k="gpu"):
     return c["grade"], [x[1] for x in c["lines"]]
 
 
-chk("same as the baseline", line(test(100)) == ("A", ["آخرین آزمون خنک‌کننده: مثل مبنا."]))
-chk("worse: B, much worse: C", line(test(90))[0] == "B" and line(test(75))[0] == "C" and "10% بدتر از مبنا" in line(test(90))[1][0])
+chk("same as the baseline", line(test(100)) == ("A", ["آخرین آزمون خنک‌کننده: مثل اولین آزمونت."]))
+chk("worse: B, much worse: C", line(test(90))[0] == "B" and line(test(75))[0] == "C" and "10% بدتر از اولین آزمونت" in line(test(90))[1][0])
 chk("the baseline itself gives no grade", line(test(100, True))[0] is None)
 chk("another part's test says nothing", not any("آخرین آزمون" in x for x in line(test(100), "cpu")[1]))
 chk("no x / 100 left", "/ 100." not in read("lmonitor", "engine", "reports.py"))
@@ -107,7 +107,7 @@ chk("far away: left where it was put", hud_place(100, 500, 192, 236, A, (*one, 1
 # ---- suggestions: short items
 ses = [{"game": "g.exe", "display": "Game", "start": float(t), "duration": 600, "avg_fps": float(f)} for t, f in ((1000, 60), (2000, 60), (6000, 90), (7000, 90))]
 items = Insights.build(ses, [{"key": "windows", "label": "Windows build", "before": "1.1", "after": "1.2", "t": 5000.0}], now=9000.0)
-chk("the change and the game are two items", {"Windows build changed.", "Game: about 50 % more FPS than before."} <= {i["text"] for i in items})
+chk("the change and the game are two items", {"Windows build changed.", "Game now has about 50% more FPS than before."} <= {i["text"] for i in items})
 chk("one short line of detail each", all(len(i["why"]) < 90 and i["why"].count(". ") <= 1 for i in items))
 
 # ---- layout

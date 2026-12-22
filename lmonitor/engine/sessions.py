@@ -300,7 +300,7 @@ class SessionAnalyzer:
     GPU_LOAD, CPU_LOAD = 90, 50
     GPU_DROP, CPU_DROP = 0.10, 0.15
     MIN_SECS = 6            # evidence must last this long
-    MIN_FRAMES_LOW1, MIN_FRAMES_LOW01 = 1000, 10000   # frames for a trustworthy 1% / 0.1% low
+    MIN_FRAMES_LOW1, MIN_FRAMES_LOW01 = 1000, 10000   # frames for a trustworthy 1% / 0.1% Low
     HEAVY_CPU, HEAVY_MB = 8.0, 800
     RAM_FULL = 90           # % used: only then a program's memory is worth a word
 
@@ -417,15 +417,15 @@ class SessionAnalyzer:
             return "RAM was nearly full"
         if gt is not None and gk and g_base and gt >= cls.GPU_HOT \
                 and gk < g_base * (1 - cls.GPU_DROP):
-            return "GPU clock fell while hot (possible thermal throttling)"
+            return "The GPU was hot and slowed down (probably from heat)"
         if ct is not None and ck and c_base and ct >= cls.CPU_HOT \
                 and ck < c_base * (1 - cls.CPU_DROP):
-            return "CPU clock fell while hot (possible thermal throttling)"
+            return "The CPU was hot and slowed down (probably from heat)"
         if gu is not None and gu >= 95:
-            return "GPU was fully loaded (GPU-limited moment)"
+            return "The GPU was working at full power at that moment"
         if cu is not None and cu >= 90:
-            return "CPU was fully loaded (CPU-limited moment)"
-        return "No limit visible in the recorded sensors"
+            return "The CPU was working at full power at that moment"
+        return "The reason did not show in the readings"
 
     @classmethod
     def memory(cls, c):
@@ -434,7 +434,7 @@ class SessionAnalyzer:
                or (avail[i] is not None and avail[i] < 1.5)]
         peak = cls.mx(ram)
         if peak is None:
-            return {"status": "unknown", "text": "RAM usage was not recorded"}
+            return {"status": "unknown", "text": "RAM use was not recorded"}
         if len(bad) * cls.STEP >= cls.MIN_SECS:
             low = min(cls.vals(avail)) if cls.vals(avail) else None
             extra = f", lowest free {low:.1f} GB" if low is not None else ""
@@ -448,7 +448,7 @@ class SessionAnalyzer:
         fr = [used[i] / tot[i] for i in range(len(used))
               if used[i] is not None and tot[i]]
         if not fr:
-            return {"status": "unknown", "text": "VRAM usage not available"}
+            return {"status": "unknown", "text": "VRAM use could not be read"}
         full = [f for f in fr if f >= 0.95]
         if len(full) * cls.STEP >= cls.MIN_SECS:
             return {"status": "full", "text": f"VRAM was almost full for "
@@ -572,14 +572,14 @@ class SessionAnalyzer:
             add("notice", "Background apps",
                 f"{len(heavy)} heavy app(s) ran during the game, e.g. {names}")
         else:
-            add("ok", "Background apps", "No heavy background apps seen")
+            add("ok", "Background apps", "No other program was using much of the PC")
         if events:
             worst = min(events, key=lambda e: e["low"] / e["before"])
             add("notice", "Frame-rate drops",
                 f"{len(events)} drop(s); worst: {worst['before']:.0f} -> "
                 f"{worst['low']:.0f} FPS - {worst['cause']}")
         else:
-            add("ok", "Frame-rate drops", "No big frame-rate drops")
+            add("ok", "Frame-rate drops", "FPS never fell sharply")
         a = cls.avg
         limit = cls.limits(c)
         count = frames.get("count", 0) or 0
@@ -1081,8 +1081,8 @@ class SessionRecorder:
         if self.bench:
             if cur is not None and cur.get("bench"):
                 left = max(0, int(self.BENCH_SECS - (time.time() - cur["start"])))
-                return f"Benchmark running: {cur['name']} - {left} s left", True
-            return "Benchmark: switch to your game - it starts by itself", False
+                return f"Measuring FPS in {cur['name']}: {left} s left", True
+            return "FPS measurement: go back to your game. It starts by itself.", False
         if not self.enabled():
             return "Session recording is off", False
         if cur is not None:
@@ -1090,8 +1090,8 @@ class SessionRecorder:
             return (f"Recording {cur['name']}  {s // 3600:d}:{s % 3600 // 60:02d}"
                     f":{s % 60:02d}", True)
         if not self.fps.alive:
-            return "The frame counter (PresentMon) is not running", False
-        return "Waiting for a game (a program drawing frames in front)", False
+            return "The part that counts FPS (PresentMon) is not running", False
+        return "Waiting for a game to open", False
 
 
 class SessionView:
@@ -1107,20 +1107,63 @@ class SessionView:
 
     @staticmethod
     def findings(s):
-        """The saved findings, with "Background apps" by today's rule (SessionAnalyzer.pressed)."""
+        """The saved findings in today's plain words (1.42.0): the sentence is made from what the session measured, so
+        older sessions speak plainly too. "Background apps" by today's rule (SessionAnalyzer.pressed)."""
+        def peak(k):
+            v = s.get(k)
+            return v[1] if isinstance(v, (list, tuple)) and len(v) > 1 else None
+
+        def heat(k, sev):
+            t = peak(k)
+            top = " Hottest: %.0f °C." % t if t is not None else ""
+            st = s.get("gpu_status" if k == "g_temp" else "cpu_status")
+            if st == "possible":
+                return "It got hot and slowed itself down." + top
+            if st == "clock_dip":
+                return "It ran slower for a while, but not because of heat." + top
+            if st in ("ok", "cool") or (st is None and sev == "ok"):
+                return "Heat did not slow it down." + top
+            if st == "hot_no_drop":
+                return "It got hot, but it did not slow down." + top
+            if st == "no_temp" or t is None:
+                return "Its temperature could not be read."
+            return "It got hot. Lmonitor could not see if it also slowed down." + top
         out, heavy = [], SessionAnalyzer.pressed(s)
+        drops = s.get("drops") or []
+        vp, vt = s.get("vram_peak"), s.get("vram_total")
         for fd in s.get("findings") or []:
-            if fd.get("title") == "Background apps":
-                fd = {"title": fd["title"], "sev": "notice" if heavy else "ok",
-                      "text": "%d heavy app(s) ran during the game, e.g. %s" % (len(heavy), ", ".join(a["name"] for a in heavy[:3]))
-                      if heavy else "No heavy background apps seen"}
-            out.append(fd)
+            t, sev, text = fd.get("title"), fd.get("sev"), fd.get("text", "")
+            if t == "Background apps":
+                sev = "notice" if heavy else "ok"
+                text = ("Busy during the game: %s." % ", ".join(a["name"] for a in heavy[:3])) if heavy else "No other program was using much of the PC."
+            elif t in ("GPU temperature / clock", "CPU temperature / clock"):
+                text = heat("g_temp" if t[0] == "G" else "c_temp", sev)
+            elif t == "RAM":
+                p = peak("ram")
+                full = " Fullest: %.0f%%." % p if p is not None else ""
+                text = ("RAM almost ran out. The game may pause for a moment when that happens." if sev == "warn"
+                        else "There was enough RAM." if sev == "ok" else "RAM could not be read.") + (full if sev in ("warn", "ok") else "")
+            elif t == "VRAM":
+                full = " Fullest: %.0f%%." % (vp / vt * 100) if vp is not None and vt else ""
+                text = ("VRAM was almost full. The game may pause for a moment when that happens." if sev == "notice"
+                        else "There was enough VRAM." if sev == "ok" else "VRAM could not be read.") + (full if sev in ("notice", "ok") else "")
+            elif t == "Frame-rate drops":
+                if drops:
+                    w = min(drops, key=lambda e: e["low"] / max(1, e["before"]))
+                    text = "%s The worst: from %.0f to %.0f FPS." % (SessionReport.fell(len(drops)), w["before"], w["low"])
+                else:
+                    text = "FPS never fell suddenly."
+            out.append(dict(fd, sev=sev, text=text, name=SessionView.CHECKS.get(t, t)))
         return out
+
+    # the saved title -> what the page calls it
+    CHECKS = {"GPU temperature / clock": "Graphics card and heat", "CPU temperature / clock": "Processor and heat", "RAM": "RAM", "VRAM": "VRAM",
+              "Background apps": "Other programs", "Frame-rate drops": "Sudden FPS falls"}
 
     @classmethod
     def measures(cls, s, smart=False):
         """Every measured number of a session for "All measurements" (1.41.1: cards; it was rows of text), without the
-        ones the report already shows on top (average FPS, 1% low, hitches, the hottest temperatures):
+        ones the report already shows on top (average FPS, 1% Low, hitches, the hottest temperatures):
         {groups: [{title, items: [{label, value, note, frac}]}], checks: [{title, sev, word, text}], apps: [{name, cpu, ram}]}.
         smart: the report has its own drops (SessionSmart). A number that was not measured is left out."""
         def pair(k):
@@ -1139,40 +1182,36 @@ class SessionView:
 
         def use(label, k):
             a, b = pair(k)
-            return None if a is None else item(label, "%.0f%%" % a, "max %.0f%%" % (b if b is not None else a), min(1.0, a / 100))
+            return None if a is None else item(label, "%.0f%%" % a, "highest: %.0f%%" % (b if b is not None else a), min(1.0, a / 100))
 
         def num(label, k, unit):
             a, b = pair(k)
-            return None if a is None else item(label, "%.0f %s" % (a, unit), "max %.0f %s" % (b if b is not None else a, unit))
+            return None if a is None else item(label, "%.0f %s" % (a, unit), "highest: %.0f %s" % (b if b is not None else a, unit))
 
         def temp(label, k):
             a, _ = pair(k)
             return None if a is None else item(label, "%.0f °C" % a, "average")
         ft = list(s.get("ft") or []) + [None] * 3
-        group("Frames",
-              item("0.1% low", "%.0f" % s["low01"], "FPS") if s.get("low01") else None,
-              item("Average frame time", "%.1f ms" % ft[0]) if ft[0] else None,
-              item("Slowest 1% of frames", "%.1f ms" % ft[1]) if ft[1] else None,
-              item("Slowest 0.1% of frames", "%.1f ms" % ft[2]) if ft[2] else None,
-              item("Frames counted", "{:,}".format(int(s["frames"]))) if s.get("frames") else None)
+        group("Smoothness",
+              item("0.1% Low", "%.0f" % s["low01"], "FPS") if s.get("low01") else None,
+              item("Average Frame time", "%.1f ms" % ft[0]) if ft[0] else None,
+              item("Frame count", "{:,}".format(int(s["frames"]))) if s.get("frames") else None)
         vp, vt = s.get("vram_peak"), s.get("vram_total")
-        group("Load", use("Processor", "c_use"), use("Graphics card", "g_use"), use("Memory (RAM)", "ram"),
-              item("Graphics memory", "%.1f GB" % vp, "of %.0f GB at most" % vt, min(1.0, vp / vt)) if vp is not None and vt else None)
-        group("Temperature, power and clock",
+        group("How busy your PC was", use("Processor", "c_use"), use("Graphics card", "g_use"), use("Memory (RAM)", "ram"),
+              item("VRAM", "%.1f GB" % vp, "at the fullest moment, of %.0f GB" % vt, min(1.0, vp / vt)) if vp is not None and vt else None)
+        group("Temperature, power use and speed",
               temp("Processor temperature", "c_temp"), temp("Graphics card temperature", "g_temp"),
-              num("Processor power", "c_pow", "W"), num("Graphics card power", "g_pow", "W"),
-              num("Processor clock", "c_clk", "MHz"), num("Graphics card clock", "g_clk", "MHz"))
-        modes = sorted((s.get("present_modes") or {}).items(), key=lambda kv: -kv[1])
-        group("How it ran",
-              item("Power plan", s["plan"]) if s.get("plan") else None,
+              num("Processor power use", "c_pow", "W"), num("Graphics card power use", "g_pow", "W"),
+              num("Processor speed", "c_clk", "MHz"), num("Graphics card speed", "g_clk", "MHz"))
+        group("Settings during the game",
+              item("Power mode", s["plan"]) if s.get("plan") else None,
               item("Graphics driver", str(s["driver"])) if s.get("driver") else None,
-              item("Lmonitor overlay", "on" if s["overlay"] else "off") if s.get("overlay") is not None else None,
-              item("How Windows showed it", modes[0][0] or "Unknown", "%.0f %% of frames" % (modes[0][1] * 100)) if modes else None)
+              item("Lmonitor overlay", "on" if s["overlay"] else "off") if s.get("overlay") is not None else None)
         checks = []
         for f in cls.findings(s):
             if smart and f.get("title") == "Frame-rate drops":
                 continue
-            checks.append({"title": f["title"], "sev": f["sev"], "word": cls.SEV.get(f["sev"], "Unknown"), "text": f["text"]})
+            checks.append({"title": f["name"], "sev": f["sev"], "word": cls.SEV.get(f["sev"], "Unknown"), "text": f["text"]})
         apps = [{"name": a["name"], "cpu": "%.1f%%" % (a.get("cpu") or 0),
                  "ram": "%.1f GB" % (a["mb"] / 1024) if (a.get("mb") or 0) >= 1024 else "%d MB" % (a.get("mb") or 0)}
                 for a in SessionAnalyzer.pressed(s)]
@@ -1192,49 +1231,49 @@ class Alerts:
 
     # key: (seconds it must last, title, what to do)
     RULES = {
-        "cpu_hot": (30, "Your processor is running very hot.",
-                    "Make sure the air vents are free and the fans are clean. A laptop cools better on a hard surface."),
-        "gpu_hot": (30, "Your graphics card is running very hot.",
-                    "Make sure the air vents are free and the fans are clean, or lower the graphics settings a little."),
-        "gpu_throttle": (5, "Your graphics card is reducing its performance because of high temperature.",
-                         "Your games may run slower until it cools down. Clean the fans and vents and give it more air."),
-        "cpu_jump": (0, "Your processor heated up very fast without more work to do.",
-                     "A fan may have stopped or an air vent may be blocked. Check that the fans are spinning."),
-        "gpu_jump": (0, "Your graphics card heated up very fast without more work to do.",
-                     "A fan may have stopped or an air vent may be blocked. Check that the fans are spinning."),
-        "vram_full": (30, "Your graphics card's memory is almost full.",
-                      "The game may stutter. Lower the texture quality in the game's settings."),
-        "ram_full": (30, "Your PC is almost out of memory (RAM).",
-                     "Close programs you do not need, for example a browser with many tabs."),
+        "cpu_hot": (30, "The processor is very hot.",
+                    "Check that the air vents are not blocked and the fans are clean. A laptop stays cooler on a hard surface."),
+        "gpu_hot": (30, "The graphics card is very hot.",
+                    "Check that the air vents are not blocked and the fans are clean. You can also lower the game's graphics settings a little."),
+        "gpu_throttle": (5, "The graphics card got hot and slowed itself down.",
+                         "Games may run slower until it cools down. Clean the fans and vents and leave room for the air."),
+        "cpu_jump": (0, "The processor got hot very fast, without more work to do.",
+                     "A fan may have stopped, or an air vent is blocked. Check that the fans turn."),
+        "gpu_jump": (0, "The graphics card got hot very fast, without more work to do.",
+                     "A fan may have stopped, or an air vent is blocked. Check that the fans turn."),
+        "vram_full": (30, "The graphics card's own memory (VRAM) is almost full.",
+                      "The game may pause for a moment now and then. Lower \"Texture quality\" in its settings."),
+        "ram_full": (30, "RAM is almost full.",
+                     "Close programs you do not need, like a browser with many tabs."),
         "disk_full": (0, "A drive is almost full.",
-                      "Less than a tenth is free. Open Storage to see what can be cleaned."),
-        "batt_worn": (0, "Your battery has worn down.",
+                      "Less than a tenth is free. Open Storage to see what you can clean."),
+        "batt_worn": (0, "Your battery has worn out.",
                       "It holds less than 70% of the charge it held when new. That is normal after a few years."),
-        "fps_drop": (3, "Your frame rate dropped a lot.",
-                     "Something took the PC's power away from the game. Open Sessions after playing to see what it was."),
+        "fps_drop": (3, "FPS fell a lot.",
+                     "Something slowed the game down. After playing, open Sessions to see what it was."),
     }
     # the tray message is made in Python, so its Persian text lives here (fa.js has the same)
     FA = {
         "cpu_hot": ("پردازنده خیلی داغ شده است.",
-                    "مطمئن شو دریچه‌های هوا باز و فن‌ها تمیز هستند. لپ‌تاپ روی سطح سفت بهتر خنک می‌شود."),
+                    "ببین جلوی دریچه‌های هوا باز و فن‌ها تمیز باشند. لپ‌تاپ روی سطح سفت خنک‌تر می‌ماند."),
         "gpu_hot": ("کارت گرافیک خیلی داغ شده است.",
-                    "مطمئن شو دریچه‌های هوا باز و فن‌ها تمیز هستند، یا تنظیمات گرافیک را کمی پایین بیاور."),
-        "gpu_throttle": ("کارت گرافیک به‌خاطر دمای بالا کارایی‌اش را کم کرده است.",
-                         "تا خنک شود بازی‌ها ممکن است کندتر اجرا شوند. فن‌ها و دریچه‌ها را تمیز کن و جای هوا بده."),
-        "cpu_jump": ("پردازنده بدون کار بیشتر، خیلی سریع داغ شد.",
-                     "شاید یک فن از کار افتاده یا دریچه‌ی هوا بسته شده است. چرخیدن فن‌ها را بررسی کن."),
-        "gpu_jump": ("کارت گرافیک بدون کار بیشتر، خیلی سریع داغ شد.",
-                     "شاید یک فن از کار افتاده یا دریچه‌ی هوا بسته شده است. چرخیدن فن‌ها را بررسی کن."),
-        "vram_full": ("حافظه‌ی کارت گرافیک تقریباً پر است.",
-                      "ممکن است بازی لگ بزند. کیفیت بافت‌ها (Texture) را در تنظیمات بازی پایین بیاور."),
-        "ram_full": ("رم کامپیوتر تقریباً پر شده است.",
+                    "ببین جلوی دریچه‌های هوا باز و فن‌ها تمیز باشند. می‌توانی تنظیمات گرافیک بازی را هم کمی پایین بیاوری."),
+        "gpu_throttle": ("کارت گرافیک داغ شد و خودش را کند کرد.",
+                         "تا خنک شود شاید بازی‌ها کندتر باشند. فن‌ها و دریچه‌ها را تمیز کن و برای هوا جا بگذار."),
+        "cpu_jump": ("پردازنده خیلی سریع داغ شد، بدون اینکه کارش بیشتر شود.",
+                     "شاید یک فن ایستاده یا جلوی دریچه‌ی هوا بسته است. ببین فن‌ها می‌چرخند یا نه."),
+        "gpu_jump": ("کارت گرافیک خیلی سریع داغ شد، بدون اینکه کارش بیشتر شود.",
+                     "شاید یک فن ایستاده یا جلوی دریچه‌ی هوا بسته است. ببین فن‌ها می‌چرخند یا نه."),
+        "vram_full": ("حافظه‌ی خود کارت گرافیک (VRAM) تقریباً پر است.",
+                      "شاید بازی گاهی لحظه‌ای مکث کند. در تنظیمات بازی، «کیفیت بافت» (Texture) را پایین بیاور."),
+        "ram_full": ("RAM تقریباً پر است.",
                      "برنامه‌هایی را که لازم نداری ببند، مثلاً مرورگری با تب‌های زیاد."),
-        "disk_full": ("یک درایو تقریباً پر شده است.",
-                      "کمتر از یک‌دهم آن خالی است. «ذخیره‌سازی» را باز کن تا ببینی چه چیزی پاک‌شدنی است."),
-        "batt_worn": ("باتری فرسوده شده است.",
+        "disk_full": ("یک درایو تقریباً پر است.",
+                      "کمتر از یک‌دهم آن خالی است. «ذخیره‌سازی» را باز کن تا ببینی چه چیزی را می‌شود پاک کرد."),
+        "batt_worn": ("باتری‌ات فرسوده شده است.",
                       "کمتر از 70% شارژ روز اولش را نگه می‌دارد. بعد از چند سال این عادی است."),
-        "fps_drop": ("نرخ فریم خیلی افت کرد.",
-                     "چیزی توان کامپیوتر را از بازی گرفت. بعد از بازی در «جلسه‌ها» ببین چه بود."),
+        "fps_drop": ("FPS خیلی پایین آمد.",
+                     "چیزی بازی را کند کرد. بعد از بازی، «جلسه‌ها» را باز کن تا ببینی چه بود."),
     }
     CPU_HOT, GPU_HOT = 96, 88           # °C, held for the rule's time
     JUMP, JUMP_SECS, JUMP_LOAD = 25, 20, 15   # +25 °C within 20 s while the load rose < 15 points ...
@@ -1545,8 +1584,8 @@ class CoolingTrend:
         if not hot:
             return None
         name, d = max(hot, key=lambda x: x[1])
-        return {"sev": "notice", "text": "Your %s runs about %d° hotter than in its first week." % (name, round(d)),
-                "why": "At the same power and load. Cleaning the fans usually helps.",
+        return {"sev": "notice", "text": "Your %s now gets about %d° hotter than in its first week." % (name, round(d)),
+                "why": "With the same work and the same power use. Cleaning the fans usually helps.",
                 "go": "Hardware", "icon": "fan"}
 
 
@@ -1602,9 +1641,9 @@ class Insights:
             add("info", "%s changed." % c["label"], "%s -> %s" % (c["before"], c["after"]))
             if c["key"] in ("driver", "windows"):
                 for e in [e for e in cls.change_effect(done, c["t"], c["label"]) if abs(e["d"]) >= SessionReport.SAME_FPS][:2]:
-                    add("notice", "%s: about %.0f %% %s FPS than before." % (e["name"], abs(e["d"]), "more" if e["d"] > 0 else "less"),
-                        "Since the %s change: %d session(s) before, %d after. It can have another cause."
-                        % ("driver" if c["key"] == "driver" else "Windows", e["before"], e["after"]))
+                    add("notice", "%s now has about %.0f%% %s FPS than before." % (e["name"], abs(e["d"]), "more" if e["d"] > 0 else "less"),
+                        "%s changed: %d %s before, %d after. There can be another reason."
+                        % ("The driver" if c["key"] == "driver" else "Windows", e["before"], "session" if e["before"] == 1 else "sessions", e["after"]))
         # the latest game against its own usual
         if done:
             last = done[-1]
@@ -1615,7 +1654,7 @@ class Insights:
                     continue
                 if t["label"] == "Average FPS":
                     add("ok" if t["better"] else "notice",
-                        "%s ran %s than in your earlier sessions." % (name, "better" if t["better"] else "worse"),
+                        "%s ran %s than usual." % (name, "better" if t["better"] else "worse"),
                         "Average FPS %s." % t["text"])
                 if t["label"] == "GPU hottest" and not t["better"]:
                     add("notice", "Your graphics card got hotter than usual in %s." % name, "Hottest point %s." % t["text"])
@@ -1623,8 +1662,8 @@ class Insights:
                     add("notice", "Your processor got hotter than usual in %s." % name, "Hottest point %s." % t["text"])
             vp, vt = last.get("vram_peak"), last.get("vram_total")
             if vp and vt and vp / vt >= 0.9:
-                add("notice", "Graphics memory was almost full in %s." % name,
-                    "Peak %.1f of %.1f GB. Lower texture quality if the game stutters." % (vp, vt))
+                add("notice", "VRAM was almost full in %s." % name,
+                    "It used %.1f of %.1f GB. If the game pauses now and then, lower \"Texture quality\"." % (vp, vt))
             for n in SessionReport.noticed(last):
                 if n["sev"] == "warn":
                     add("warn", n["text"], "In your last session of %s." % name)
@@ -1634,11 +1673,11 @@ class Insights:
                     add("notice", i["title"], (i.get("evidence") or [""])[0])
         if not out:
             if done:
-                add("ok", "Your system has been running normally.",
-                    "No warnings, no changes and your games run as usual.")
+                add("ok", "Your PC is working normally.",
+                    "No warnings, nothing has changed, and your games run as usual.")
             else:
-                add("info", "Lmonitor is still learning your PC.",
-                    "Play a game for a minute or longer: its numbers become the usual to compare with.")
+                add("info", "Lmonitor is still getting to know your PC.",
+                    "Play a game for at least a minute. Lmonitor then knows what is normal for your PC.")
         out.sort(key=lambda o: cls.SEV.get(o["sev"], 9))
         return out[:cls.MAX]
 
@@ -1683,6 +1722,14 @@ class SessionSmart:
     CAP_ABOVE = 0.08            # at most this share of the time over the level (a cap is a ceiling)
     DROP = 0.75                 # under 75 % of the reference
     SETTLE = 10                 # s at the start of a session in which no drop is counted
+    SETTLE_END = 20             # ... and before the last moment the game was in front: closing a game is no drop
+    BAD_SHARE, BAD_HOUR, BAD_HITCH = 0.03, 10, 10.0     # not smooth: slow for 3 % of the time, 10 drops an hour, 10 short pauses a minute
+    ROUGH_LOW = 0.6             # 1% Low under 60 % of the average: some moments were clearly slower (sessions without counted pauses)
+    # Windows' own programs: "close svchost.exe" helps nobody
+    WIN_APPS = {"svchost.exe", "tiworker.exe", "trustedinstaller.exe", "dwm.exe", "csrss.exe", "services.exe", "lsass.exe", "wininit.exe", "winlogon.exe",
+                "explorer.exe", "searchindexer.exe", "searchhost.exe", "searchprotocolhost.exe", "searchfilterhost.exe", "msmpeng.exe", "mpdefendercoreservice.exe", "nissrv.exe",
+                "wmiprvse.exe", "compattelrunner.exe", "taskhostw.exe", "runtimebroker.exe", "sihost.exe", "ntoskrnl.exe",
+                "audiodg.exe", "wuauclt.exe", "usoclient.exe", "mousocoreworker.exe", "dllhost.exe", "conhost.exe", "spoolsv.exe", "fontdrvhost.exe"}
     GEN_ON = 0.25               # a quarter of the frames generated (DLSS / FSR / XeSS frame generation, AFMF): it is on
     LOAD_IO = 40.0              # MB/s the game reads from the disk: loading
     MENU_X = 2.2                # times the usual frame rate: a menu
@@ -1696,33 +1743,45 @@ class SessionSmart:
     ROOM = 1.15                 # the PC could do this much more than the cap: worth saying
 
     # ---- the texts (English, Persian): engine-made sentences carry both languages
-    T = {
-        "thermal_drv": ("The graphics driver slowed the card down because of heat.", "درایور گرافیک کارت را به خاطر گرما کند کرد."),
-        "thermal_cpu": ("The processor's clock fell while it was hot.", "فرکانس پردازنده وقتی داغ بود پایین آمد."),
-        "battery": ("The laptop ran on its battery: Windows held its power back.", "لپ‌تاپ با باتری کار می‌کرد و ویندوز توانش را محدود کرد."),
-        "power_drv": ("The graphics card hit its power limit.", "کارت گرافیک به سقف توانش رسید."),
-        "ram": ("The memory (RAM) was almost full.", "حافظه‌ی رم تقریباً پر بود."),
-        "bg": ("%s took %s at that moment.", "%s در همان لحظه %s مصرف کرد."),
-        "stream": ("The game was reading a lot from the disk (loading a new area).", "بازی داشت از دیسک زیاد می‌خواند (بارگذاری یک بخش تازه)."),
-        "vram": ("The graphics card's memory was almost full.", "حافظه‌ی کارت گرافیک تقریباً پر بود."),
-        "cpu": ("The busiest processor core was at its limit while the graphics card waited.", "شلوغ‌ترین هسته‌ی پردازنده به سقف رسیده بود و کارت گرافیک منتظر ماند."),
-        "gpu": ("The graphics card was at full load: a heavier scene.", "کارت گرافیک با تمام توان کار می‌کرد: صحنه سنگین‌تر بود."),
-        "unknown": ("Cause not visible in the sensors.", "علت در حسگرها دیده نمی‌شود."),
+    T = {                       # what happened at a drop (1.42.0: plain words)
+        "thermal_drv": ("The graphics card got hot and slowed itself down.", "کارت گرافیک داغ شد و خودش را کند کرد."),
+        "thermal_cpu": ("The processor got hot and slowed itself down.", "پردازنده از گرما کند شد."),
+        "battery": ("The laptop was running on its battery, so Windows kept it slower.", "لپ‌تاپ با باتری کار می‌کرد، برای همین ویندوز آن را کندتر نگه داشت."),
+        "power_drv": ("The graphics card reached the most power it may use.", "کارت گرافیک به بیشترین برقی رسید که اجازه دارد مصرف کند."),
+        "ram": ("RAM was almost full.", "RAM تقریباً پر بود."),
+        "bg": ("Another program (%s) was busy at that moment: %s.", "یک برنامه‌ی دیگر (%s) در همان لحظه مشغول بود: %s."),
+        "win": ("Windows itself was busy in the background at that moment (for example with an update).", "خود ویندوز در همان لحظه در پس‌زمینه مشغول بود (مثلاً با یک به‌روزرسانی)."),
+        "stream": ("The game was loading a new area from the drive.", "بازی داشت یک بخش تازه را از درایو می‌خواند."),
+        "vram": ("The graphics card's own memory (VRAM) was almost full.", "حافظه‌ی خود کارت گرافیک (VRAM) تقریباً پر بود."),
+        "cpu": ("The processor could not keep up, so the graphics card had to wait.", "پردازنده نمی‌رسید و کارت گرافیک منتظرش ماند."),
+        "gpu": ("This part of the game was heavier for the graphics card.", "این بخش بازی برای کارت گرافیک سنگین‌تر بود."),
+        "unknown": ("Lmonitor could not see the reason.", "Lmonitor نتوانست دلیلش را ببیند."),
     }
     TIPS = {
-        "thermal_drv": ("Run Tools > Cooling test and clean the fans and air vents.", "ابزارها > آزمون خنک‌کننده را اجرا کن و فن‌ها و دریچه‌ها را تمیز کن."),
-        "thermal_cpu": ("Run Tools > Cooling test and clean the fans and air vents.", "ابزارها > آزمون خنک‌کننده را اجرا کن و فن‌ها و دریچه‌ها را تمیز کن."),
-        "battery": ("Plug the laptop in and choose a performance mode.", "لپ‌تاپ را به برق بزن و یک حالت پرقدرت انتخاب کن."),
-        "power_drv": ("On a laptop: plug in and choose a performance mode.", "در لپ‌تاپ: به برق بزن و یک حالت پرقدرت انتخاب کن."),
-        "ram": ("Close programs you do not need before playing.", "پیش از بازی برنامه‌هایی را که لازم نداری ببند."),
-        "bg": ("Close %s before playing.", "پیش از بازی %s را ببند."),
-        "stream": ("The game loads faster from an SSD.", "بازی از روی SSD سریع‌تر بارگذاری می‌شود."),
-        "vram": ("Lower the texture quality.", "کیفیت بافت‌ها (Texture) را پایین بیاور."),
-        "cpu": ("Lower processor-heavy settings: view distance, crowds, physics, shadows.", "تنظیمات سنگین برای پردازنده را پایین بیاور: فاصله‌ی دید، جمعیت، فیزیک، سایه‌ها."),
-        "gpu": ("Lower graphics settings or the resolution for steadier FPS.", "برای FPS یکنواخت‌تر تنظیمات گرافیک یا رزولوشن را پایین بیاور."),
+        "thermal_drv": ("Clean the fans and air vents. The cooling test (in Tools) shows if it helped.", "فن‌ها و دریچه‌های هوا را تمیز کن. «آزمون خنک‌کننده» در ابزارها نشان می‌دهد کمک کرد یا نه."),
+        "thermal_cpu": ("Clean the fans and air vents. The cooling test (in Tools) shows if it helped.", "فن‌ها و دریچه‌های هوا را تمیز کن. «آزمون خنک‌کننده» در ابزارها نشان می‌دهد کمک کرد یا نه."),
+        "battery": ("Plug in the charger while you play.", "موقع بازی شارژر را وصل کن."),
+        "power_drv": ("Check that the charger is plugged in and the strongest power mode is chosen. If so, this is normal.", "ببین شارژر وصل باشد و پرقدرت‌ترین حالت برق انتخاب شده باشد. اگر هست، این عادی است."),
+        "power_desk": ("This is normal: the graphics card may not use more power than this.", "این عادی است: کارت گرافیک اجازه ندارد بیشتر از این برق مصرف کند."),
+        "ram": ("Before you play, close programs you do not need, like a browser with many tabs.", "پیش از بازی برنامه‌هایی را که لازم نداری ببند، مثلاً مرورگری با تب‌های زیاد."),
+        "bg": ("If you do not need %s, close it before you play.", "اگر %s را لازم نداری، پیش از بازی آن را ببند."),
+        "win": ("It usually ends by itself after a while.", "معمولاً بعد از مدتی خودش تمام می‌شود."),
+        "stream": ("Games load faster from an SSD (a fast drive).", "بازی‌ها از روی SSD (درایو سریع) زودتر باز می‌شوند."),
+        "vram": ("Lower \"Texture quality\" in the game's settings.", "در تنظیمات بازی، «کیفیت بافت» (Texture) را پایین بیاور."),
+        "cpu": ("Want more FPS? In the game, lower how far you see, crowds and shadows. They are heavy for the processor.", "FPS بیشتر می‌خواهی؟ در تنظیمات بازی فاصله‌ی دید، شلوغی و سایه‌ها را پایین بیاور. این‌ها برای پردازنده سنگین‌اند."),
+        "gpu": ("Want more FPS? Lower the game's graphics settings or its resolution. If it looks good to you now, leave it.", "FPS بیشتر می‌خواهی؟ تنظیمات گرافیک یا رزولوشن بازی را پایین بیاور. اگر همین برایت خوب است، دست نزن."),
         "unknown": ("", ""),
-        "cap": ("Want more FPS? Raise the game's frame limit%s.", "FPS بیشتر می‌خواهی؟ سقف فریم بازی را بالا ببر%s."),      # 1.41.1: the cap itself is said once, in the sentence on top
+        "cap": ("Want more FPS? Raise the FPS lock in the game's settings%s.", "FPS بیشتر می‌خواهی؟ در تنظیمات بازی قفل FPS را بالا ببر%s."),
     }
+    HDD = True                  # set by the backend: is a hard disk in this PC? (without one "use an SSD" is no advice)
+    LAPTOP = False              # set by the backend: the texts say "your laptop" instead of "your PC"
+
+    @classmethod
+    def tip(cls, k):
+        """The tip of a cause for this PC: a desktop has no charger, and a PC with only fast drives needs no SSD."""
+        if k == "power_drv" and not cls.LAPTOP:
+            k = "power_desk"
+        return ("", "") if k == "stream" and not cls.HDD else cls.TIPS[k]
 
     @staticmethod
     def col(c, k, n):
@@ -1905,8 +1964,8 @@ class SessionSmart:
         t0 = t[0] or 0
         # the first seconds are left out: the game is still settling in
         # ... and so are the last ones (1.41.1): quitting the game is not a drop
-        t1 = t[-1] or t0
-        low = [i for i in play if fps[i] < ref * cls.DROP and (t[i] or t0) - t0 >= cls.SETTLE and t1 - (t[i] or t1) >= cls.SETTLE]
+        t1 = t[play[-1]] or t[-1] or t0
+        low = [i for i in play if fps[i] < ref * cls.DROP and (t[i] or t0) - t0 >= cls.SETTLE and t1 - (t[i] or t1) >= cls.SETTLE_END]
         groups = []
         for i in low:
             if groups and i - groups[-1][-1] <= 2:
@@ -1918,8 +1977,10 @@ class SessionSmart:
             a, b = g[0], g[-1]
             cause, conf, extra = cls.cause(range(max(0, a - 1), b + 1), a, b, state, gu, core, ac, plim, therm, ct, ck,
                                            c_base, ram, avail, vram, vtot, io, bg)
+            if cause == "bg" and extra["name"].lower() in cls.WIN_APPS:
+                cause = "win"
             text = cls.T[cause]
-            tip = cls.TIPS[cause]
+            tip = cls.tip(cause)
             if cause == "bg":
                 text = (text[0] % (extra["name"], extra["what_en"]), text[1] % (extra["name"], extra["what_fa"]))
                 tip = (tip[0] % extra["name"], tip[1] % extra["name"])
@@ -1930,7 +1991,7 @@ class SessionSmart:
         out["drops"] = sorted(drops[:30], key=lambda d: d["at"])
         out["main"] = max(share, key=share.get)
         out["lim"] = cls.limiter(out, play, state, gu, core, out["by_core"], ct, ck, c_base, ac, therm, bg)
-        out["verdict"] = cls.verdict(out)
+        out["verdict"] = cls.verdict(out, (t[-1] or t0) - t0)
         return out
 
     @classmethod
@@ -1975,48 +2036,98 @@ class SessionSmart:
                 key, share, conf = "bg", len(busy) / len(scans), "medium"
                 L.update(app=app, cpu=round(cls._med([x[1] for x in busy if x[0] == app])))
         L.update(key=key, conf=conf, share=round(share, 3))
-        L["text"] = cls.limiter_text(L, out)
+        L["text"], L["why"] = cls.limiter_text(L, out), cls.limiter_facts(L, out)
         return L
 
-    LIM = {"cap": ("FPS cap", "سقف FPS"), "gpu": ("the graphics card", "کارت گرافیک"), "cpu": ("the processor", "پردازنده"),
-           "thermal": ("heat", "گرما"), "power": ("the graphics card's power limit", "سقف توان کارت گرافیک"),
-           "battery": ("running on battery", "کار با باتری"), "bg": ("a background app", "یک برنامه‌ی پس‌زمینه"),
-           "other": ("not clear", "روشن نیست")}
-    SRC = {"game": ("looks like the game's own limit", "به نظر سقف خود بازی است"),
-           "driver": ("very even frames: looks like the graphics driver's limit", "فریم‌ها خیلی یکنواخت‌اند: به نظر سقف درایور گرافیک است"),
-           "rtss": ("very even frames and RTSS was running: looks like its limit", "فریم‌ها خیلی یکنواخت‌اند و RTSS باز بود: به نظر سقف آن است"),
-           "vsync": ("V-Sync", "V-Sync"), "vrr": ("just under the screen's rate: Reflex / VRR", "کمی زیر نرخ نمایشگر: Reflex / VRR")}
-    CONF = {"high": ("sure", "مطمئن"), "medium": ("fairly sure", "نسبتاً مطمئن"), "low": ("not sure", "نامطمئن")}
+    SRC = {"game": ("It is probably set in the game itself.", "احتمالاً در خود بازی تنظیم شده است."),
+           "driver": ("It is probably set in the graphics card's own app.", "احتمالاً در برنامه‌ی خود کارت گرافیک تنظیم شده است."),
+           "rtss": ("It is probably set in the program RTSS.", "احتمالاً در برنامه‌ی RTSS تنظیم شده است."),
+           "vsync": ("V-Sync is on: the game waits for the screen.", "V-Sync روشن است: بازی منتظر نمایشگر می‌ماند."),
+           "vrr": ("It is just under what your screen can show. That is meant to be so.", "کمی کمتر از توان نمایشگرت است و باید همین‌طور باشد.")}
+    CONF = {"high": ("We are sure about the reason.", "از دلیلش مطمئنیم."), "medium": ("This is very likely the reason.", "به احتمال زیاد دلیلش همین است."),
+            "low": ("We are not sure about the reason.", "از دلیلش مطمئن نیستیم.")}
+
+    @classmethod
+    def limiter_facts(cls, L, out):
+        """What shows it and how sure, with the raw numbers: only for the "i" beside the verdict. [English, Persian]"""
+        key, en, fa = L["key"], [], []
+        if key == "cap":
+            x = cls.SRC.get(out.get("cap_src"))         # whose lock: only when it was found
+            if x:
+                en.append(x[0])
+                fa.append(x[1])
+        if key == "battery":
+            en.append("The charger was not plugged in.")
+            fa.append("شارژر وصل نبود.")
+        if key == "power" or (key == "thermal" and L.get("drv")):
+            en.append("The graphics card itself reported it.")
+            fa.append("خود کارت گرافیک این را گزارش کرد.")
+        if key == "bg":
+            en.append("%s used about %d%% of the processor." % (L["app"], L["cpu"]))
+            fa.append("%s حدود %d%% پردازنده را گرفته بود." % (L["app"], L["cpu"]))
+        if key == "thermal" and L.get("c") is not None and not L.get("drv"):
+            en.append("The processor reached %d °C and got slower." % L["c"])
+            fa.append("پردازنده به %d °C رسید و کندتر شد." % L["c"])
+        g, k = L.get("g"), L.get("k")
+        if g is not None:
+            en.append("The graphics card was %d%% busy." % g)
+            fa.append("کارت گرافیک %d%% مشغول بود." % g)
+        if k is not None:                               # older sessions: only the average of all cores
+            en.append(("The busiest part of the processor was %d%% busy." if out.get("by_core") else "The processor was %d%% busy.") % k)
+            fa.append(("شلوغ‌ترین بخش پردازنده %d%% مشغول بود." if out.get("by_core") else "پردازنده %d%% مشغول بود.") % k)
+        if key != "other":
+            en.append(cls.CONF[L["conf"]][0])
+            fa.append(cls.CONF[L["conf"]][1])
+        return [" ".join(en), " ".join(fa)]
+
+    # what it means for the user, per limiter (the cap has its own: cap_means)
+    MEANS = {"gpu": ("That is normal in heavy games: the graphics card gave all it had.", "در بازی‌های سنگین عادی است: کارت گرافیک هرچه داشت گذاشت."),
+             "cpu": ("The graphics card had to wait for it, so a stronger graphics card would not help much here.", "کارت گرافیک منتظرش می‌ماند، پس کارت گرافیک قوی‌تر اینجا کمک زیادی نمی‌کند."),
+             "power": ("With more electricity, the graphics card could perhaps go faster.", "با برق بیشتر، شاید کارت گرافیک سریع‌تر می‌شد."),
+             "thermal": ("If your PC stays cooler, this game can run faster.", "اگر کامپیوترت خنک‌تر بماند، این بازی می‌تواند سریع‌تر اجرا شود."),
+             "battery": ("With the charger plugged in, this game can run faster.", "با شارژر وصل، این بازی می‌تواند سریع‌تر اجرا شود."),
+             "bg": ("Without it, the game has more of the processor for itself.", "بدون آن، سهم بیشتری از پردازنده به بازی می‌رسد."),
+             "other": ("No single part decided the FPS.", "هیچ بخشی به‌تنهایی FPS را تعیین نکرد.")}
 
     @classmethod
     def limiter_text(cls, L, out):
-        """The limiter by name, what shows it, how sure: one line, English and Persian."""
-        en, fa = [cls.LIM[L["key"]][0]], [cls.LIM[L["key"]][1]]
-        if L["key"] == "cap":
-            s = cls.SRC.get(out.get("cap_src"))         # whose cap: only when it was found
-            if s:
-                en[0], fa[0] = en[0] + " (" + s[0] + ")", fa[0] + " (" + s[1] + ")"
-        if L["key"] == "bg":
-            en.append("%s used about %d%% of the processor" % (L["app"], L["cpu"]))
-            fa.append("%s حدود %d%% پردازنده را گرفت" % (L["app"], L["cpu"]))
-        if L["key"] == "thermal":
-            if L.get("drv"):
-                en.append("the graphics driver reported it")
-                fa.append("درایور گرافیک گزارشش کرد")
-            elif L.get("c") is not None:
-                en.append("the processor's clock fell at up to %d °C" % L["c"])
-                fa.append("فرکانس پردازنده در دمای تا %d °C پایین آمد" % L["c"])
-        if L["key"] == "power":
-            en.append("the graphics driver reported it")
-            fa.append("درایور گرافیک گزارشش کرد")
-        if L.get("g") is not None:
-            en.append("graphics card at %d%%" % L["g"])
-            fa.append("کارت گرافیک %d%%" % L["g"])
-        if L.get("k") is not None:                      # older sessions: only the average of all cores
-            en.append(("busiest core at %d%%" if out.get("by_core") else "processor at %d%% on average") % L["k"])
-            fa.append(("شلوغ‌ترین هسته %d%%" if out.get("by_core") else "میانگین پردازنده %d%%") % L["k"])
-        c = cls.CONF[L["conf"]]
-        return ["Limited by: " + " · ".join(en) + " · " + c[0], "محدودکننده: " + " · ".join(fa) + " · " + c[1]]
+        """What the finding means for the user, in one plain sentence without raw numbers (they are in limiter_facts)."""
+        a, b = cls.cap_means(L, out) if L["key"] == "cap" else cls.MEANS[L["key"]]
+        if cls.LAPTOP:
+            a, b = a.replace("your PC", "your laptop"), b.replace("کامپیوترت", "لپ‌تاپت")
+        return [a, b]
+
+    @classmethod
+    def cap_means(cls, L, out):
+        """An FPS lock: was there room above it? The same limits as headroom (ROOM)."""
+        g, k, cap, hz, h = L.get("g"), L.get("k"), out.get("cap") or {}, out.get("hz"), out.get("head") or {}
+        if g is None:
+            return ("We could not see how busy the graphics card was, so we do not know if more FPS is possible.",
+                    "ندیدیم کارت گرافیک چقدر مشغول بود، پس نمی‌دانیم FPS بیشتر ممکن است یا نه.")
+        full = 95.0 / cls.ROOM
+        if h.get("basis") == "below":
+            return ("The game often did not even reach this FPS lock, so a higher lock would not help.",
+                    "بازی خیلی وقت‌ها به همین قفل FPS هم نرسید، پس بالا بردن قفل کمکی نمی‌کند.")
+        if max(g, k or 0) > full and h.get("basis") == "sessions" and cls.roomy(out):
+            return ("Your PC was almost fully busy here, but it was faster in other sessions of this game. The game's settings may have been different.",
+                    "اینجا کامپیوترت تقریباً کامل مشغول بود، ولی در جلسه‌های دیگر همین بازی سریع‌تر بود. شاید تنظیمات بازی فرق داشته.")
+        if g > full:
+            return ("The graphics card was already almost fully busy, so the FPS could not go much higher.",
+                    "کارت گرافیک تقریباً کامل مشغول بود، پس FPS خیلی بالاتر نمی‌رفت.")
+        if k is not None and k > full:
+            return ("The processor was already almost fully busy, so the FPS could not go much higher.",
+                    "پردازنده تقریباً کامل مشغول بود، پس FPS خیلی بالاتر نمی‌رفت.")
+        part = (("less than half", "کمتر از نصف") if g < 40 else ("about half", "حدود نصف") if g < 60
+                else ("about two thirds", "حدود دوسوم") if g < 71 else ("about three quarters", "حدود سه‌چهارم"))
+        only = ("", "") if g < 40 else ("only ", "فقط ")          # "only less than half" is no sentence
+        en, fa = "The graphics card used %s%s of its power, " % (only[0], part[0]), "کارت گرافیک %s%s توانش را به کار گرفت، " % (only[1], part[1])
+        fps = cap.get("shown") or cap.get("fps") or 0
+        if cap.get("kind") == "vrr" or (hz and fps >= hz * 0.93):       # the screen shows no more than this
+            return en + "so your PC ran this game easily.", fa + "پس کامپیوترت راحت از پس این بازی برآمد."
+        if h.get("basis") == "sessions" and not cls.roomy(out):
+            return (en + "but in your other sessions this game was not much faster either.",
+                    fa + "ولی در جلسه‌های دیگرت هم این بازی خیلی سریع‌تر نبود.")
+        return en + "so your PC has room for more FPS.", fa + "پس کامپیوترت جا برای FPS بیشتر دارد."
 
     # ---- what the PC could do without the cap (1.41.1): from what was measured, else it says so
     @staticmethod
@@ -2028,6 +2139,8 @@ class SessionSmart:
         """This game's sessions that ran clearly over this one's cap (at most 5, newest first)."""
         cap = (s.get("cap") or {}).get("fps") or 0
         return [r for r in free if r.get("fps") and r["fps"] > cap * 1.08][:5]
+
+    HELD = 0.85                 # this share of the played time at the lock: its load may be carried up
 
     @classmethod
     def headroom(cls, s, free):
@@ -2045,17 +2158,22 @@ class SessionSmart:
             if k:
                 est = min(est, cap * 95.0 / k)
             est = max(cap, min(est, cap * 3))
+        # held at the lock for only a part of the time: the good moments say nothing about the slow ones
+        below = bool(cap) and ((s.get("share") or {}).get("cap", 1) < cls.HELD)
         runs = cls.faster(s, free)
         if not runs and (est is None or est < cap * cls.ROOM):      # with load to spare slower sessions had other settings
             runs = [r for r in free if r.get("fps") and r.get("full")][:5]
-        if cap and runs:
+        if cap and runs and max(r["fps"] for r in runs) >= cap:      # slower ones alone never say what is possible above the lock
             f = sorted(r["fps"] for r in runs)
             low = f[len(f) // 4]                        # one much slower session (other settings, a short one) does not set the range
-            lo, hi = cls._r5(low * 0.93), max(cls._r5(f[-1]), cls._r5(low * 0.93) + 5)
+            lo = max(cls._r5(low * 0.93), cls._r5(cap))
+            hi = max(cls._r5(f[-1]), lo + 5)
             near = est is not None and 0.75 * lo <= est <= 1.33 * hi
             best = next(r for r in runs if r["fps"] == f[-1])
             return {"lo": lo, "hi": hi, "basis": "sessions", "n": len(runs), "best": round(best["fps"]), "when": best.get("when"),
                     "capped": bool(best.get("capped")), "conf": "high" if near and len(runs) >= 2 else "medium"}
+        if below and est is not None:
+            return {"lo": None, "hi": None, "basis": "below", "conf": "medium"}
         if est is not None:
             lo = cls._r5(max(cap, est * 0.85))
             return {"lo": lo, "hi": max(lo + 5, cls._r5(est * 1.05)), "basis": "load", "conf": "low", "g": g, "k": k}
@@ -2085,7 +2203,9 @@ class SessionSmart:
             if runs:
                 s["usual"] = {"kind": "above", "fps": cls._r5(cls._med([r["fps"] for r in runs])), "n": len(runs),
                               "capped": sum(1 for r in runs if r.get("capped"))}
-        s["verdict"] = cls.verdict(s)
+        s["verdict"] = cls.verdict(s, summary.get("duration"))
+        if s.get("lim"):                                # with what the other sessions tell about the room above the lock
+            s["lim"] = dict(s["lim"], text=cls.limiter_text(s["lim"], s))
         return s
 
     @classmethod
@@ -2109,8 +2229,8 @@ class SessionSmart:
             if isinstance(x, (list, tuple)) and len(x) >= 3 and (x[1] >= cls.BG_CPU or x[2] >= cls.BG_DISK):
                 cpu = x[1] >= cls.BG_CPU
                 return "bg", "medium", {"name": x[0],
-                                        "what_en": ("%.0f %% of the processor" % x[1]) if cpu else ("%.0f MB/s of disk" % x[2]),
-                                        "what_fa": ("%.0f%% پردازنده" % x[1]) if cpu else ("%.0f مگابایت بر ثانیه از دیسک" % x[2])}
+                                        "what_en": ("it used %.0f%% of the processor" % x[1]) if cpu else ("it was reading or writing %.0f MB a second" % x[2]),
+                                        "what_fa": ("%.0f%% پردازنده را گرفته بود" % x[1]) if cpu else ("هر ثانیه %.0f MB از درایو می‌خواند یا می‌نوشت" % x[2])}
         if anyw(lambda i: io[i] is not None and io[i] >= cls.LOAD_IO):
             return "stream", "medium", None
         if anyw(lambda i: vram[i] is not None and vtot[i] and vram[i] / vtot[i] >= 0.95):
@@ -2140,23 +2260,17 @@ class SessionSmart:
                 out.append([s, pos(i), pos(min(n - 1, i + 1))])
         return out
 
-    WHAT = {"cap": ("your FPS sat at its cap", "FPS روی سقفش ماند"),
-            "gpu": ("the graphics card set the frame rate", "کارت گرافیک تعیین‌کننده‌ی FPS بود"),
-            "cpu": ("the processor (its busiest core) held the frame rate back", "پردازنده (شلوغ‌ترین هسته‌اش) جلوی FPS را گرفت"),
-            "power": ("the power limit held the PC back", "محدودیت توان جلوی رایانه را گرفت"),
-            "thermal": ("heat slowed the PC down", "گرما رایانه را کند کرد"),
-            "other": ("no single part was the limit", "هیچ بخشی به‌تنهایی محدودیت نبود")}
-
-    LEAD = {"cap": ("Held at its %s FPS cap", "روی سقف %s FPS ماند"),
-            "vsync": ("Held at %s FPS by V-Sync", "با V-Sync روی %s FPS ماند"),
-            "vrr": ("Held at %s FPS by Reflex / VRR", "با Reflex / VRR روی %s FPS ماند"),
-            "gpu": ("Limited by the graphics card", "کارت گرافیک محدودش کرد"),
-            "cpu": ("Limited by the processor", "پردازنده محدودش کرد"),
-            "power": ("Held back by power", "توان محدودش کرد"),
-            "thermal": ("Slowed by heat", "گرما کندش کرد"),
-            "battery": ("Held back by the battery", "کار با باتری محدودش کرد"),
-            "bg": ("Slowed by a background app", "یک برنامه‌ی پس‌زمینه کندش کرد"),
-            "other": ("No single limit", "هیچ بخشی به‌تنهایی محدودش نکرد")}
+    # why the FPS was what it was, in one plain sentence (the second one of the verdict)
+    LEAD = {"cap": ("The game was locked at %s FPS", "بازی روی %s FPS قفل بود"),
+            "vsync": ("V-Sync locked the game at %s FPS", "V-Sync بازی را روی %s FPS قفل کرده بود"),
+            "vrr": ("The game was held at %s FPS, just right for your screen", "بازی روی %s FPS نگه داشته شد که برای نمایشگرت مناسب است"),
+            "gpu": ("The graphics card was working at full power", "کارت گرافیک با تمام توان کار می‌کرد"),
+            "cpu": ("The processor was the slowest part", "پردازنده کندترین بخش بود"),
+            "power": ("The graphics card could not use more power", "کارت گرافیک اجازه نداشت برق بیشتری مصرف کند"),
+            "thermal": ("Heat slowed your PC down", "گرما سرعت را کم کرده بود"),
+            "battery": ("Running on the battery made it slower", "کار با باتری سرعت را کم کرده بود"),
+            "bg": ("Another program (%s) was slowing the game", "یک برنامه‌ی دیگر (%s) بازی را کند می‌کرد"),
+            "other": ("", "")}
 
     @staticmethod
     def _range(h):
@@ -2166,55 +2280,120 @@ class SessionSmart:
     def roomy(cls, s):
         """The PC could clearly do more than the cap, and the screen could show it."""
         h, cap, hz = s.get("head"), s.get("cap") or {}, s.get("hz")
-        return bool(h and h["basis"] and h["lo"] >= cap["fps"] * cls.ROOM and not (hz and cap["fps"] >= hz * 0.93))
+        return bool(h and h["basis"] and h.get("lo") and h["lo"] >= cap["fps"] * cls.ROOM and not (hz and cap["fps"] >= hz * 0.93))
+
+    @staticmethod
+    def _times(n):
+        return (("once", "یک بار") if n == 1 else ("%d times" % n, "%d بار" % n))
+
+    SMOOTH = 1.0                # up to this many short pauses a minute are not worth a word
 
     @classmethod
-    def verdict(cls, s):
-        """One short sentence for the end of a game (English, Persian). 1.41.1: was two clauses and a list."""
+    def level(cls, s, secs=None):
+        """How smooth the game was: "good" / "notice" / "warn" - the first sentence and the colour of the verdict both use it."""
+        d, h = s.get("drops") or [], s.get("hitches_pm")
+        if h is not None and h >= cls.BAD_HITCH:
+            return "warn"
+        if len(d) >= 3 and secs and (sum(x.get("secs") or 0 for x in d) > secs * cls.BAD_SHARE or len(d) * 3600.0 / secs > cls.BAD_HOUR):
+            return "warn"
+        return "notice" if d or (h is not None and h >= cls.SMOOTH) or cls._rough(s) else "good"
+
+    @classmethod
+    def _rough(cls, s):
+        """Short pauses were not counted (older sessions), but the slowest moments were far under the average."""
+        a, low = s.get("play_avg") or s.get("play_fps"), s.get("play_low1") or s.get("low1")
+        return s.get("hitches_pm") is None and bool(a and low) and low < a * cls.ROUGH_LOW
+
+    @classmethod
+    def verdict(cls, s, secs=None):
+        """[English, Persian]. 1.42.0: first "was it smooth?" in plain words, then what decided the FPS.
+        secs: how long the session was (many drops in ten minutes are not the same as in three hours)."""
         L = s.get("lim") or {}
         main = L.get("key") or s.get("main") or "other"
         cap = s.get("cap")
-        share = round((L["share"] if L.get("share") is not None else (s.get("share") or {}).get(main, 0)) * 100)
-        key = (cap["kind"] if cap and cap["kind"] in ("vsync", "vrr") else "cap") if main == "cap" else main
-        en, fa = cls.LEAD.get(key, cls.LEAD["other"])
-        if "%s" in en:
-            lvl = ("%d (%d rendered)" % (cap["shown"], cap["fps"])) if cap.get("shown") else str(cap["fps"])
-            lvl_fa = ("%d (%d رندرشده)" % (cap["shown"], cap["fps"])) if cap.get("shown") else str(cap["fps"])
-            en, fa = en % lvl, fa % lvl_fa
-        d = s.get("drops") or []
-        h = s.get("hitches_pm")
-        en += " %d%% of the time" % share
-        fa = "در %d%% از زمان %s" % (share, fa)
-        room = ("", "")
-        if main == "cap" and s.get("head"):             # 1.41.1: against the screen, and what the PC could do
-            hz = s.get("hz")
-            if hz and cap["fps"] < hz * 0.93:
-                en += " on a %d Hz screen" % hz
-                fa += " (نمایشگر %d Hz)" % hz
-            if cls.roomy(s):
-                r, rough = cls._range(s["head"]), s["head"]["basis"] == "load"
-                room = ("; without the cap %sabout %s FPS" % ("perhaps " if rough else "", r), "؛ بدون سقف %sحدود \u2066%s\u2069 FPS" % ("شاید " if rough else "", r))
-        tail_en = ("no drops" if not d else "%d drop%s" % (len(d), "" if len(d) == 1 else "s"))
-        tail_fa = ("بدون افت" if not d else "با %d افت" % len(d))
-        if h is not None:
-            tail_en += " and %.1f hitches a minute" % h
-            tail_fa += (" و %.1f گیر در دقیقه" if d else " و با %.1f گیر در دقیقه") % h
-        return [en + ", with " + tail_en + room[0] + ".", fa + "، " + tail_fa + room[1] + "."]
+        share = L["share"] if L.get("share") is not None else (s.get("share") or {}).get(main, 0)
+        d, h, bad = s.get("drops") or [], s.get("hitches_pm"), cls.level(s, secs) == "warn"
+        if d:                                           # the drops, and their most frequent known cause
+            seen = [x.get("cause") for x in d if x.get("cause") not in (None, "unknown")]
+            top = max(sorted(set(seen)), key=seen.count) if seen else None
+            en, fa = cls._times(len(d))
+            en, fa = (("Not smooth: the game slowed down %s" % en, "روان نبود: بازی %s کند شد" % fa) if bad else
+                      ("Mostly smooth, but the game slowed down %s" % en, "بیشتر وقت روان بود، ولی بازی %s کند شد" % fa))
+            if top:                                     # "mostly" only when most of all the drops had this cause
+                n = seen.count(top)
+                x, y = ((", because of %s", "، به‌خاطر %s") if len(d) == 1 else (", mostly because of %s", "، بیشتر به‌خاطر %s") if n * 2 > len(d)
+                        else (", at least once because of %s", "، دست‌کم یک بار به‌خاطر %s") if n == 1
+                        else (", %d of them because of %%s" % n, "، %d بارش به‌خاطر %%s" % n))
+                en, fa = en + x % cls.SHORT[top][0], fa + y % cls.SHORT[top][1]
+        elif bad:
+            en, fa = "Not smooth: the game often paused for a moment", "روان نبود: بازی زیاد لحظه‌ای مکث می‌کرد"
+        elif h is not None and h >= cls.SMOOTH:
+            en, fa = "The game ran well, but it paused for a moment now and then", "بازی خوب اجرا شد، ولی گاهی لحظه‌ای مکث داشت"
+        elif cls._rough(s):
+            en, fa = "The game ran well, but some moments were clearly slower", "بازی خوب اجرا شد، ولی بعضی لحظه‌ها واضح کندتر بود"
+        elif h is None and not (s.get("play_low1") or s.get("low1")):
+            en, fa = "FPS never fell suddenly", "FPS هیچ‌وقت ناگهان پایین نیامد"
+        else:
+            en, fa = "The game was smooth the whole time", "بازی کل مدت روان بود"
+        key = (cap["kind"] if cap["kind"] in ("vsync", "vrr") else "cap") if main == "cap" and cap else main if main != "cap" else "other"
+        a, b = cls.LEAD.get(key, cls.LEAD["other"])
+        if not a:
+            return [en + ".", fa + "."]
+        if key == "bg" and (L.get("app") or "").lower() in cls.WIN_APPS:
+            a, b = "Windows itself was busy and slowed the game", "خود ویندوز مشغول بود و بازی را کند می‌کرد"
+        elif key == "bg":
+            a, b = a % L.get("app", "?"), b % L.get("app", "?")
+        elif "%s" in a:
+            fps = cap.get("shown") or cap["fps"]
+            a, b = a % fps, b % fps
+        if cls.LAPTOP:
+            a = a.replace("your PC", "your laptop")
+        if share < 0.85:
+            a = ("Most of the time " if share >= 0.5 else "Part of the time ") + (a if a.startswith("V-Sync") else a[0].lower() + a[1:])
+            b = ("بیشتر وقت‌ها " if share >= 0.5 else "بخشی از زمان ") + b
+        if cap and main == "cap" and cap.get("shown"):  # frame generation: both numbers
+            a += ". The game itself made %d of them, the graphics card added the rest" % cap["fps"]
+            b += ". خود بازی %d تا را ساخت و بقیه را کارت گرافیک اضافه کرد" % cap["fps"]
+        return ["%s. %s." % (en, a), "%s. %s." % (fa, b)]
 
-    SHORT = {"thermal_drv": ("heat", "گرما"), "thermal_cpu": ("heat", "گرما"), "battery": ("the battery", "باتری"),
-             "power_drv": ("the power limit", "سقف توان"), "ram": ("full memory", "پر بودن رم"),
-             "bg": ("a background app", "یک برنامه‌ی پس‌زمینه"), "stream": ("disk loading", "بارگذاری از دیسک"),
-             "vram": ("full graphics memory", "پر بودن حافظه‌ی گرافیک"), "cpu": ("the processor", "پردازنده"),
-             "gpu": ("heavy scenes", "صحنه‌های سنگین"), "unknown": ("not visible", "نامعلوم")}
+    # after "because of" / «به‌خاطر»
+    SHORT = {"thermal_drv": ("the graphics card's heat", "گرمای کارت گرافیک"), "thermal_cpu": ("the processor's heat", "گرمای پردازنده"),
+             "battery": ("running on the battery", "کار با باتری"), "power_drv": ("the graphics card's power limit", "محدود بودن برق کارت گرافیک"),
+             "ram": ("full RAM", "پر شدن RAM"), "bg": ("another program", "یک برنامه‌ی دیگر"), "win": ("Windows' own work in the background", "کار خود ویندوز در پس‌زمینه"), "stream": ("loading new areas", "بارگذاری بخش‌های تازه‌ی بازی"),
+             "vram": ("full VRAM", "پر شدن VRAM"), "cpu": ("the processor, which could not keep up", "پردازنده که نمی‌رسید"),
+             "gpu": ("heavier parts of the game", "بخش‌های سنگین‌تر بازی"), "unknown": ("a reason we could not see", "دلیلی که دیده نشد")}
+
+    @classmethod
+    def _words(cls, d):
+        """A saved drop in today's words (its cause is saved, the old sentence too)."""
+        k = d.get("cause")
+        if k not in cls.T or k == "bg":
+            if k == "bg":
+                m = re.match(r"(.+) took ([\d.]+) (%|MB/s) of (?:the processor|disk) at that moment\.$", (d.get("text") or [""])[0])
+                if m:
+                    n, v, cpu = m.group(1), float(m.group(2)), m.group(3) == "%"
+                    if n.lower() in cls.WIN_APPS:
+                        return dict(d, cause="win", text=list(cls.T["win"]), tip=list(cls.TIPS["win"]))
+                    d = dict(d, text=[cls.T["bg"][0] % (n, "it used %.0f%% of the processor" % v if cpu else "it was reading or writing %.0f MB a second" % v),
+                                      cls.T["bg"][1] % (n, "%.0f%% پردازنده را گرفته بود" % v if cpu else "هر ثانیه %.0f MB از درایو می‌خواند یا می‌نوشت" % v)],
+                             tip=[cls.TIPS["bg"][0] % n, cls.TIPS["bg"][1] % n])
+                m = re.match(r"Another program \((.+)\) was busy at that moment", (d.get("text") or [""])[0])      # a sentence of 1.42.0
+                if m:
+                    n = m.group(1)
+                    if n.lower() in cls.WIN_APPS:
+                        return dict(d, cause="win", text=list(cls.T["win"]), tip=list(cls.TIPS["win"]))
+                    d = dict(d, tip=[cls.TIPS["bg"][0] % n, cls.TIPS["bg"][1] % n])
+            return d
+        return dict(d, text=list(cls.T[k]), tip=list(cls.tip(k)))
 
     @classmethod
     def today(cls, s, duration):
         """A saved analysis by today's rules (1.41.1): quitting the game is no drop, the sentence in today's words."""
-        end = (duration or 0) - cls.SETTLE
-        s = dict(s, drops=[d for d in s.get("drops") or [] if not duration or (d.get("at") or 0) < end])
+        end = (duration or 0) - cls.SETTLE_END
+        s = dict(s, drops=[cls._words(d) for d in s.get("drops") or [] if not duration or (d.get("at") or 0) < end])
         if s.get("lim"):
-            s["lim"] = dict(s["lim"], text=cls.limiter_text(s["lim"], s))
-        return dict(s, verdict=cls.verdict(s)) if s.get("main") else s
+            s["lim"] = dict(s["lim"], text=cls.limiter_text(s["lim"], s), why=cls.limiter_facts(s["lim"], s))
+        return dict(s, verdict=cls.verdict(s, duration)) if s.get("main") else s
 
     @classmethod
     def tips(cls, s):
@@ -2225,13 +2404,14 @@ class SessionSmart:
         # 1.41.1, ranked: what held the game back against the user's wish first, then the drops' causes, then the choice a cap is
         first = {"thermal": "thermal_drv", "battery": "battery", "power": "power_drv"}.get(L.get("key"))
         if L.get("key") == "bg":
-            out.append([cls.TIPS["bg"][0] % L["app"], cls.TIPS["bg"][1] % L["app"]])
+            win = L["app"].lower() in cls.WIN_APPS
+            out.append(list(cls.TIPS["win"]) if win else [cls.TIPS["bg"][0] % L["app"], cls.TIPS["bg"][1] % L["app"]])
         elif first:
-            out.append(list(cls.TIPS[first]))
+            out.append(list(cls.tip(first)))
         seen.update(tuple(x) for x in out)
         choice = cls.cap_tips(s) if s.get("head") and share.get("cap", 0) >= 0.4 else []
-        if not choice and cap and cap["kind"] != "vrr" and (s.get("share") or {}).get("cap", 0) >= 0.4:      # a Reflex / VRR cap is meant to be there
-            extra = (" or turn V-Sync off", " یا V-Sync را خاموش کن") if cap["kind"] == "vsync" else ("", "")
+        if not choice and (s.get("head") or {}).get("basis") != "below" and cap and cap["kind"] != "vrr" and (s.get("share") or {}).get("cap", 0) >= 0.4:      # a Reflex / VRR cap is meant to be there
+            extra = (", or switch V-Sync off", " یا V-Sync را خاموش کن") if cap["kind"] == "vsync" else ("", "")
             out.append([cls.TIPS["cap"][0] % extra[0], cls.TIPS["cap"][1] % extra[1]])
         d = s.get("drops") or []
         count = lambda k: sum(1 for x in d if x["cause"] == k)
@@ -2253,57 +2433,52 @@ class SessionSmart:
 
     @classmethod
     def cap_tips(cls, s):
-        """A cap is a choice (1.41.1): what the PC could do without it and how that is known, what the cap gains, and the
-        ways to more smoothness - offered, not pushed. Every number was measured; without a basis it says so."""
+        """An FPS lock is a choice: what the PC could do without it, what the lock gains, and the two ways to go on -
+        offered, not pushed (1.42.0: one idea a line, plain words). Every number was measured; without a basis it says so."""
         h, cap, hz, gain = s["head"], s["cap"], s.get("hz"), s.get("gain") or {}
         lvl, out = cap["fps"], []
-        at_screen = bool(hz) and lvl >= hz * 0.93
-        if at_screen:
-            out.append(["Your screen shows %d pictures a second and the game reached it: more FPS would not be seen." % hz,
-                        "نمایشگرت در هر ثانیه %d تصویر نشان می‌دهد و بازی به آن رسید: FPS بیشتر دیده نمی‌شود." % hz])
+        pc = ("laptop", "لپ‌تاپت") if cls.LAPTOP else ("PC", "کامپیوترت")
+        mid = cls._r5((h["lo"] + h["hi"]) / 2.0) if h.get("lo") and h.get("hi") else None
+        if bool(hz) and lvl >= hz * 0.93:
+            out.append(["Your screen shows %d frames a second and the game reached that. More FPS would not be visible." % hz,
+                        "نمایشگرت هر ثانیه %d Frame نشان می‌دهد و بازی به همان رسید. FPS بیشتر دیده نمی‌شود." % hz])
         elif h["basis"] == "sessions":
-            r, w = cls._range(h), h.get("when") or ["", ""]
-            own = (", held at a higher cap", "، روی یک سقف بالاتر") if h.get("capped") else ("", "")
-            en = "Without the cap this PC does about %s FPS here, from your other sessions (%d FPS%s%s)." % (r, h["best"], " on " + w[0] if w[0] else "", own[0])
-            fa = "بدون سقف، این رایانه اینجا حدود \u2066%s\u2069 FPS می‌دهد؛ از روی جلسه‌های دیگر خودت (%d FPS%s%s)." % (r, h["best"], " در " + w[1] if w[1] else "", own[1])
-            if not cls.roomy(s):
-                en = "The cap costs you little: without it, your other sessions ran at about %s FPS." % r
-                fa = "این سقف چیز زیادی از تو نمی‌گیرد: بدون آن، جلسه‌های دیگرت حدود \u2066%s\u2069 FPS بودند." % r
-            out.append([en, fa])
-        elif h["basis"] == "load":
-            r = cls._range(h)
-            core = (", busiest core %d%%" % h["k"], "، شلوغ‌ترین هسته %d%%" % h["k"]) if h.get("k") else (
-                "; the busiest core was not measured", "؛ شلوغ‌ترین هسته اندازه‌گیری نشده")
-            if h["hi"] >= lvl * cls.ROOM:
-                out.append(["Without the cap perhaps about %s FPS: a rough estimate from the load at the cap (graphics card %d%%%s). A session without the cap would show it." % (r, h["g"], core[0]),
-                            "بدون سقف شاید حدود \u2066%s\u2069 FPS: برآوردی تقریبی از بار رایانه روی سقف (کارت گرافیک %d%%%s). یک جلسه‌ی بدون سقف عدد واقعی را نشان می‌دهد." % (r, h["g"], core[1])])
+            if cls.roomy(s):
+                out.append(["Your %s can do about %d FPS in this game. You already reached that in other sessions." % (pc[0], mid),
+                            "%s در این بازی می‌تواند حدود %d FPS بدهد. در جلسه‌های دیگرت به آن رسیده‌ای." % (pc[1], mid)])
             else:
-                out.append(["Raising the cap would gain little: the PC was already near its limit at it (graphics card %d%%%s)." % (h["g"], core[0]),
-                            "بالا بردن سقف سود زیادی ندارد: رایانه روی همین سقف هم نزدیک حد خودش بود (کارت گرافیک %d%%%s)." % (h["g"], core[1])])
-        else:
-            out.append(["How much more this PC could do is not known: there is no session of this game without a cap, and the load was not measured.",
-                        "معلوم نیست این رایانه چقدر بیشتر می‌تواند: جلسه‌ای بدون سقف از این بازی نیست و بار رایانه هم اندازه‌گیری نشده."])
+                out.append(["This FPS lock costs you almost nothing: your %s could not go much higher in this game." % pc[0],
+                            "این قفل FPS تقریباً چیزی از تو کم نمی‌کند: %s در این بازی خیلی بالاتر نمی‌رفت." % pc[1]])
+        elif h["basis"] == "load":
+            if h["hi"] >= lvl * cls.ROOM:
+                out.append(["Your %s could perhaps do about %d FPS in this game. This is a rough guess: play once without the FPS lock to see the real number." % (pc[0], mid),
+                            "%s شاید بتواند در این بازی حدود %d FPS بدهد. این فقط یک حدس است؛ یک بار بدون قفل FPS بازی کن تا عدد واقعی را ببینی." % (pc[1], mid)])
+            else:
+                out.append(["A higher FPS lock would not change much: your %s was already almost fully busy." % pc[0],
+                            "بالا بردن قفل FPS فرق زیادی نمی‌کند: %s همین حالا هم تقریباً کامل مشغول بود." % pc[1]])
+        elif h["basis"] != "below":                     # below: the line under the verdict says it
+            out.append(["We do not know how much more your %s can do. Play this game once without an FPS lock and Lmonitor will show it." % pc[0],
+                        "نمی‌دانیم %s چقدر بیشتر می‌تواند. یک بار این بازی را بدون قفل FPS اجرا کن تا Lmonitor نشان بدهد." % pc[1]])
         if gain:
             en, fa = [], []
-            for k, a, b in (("g_temp", "GPU ~%d °C cooler", "GPU حدود %d °C خنک‌تر"), ("c_temp", "CPU ~%d °C cooler", "CPU حدود %d °C خنک‌تر"),
-                            ("g_pow", "~%d W less graphics power", "حدود %d W مصرف کمتر کارت گرافیک")):
+            for k, a, b in (("g_temp", "the graphics card stayed %d° cooler", "کارت گرافیک %d درجه خنک‌تر ماند"),
+                            ("c_temp", "the processor stayed %d° cooler", "پردازنده %d درجه خنک‌تر ماند"),
+                            ("g_pow", "the graphics card used %d W less", "کارت گرافیک %d W برق کمتری مصرف کرد")):
                 if k in gain:
+                    if k == "g_pow" and "g_temp" in gain:       # the same part: named once
+                        en[0] += " and used %d W less" % gain[k]
+                        fa[0] += " و %d W برق کمتری مصرف کرد" % gain[k]
+                        continue
                     en.append(a % gain[k])
                     fa.append(b % gain[k])
-            out.append(["What the cap gains against your faster sessions of this game: " + ", ".join(en) + ".",
-                        "سود این سقف نسبت به جلسه‌های سریع‌ترت از همین بازی: " + "، ".join(fa) + "."])
+            j = lambda xs, w: w.join(xs)
+            out.append(["With this FPS lock, " + j(en, "; ") + ".", "با این قفل FPS، " + j(fa, "؛ ") + "."])
         if cls.roomy(s):
-            if hz:
-                lv = [v for v in (hz // 2, hz) if v > lvl * 1.1]
-                a = " / ".join(str(v) for v in lv)
-                opt = ("a cap of %s, or VRR" % a, "سقف \u2066%s\u2069 یا VRR" % a)
-            else:
-                opt = ("a higher cap, or VRR", "سقف بالاتر یا VRR")
-            if hz and h["hi"] < hz * 0.93:
-                opt = (opt[0] + (" (none of your sessions shows a steady %d)" if h["basis"] == "sessions" else " (the estimate stays under %d)") % hz,
-                       opt[1] + (" (هیچ جلسه‌ای %d ثابت را نشان نمی‌دهد)" if h["basis"] == "sessions" else " (برآورد زیر %d می‌ماند)") % hz)
-            out.append(["If you want it smoother: %s. If cool and quiet matters more, it is fine as it is." % opt[0],
-                        "اگر روانی بیشتر می‌خواهی: %s. اگر خنکی برایت مهم است، همین خوب است." % opt[1]])
+            to = None if not hz else hz if mid >= hz * 0.93 else mid         # never more than this PC can do
+            want = ("set the FPS lock in the game to %d" % to, "در تنظیمات بازی قفل FPS را روی %d بگذار" % to) if to and to > lvl * 1.1 else (
+                "raise the FPS lock in the game", "در تنظیمات بازی قفل FPS را بالاتر ببر")
+            out.append(["Want it smoother? You can %s. Is a cooler, quieter %s more important? Then %d is fine as it is." % (want[0], pc[0], lvl),
+                        "بازی روان‌تر می‌خواهی؟ %s. خنکی و صدای کمتر فن مهم‌تر است؟ همین %d خوب است." % (want[1], lvl)])
         # a number and its unit stay on one line in the Persian text
         return [[a, re.sub(r"(\d) (FPS|°C|W)\b", "\\1\u00a0\\2", b)] for a, b in out]
 
@@ -2323,8 +2498,8 @@ class SessionReport:
         m = cls._m
         return [
             {"key": "avg_fps", "label": "Average FPS", "value": s.get("avg_fps"), "unit": ""},
-            {"key": "low1", "label": "1% low", "value": s.get("low1"), "unit": ""},
-            {"key": "low01", "label": "0.1% low", "value": s.get("low01"), "unit": ""},
+            {"key": "low1", "label": "1% Low", "value": s.get("low1"), "unit": ""},
+            {"key": "low01", "label": "0.1% Low", "value": s.get("low01"), "unit": ""},
             {"key": "duration", "label": "Played", "value": s.get("duration"), "unit": "time"},
             {"key": "c_temp", "label": "CPU hottest", "value": m(s.get("c_temp"), 1), "unit": "°C"},
             {"key": "g_temp", "label": "GPU hottest", "value": m(s.get("g_temp"), 1), "unit": "°C"},
@@ -2335,16 +2510,14 @@ class SessionReport:
     # (summary key, status) -> (severity, what happened, what to do)
     PLAIN = (
         ("gpu_status", "possible", "GPU temperature / clock", "warn",
-         "Your graphics card slowed itself down because it got too hot.",
-         "Clean the fans and air vents, keep a laptop on a hard surface or a cooling pad, "
-         "or lower the graphics settings a little."),
+         "The graphics card got too hot and slowed itself down.",
+         "Clean the fans and air vents. Put a laptop on a hard surface. Slightly lower graphics settings help too."),
         ("cpu_status", "possible", "CPU temperature / clock", "warn",
-         "Your processor slowed itself down because it got too hot.",
-         "Clean the fans and air vents and make sure air can get in and out. "
-         "Old thermal paste can also cause this."),
+         "The processor got too hot and slowed itself down.",
+         "Clean the fans and air vents, and leave room for the air. In an older PC, the thermal paste may need renewing."),
         ("mem_status", "low", "RAM", "warn",
-         "Your PC ran low on memory (RAM). This can cause stutters.",
-         "Close programs you do not need (a browser with many tabs) before playing."),
+         "RAM almost ran out. The game may pause for a moment when that happens.",
+         "Before you play, close programs you do not need, like a browser with many tabs."),
     )
 
     HEAT_SHARE = 0.05       # the driver's "slowed by heat" for 5 %+ of the busy time is worth saying
@@ -2367,16 +2540,20 @@ class SessionReport:
         if (t["gpu_heat"] or 0) >= cls.HEAT_SHARE:
             return "Graphics card slowed by heat %.0f%% of the time" % (t["gpu_heat"] * 100)
         if t["cpu_heat"]:
-            return "Processor slowed by heat"
+            return "The processor slowed down from heat"
         if t["gpu_heat"] is not None:
-            return "No slowdown from heat"
+            return "Heat did not slow anything down"
         return ""
+
+    @staticmethod
+    def fell(n):
+        return "FPS fell suddenly once." if n == 1 else "FPS fell suddenly %d times." % n
 
     @classmethod
     def noticed(cls, s):
         """[{sev, text, tip, more}] - what was found, in plain words, worst first."""
         out = []
-        more = {f["title"]: f["text"] for f in s.get("findings", [])}
+        more = {f["title"]: f["text"] for f in SessionView.findings(s)}
         thr = cls.throttling(s)
         for key, status, src, sev, text, tip in cls.PLAIN:
             if key == "gpu_status" and thr["gpu_heat"] is not None:
@@ -2385,86 +2562,79 @@ class SessionReport:
                 continue                    # only where the processor's readings can be trusted
             if s.get(key) == status:
                 out.append({"sev": sev, "text": text, "tip": tip, "more": more.get(src, "")})
-        for f in s.get("findings", []):
+        for f in SessionView.findings(s):
             if f["title"] == "VRAM" and f["sev"] == "notice":
-                out.append({"sev": "notice", "text": "The graphics card's memory was almost full.",
-                            "tip": "Lower the texture quality in the game's settings.", "more": f["text"]})
-        apps = SessionAnalyzer.pressed(s)
+                out.append({"sev": "notice", "text": "The graphics card's own memory (VRAM) was almost full.",
+                            "tip": "Lower \"Texture quality\" in the game's settings.", "more": f["text"]})
+        apps = [a for a in SessionAnalyzer.pressed(s) if (a.get("name") or "").lower() not in SessionSmart.WIN_APPS]
         if apps:
             tight = SessionAnalyzer.ram_tight(s)
 
             def why(a):
                 w = []
                 if a.get("cpu", 0) >= SessionAnalyzer.HEAVY_CPU:          # older sessions may lack a field
-                    w.append("processor %.0f %%" % a["cpu"])
+                    w.append("processor %.0f%%" % a["cpu"])
                 if tight and a.get("mb", 0) >= SessionAnalyzer.HEAVY_MB:
-                    w.append("memory %.1f GB" % (a["mb"] / 1024))
+                    w.append("RAM %.1f GB" % (a["mb"] / 1024))
                 if a.get("disk", 0) >= SessionAnalyzer.HEAVY_DISK:
-                    w.append("disk %.0f MB/s" % a["disk"])
+                    w.append("drive %.0f MB/s" % a["disk"])
                 return "%s (%s)" % (a["name"], ", ".join(w))
             names = ", ".join(why(a) for a in apps[:3])
-            out.append({"sev": "notice", "text": "Other programs used a lot of your PC while you played.",
-                        "tip": "Close what you do not need before playing: " + names + ".",
-                        "more": "Listed: over %.0f %% of the processor or %.0f MB/s of disk on average, or over %d MB while the memory was short."
-                                % (SessionAnalyzer.HEAVY_CPU, SessionAnalyzer.HEAVY_DISK, SessionAnalyzer.HEAVY_MB)})
+            out.append({"sev": "notice", "text": "Other programs kept your PC busy while you played.",
+                        "tip": "Before you play, close what you do not need: " + names + ".",
+                        "more": "Only programs that really used a lot of the processor, the drive or a nearly full RAM are named here."})
         lim = s.get("limit") or {}
         if (thr["gpu_heat"] or 0) >= cls.HEAT_SHARE:
             out.append({"sev": "warn",
-                        "text": "Your graphics card slowed itself down to stay cool.",
-                        "tip": "Clean the fans and air vents, keep a laptop on a hard surface or a cooling pad, "
-                               "or lower the graphics settings a little.",
-                        "more": "The graphics driver reported slowing down because of heat for %.0f %% of the time the card was busy."
+                        "text": "The graphics card slowed itself down to stay cool.",
+                        "tip": "Clean the fans and air vents. Put a laptop on a hard surface. Slightly lower graphics settings help too.",
+                        "more": "It was slowed by heat for %.0f %% of the time it was busy."
                                 % (thr["gpu_heat"] * 100)})
         if (lim.get("power") or 0) >= 0.3:
             out.append({"sev": "notice",
-                        "text": "Your graphics card's performance may have been limited by its power settings.",
-                        "tip": "On a laptop: plug it in and choose a performance mode. On a desktop this is "
-                               "how the card is set up, and it is normal.",
-                        "more": "The graphics driver reported its power limit for %.0f %% of the time the card was busy."
+                        "text": "The graphics card reached the most power it may use, so it could not go faster.",
+                        "tip": SessionSmart.tip("power_drv")[0],
+                        "more": "This was so for %.0f %% of the time it was busy."
                                 % (lim["power"] * 100)})
         if (lim.get("gpu_full") or 0) >= 0.6:
             out.append({"sev": "info",
-                        "text": "Your graphics card set the frame rate: it worked at full power most of the time.",
-                        "tip": "That is normal in demanding games. Lower graphics settings or resolution give more FPS.",
-                        "more": "Graphics card at 95 %% or more for %.0f %% of the game." % (lim["gpu_full"] * 100)})
+                        "text": "The graphics card worked at full power most of the time.",
+                        "tip": "That is normal in heavy games. Want more FPS? Lower the graphics settings or the resolution.",
+                        "more": "It was fully busy for %.0f %% of the game." % (lim["gpu_full"] * 100)})
         elif (lim.get("gpu_spare") or 0) >= 0.5:
             cpu = (lim.get("cpu_busy") or 0) >= 0.5
             out.append({"sev": "info",
-                        "text": "Your graphics card often had power to spare, so something else set the frame rate.",
+                        "text": "The graphics card was often not fully busy, so something else decided the FPS.",
                         "tip": ("The processor was very busy at the same time, so it is probably the limit. "
-                                if cpu else "") + "Other possible reasons: an FPS limit or V-Sync, or the game itself.",
-                        "more": "Graphics card under 75 %% for %.0f %% of the game%s." % (
-                            lim["gpu_spare"] * 100,
-                            "; processor at 85 %% or more in %.0f %% of those moments" % (lim["cpu_busy"] * 100)
-                            if lim.get("cpu_busy") is not None else "")})
+                                if cpu else "") + "It may be an FPS lock, V-Sync, or the game itself.",
+                        "more": "It had power to spare for %.0f %% of the game." % (lim["gpu_spare"] * 100)})
         fd = s.get("fade") or {}
         if fd and fd.get("fps") is not None and fd["fps"] <= -10:
             hot = [(k, v) for k, v in (("graphics card", fd.get("g_temp")), ("processor", fd.get("c_temp")))
                    if v is not None and v >= 5]
             out.append({"sev": "notice",
-                        "text": "The game got slower the longer you played (%.0f %% fewer FPS at the end)." % -fd["fps"],
-                        "tip": ("The %s got %.0f °C hotter at the same time, so heat is a likely reason: give it more air."
-                                % hot[0]) if hot else "Temperatures stayed about the same, so heat is not the likely reason "
-                                                     "- it may be the game itself (a busier part of it).",
-                        "more": "Average of the first third of the session against the last third."})
+                        "text": "The longer you played, the slower the game got: %.0f %% less FPS at the end." % -fd["fps"],
+                        "tip": ("The %s also got %.0f °C hotter, so heat is probably the reason. Give it more air."
+                                % hot[0]) if hot else "The temperatures hardly changed, so heat is probably not the reason. It may be a busier part of the game.",
+                        "more": "We compared the start of the game with its end."})
         drops = s.get("drops") or []
         if drops:
             worst = min(drops, key=lambda e: e["low"] / e["before"])
-            out.append({"sev": "notice", "text": "The frame rate dropped sharply %d time(s)." % len(drops),
+            out.append({"sev": "notice", "text": cls.fell(len(drops)),
                         "tip": "",
-                        "more": "Worst: %.0f -> %.0f FPS. %s" % (worst["before"], worst["low"], worst["cause"])})
+                        "more": "The worst: from %.0f to %.0f FPS. %s" % (worst["before"], worst["low"], worst["cause"])})
         out.sort(key=lambda x: {"warn": 0, "notice": 1}.get(x["sev"], 2))
         return out
 
     @staticmethod
     def verdict(s, noticed):
         if s.get("avg_fps") is None:
-            return "The frame rate was not measured for this game, so only temperatures and load are shown."
+            return "FPS could not be measured in this game. You see only the temperatures and how busy the PC was."
         if not [n for n in noticed if n["sev"] in ("warn", "notice")]:
-            return "A smooth session: nothing slowed the game down."
+            return "The game was smooth: nothing slowed it down."
         if any(n["sev"] == "warn" for n in noticed):
-            return "Something slowed the game down - see below."
-        return "Mostly fine, with a few things worth knowing."
+            return "Something slowed the game down. See below."
+        return "Mostly smooth. A few things are worth knowing."
 
     @classmethod
     def what_if(cls, s):
@@ -2472,24 +2642,23 @@ class SessionReport:
         ("likely more FPS"), never a number, and saying when it cannot be told."""
         lim, out = s.get("limit") or {}, []
         if s.get("avg_fps") is None or lim.get("gpu_full") is None:
-            return [{"text": "Not enough measurements in this session to say what a change would do.", "sure": False}]
+            return [{"text": "This session does not have enough numbers to say what would help.", "sure": False}]
         if lim["gpu_full"] >= 0.6:
-            out.append({"text": "Lower resolution or graphics settings: likely more FPS - the graphics card was the limit "
-                                "%.0f %% of the time. How much more depends on the game." % (lim["gpu_full"] * 100), "sure": True})
-            out.append({"text": "A faster processor: unlikely to help much in this game.", "sure": True})
+            out.append({"text": "Lower graphics settings or resolution would probably give more FPS: the graphics card was fully busy "
+                                "%.0f %% of the time." % (lim["gpu_full"] * 100), "sure": True})
+            out.append({"text": "A faster processor would probably not help much in this game.", "sure": True})
         elif lim.get("gpu_spare") is not None and lim["gpu_spare"] >= 0.5:
-            out.append({"text": "Higher graphics settings: likely little FPS lost - the graphics card had power to spare "
+            out.append({"text": "You can probably raise the graphics settings and lose little FPS: the graphics card had power to spare "
                                 "%.0f %% of the time." % (lim["gpu_spare"] * 100), "sure": True})
-            out.append({"text": "Lower resolution or settings: unlikely to give much more FPS here.", "sure": True})
+            out.append({"text": "Lower resolution or graphics settings would probably not give much more FPS here.", "sure": True})
         else:
-            out.append({"text": "Changing graphics settings: the effect cannot be told - the graphics card was neither "
-                                "clearly at its limit nor clearly idle.", "sure": False})
+            out.append({"text": "We cannot say what changing the graphics settings would do: the graphics card was neither fully busy nor clearly free.", "sure": False})
         if s.get("mem_status") == "low":
-            out.append({"text": "More RAM: likely to help - your PC ran low on memory.", "sure": True})
+            out.append({"text": "More RAM would probably help: it almost ran out.", "sure": True})
         elif (s.get("ram") or [None, None])[1] is not None:
-            out.append({"text": "More RAM: unlikely to raise FPS - memory peaked at %.0f %%." % s["ram"][1], "sure": True})
+            out.append({"text": "More RAM would probably not give more FPS: at most %.0f %% of it was used." % s["ram"][1], "sure": True})
         if any(f["title"] == "VRAM" and f["sev"] == "notice" for f in s.get("findings", [])):
-            out.append({"text": "Lower texture quality: likely smoother - the graphics memory was almost full.", "sure": True})
+            out.append({"text": "Lower \"Texture quality\" would probably make it smoother: the VRAM was almost full.", "sure": True})
         return out
 
     # ---- the same game over time
@@ -2504,9 +2673,9 @@ class SessionReport:
         out = []
         for label, get, same, unit, higher_better, pct in (
                 ("Average FPS", lambda x: x.get("avg_fps"), cls.SAME_FPS, "", True, True),
-                ("1% low", lambda x: x.get("low1"), cls.SAME_FPS, "", True, True),
+                ("1% Low", lambda x: x.get("low1"), cls.SAME_FPS, "", True, True),
                 ("GPU usage", lambda x: cls._m(x.get("g_use"), 0), 8.0, "points", None, False),
-                ("Graphics memory", lambda x: x.get("vram_peak"), 0.5, "GB", None, False),
+                ("VRAM", lambda x: x.get("vram_peak"), 0.5, "GB", None, False),
                 ("GPU hottest", lambda x: cls._m(x.get("g_temp"), 1), cls.SAME_TEMP, "°C", False, False),
                 ("CPU hottest", lambda x: cls._m(x.get("c_temp"), 1), cls.SAME_TEMP, "°C", False, False)):
             now, usual = get(s), med([v for v in map(get, earlier) if v is not None])
@@ -2534,22 +2703,21 @@ class SessionReport:
             a, b = b, a
         res = {"ok": False, "note": "", "rows": [], "changed": []}
         if a.get("game") != b.get("game"):
-            res["note"] = ("These are two different games, so the numbers cannot be compared fairly. "
-                           "Pick two sessions of the same game.")
+            res["note"] = ("These are two different games, so their numbers cannot be compared. Pick two sessions of the same game.")
             return res
         if bool(a.get("benchmark")) != bool(b.get("benchmark")):
-            res["note"] = "A benchmark and a normal session are not compared: pick two benchmarks or two sessions."
+            res["note"] = "A 1-minute FPS measurement and a normal session cannot be compared. Pick two of the same kind."
             return res
         need = 50 if a.get("benchmark") else cls.MIN_COMPARE_SECS
         if min(a.get("duration") or 0, b.get("duration") or 0) < need:
-            res["note"] = "One of the sessions is shorter than 2 minutes - too short for a fair comparison."
+            res["note"] = "One of the sessions is under 2 minutes. That is too short to compare fairly."
             return res
         m, rows = cls._m, []
 
         def row(label, va, vb, unit, noun, same, pct, higher_better):
             if va is None or vb is None or (pct and va <= 0):
                 return
-            d = (vb - va) / va * 100 if pct else vb - va
+            d = (vb - va) / va * 100 if pct else round(vb) - round(va)      # the difference of the numbers shown
             if abs(d) < same:
                 text, better = "Your %s stayed about the same." % noun, None
             else:
@@ -2559,21 +2727,21 @@ class SessionReport:
             rows.append({"label": label, "before": va, "after": vb, "unit": unit, "text": text, "better": better})
 
         row("Average FPS", a.get("avg_fps"), b.get("avg_fps"), "", "average FPS", cls.SAME_FPS, True, True)
-        row("1% low", a.get("low1"), b.get("low1"), "", "1% low", cls.SAME_FPS, True, True)
+        row("1% Low", a.get("low1"), b.get("low1"), "", "1% Low", cls.SAME_FPS, True, True)
         row("CPU temperature", m(a.get("c_temp"), 0), m(b.get("c_temp"), 0), "°C",
             "average CPU temperature", cls.SAME_TEMP, False, False)
         row("GPU temperature", m(a.get("g_temp"), 0), m(b.get("g_temp"), 0), "°C",
             "average GPU temperature", cls.SAME_TEMP, False, False)
-        row("CPU power", m(a.get("c_pow"), 0), m(b.get("c_pow"), 0), "W", "average CPU power", cls.SAME_POW, False, False)
-        row("GPU power", m(a.get("g_pow"), 0), m(b.get("g_pow"), 0), "W", "average GPU power", cls.SAME_POW, False, False)
+        row("CPU power", m(a.get("c_pow"), 0), m(b.get("c_pow"), 0), "W", "average CPU power use", cls.SAME_POW, False, False)
+        row("GPU power", m(a.get("g_pow"), 0), m(b.get("g_pow"), 0), "W", "average GPU power use", cls.SAME_POW, False, False)
         res["rows"], res["ok"] = rows, bool(rows)
         if not rows:
-            res["note"] = "Not enough measured values in both sessions to compare."
+            res["note"] = "These two sessions do not have enough numbers to compare."
         ch = []                         # what changed in between - only what Lmonitor knows for sure
         if a.get("driver") and b.get("driver") and a["driver"] != b["driver"]:
             ch.append("Graphics driver: %s -> %s" % (a["driver"], b["driver"]))
         if a.get("plan") and b.get("plan") and a["plan"] != b["plan"]:
-            ch.append("Power plan: %s -> %s" % (a["plan"], b["plan"]))
+            ch.append("Power mode: %s -> %s" % (a["plan"], b["plan"]))
         if a.get("overlay") is not None and b.get("overlay") is not None and a["overlay"] != b["overlay"]:
             ch.append("Overlay: %s -> %s" % ("on" if a["overlay"] else "off", "on" if b["overlay"] else "off"))
         if a.get("windows") and b.get("windows") and a["windows"] != b["windows"]:

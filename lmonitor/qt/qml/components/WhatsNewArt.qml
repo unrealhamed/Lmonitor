@@ -251,7 +251,7 @@ Item {
                 readonly property real g: art.step(0.05 + index * 0.06, 0.35 + index * 0.06)
                 x: (index % 2) * 104; y: 10 + Math.floor(index / 2) * 62; width: 96; height: 54; radius: 8
                 color: Tokens.card; border.width: 1; border.color: Tokens.line; opacity: Math.min(1, g * 2)
-                Text { x: 8; y: 6; text: Tr.t(["FPS", "1% low", "GPU", "CPU"][index]); color: Tokens.dim
+                Text { x: 8; y: 6; text: Tr.t(["FPS", "1% Low", "GPU", "CPU"][index]); color: Tokens.dim
                        font.family: Tokens.font; font.pixelSize: 10 }
                 Text { x: 8; y: 22; text: Math.round([144, 98, 71, 83][index] * parent.g) + (index >= 2 ? "°" : "")
                        color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 20; font.weight: Font.DemiBold }

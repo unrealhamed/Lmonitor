@@ -3,6 +3,7 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 import "../components/scale.js" as Scale
+import "../yourpc/fmt.js" as F
 
 // Classic Home (1.40.0): one line saying how the PC is right now, three live tiles (CPU, GPU, RAM -
 // each with its last minute), then at a glance (latest warning, network, battery, the last game)
@@ -34,7 +35,7 @@ Item {
     function known(v) { return v !== null && v !== undefined && !isNaN(v) }
     function num(v, digits) { return known(v) ? (digits ? v.toFixed(digits) : String(Math.round(v))) : "—" }
     function deg(v) { return known(v) ? Math.round(v) + "°" : "—" }
-    function mhz(c) { return c.clock_mhz ? (c.approx ? "~" : "") + Math.round(c.clock_mhz).toString().replace(/\B(?=(\d{3})+$)/g, ",") + " MHz" : "" }
+    function mhz(c) { return c.clock_mhz ? (c.approx ? "~" : "") + Math.round(c.clock_mhz) + " MHz" : "" }
     function join(parts) { return parts.filter(function (x) { return x !== "" && x !== undefined }).join("  ·  ") }
     function go(name) { Window.window.goTo(name) }
 
@@ -45,11 +46,13 @@ Item {
                         sub: Tr.line(page.join([gm.fps + " FPS", "CPU " + page.deg(page.cpuC.temp), "GPU " + page.deg(page.gpuC.temp)]))}
         if ((page.known(page.cpuC.temp) && page.cpuC.temp >= 90) || (page.known(page.gpuC.temp) && page.gpuC.temp >= 88))
             return {tone: Tokens.danger, icon: "flame", title: Tr.t("Your PC is running very hot"),
-                    sub: Tr.t("Check that the fans turn and that warm air can get out.")}
+                    sub: Tr.t("Check that the fans turn and the air vents are not blocked.")}
         var parts = []
         if (page.known(page.cpuC.temp)) parts.push("CPU " + page.deg(page.cpuC.temp))
         if (page.known(page.gpuC.temp)) parts.push("GPU " + page.deg(page.gpuC.temp))
         if (page.known(page.ramC.use)) parts.push("RAM " + Math.round(page.ramC.use) + "%")
+        if (!parts.length) return {tone: Tokens.sub, icon: "clock", title: Tr.t("Reading your PC…"), sub: ""}
+        if (backend.alerts.open) return {tone: Tokens.hot, icon: "alert", title: Tr.t(page.alerts.length ? page.alerts[0].title : "Recent alerts"), sub: Tr.line(page.join(parts))}
         return {tone: Tokens.good, icon: "ok", title: Tr.t("Everything looks fine"), sub: Tr.line(page.join(parts))}
     }
 
@@ -162,15 +165,15 @@ Item {
                               Tag { tone: backend.alerts.open ? Tokens.hot : Tokens.good
                                     text: backend.alerts.open ? Tr.line(backend.alerts.open + Tr.t(" open")) : Tr.t("All clear") } }
                     ListRow { icon: "net"; title: "Network"; clickable: true; onClicked: page.go("Network usage")
-                              note: page.net.adapter ? Tr.line([page.net.kind || page.net.adapter, page.net.today ? Tr.t("today") + "\u00a0" + page.net.today.replace(" ", "\u00a0") : ""].filter(function (x) { return x }).join(" · ")) : Tr.t("Not connected")
+                              note: page.net.adapter ? Tr.line([page.net.kind || page.net.adapter, page.net.today ? Tr.t(page.net.today_part ? "today at least" : "today") + "\u00a0" + page.net.today.replace(" ", "\u00a0") : ""].filter(function (x) { return x }).join(" · ")) : page.ready ? Tr.t("Not connected") : ""
                               value: "↓ " + page.speed("net_down", page.net.down_bps) }
                     ListRow { visible: !!page.pc.battery; icon: "battery"; title: "Battery"
-                              note: Tr.line((page.hwb.full_wh && page.hwb.design_wh ? Tr.t("Health") + " " + Math.round(page.hwb.full_wh / page.hwb.design_wh * 100) + "% · " : "")
+                              note: Tr.line((F.known(F.batHealth(null, page.hwb)) ? Tr.t("Health") + " " + F.batHealth(null, page.hwb) + "% · " : "")
                                             + (page.pc.battery ? Tr.t(page.pc.battery.plugged ? "Plugged in" : "On battery") : ""))
-                              value: page.pc.battery ? (page.pc.battery.pct === null || page.pc.battery.pct === undefined ? "--" : page.pc.battery.pct + "%") : ""
+                              value: page.pc.battery ? (page.pc.battery.pct === null || page.pc.battery.pct === undefined ? "—" : page.pc.battery.pct + "%") : ""
                               clickable: true; onClicked: Window.window.openPart("battery") }
                     ListRow { visible: !!page.now.last; icon: "game"; title: "Last game session"
-                              note: page.now.last ? Tr.line(page.now.last.game + " · " + Tr.t(page.now.last.when || "")) : ""
+                              note: page.now.last ? Tr.line(page.now.last.game + " · " + (page.now.last.start ? Tr.near(page.now.last.start) : Tr.t(page.now.last.when || ""))) : ""
                               value: page.now.last && page.known(page.now.last.avg_fps) ? Math.round(page.now.last.avg_fps) + " FPS" : "—"
                               clickable: true; onClicked: page.go("Sessions") }
                 }

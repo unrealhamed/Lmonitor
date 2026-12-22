@@ -4,7 +4,7 @@
   (before: no icon at all - Lmonitor ran invisibly); every start is noted in startup.log.
 - error.log no longer stops for good at 200 KB (it starts again), lines carry the date;
   reader errors while Lmonitor closes are not logged.
-- Sessions: "Run a benchmark" (one minute of the game in front), what limited the frame rate
+- Sessions: "1-minute test" (one minute of the game in front), what limited the frame rate
   (GPU at full power / spare power / power limit - never "certain" without evidence), the same
   game over time, Windows updates in "what changed", benchmarks only compared with benchmarks.
 - PC check report: this PC, its sensors and Lmonitor's own errors. About: delete my history."""
@@ -68,13 +68,13 @@ def summ(c, **kw):
     return s
 nt = R.noticed(summ(c_with(99)))
 chk("GPU-bound: told plainly, as information (not a problem)", nt and nt[0]["sev"] == "info"
-    and "set the frame rate" in nt[0]["text"])
+    and "worked at full power" in nt[0]["text"])
 chk("information alone keeps 'a smooth session'", "smooth" in R.verdict(summ(c_with(99)), nt))
 nt = R.noticed(summ(c_with(50, cu=95)))
 chk("spare GPU + busy CPU: 'probably' the processor, other reasons listed", nt and "probably" in nt[0]["tip"]
     and "V-Sync" in nt[0]["tip"])
 nt = R.noticed(summ(c_with(99, plim=True)))
-chk("power limit: 'may have been limited', with what to do", nt[0]["sev"] == "notice" and "may have been limited" in nt[0]["text"])
+chk("power limit: 'may have been limited', with what to do", nt[0]["sev"] == "notice" and "the most power it may use" in nt[0]["text"])
 
 # ================================================================ benchmark
 class FakeFps:
@@ -98,7 +98,7 @@ class Store:
 st, fps = Store(), FakeFps()
 rec = E.SessionRecorder(fps, FakeCpu(), FakeGpu(), st, enabled=lambda: False)   # recording itself off
 rec.start_bench(1000.0)
-chk("benchmark waits for a game", "switch to your game" in rec.status()[0])
+chk("benchmark waits for a game", "go back to your game" in rec.status()[0])
 t = 1000.0
 for i in range(40):
     fps.cnt[0] += 240; fps.cnt[1] += 2000.0
@@ -150,12 +150,12 @@ bk.close()
 # ================================================================ window + texts
 q = lambda *p: read("lmonitor", "qt", "qml", *p)
 sess, about = q("pages", "SessionsPage.qml"), q("pages", "About.qml")
-chk("Sessions: benchmark button, tag, over time", "tools.benchStart()" in sess and 'Tr.t("Benchmark")' in sess
+chk("Sessions: benchmark button, tag, over time", "tools.benchStart()" in sess and '"Measure FPS (1 minute)"' in sess
     and "page.rep.trend" in sess)
 chk("About: delete my history (asks first)", "backend.clearHistory()" in about and "ConfirmButton" in about)
 fa = q("Lmonitor", "fa.js")
-need = ("Run a benchmark", "Cancel benchmark", "Compared with your earlier sessions of this game", "Delete my history",
-        "Your graphics card set the frame rate: it worked at full power most of the time.", "What limited your FPS")
+need = ("Measure FPS (1 minute)", "Cancel measuring", "Against your earlier sessions of this game", "Delete my history",
+        "The graphics card worked at full power most of the time.", "What limited your FPS")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 wn = E.WhatsNew.pending("1.20.2", "1.21.0")

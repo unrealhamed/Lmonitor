@@ -33,7 +33,8 @@ Q.Text {
         })
     }
     transform: Q.Scale { origin.x: t.width / 2; xScale: t.upright ? -1 : 1 }
-    Q.Component.onCompleted: t.lmDirLater()
+    // right away too: a list that is rebuilt every second (All details) was drawn mirrored for one frame
+    Q.Component.onCompleted: { if (Tr.rtl && t.parent) t.lmApply(Tr.mirrored(t.parent)); t.lmDirLater() }
     onParentChanged: t.lmDirLater()
     property Q.Connections _lmLang: Q.Connections {
         target: Tr

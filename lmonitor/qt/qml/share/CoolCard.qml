@@ -70,9 +70,9 @@ Item {
         Row {
             width: parent.width; spacing: 18 * card.u
             Repeater {
-                model: [{t: "Under load", v: card.num(card.gpuOnly ? card.d.gpu_end : card.d.cpu_end, "°C"), big: true},
-                        {t: "against its baseline", v: card.d.rel && card.d.rel.vs ? card.both(card.d.rel.vs.short) : "—", tone: card.d.rel && card.d.rel.vs ? card.d.rel.vs.tone : ""},
-                        {t: "Heat gone in 2 min", v: card.d.recovery ? card.num(card.d.recovery.pct, "%") : "—"}]
+                model: [{t: "While busy", v: card.num(card.gpuOnly ? card.d.gpu_end : card.d.cpu_end, "°C"), big: true},
+                        {t: "against the first test", v: card.d.rel && card.d.rel.vs ? card.both(card.d.rel.vs.short) : "—", tone: card.d.rel && card.d.rel.vs ? card.d.rel.vs.tone : ""},
+                        {t: "Cooled down in 2 min", v: card.d.recovery ? card.num(card.d.recovery.pct, "%") : "—"}]
                 Rectangle {
                     width: (main.width - 36 * card.u) / 3; height: (card.wide ? 150 : 190) * card.u; radius: 26 * card.u
                     color: card.panel; border.width: 1; border.color: card.edge
@@ -91,7 +91,7 @@ Item {
             color: card.panel; border.width: 1; border.color: card.edge
             Text { y: 20 * card.u; anchors.left: parent.left; anchors.leftMargin: 24 * card.u
                    text: card.tr("Temperature"); color: card.soft; font.family: Tokens.font; font.pixelSize: 24 * card.u; font.weight: Font.DemiBold }
-            Text { y: 20 * card.u; anchors.right: parent.right; anchors.rightMargin: 24 * card.u; text: card.tr("load, then 2 minutes of rest"); color: card.faint
+            Text { y: 20 * card.u; anchors.right: parent.right; anchors.rightMargin: 24 * card.u; text: card.tr("work, then 2 minutes of rest"); color: card.faint
                    font.family: Tokens.font; font.pixelSize: 21 * card.u }
             Canvas {
                 id: cv

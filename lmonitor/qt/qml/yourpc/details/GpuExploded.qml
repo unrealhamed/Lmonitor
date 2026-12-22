@@ -114,10 +114,10 @@ Item {
     readonly property var sinkT: F.heatsink(null, null, g.temp, g.power)
     DLabel { id: lSink; ly: 280; px: 391; py: 352; delay: 950; name: "Heatsink"; valueColor: Tokens.ypTemp(dv.sinkT, "gpu")
              value: F.known(dv.sinkT) ? "≈ " + dv.sinkT + " °C" : F.DASH
-             sub: Tr.line(Tr.t("estimated") + " · " + Tr.t(dv.g.limit === "power" ? "Power limit" : dv.g.limit === "thermal" ? "Heat limit" : dv.g.limit === "none" ? "No limit now" : "")) }
+             sub: Tr.line(Tr.t("estimated") + " · " + Tr.t(dv.g.limit === "power" ? "Power limit" : dv.g.limit === "thermal" ? "Slowed by heat" : dv.g.limit === "none" ? "Nothing holds it back" : "")) }
     DLabel { id: lDie; ly: 370; px: 320; py: 381; delay: 1050; name: "GPU chip"; valueColor: Tokens.ypHot
              value: F.temp(dv.g.temp); sub: F.join([F.known(dv.g.use) ? F.pct(dv.g.use) : "", F.ghz(dv.g.clock)]) }
-    DLabel { id: lMem; ly: 450; px: 333; py: 420; delay: 1150; name: "Video memory"; valueColor: Tokens.ypWrite
+    DLabel { id: lMem; ly: 450; px: 333; py: 420; delay: 1150; name: "VRAM"; valueColor: Tokens.ypWrite
              value: dv.g.vram ? dv.g.vram[0].toFixed(1) + " / " + Math.round(dv.g.vram[1]) + " GB" : F.DASH
              sub: dv.g.vram ? Tr.line(Math.round(dv.g.vram[0] / dv.g.vram[1] * 100) + Tr.t("% in use")) : "" }
     DLabel { id: lPow; ly: 530; px: 447; py: 410; delay: 1250; name: "Power"; valueColor: Tokens.ypHeat

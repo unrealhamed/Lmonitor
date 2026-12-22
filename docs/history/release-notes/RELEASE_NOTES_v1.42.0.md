@@ -1,51 +1,57 @@
-# Lmonitor 1.42.0 - see what held each part of your PC back
+# Lmonitor 1.42.0 - it tells you why, in plain words
 
-**Tag:** `1.42.0` · **Title:** Lmonitor 1.42.0 - see what held each part of your PC back
+**Tag:** `1.42.0` · **Title:** Lmonitor 1.42.0 - it tells you why, in plain words
 
 ---
 
-**PC check now grades every part of your PC, and game reports tell you what held each moment back.**
+**Lmonitor now says in plain words how smooth your game was and why, and gives every part of your PC a grade.**
 
 ⬇ Download `Lmonitor_Setup_1.42.0.exe` below · Windows 10 / 11, 64-bit · installs over the old version, your settings stay.
 
 ### New
-- **Your PC, part by part** - PC check grades the processor, graphics card, memory, storage, fans and battery A, B or C from what Lmonitor already measured, says why, and offers the one thing to do.
-- **The full scan runs by itself** - once a day and after an update, never during a game; its findings go into the part they belong to.
-- **What held your game back** - every session shows, moment by moment, whether an FPS cap, the graphics card, the processor, power or heat set your frame rate; loading screens and menus are left out.
-- **Generated frames and latency** - rendered and generated frames are shown apart, and the PC latency when the game reports it.
-- **What your PC could do without the cap** - when an FPS cap holds a game, its report shows the range your PC could reach without it, from your own sessions, and how much heat and power the cap saves. A capped session is never called slow.
-- **Overlay previews** - each overlay choice shows its real design with sample numbers, on a new background in your own colours.
-- **A smarter cooling test** - it ends by itself when the temperature stands still, watches your PC cool down, tells heat from the power limit, and compares only tests made under the same conditions.
+- **Plain words everywhere** - every text was rewritten so you understand it on the first read, in English and Persian. FPS, 1% Low, Stutter and other terms have a small "i" that says in one line what they mean.
+- **Was the game smooth?** - each game in Sessions first answers that, then says why: an FPS lock, the graphics card, the processor or heat.
+- **What your PC can really do** - if a game has an FPS lock, Sessions says how much more your PC can do, and how much cooler the lock keeps it.
+- **A grade for each part** - PC check gives the processor, graphics card, RAM, drives, fans and battery A, B or C, says why, and shows the one thing you can do. It runs by itself once a day, never during a game.
+- **See the overlay before you pick it** - each choice shows how it will look over your game. The numbers there are only examples.
+- **A smarter cooling test** - it ends by itself when the temperature stops rising, and tells you if heat makes your PC slower.
 
 ### Better
-- **Menu** - Sessions now sit right under Hardware, and Overlay under Sessions.
-- **PC check** - no 0-100 score any more: the part grades say it more clearly.
-- **Sessions** - pick a game on top of the list, see its frame time, and read every fact once.
-- **Network usage** - "today" is the same number on every page, and the live chart has no holes.
-- **Background programs** - named only when they really slowed the PC.
+- **Menu** - Sessions is now right under Hardware, and Overlay under Sessions.
+- **Sessions** - pick a game at the top, and compare any two sessions of it.
+- **Network usage** - "today" is the same number on every page, and the live chart shows its top speed and what each colour is.
+- **Storage** - the files that take the most space come first.
+- **Lighter Home** - with Animations on Power saver, the moving air dots and the lines on the heat pipes are hidden.
+- **Sharing a game** - the picture now says in one sentence whether the game was smooth.
+- **Other programs** - named only when they really slowed your PC.
+- **Menus and hints** - they always stay inside the window, and their text is not cut.
+- **Every page checked** - warnings, free space, dates and names are now the same on every page, and many small mistakes are gone.
 
 ---
 
 <div dir="rtl">
 
-**بررسی رایانه حالا به هر بخش رایانه‌ات نمره می‌دهد، و گزارش بازی‌ها می‌گوید چه چیزی هر لحظه جلوی بازی را گرفت.**
+**Lmonitor حالا ساده می‌گوید بازی‌ات چقدر روان بود و چرا، و به هر بخش کامپیوترت نمره می‌دهد.**
 
-⬇ فایل `Lmonitor_Setup_1.42.0.exe` را از پایین دانلود کن · ویندوز ۱۰ / ۱۱، ۶۴ بیتی · روی نسخه‌ی قبلی نصب می‌شود و تنظیمات می‌مانند.
+⬇ فایل `Lmonitor_Setup_1.42.0.exe` را از پایین دانلود کن · ویندوز 10 / 11، 64 بیتی · روی نسخه‌ی قبلی نصب می‌شود و تنظیماتت می‌ماند.
 
 ### تازه
-- **رایانه‌ات، بخش به بخش** - بررسی رایانه به پردازنده، کارت گرافیک، رم، ذخیره‌سازی، فن‌ها و باتری از روی چیزهایی که Lmonitor اندازه گرفته نمره‌ی A، B یا C می‌دهد، دلیلش را می‌گوید و کاری را که باید کرد پیشنهاد می‌کند.
-- **اسکن کامل خودش اجرا می‌شود** - روزی یک بار و بعد از هر به‌روزرسانی، هیچ‌وقت وسط بازی؛ یافته‌هایش به بخش خودشان می‌روند.
-- **چه چیزی جلوی بازی‌ات را گرفت** - هر جلسه لحظه‌به‌لحظه نشان می‌دهد سقف FPS، کارت گرافیک، پردازنده، توان یا گرما نرخ فریم را تعیین کرد؛ صفحه‌های بارگذاری و منوها کنار گذاشته می‌شوند.
-- **فریم‌های ساختگی و تأخیر** - فریم‌های رندرشده و ساختگی جدا نشان داده می‌شوند، و تأخیر سیستم هر وقت بازی گزارشش کند.
-- **رایانه‌ات بدون سقف چه می‌کند** - وقتی سقف FPS بازی را نگه می‌دارد، گزارش از روی جلسه‌های خودت می‌گوید رایانه‌ات بدون آن به چه بازه‌ای می‌رسد و سقف چقدر گرما و مصرف را کم می‌کند. جلسه‌ی روی سقف دیگر «کند» نامیده نمی‌شود.
-- **پیش‌نمایش اورلی** - هر انتخاب اورلی طرح واقعی‌اش را با عددهای نمونه نشان می‌دهد، روی پس‌زمینه‌ای تازه با رنگ‌های خودت.
-- **آزمون خنک‌کننده‌ی هوشمندتر** - وقتی دما ثابت شد خودش تمام می‌شود، خنک شدن را هم می‌سنجد، گرما را از سقف توان جدا می‌کند و فقط آزمون‌های هم‌شرایط را مقایسه می‌کند.
+- **همه‌چیز به زبان ساده** - همه‌ی متن‌ها از نو نوشته شده‌اند تا بار اول بفهمی، هم فارسی و هم انگلیسی. کنار FPS، 1% Low، Stutter و واژه‌های دیگر یک «i» کوچک هست که معنی‌شان را در یک خط می‌گوید.
+- **بازی روان بود؟** - هر بازی در «جلسه‌ها» اول همین را جواب می‌دهد و بعد می‌گوید چرا: قفل FPS، کارت گرافیک، پردازنده یا گرما.
+- **کامپیوترت واقعاً چقدر می‌تواند** - اگر بازی قفل FPS داشته باشد، «جلسه‌ها» می‌گوید کامپیوترت چقدر بیشتر می‌تواند و این قفل چقدر خنک‌ترش نگه می‌دارد.
+- **نمره‌ی هر بخش** - «بررسی کامپیوتر» به پردازنده، کارت گرافیک، RAM، درایوها، فن‌ها و باتری نمره‌ی A، B یا C می‌دهد، می‌گوید چرا و یک کار پیشنهاد می‌کند. روزی یک بار خودش انجام می‌شود، هیچ‌وقت وسط بازی.
+- **اورلی را پیش از انتخاب ببین** - هر گزینه نشان می‌دهد روی بازی چه شکلی می‌شود. عددهای آن فقط نمونه‌اند.
+- **آزمون خنک‌کننده‌ی هوشمندتر** - وقتی دما دیگر بالا نرود خودش تمام می‌شود و می‌گوید گرما کامپیوترت را کند می‌کند یا نه.
 
 ### بهتر
-- **منو** - جلسه‌ها حالا درست زیر سخت‌افزار است و اورلی زیر جلسه‌ها.
-- **بررسی رایانه** - دیگر امتیاز ۰ تا ۱۰۰ ندارد: نمره‌ی بخش‌ها روشن‌تر می‌گوید.
-- **جلسه‌ها** - بازی را از بالای فهرست انتخاب کن، زمان فریمش را ببین و هر چیز را فقط یک بار بخوان.
-- **مصرف اینترنت** - عدد «امروز» در همه‌ی صفحه‌ها یکی است و نمودار زنده بریدگی ندارد.
-- **برنامه‌های پس‌زمینه** - فقط وقتی نام برده می‌شوند که واقعاً رایانه را کند کرده باشند.
+- **منو** - «جلسه‌ها» حالا درست زیر «سخت‌افزار» است و «اورلی» زیر «جلسه‌ها».
+- **جلسه‌ها** - بازی را از بالای صفحه انتخاب کن و هر دو جلسه‌اش را با هم مقایسه کن.
+- **مصرف اینترنت** - عدد «امروز» در همه‌ی صفحه‌ها یکی است و نمودار زنده می‌گوید بالاترین سرعت چقدر است و هر رنگ چیست.
+- **ذخیره‌سازی** - فایل‌هایی که بیشترین جا را گرفته‌اند اول می‌آیند.
+- **خانه‌ی سبک‌تر** - وقتی انیمیشن‌ها روی «کم‌مصرف» باشد، نقطه‌های هوا و خط‌های روی لوله‌های گرما نشان داده نمی‌شوند.
+- **اشتراک‌گذاری بازی** - عکس حالا در یک جمله می‌گوید بازی روان بود یا نه.
+- **برنامه‌های دیگر** - فقط وقتی نامشان می‌آید که واقعاً کامپیوترت را کند کرده باشند.
+- **منوها و راهنماها** - همیشه داخل پنجره می‌مانند و متنشان بریده نمی‌شود.
+- **همه‌ی صفحه‌ها بررسی شدند** - هشدارها، فضای خالی، تاریخ‌ها و نام‌ها حالا در همه‌ی صفحه‌ها یکی هستند و خیلی از اشکال‌های کوچک رفتند.
 
 </div>

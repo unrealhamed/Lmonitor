@@ -104,7 +104,7 @@ chk("compared with its usual: a.exe is slower than usual now", gs[0]["status"] =
 store.delete(ids[:2])
 chk("deleting some sessions keeps the others", [g["count"] for g in b.session_groups()] == [2, 1])
 sess = q("pages", "SessionsPage.qml")
-chk("list: one row per game that opens to its sessions, Select mode with a confirmed delete", "page.togglePick(row.se.id)" in sess and "model: page.groups" in sess and "page.toggleOpen(grp.gr)" in sess
+chk("list: one row per game that opens to its sessions, Select mode with a confirmed delete", "page.togglePick(row.se.id)" in sess and "gamesOpen ? page.groups" in sess
     and "tools.sessionsDelete(page.pickedIds())" in sess and "ConfirmButton" in sess and "page.selecting" in sess)
 
 # ================================================================ insights / what changed / what would help
@@ -123,27 +123,27 @@ chk("after a driver change: games compared before / after, with counts", [(e["na
 items = E.Insights.build(sums, base.changes(), now=5000.0 + 3600)
 by = {i["text"]: i["why"] for i in items}
 chk("the change and the game are items of their own; no blame (1.41.1)", by.get("Graphics driver changed.") == "560.10 -> 566.14"
-    and "another cause" in by.get("Game: about 10 % less FPS than before.", ""))
+    and "There can be another reason" in by.get("Game now has about 10% less FPS than before.", ""))
 chk("at most 4 insights, worst first", len(E.Insights.build(sums * 3, [], now=1.0)) <= 4)
-chk("no data: says it is still learning (nothing made up)", E.Insights.build([], [])[0]["text"] == "Lmonitor is still learning your PC.")
+chk("no data: says it is still learning (nothing made up)", E.Insights.build([], [])[0]["text"] == "Lmonitor is still getting to know your PC.")
 s = E.SessionAnalyzer.summarize(dict(c, fps=[120.0] * 50 + [90.0] * 50, g_temp=[70.0] * 50 + [82.0] * 50),
                                 {"game": "g.exe", "start": 0, "end": 300}, {"count": 30000, "total_ms": 300000.0})
 chk("game got slower during the session (and hotter): noticed", s["fade"]["fps"] < -10
-    and any("got slower the longer you played" in n["text"] for n in E.SessionReport.noticed(s)))
+    and any("The longer you played, the slower" in n["text"] for n in E.SessionReport.noticed(s)))
 wi = E.SessionReport.what_if(s)
 chk("what would help: GPU-bound -> lower settings likely more FPS, no FPS number promised",
-    any(x["text"].startswith("Lower resolution or graphics settings: likely more FPS") for x in wi)
+    any(x["text"].startswith("Lower graphics settings or resolution would probably give more FPS") for x in wi)
     and not any("FPS" in x["text"] and "+" in x["text"] for x in wi))
 chk("what would help: not enough data -> says so", E.SessionReport.what_if({})[0]["sure"] is False)
 apps = E.SessionAnalyzer.apps({"backup.exe": [0.0, 10 * 2 ** 20, 300.0]}, 10)
 chk("a program busy with the disk counts as heavy", apps and apps[0]["disk"] == 30.0)
 d = b.dashboard(0) if b.sample() is None else None
 ins = b.insights()
-chk("Home: four status lines and insights", [r["t"] for r in ins["status"]] == ["Temperatures", "PC check", "Stability", "Graphics driver"]
+chk("Home: four status lines and insights", [r["t"] for r in ins["status"]] == ["Temperatures", "PC check", "Crashes and restarts", "Graphics driver"]
     and isinstance(ins["items"], list))
 dash = q("pages", "Dashboard.qml") + q("yourpc", "YourPcPage.qml")      # 1.40.0: the switches are on Your PC's toolbar
-chk("Home: Start with Windows next to the overlay switches", 'label: "Start with Windows"; on: backend.autostart === true' in dash
-    and "backend.setAutostart(v)" in dash and "backend.setOverlayOn(v)" in dash and 'title: "Graph overlay"' in dash)   # 1.41.0: graph overlay in the menu
+chk("Home: the overlay switches; Start with Windows is only in Settings (1.41.1)", "checked: backend.autostart" in q("pages", "PersonalizePage.qml")
+    and "setAutostart" not in dash and "backend.setOverlayOn(v)" in dash and 'title: "Graph overlay"' in dash)   # 1.41.0: graph overlay in the menu
 chk("Home: suggestions (smart insights)", "page.ins.items" in dash and '"Suggestions"' in dash)
 b.close()
 
@@ -154,8 +154,8 @@ chk("installer: Windows 11 style, follows light / dark, Lmonitor's pictures", "W
 chk("installer: plain welcome / done texts, fewer pages", "WelcomeLabel1=Welcome to Lmonitor" in iss and "DisableReadyPage=yes" in iss)
 chk("installer pictures are made by the build", "make_installer_art.py" in read("build_installer_qt.bat"))
 fa = q("Lmonitor", "fa.js")
-need = ("Games", "Select", "Smart insights", "What would likely help", "Processor", "Graphics card", "as usual",
-        "slower than usual", "Lmonitor is still learning your PC.", "A smarter Home")
+need = ("Games", "Select", "Smart insights", "What you can do", "Processor", "Graphics card", "as usual",
+        "slower than usual", "Lmonitor is still getting to know your PC.", "A smarter Home")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("version 1.22.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 22, 0))

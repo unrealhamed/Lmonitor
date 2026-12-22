@@ -64,15 +64,17 @@ Item {
         Column {
             width: parent.width; spacing: 8 * card.u
             Text { width: parent.width; horizontalAlignment: Text.AlignLeft
-                   text: card.tr(card.d.bench ? "Benchmark" : "Game session"); color: card.accent
+                   text: card.tr(card.d.bench ? "FPS measurement" : "Game session"); color: card.accent
                    font.family: card.fnt; font.pixelSize: 26 * card.u; font.weight: Font.Bold; font.capitalization: card.fa ? Font.MixedCase : Font.AllUppercase }
             Text { width: parent.width; horizontalAlignment: Text.AlignLeft; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.WordWrap
                    text: card.d.game || ""; color: card.ink; font.family: card.disp; font.pixelSize: (card.wide ? 60 : 78) * card.u; font.weight: Font.Bold }
+            Text { visible: !!card.d.line; width: parent.width; horizontalAlignment: Text.AlignLeft; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight      // was it smooth, in one sentence
+                   text: (card.fa ? card.d.line_fa : card.d.line) || ""; color: card.soft; font.family: card.fnt; font.pixelSize: (card.wide ? 26 : 32) * card.u }
         }
         Row {                                     // the three frame rates
             width: parent.width; spacing: 18 * card.u
             Repeater {
-                model: [{k: "avg", t: "Average FPS", big: true}, {k: "low1", t: "1% low"}, {k: "low01", t: "0.1% low"}]
+                model: [{k: "avg", t: "Average FPS", big: true}, {k: "low1", t: "1% Low"}, {k: "low01", t: "0.1% Low"}]
                 Rectangle {
                     width: (main.width - 36 * card.u) / 3; height: (card.wide ? 150 : 190) * card.u; radius: 26 * card.u
                     color: card.panel; border.width: 1; border.color: card.edge
@@ -87,12 +89,12 @@ Item {
         }
         Rectangle {                               // the frame time of the whole game
             // 1.41.1: taller in the story card - the frame time is the picture's story, and the card had ~400 px empty
-            width: parent.width; height: (card.wide ? 230 : 590) * card.u; radius: 26 * card.u
+            width: parent.width; height: (card.wide ? 230 : card.d.line ? 500 : 590) * card.u; radius: 26 * card.u
             color: card.panel; border.width: 1; border.color: card.edge
             Text { y: 20 * card.u; anchors.left: parent.left; anchors.leftMargin: 24 * card.u
                    text: card.tr("Frame time"); color: card.soft; font.family: card.fnt; font.pixelSize: 24 * card.u; font.weight: Font.DemiBold }
             Text { y: 20 * card.u; anchors.right: parent.right; anchors.rightMargin: 24 * card.u
-                   text: card.d.ft_max > spark.hi * 1.001 ? card.tr("spikes up to") + " \u2066" + Math.round(card.d.ft_max) + " ms\u2069" : card.tr("lower and flatter is smoother"); color: card.faint; font.family: card.fnt; font.pixelSize: 21 * card.u }
+                   text: card.d.ft_max > spark.hi * 1.001 ? card.tr("up to") + " \u2066" + Math.round(card.d.ft_max) + " ms\u2069" : card.tr("lower and flatter is smoother"); color: card.faint; font.family: card.fnt; font.pixelSize: 21 * card.u }
             Canvas {
                 id: spark
                 x: 24 * card.u; y: 64 * card.u; width: parent.width - 48 * card.u; height: parent.height - 88 * card.u
@@ -137,7 +139,7 @@ Item {
                 }
             }
             Repeater {                            // its scale: 0, the typical frame, the top
-                model: card.d.ft && card.d.ft.length > 1 ? [[0, "0"], [spark.hi, spark.hi + " ms"]].concat(card.d.ft_typ ? [[card.d.ft_typ, card.tr("Typical frame") + " \u2066" + Number(card.d.ft_typ).toFixed(1) + " ms\u2069"]] : []) : []
+                model: card.d.ft && card.d.ft.length > 1 ? [[0, "0"], [spark.hi, spark.hi + " ms"]].concat(card.d.ft_typ ? [[card.d.ft_typ, card.tr("Usual frame") + " \u2066" + Number(card.d.ft_typ).toFixed(1) + " ms\u2069"]] : []) : []
                 Text { x: spark.x + 4 * card.u; text: modelData[1]; color: index === 2 ? Tokens.gpu : card.faint; font.family: card.fnt; font.pixelSize: 20 * card.u
                        y: spark.y + spark.height - 4 - modelData[0] / spark.hi * (spark.height - 4 - spark.head) + (index === 2 ? 6 * card.u : -height - 2 * card.u) }
             }
@@ -156,7 +158,7 @@ Item {
             model: [{t: "Processor", v: card.d.cpu, x: card.temp(card.d.c_max), show: !!card.d.cpu},
                     {t: "Graphics card", v: card.d.gpu, x: card.temp(card.d.g_max), show: !!card.d.gpu},
                     {t: "PC", v: card.d.pc, x: "", show: !!card.d.pc},
-                    {t: "Played", v: card.d.duration, x: "", show: !!card.d.duration}]
+                    {t: "Played", v: card.tr(card.d.duration || ""), x: "", show: !!card.d.duration}]
             Rectangle {
                 visible: modelData.show
                 width: side.width; height: visible ? (card.wide ? 96 : 110) * card.u : 0; radius: 22 * card.u

@@ -27,9 +27,12 @@ Item {
         var m = /Channel\s*([A-Z])/i.exec(s) || /DIMM[_\s-]?([A-Z]\d?)/i.exec(s) || /([A-Z]\d)\s*$/i.exec(s)
         return m ? m[1].toUpperCase() : s
     }
+    // the names the board gives, when they tell the sticks apart ("A2", "B2"); else just their number
+    readonly property var names: { var a = sticks.map(function (s) { return slotName(s.slot || "") }), ok = a.every(function (x, i) { return x !== "" && x.length <= 3 && a.indexOf(x) === i })
+                                   return ok ? a : a.map(function (x, i) { return String(i + 1) }) }
     function channels() {
         var ch = {}
-        sticks.forEach(function (s) { var m = /Channel\s*([A-Z])/i.exec(s.slot) || /DIMM[_\s-]?([A-Z])/i.exec(s.slot); if (m) ch[m[1]] = 1 })
+        sticks.forEach(function (s) { var c = /Controller\s*(\d)/i.exec(s.slot), m = /Channel\s*([A-Z])/i.exec(s.slot) || /DIMM[_\s-]?([A-Z])/i.exec(s.slot); if (c || m) ch[(c ? c[1] : "") + (m ? m[1] : "")] = 1 })
         return Object.keys(ch).length
     }
 
@@ -91,7 +94,7 @@ Item {
             DLabel {
                 id: lab
                 ly: st.yy + dv.sh * 0.45; px: dv.x0 + dv.sw; py: st.yy + dv.sh * 0.45; delay: 1000 + index * 100
-                name: Tr.line(Tr.t("Slot") + " " + dv.slotName(st.s.slot) + " · " + (st.s.gb || "?") + " GB")
+                name: Tr.line(Tr.t("Slot") + " " + (dv.names[index] || index + 1) + " · " + (st.s.gb || "?") + " GB")
                 value: st.s.maker || F.DASH
                 sub: F.join([st.s.type && st.s.speed ? st.s.type + "-" + st.s.speed : st.s.type || "", Tr.t(st.s.form || "")])
             }
@@ -102,7 +105,6 @@ Item {
         ly: dv.y0 + dv.n * dv.step - (dv.n > 2 ? 10 : 40); px: dv.x0 + dv.sw; py: dv.y0 + (dv.n - 1) * dv.step + dv.sh * 0.8
         delay: 1000 + dv.n * 100; name: "Speed"; valueColor: Tokens.accent
         value: dv.n && dv.sticks[0].speed ? dv.sticks[0].speed + " MT/s" : F.DASH
-        sub: F.join([dv.n ? dv.sticks[0].type : "", dv.n > 1 && dv.channels() > 1 ? Tr.t("dual channel") : dv.n === 1 ? Tr.t("single channel") : "",
-                     dv.lv.ram ? Tr.line(dv.lv.ram.used.toFixed(1) + " / " + Math.round(dv.lv.ram.total) + Tr.t(" GB in use")) : ""])
+        sub: F.join([dv.n ? dv.sticks[0].type : "", dv.n > 1 && dv.channels() > 1 ? Tr.t("two sticks together (faster)") : dv.n === 1 ? Tr.t("one stick alone") : ""])
     }
 }

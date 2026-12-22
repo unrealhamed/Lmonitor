@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Lmonitor
 import "../components"
+import "../components/scale.js" as Scale
 import "../yourpc/fmt.js" as F
 
 // Hardware (1.40.0): one line per part Windows reports (backend.hardwareLayout) with its live
@@ -20,7 +21,7 @@ Item {
     function n0(v, u) { return v === null || v === undefined || isNaN(v) ? "—" : Math.round(v) + (u || "") }
     function ghz(mhz) { return mhz === null || mhz === undefined ? "—" : (mhz >= 1000 ? (mhz / 1000).toFixed(2) + " GHz" : Math.round(mhz) + " MHz") }
     function join(a) { return Tr.line(a.filter(function (x) { return x && x !== "—" }).join("  ·  ") || "—") }
-    function mhz(v) { return v === null || v === undefined || isNaN(v) ? "" : Math.round(v).toString().replace(/\B(?=(\d{3})+$)/g, ",") + " MHz" }
+    function mhz(v) { return v === null || v === undefined || isNaN(v) ? "" : Math.round(v) + " MHz" }
     // "WD PC SN560 SDDPNQE-1T00-1002" -> "WD SN560" (the rest is a part number); 1024 GB -> "1 TB"
     function driveName(m) {
         var w = String(m || "").replace(/^Western Digital/i, "WD").split(/\s+/)
@@ -59,7 +60,7 @@ Item {
     readonly property var yg: { var o = over(yp.gpu, {use: "g_use", temp: "g_temp", power: "g_pow", clock: "g_clk", hot: "g_hot"}); if (fast.g_mem) o.vram = fast.g_mem; return o }
     readonly property var fans: backend.dashboard.fans || []        // every fan, the graphics card's too (Backend.fan_list)
     readonly property var ramNow: yp.ram ? ({used: F.known(fast.ram_gb) ? fast.ram_gb : yp.ram.used, total: yp.ram.total}) : null
-    function net(k, v) { return F.known(fast[k]) ? Tokens.fmtNet(fast[k], backend.settings.net_unit) : v || "" }
+    function net(k, v) { return F.known(fast[k]) ? Scale.net(fast[k], backend.settings.net_unit) : v || "" }
 
     Flickable {
         anchors.fill: parent
@@ -88,19 +89,19 @@ Item {
                                      whyKind: "gpu"; whyMissing: !F.known(page.yg.temp)
                                      metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
                                      metricColors: [Tokens.text, Tokens.ypTemp(page.yg.temp, "gpu")]
-                                     facts: [["Video memory", page.gpu.vram_mb ? Math.round(page.gpu.vram_mb / 1024) + " GB" : ""], ["Driver", page.pc.driver || ""],
+                                     facts: [["VRAM", page.gpu.vram_mb ? Math.round(page.gpu.vram_mb / 1024) + " GB" : ""], ["Driver", page.pc.driver || ""],
                                              ["In use", page.n0(page.yg.use, "%")], ["Temperature", page.n0(page.yg.temp, "°")], ["Hot spot", page.n0(page.yg.hot, "°")],
-                                             ["Video memory in use", page.yg.vram ? page.yg.vram[0].toFixed(1) + " / " + Math.round(page.yg.vram[1]) + " GB" : ""],
+                                             ["VRAM in use", page.yg.vram ? page.yg.vram[0].toFixed(1) + " / " + Math.round(page.yg.vram[1]) + " GB" : ""],
                                              ["Clock", page.mhz(page.yg.clock)], ["Power", page.n0(page.yg.power, " W")],
-                                             ["Integrated graphics", page.integrated]] }
+                                             ["Built-in graphics", page.integrated]] }
                             // 1.41.1: a row of its own only when it is the PC's only graphics (then with its readings);
                             // next to a graphics card it had nothing to show: it is a line in that card's facts
                             HwItem { visible: page.gpu.discrete !== true && page.integrated !== ""; icon: "gpu"; title: page.integrated
                                      metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
-                                     facts: [["Type", Tr.t("Integrated graphics")], ["Inside", page.cpu.name || ""], ["Clock", page.mhz(page.yg.clock)]] }
+                                     facts: [["Type", Tr.t("Built-in graphics")], ["Inside", page.cpu.name || ""], ["Clock", page.mhz(page.yg.clock)]] }
                             HwItem { visible: !!page.sys.board; icon: "board"; title: Tr.t("Motherboard"); metrics: [page.sys.board || ""]; part: page.laptop ? "" : "board"
                                      facts: [["Model", page.sys.board || ""], ["Maker", page.sys.maker || ""],
-                                             ["Memory slots", page.ram.slots ? Tr.line((page.ram.sticks || []).length + " / " + page.ram.slots + Tr.t(" used")) : ""],
+                                             ["RAM slots", page.ram.slots ? Tr.line((page.ram.sticks || []).length + " / " + page.ram.slots + Tr.t(" used")) : ""],
                                              ["M.2 drives", String(page.drives.filter(function (d) { return F.isM2(d) }).length)]] }
                             HwItem { icon: "ram"; part: "ram"
                                      readonly property var st: (page.ram.sticks || []).filter(function (x) { return x.gb })
@@ -108,7 +109,7 @@ Item {
                                      title: Tr.line((page.ram.total_gb || "—") + " GB" + (s0.type ? " " + s0.type + (s0.speed ? "-" + s0.speed : "") : ""))
                                      metrics: [page.ramNow ? page.ramNow.used.toFixed(1) + " GB" : "", page.ramNow ? Math.round(page.ramNow.used / page.ramNow.total * 100) + "%" : ""]
                                      facts: [["Slots", page.ram.slots ? Tr.line(st.length + " / " + page.ram.slots + Tr.t(" used")) : ""],
-                                             ["Modules", F.join([F.sticks(st), Tr.t(s0.form || "")])],
+                                             ["Sticks", F.join([F.sticks(st), Tr.t(s0.form || "")])],
                                              ["In use", page.ramNow ? page.ramNow.used.toFixed(1) + " / " + Math.round(page.ramNow.total) + " GB" : ""]] }
                             Repeater {
                                 model: page.drives
@@ -127,11 +128,11 @@ Item {
                             HwItem { icon: "fan"; title: Tr.t("Fans"); part: "fans"
                                      whyKind: "fan"; whyMissing: !page.fans.length
                                      metrics: [page.fans.length ? F.fans(page.fans) : ""]
-                                     facts: [["Reported", page.fans.length ? Tr.line(page.fans.length + Tr.t(" fans report their speed")) : Tr.t("No fan reports its speed to Windows here")]] }
+                                     facts: [["From the PC itself", page.fans.length ? Tr.line(page.fans.length + Tr.t(" fans tell their speed")) : Tr.t("No fan tells Windows its speed here")]] }
                             HwItem { icon: "thermo"; title: Tr.t("Heatsink"); part: page.laptop ? "pipes" : "cpu"
                                      small: isNaN(page.sinkT) ? "" : Tr.t("est."); metrics: [isNaN(page.sinkT) ? "" : "≈ " + Math.round(page.sinkT) + "°"]
-                                     facts: [["Heatsink, est.", isNaN(page.sinkT) ? "—" : "≈ " + Math.round(page.sinkT) + "°"],
-                                             ["How it is worked out", Tr.t("No sensor reads the heatsink. It is estimated from the temperature and the power of the chips on it: a rough guide only.")]] }
+                                     facts: [["Heatsink, a guess", isNaN(page.sinkT) ? "—" : "≈ " + Math.round(page.sinkT) + "°"],
+                                             ["How it is worked out", Tr.t("Nothing measures this part. The number is a rough guess from the chips next to it.")]] }
                             HwItem { visible: !!page.yp.battery; icon: "battery"; title: Tr.t("Battery"); part: page.laptop ? "battery" : ""
                                      readonly property var b: page.yp.battery || ({})
                                      readonly property var hb: page.lay.battery || ({})
@@ -140,8 +141,8 @@ Item {
                                      metrics: [page.n0(b.pct, "%")]
                                      facts: [["State", page.yp.battery ? Tr.t(b.plugged ? "Plugged in" : "On battery") : ""],
                                              ["Capacity", full && design ? Tr.line(design + Tr.t(" Wh when new") + " · " + full + Tr.t(" Wh now")) : ""],
-                                             ["Health", full && design ? Math.round(full / design * 100) + "%" : ""],
-                                             ["Cycles", hb.cycles ? String(hb.cycles) : ""]] }
+                                             ["Health", F.known(F.batHealth(b, hb)) ? F.batHealth(b, hb) + "%" : ""],
+                                             ["Times charged", hb.cycles ? String(hb.cycles) : ""]] }
                             Item {                  // 1.41.1: every other reading, in the same card (it was a small link at the page's end)
                                 id: more
                                 objectName: "allDetails"
@@ -179,21 +180,21 @@ Item {
                                 id: thisPc; width: parent.width
                                 HwItem { first: true; icon: page.laptop ? "laptop" : "tower"; title: page.sys.family || page.sys.model || Tr.t(page.laptop ? "Laptop" : "Desktop PC")
                                          facts: [["Maker", page.sys.maker || ""], ["Model", page.sys.model !== page.sys.family ? page.sys.model || "" : ""],
-                                                 ["System", page.pc.windows || ""], ["Running for", page.pc.uptime ? Tr.t(page.pc.uptime) : ""], ["Power plan", page.pc.plan ? Tr.t(page.pc.plan) : ""],
-                                                 ["Layout of the drawing", (!page.laptop ? Tr.t("Desktop: a typical tower with the detected parts; places not measured")
-                                                     : (page.lay.chassis || {}).level === "family" ? Tr.line(Tr.t("From this family's teardowns: ") + page.lay.chassis.family)
-                                                     : (page.lay.chassis || {}).level === "reported" ? Tr.t("Fan count reported by this laptop; positions typical")
-                                                     : Tr.t("Estimated: this model is not in Lmonitor's list yet"))]] }
+                                                 ["System", page.pc.windows || ""], ["Switched on for", page.pc.uptime ? Tr.t(page.pc.uptime) : ""], ["Power mode", page.pc.plan ? Tr.t(page.pc.plan) : ""],
+                                                 ["How the drawing was made", (!page.laptop ? Tr.t("A usual desktop case with your parts. Their exact places are not known.")
+                                                     : (page.lay.chassis || {}).level === "family" ? Tr.line(Tr.t("From opened laptops of this family: ") + page.lay.chassis.family)
+                                                     : (page.lay.chassis || {}).level === "reported" ? Tr.t("The laptop says how many fans it has. Their places are a guess.")
+                                                     : Tr.t("A guess: Lmonitor does not know this model yet"))]] }
                                 HwItem { icon: "monitor"; title: Tr.t("Display"); objectName: "displayRow"
                                          readonly property int hz: backend.screenHz[backend.screens.indexOf(Screen.name)] || 0
                                          readonly property string label: { var i = backend.screens.indexOf(Screen.name); return i >= 0 ? backend.screenLabels[i] : Screen.name }
                                          metrics: [Math.round(Screen.width * Screen.devicePixelRatio) + " × " + Math.round(Screen.height * Screen.devicePixelRatio), hz ? hz + " Hz" : ""]
                                          facts: [["Size", Math.round(Screen.width * Screen.devicePixelRatio) + " × " + Math.round(Screen.height * Screen.devicePixelRatio)],
-                                                 ["Refresh rate", hz ? hz + " Hz" : ""], ["Scale", Math.round(Screen.devicePixelRatio * 100) + "%"], ["Name", Tr.t(label)], ["Model", label !== Screen.name ? Screen.name : ""]] }
+                                                 ["Pictures a second (Hz)", hz ? hz + " Hz" : ""], ["Size of texts", Math.round(Screen.devicePixelRatio * 100) + "%"], ["Name", Tr.t(label)], ["Model", label !== Screen.name ? Screen.name : ""]] }
                                 HwItem { icon: "wifi"
                                          readonly property var n: backend.dashboard && backend.dashboard.network ? backend.dashboard.network : ({})
                                          title: n.kind || n.adapter || Tr.t("Network"); metrics: ["↓ " + (page.net("net_down", n.down) || "—"), "↑ " + (page.net("net_up", n.up) || "—")]
-                                         facts: [["State", n.connected === false ? Tr.t("Not connected") : Tr.line(Tr.t("Connected") + (n.ipv4 ? " · " + n.ipv4 : ""))], ["Link speed", n.link ? n.link + " Mbit/s" : ""],
+                                         facts: [["State", n.connected === false ? Tr.t("Not connected") : Tr.line(Tr.t("Connected") + (n.ipv4 ? " · " + n.ipv4 : ""))], ["Connection speed", n.link ? n.link + " Mbit/s" : ""],
                                                  ["Download now", page.net("net_down", n.down)], ["Upload now", page.net("net_up", n.up)]] }
                             }
                         }
@@ -203,7 +204,7 @@ Item {
                     width: parent.w; spacing: 22
                     ListGroup {                                 // ---- 1.40.4: the cooling, compared with its first week
                         id: coolG
-                        width: parent.width; big: true; title: "Cooling over time"
+                        width: parent.width; big: true; title: "PC cooling"
                         readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
                         readonly property var coolParts: c ? [{k: "cpu", icon: "chip", t: "Processor"}, {k: "gpu", icon: "gpu", t: "Graphics card"}]
                                                         .filter(function (x) { return c[x.k] && c[x.k].status && c[x.k].status !== "none" }) : []
@@ -216,21 +217,21 @@ Item {
                             first: true; big: true; icon: "fan"
                             iconTint: !coolG.known ? "transparent" : coolG.worst >= (coolG.c.clean || 6) ? Tokens.hot : coolG.worst >= 3 ? Tokens.orange : Tokens.good
                             title: !coolG.coolParts.length ? "Not enough games yet"
-                                   : !coolG.known ? "Still learning your cooling"
-                                   : coolG.worst >= (coolG.c.clean || 6) ? "Runs hotter than in its first week"
-                                   : coolG.worst >= 3 ? "A little warmer than in its first week" : "Cooling as good as in its first week"
-                            note: !coolG.known ? (coolG.coolParts.length ? Tr.line(Tr.t("A fair comparison needs about 8 days of games: ") + coolG.days + Tr.t(" days so far"))
-                                                                    : "Every game of 10 minutes or longer is compared with your PC's first week at the same power and load.")
-                                  : coolG.worst >= (coolG.c.clean || 6) ? "Cleaning the fans and new thermal paste usually bring it back."
-                                  : coolG.worst >= 3 ? "Worth watching. Keep the air vents free." : "Same power and load, then and now, across all your games."
+                                   : !coolG.known ? "Still learning how your PC cools"
+                                   : coolG.worst >= (coolG.c.clean || 6) ? "Hotter than in its first week"
+                                   : coolG.worst >= 3 ? "A little warmer than in its first week" : "Cools as well as in its first week"
+                            note: !coolG.known ? (coolG.coolParts.length ? Tr.line(Tr.t("A good comparison needs about 8 days of games: ") + coolG.days + Tr.t(" days so far"))
+                                                                    : "Every game of 10 minutes or more is compared with your PC's first week, at the same amount of work.")
+                                  : coolG.worst >= (coolG.c.clean || 6) ? "Cleaning the fans and new thermal paste usually fix it."
+                                  : coolG.worst >= 3 ? "Keep an eye on it, and keep the air vents free." : "The same amount of work, then and now, in all your games."
                         }
                         Repeater {
                             model: coolG.coolParts
                             ListRow {
                                 readonly property var p: coolG.st(modelData.k)
                                 big: true; icon: modelData.icon; title: modelData.t
-                                note: p.status === "learning" ? Tr.line(p.matched + Tr.t(" of 4 recent sessions compared so far"))
-                                      : Tr.line(p.matched + Tr.t(" sessions of ") + p.games + Tr.t(" game(s) in the last week, at the same power and load"))
+                                note: p.status === "learning" ? Tr.line(p.matched + Tr.t(" of 4 games so far"))
+                                      : Tr.line(p.matched + Tr.t(" sessions of ") + p.games + (p.games === 1 ? Tr.t(" game in the last week, with the same amount of work") : Tr.t(" games in the last week, with the same amount of work")))
                                 value: p.status === "learning" ? Tr.t("Learning") : p.status === "same" ? Tr.t("As before")
                                        : (p.diff > 0 ? "+" : "−") + Math.abs(Math.round(p.diff)) + "°"
                                 valueColor: p.status === "warmer" ? (p.diff >= (coolG.c.clean || 6) ? Tokens.hot : Tokens.orange) : p.status === "learning" ? Tokens.sub : Tokens.good
@@ -239,8 +240,8 @@ Item {
                         }
                         ListRow {                               // 1.41.0: measure it now (Tools > Cooling test)
                             objectName: "coolTestLink"
-                            icon: "thermo"; title: "Cooling test"; chevron: true; clickable: true
-                            note: "Measure your cooling now - before and after cleaning, for example."
+                            big: true; icon: "thermo"; title: "Cooling test"; chevron: true; clickable: true
+                            note: "See how well your PC cools, for example before and after cleaning."
                             onClicked: page.Window.window.goTo("Cooling test")
                         }
                     }
@@ -249,10 +250,10 @@ Item {
                         Repeater {
                             model: [{g: "cpu", icon: "thermo", t: "Processor too hot", k: "alert_cpu", lo: 80, hi: 100},
                                     {g: "gpu", icon: "gpu", t: "Graphics card too hot", k: "alert_gpu", lo: 75, hi: 95},
-                                    {g: "ram", icon: "ram", t: "Memory almost full", n: "Over 92% for half a minute"},
+                                    {g: "ram", icon: "ram", t: "RAM almost full", n: "Over 92% for half a minute"},
                                     {g: "disk", icon: "disk", t: "Drive almost full", n: "Less than 10% free"},
-                                    {g: "batt", icon: "battery", t: "Battery wear", n: "When its health drops below 70%", hide: !page.laptop},
-                                    {g: "fps", icon: "game", t: "Frame rate drops", n: "Under half of the usual for a few seconds, in a game"}].filter(function (x) { return !x.hide })
+                                    {g: "batt", icon: "battery", t: "Battery worn out", n: "When its health drops below 70%", hide: !page.laptop},
+                                    {g: "fps", icon: "game", t: "FPS falls", n: "Under half of the usual FPS for a few seconds"}].filter(function (x) { return !x.hide })
                             Column {
                                 id: wr
                                 width: parent.width
@@ -294,7 +295,7 @@ Item {
                                       icon: "ok"; iconTint: Tokens.good; title: "No warnings so far" }
                         }
                         Text { x: 4; width: parent.width - 8; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 9.6
-                               text: Tr.t("Warnings appear as a Windows notification. Lmonitor never changes anything by itself.") }
+                               text: Tr.t("Warnings show as a Windows message. Lmonitor never changes anything by itself.") }
                     }
                 }
             }

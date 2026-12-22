@@ -143,7 +143,7 @@ Item {
                                     Row { spacing: 6
                                           Rectangle { width: 8; height: 8; radius: 4; color: root.colors[index] || Tokens.blue; anchors.verticalCenter: parent.verticalCenter }
                                           Text { readonly property var v: ((root.series || [])[index] || [])[ma.at]
-                                                 text: v === null || v === undefined ? (root.unit === " FPS" ? Tr.t("no new frames here") : "—") : Math.round(v) + root.unit; color: Tokens.text
+                                                 text: v === null || v === undefined ? (root.unit === " FPS" ? Tr.t("no new picture here") : "—") : Math.round(v) + root.unit; color: Tokens.text
                                                  font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } } }
             }
         }

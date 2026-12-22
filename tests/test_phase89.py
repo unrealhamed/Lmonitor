@@ -47,20 +47,20 @@ chk("PC name: the family, no maker repeated", B.clean_pc({"maker": "ASUSTeK COMP
                                                          "family": "ASUS TUF Gaming F15"}) == "ASUS TUF Gaming F15"
     and B.clean_pc({"maker": "HP", "model": "HP Victus 15"}) == "HP Victus 15")
 chk("share card: clean names; the story card's chart fills it", "self.clean_cpu(" in be and "self.clean_pc(" in be
-    and "(card.wide ? 230 : 590) * card.u" in read(*Q, "share", "ShareCard.qml"))
+    and "(card.wide ? 230 : card.d.line ? 500 : 590) * card.u" in read(*Q, "share", "ShareCard.qml"))
 
 # ---- Sessions
 S = E.SessionSmart
 v = S.verdict({"main": "cap", "cap": {"fps": 60, "kind": "limit"}, "share": {"cap": 1.0}, "drops": [{}], "hitches_pm": 0.86})
-chk("one short verdict, one kind of digits", v[0] == "Held at its 60 FPS cap 100% of the time, with 1 drop and 0.9 hitches a minute."
-    and v[1] == "در 100% از زمان روی سقف 60 FPS ماند، با 1 افت و 0.9 گیر در دقیقه.")
+chk("one short verdict, one kind of digits", v[0] == "Mostly smooth, but the game slowed down once. The game was locked at 60 FPS."
+    and v[1] == "بیشتر وقت روان بود، ولی بازی یک بار کند شد. بازی روی 60 FPS قفل بود.")
 chk("older saved sentences shown in today's words", "SessionSmart.today(s, sm.get(" in be)
 chk("list: start-end and length", '"end": time.strftime("%H:%M"' in be and '"dur": self.total_time(s["duration"])' in be)
-chk("details: no rows repeating the top numbers", all(x["label"] not in ("Average FPS", "1% low", "Hitches", "Hottest") for g in E.SessionView.measures(dict(low01=50.0, ft=[10.0, 14.0, 20.0], frames=9, c_use=[30, 60], c_temp=[50, 70]))["groups"] for x in g["items"]))
+chk("details: no rows repeating the top numbers", all(x["label"] not in ("Average FPS", "1% Low", "Stutter", "Hottest") for g in E.SessionView.measures(dict(low01=50.0, ft=[10.0, 14.0, 20.0], frames=9, c_use=[30, 60], c_temp=[50, 70]))["groups"] for x in g["items"]))
 sp = read(*Q, "pages", "SessionsPage.qml")
 chk("report: the chart on top, then the timeline, then two columns when wide, then all measurements",
     sp.index("the chart: FPS, frame time or the temperatures") < sp.index('objectName: "timeline"') < sp.index('objectName: "reportColumns"')
-    < sp.index('text: "All measurements"') and "width >= 920" in sp and "columns: wide ? 2 : 1" in sp)
+    < sp.index('text: "All numbers"') and "width >= 920" in sp and "columns: wide && leftOn" in sp)
 chk("timeline legend: only states that happened (1 %+)", "(len[k] || 0) >= 0.01" in sp)
 chk("a single cause: only in the sentence on top (1.41.1)", "visible: limRows.length > 1" in sp)
 chk("no duplicate tips", "(page.rep.tips || []).length ? [] : (page.rep.whatif || [])" in sp)
@@ -85,7 +85,7 @@ chk("PC check: Good to know = one line + More", 'text: gk.open ? "Less" : "More"
 ct = read(*Q, "pages", "CoolingTestPage.qml")
 chk("Cooling test: a part that can be tested is picked", "function fixKind()" in ct)
 fa = read(*Q, "Lmonitor", "fa.js")
-miss = [k for k in ("More", "Less", "All measurements") if ('"%s":' % k) not in fa]
+miss = [k for k in ("More", "Less", "All numbers") if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 # (the Overlay page keeps the graph overlay's own default line colour - the in-game HUD, not the app's design)
 chk("only the design system's colours in the changed pages", not any(re.search(r'"#[0-9A-Fa-f]{3,8}"', x) for x in (sp, pp, st, rp, ct)))

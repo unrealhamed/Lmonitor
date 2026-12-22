@@ -25,11 +25,14 @@ Item {
     signal activated()
     signal pointed(bool on)
     readonly property bool latin: !Tr.rtl
+    // the picture is drawn smaller in a small window; its small words shrink less, so they stay readable (1.42.0)
+    readonly property real tk: { var p = l.parent; while (p && p.fit === undefined) p = p.parent
+                                 return Math.max(1, Math.min(1.18, p ? 1 / Math.max(0.1, p.fit) : 1)) }
     opacity: reveal
 
     Item {
         id: area
-        x: l.lx - 8; y: l.ly - 18; height: 52
+        x: l.lx - 8; y: l.ly - 18 * l.tk; height: 52 * l.tk
         width: Math.min(200, Math.max(nameT.implicitWidth, valueT.implicitWidth, subT.implicitWidth)) + 16
         activeFocusOnTab: l.can && l.visible
         onActiveFocusChanged: l.pointed(activeFocus)
@@ -51,14 +54,14 @@ Item {
     Rectangle { x: l.lx - 13; y: l.ly - 3; width: 6; height: 6; radius: 3; color: l.tone }      // the line's end, beside the text: the part's color
     Text {
         id: nameT
-        x: l.lx; y: l.ly - 16; width: 180
+        x: l.lx; y: l.ly - 16 - (l.tk - 1) * 16; width: 200
         text: l.latin ? F.caps(l.name) : Tr.t(l.name)
-        color: Tokens.ypCaps; font.family: Tokens.font; font.pointSize: l.latin ? 7.875 : 8.625
+        color: Tokens.ypCaps; font.family: Tokens.font; font.pointSize: (l.latin ? 7.875 : 8.625) * l.tk
         font.weight: Font.Bold; font.letterSpacing: l.latin ? 1.2 : 0
     }
     Text {
         id: valueT
-        x: l.lx; y: l.ly - 1; width: 190
+        x: l.lx; y: l.ly - 1; width: 200
         text: l.value
         color: l.hover > 0.5 ? Tokens.accent : l.valueColor
         font.family: Tokens.font; font.pixelSize: 16; font.weight: Font.Bold
@@ -68,6 +71,6 @@ Item {
         id: subT
         x: l.lx; y: l.ly + 19; width: 200; elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6
         text: Tr.line(l.sub); color: Tokens.ypDim
-        font.family: Tokens.font; font.pointSize: 7.875
+        font.family: Tokens.font; font.pointSize: 7.875 * l.tk
     }
 }
