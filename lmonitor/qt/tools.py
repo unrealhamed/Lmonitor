@@ -169,7 +169,7 @@ class Tools(QObject):
             # with sessions in the list, a ticking clock must not rebuild the list (and the open
             # report) every second while a game is recorded - 200 sessions = ~20 ms on the UI thread
             text = re.sub(r"\d", "", text)
-        return (b.sessions.version, text, rec, b.settings["sessions_on"], self._sess_gen, getattr(b, "smart_gen", 0))
+        return (b.sessions.version, text, rec, b.settings["sessions_on"], b.fps_notice(), self._sess_gen, getattr(b, "smart_gen", 0))
 
     _sess_gen = 0
     _cool_gen = 0

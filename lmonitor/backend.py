@@ -860,8 +860,32 @@ class Backend:
         except Exception:
             pass
         self._fps_try = 0.0
+        self._fps_off = None                    # a new try: the notice waits for its result
         self.fps.start()
         return self.fps.alive
+
+    FPS_OFF_AFTER, FPS_OK_AFTER = 15.0, 5.0     # s: it needs a moment to start; one that ends at once does not count as running
+    _fps_off = _fps_on = None                   # since when the frame counter is off / on
+
+    def _fps_watch(self, want, now=None):
+        """1.42.0: since when the frame counter should run but does not (see fps_notice)."""
+        now = time.monotonic() if now is None else now
+        if not want:
+            self._fps_off = self._fps_on = None
+        elif self.fps.alive:
+            self._fps_on = now if self._fps_on is None else self._fps_on
+            if now - self._fps_on >= self.FPS_OK_AFTER:
+                self._fps_off = None
+        else:
+            self._fps_on = None
+            self._fps_off = now if self._fps_off is None else self._fps_off
+
+    def fps_notice(self, now=None):
+        """The Sessions page: "" or why no game can be recorded now ("admin" / "presentmon" / "presentmon_file")."""
+        now = time.monotonic() if now is None else now
+        if not self.settings["sessions_on"] or self._fps_off is None or now - self._fps_off < self.FPS_OFF_AFTER:
+            return ""
+        return Missing.cause("fps", {"admin": bool(WinApi.admin), "fps_file": os.path.exists(Paths.PRESENTMON), "fps_alive": False})
 
     def _game_fps(self):
         """Frame rate of the game in front right now, or None (no game / not measured)."""
@@ -1538,6 +1562,7 @@ class Backend:
         session recording). Retried at most every 10 seconds."""
         want = bool(overlay_wants_fps or self.settings["sessions_on"] or self.settings["profiles_on"]
                     or self.sessions.bench)
+        self._fps_watch(want)
         if want and not self.fps.alive:
             now = time.monotonic()
             if now - self._fps_try >= 10:
@@ -2382,7 +2407,7 @@ class Backend:
                           "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                           "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark"))})
         bench = self.sessions.bench
-        return {"status": status, "recording": rec, "enabled": bool(self.settings["sessions_on"]),
+        return {"status": status, "recording": rec, "enabled": bool(self.settings["sessions_on"]), "off": self.fps_notice(),
                 "bench": bench["state"] if bench else "",
                 "items": items, "groups": self.session_groups()}
 

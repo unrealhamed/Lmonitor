@@ -11,6 +11,9 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
   offers "Try again"; an empty name from the PC's maker ("System Product Name") is not shown; the window keeps moving while a game
   covers another screen; "1 change" and "3 changes" instead of "change(s)"; the desktop drawing keeps its labels apart
   and in order in Persian; the small words beside the parts are easier to read in a small window
+- Sessions: when games cannot be recorded because FPS is not counted, a card on top says why and has a button for it, also with older
+  sessions in the list; the button on top no longer says "Records your games" then
+- Home: the line under the laptop drawing (is this your model's usual layout or a guess) is bigger and easier to read
 - Sessions, before and after: it says when the two cannot be compared fairly (another FPS lock, frame generation on in only one,
   charger or battery), and then calls no number better or worse
 - Optimizer: a preset that only partly worked names the steps Windows did not accept

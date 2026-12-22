@@ -38,6 +38,16 @@ if not exist "third_party\PawnIO_setup.exe" (
     exit /b 1
 )
 
+rem only the official, unmodified file may go into the installer (its author's condition, docs\THIRD_PARTY.md)
+set "PAWNIO_SHA=1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032"
+powershell -NoProfile -Command "if ((Get-FileHash -LiteralPath 'third_party\PawnIO_setup.exe' -Algorithm SHA256).Hash -ne '%PAWNIO_SHA%') { exit 1 }"
+if errorlevel 1 (
+    echo.
+    echo third_party\PawnIO_setup.exe is not the official 2.2.0 file. Delete it and run again to download it.
+    if not "%1"=="nopause" pause
+    exit /b 1
+)
+
 set "MISSING="
 for %%F in (lmonitor\engine\__init__.py lmonitor\engine\appinfo.py lmonitor\qt\__main__.py lmonitor\qt\qml\Main.qml tools\make_version.py assets\Lmonitor.ico third_party\LibreHardwareMonitorLib.dll third_party\HidSharp.dll third_party\System.Memory.dll third_party\System.Buffers.dll third_party\System.Numerics.Vectors.dll third_party\System.Runtime.CompilerServices.Unsafe.dll third_party\System.Threading.Tasks.Extensions.dll third_party\PresentMon.exe third_party\PawnIO_setup.exe) do (
     if not exist "%%F" (

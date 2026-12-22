@@ -137,8 +137,8 @@ Item {
                   border.width: 1; border.color: Tokens.line
                   Row { id: recRow; anchors.centerIn: parent; spacing: 7
                         Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
-                                    color: page.d.enabled === true ? Tokens.good : Tokens.dim }        // on is fine: green, not a red "live" dot
-                        Text { text: page.d.enabled === true ? Tr.t("Records your games") : Tr.t("Not recording"); color: Tokens.text
+                                    color: page.d.enabled !== true ? Tokens.dim : page.d.off ? Tokens.warn : Tokens.good }        // on is fine: green, not a red "live" dot
+                        Text { text: page.d.enabled !== true ? Tr.t("Not recording") : page.d.off ? Tr.t("Cannot record now") : Tr.t("Records your games"); color: Tokens.text
                                font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold } }
                   MouseArea { id: recMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                               onClicked: tools.sessionsOn(page.d.enabled !== true) }
@@ -170,6 +170,23 @@ Item {
                    text: Tr.t(page.d.bench === "running" ? "Measuring FPS. It takes one minute." : "FPS measurement: go back to your game. It starts by itself.")
                    font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
         }
+        Card {                                               // 1.42.0: recording is on, but the frame counter does not run: what, why, what to do
+            id: offCard
+            objectName: "fpsOff"
+            readonly property string why: page.d.off || ""
+            visible: why !== ""
+            width: parent.width; height: visible ? Math.max(66, offCol.height + 28) : 0
+            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "alert"; color: Tokens.warn; size: 20 }
+            Column { id: offCol; x: 52; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 52 - offFix.width - 36; spacing: 3
+                     Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t("New games are not recorded right now"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
+                     Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
+                            text: Tr.t(({admin: "To count FPS, Lmonitor must be opened as administrator. Without FPS it cannot record your games.",
+                                         presentmon: "The part that counts FPS (PresentMon) is not running. Without it, Lmonitor cannot record your games.",
+                                         presentmon_file: "The part that counts FPS (PresentMon) is missing. Install Lmonitor again to put it back."})[offCard.why] || "") } }
+            Pill { id: offFix; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; primary: true; small: true
+                   label: Tr.t(({admin: "Open again as administrator", presentmon: "Start the FPS counter again"})[offCard.why] || "Open the download page")
+                   onClicked: offCard.why === "presentmon_file" ? backend.openUpdatePage() : backend.fixMissing(offCard.why) }
+        }
         Card {
             visible: page.d.enabled === false && page.items.length > 0
             width: parent.width; height: visible ? 66 : 0
@@ -198,7 +215,7 @@ Item {
                    text: page.d.enabled === true
                          ? Tr.t("Play a game for at least a minute while Lmonitor is open. Here you then see how smooth it was, and why.")
                          : Tr.t("Turn it on and play for at least a minute. The report then shows here.") }
-            Text { visible: page.d.enabled === true && !!page.d.status; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Tr.t(page.d.status || ""); color: Tokens.dim
+            Text { visible: page.d.enabled === true && !page.d.off && !!page.d.status; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Tr.t(page.d.status || ""); color: Tokens.dim
                    font.family: Tokens.font; font.pointSize: 8.4 }
             Item { width: 1; height: 2; visible: page.d.enabled !== true }
             Pill { visible: page.d.enabled !== true; anchors.horizontalCenter: parent.horizontalCenter; primary: true

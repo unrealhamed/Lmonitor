@@ -35,6 +35,16 @@ Every release should carry a signed manifest, `lmonitor-update.json`. With it, t
    - Never attach it to a release.
    - If it is lost, versions that trust this key can no longer receive mandatory updates. Optional updates still work.
 
+**What the app trusts**
+
+| The release has | What the app checks before it runs the installer | Who vouches for the file |
+|---|---|---|
+| a valid `lmonitor-update.json` | Ed25519 signature, version, size and SHA-256 | the release key, which is not on GitHub |
+| no manifest, or one that is not valid | the size and SHA-256 that GitHub states for the file | the GitHub account only |
+| neither | nothing: the app refuses and offers the release page | - |
+
+In the second case somebody who took over the GitHub account could offer another installer (never as a mandatory update). So never publish a release without the manifest.
+
 **Rules the updater relies on (checked in 1.29.0: breaking them broke the update)**
 - The tag is the same version as `AppInfo.VERSION`. Releases use the bare number (`1.41.0`); Lmonitor 1.29.0 and newer read it with or without a `v`. 1.28.1 / 1.28.2 need the `v`: with a tag like `1.29.0`, they look for the download at `/download/v1.29.0/`, which does not exist.
 - The installer attached is **`Lmonitor_Setup_X.Y.Z.exe` of exactly that version**.

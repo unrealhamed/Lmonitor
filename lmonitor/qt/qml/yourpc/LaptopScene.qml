@@ -374,12 +374,15 @@ Item {
                       cool: Tokens.ypRead; warm: Tokens.ypHot }
         }
 
-        // ---- how sure this layout is (never shown as a measurement)
+        // ---- how sure this layout is (never shown as a measurement); 1.42.0: as readable as the parts' names
         Text {
+            id: sureT
+            objectName: "layoutNote"
+            horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft
             x: sc.cs[0]; y: sc.cs[1] + sc.cs[3] + 10; width: sc.cs[2]
             opacity: sc.labelReveal * (1 - sc.focusK)
-            wrapMode: sc.level === "family" && !sc.neutral ? Text.WordWrap : Text.NoWrap; maximumLineCount: 2
-            elide: Text.ElideRight; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11
+            wrapMode: Text.WordWrap; maximumLineCount: 2
+            elide: Text.ElideRight; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 13
             text: sc.neutral
                   ? Tr.t("Lmonitor does not know the inside of this model yet. You see its parts, but not their real places.")
                   : sc.level === "family"
@@ -392,7 +395,7 @@ Item {
 
         // ---- 1.40.4: a model that is not in the list says its exact name, to send for a drawing
         Row {
-            x: sc.cs[0]; y: sc.cs[1] + sc.cs[3] + 30; spacing: 8
+            x: sc.cs[0]; y: sureT.y + sureT.height + 6; spacing: 8
             visible: sc.neutral && !!sc.modelLabel
             opacity: sc.labelReveal * (1 - sc.focusK)
             Text {

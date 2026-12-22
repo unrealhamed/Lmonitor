@@ -414,7 +414,7 @@ Item {
     // the case fans are drawn where case fans usually sit: said once, under the case
     Text {
         x: sc.caseR[0]; y: sc.caseR[1] + sc.caseR[3] + 6; width: sc.caseR[2]; opacity: sc.tagK
-        horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: sc.fsSub
+        horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: sc.fsSub
         text: sc.caseConf.length ? Tr.t("Case fans: the ones that turn, in their usual places")
               : sc.caseOpen.length ? Tr.t("Case fans: found, but none has turned yet")
               : Tr.t("Case fans: the motherboard says nothing about them")

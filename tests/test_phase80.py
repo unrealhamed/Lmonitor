@@ -41,7 +41,7 @@ chk("a paused page does not poll", "if not name or (self.paused and not now):" i
 
 # ---- 3. the recording clock does not change the Sessions signature while the list has items
 clock = ["Recording game.exe  0:01:05"]
-b = NS(sessions=NS(version=3, status=lambda: (clock[0], True)), settings={"sessions_on": True})
+b = NS(fps_notice=lambda: "", sessions=NS(version=3, status=lambda: (clock[0], True)), settings={"sessions_on": True})
 t = NS(_b=b, _state={"sessions": {"items": [{"id": 1}]}}, _sess_gen=0)
 s1 = T.Tools._signature(t, "sessions")
 clock[0] = "Recording game.exe  0:01:06"

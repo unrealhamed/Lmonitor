@@ -121,6 +121,28 @@ r = preset(False, False)
 chk("nothing worked: said so", r["after"] == "nothing was changed" and "Power mode · Game Mode. Everything is as it was" in r["message"])
 chk("all worked", preset(True, True)["after"] == "applied")
 
+# ---- the frame counter does not run: the Sessions page says so, not too early and not flickering
+from types import SimpleNamespace as NS
+import lmonitor.backend as BK
+class W(BK.Backend):
+    def __init__(self): self.fps = NS(alive=False); self.settings = {"sessions_on": True}
+adm, pm = BK.WinApi.admin, BK.Paths.PRESENTMON
+try:
+    BK.WinApi.admin, BK.Paths.PRESENTMON = False, __file__
+    w = W(); w._fps_watch(True, 100)
+    chk("starting: nothing said yet", w.fps_notice(110) == "")
+    chk("not as administrator", w.fps_notice(116) == "admin")
+    BK.WinApi.admin = True
+    chk("PresentMon does not run / is missing", w.fps_notice(116) == "presentmon" and (setattr(BK.Paths, "PRESENTMON", "?:none") or w.fps_notice(116) == "presentmon_file"))
+    w.fps.alive = True; w._fps_watch(True, 117); w.fps.alive = False; w._fps_watch(True, 118)
+    chk("one that ends at once does not count as running", w.fps_notice(119) != "")
+    w.fps.alive = True; w._fps_watch(True, 120); w._fps_watch(True, 126)
+    chk("it runs again: gone", w.fps_notice(200) == "")
+    w.fps.alive = False; w._fps_watch(True, 200); w.settings["sessions_on"] = False
+    chk("recording switched off: its own notice, not this one", w.fps_notice(300) == "")
+finally:
+    BK.WinApi.admin, BK.Paths.PRESENTMON = adm, pm
+
 # ---- what is still missing for a grade
 P = E.PartGrades
 g = lambda t, m=50: {"c_temp": [60, t] if t else None, "ram": [m, m] if m else None}
