@@ -240,7 +240,7 @@ chk("list: day headers, coloured FPS, a small line (upright in Persian)", "row.n
     and "Math.max(300, Math.min(420, page.width * 0.31))" in sp and "property real top" not in sp)
 chk("compare: its result shows right under the buttons that start it (not at the end of a long report)",
     sp.index("id: headActs") < sp.index("id: cmpBox") < sp.index("id: verdictBox") and "Card {                                           // ---- comparison" not in sp
-    and "page.reload(); flick.contentY = 0" in sp)
+    and "reload(); flick.contentY = 0" in sp)
 pc = read(*Q, "components", "PlainChart.qml")
 chk("chart: bands, drops and a dashed level line", "property var bands" in pc and "property var drops" in pc and "property real level: -1" in pc)
 b = E.Backend if hasattr(E, "Backend") else None

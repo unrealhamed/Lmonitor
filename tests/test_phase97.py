@@ -239,7 +239,7 @@ chk("'Compared with your earlier sessions' never sets a capped one against faste
 h = B._no_holes
 chk("live line: a short hole is joined, a long one lies at 0", h([None, 10.0, None, 20.0, None, None, None, None, 8.0, None], 3) == [None, 10.0, 15.0, 20.0, 0.0, 0.0, 0.0, 0.0, 8.0, None])
 chk("... nothing is made up without readings", h([None] * 5, 3) == [None] * 5 and h([], 3) == [])
-chk("tips take the whole width", ses.index('objectName: "tipsBlock"') < ses.index("id: twoCol") and "twoCol.cw" not in ses[ses.index('objectName: "tipsBlock"'):ses.index("id: twoCol")])
+chk("tips take the whole width, under what happened and why (1.42.0)", ses.index("id: twoCol") < ses.index('objectName: "tipsBlock"') < ses.index("id: detailsOpen") and "twoCol.cw" not in ses[ses.index('objectName: "tipsBlock"'):ses.index("id: detailsOpen")])
 
 from lmonitor.qt.bridge import Bridge
 class _Nu:

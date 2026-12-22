@@ -36,6 +36,10 @@ Item {
         property string text: ""
         property bool on: false
         signal clicked()
+        activeFocusOnTab: true
+        Keys.onSpacePressed: ch.clicked()
+        Keys.onReturnPressed: ch.clicked()
+        FocusRing {  }
         width: ct.implicitWidth + 22; height: 28; radius: 14
         color: on ? Tokens.accentA(0.14) : cma.containsMouse ? Qt.tint(Tokens.cardHi, Tokens.fg(0.05)) : Tokens.cardHi
         border.width: 1; border.color: on ? Tokens.accentA(0.45) : Tokens.line
@@ -111,6 +115,10 @@ Item {
                                            font.pointSize: 9.6; font.weight: Font.DemiBold }
                                     Note { width: parent.width; text: Tr.t(modelData.note); maximumLineCount: 1; elide: Text.ElideRight }
                                 }
+                                activeFocusOnTab: true
+                                Keys.onSpacePressed: { backend.setOverlayPreset(modelData.key); if (modelData.key === "custom") page.advanced = true }
+                                Keys.onReturnPressed: { backend.setOverlayPreset(modelData.key); if (modelData.key === "custom") page.advanced = true }
+                                FocusRing { gap: -2 }
                                 MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: { backend.setOverlayPreset(modelData.key); if (modelData.key === "custom") page.advanced = true } }
                             }
@@ -210,6 +218,10 @@ Item {
                 Icon { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
                        name: "chev"; size: 16; color: Tokens.accent
                        rotation: adv.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } } }
+                activeFocusOnTab: true
+                Keys.onSpacePressed: adv.open = !adv.open
+                Keys.onReturnPressed: adv.open = !adv.open
+                FocusRing { gap: -2 }
                 MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: adv.open = !adv.open }
             }
 

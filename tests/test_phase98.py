@@ -154,6 +154,28 @@ chk("every scrolling page says what scrolls", all("property Item scroller:" in r
 chk("the shared buttons work with Tab", all("activeFocusOnTab:" in rd("components", f + ".qml") and "Keys.on" in rd("components", f + ".qml")
     for f in ("Pill", "SideButton", "ToggleSwitch", "Check", "Segmented", "ListRow", "SliderRow")))
 
+# ---- Sessions: only sessions played the same way are set against each other, a suggestion, a note, drops by reason
+R = E.SessionReport
+ses = lambda t, main="cap", cap=60, d=600, **k: dict({"start": t, "duration": d, "gpu_name": "g", "smart": dict({"main": main, "cap": {"fps": cap} if main == "cap" else None, "fgen": k.pop("fgen", False), "batt": k.pop("batt", False)})}, **k)
+chk("alike: the same lock", R.alike(ses(1), ses(2)) and not R.alike(ses(1), ses(2, cap=120)) and not R.alike(ses(1), ses(2, main="gpu")))
+chk("alike: not known, frame generation, battery, another card", not any(R.alike(ses(1, batt=False), x) for x in
+    (dict(ses(2), smart=None), ses(2, fgen=True), ses(2, batt=True), ses(2, gpu_name="h"), ses(2, benchmark=True))) and not R.alike(ses(1), ses(2, batt=None)) and R.alike(ses(1), ses(2, batt=None), strict=False))
+chk("suggested: the last one before it, else the first after it, never a short, live or unlike one",
+    R.suggest(ses(5), [(1, ses(1)), (2, ses(3)), (3, ses(4, cap=120)), (4, ses(4, d=60)), (5, ses(4, live=True)), (6, ses(9))]) == 2
+    and R.suggest(ses(5), [(6, ses(9)), (7, ses(7))]) == 7 and R.suggest(ses(5), [(3, ses(4, main="gpu"))]) is None and R.suggest(ses(5, d=60), [(1, ses(1))]) is None)
+dr = lambda t, s, tip=None: {"text": [t, t], "conf": "medium", "secs": s, "at": s, "ref": 60, "low": 20, "tip": tip}
+gr = R.drop_groups([dr("a", 2, ["T", "T"]), dr("b", 9), dr("a", 4, ["T", "T"])], [["T", "T"]])
+chk("drops by reason, the longest first, no tip twice", [(g["text"][0], g["secs"], len(g["items"]), g["tip"]) for g in gr] == [("b", 9, 1, None), ("a", 6, 2, None)])
+import tempfile
+st = E.SessionStore(os.path.join(tempfile.mkdtemp(), "s.db"))
+one = {"game": "a.exe", "start": 1.0, "duration": 100.0}
+sid = st.save(one, {})
+st.annotate(sid, "  after   lowering shadows " + "x" * 200)
+st.update(sid, one, {})
+got = st.list()[0]["summary"].get("note")
+st.annotate(sid, " ")
+chk("a note: kept while the session is still being saved, short, empty removes it", got.startswith("after lowering shadows") and len(got) == 120 and "note" not in st.list()[0]["summary"])
+
 # ---- what is still missing for a grade
 P = E.PartGrades
 g = lambda t, m=50: {"c_temp": [60, t] if t else None, "ram": [m, m] if m else None}

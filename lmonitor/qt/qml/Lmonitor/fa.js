@@ -431,6 +431,11 @@ var strings = {
     "Before: ": "قبل: ",
     "After: ": "بعد: ",
     "Pick another session of the same game, for example one from before you cleaned the fans or changed a setting.": "یک جلسه‌ی دیگر از همین بازی را انتخاب کن؛ مثلاً از قبل از تمیز کردن فن‌ها یا عوض کردن یک تنظیم.",
+    "Add a note": "یادداشت بنویس", "Your own note. Click to change it.": "یادداشت خودت. برای عوض کردنش کلیک کن.",
+    "Write what was different this time, for example: after lowering the shadows. Only you see it.": "بنویس این بار چه چیزی فرق داشت، مثلاً: بعد از کم کردن سایه‌ها. فقط خودت آن را می‌بینی.",
+    "For example: after lowering the shadows": "مثلاً: بعد از کم کردن سایه‌ها", "in total": "در مجموع",
+    "Your note, before: ": "یادداشت جلسه‌ی قبلی: ", "Your note, after: ": "یادداشت جلسه‌ی تازه‌تر: ",
+    "Lmonitor suggests the last session that looks like this one.": "پیشنهاد Lmonitor: آخرین جلسه‌ای که شبیه این یکی بود.", "Choose another one": "یکی دیگر انتخاب کن",
     "New games are not recorded right now": "بازی‌های تازه الان ضبط نمی‌شوند", "Cannot record now": "الان ضبط نمی‌شود",
     "To count FPS, Lmonitor must be opened as administrator. Without FPS it cannot record your games.": "برای شمردن FPS، باید Lmonitor را با دسترسی مدیر باز کنی. بدون FPS نمی‌تواند بازی‌هایت را ضبط کند.",
     "The part that counts FPS (PresentMon) is not running. Without it, Lmonitor cannot record your games.": "بخشی که FPS را می‌شمارد (PresentMon) کار نمی‌کند. بدون آن، Lmonitor نمی‌تواند بازی‌هایت را ضبط کند.",
@@ -1763,6 +1768,7 @@ var strings = {
 // Texts with numbers made by the engine: [pattern, Persian]. The Persian is a text with
 // $1, $2... or a function (tr, $1, $2...) where tr translates a part (a name, a word).
 var patterns = [
+    [/^Compared with your last (\d+) sessions of this game that were like this one\. You may have been in another part of the game\.$/, "با $1 جلسه‌ی آخر همین بازی که شبیه این بودند سنجیده شده. شاید آن موقع جای دیگری از بازی بودی."],
     [/^Windows did not accept: (.+?)\. (The rest is done, and you can undo it under "Changes so far"|Everything is as it was before)\.$/, function (tr, a, b) {
         return "ویندوز این را قبول نکرد: " + a.split(" · ").map(function (x) { return tr(x) }).join("، ") + ". " + (b.charAt(0) === "T" ? "بقیه انجام شد و می‌توانی از «تغییرهای تا الان» برش گردانی." : "همه‌چیز مثل قبل است.") }],
     [/^The PC lets the processor use only about (\d+) W\.$/, "کامپیوتر به پردازنده فقط حدود $1 W برق می‌دهد."],

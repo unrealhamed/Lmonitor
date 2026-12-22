@@ -34,6 +34,16 @@ Item {
     property string saved: ""
     property string savedKind: "picture"        // what the box above the report talks about: picture / ai
     property bool renaming: false
+    property int suggested: -1              // the session Lmonitor picked to compare with (another click changes it)
+    property bool noting: false             // writing the note of this session
+    function startNote() { noteEdit.text = rep.note || ""; noting = true; noteEdit.forceActiveFocus() }
+    function saveNote() { noting = false; tools.sessionNote(sel, noteEdit.text) }
+    function toggleCompare() {
+        comparing = !comparing
+        suggested = comparing ? tools.sessionSuggest(sel) : -1
+        other = suggested
+        reload(); flick.contentY = 0
+    }
     // the name belongs to the program: every session of it, now and later, shows it
     function saveName() { tools.programRename(page.rep.exe || "", nameEdit.text); page.renaming = false }
 
@@ -44,7 +54,7 @@ Item {
         if (!ok2) other = -1
         reload()
     }
-    onSelChanged: { details = false; menuOpen = false; saved = ""; renaming = false; reload() }
+    onSelChanged: { details = false; menuOpen = false; saved = ""; renaming = false; noting = false; reload() }
     onOtherChanged: reload()
     function reload() {
         rep = sel >= 0 ? tools.sessionReport(sel) : ({})
@@ -243,8 +253,13 @@ Item {
             objectName: "gamePicker"
             width: parent.width; height: 72
             activeFocusOnTab: true
-            Keys.onSpacePressed: page.gamesOpen = !page.gamesOpen
-            Keys.onReturnPressed: page.gamesOpen = !page.gamesOpen
+            property int mark: 0                             // the keyboard's place in the open list of games
+            function press() { if (page.gamesOpen) page.pickGame(page.groups[mark]); else { mark = Math.max(0, page.groups.indexOf(page.cur)); page.gamesOpen = true } }
+            Keys.onSpacePressed: press()
+            Keys.onReturnPressed: press()
+            Keys.onUpPressed: if (page.gamesOpen) mark = Math.max(0, mark - 1)
+            Keys.onDownPressed: if (page.gamesOpen) mark = Math.min(page.groups.length - 1, mark + 1)
+            onActiveFocusChanged: if (!activeFocus) page.gamesOpen = false
             Keys.onEscapePressed: page.gamesOpen = false
             Rectangle {                                      // 1.41.1: it looks like the control it is: filled, with an edge
                 readonly property bool hot: pma.containsMouse || page.gamesOpen || pickBox.activeFocus
@@ -264,6 +279,21 @@ Item {
         Card {
             id: listCard
             width: parent.width; height: Math.min(listCol.room, gcol.height)
+            // the keyboard (1.42.0): Tab reaches the list, Up / Down move, Space / Enter choose what a click would
+            property int mark: 0
+            readonly property var all: page.cur ? page.cur.sessions : []
+            activeFocusOnTab: true
+            onActiveFocusChanged: if (activeFocus) { mark = Math.max(0, all.findIndex(function (s) { return s.id === page.sel })); see() }
+            function move(d) { mark = Math.max(0, Math.min(all.length - 1, mark + d)); see() }
+            function see() {
+                var it = sesRep.itemAt(mark)
+                if (it) lv.contentY = Math.max(0, Math.min(Math.max(it.y + it.height - lv.height, Math.min(lv.contentY, it.y)), lv.contentHeight - lv.height))
+            }
+            function press() { var s = all[mark]; if (s) page.selecting ? page.togglePick(s.id) : page.pick(s.id) }
+            Keys.onUpPressed: move(-1)
+            Keys.onDownPressed: move(1)
+            Keys.onSpacePressed: press()
+            Keys.onReturnPressed: press()
             Flickable {
                 id: lv
                 anchors.fill: parent; clip: true; contentHeight: gcol.height; boundsBehavior: Flickable.StopAtBounds
@@ -278,6 +308,7 @@ Item {
                         MouseArea { anchors.fill: parent; z: -1; cursorShape: Qt.PointingHandCursor; onClicked: page.pickGroup(page.cur) }
                     }
                     Repeater {                               // its sessions, the newest first
+                        id: sesRep
                         model: page.cur ? page.cur.sessions : []
                         delegate: Item {
                             id: row
@@ -287,15 +318,17 @@ Item {
                             // a day header above the first session of each day
                             readonly property bool newDay: index === 0 || page.cur.sessions[index - 1].day !== se.day
                             readonly property real dayH: newDay ? 26 : 0
-                            width: gcol.width; height: 46 + dayH
+                            readonly property real rowH: 44 + (se.note ? 14 : 0)
+                            width: gcol.width; height: rowH + 2 + dayH
                             Text { visible: row.newDay; x: 20; y: 9; text: Tr.lang === "fa" && row.se.day_fa ? Tr.t(row.se.day_fa) : Tr.t(row.se.day || ""); color: Tokens.dim
                                    font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
-                            Rectangle { x: 8; y: row.dayH + 1; width: parent.width - 16; height: 44; radius: 11
+                            Rectangle { x: 8; y: row.dayH + 1; width: parent.width - 16; height: row.rowH; radius: 11
+                                        border.width: listCard.activeFocus && listCard.mark === index ? 2 : 0; border.color: Tokens.accent
                                         color: row.isSel || row.isOther ? Tokens.accentA(row.isOther ? 0.18 : 0.10) : rma.containsMouse ? Tokens.well : "transparent" }
-                            Check { id: ck; visible: page.selecting; x: 18; y: row.dayH + 22 - height / 2; checked: !!page.picked[row.se.id]
+                            Check { id: ck; activeFocusOnTab: false; visible: page.selecting; x: 18; y: row.dayH + row.rowH / 2 - height / 2; checked: !!page.picked[row.se.id]
                                     onToggled: page.togglePick(row.se.id) }
                             Column {
-                                x: page.selecting ? 46 : 20; y: row.dayH + 22 - height / 2; spacing: 2
+                                x: page.selecting ? 46 : 20; y: row.dayH + row.rowH / 2 - height / 2; spacing: 2
                                 width: parent.width - x - 18 - (spark.visible ? spark.width + 10 : 0)
                                 Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold
                                        text: Tr.line((row.se.bench ? Tr.t("FPS measurement") + " · " : "") + (row.se.time || "") + (row.se.end ? (Tr.rtl ? " تا " : "–") + row.se.end : "")
@@ -309,6 +342,8 @@ Item {
                                     Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8
                                            text: page.known(row.se.low1) ? Tr.line("1% Low " + Math.round(row.se.low1)) : "" }
                                 }
+                                Text { visible: !!row.se.note; width: parent.width; elide: Text.ElideRight; text: row.se.note; textFormat: Text.PlainText
+                                       color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8 }
                             }
                             Canvas {                          // its frame rate, small (finished sessions only)
                                 id: spark
@@ -406,7 +441,8 @@ Item {
                     model: page.gamesOpen ? page.groups : []
                     Item {
                         width: games.width; height: 54
-                        Rectangle { anchors.fill: parent; radius: 10; color: page.cur && page.cur.exe === modelData.exe ? Tokens.accentA(0.12) : goMa.containsMouse ? Tokens.well : "transparent" }
+                        Rectangle { anchors.fill: parent; radius: 10; color: page.cur && page.cur.exe === modelData.exe ? Tokens.accentA(0.12) : goMa.containsMouse ? Tokens.well : "transparent"
+                                    border.width: pickBox.activeFocus && pickBox.mark === index ? 2 : 0; border.color: Tokens.accent }
                         GameLine { anchors.fill: parent; gr: modelData }
                         MouseArea { id: goMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.pickGame(modelData) }
                     }
@@ -460,7 +496,7 @@ Item {
                             visible: !page.renaming
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                             Pill { small: true; height: 32; icon: "compare"; visible: page.comparing || (!!page.cur && page.cur.sessions.length > 1); label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
-                                   onClicked: { page.comparing = !page.comparing; page.other = -1; page.reload(); flick.contentY = 0 } }
+                                   onClicked: page.toggleCompare() }
                             Pill { objectName: "shareSession"; small: true; height: 32; icon: "export"; label: Tr.t("Share"); primary: true
                                    visible: !page.rep.live; onClicked: page.Window.window.openShare(page.sel) }
                             Pill { small: true; height: 32; strong: true; icon: "dots"; label: ""; onClicked: page.menuOpen = !page.menuOpen }
@@ -502,6 +538,43 @@ Item {
                     Text { visible: page.renaming; width: parent.width; wrapMode: Text.WordWrap
                            text: Tr.t("This name is shown for every session of this game. Leave it empty for the game's own name.")
                            color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
+                    Item {                                   // 1.42.0: the user's own words about this session
+                        objectName: "sessionNote"
+                        visible: !page.renaming && !page.rep.bench || !!page.rep.note
+                        width: parent.width; height: page.noting ? 34 : Math.max(22, noteT.height)
+                        Rectangle {
+                            id: noteShow
+                            visible: !page.noting; width: noteT.x + noteT.width + 4; height: parent.height; radius: 6; color: "transparent"
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button; Accessible.name: Tr.t("Add a note")
+                            Keys.onSpacePressed: page.startNote()
+                            Keys.onReturnPressed: page.startNote()
+                            FocusRing {}
+                            Icon { name: "edit"; size: 13; color: Tokens.accent; anchors.verticalCenter: parent.verticalCenter }
+                            Text { id: noteT; x: 20; width: Math.min(implicitWidth, rcol.width - 30); anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; textFormat: Text.PlainText
+                                   text: page.rep.note || Tr.t("Add a note"); color: page.rep.note ? Tokens.text : Tokens.accent; font.family: Tokens.font; font.pointSize: 9 }
+                            HintArea { text: page.rep.note ? "Your own note. Click to change it." : "Write what was different this time, for example: after lowering the shadows. Only you see it."
+                                       also: noteShow.activeFocus; onClicked: page.startNote() }
+                        }
+                        Rectangle {
+                            visible: page.noting; anchors.fill: parent; radius: 9; color: Tokens.cardHi; border.width: 1; border.color: Tokens.accent
+                            TextInput {
+                                id: noteEdit
+                                x: 10; width: parent.width - 20 - noteBtns.width; anchors.verticalCenter: parent.verticalCenter
+                                color: Tokens.text; selectionColor: Tokens.accentA(0.4); maximumLength: 120; clip: true
+                                font.family: Tokens.font; font.pointSize: 9.4
+                                transform: Scale { origin.x: noteEdit.width / 2; xScale: Tr.rtl ? -1 : 1 }
+                                horizontalAlignment: Tr.rtl ? TextInput.AlignRight : TextInput.AlignLeft
+                                onAccepted: page.saveNote()
+                                Keys.onEscapePressed: page.noting = false
+                            }
+                            Text { visible: noteEdit.text === ""; x: 12; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("For example: after lowering the shadows")
+                                   color: Tokens.dim; font.family: Tokens.font; font.pointSize: 9.4 }
+                            Row { id: noteBtns; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                                Pill { small: true; label: Tr.t("Save"); primary: true; onClicked: page.saveNote() }
+                                Pill { small: true; label: Tr.t("Cancel"); onClicked: page.noting = false } }
+                        }
+                    }
                     Flow {                                   // the rest, behind the dots
                         visible: page.menuOpen
                         width: parent.width; spacing: 8
@@ -523,10 +596,20 @@ Item {
                             Text { visible: page.other < 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
                                    font.family: Tokens.font; font.pointSize: 9.4
                                    text: Tr.t("Pick another session of the same game, for example one from before you cleaned the fans or changed a setting.") }
+                            Item {                           // 1.42.0: the session it starts with is only a suggestion
+                                objectName: "cmpSuggested"
+                                visible: page.other >= 0 && page.other === page.suggested; width: parent.width; height: Math.max(sugT.height, sugB.height)
+                                Text { id: sugT; width: parent.width - sugB.width - 12; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; color: Tokens.sub
+                                       font.family: Tokens.font; font.pointSize: 9.4; text: Tr.t("Lmonitor suggests the last session that looks like this one.") }
+                                Pill { id: sugB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; label: Tr.t("Choose another one")
+                                       onClicked: { page.suggested = -1; page.other = -1; listCard.forceActiveFocus() } }
+                            }
                             Text { visible: page.other >= 0 && !!page.cmp.note; width: parent.width; wrapMode: Text.WordWrap
                                    color: Tokens.warn; font.family: Tokens.font; font.pointSize: 9.4; text: Tr.t(page.cmp.note || "") }
                             Text { visible: page.cmp.ok === true; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
-                                   text: Tr.line(Tr.t("Before: ") + Tr.t(page.cmp.before || "") + "   ·   " + Tr.t("After: ") + Tr.t(page.cmp.after || "")) }
+                                   text: Tr.line(Tr.t("Before: ") + Tr.t(page.cmp.before || "") + " (" + Tr.t(page.cmp.before_dur || "") + ")   ·   " + Tr.t("After: ") + Tr.t(page.cmp.after || "") + " (" + Tr.t(page.cmp.after_dur || "") + ")") }
+                            Repeater { model: [["Your note, before: ", page.cmp.before_note], ["Your note, after: ", page.cmp.after_note]].filter(function (x) { return page.cmp.ok === true && !!x[1] })
+                                Text { width: cCol.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: Tr.t(modelData[0]) + modelData[1]; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9 } }
                             Column {                         // 1.42.0: the two were not played under the same conditions
                                 objectName: "cmpUnfair"
                                 visible: (page.cmp.unfair || []).length > 0
@@ -633,6 +716,10 @@ Item {
                                 page.sm.usual && page.sm.usual.kind !== "above" ? [["graph", Tr.line(Tr.t("Usual without an FPS lock") + " ~" + Math.round(page.sm.usual.fps) + " FPS"),
                                                   Tr.line(Tr.t("From your other sessions of this game without an FPS lock: ") + page.sm.usual.n
                                                           + (page.sm.usual.capped ? " · " + Tr.t("with a higher FPS lock: ") + page.sm.usual.capped : ""))]] : [],
+                                // 1.42.0: against the last sessions played the same way (at a lock the FPS is always the same: its 1% Low)
+                                !page.sm.usual ? (page.rep.trend || []).filter(function (x) { return x.label === (page.sm.main === "cap" ? "1% Low" : "Average FPS") })
+                                    .map(function (x) { return ["graph", Tr.t(x.label) + ": " + Tr.t(x.text),
+                                                                Tr.t("Compared with your last " + page.rep.trend_n + " sessions of this game that were like this one. You may have been in another part of the game.")] }) : [],
                                 page.known(page.sm.lat_ms) ? [["bolt", Tr.line(Tr.t("Delay until you see it") + " " + Math.round(page.sm.lat_ms) + " ms"),
                                                                 Tr.t("How long it takes until your click shows on the screen. The game reports it (NVIDIA Reflex).")]] : [],
                                 page.sm.hz ? [["monitor", Tr.line(Tr.t("Screen") + " " + page.sm.hz + " Hz"), Tr.line(Tr.t("Your screen can show up to " + page.sm.hz + " frames a second."))]] : [])
@@ -707,43 +794,6 @@ Item {
                             Text { visible: chartBox.ft; text: Tr.t("The lower and flatter the line, the smoother the game."); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2 }
                         }
                     }
-                    Column {                                 // the whole width (1.41.1)
-                        objectName: "tipsBlock"
-                        visible: (page.rep.whatif || []).length + (page.rep.tips || []).length > 0
-                        width: parent.width; spacing: 10
-                        Item {                                   // what would likely help - its own title and an "i"
-                            visible: (page.rep.whatif || []).length + (page.rep.tips || []).length > 0
-                            width: parent.width; height: visible ? 16 : 0
-                            Row { x: 6; spacing: 6
-                                Text { text: Tr.t("What you can do"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
-                                Icon { name: "info"; size: 13; color: tipMa.containsMouse ? Tokens.accent : Tokens.dim; anchors.verticalCenter: parent.verticalCenter
-                                       HintArea { id: tipMa; anchors.margins: -6; text: "These come from what was measured in this session. They are ideas, not promises." } } }
-                        }
-                        ListGroup {
-                            visible: (page.rep.whatif || []).length + (page.rep.tips || []).length > 0
-                            width: parent.width; inset: true
-                            Repeater {                           // 1.41.0: one tip per cause this session showed (engine SessionSmart)
-                                model: page.rep.tips || []
-                                Item {
-                                    width: parent.width; height: tipLine.implicitHeight + 22
-                                    Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
-                                    Text { id: tipLine; x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 32; wrapMode: Text.WordWrap
-                                           text: page.both(modelData); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
-                                }
-                            }
-                            Repeater {                           // what a change would likely do (no promised numbers)
-                                model: (page.rep.tips || []).length ? [] : (page.rep.whatif || [])     // the analysis' tips replace the older lines (no duplicates)
-                                Item {
-                                    width: parent.width; height: Math.max(46, wiT.implicitHeight + 20)
-                                    Rectangle { visible: index > 0 || (page.rep.tips || []).length > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
-                                    Rectangle { x: 16; y: 9; width: 28; height: 28; radius: 7; color: Tokens.tint(modelData.sure ? Tokens.good : Tokens.accent, 0.14)
-                                                Icon { anchors.centerIn: parent; name: "spark"; color: modelData.sure ? Tokens.good : Tokens.accent } }
-                                    Text { id: wiT; x: 56; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72; wrapMode: Text.WordWrap; text: Tr.t(modelData.text)
-                                           color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
-                                }
-                            }
-                        }
-                    }
                     // two columns on a wide report: what limited the game and its drops / what else was noticed; one alone takes the width
                     Grid {
                         id: twoCol
@@ -756,6 +806,48 @@ Item {
                         Column {
                             visible: twoCol.leftOn
                             width: twoCol.cw; spacing: 16
+                            ListGroup {                              // every drop: when, how far, the likely cause, how sure, a tip
+                                objectName: "smartDrops"
+                                visible: !!(page.sm && (page.sm.drops || []).length)
+                                width: twoCol.cw; inset: true; title: "When FPS fell"
+                                side: page.sm && page.sm.ref ? Tr.line(Tr.t("under") + " " + Math.round(page.sm.ref * 0.75) + " FPS · "
+                                                                       + Tr.t(page.sm.ref_kind === "cap" ? "75% of the FPS lock" : page.sm.ref_kind === "normal" ? "75% of what is usual in this game" : "75% of what was usual in this session")) : ""
+                                Repeater {                           // 1.42.0: one row per reason; more than one time: a click shows each
+                                    model: page.rep.drop_groups || []
+                                    Item {
+                                        id: dg
+                                        readonly property var items: modelData.items
+                                        readonly property bool many: items.length > 1
+                                        property bool open: false
+                                        function line(d) { return Tr.line((Tr.rtl ? "\u2066" + d.ref + "\u2069 ← \u2066" + d.low + " FPS\u2069" : d.ref + " → " + d.low + " FPS") + "  ·  " + dg.span(d.secs)) }
+                                        function span(s) { return s >= 60 ? page.mmss(s) : s + Tr.t(" s") }
+                                        width: parent.width; height: dCol.height + 22
+                                        activeFocusOnTab: many
+                                        Keys.onSpacePressed: open = !open
+                                        Keys.onReturnPressed: open = !open
+                                        FocusRing { gap: -2; radius: 12 }
+                                        Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                                        MouseArea { anchors.fill: parent; enabled: dg.many; cursorShape: Qt.PointingHandCursor; onClicked: dg.open = !dg.open }
+                                        Text { x: 16; y: 12; width: 54; text: dg.many ? Tr.line(dg.items.length + "×") : page.mmss(dg.items[0].at); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold }
+                                        Icon { visible: dg.many; x: parent.width - 30; y: 14; name: "chev"; size: 13; color: Tokens.sub
+                                               rotation: dg.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 160 } } }
+                                        Column {
+                                            id: dCol; x: 76; y: 11; width: parent.width - (dg.many ? 116 : 92); spacing: 3
+                                            Row { spacing: 8; width: parent.width
+                                                Text { text: dg.many ? Tr.line(Tr.t("in total") + " " + dg.span(modelData.secs)) : dg.line(dg.items[0]); color: Tokens.text
+                                                       font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold }
+                                                Rectangle { readonly property color tone: modelData.conf === "high" ? Tokens.good : modelData.conf === "medium" ? Tokens.accent : Tokens.dim
+                                                            width: confT.implicitWidth + 14; height: 18; radius: 6; color: Tokens.tint(tone, 0.14); anchors.verticalCenter: parent.verticalCenter
+                                                            Text { id: confT; anchors.centerIn: parent; color: parent.tone; font.family: Tokens.font; font.pointSize: 7.4; font.weight: Font.DemiBold
+                                                                   text: Tr.t(modelData.conf === "high" ? "sure" : modelData.conf === "medium" ? "likely" : "not known") } } }
+                                            Text { width: parent.width; wrapMode: Text.WordWrap; text: page.both(modelData.text); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9 }
+                                            Text { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: modelData.tip ? page.both(modelData.tip) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
+                                            Repeater { model: dg.open ? dg.items : []
+                                                Text { text: Tr.line(page.mmss(modelData.at) + "   ") + dg.line(modelData); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 } }
+                                        }
+                                    }
+                                }
+                            }
                             ListGroup {                              // (c) what limited the game: each limit's share of the played time, in plain words
                                 id: limGroup
                                 objectName: "smartLimits"
@@ -782,33 +874,6 @@ Item {
                                                 Rectangle { width: parent.width * page.sm.share[modelData]; height: 5; radius: 2.5; color: page.stateColors[modelData] || Tokens.sub } }
                                             Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6
                                                    text: Tr.t(page.stateWhy[modelData] || "") }
-                                        }
-                                    }
-                                }
-                            }
-                            ListGroup {                              // every drop: when, how far, the likely cause, how sure, a tip
-                                objectName: "smartDrops"
-                                visible: !!(page.sm && (page.sm.drops || []).length)
-                                width: twoCol.cw; inset: true; title: "When FPS fell"
-                                side: page.sm && page.sm.ref ? Tr.line(Tr.t("under") + " " + Math.round(page.sm.ref * 0.75) + " FPS · "
-                                                                       + Tr.t(page.sm.ref_kind === "cap" ? "75% of the FPS lock" : page.sm.ref_kind === "normal" ? "75% of what is usual in this game" : "75% of what was usual in this session")) : ""
-                                Repeater {
-                                    model: page.sm ? (page.sm.drops || []) : []
-                                    Item {
-                                        width: parent.width; height: dCol.height + 22
-                                        Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
-                                        Text { x: 16; y: 12; width: 54; text: page.mmss(modelData.at); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold }
-                                        Column {
-                                            id: dCol; x: 76; y: 11; width: parent.width - 92; spacing: 3
-                                            Row { spacing: 8; width: parent.width
-                                                Text { text: Tr.line((Tr.rtl ? "\u2066" + modelData.ref + "\u2069 ← \u2066" + modelData.low + " FPS\u2069" : modelData.ref + " → " + modelData.low + " FPS") + "  ·  " + (modelData.secs >= 60 ? page.mmss(modelData.secs) : modelData.secs + Tr.t(" s"))); color: Tokens.text
-                                                       font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold }
-                                                Rectangle { readonly property color tone: modelData.conf === "high" ? Tokens.good : modelData.conf === "medium" ? Tokens.accent : Tokens.dim
-                                                            width: confT.implicitWidth + 14; height: 18; radius: 6; color: Tokens.tint(tone, 0.14); anchors.verticalCenter: parent.verticalCenter
-                                                            Text { id: confT; anchors.centerIn: parent; color: parent.tone; font.family: Tokens.font; font.pointSize: 7.4; font.weight: Font.DemiBold
-                                                                   text: Tr.t(modelData.conf === "high" ? "sure" : modelData.conf === "medium" ? "likely" : "not known") } } }
-                                            Text { width: parent.width; wrapMode: Text.WordWrap; text: page.both(modelData.text); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9 }
-                                            Text { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: page.both(modelData.tip); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
                                         }
                                     }
                                 }
@@ -842,6 +907,43 @@ Item {
                                         Text { visible: nItem.open; width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(modelData.more)
                                                color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
                                     }
+                                }
+                            }
+                        }
+                    }
+                    Column {                                 // the whole width (1.41.1)
+                        objectName: "tipsBlock"
+                        visible: (page.rep.whatif || []).length + (page.rep.tips || []).length > 0
+                        width: parent.width; spacing: 10
+                        Item {                                   // what would likely help - its own title and an "i"
+                            visible: (page.rep.whatif || []).length + (page.rep.tips || []).length > 0
+                            width: parent.width; height: visible ? 16 : 0
+                            Row { x: 6; spacing: 6
+                                Text { text: Tr.t("What you can do"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
+                                Icon { name: "info"; size: 13; color: tipMa.containsMouse ? Tokens.accent : Tokens.dim; anchors.verticalCenter: parent.verticalCenter
+                                       HintArea { id: tipMa; anchors.margins: -6; text: "These come from what was measured in this session. They are ideas, not promises." } } }
+                        }
+                        ListGroup {
+                            visible: (page.rep.whatif || []).length + (page.rep.tips || []).length > 0
+                            width: parent.width; inset: true
+                            Repeater {                           // 1.41.0: one tip per cause this session showed (engine SessionSmart)
+                                model: page.rep.tips || []
+                                Item {
+                                    width: parent.width; height: tipLine.implicitHeight + 22
+                                    Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                                    Text { id: tipLine; x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 32; wrapMode: Text.WordWrap
+                                           text: page.both(modelData); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
+                                }
+                            }
+                            Repeater {                           // what a change would likely do (no promised numbers)
+                                model: (page.rep.tips || []).length ? [] : (page.rep.whatif || [])     // the analysis' tips replace the older lines (no duplicates)
+                                Item {
+                                    width: parent.width; height: Math.max(46, wiT.implicitHeight + 20)
+                                    Rectangle { visible: index > 0 || (page.rep.tips || []).length > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
+                                    Rectangle { x: 16; y: 9; width: 28; height: 28; radius: 7; color: Tokens.tint(modelData.sure ? Tokens.good : Tokens.accent, 0.14)
+                                                Icon { anchors.centerIn: parent; name: "spark"; color: modelData.sure ? Tokens.good : Tokens.accent } }
+                                    Text { id: wiT; x: 56; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72; wrapMode: Text.WordWrap; text: Tr.t(modelData.text)
+                                           color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
                                 }
                             }
                         }

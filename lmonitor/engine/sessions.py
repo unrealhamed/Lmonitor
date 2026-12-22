@@ -206,14 +206,34 @@ class SessionStore:
         finally:
             con.close()
 
+    NOTE_MAX = 120
+
+    def annotate(self, sid, note):
+        """1.42.0: the user's own words about a session ("after lowering the shadows"), kept in its summary: no change of
+        the file's layout. Empty = no note."""
+        note = " ".join(str(note or "").split())[:self.NOTE_MAX]
+        con = self._con()
+        try:
+            row = con.execute("SELECT summary FROM sessions WHERE id=?", (sid,)).fetchone()
+            if row is None:
+                return False
+            s = json.loads(row[0])
+            s.pop("note", None)
+            if note:
+                s["note"] = note
+            con.execute("UPDATE sessions SET summary=? WHERE id=?", (json.dumps(s), sid))
+            con.commit()
+            return True
+        finally:
+            con.close()
+
     def update(self, sid, summary, samples):
         con = self._con()
         try:
             row = con.execute("SELECT summary FROM sessions WHERE id=?", (sid,)).fetchone()
-            if row is not None:                  # renamed while it was still recording: keep the name
-                old = json.loads(row[0]).get("title")
-                if old and not summary.get("title"):
-                    summary = dict(summary, title=old)
+            if row is not None:                  # named or noted while it was still recording: keep it
+                old = json.loads(row[0])
+                summary = dict({k: old[k] for k in ("title", "note") if old.get(k)}, **summary)
             con.execute("UPDATE sessions SET game=?, start=?, duration=?, "
                         "summary=?, samples=? WHERE id=?",
                         (summary["game"], summary["start"], summary["duration"],
@@ -2664,6 +2684,51 @@ class SessionReport:
         return out
 
     # ---- the same game over time
+    @staticmethod
+    def alike(a, b, strict=True):
+        """1.42.0: were two sessions (summaries with their "smart") played the same way: the same FPS lock or none, frame
+        generation, charger or battery, graphics card? Not known = no (strict=False:
+        only an unknown battery is let through, for a suggestion the user sees). What the game showed can still differ."""
+        sa, sb = a.get("smart") or {}, b.get("smart") or {}
+        ha, hb = SessionSmart.held(sa), SessionSmart.held(sb)
+        if ha is None or ha is not hb or bool(sa.get("fgen")) != bool(sb.get("fgen")):
+            return False
+        if ha:
+            ca, cb = [(s.get("cap") or {}).get("fps") or 0 for s in (sa, sb)]
+            if abs(ca - cb) > 0.05 * max(ca, cb):
+                return False
+        pa, pb = sa.get("batt"), sb.get("batt")
+        if pa != pb and None not in (pa, pb) or strict and None in (pa, pb):
+            return False
+        return (a.get("gpu_name") or "") == (b.get("gpu_name") or "") and bool(a.get("benchmark")) == bool(b.get("benchmark"))
+
+    @classmethod
+    def long_enough(cls, s):
+        """Long enough to be compared (a benchmark is always one minute)."""
+        return (s.get("duration") or 0) >= (50 if s.get("benchmark") else cls.MIN_COMPARE_SECS)
+
+    @classmethod
+    def suggest(cls, s, others):
+        """The session to compare s with: the last one before it that was played the same way, else the first one after it.
+        others: [(id, summary)] of the same game. -> id or None (then the user picks)."""
+        if not cls.long_enough(s):
+            return None
+        ok = [(o["start"], i) for i, o in others if not o.get("live") and cls.long_enough(o) and cls.alike(s, o, strict=False)]
+        before, after = [x for x in ok if x[0] < s["start"]], [x for x in ok if x[0] > s["start"]]
+        return max(before)[1] if before else min(after)[1] if after else None
+
+    @staticmethod
+    def drop_groups(drops, tips=()):
+        """1.42.0: the drops with the same reason together, the longest first: a game that slowed down 20 times for one reason
+        said it 20 times. A tip the report gives anyway is left out here."""
+        out, given = {}, [list(t) for t in tips]
+        for d in drops or []:
+            g = out.setdefault((d["text"][0], d.get("conf")), {"text": d["text"], "conf": d.get("conf"), "secs": 0, "items": [],
+                               "tip": None if list(d.get("tip") or []) in given else d.get("tip")})
+            g["secs"] += d.get("secs") or 0
+            g["items"].append(d)
+        return sorted(out.values(), key=lambda g: -g["secs"])
+
     @classmethod
     def trend(cls, s, earlier):
         """This session against the usual of earlier sessions of the same game (median of up

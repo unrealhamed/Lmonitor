@@ -2433,7 +2433,8 @@ class Backend:
         SessionSmart.usual. pairs: [(id, summary)] of the game."""
         return SessionSmart.usual([o.get("avg_fps") for i, o in pairs if i != sid
                                    and (o.get("gpu_name") or "") == (sm.get("gpu_name") or "")
-                                   and SessionSmart.held(self._smart_known(i, o)) is False])
+                                   and SessionSmart.held(self._smart_known(i, o)) is False
+                                   and bool(self._smart_known(i, o).get("fgen")) == bool((self._smart_known(sid, sm) or {}).get("fgen"))])      # 1.42.0
 
     def _smart_all(self):
         """Works out the older sessions the list still needs (about 10 ms each)."""
@@ -2483,7 +2484,7 @@ class Backend:
                                   "dur": self.total_time(s["duration"]),
                                   "duration": SessionView.clock(s["duration"]),
                                   "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
-                                  "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")),
+                                  "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")), "note": sm.get("note") or "",
                                   "spark": [] if sm.get("live") else self.session_spark(s["id"])})
             g["total"] += s["duration"] or 0
             g["last_start"] = max(g["last_start"], s["start"])
@@ -2617,15 +2618,13 @@ class Backend:
         if smart and smart.get("main") and smart.get("play_low1") is None:      # older sessions: only the whole session's 1% Low is saved
             smart = dict(smart, low1=sm.get("low1"))
             smart["verdict"] = SessionSmart.verdict(smart, sm.get("duration"))
-        same = earlier
+        # like with like (1.42.0: also frame generation, battery and graphics card; not known = not compared)
+        ids = {id(x["summary"]): x["id"] for x in rows}
+        me = dict(sm, smart=smart)
+        same = [e for e in earlier if SessionReport.alike(me, dict(e, smart=self._smart_known(ids[id(e)], e)))]
         held = SessionSmart.held(smart)
-        if held is not None:                                # like with like: held at the same cap, or without one
-            cap = (smart.get("cap") or {}).get("fps") or 0
+        if held is not None:
             pairs = [(x["id"], x["summary"]) for x in self.session_store.list() if x["game"] == sm["game"]]
-            ids = {id(x["summary"]): x["id"] for x in rows}
-            known = [(e, self._smart_known(ids[id(e)], e)) for e in earlier]
-            same = [e for e, s in known if SessionSmart.held(s) is held
-                    and (not held or abs(((s.get("cap") or {}).get("fps") or 0) - cap) <= 0.05 * cap)]
             if held is False:
                 u = self._uncapped_usual(pairs, sid, sm)
                 smart = dict(smart, usual=dict(u, kind="free") if u else None)
@@ -2647,13 +2646,15 @@ class Backend:
         tone = "warn" if any(n["sev"] == "warn" for n in noticed) else "notice" if any(n["sev"] == "notice" for n in noticed) else "good"
         if smart and smart.get("play_fps"):
             tone = max(tone, SessionSmart.level(smart, sm.get("duration")), key=rank.index)
-        return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"],
+        tips = SessionSmart.tips(smart) if smart else []
+        return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "trend_n": min(5, len(same)),
+                "drop_groups": SessionReport.drop_groups((smart or {}).get("drops"), tips),
                 "title": own, "game_name": self.file_name(sm["game"]),
                 "bench": bool(sm.get("benchmark")), "trend": SessionReport.trend(sm, same),
                 "whatif": SessionReport.what_if(sm),
                 "when": self._when(sm["start"]), "live": bool(sm.get("live")),
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
-                "smart": smart, "tips": SessionSmart.tips(smart) if smart else [],
+                "smart": smart, "tips": tips,
                 "tone": "none" if sm.get("avg_fps") is None else tone,
                 "low1": sm.get("low1"), "c_max": SessionReport._m(sm.get("c_temp"), 1),
                 "g_max": SessionReport._m(sm.get("g_temp"), 1),
@@ -2870,10 +2871,11 @@ class Backend:
             if sm.get(k):
                 L.append("- %s during the session: %s" % (label, sm[k]))
         L.append("")
-        L += ["## Session", "- Game: %s (%s)" % (self.game_name(sm.get("game")), sm.get("game")),
+        L += (["## Session", "- Game: %s (%s)" % (self.game_name(sm.get("game")), sm.get("game")),
               "- When: " + self._when(sm.get("start")), "- Length: %.0f min" % ((sm.get("duration") or 0) / 60),
-              "- Benchmark run: " + ("yes" if sm.get("benchmark") else "no"), ""]
-        skip = {"apps", "start", "game"}
+              "- Benchmark run: " + ("yes" if sm.get("benchmark") else "no")]
+              + (["- My own note (not measured): " + sm["note"]] if sm.get("note") else []) + [""])
+        skip = {"apps", "start", "game", "note"}
         L += ["## Summary (Lmonitor's numbers)", "```json",
               json.dumps({k: v for k, v in sm.items() if k not in skip}, ensure_ascii=False, indent=1, default=str), "```", ""]
         try:
@@ -2946,6 +2948,16 @@ class Backend:
             Logger.error("ai export")
             return ""
 
+    def session_suggest(self, sid):
+        """The session "Compare" starts with, or -1: the last one of the same game played the same way."""
+        sm = self._summary(sid)
+        if sm is None:
+            return -1
+        with_smart = lambda i, s: dict(s, smart=self._smart_known(i, s))
+        got = SessionReport.suggest(with_smart(sid, sm), [(x["id"], with_smart(x["id"], x["summary"])) for x in self.session_store.list()
+                                                          if x["game"] == sm["game"] and x["id"] != sid])
+        return -1 if got is None else got
+
     def session_compare(self, a, b):
         sa, sb = self._summary(a), self._summary(b)
         if sa is None or sb is None:
@@ -2954,6 +2966,8 @@ class Backend:
         r = SessionReport.compare(sa, sb, self.change_log.load())
         old, new = (sa, sb) if sa["start"] <= sb["start"] else (sb, sa)
         r["before"], r["after"] = self._when(old["start"]), self._when(new["start"])
+        r["before_dur"], r["after_dur"] = self.total_time(old.get("duration")), self.total_time(new.get("duration"))
+        r["before_note"], r["after_note"] = old.get("note") or "", new.get("note") or ""
         for row in r["rows"]:
             row["before_text"] = "%.0f%s" % (row["before"], (" " + row["unit"]) if row["unit"] else "")
             row["after_text"] = "%.0f%s" % (row["after"], (" " + row["unit"]) if row["unit"] else "")

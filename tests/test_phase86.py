@@ -139,7 +139,7 @@ hz = E.screen_hz()
 chk("the screen's refresh rate (or None)", hz is None or 20 <= hz <= 1000)
 be = read("lmonitor", "backend.py")
 chk("report: the analysis, older sessions worked out from their samples", "def session_smart(self, sid, sm, earlier)" in be
-    and '"smart": smart, "tips": SessionSmart.tips(smart)' in be and 'timeline=(smart or {}).get("timeline")' in be)
+    and '"smart": smart, "tips": tips' in be and 'tips = SessionSmart.tips(smart)' in be and 'timeline=(smart or {}).get("timeline")' in be)
 sp = read(*Q, "pages", "SessionsPage.qml")
 chk("page: one sentence, chips, timeline, drops with cause / how sure / tip",
     all(x in sp for x in ("page.part(page.sm.verdict, true)", 'objectName: "smartChips"', 'objectName: "timeline"', 'objectName: "smartDrops"',
@@ -180,9 +180,9 @@ chk("sidebar groups in the same order", grp[:4] == ["home", "hw", "ses", "ovl"])
 sm_ = read("tests", "ui_smoke", "smoke.py")
 chk("the window test walks the pages in the new order", 'PAGES = ["Your PC", "Classic", "Hardware", "Sessions", "Overlay",' in sm_)
 chk("page search still hides the Home page that is not chosen (by index 0 / 1)", "hidden: [1 - win.homePage]" in mq)
-chk("redesign: verdict, key numbers, timeline, limits, drops, then details closed by default",
-    sp.index("id: verdictBox") < sp.index('objectName: "keyNumbers"') < sp.index('objectName: "timeline"') < sp.index('objectName: "smartLimits"')
-    < sp.index('objectName: "smartDrops"') < sp.index('objectName: "sessionDetails"') and "visible: detailsOpen.open" in sp)
+chk("redesign: verdict, key numbers, timeline, drops, limits (1.42.0: what, then why), then details closed by default",
+    sp.index("id: verdictBox") < sp.index('objectName: "keyNumbers"') < sp.index('objectName: "timeline"') < sp.index('objectName: "smartDrops"')
+    < sp.index('objectName: "smartLimits"') < sp.index('objectName: "tipsBlock"') < sp.index('objectName: "sessionDetails"') and "visible: detailsOpen.open" in sp)
 chk("redesign: key numbers wrap to two columns in a small window", "columns: width < 520 ? 2 : 4" in sp)
 chk("redesign: only the design system's colours (no colour written in the page)", not __import__("re").search(r'"#[0-9A-Fa-f]{3,8}"', sp))
 chk("old sessions: analysis falls back to what they have", "if smp else None" in be and "page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict" in sp)

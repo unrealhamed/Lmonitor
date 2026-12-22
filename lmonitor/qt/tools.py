@@ -388,6 +388,23 @@ class Tools(QObject):
             Logger.error("qt session compare")
             return {"ok": False, "note": "", "rows": [], "changed": []}
 
+    @Slot(int, result=int)
+    def sessionSuggest(self, sid):
+        try:
+            return self._b.session_suggest(sid)
+        except Exception:
+            Logger.error("qt session suggest")
+            return -1
+
+    @Slot(int, str)
+    def sessionNote(self, sid, note):
+        try:
+            self._b.session_store.annotate(sid, note)
+        except Exception:
+            Logger.error("qt session note")
+        Tools._sess_gen += 1
+        self._bump("sessions")
+
     @Slot(str, result=str)
     def sessionImagePath(self, game):
         """Where a saved report picture goes: Pictures\\Lmonitor\\<game> <date>.png"""
