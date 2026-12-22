@@ -521,7 +521,7 @@ Item {
             sub: !sc.batL ? "" : sc.batL.plugged
                  ? (F.known(sc.batL.rate_w) && sc.batL.rate_w > 0 ? Tr.line(Tr.t("Charging") + " · +" + Math.round(sc.batL.rate_w) + " W")
                                                                     : Tr.t(sc.batL.pct >= 99 ? "Plugged in · full" : "Plugged in"))
-                 : Tr.line(F.join([Tr.t("On battery"), sc.batL.secs_left ? Tr.t(F.duration(sc.batL.secs_left)) + Tr.t(" left") : ""]))
+                 : Tr.line(sc.batL.secs_left ? Tr.t(F.duration(sc.batL.secs_left)) + Tr.t(" left") : Tr.t("On battery"))
         }
 
         // ---- where the pointer can open a part (on top of the drawing)

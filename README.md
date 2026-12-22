@@ -61,7 +61,7 @@
 | ![Network usage](docs/screenshots/network-usage-en.png) <br><sub><b>Network usage</b> per day, part of the day and program</sub> | ![Settings](docs/screenshots/settings-en.png) <br><sub><b>Settings</b> - language, look, animations (Full / Power saver), Lite mode for older PCs</sub> |
 | ![Overlay settings](docs/screenshots/overlay-settings-en.png) <br><sub>Overlay page: every choice shows its design with sample numbers</sub> | ![Advanced overlay settings](docs/screenshots/overlay-advanced-en.png) <br><sub>Advanced settings: every number of the overlay bar, one by one</sub> |
 
-Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with real readings. Most were taken with administrator rights; the light mode and network usage pictures were not, so the processor's temperature is missing there. Two program names are covered. The three pictures of the overlay over a scene are from 1.40.4: they show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, running on battery. Some program names are covered. The three pictures of the overlay show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install

@@ -27,6 +27,7 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - PC check: "Good to know" shows only what needs a look; the rest stays in the saved report
 - Menus and hints stay inside the window: the Home overlay menu wraps its text and shifts to fit, every hint uses one box that
   flips and shifts, the Graphs "add a line" menu ends at the page's end. The overlay dashboard has a dashboard icon
+- Home on battery: the time left is no longer cut off in Persian (it says only how long the battery lasts)
 - Persian: the wallpaper's coloured glow no longer sits behind the top bar
 - Cooling test: a saved file that cannot be read is never written over (it is put aside), and deleting tests keeps a copy first
 - PC check, part by part: processor, graphics card, memory, storage, fans and battery (laptops) each get a grade
