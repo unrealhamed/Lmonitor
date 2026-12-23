@@ -35,6 +35,7 @@ Item {
     property var states: []                 // 1.41.1: [[from, to, color, opacity], ...]: what was going on, as a quiet band behind the lines
     property var drops: []
     property color dropColor: Tokens.danger
+    property int hot: -1                    // 1.42.0: the drop that is pointed out (its place in drops)
     property real level: -1                 // < 0: no dashed line
     property color levelColor: Tokens.text
     // up to this many readings missing in a row (a program drew nothing new for a moment) are joined by
@@ -148,8 +149,11 @@ Item {
         Repeater {                              // the sharp drops: a thin line and a dot at the top
             model: root.drops || []
             Item {
-                x: modelData.at * root.plotW; width: 1; height: root.height
-                Rectangle { width: 1; height: parent.height; color: root.dropColor; opacity: 0.55 }
+                readonly property bool on: root.hot === index
+                x: Math.round(modelData.at * root.plotW); width: 1; height: root.height; opacity: root.hot < 0 || on ? 1 : 0.35      // whole pixels: one colour for all
+                Rectangle { visible: parent.on; readonly property real w: (modelData.len || 0) * root.plotW; x: w > 15 ? 0 : -7; width: w > 15 ? Math.min(w, root.plotW - parent.x) : 15; height: root.plotH;      // as long as it was slow
+                            color: root.dropColor; opacity: 0.20 }
+                Rectangle { x: parent.on ? -1 : 0; width: parent.on ? 3 : 1; height: parent.height; color: root.dropColor; opacity: parent.on ? 1 : 0.6 }
                 Rectangle { x: -4; y: -4; width: 9; height: 9; radius: 4.5; color: root.dropColor; border.width: 2; border.color: Tokens.card }
             }
         }

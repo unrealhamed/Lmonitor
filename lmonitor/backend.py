@@ -2492,7 +2492,10 @@ class Backend:
             # and only with this game's other ones without a cap (3 % apart is a difference). Not known yet: no colour
             pairs = list(zip([x["id"] for x in g["sessions"]], g["summaries"]))
             for (sid, sm), se in zip(pairs, g["sessions"]):
-                held, se["tone"] = SessionSmart.held(self._smart_known(sid, sm)), ""
+                known = self._smart_known(sid, sm)
+                held, se["tone"] = SessionSmart.held(known), ""
+                # 1.42.0: a dot in the list for a session that was not smooth, by the rule of its report's first sentence
+                se["rough"] = bool(known and known.get("play_fps")) and SessionSmart.level(known, sm.get("duration")) == "warn"
                 if held:
                     se["tone"] = "same"
                 elif held is False and se["avg_fps"]:
@@ -2655,7 +2658,8 @@ class Backend:
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
                 "smart": smart, "tips": tips,
                 "tone": "none" if sm.get("avg_fps") is None else tone, "dur": self.total_time(sm.get("duration")),
-                "heat": dict(SessionReport.heat(sm), can_spot=(self.telemetry.snap or {}).get("g_hot") is not None),
+                "heat": SessionReport.heat(sm), "drop_sum": SessionSmart.drop_sum(smart or {}, sm.get("duration")),
+                "played": self.total_time((smart or {}).get("play_secs") or sm.get("duration")),
                 "low1": sm.get("low1"), "c_max": SessionReport._m(sm.get("c_temp"), 1),
                 "g_max": SessionReport._m(sm.get("g_temp"), 1),
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
@@ -2753,7 +2757,8 @@ class Backend:
         sm = self._summary(sid) or {}
         smart = self._smart.get(sid) or (SessionSmart.today(sm["smart"], sm.get("duration")) if isinstance(sm.get("smart"), dict) else None)
         if smart and smart.get("play_fps") is not None:          # 1.41.0: drops under the cap / this game's normal
-            drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": d.get("ref"), "low": d.get("low")}
+            drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": d.get("ref"), "low": d.get("low"),
+                      "len": min(1.0, (d.get("secs") or 0) / span)}          # how long it was slow: the band of the drop that is pointed out
                      for d in smart.get("drops") or []]
         else:
             drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": round(d.get("before") or 0),

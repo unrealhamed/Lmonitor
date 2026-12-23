@@ -38,6 +38,10 @@ Item {
     property var rows: ({})                // the lines that are open: they stay open from session to session
     function setRow(k, on) { if (!!rows[k] === on) return; var o = Object.assign({}, rows); o[k] = on; rows = o }
     property bool moreTips: false
+    property bool moreDrops: false
+    property int hot: -1                   // the drop pointed out on the chart
+    property bool shooting: false          // while the picture is taken: it says which game it is
+    property bool twoCols: false           // proposal P10 (waiting): in a wide window the drops and temperatures stand beside the chart
     property bool comparing: false         // ticking sessions in the list to stand beside the opened one
     property var others: []                // their ids: one = the two in detail, more = a table (engine SessionReport.compare_many)
     readonly property int most: 4          // beside the opened one: more columns could not be read
@@ -72,7 +76,7 @@ Item {
         if (left.length !== others.length) others = left; else if (sel === was) reload()
     }
     onSelChanged: { if (sel >= 0 && items.length) tools.sessionOpened(sel, items[0].id)
-                    sesMenu.close(false); moreTips = false; bodyIn.restart(); saved = ""; renaming = false; noting = false; reload(); playIn() }
+                    sesMenu.close(false); moreTips = false; moreDrops = false; hot = -1; bodyIn.restart(); saved = ""; renaming = false; noting = false; reload(); playIn() }
     onOthersChanged: reload()
     function reload() {
         rep = sel >= 0 ? tools.sessionReport(sel) : ({})
@@ -95,6 +99,7 @@ Item {
     }
     function savePicture() {
         page.saved = ""                      // the box above the report goes away for the picture
+        page.shooting = true
         flick.contentY = 0
         Qt.callLater(function () {
             var a = report.mapToItem(null, 0, 0), b = report.mapToItem(null, report.width, report.height)
@@ -107,10 +112,11 @@ Item {
             var ok = root && root.grabToImage(function (res) {
                 var tmp = tools.tempImagePath()
                 var good = res.saveToFile(tmp) && tools.cropImage(tmp, a.x, a.y, b.x, b.y, root.width, path)
+                page.shooting = false
                 page.saved = good ? path : "!"           // then it says at the top where the picture is
                 flick.contentY = 0
             })
-            if (!ok) page.saved = "!"
+            if (!ok) { page.shooting = false; page.saved = "!" }
         })
     }
 
@@ -346,16 +352,17 @@ Item {
                                       Txt { text: Tr.line(Tr.t((row.se.dur || "").replace(/^(\d+ h) 0 min$/, "$1"))); color: Tokens.sub } }
                             }
                             Loader {                         // how its FPS went; only in a big window (user, 2026-12-23): a small one keeps the number with its arrow
-                                x: row.x0 + (Tr.rtl ? 138 : 92); y: row.dayH + 12; width: fpsT.x - x - 12; height: 28      // after the longest "2 h 54 min"
+                                x: row.x0 + (Tr.rtl ? 138 : 92); y: row.dayH + 12; width: fpsT.x - x - 26; height: 28      // after the longest "2 h 54 min"
                                 active: page.big && row.near && width >= 40 && (row.se.spark || []).length > 3
                                 sourceComponent: PlainChart { bare: true; enabled: false; opacity: row.isSel ? 1 : 0.7; series: [row.se.spark]; colors: [row.se.tone === "low" ? Tokens.warn : row.se.tone === "good" ? Tokens.good : Tokens.blue] }
                             }
                             Txt { id: fpsT; anchors.right: parent.right; anchors.rightMargin: 12; y: row.dayH + 26 - height / 2; font.weight: Font.DemiBold
                                   color: row.se.live ? Tokens.accent : row.se.tone === "good" || row.se.tone === "low" ? page.fpsTone(row.se.tone) : row.isSel ? Tokens.text : Tokens.sub
                                   text: row.se.live ? Tr.t("recording now") : page.known(row.se.avg_fps) ? Tr.line(page.fpsMark(row.se.tone) + "\u2066" + Math.round(row.se.avg_fps) + " FPS\u2069") : Tr.t("FPS not measured") }
+                            Rectangle { objectName: "roughDot"; visible: !!row.se.rough; anchors.right: fpsT.left; anchors.rightMargin: 8; y: row.dayH + 26 - height / 2; width: 7; height: 7; radius: 3.5; color: Tokens.warn }      // not smooth; the smooth ones have no mark
                             Txt { visible: !!row.se.note; x: row.x0; y: row.dayH + 46; width: parent.width - x - 12; elide: Text.ElideRight; text: row.se.note || ""; textFormat: Text.PlainText; color: Tokens.sub }
                             HintArea { id: rma; objectName: "sessionRow"; anchors.topMargin: row.dayH; z: -1
-                                       text: page.comparing && row.isSel ? "This is the session you opened." : row.se.tone === "good" ? "Faster than this game's usual" : row.se.tone === "low" ? "Slower than this game's usual" : ""
+                                       text: page.comparing && row.isSel ? "This is the session you opened." : row.se.rough ? "The yellow dot: this game was not smooth" : row.se.tone === "good" ? "Faster than this game's usual" : row.se.tone === "low" ? "Slower than this game's usual" : ""
                                        onClicked: page.selecting ? page.togglePick(row.se.id) : page.pick(row.se.id) }
                         }
                     }
@@ -454,7 +461,7 @@ Item {
                     id: rcol; x: 22; y: 18; width: parent.width - 44
                     Item {                                   // ---- the game, when, and its two buttons
                         width: parent.width; height: 46
-                        GameArt { id: bigArt; width: 44; anchors.verticalCenter: parent.verticalCenter; name: page.rep.game || ""; exe: page.rep.exe || ""; bench: !!page.rep.bench }
+                        GameArt { id: bigArt; visible: page.renaming || page.shooting; width: 44; anchors.verticalCenter: parent.verticalCenter; name: page.rep.game || ""; exe: page.rep.exe || ""; bench: !!page.rep.bench }
                         Row {
                             id: headActs
                             visible: !page.renaming
@@ -465,11 +472,12 @@ Item {
                         }
                         Column {
                             visible: !page.renaming
-                            x: 56; anchors.verticalCenter: parent.verticalCenter; width: rcol.width - x - headActs.width - 16
-                            Txt { width: parent.width; elide: Text.ElideRight; text: page.rep.game || ""; font.weight: Font.Bold }
-                            Txt { width: parent.width; elide: Text.ElideRight; color: Tokens.sub
-                                  text: Tr.line((page.rep.title ? page.rep.game_name + " · " : "") + Tr.t(page.rep.when || "")
-                                                + (page.rep.live ? Tr.t("  ·  still recording") : "")) }
+                            x: bigArt.visible ? 56 : 0; anchors.verticalCenter: parent.verticalCenter; width: rcol.width - x - headActs.width - 16; spacing: 1
+                            Txt { visible: page.shooting; width: parent.width; elide: Text.ElideRight; text: page.rep.game || ""; font.weight: Font.Bold }
+                            Txt { objectName: "sessionWhen"; width: parent.width; elide: Text.ElideRight; font.pointSize: page.shooting ? 9.6 : 11; font.weight: page.shooting ? Font.Normal : Font.Bold
+                                  text: Tr.line(Tr.t(page.rep.when || "") + (page.rep.live ? Tr.t("  ·  still recording") : "")) }
+                            Txt { visible: text !== "" && !page.shooting; width: parent.width; elide: Text.ElideRight; color: Tokens.sub      // the whole time, only when menus and loading were left out of "Played"
+                                  text: Tr.line([page.rep.title ? page.rep.game_name : "", page.rep.dur && page.rep.dur !== page.rep.played ? Tr.t("Whole session: ") + Tr.t(page.rep.dur) : ""].filter(function (x) { return x }).join("  ·  ")) }
                         }
                         Rectangle {
                             visible: page.renaming; x: 56; width: parent.width - 56; height: 36; radius: 9; anchors.verticalCenter: parent.verticalCenter
@@ -662,95 +670,130 @@ Item {
                                     Text { id: vT; objectName: "verdict"; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 18; font.weight: Font.Bold
                                            text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict || "") }
                                     Txt { objectName: "verdictWhy"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
-                                          text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, false) : "" }
+                                          // how big the slow moments were, then what decided the FPS
+                                          text: [page.rep.drop_sum ? page.both(page.rep.drop_sum) : "", page.sm && page.sm.verdict ? page.part(page.sm.verdict, false) : ""].filter(function (x) { return x !== "" }).join(" ") }
                                 }
                             }
-                            Row {                            // how smooth, and how long: the three big numbers
-                                id: keyNums
-                                objectName: "keyNumbers"
-                                width: parent.width; spacing: 14; topPadding: 16; bottomPadding: 6
-                                readonly property bool fgen: !!(page.sm && page.sm.fgen && page.sm.play_rfps)
-                                function up(t) { return t === null || page.k >= 1 || isNaN(t) ? t : Math.round(Number(t) * page.k) }
-                                Repeater {
-                                    model: [[page.tile("avg_fps"), keyNums.fgen ? Tr.line("FPS · " + Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : "FPS", "fps"],
-                                            [page.tile("low1"), "1% Low", "low1"],
-                                            [page.rep.dur ? Tr.line(Tr.t(page.rep.dur)) : null, Tr.t("Played"), ""]]
-                                    Item {
-                                        width: (keyNums.width - 28) / 3; height: 60
-                                        Text { width: parent.width; elide: Text.ElideRight; readonly property bool has: modelData[0] !== null; text: has ? keyNums.up(modelData[0]) : "—"; color: has ? Tokens.text : Tokens.dim
-                                               font.family: Tokens.fontDisplay; font.pixelSize: index === 2 ? 24 : 32; font.weight: Font.Bold; height: 38; verticalAlignment: Text.AlignBottom }
-                                        Txt { id: kL; y: 40; width: Math.min(implicitWidth, parent.width - 24); elide: Text.ElideRight; color: Tokens.sub; text: modelData[0] === null ? Tr.line(modelData[1] + " · " + Tr.t("not measured")) : modelData[1] }
-                                        InfoDot { term: modelData[2]; x: kL.width + 7; y: 41 }
-                                    }
-                                }
-                            }
-                            Rectangle {                      // the temperatures: the highest of each part, and all of them together
-                                id: heatBox
-                                objectName: "heatNumbers"
-                                readonly property var h: page.rep.heat || ({})
-                                // a session from before the hot spot was recorded: its place is shown only when this PC can read it
-                                readonly property var cells: [["CPU", h.cpu, "cpu", "", "The highest temperature of the processor in this game."],
-                                                              ["GPU", h.gpu, "gpu", "", "The highest temperature of the graphics card in this game."]]
-                                    .concat(page.known(h.spot) || h.can_spot ? [["Hot spot", h.spot, "hot", "hotspot", ""]] : [])
-                                    .concat([["Average of all", h.avg, "", "avgtemp", ""]])
-                                visible: page.known(h.cpu) || page.known(h.gpu)
-                                width: parent.width; height: visible ? 70 : 0; radius: 14; color: Tokens.well
-                                readonly property real cw: (width - 28) / cells.length
-                                Repeater {
-                                    model: heatBox.cells
-                                    Item {
-                                        id: hc
-                                        readonly property bool has: page.known(modelData[1])
-                                        readonly property bool all: modelData[2] === ""
-                                        // the overlay's colours: white normal, yellow warm, red hot, dark red at the part's limit
-                                        readonly property color tone: has ? Tokens.ypTemp(modelData[1], modelData[2] || "cpu") : Tokens.dim
-                                        x: 14 + index * heatBox.cw; width: heatBox.cw; height: 70
-                                        Rectangle { visible: hc.all; x: 0; y: 14; width: 1; height: 42; color: Tokens.line }      // not a "highest" like the others
-                                        Item { x: hc.all ? 16 : 4; y: 12; width: parent.width - x - 12; height: 48
-                                            Txt { id: hcL; width: Math.min(implicitWidth, parent.width - 20); elide: Text.ElideRight; color: Tokens.sub; text: hc.all ? Tr.t("Average of all") : Tr.line(Tr.t(modelData[0]) + (heatBox.cw > 170 ? " · " + Tr.t("highest") : "")) }
-                                            InfoDot { term: modelData[3]; x: hcL.width + 6; y: 1 }
-                                            Text { y: 20; visible: hc.has; text: Math.round((modelData[1] || 0) * page.k) + "°"; color: hc.tone; font.family: Tokens.fontDisplay; font.pixelSize: 22; font.weight: Font.Bold }
-                                            Txt { visible: !hc.has; y: 26; width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.pointSize: 8.4; text: Tr.t("from your next game") }
-                                            HintArea { text: modelData[4]; enabled: text !== ""; cursorShape: Qt.ArrowCursor; acceptedButtons: Qt.NoButton }
+                            Item {                           // how much, how hot, how it went, when it was slow: under each other, or in two columns
+                                id: top
+                                readonly property bool two: page.twoCols && width >= 980 && dropsBox.groups.length > 0      // (without drops the second column would be empty)
+                                readonly property real sideW: two ? Math.round(width * 0.34) : width
+                                readonly property real mainW: two ? width - sideW - 28 : width
+                                readonly property real sideX: two ? mainW + 28 : 0
+                                function end(it) { return it.visible ? it.y + it.height : 0 }
+                                width: parent.width; height: Math.max(end(keyNums), end(heatBox), end(chartBox), end(dropsBox)) + 16
+                                Row {                            // how smooth, and how long: the three big numbers
+                                    id: keyNums
+                                    objectName: "keyNumbers"
+                                    width: top.mainW; spacing: 14; topPadding: 16; bottomPadding: 6
+                                    readonly property bool fgen: !!(page.sm && page.sm.fgen && page.sm.play_rfps)
+                                    function up(t) { return t === null || page.k >= 1 || isNaN(t) ? t : Math.round(Number(t) * page.k) }
+                                    Repeater {
+                                        model: [[page.tile("avg_fps"), keyNums.fgen ? Tr.line("FPS · " + Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : "FPS", "fps"],
+                                                [page.tile("low1"), "1% Low", "low1"],
+                                                [page.rep.played ? Tr.line(Tr.t(page.rep.played)) : null, Tr.t("Played"), ""]]
+                                        Item {
+                                            width: (keyNums.width - 28) / 3; height: 60
+                                            Text { width: parent.width; elide: Text.ElideRight; readonly property bool has: modelData[0] !== null; text: has ? keyNums.up(modelData[0]) : "—"; color: has ? Tokens.text : Tokens.dim
+                                                   font.family: Tokens.fontDisplay; font.pixelSize: index === 2 ? 24 : 32; font.weight: Font.Bold; height: 38; verticalAlignment: Text.AlignBottom }
+                                            Txt { id: kL; y: 40; width: Math.min(implicitWidth, parent.width - 24); elide: Text.ElideRight; color: Tokens.sub; text: modelData[0] === null ? Tr.line(modelData[1] + " · " + Tr.t("not measured")) : modelData[1] }
+                                            InfoDot { term: modelData[2]; x: kL.width + 7; y: 41 }
                                         }
                                     }
                                 }
-                            }
-                            Item { width: 1; height: 16 }
-                            Column {                         // FPS over the time that was played
-                                id: chartBox
-                                objectName: "sessionChart"
-                                readonly property var ch: page.rep.chart || ({})
-                                visible: !!ch.fps; width: parent.width; spacing: 4
-                                PlainChart { width: parent.width; height: 190; series: [chartBox.ch.fps]; colors: [Tokens.blue]; unit: " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k; drops: page.k >= 1 ? chartBox.ch.drops || [] : [] }
-                                Item {
-                                    x: Tr.rtl ? 34 : 0; width: parent.width - 34; height: 20
-                                    Txt { x: Tr.rtl ? parent.width - width : 0; text: "0:00"; color: Tokens.dim }
-                                    Dot { visible: (chartBox.ch.drops || []).length > 0; anchors.horizontalCenter: parent.horizontalCenter; tone: Tokens.danger; label: Tr.t("FPS fell suddenly") }
-                                    Txt { x: Tr.rtl ? 0 : parent.width - width; text: chartBox.ch.end || ""; color: Tokens.dim }
-                                }
-                            }
-                            Item {                           // what to do: one suggestion, the others one click away
-                                id: tipsBox
-                                objectName: "tipsBlock"
-                                Spot { name: "tips" }
-                                readonly property var all: (page.rep.tips || []).length ? page.rep.tips.map(function (x) { return page.both(x) }) : (page.rep.whatif || []).map(function (x) { return Tr.t(x.text) })
-                                visible: all.length > 0; width: parent.width; height: visible ? tipCard.height + 24 : 0
-                                Rectangle {
-                                    id: tipCard
-                                    y: 14; width: parent.width; height: tipCol.height + 26; radius: 12; color: Tokens.accentA(0.10); border.width: 1; border.color: Tokens.accentA(0.4)
-                                    Icon { x: 14; y: 15; name: "spark"; color: Tokens.accent }
-                                    Column {
-                                        id: tipCol; x: 42; y: 13; width: parent.width - 56; spacing: 6
-                                        Repeater { model: page.moreTips ? tipsBox.all : tipsBox.all.slice(0, 1)
-                                            Txt { width: tipCol.width; wrapMode: Text.WordWrap; text: modelData } }
-                                        Txt { id: moreT; visible: !page.moreTips && tipsBox.all.length > 1; color: Tokens.accent; font.weight: Font.DemiBold; text: Tr.t(tipsBox.all.length === 2 ? "One more suggestion" : "More suggestions")
-                                              activeFocusOnTab: visible; Accessible.role: Accessible.Button
-                                              Keys.onSpacePressed: page.moreTips = true
-                                              Keys.onReturnPressed: page.moreTips = true
-                                              FocusRing { radius: 6 }
-                                              MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor; onClicked: page.moreTips = true } }
+                                Rectangle {                      // the temperatures: the highest of each part, and all of them together
+                                    id: heatBox
+                                    objectName: "heatNumbers"
+                                    readonly property var h: page.rep.heat || ({})
+                                    readonly property var cells: [["CPU", h.cpu, "cpu", "", "The highest temperature of the processor in this game."],
+                                                                  ["GPU", h.gpu, "gpu", "", "The highest temperature of the graphics card in this game."]]
+                                        .concat(page.known(h.spot) ? [["Hot spot", h.spot, "hot", "hotspot", ""]] : [])
+                                        .concat([["Average of all", h.avg, "", "avgtemp", ""]])
+                                    visible: page.known(h.cpu) || page.known(h.gpu)
+                                    x: top.sideX; y: top.two ? 16 : keyNums.height
+                                    width: top.sideW; height: visible ? 70 * Math.ceil(cells.length / per) : 0; radius: 14; color: Tokens.well
+                                    readonly property int per: (width - 28) / cells.length < 105 ? 2 : cells.length      // in a row
+                                    readonly property real cw: (width - 28) / per
+                                    Repeater {
+                                        model: heatBox.cells
+                                        Item {
+                                            id: hc
+                                            readonly property bool has: page.known(modelData[1])
+                                            readonly property bool all: modelData[2] === ""
+                                            // the overlay's colours: white normal, yellow warm, red hot, dark red at the part's limit
+                                            readonly property color tone: has ? Tokens.ypTemp(modelData[1], modelData[2] || "cpu") : Tokens.dim
+                                            x: 14 + index % heatBox.per * heatBox.cw; y: Math.floor(index / heatBox.per) * 70; width: heatBox.cw; height: 70
+                                            Rectangle { visible: hc.all && index % heatBox.per > 0; x: 0; y: 14; width: 1; height: 42; color: Tokens.line }      // not a "highest" like the others
+                                            Item { x: hc.all && index % heatBox.per > 0 ? 16 : 4; y: 12; width: parent.width - x - 12; height: 48
+                                                Txt { id: hcL; width: Math.min(implicitWidth, parent.width - 20); elide: Text.ElideRight; color: Tokens.sub; text: hc.all ? Tr.t("Average of all") : Tr.line(Tr.t(modelData[0]) + (heatBox.cw > 170 ? " · " + Tr.t("highest") : "")) }
+                                                InfoDot { term: modelData[3]; x: hcL.width + 6; y: 1 }
+                                                Text { y: 20; visible: hc.has; text: Math.round((modelData[1] || 0) * page.k) + "°"; color: hc.tone; font.family: Tokens.fontDisplay; font.pixelSize: 22; font.weight: Font.Bold }
+                                                Txt { visible: !hc.has; y: 24; text: "—"; color: Tokens.dim }
+                                                HintArea { text: modelData[4]; enabled: text !== ""; cursorShape: Qt.ArrowCursor; acceptedButtons: Qt.NoButton }
+                                            }
+                                        }
                                     }
+                                }
+                                Column {                         // FPS over the time that was played
+                                    id: chartBox
+                                    objectName: "sessionChart"
+                                    readonly property var ch: page.rep.chart || ({})
+                                    visible: !!ch.fps; y: top.two ? keyNums.height + 10 : heatBox.y + heatBox.height + 16; width: top.mainW; spacing: 4
+                                    PlainChart { width: parent.width; height: top.two ? 250 : 190; hot: page.hot; series: [chartBox.ch.fps]; colors: [Tokens.blue]; unit: " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k; drops: page.k >= 1 ? chartBox.ch.drops || [] : [] }
+                                    Item {
+                                        x: Tr.rtl ? 34 : 0; width: parent.width - 34; height: 20
+                                        Txt { x: Tr.rtl ? parent.width - width : 0; text: "0:00"; color: Tokens.dim }
+                                        Dot { visible: (chartBox.ch.drops || []).length > 0; anchors.horizontalCenter: parent.horizontalCenter; tone: Tokens.danger; label: Tr.t("FPS fell suddenly") }
+                                        Txt { x: Tr.rtl ? 0 : parent.width - width; text: chartBox.ch.end || ""; color: Tokens.dim }
+                                    }
+                                }
+                                Column {                         // every slow moment: when, how far, how long, and why; a click shows it on the chart
+                                    id: dropsBox
+                                    objectName: "smartDrops"
+                                    readonly property var groups: page.rep.drop_groups || []
+                                    visible: groups.length > 0
+                                    x: top.sideX; y: top.two ? heatBox.y + heatBox.height + (heatBox.visible ? 16 : 0) : (chartBox.visible ? chartBox.y + chartBox.height : heatBox.y + heatBox.height) + 14
+                                    width: top.sideW; spacing: 12
+                                    Repeater {
+                                        model: page.moreDrops ? dropsBox.groups : dropsBox.groups.slice(0, 2)
+                                        Column {
+                                            id: dg
+                                            readonly property var items: modelData.items
+                                            function span(s) { return Tr.lang === "fa" ? (s < 60 ? s + " ثانیه" : Math.floor(s / 60) + " دقیقه" + (s % 60 ? " و " + s % 60 + " ثانیه" : ""))
+                                                                                    : (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + s % 60 + " s" : "")) }
+                                            width: parent.width; spacing: 7
+                                            Txt { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub      // the reason of these moments, and what helps
+                                                  text: Tr.line((index ? "" : Tr.t("When FPS fell") + ": ") + page.both(modelData.text) + (modelData.conf === "medium" ? " (" + Tr.t("likely") + ")" : "") + (modelData.tip ? " " + page.both(modelData.tip) : "")) }
+                                            Flow { width: parent.width; spacing: 8
+                                                Repeater { model: page.moreDrops ? dg.items : dg.items.slice(0, 4)
+                                                    Rectangle {
+                                                        id: chip
+                                                        objectName: "dropChip"
+                                                        readonly property bool on: page.hot === modelData.n
+                                                        function press() { page.hot = on ? -1 : modelData.n }
+                                                        width: chipR.width + 24; height: 32; radius: 9; color: on ? Tokens.tint(Tokens.danger, 0.14) : chipMa.containsMouse ? Tokens.cardHi : Tokens.well
+                                                        border.width: 1; border.color: on ? Tokens.tint(Tokens.danger, 0.6) : Tokens.line
+                                                        activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: Tr.t("When FPS fell") + " " + page.mmss(modelData.at)
+                                                        Keys.onSpacePressed: press()
+                                                        Keys.onReturnPressed: press()
+                                                        FocusRing {}
+                                                        Row { id: chipR; x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 9
+                                                              Txt { text: "\u2066" + page.mmss(modelData.at) + "\u2069"; font.weight: Font.DemiBold }
+                                                              Txt { color: Tokens.sub; text: Tr.rtl ? "\u2066" + modelData.ref + "\u2069 \u2190 \u2066" + modelData.low + " FPS\u2069" : modelData.ref + " \u2192 " + modelData.low + " FPS" }
+                                                              Txt { color: Tokens.sub; text: Tr.line(dg.span(modelData.secs)) } }
+                                                        HintArea { id: chipMa; text: chip.on ? "" : "Show it on the chart"; onClicked: chip.press() }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Txt { readonly property int hid: page.moreDrops ? 0 : dropsBox.groups.reduce(function (a, g, i) { return a + (i < 2 ? Math.max(0, g.items.length - 4) : g.items.length) }, 0)
+                                          visible: hid > 0; color: Tokens.accent; font.weight: Font.DemiBold; text: Tr.line(Tr.t("and more: ") + hid)
+                                          activeFocusOnTab: visible; Accessible.role: Accessible.Button
+                                          Keys.onSpacePressed: page.moreDrops = true
+                                          Keys.onReturnPressed: page.moreDrops = true
+                                          FocusRing { radius: 6 }
+                                          MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor; onClicked: page.moreDrops = true } }
                                 }
                             }
                             FoldRow {                        // ---- why
@@ -782,27 +825,6 @@ Item {
                                                Repeater { model: whyRow.kinds
                                                           Dot { tone: page.stateColors[modelData] || Tokens.sub; label: Tr.line(Tr.t(page.stateNames[modelData] || "") + " " + Math.round(page.sm.share[modelData] * 100) + "%") } } }
                                     }
-                                    Column {                 // every drop: when, how far, the likely cause, how sure, a tip; one line per reason
-                                        objectName: "smartDrops"
-                                        visible: (page.rep.drop_groups || []).length > 0
-                                        width: parent.width; spacing: 8
-                                        Txt { text: Tr.t("When FPS fell"); font.weight: Font.DemiBold }
-                                        Repeater {
-                                            model: page.rep.drop_groups || []
-                                            Column {
-                                                id: dg
-                                                readonly property var items: modelData.items
-                                                function span(s) { return s >= 60 ? page.mmss(s) : s + Tr.t(" s") }
-                                                function line(d) { return Tr.line(page.mmss(d.at) + "  ·  " + (Tr.rtl ? "\u2066" + d.ref + "\u2069 ← \u2066" + d.low + " FPS\u2069" : d.ref + " → " + d.low + " FPS") + "  ·  " + span(d.secs)) }
-                                                width: parent.width; spacing: 2
-                                                Txt { width: parent.width; wrapMode: Text.WordWrap; text: Tr.line(page.both(modelData.text) + (modelData.conf === "high" ? "" : " (" + Tr.t(modelData.conf === "medium" ? "likely" : "not known") + ")")) }
-                                                Repeater { model: dg.items.slice(0, 4)
-                                                           Txt { text: dg.line(modelData); color: Tokens.sub } }
-                                                Txt { visible: dg.items.length > 4; color: Tokens.sub; text: Tr.line(Tr.t("and more: ") + (dg.items.length - 4)) }
-                                                Txt { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: modelData.tip ? page.both(modelData.tip) : ""; color: Tokens.sub }
-                                            }
-                                        }
-                                    }
                                     Column {                 // what else was noticed
                                         objectName: "noticed"
                                         visible: (page.rep.noticed || []).length > 0
@@ -823,6 +845,26 @@ Item {
                                         Txt { topPadding: 4; text: Tr.t("The lower and flatter the line, the smoother the game."); color: Tokens.dim }
                                     }
                                 }
+                            }
+                            Item {                           // what to do: one suggestion, the others one click away
+                                id: tipsBox
+                                objectName: "tipsBlock"
+                                Spot { name: "tips" }
+                                readonly property var all: (page.rep.tips || []).length ? page.rep.tips.map(function (x) { return page.both(x) }) : (page.rep.whatif || []).map(function (x) { return Tr.t(x.text) })
+                                visible: all.length > 0; width: parent.width; height: visible ? tipCol.height + 26 : 0
+                                Rectangle { width: parent.width; height: 1; color: Tokens.line; visible: whyRow.visible }
+                                Icon { y: 15; name: "spark"; size: 16; color: Tokens.accent }
+                                    Column {
+                                        id: tipCol; x: 26; y: 13; width: parent.width - x; spacing: 6
+                                        Repeater { model: page.moreTips ? tipsBox.all : tipsBox.all.slice(0, 1)
+                                            Txt { width: tipCol.width; wrapMode: Text.WordWrap; text: modelData } }
+                                        Txt { id: moreT; visible: !page.moreTips && tipsBox.all.length > 1; color: Tokens.accent; font.weight: Font.DemiBold; text: Tr.t(tipsBox.all.length === 2 ? "One more suggestion" : "More suggestions")
+                                              activeFocusOnTab: visible; Accessible.role: Accessible.Button
+                                              Keys.onSpacePressed: page.moreTips = true
+                                              Keys.onReturnPressed: page.moreTips = true
+                                              FocusRing { radius: 6 }
+                                              MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor; onClicked: page.moreTips = true } }
+                                    }
                             }
                             FoldRow {                        // ---- against the last sessions played the same way
                                 id: trendRow
@@ -884,48 +926,65 @@ Item {
                                 objectName: "sessionDetails"
                                 title: "All numbers"
                                 open: !!page.rows.all; onOpenChanged: page.setRow("all", open)
-                                Column {
-                                    width: parent.width; spacing: 16
-                                    Column {                 // what is said nowhere else: time left out, this game's normal, latency
-                                        objectName: "smartChips"
-                                        width: parent.width; visible: !!(page.sm && page.sm.play_fps)
-                                        Repeater {
-                                            model: !page.sm || !allRow.built ? [] : [].concat(
-                                                page.sm.left_out_secs < 30 ? [] : [["Played", page.mmss(page.sm.play_secs)], ["Not counted: loading, menus, outside the game", page.mmss(page.sm.left_out_secs)]],
-                                                page.sm.usual && page.sm.usual.kind !== "above" ? [["Usual without an FPS lock", "\u2066~" + Math.round(page.sm.usual.fps) + " FPS\u2069"]] : [],
-                                                page.known(page.sm.lat_ms) ? [["Delay until you see your click", "\u2066" + Math.round(page.sm.lat_ms) + " ms\u2069"]] : [],
-                                                page.sm.hz && !(page.rep.opts_rows || []).length ? [["Screen", "\u2066" + page.sm.hz + " Hz\u2069"]] : [])
-                                            Fact { name: modelData[0]; value: modelData[1] }
+                                Row {
+                                    id: nums
+                                    objectName: "numberPanels"
+                                    readonly property bool two: width >= 760
+                                    readonly property var det: page.rep.details || ({})
+                                    // [{t: title, rows: [[name, value, term]], checks: [...]}]; every measured number, nothing the report shows on top
+                                    readonly property var boxes: {
+                                        if (!allRow.built) return []
+                                        var o = [], a = [], m = page.sm
+                                        if (m && m.play_fps) {     // said nowhere else: time left out, this game's normal, latency
+                                            if (m.left_out_secs >= 30) a.push(["Played", page.mmss(m.play_secs), ""], ["Not counted: loading, menus, outside the game", page.mmss(m.left_out_secs), ""])
+                                            if (m.usual && m.usual.kind !== "above") a.push(["Usual without an FPS lock", "\u2066~" + Math.round(m.usual.fps) + " FPS\u2069", ""])
+                                            if (page.known(m.lat_ms)) a.push(["Delay until you see your click", "\u2066" + Math.round(m.lat_ms) + " ms\u2069", ""])
+                                            if (m.hz && !(page.rep.opts_rows || []).length) a.push(["Screen", "\u2066" + m.hz + " Hz\u2069", ""])
                                         }
+                                        if (a.length) o.push({t: "This session", rows: a})
+                                        ;(det.groups || []).forEach(function (g) {
+                                            o.push({t: g.title, rows: (g.items || []).map(function (x) { return [x.label, Tr.line(Tr.t(x.value) + (x.note ? "  ·  " + Tr.t(x.note) : "")), Terms.of(x.label)] })}) })
+                                        if ((det.checks || []).length) o.push({t: "What Lmonitor checked", rows: [], checks: det.checks})
+                                        if ((det.apps || []).length)       // the programs that really pressured the PC
+                                            o.push({t: "Programs that were busy during the game", rows: det.apps.map(function (x) { return [x.name, "\u2066CPU " + x.cpu + "  ·  RAM " + x.ram + "\u2069", ""] })})
+                                        return o
                                     }
-                                    Repeater {               // every measured number; nothing the report shows on top
-                                        model: allRow.built ? ((page.rep.details || {}).groups || []) : []
+                                    // each panel goes under the shorter column
+                                    readonly property var cols: {
+                                        if (!two) return [boxes]
+                                        var c = [[], []], h = [0, 0]
+                                        boxes.forEach(function (b) { var k = h[1] < h[0] ? 1 : 0; c[k].push(b); h[k] += 60 + b.rows.length * 26 + (b.checks ? 30 + 44 * b.checks.filter(function (x) { return x.sev !== "ok" }).length : 0) })
+                                        return c
+                                    }
+                                    width: parent.width; spacing: 14
+                                    Repeater {
+                                        model: nums.cols
                                         Column {
-                                            objectName: "measureGroup"
-                                            width: parent.width
-                                            Txt { text: Tr.t(modelData.title); font.weight: Font.DemiBold; bottomPadding: 3 }
-                                            Repeater { model: modelData.items || []
-                                                       Fact { name: modelData.label; term: Terms.of(modelData.label); value: Tr.line(Tr.t(modelData.value) + (modelData.note ? "  ·  " + Tr.t(modelData.note) : "")) } }
+                                            width: nums.two ? (nums.width - 14) / 2 : nums.width; spacing: 14
+                                            Repeater {
+                                                model: modelData
+                                                Rectangle {
+                                                    id: nb
+                                                    objectName: "measureGroup"
+                                                    readonly property var good: (modelData.checks || []).filter(function (x) { return x.sev === "ok" })
+                                                    width: parent.width; height: nbCol.height + 24; radius: 14; color: Tokens.well
+                                                    Column {
+                                                        id: nbCol; x: 14; y: 12; width: parent.width - 28
+                                                        Txt { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.t); font.weight: Font.DemiBold; bottomPadding: 3 }
+                                                        Repeater { model: modelData.rows
+                                                                   Fact { name: modelData[0]; value: modelData[1]; term: modelData[2] } }
+                                                        Repeater {      // what the sensors prove: only what is not fine is explained
+                                                            objectName: "measureChecks"
+                                                            model: (nb.good.length ? [null] : []).concat((modelData.checks || []).filter(function (x) { return x.sev !== "ok" }))
+                                                            Column { width: parent.width; spacing: 1; topPadding: index ? 7 : 2
+                                                                     Txt { width: parent.width; wrapMode: Text.WordWrap; color: modelData && modelData.sev === "warn" ? Tokens.warnText : Tokens.text
+                                                                           text: Tr.line(modelData ? Tr.t(modelData.title) + ": " + Tr.t(modelData.word) : nb.good.map(function (x) { return Tr.t(x.title) }).join(Tr.t(", ")) + ": " + Tr.t(nb.good[0].word)) }
+                                                                     Txt { visible: !!modelData; width: parent.width; wrapMode: Text.WordWrap; text: modelData ? Tr.t(modelData.text) : ""; color: Tokens.sub } }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
-                                    }
-                                    Column {                 // what the sensors prove
-                                        objectName: "measureChecks"
-                                        visible: ((page.rep.details || {}).checks || []).length > 0
-                                        width: parent.width; spacing: 8
-                                        Txt { text: Tr.t("What Lmonitor checked"); font.weight: Font.DemiBold }
-                                        Repeater {
-                                            model: allRow.built ? ((page.rep.details || {}).checks || []) : []
-                                            Column { width: parent.width; spacing: 1
-                                                     Txt { width: parent.width; wrapMode: Text.WordWrap; text: Tr.line(Tr.t(modelData.title) + ": " + Tr.t(modelData.word)); color: modelData.sev === "warn" ? Tokens.warnText : Tokens.text }
-                                                     Txt { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(modelData.text); color: Tokens.sub } }
-                                        }
-                                    }
-                                    Column {                 // the programs that really pressured the PC
-                                        visible: ((page.rep.details || {}).apps || []).length > 0
-                                        width: parent.width
-                                        Txt { text: Tr.t("Programs that were busy during the game"); font.weight: Font.DemiBold; bottomPadding: 3 }
-                                        Repeater { model: allRow.built ? ((page.rep.details || {}).apps || []) : []
-                                                   Fact { name: modelData.name; value: "\u2066CPU " + modelData.cpu + "  ·  RAM " + modelData.ram + "\u2069" } }
                                     }
                                 }
                             }

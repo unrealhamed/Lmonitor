@@ -143,7 +143,7 @@ chk("report: the analysis, older sessions worked out from their samples", "def s
 sp = read(*Q, "pages", "SessionsPage.qml")
 fa = read(*Q, "Lmonitor", "fa.js")
 need = ("Played", "not counted", "Usual without an FPS lock", "Cap", "Stutter", "a minute", "FPS lock", "Power limit", "Heat", "Loading",
-        "Menu", "The game was behind another window", "Different reasons", "When FPS fell", "sure", "likely", "not known", "75% of the FPS lock", " s")
+        "Menu", "The game was behind another window", "Different reasons", "When FPS fell", "sure", "likely", "not known", "75% of the FPS lock")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 # ---- 9. follow-up: frame generation, Reflex / VRR caps, latency, the menu order, the redesign

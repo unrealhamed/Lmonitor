@@ -2347,6 +2347,23 @@ class SessionSmart:
             return "warn"
         return "notice" if d or (h is not None and h >= cls.SMOOTH) or cls._rough(s) else "good"
 
+    @staticmethod
+    def drop_sum(s, secs=None):
+        """1.42.0: how big "slowed down 4 times" really is: the slow seconds against the time played, [en, fa] or None."""
+        slow, of = round(sum(x.get("secs") or 0 for x in s.get("drops") or [])), s.get("play_secs") or secs
+        if slow < 1 or not of or of < 60:
+            return None
+        def say(t):
+            if t < 90:
+                return "%d second%s" % (t, "" if t == 1 else "s"), "%d ثانیه" % t
+            m = round(t / 60)
+            h, m = divmod(m, 60) if m >= 60 else (0, m)
+            en = [x for x in ("%d hour%s" % (h, "" if h == 1 else "s") if h else "", "%d minute%s" % (m, "" if m == 1 else "s") if m else "") if x]
+            fa = [x for x in ("%d ساعت" % h if h else "", "%d دقیقه" % m if m else "") if x]
+            return " and ".join(en), " و ".join(fa)
+        a, b = say(slow), say(of)
+        return ["Slow for %s in %s of play." % (a[0], b[0]), "روی‌هم %s از %s بازی کند بود." % (a[1], b[1])]
+
     @classmethod
     def _rough(cls, s):
         """Short pauses were not counted (older sessions), but the slowest moments were far under the average."""
@@ -2751,11 +2768,11 @@ class SessionReport:
         """1.42.0: the drops with the same reason together, the longest first: a game that slowed down 20 times for one reason
         said it 20 times. A tip the report gives anyway is left out here."""
         out, given = {}, [list(t) for t in tips]
-        for d in drops or []:
+        for n, d in enumerate(drops or []):
             g = out.setdefault((d["text"][0], d.get("conf")), {"text": d["text"], "conf": d.get("conf"), "secs": 0, "items": [],
                                "tip": None if list(d.get("tip") or []) in given else d.get("tip")})
             g["secs"] += d.get("secs") or 0
-            g["items"].append(d)
+            g["items"].append(dict(d, n=n))          # n: its place among the chart's drops
         return sorted(out.values(), key=lambda g: -g["secs"])
 
     @classmethod
