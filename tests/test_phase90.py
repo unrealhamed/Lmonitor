@@ -74,7 +74,7 @@ chk("Good to know: a plain sentence in both languages", len(ex[0]["plain"]) == 2
 chk("Persian engine lines are marked right-to-left", all("Tr.line(pair[1])" in read("lmonitor", "qt", "qml", "pages", p)
     for p in ("SessionsPage.qml", "ReportsPage.qml")))
 hw = read("lmonitor", "qt", "qml", "pages", "HardwarePage.qml")
-chk("Hardware: this computer under the parts", hw.index("---- the parts") < hw.index("---- this PC") < hw.index("1.40.4: the cooling"))
+chk("Hardware: this computer under the parts", hw.index("---- the parts") < hw.index("---- this PC") < hw.index("---- the warnings"))
 chk("names with accented letters stay in one piece in Persian lines (Ragnarok with o-umlaut)",
     read("lmonitor", "qt", "qml", "Lmonitor", "Tr.qml").count("\\u00C0-\\u024F") >= 4)
 chk("a slower but cool processor is not said to have kept its speed", "The processor stayed cool enough while fully busy." in be and "The processor stayed cool enough while fully busy." in fa)

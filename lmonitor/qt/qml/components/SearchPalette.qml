@@ -29,7 +29,7 @@ Item {
     // as on the sidebar: the group, then the page ("Hardware > Overview")
     function title(p) {
         if (p.label === "Your PC" || p.label === "Classic") return Tr.t("Home")
-        return p.name && p.name !== p.label ? Tr.t(p.label) + "  ›  " + Tr.t(p.name) : Tr.t(p.label)
+        return p.name && p.name !== p.label && p.label !== "Cooling test" ? Tr.t(p.label) + "  ›  " + Tr.t(p.name) : Tr.t(p.name || p.label)
     }
     onHitsChanged: sel = 0
     Rectangle { anchors.fill: parent; color: Tokens.light ? Qt.rgba(0.16, 0.19, 0.26, 0.16) : Qt.rgba(0, 0, 0, 0.32)

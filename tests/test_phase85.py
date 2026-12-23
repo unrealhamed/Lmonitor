@@ -63,8 +63,8 @@ chk("first week against the last week, about 8 days to wait", (CT.EARLY_DAYS, CT
 hw = read(*Q, "pages", "HardwarePage.qml")
 chk("no '6 weeks' or 'first month' left on Hardware", "6 weeks" not in hw and "first month" not in hw and "last month" not in hw)
 lp = read(*Q, "yourpc", "LivePanel.qml")
-chk("Home > System: one Cooling over time row that opens Hardware",
-    'objectName: "homeCooling"' in lp and 'title: "PC cooling"' in lp and lp.count('goTo("Hardware")') >= 2)
+chk("Home > System: one PC cooling row that opens its page",
+    'objectName: "homeCooling"' in lp and 'title: "PC cooling"' in lp and lp[lp.index('objectName: "homeCooling"'):].split("onClicked")[1].startswith(': lp.Window.window.goTo("Cooling test")'))
 
 # ---- Persian
 fa = read(*Q, "Lmonitor", "fa.js")

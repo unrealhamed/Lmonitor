@@ -2257,7 +2257,7 @@ class Backend:
                    ("good", "Cools as well as in its first week", "The same amount of work, then and now, in all your games."))
 
     def cooling_summary(self):
-        """The Cooling over time verdict (the same words as the Hardware page) and its chart: the middle
+        """The Cooling over time verdict (the same words as the PC cooling page) and its chart: the middle
         temperature of each month (each week while there is less than two months) at the same kind of load."""
         st = self._cooling or {}
         parts = [st.get(k) or {} for k in ("cpu", "gpu")]

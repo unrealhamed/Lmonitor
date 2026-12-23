@@ -214,49 +214,6 @@ Item {
                 }
                 Column {
                     width: parent.w; spacing: 22
-                    ListGroup {                                 // ---- 1.40.4: the cooling, compared with its first week
-                        id: coolG
-                        width: parent.width; big: true; title: "PC cooling"
-                        readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
-                        readonly property var coolParts: c ? [{k: "cpu", icon: "chip", t: "Processor"}, {k: "gpu", icon: "gpu", t: "Graphics card"}]
-                                                        .filter(function (x) { return c[x.k] && c[x.k].status && c[x.k].status !== "none" }) : []
-                        function st(k) { return c && c[k] ? c[k] : ({}) }
-                        // the warmest part decides the first line
-                        readonly property real worst: { var w = -99; for (var i = 0; i < coolParts.length; ++i) { var p = st(coolParts[i].k); if (p.diff !== undefined && p.status !== "learning") w = Math.max(w, p.diff) } return w }
-                        readonly property bool known: worst > -99
-                        readonly property int days: { var d = 0; for (var i = 0; i < coolParts.length; ++i) d = Math.max(d, st(coolParts[i].k).days || 0); return d }
-                        ListRow {
-                            first: true; big: true; icon: "fan"
-                            iconTint: !coolG.known ? "transparent" : coolG.worst >= (coolG.c.clean || 6) ? Tokens.hot : coolG.worst >= 3 ? Tokens.orange : Tokens.good
-                            title: !coolG.coolParts.length ? "Not enough games yet"
-                                   : !coolG.known ? "Still learning how your PC cools"
-                                   : coolG.worst >= (coolG.c.clean || 6) ? "Hotter than in its first week"
-                                   : coolG.worst >= 3 ? "A little warmer than in its first week" : "Cools as well as in its first week"
-                            note: !coolG.known ? (coolG.coolParts.length ? Tr.line(Tr.t("A good comparison needs about 8 days of games: ") + coolG.days + Tr.t(" days so far"))
-                                                                    : "Every game of 10 minutes or more is compared with your PC's first week, at the same amount of work.")
-                                  : coolG.worst >= (coolG.c.clean || 6) ? "Cleaning the fans and new thermal paste usually fix it."
-                                  : coolG.worst >= 3 ? "Keep an eye on it, and keep the air vents free." : "The same amount of work, then and now, in all your games."
-                        }
-                        Repeater {
-                            model: coolG.coolParts
-                            ListRow {
-                                readonly property var p: coolG.st(modelData.k)
-                                big: true; icon: modelData.icon; title: modelData.t
-                                note: p.status === "learning" ? Tr.line(p.matched + Tr.t(" of 4 games so far"))
-                                      : Tr.line(p.matched + Tr.t(" sessions of ") + p.games + (p.games === 1 ? Tr.t(" game in the last week, with the same amount of work") : Tr.t(" games in the last week, with the same amount of work")))
-                                value: p.status === "learning" ? Tr.t("Learning") : p.status === "same" ? Tr.t("As before")
-                                       : (p.diff > 0 ? "+" : "−") + Math.abs(Math.round(p.diff)) + "°"
-                                valueColor: p.status === "warmer" ? (p.diff >= (coolG.c.clean || 6) ? Tokens.hot : Tokens.orange) : p.status === "learning" ? Tokens.sub : Tokens.good
-                                valueStrong: p.status === "warmer"
-                            }
-                        }
-                        ListRow {                               // 1.41.0: measure it now (Tools > Cooling test)
-                            objectName: "coolTestLink"
-                            big: true; icon: "thermo"; title: "Cooling test"; chevron: true; clickable: true
-                            note: "See how well your PC cools, for example before and after cleaning."
-                            onClicked: page.Window.window.goTo("Cooling test")
-                        }
-                    }
                     ListGroup {                                 // ---- the warnings, each with its switch
                         width: parent.width; big: true; title: "Warn me about problems"
                         Repeater {

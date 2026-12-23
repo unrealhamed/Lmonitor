@@ -35,7 +35,7 @@ Window {
         {label: "Sessions", src: "pages/SessionsPage.qml", group: "ses", tool: "sessions"},
         {label: "Overlay", name: "Overlay settings", src: "pages/OverlayPage.qml", group: "ovl"},
         {label: "Hardware", name: "Overview", src: "pages/HardwarePage.qml", group: "hw", live: true},
-        {label: "Cooling test", src: "pages/CoolingTestPage.qml", group: "hw", tool: "cooling"},
+        {label: "Cooling test", name: "PC cooling", src: "pages/CoolingTestPage.qml", group: "hw", tool: "cooling"},
         {label: "PC check", src: "pages/ReportsPage.qml", group: "hw", tool: "reports"},
         {label: "Graphs", name: "Live graphs", src: "pages/GraphsPage.qml", group: "graphs", live: true},
         {label: "Network usage", src: "pages/NetUsagePage.qml", group: "graphs", live: true},

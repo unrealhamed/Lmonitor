@@ -3,7 +3,8 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 
-// Tools > Cooling test (1.41.0; smart since 1.41.1, engine/coolingtest.py + coolingsmart.py): a full load on the
+// Hardware > PC cooling. On top one line: does this PC still cool as at first (components/CoolingNow.qml, 1.42.0). Under it
+// the cooling test (1.41.0; smart since 1.41.1, engine/coolingtest.py + coolingsmart.py): a full load on the
 // processor, the graphics card or both that ends by itself when the temperature stands still (or runs until the
 // person stops it), then two minutes of cooling down. 1.42.0: before a test there are two cards - the choices in their order
 // (what, how long, a name) and beside them "ready?" with the start button, always in view. Is the PC ready for a fair test (mains power,
@@ -246,8 +247,12 @@ Item {
         Column {
             id: body; width: parent.width; spacing: 18
 
-            Text { visible: !page.running; x: 4; width: parent.width - 8; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6
+            CoolingNow { objectName: "coolNow"; visible: !page.running && !page.inner; width: parent.width; Spot { name: "cooling.now" } }
+            Column { visible: !page.running; width: parent.width; spacing: 6
+              SectionTitle { visible: !page.inner; text: "Cooling test"; big: true }
+              Text { x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6
                    text: Tr.t("Your PC works hard for a few minutes, and you see how well it stays cool. Do it before and after cleaning to see the difference.") }
+            }
 
             Item {                                       // ---- before a test: the choices, and beside them "ready?" with the start button
                 id: setup

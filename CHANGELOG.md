@@ -4,6 +4,7 @@ What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.42.0
+- PC cooling is a page of its own under Hardware: one line says if the PC still cools as in its first week, the cooling test stands under it
 - A guided tour for a new install: ten short steps, about a minute. After an update a card lists what is new and can show it to you. Both can be
   seen again in Settings; they never open in the tray or while a game runs
 - Sessions: the small picture of a game's FPS in the list is shown only when the window is maximized or full screen; the arrow and its colour always

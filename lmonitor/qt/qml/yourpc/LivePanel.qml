@@ -195,7 +195,7 @@ Item {
                           note: lp.alerts.length ? Tr.line(Tr.t(lp.alerts[0].title) + " · " + lp.alerts[0].when) : "No warnings so far"
                           clickable: true; onClicked: lp.Window.window.goTo("Hardware")
                           Tag { visible: lp.alertsOpen > 0; tone: Tokens.hot; text: Tr.line(lp.alertsOpen + Tr.t(" open")) } }
-                ListRow {                        // 1.41.0: cooling over time (Hardware has the whole of it)
+                ListRow {                        // 1.41.0: PC cooling (its page has the whole of it)
                     id: coolRow
                     objectName: "homeCooling"
                     readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
@@ -210,11 +210,11 @@ Item {
                     note: !parts.length ? "Not enough games yet"
                           : !known ? (days < (c.need_days || 8) ? Tr.line(Tr.t("A good comparison needs about 8 days of games: ") + days + Tr.t(" days so far"))
                                                                 : Tr.line(matched + Tr.t(" of 4 games so far")))
-                          : "Against its first week"                       // the value says how (Hardware has the whole sentence)
+                          : "Against its first week"                       // the value says how (the page has the whole sentence)
                     value: !known ? "" : Math.abs(worst) < 3 ? Tr.t("As before") : (worst > 0 ? "+" : "−") + Math.abs(Math.round(worst)) + "°"
                     valueColor: !known ? Tokens.sub : worst >= clean ? Tokens.hot : worst >= 3 ? Tokens.orange : Tokens.good
                     valueStrong: known && worst >= 3
-                    clickable: true; onClicked: lp.Window.window.goTo("Hardware")
+                    clickable: true; onClicked: lp.Window.window.goTo("Cooling test")
                 }
                 ListRow {                        // 1.41.1: the last cooling test: how it stands to the first one, and when
                     id: coolTestRow

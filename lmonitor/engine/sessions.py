@@ -1633,7 +1633,7 @@ class CoolingTrend:
         name, d = max(hot, key=lambda x: x[1])
         return {"sev": "notice", "text": "Your %s now gets about %d° hotter than in its first week." % (name, round(d)),
                 "why": "With the same work and the same power use. Cleaning the fans usually helps.",
-                "go": "Hardware", "icon": "fan"}
+                "go": "Cooling test", "icon": "fan"}
 
 
 class Insights:

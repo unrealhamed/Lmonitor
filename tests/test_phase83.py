@@ -163,12 +163,12 @@ chk("the test stops when Lmonitor closes", 'self._b.cooling_test.stop("closed")'
 chk("every second while the test runs, even hidden", 'or self._b.cooling_test.state == "running"' in br)
 chk("the sampler feeds the test", "self.cooling_test.tick(" in be)
 mq = read("lmonitor/qt/qml/Main.qml")
-chk("Hardware > Cooling test page (1.42.0)", '{label: "Cooling test", src: "pages/CoolingTestPage.qml", group: "hw", tool: "cooling"}' in mq)
+chk("Hardware > PC cooling page (1.42.0)", '{label: "Cooling test", name: "PC cooling", src: "pages/CoolingTestPage.qml", group: "hw", tool: "cooling"}' in mq)
 pg = read("lmonitor/qt/qml/pages/CoolingTestPage.qml")
 chk("a warning screen before the start", 'objectName: "coolWarning"' in pg and "coolAccept" not in pg and 'objectName: "coolStart"' in pg)
 chk("a Stop button while it runs", 'objectName: "coolStop"' in pg)
 chk("the processor, the graphics card or both (1.41.0)", 'objectName: "coolKinds"' in pg and "tools.coolingStart(nameIn.text, page.kind, page.pickEndless, page.tags)" in pg)
-chk("linked from Cooling over time", 'objectName: "coolTestLink"' in read("lmonitor/qt/qml/pages/HardwarePage.qml"))
+chk("the cooling of the games stands above the test, not beside a running test or a result", 'objectName: "coolNow"; visible: !page.running && !page.inner' in pg)
 
 # ---- 4. Persian texts
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")

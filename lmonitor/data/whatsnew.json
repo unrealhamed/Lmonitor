@@ -22,10 +22,10 @@
     "title": ["A grade for each part", "نمره برای هر قطعه"],
     "text": ["A, B or C, the reason in plain words, and one thing you can do.",
              "A، B یا C، با دلیلی ساده و یک کاری که می‌توانی بکنی."]},
-   {"page": "Cooling test", "spot": ["cooling"], "icon": "thermo",
-    "title": ["A smarter cooling test", "آزمون خنک‌کننده‌ی باهوش‌تر"],
-    "text": ["It ends by itself when the heat stops rising, and tells you if heat slows your PC down.",
-             "وقتی دما دیگر بالا نرود خودش تمام می‌شود، و می‌گوید گرما کامپیوترت را کند می‌کند یا نه."]}
+   {"page": "Cooling test", "spot": ["cooling.now", "cooling"], "icon": "thermo",
+    "title": ["Cooling has its own page", "خنکی، همه در یک صفحه"],
+    "text": ["See if your PC still cools as it did at first. Under it is the cooling test, and it now ends by itself.",
+             "ببین کامپیوترت هنوز مثل روز اول خنک می‌شود یا نه. آزمون خنک‌کننده زیر آن است و حالا خودش تمام می‌شود."]}
   ]}
  ]
 }
