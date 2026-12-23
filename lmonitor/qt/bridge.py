@@ -57,7 +57,6 @@ class Bridge(QObject):
     alertsChanged = Signal()
     _alerts_new = Signal(list)         # worker thread -> UI thread
     _game_switched = Signal()          # a game started / ended: its own overlay settings
-    _bench_finished = Signal(str)      # worker thread -> UI thread
     trayInfo = Signal(str, str)        # a calm message next to the clock (title, text)
     layoutChanged = Signal()           # Your PC: the detected parts
 
@@ -103,7 +102,6 @@ class Bridge(QObject):
         self._hud_sampled.connect(self._on_hud)
         self._alerts_new.connect(self._on_alerts)
         self._game_switched.connect(self.settingsTouched)
-        self._bench_finished.connect(self._on_bench)
         self._nu = {"days": 7, "day": None, "hour": -1, "part": -1, "seen": -1}
         self._nu_view = {"state": "idle"}
         self._nu_timer = QTimer(self)
@@ -655,9 +653,6 @@ class Bridge(QObject):
                     # scanner.version, so the page shows it without a call from this thread)
                     b.auto_scan_tick()
                     b.sessions.tick()                   # 1.42.0: always
-                    if b.sessions.bench_done:           # a benchmark ended: say so next to the clock
-                        done, b.sessions.bench_done = b.sessions.bench_done, None
-                        self._bench_finished.emit(done[1])
                 if shown:
                     # 1.30.1: while a game draws, the sensors of the bar are read every 0.5 s too
                     texts = b.overlay_read(game=bool(fps_in_bar and self._bar_game))
@@ -1299,19 +1294,6 @@ class Bridge(QObject):
             self.trayInfo.emit("وقت آزمون خنک‌کننده است" if fa else "Time for a cooling test",
                                "سه ماه گذشته است. یک آزمون تازه نشان می‌دهد کامپیوترت هنوز به همان خنکی می‌ماند یا نه." if fa else
                                "Three months have passed. A new test shows whether this PC still stays as cool.")
-
-    def _on_bench(self, text):
-        fa = self._b.settings["language"] == "fa"
-        msgs = {"Benchmark finished": ("سنجش FPS تمام شد", "نتیجه را در «جلسه‌ها» ببین."),
-                "Benchmark cancelled: no game was started": ("سنجش FPS لغو شد", "هیچ بازی‌ای اجرا نشد."),
-                "Benchmark stopped: the game was closed before the minute was over":
-                    ("سنجش FPS متوقف شد", "بازی قبل از تمام شدن یک دقیقه بسته شد.")}
-        en = {"Benchmark finished": ("The FPS measurement is done", "Open Sessions to see the result."),
-              "Benchmark cancelled: no game was started": ("The FPS measurement was cancelled", "No game was opened."),
-              "Benchmark stopped: the game was closed before the minute was over": ("The FPS measurement stopped", "The game was closed before the minute was over.")}
-        title, body = (msgs.get(text) if fa else en.get(text)) or (text, "")
-        self.trayInfo.emit(title, body)
-        self.tools._bump("sessions")
 
     @Slot()
     def clearHistory(self):

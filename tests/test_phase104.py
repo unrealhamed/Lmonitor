@@ -191,12 +191,15 @@ chk("one press: right now first, the scan after it, then the report; never twice
 
 # ---- Sessions: how big the slow moments were, a dot in the list, the drops under the chart
 from lmonitor.engine import SessionReport, SessionSmart
-D = lambda at, secs, why="a": {"at": at, "secs": secs, "ref": 60, "low": 40, "conf": "high", "cause": "unknown", "text": [why, why], "tip": None}
+D = lambda at, secs, why="a": {"at": at, "secs": secs, "ref": 60, "low": 40, "conf": "high", "cause": "gpu", "text": [why, why], "tip": None}
 S4 = {"drops": [D(1, 4), D(2, 2), D(3, 2, "b"), D(4, 2)], "play_secs": 1084}
 chk("drops: slow seconds against the time played", SessionSmart.drop_sum(S4, 1291) == ["Slow for 10 seconds in 18 minutes of play.", "روی‌هم 10 ثانیه از 18 دقیقه بازی کند بود."])
 chk("drops: hours and minutes", SessionSmart.drop_sum({"drops": [D(1, 300)]}, 7500) == ["Slow for 5 minutes in 2 hours and 5 minutes of play.", "روی‌هم 5 دقیقه از 2 ساعت و 5 دقیقه بازی کند بود."])
 chk("no drops, or no time known: nothing is said", SessionSmart.drop_sum({}, 900) is None and SessionSmart.drop_sum(S4 | {"play_secs": None}, None) is None)
 gr = SessionReport.drop_groups(S4["drops"])
+mix = SessionReport.drop_groups([dict(D(1, 4), cause="unknown"), D(2, 2)])
+chk("a drop without a known reason is not listed, the others keep their place on the chart",
+    SessionReport.drop_groups([dict(D(1, 4), cause="unknown")]) == [] and [d["n"] for g in mix for d in g["items"]] == [1])
 chk("every drop keeps its place on the chart", sorted(d["n"] for g in gr for d in g["items"]) == [0, 1, 2, 3] and gr[1]["items"][0]["n"] == 2 and "n" not in S4["drops"][0])
 _sp = open(os.path.join("lmonitor", "qt", "qml", "pages", "SessionsPage.qml"), encoding="utf-8").read()
 chk("what happened, where, what to do, why (the user's order, 2026-12-23)", _sp.index('"verdict"') < _sp.index('"sessionChart"') < _sp.index('"smartDrops"') < _sp.index('"tipsBlock"') < _sp.index('"whyRow"')

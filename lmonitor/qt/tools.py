@@ -470,7 +470,7 @@ class Tools(QObject):
 
     @Slot(str, result=str)
     def sessionImagePath(self, game):
-        """Where a saved report picture goes: Pictures\\Lmonitor\\<game> <date>.png"""
+        """Where a shared picture goes: Pictures\\Lmonitor\\<game> <date>.png"""
         import re
         import time as _t
         pics = os.path.join(os.path.expanduser("~"), "Pictures", "Lmonitor")
@@ -480,39 +480,6 @@ class Tools(QObject):
             pics = os.path.join(os.path.expanduser("~"), "Desktop")
         safe = re.sub(r'[\\/:*?"<>|]+', "_", game or "session")[:60].strip() or "session"
         return os.path.join(pics, "%s %s.png" % (safe, _t.strftime("%Y-%m-%d %H-%M-%S")))
-
-    main_window = None          # the QML main window (set by app.py)
-
-    @Slot(result=str)
-    def tempImagePath(self):
-        import tempfile
-        return os.path.join(tempfile.gettempdir(), "lmonitor_window.png")
-
-    @Slot(str, float, float, float, float, float, str, result=bool)
-    def cropImage(self, src, x1, y1, x2, y2, full_w, dst):
-        """Cut the area (window coordinates) out of a picture of the whole window and save it."""
-        try:
-            from PySide6.QtGui import QImage
-            img = QImage(src)
-            if img.isNull():
-                return False
-            k = img.width() / max(1.0, full_w)          # picture pixels per window unit
-            left, top = min(x1, x2), min(y1, y2)
-            w, h = abs(x2 - x1), abs(y2 - y1)
-            from PySide6.QtCore import QRect
-            # only what is really in the window (a long report goes on below it: no black band)
-            r = QRect(int(left * k), int(top * k), int(w * k), int(h * k)).intersected(img.rect())
-            part = img.copy(r)
-            ok = not part.isNull() and part.width() > 1 and bool(part.save(dst, "PNG"))
-            try:
-                os.remove(src)
-            except OSError:
-                pass
-            return ok
-        except Exception:
-            Logger.error("save report picture")
-            return False
-
 
     @Slot(int, result=str)
     def sessionAiExport(self, sid):
@@ -561,18 +528,6 @@ class Tools(QObject):
         except Exception:
             Logger.error("qt program rename")
         Tools._sess_gen += 1
-        self._bump("sessions")
-
-
-    @Slot()
-    def benchStart(self):
-        self._b.sessions.start_bench()
-        self._b.ensure_fps(False)                # PresentMon must run for the frame rate
-        self._bump("sessions")
-
-    @Slot()
-    def benchStop(self):
-        self._b.sessions.stop_bench()
         self._bump("sessions")
 
     # ---- 1.42.0: watching a program the person picks (engine/watch.py)

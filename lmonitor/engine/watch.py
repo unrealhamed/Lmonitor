@@ -200,7 +200,7 @@ class ProgramWatch(SessionRecorder):
     # ---- what is saved
     FRAME_KEYS = ("fps", "ft_med", "hitch", "frames", "sync", "rfps", "gen", "lat", "jit")
 
-    def _save(self, cur, end, live, bench=False):
+    def _save(self, cur, end, live):
         c, n = cur["c"], len(cur["c"]["t"])
         if sum(1 for x in c["fps"] if (x or 0) >= self.DRAWS) < self.DRAWS_SHARE * n:
             c = dict(c, **{k: [None] * n for k in self.FRAME_KEYS})

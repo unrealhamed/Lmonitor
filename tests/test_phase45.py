@@ -44,8 +44,8 @@ sess = read("lmonitor", "qt", "qml", "pages", "SessionsPage.qml")
 chk("pencil to rename, Enter saves, Esc cancels", "tools.programRename(" in sess and "onAccepted: page.saveName()" in sess
     and "Keys.onEscapePressed: page.renaming = false" in sess)
 chk("the name box reads normally in Persian", "xScale: Tr.rtl ? -1 : 1" in sess)
-chk("saved picture: its place is written, can be copied, and a Show in folder button",
-    '"Picture saved here:"' in sess and "selectByMouse: true; text: page.saved" in sess and "tools.showFile(page.saved)" in sess)
+chk("saved file: its place is written, can be copied, and a Show in folder button",
+    '"The file for an AI is saved here:"' in sess and "selectByMouse: true; text: page.saved" in sess and "tools.showFile(page.saved)" in sess)
 chk("Explorer is not opened by itself any more", "page.saved = path; tools.showFile" not in sess)
 chk("small texts 12 px (was 11)", "readonly property int fsSmall: 12" in read("lmonitor", "qt", "qml", "Lmonitor", "Tokens.qml"))
 import re
@@ -53,7 +53,7 @@ small = [f for f in ("SessionsPage.qml", "StoragePage.qml", "OptimizerPage.qml",
          if re.search(r"Tokens\.dim[^\n]*pixelSize: (9|10)\b|pixelSize: (9|10)\b[^\n]*Tokens\.dim", read("lmonitor", "qt", "qml", "pages", f))]
 chk("no grey text under 11 px on these pages %s" % (small or ""), not small)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("Persian texts", all(('"%s":' % k) in fa for k in ("Picture saved here:", "Show in folder", "Save", "Cancel")))
+chk("Persian texts", all(('"%s":' % k) in fa for k in ("The file for an AI is saved here:", "Show in folder", "Save", "Cancel")))
 chk("version 1.21.1 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 21, 1))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

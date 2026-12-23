@@ -16,6 +16,8 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Sessions: "Watch a program" in the "..." menu. Pick any open program, also one that is not a game; Lmonitor watches it until you stop it or
   close it, and shows how much of the processor and RAM it used. Such a session never counts for the usual FPS of your games
 - Sessions: the suggestion stands before the reasons, the headings under the report are bolder, and the list is not longer than the report beside it
+- Sessions: a shorter "..." menu. "Save as picture" is gone ("Share as a picture" does it), and so is "Measure FPS": every game is recorded anyway
+- Sessions: a slow moment is listed only when its reason is known; the chart still marks every one
 - Overlay: the picture of the Custom look shows its numbers under each other, so they can be read. A script's window was taken for a game called
   "Python" and got overlay settings of its own; that no longer happens, and the entry is gone
 - Sessions: Compare could say that a session no longer exists although it was in the list

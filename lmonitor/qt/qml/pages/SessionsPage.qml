@@ -40,7 +40,6 @@ Item {
     property bool moreTips: false
     property bool moreDrops: false
     property int hot: -1                   // the drop pointed out on the chart
-    property bool shooting: false          // while the picture is taken: it says which game it is
     property bool comparing: false         // ticking sessions in the list to stand beside the opened one
     property var others: []                // their ids: one = the two in detail, more = a table (engine SessionReport.compare_many)
     readonly property int most: 4          // beside the opened one: more columns could not be read
@@ -48,7 +47,6 @@ Item {
     property var cmp: ({})
     property var many: ({})
     property string saved: ""
-    property string savedKind: "picture"        // what the box above the report talks about: picture / ai
     property bool renaming: false
     property int suggested: -1              // the session Lmonitor picked to compare with (another click changes it)
     property bool noting: false             // writing the note of this session
@@ -97,29 +95,6 @@ Item {
         }
         others = o
     }
-    function savePicture() {
-        page.saved = ""                      // the box above the report goes away for the picture
-        page.shooting = true
-        flick.contentY = 0
-        Qt.callLater(function () {
-            var a = report.mapToItem(null, 0, 0), b = report.mapToItem(null, report.width, report.height)
-            var path = tools.sessionImagePath(page.rep.game || "session")
-            // The whole window content is drawn into a picture by Qt itself (exactly what is shown,
-            // also in Persian), then the report part is cut out of it. (Before, Python asked
-            // Windows for the window, and the installed program got an object that cannot draw
-            // itself: "The picture could not be saved.")
-            var root = page.Window.window ? page.Window.window.contentItem : null
-            var ok = root && root.grabToImage(function (res) {
-                var tmp = tools.tempImagePath()
-                var good = res.saveToFile(tmp) && tools.cropImage(tmp, a.x, a.y, b.x, b.y, root.width, path)
-                page.shooting = false
-                page.saved = good ? path : "!"           // then it says at the top where the picture is
-                flick.contentY = 0
-            })
-            if (!ok) { page.shooting = false; page.saved = "!" }
-        })
-    }
-
     // 1.42.0: a program the person picked is watched (engine/watch.py); when it was stopped here, its report opens
     readonly property var w: d.watch || ({})
     property bool waitWatch: false
@@ -182,16 +157,6 @@ Item {
     Column {                                                 // ---- over the list: how the frame counter is
         id: notice
         width: parent.width; spacing: 14
-        Card {                                               // the one-minute measurement: what to do now
-            objectName: "benchNote"
-            visible: !!page.d.bench
-            width: parent.width; height: visible ? 52 : 0
-            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "play"; color: Tokens.accent; size: 17 }
-            Text { x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 66 - benchStop.width - 20; elide: Text.ElideRight; color: Tokens.text
-                   text: Tr.t(page.d.bench === "running" ? "Measuring FPS. It takes one minute." : "FPS measurement: go back to your game. It starts by itself.")
-                   font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
-            Pill { id: benchStop; objectName: "benchStop"; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; small: true; label: "Cancel measuring"; onClicked: tools.benchStop() }
-        }
         Card {                                               // a program is being watched: which one, since when, and how to end it
             objectName: "watchNote"
             visible: page.w.on === true
@@ -241,9 +206,7 @@ Item {
                    text: Tr.t("Play a game for at least a minute while Lmonitor is open. Here you then see how smooth it was, and why.") }
             Text { visible: !page.d.off && !!page.d.status; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Tr.t(page.d.status || ""); color: Tokens.dim
                    font.family: Tokens.font; font.pointSize: 8.4 }
-            Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 8
-                  Pill { visible: !page.d.bench; icon: "play"; label: "Measure FPS (1 minute)"; onClicked: tools.benchStart() }
-                  Pill { id: emptyWatch; visible: !page.w.on; icon: "eye"; label: "Watch a program"; onClicked: watchMenu.openAt(emptyWatch) } }
+            Pill { id: emptyWatch; visible: !page.w.on; anchors.horizontalCenter: parent.horizontalCenter; icon: "eye"; label: "Watch a program"; onClicked: watchMenu.openAt(emptyWatch) }
         }
     }
 
@@ -439,10 +402,8 @@ Item {
         PopRow { objectName: "shareSession"; icon: "export"; text: "Share as a picture"; visible: !page.rep.live && !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(function () { page.Window.window.openShare(page.sel) }) }
         PopRow { icon: "tag"; text: page.rep.watch ? "Change the program's name" : "Change the game's name"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startName) }
-        PopRow { icon: "camera"; text: "Save as picture"; onClicked: sesMenu.pick(function () { page.savedKind = "picture"; page.savePicture() }) }
         PopRow { icon: "file"; text: "Save a file for an AI to read"; visible: !page.rep.prog; height: visible ? 36 : 0
-                 onClicked: sesMenu.pick(function () { page.savedKind = "ai"; var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 }) }
-        PopRow { icon: "play"; text: "Measure FPS (1 minute)"; visible: !page.d.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(tools.benchStart) }
+                 onClicked: sesMenu.pick(function () { var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 }) }
         PopRow { objectName: "watchProgram"; icon: "eye"; text: "Watch a program"; visible: !page.w.on; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { watchMenu.openAt(dotsBtn) }) }
         PopRow { icon: "ok"; text: "Select several sessions"; onClicked: sesMenu.pick(function () { page.comparing = false; page.selecting = true }) }
         Item { width: parent.width; height: 9; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
@@ -481,14 +442,12 @@ Item {
         Column {
             id: dcol; width: parent.width; spacing: 14
 
-            Card {                                           // where the picture went
+            Card {                                           // where the file went
                 id: savedBox
                 visible: page.saved !== ""; width: dcol.width; height: visible ? savedCol.height + 28 : 0
                 Column {
                     id: savedCol; x: 18; y: 14; width: parent.width - 36 - (openPic.visible ? openPic.width + 12 : 0); spacing: 4
-                    Txt { text: page.savedKind === "ai"
-                                ? (page.saved === "!" ? Tr.t("The file could not be saved.") : Tr.t("The file for an AI is saved here:"))
-                                : (page.saved === "!" ? Tr.t("The picture could not be saved.") : Tr.t("Picture saved here:"))
+                    Txt { text: page.saved === "!" ? Tr.t("The file could not be saved.") : Tr.t("The file for an AI is saved here:")
                           color: page.saved === "!" ? Tokens.danger : Tokens.text; font.weight: Font.DemiBold }
                     TextEdit { visible: page.saved !== "!"; width: parent.width; wrapMode: TextEdit.WrapAnywhere
                                readOnly: true; selectByMouse: true; text: page.saved; color: Tokens.sub
@@ -508,7 +467,7 @@ Item {
                     id: rcol; x: 22; y: 18; width: parent.width - 44
                     Item {                                   // ---- the game, when, and its two buttons
                         width: parent.width; height: 46
-                        GameArt { id: bigArt; visible: page.renaming || page.shooting; width: 44; anchors.verticalCenter: parent.verticalCenter; name: page.rep.game || ""; exe: page.rep.exe || ""; bench: !!page.rep.bench }
+                        GameArt { id: bigArt; visible: page.renaming; width: 44; anchors.verticalCenter: parent.verticalCenter; name: page.rep.game || ""; exe: page.rep.exe || ""; bench: !!page.rep.bench }
                         Row {
                             id: headActs
                             visible: !page.renaming
@@ -520,10 +479,9 @@ Item {
                         Column {
                             visible: !page.renaming
                             x: bigArt.visible ? 56 : 0; anchors.verticalCenter: parent.verticalCenter; width: rcol.width - x - headActs.width - 16; spacing: 1
-                            Txt { visible: page.shooting; width: parent.width; elide: Text.ElideRight; text: page.rep.game || ""; font.weight: Font.Bold }
-                            Txt { objectName: "sessionWhen"; width: parent.width; elide: Text.ElideRight; font.pointSize: page.shooting ? 9.6 : 11; font.weight: page.shooting ? Font.Normal : Font.Bold
+                            Txt { objectName: "sessionWhen"; width: parent.width; elide: Text.ElideRight; font.pointSize: 11; font.weight: Font.Bold
                                   text: Tr.line(Tr.t(page.rep.when || "") + (page.rep.live ? Tr.t("  ·  still recording") : "")) }
-                            Txt { visible: text !== "" && !page.shooting; width: parent.width; elide: Text.ElideRight; color: Tokens.sub      // the whole time, only when menus and loading were left out of "Played"
+                            Txt { visible: text !== ""; width: parent.width; elide: Text.ElideRight; color: Tokens.sub      // the whole time, only when menus and loading were left out of "Played"
                                   text: Tr.line([page.rep.title ? page.rep.game_name : "", page.rep.dur && page.rep.dur !== page.rep.played ? Tr.t("Whole session: ") + Tr.t(page.rep.dur) : ""].filter(function (x) { return x }).join("  ·  ")) }
                         }
                         Rectangle {

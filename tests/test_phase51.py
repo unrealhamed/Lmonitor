@@ -1,8 +1,5 @@
-"""v1.22.2 - "Save as picture" works in the installed program; the overlay no longer crashes.
+"""v1.22.2 - the overlay no longer crashes. ("Save as picture" went in 1.42.0: "Share as a picture" is the one way.)
 
-- error.log of the user: 'QWindow' object has no attribute 'grabWindow' - the installed program
-  got a plain window object that cannot draw itself. Now Qt draws the window content itself
-  (grabToImage) and the report part is cut out (only what is in the window: no black band).
 - error.log: "unsupported format string passed to NoneType" in the bar's FPS texts - the graph
   overlay stored a missing frame time in the same "last good number" the bar used. Now each
   keeps its own, and a missing frame time shows "-- ms"."""
@@ -17,23 +14,6 @@ def chk(name, cond):
     if cond: ok += 1; print("PASS", name)
     else: bad += 1; print("FAIL", name)
 def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
-
-sess = read("lmonitor", "qt", "qml", "pages", "SessionsPage.qml")
-chk("picture drawn by Qt itself, then cut out", "root.grabToImage(function (res)" in sess and "tools.cropImage(" in sess)
-_os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtGui import QGuiApplication, QImage, QColor
-app = QGuiApplication.instance() or QGuiApplication([])
-from lmonitor.qt.tools import Tools
-d = tempfile.mkdtemp()
-src, dst = _os.path.join(d, "w.png"), _os.path.join(d, "r.png")
-img = QImage(400, 300, QImage.Format_RGB32); img.fill(QColor("#123456")); img.save(src)
-t = Tools.__new__(Tools)
-chk("cut out the report area", Tools.cropImage(t, src, 100, 50, 300, 250, 400, dst) and QImage(dst).size().width() == 200)
-img.save(src)
-chk("a report longer than the window: only the part inside (no black band)",
-    Tools.cropImage(t, src, 0, 100, 400, 900, 400, dst) and QImage(dst).height() == 200)
-img.save(src)
-chk("mirrored (Persian) corners work too", Tools.cropImage(t, src, 300, 50, 100, 250, 400, dst) and QImage(dst).width() == 200)
 
 import lmonitor.engine as E
 E.WinApi.foreground_pid = staticmethod(lambda: 10)

@@ -96,27 +96,16 @@ class Store:
     def save(self, s, c): self.rows.append(s); return len(self.rows)
     def update(self, sid, s, c): self.rows[sid - 1] = s
 st, fps = Store(), FakeFps()
-rec = E.SessionRecorder(fps, FakeCpu(), FakeGpu(), st, enabled=lambda: False)   # recording itself off
+rec = E.SessionRecorder(fps, FakeCpu(), FakeGpu(), st)
 rec._options = lambda pid, title: type("Opt", (), {"session": lambda self, start, end: {"cap": 60, "vsync": "off"}})()      # 1.42.0
-rec.start_bench(1000.0)
-chk("benchmark waits for a game", "go back to your game" in rec.status()[0])
 t = 1000.0
 for i in range(40):
     fps.cnt[0] += 240; fps.cnt[1] += 2000.0
     rec.step(t); t += 2
-chk("one minute recorded, saved as a benchmark, recording-off does not stop it",
-    len(st.rows) == 1 and st.rows[0]["benchmark"] and 58 <= st.rows[0]["duration"] <= 62)
+rec.finish(t)
+chk("a game is recorded, without a one-minute measurement (removed in 1.42.0: every game is recorded anyway)",
+    len(st.rows) == 1 and "benchmark" not in st.rows[0] and not hasattr(rec, "start_bench"))
 chk("the game's own settings are saved with the session (1.42.0)", st.rows[0].get("opts") == {"cap": 60, "vsync": "off"})
-chk("then it is done and says so", rec.bench is None and rec.bench_done and rec.bench_done[1] == "Benchmark finished")
-rec.bench_done = None
-rec.start_bench(t)
-for i in range(3):
-    rec.step(t); t += 2
-fps.cur = None
-rec.step(t + 30)
-chk("game closed early: nothing saved, told why", len(st.rows) == 1 and "closed" in rec.bench_done[1])
-rec.start_bench(t); rec.stop_bench()
-chk("cancel: back to normal", rec.bench is None)
 chk("Lmonitor's own window is never taken for a game", "lmonitor.exe" in E.SessionRecorder.IGNORE)
 
 # ================================================================ compare / over time
@@ -152,11 +141,11 @@ bk.close()
 # ================================================================ window + texts
 q = lambda *p: read("lmonitor", "qt", "qml", *p)
 sess, about = q("pages", "SessionsPage.qml"), q("pages", "About.qml")
-chk("Sessions: benchmark button, tag, over time", "tools.benchStart()" in sess and '"Measure FPS (1 minute)"' in sess
-    and "page.rep.trend" in sess)
+chk("Sessions: over time; no FPS measurement, no second way to save a picture", "page.rep.trend" in sess and "benchStart" not in sess and "Save as picture" not in sess
+    and "openShare(page.sel)" in sess)
 chk("About: delete my history (asks first)", "backend.clearHistory()" in about and "ConfirmButton" in about)
 fa = q("Lmonitor", "fa.js")
-need = ("Measure FPS (1 minute)", "Cancel measuring", "Against your earlier sessions of this game", "Delete my history",
+need = ("Against your earlier sessions of this game", "Delete my history",
         "The graphics card worked at full power most of the time.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)

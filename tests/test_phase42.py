@@ -200,7 +200,7 @@ q = lambda *p: read("lmonitor", "qt", "qml", *p)
 sess, ovl, hwp, about, main = q("pages", "SessionsPage.qml"), q("pages", "OverlayPage.qml"), q("pages", "HardwarePage.qml"), \
     q("pages", "About.qml"), q("Main.qml")
 chk("Sessions: report, compare, picture, details on request", all(x in sess for x in (
-    "tools.sessionReport(", "tools.sessionCompare(", "tools.cropImage(", "if (!allRow.built) return []", '"not measured"')))
+    "tools.sessionReport(", "tools.sessionCompare(", "openShare(page.sel)", "if (!allRow.built) return []", '"not measured"')))
 chk("Overlay: one card for per-game settings", "backend.gameProfile" in ovl and '"profiles_on"' in ovl)
 chk("Hardware: warnings switch and recent warnings", "backend.setAlertsOn" in hwp and "backend.alerts.recent" in hwp)
 chk("About: update notes and privacy", "backend.update.notes" in about and "Your data and privacy" in about)
@@ -209,7 +209,7 @@ chk("every page is still in the window", all(('label: "%s", ' % l) in main for l
     "Hardware", "Overlay", "Sessions", "Optimizer", "Storage", "PC check", "Settings", "About")))
 fa = q("Lmonitor", "fa.js")
 need = ("Settings for each game", "Warn me about problems", "Recent warnings", "What we noticed", "Not measured",
-        "Compare with another session", "Save as picture", "Before and after", "Your data and privacy",
+        "Compare with another session", "Share as a picture", "Before and after", "Your data and privacy",
         "The game was smooth: nothing slowed it down.", "The graphics card got too hot and slowed itself down.",
         "The graphics card got hot and slowed itself down.")
 miss = [k for k in need if ('"%s":' % k) not in fa]

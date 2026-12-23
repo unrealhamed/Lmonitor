@@ -243,7 +243,6 @@ def _run():
     # icon at all and Lmonitor ran invisibly ("it does not start with Windows"). Now it
     # tries again every 2 s for 3 minutes; if there is still no taskbar, the window opens.
     bridge.window_id = int(win.winId())
-    bridge.tools.main_window = win             # "Save as picture" draws this window
     tray = _make_tray(app, win, bridge, backend, ico)
     if tray is not None:
         hook_tray(tray)

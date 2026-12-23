@@ -762,7 +762,7 @@ class SessionRecorder:
 
     # ---- one cycle
     def step(self, now):
-        if not self.enabled() and not self.bench:
+        if not self.enabled():
             self.cand = None
             if self.cur is not None:
                 self.finish(now)
@@ -772,38 +772,8 @@ class SessionRecorder:
         else:
             self._sample(now)
 
-    # ---- benchmark: one minute of the game in front, started on request
-    BENCH_SECS = 60
-    BENCH_START = 3         # s the game must be in front (time to switch back to it)
-    BENCH_WAIT = 600        # s to wait for a game before giving up
-    bench = None            # None / {"state": "waiting" | "running", "asked": t}
-    bench_done = None       # set when one finished: (session id or None, text) - the window takes it
-
-    def start_bench(self, now=None):
-        """The user pressed "Run a benchmark": the next game in front is recorded for a minute."""
-        now = time.time() if now is None else now
-        if self.cur is not None and not self.cur.get("bench"):
-            self.finish(now)                 # the normal session so far is kept
-        self.cur, self.cand = None, None
-        self.bench = {"state": "waiting", "asked": now}
-        return True
-
-    def stop_bench(self):
-        """Cancel: nothing is saved."""
-        if self.cur is not None and self.cur.get("bench"):
-            self.cur = None
-        self.bench = None
-
-    def _bench_end(self, cur, now):
-        cur["bench_left"] = 0
-        sid = self._save(cur, now, live=False, bench=True)
-        self.cur, self.bench = None, None
-        self.bench_done = (sid, "Benchmark finished")
-
     def _look_for_game(self, now):
         cur = self.fps.current()
-        if self.bench and now - self.bench["asked"] > self.BENCH_WAIT:
-            self.bench, self.bench_done = None, (None, "Benchmark cancelled: no game was started")
         if cur is None or self.taken(cur[0]) or never_game(*cur[:2]):
             self.cand = None
             return
@@ -811,8 +781,7 @@ class SessionRecorder:
         if self.cand is None or self.cand[0] != pid:
             self.cand = (pid, now)
             return
-        wait = self.BENCH_START if self.bench else self.START_AFTER
-        if now - self.cand[1] >= wait:
+        if now - self.cand[1] >= self.START_AFTER:
             base = self.fps.counters(pid)
             if base is None:
                 return
@@ -831,11 +800,9 @@ class SessionRecorder:
                     "last": base[:2], "last_frame": now, "n": 0,
                     "c": {k: [] for k in self.KEYS}, "apps": {},
                     "scans": 0, "approx": False, "hist": base[2],
-                    "sid": None, "extra": self._extra(), "bench": bool(self.bench),
+                    "sid": None, "extra": self._extra(),
                     "ptime": self._ptime(pid), "paused": False,
                     "acc": [0, 0.0, [0] * 4001, {}]}
-        if self.bench:
-            self.bench["state"] = "running"
         self.cur["opt"] = self._options(pid, self.cur["title"])
 
     PAUSE_MAX = 1800        # s a launch may draw no frames (minimized / alt-tab) and still be the same session
@@ -967,10 +934,6 @@ class SessionRecorder:
     def _drawing(self, cur, now):
         """Does the game draw? False: this moment is not recorded (it waits, or it was closed: then the session ends)."""
         if not self.fps.recent(cur["pid"], self.END_AFTER):
-            if cur.get("bench"):             # the game closed before the minute was over
-                self.cur, self.bench = None, None
-                self.bench_done = (None, "Benchmark stopped: the game was closed before the minute was over")
-                return False
             # No frames for a while. If the same launch of the game is still running (it was
             # minimized, or you alt-tabbed away) this is NOT the end of the session: nothing is
             # recorded meanwhile and it goes on when the game draws again. Before, every
@@ -1043,10 +1006,6 @@ class SessionRecorder:
             top = self._scan_apps(cur)
             if top is not None:
                 c["bg"][-1] = top               # the busiest other app at this moment ("" = none was busy)
-        if cur.get("bench"):
-            if now - cur["start"] >= self.BENCH_SECS:
-                self._bench_end(cur, now)
-            return
         if cur["n"] % self.CHECKPOINT == 0 and now - cur["start"] >= self.MIN_SECONDS:
             self._save(cur, now, live=True)   # visible in the list while playing
 
@@ -1108,7 +1067,7 @@ class SessionRecorder:
             return None
         return self._save(cur, end, live=False)
 
-    def _save(self, cur, end, live, bench=False):
+    def _save(self, cur, end, live):
         """Write the session so far (a new row, then updates of that row).
         Uses the counters kept at the last sample: PresentMon may already have
         forgotten the program when the game has just closed."""
@@ -1152,7 +1111,6 @@ class SessionRecorder:
         except Exception:
             Logger.error("session game options")
         summary["live"] = live
-        summary["benchmark"] = bool(bench)
         summary.update(self._about(cur))
         try:
             if cur["sid"] is None:
@@ -1178,11 +1136,6 @@ class SessionRecorder:
     def status(self):
         """-> (text, recording?)"""
         cur = self.cur
-        if self.bench:
-            if cur is not None and cur.get("bench"):
-                left = max(0, int(self.BENCH_SECS - (time.time() - cur["start"])))
-                return f"Measuring FPS in {cur['name']}: {left} s left", True
-            return "FPS measurement: go back to your game. It starts by itself.", False
         if not self.enabled():
             return "Session recording is off", False
         if cur is not None:
@@ -2819,9 +2772,12 @@ class SessionReport:
     @staticmethod
     def drop_groups(drops, tips=()):
         """1.42.0: the drops with the same reason together, the longest first: a game that slowed down 20 times for one reason
-        said it 20 times. A tip the report gives anyway is left out here."""
+        said it 20 times. A tip the report gives anyway is left out here. A drop without a known reason is not listed
+        (user, 2026-12-23): a row that explains nothing helps nobody; the chart still marks it."""
         out, given = {}, [list(t) for t in tips]
         for n, d in enumerate(drops or []):
+            if d.get("cause") == "unknown":
+                continue
             g = out.setdefault((d["text"][0], d.get("conf")), {"text": d["text"], "conf": d.get("conf"), "secs": 0, "items": [],
                                "tip": None if list(d.get("tip") or []) in given else d.get("tip")})
             g["secs"] += d.get("secs") or 0

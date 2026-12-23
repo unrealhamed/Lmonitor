@@ -2406,9 +2406,8 @@ class Backend:
                           "duration": self.total_time(s["duration"]),
                           "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                           "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark"))})
-        bench = self.sessions.bench
         return {"status": status, "recording": rec, "off": self.fps_notice(),
-                "bench": bench["state"] if bench else "", "watch": self.watch.view(),
+                "watch": self.watch.view(),
                 "items": items, "groups": self.session_groups()}
 
     @staticmethod
