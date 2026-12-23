@@ -129,8 +129,8 @@ chk("Diagnostics page is gone from the menu", "DiagnosticsPage.qml" not in main 
 chk("its file is removed", not _os.path.exists(_os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "DiagnosticsPage.qml")))
 rp = read("lmonitor", "qt", "qml", "pages", "ReportsPage.qml")
 # 1.41.0: the findings go into the part cards and "Good to know" (tools.reports.parts / extra)
-chk("the scan and its findings live in PC check", "tools.repScan()" in rp and "page.extra" in rp and "d.parts" in rp)
-chk("scan then report", "def repScan" in read("lmonitor", "qt", "tools.py"))
+chk("the scan and its findings live in PC check", "tools.pcCheck()" in rp and "page.extra" in rp and "d.parts" in rp)
+chk("scan then report", "def pcCheck" in read("lmonitor", "qt", "tools.py"))
 
 # ---- taskbar icon + About
 chk("built exe keeps Windows' own taskbar identity (icon, pinning)", 'if not getattr(sys, "frozen", False):\n            try:\n                cls.shell32.SetCurrentProcessExplicitAppUserModelID' in src)

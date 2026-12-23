@@ -150,5 +150,31 @@ chk("PC check: no data, no number", all(p["fig"] is None and len(p["say"]) == 1 
 allp = [cpu, hot, warm, bat, ram, two, G.storage([{"name": "C:", "mount": "C:", "free_pct": 5}, {"name": "S", "health": "Healthy"}], [])]
 chk("PC check: number labels and sentences in both languages", all(x[0] and x[1] for p in allp for x in [p["fig"]["label"]] + p["say"]))
 
+# ---- PC check: one button, one check
+import threading
+import time
+import types
+from lmonitor.qt.tools import Tools
+seen = []
+rep = types.SimpleNamespace(busy=False, build=lambda: seen.append("report"))
+def _run(fn):
+    if rep.busy:
+        return False
+    rep.busy = True
+    rep.t = threading.Thread(target=lambda: (fn(), setattr(rep, "busy", False)))
+    rep.t.start()
+    return True
+rep.run = _run
+slow, scan = types.SimpleNamespace(busy=False), types.SimpleNamespace(running=False)
+def _slow():
+    seen.append("slow"); slow.busy = True
+    threading.Timer(0.5, lambda: (seen.append("slow done"), setattr(slow, "busy", False))).start()
+scan.start = lambda: seen.append("scan")
+me = types.SimpleNamespace(_b=types.SimpleNamespace(reports=rep, slowdown=slow, scanner=scan, slowdown_start=_slow), _bump=lambda k: None)
+Tools.pcCheck(me)
+Tools.pcCheck(me)                       # a second press while it runs starts nothing
+rep.t.join(10)
+chk("one press: right now first, the scan after it, then the report; never twice", seen == ["slow", "slow done", "scan", "report"])
+
 print("%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

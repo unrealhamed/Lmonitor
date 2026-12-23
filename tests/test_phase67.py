@@ -65,7 +65,7 @@ chk("measure: real numbers of this PC", m["cpu"] is not None and m["ram_pct"] > 
 
 # ---- 2. PC check page
 pg = read(*Q, "pages", "ReportsPage.qml")
-chk("PC check: the right-now check, then the full scan", "tools.slowCheck()" in pg and "tools.repScan()" in pg)
+chk("PC check: one button for the right-now check and the full scan (1.42.0)", pg.count("onClicked: tools.pcCheck()") == 1 and "slowCheck" not in pg and "repScan" not in pg)
 chk("PC check: no unexplained 'Rebuild' button", "repBuild" not in pg and "Rebuild" not in pg)
 # 1.41.0: findings that belong to a part go into its card (a warning = C, a notice = B), the rest into "Good to know"
 chk("PC check: findings in their part card, the rest in 'Good to know'", '"Good to know"' in pg and "page.extra" in pg

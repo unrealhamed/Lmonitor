@@ -103,7 +103,7 @@ pg = {n: read(*Q, "pages", n + ".qml") for n in ("About", "ReportsPage", "Storag
 chk("pages: no old page header left", not any("PageHeader {" in t for t in pg.values()))
 chk("About: logo, updates, data and privacy list", all(x in pg["About"] for x in ("logo.png", '"Updates"', '"Your data and privacy"', "backend.clearHistory()")))
 chk("PC check: the slowing check, the full scan and the part cards (1.41.0: no score ring)",
-    all(x in pg["ReportsPage"] for x in ("tools.slowCheck()", "tools.repScan()", 'objectName: "pcParts"')) and "id: ring" not in pg["ReportsPage"])
+    all(x in pg["ReportsPage"] for x in ("tools.pcCheck()", 'objectName: "pcParts"')) and "id: ring" not in pg["ReportsPage"])
 chk("Storage: drives, caches, folders and files side by side", all(x in pg["StoragePage"] for x in ("tools.storClean(", "tools.storScanFolders()", "tools.storScanLarge()", '"Biggest folders"')))
 chk("Optimizer: presets in a row, toggles, power plan", all(x in pg["OptimizerPage"] for x in ("id: presets", "tools.optStartup(", "tools.optPower(", "tools.optUndo(")))
 chk("Network usage: days, parts of the day, programs", all(x in pg["NetUsagePage"] for x in ("dayList", "partsRow", "page.d.apps")))

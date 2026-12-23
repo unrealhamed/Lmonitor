@@ -362,24 +362,24 @@ class Tools(QObject):
 
     # ---- Reports / PC check
     @Slot()
-    def repScan(self):
-        """Scan the PC (reads only), then build the report from it."""
+    def pcCheck(self):
+        """The one check of the PC check page (reads only): first what slows the PC down right now - before the scan, so
+        the scan's own work is not in it - then the full scan, then the report from it."""
         b = self._b
 
-        def work():
-            b.scanner.start()
+        def wait(busy, most):
             t0 = time.time()
             time.sleep(0.3)
-            while b.scanner.running and time.time() - t0 < 180:
+            while busy() and time.time() - t0 < most:
                 time.sleep(0.3)
-            b.reports.build()
-        b.reports.run(work)
-        self._bump("reports")
 
-    @Slot()
-    def slowCheck(self):
-        """PC check: watch the PC for a few seconds and say what slows it down right now."""
-        self._b.slowdown_start()
+        def work():
+            wait(lambda: b.slowdown.busy, 60)
+            b.scanner.start()
+            wait(lambda: b.scanner.running, 180)
+            b.reports.build()
+        if b.reports.run(work):
+            b.slowdown_start()
         self._bump("reports")
 
     @Slot(str)

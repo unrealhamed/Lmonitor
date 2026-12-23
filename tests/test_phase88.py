@@ -109,14 +109,14 @@ chk("Home's PC check row follows the worst grade", '"Needs attention", "B": "Kee
 chk("What's New no longer speaks of a check score", "PC check score" not in read("lmonitor", "engine", "appinfo.py"))
 
 # ---- the page
-chk("the grade banner holds Full scan and the last scan's time (1.41.1)", rp.index('objectName: "pcVerdict"') < rp.index('Tr.t("Last check: ")') < rp.index('objectName: "fullScan"') < rp.index('objectName: "pcParts"')
+chk("the panel: the grade, the last check's time, the one button (1.42.0)", rp.index('objectName: "pcVerdict"') < rp.index('Tr.t("Last check: ")') < rp.index('objectName: "pcCheck"') < rp.index('objectName: "pcParts"')
     and "property Component acts" not in rp)
-chk("order: the sentence, 'slow right now' beside it (1.42.0), the parts, then Good to know",
-    rp.index('objectName: "pcVerdict"') < rp.index('objectName: "slowCard"') < rp.index('objectName: "pcParts"')
-    < rp.index('objectName: "goodToKnow"'))
+chk("order: the sentence, 'right now' under it, Good to know, the parts beside them (1.42.0)",
+    rp.index('objectName: "pcVerdict"') < rp.index('objectName: "slowCard"') < rp.index('objectName: "goodToKnow"')
+    < rp.index('objectName: "pcParts"'))
 chk("C cards highlighted, B / C why + action", 'visible: modelData.grade === "C"' in rp and "page.both(modelData)" in rp and "pc.bad && index === 0" in rp and "page.act(modelData.action)" in rp)
-chk("the legend always in the 'Part by part' header", 'Tr.t("A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet")' in rp)
-chk("grade letters are never translated", "text: modelData.grade || \"–\"" in rp and 'letter: page.worst || "–"' in rp)
+chk("the legend is always there", 'Tr.t("A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet")' in rp)
+chk("grade letters are never translated", "text: modelData.grade || \"–\"" in rp and 'text: page.worst || "–"' in rp)
 chk("the small charts are labelled", "page.both(modelData.chart)" in rp)
 chk("battery note when it is never reported", 'objectName: "batteryNote"' in rp)
 chk("the report can still be saved", 'tools.repSave("html")' in rp and 'tools.repSave("json")' in rp and "tools.repOpen()" in rp)
@@ -124,9 +124,9 @@ chk("only the design system's colours", not re.search(r'"#[0-9A-Fa-f]{3,8}"', rp
 fa = read(*Q, "Lmonitor", "fa.js")
 chk("Persian legend: the user's words, Latin letters",
     '"A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet": "A = خوب · B = زیر نظر · C = نیاز به توجه · – = داده‌ی کافی نیست"' in fa)
-need = ("Full check", "Run the 5-minute test", "See what uses RAM", "Free up space", "Open settings", "Keep an eye on it", "of", "days",
-        "Battery: Windows does not say how healthy this battery is, so it has no grade.", "The full check runs by itself once a day.",
-        "Nothing else needs your attention.", "No full check yet. It runs by itself, or press \"Full check\" at the top.")
+need = ("Check again", "Run the 5-minute test", "See what uses RAM", "Free up space", "Open settings", "Keep an eye on it", "of", "days",
+        "Battery: Windows does not say how healthy this battery is, so it has no grade.", "Good to know",
+        "Nothing else needs your attention.", "Not checked yet. It runs by itself once a day, or press \"Check now\".")
 miss = [k for k in need if ('"%s":' % k.replace('"', '\\"')) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 fe = read("docs", "FEATURES.md")

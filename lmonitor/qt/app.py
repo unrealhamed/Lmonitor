@@ -104,10 +104,10 @@ def _make_tray(app, win, bridge, backend, ico):
     a_ovl.triggered.connect(lambda on: bridge.setOverlayOn(bool(on)))
     a_exit.triggered.connect(app.quit)
 
-    def why_slow():                    # the PC check's "right now" check, started at once
+    def why_slow():                    # the PC check, started at once: "right now" is its first answer
         show_window()
         bridge.pageRequested.emit("PC check")
-        bridge.tools.slowCheck()
+        bridge.tools.pcCheck()
     a_slow.triggered.connect(why_slow)
     menu.aboutToShow.connect(menu_texts)
     tray.activated.connect(lambda r: show_window() if r in (

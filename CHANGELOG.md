@@ -6,8 +6,10 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 ## 1.42.0
 - PC check: each part shows one big number, what it means and a picture of it (a column for each game, or bars for drives, battery and fans).
   The page fills the window instead of leaving it half empty, and fits a small window almost without scrolling
+- PC check: one button checks everything: what slows the PC down right now, then every part. The two boxes on top became one narrow panel
+  beside the parts, with how busy the PC is this moment
 - PC cooling is a page of its own under Hardware: the cooling test, and beside the saved tests a small card that says if the PC still cools as in
-  its first week. PC check no longer repeats it, and its two questions on top are one short row each
+  its first week. PC check no longer repeats it
 - Overlays can be dragged with the mouse only while Lmonitor's own window is in front, never by accident in a game (no top edge, no Ctrl, no button)
 - Optimizer: Battery saver works on laptops that have only their maker's power modes; it also lets Windows save energy as soon as the charger is
   out. Not shown on a desktop PC
@@ -24,7 +26,6 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Sessions: how long each game was played and a small picture of its FPS stand in the list; the game's own icon; the highest CPU, GPU and hot
   spot temperature and the average of all of them; up to five sessions side by side. Games are always recorded, the switch for it is gone
 - Cooling test: three numbered steps, a short "ready?" list and one big start button; while it runs, Stop is on top
-- PC check: "Is your PC healthy?" and "Is it slow right now?" stand on top, each with its own button
 - Live graphs: ready-made graphs in three groups (while you play, one part, compare the parts); the network left the chart, its speed is at the
   bottom of the page
 - Network usage: 7 / 15 / 30 days stand in the list they change. Storage: "Check again" stands beside the files it checks

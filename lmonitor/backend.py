@@ -1010,7 +1010,7 @@ class Backend:
                         "why": "That is healthy." if h >= 80 else "It is a little worn: it lasts a shorter time without the charger than when new.",
                         "go": "Your PC", "icon": "battery"})
         if not self.scanner.issues:
-            out.append({"sev": "info", "text": "Your PC has not been checked yet.", "why": "The check takes about a minute and changes nothing.", "go": "PC check", "icon": "shield"})
+            out.append({"sev": "info", "text": "Your PC has not been checked yet.", "why": "The check takes less than a minute and changes nothing.", "go": "PC check", "icon": "shield"})
         return out
 
     def insights(self, now=None):
