@@ -53,11 +53,15 @@ Item {
 
     onItemsChanged: {
         var ids = items.map(function (x) { return x.id })
-        if (ids.indexOf(sel) < 0) sel = ids.length ? ids[0] : -1
+        // the newest one at first; coming back here from another page: the one that was open (tools remembers it)
+        var was = sel
+        if (ids.indexOf(sel) < 0) sel = tools.sessionStart(ids)       // (its report is read by onSelChanged)
+        else tools.sessionOpened(sel, ids[0])
         var left = others.filter(function (x) { return ids.indexOf(x) >= 0 })
-        if (left.length !== others.length) others = left; else reload()
+        if (left.length !== others.length) others = left; else if (sel === was) reload()
     }
-    onSelChanged: { sesMenu.close(false); moreTips = false; bodyIn.restart(); saved = ""; renaming = false; noting = false; reload(); playIn() }
+    onSelChanged: { if (sel >= 0 && items.length) tools.sessionOpened(sel, items[0].id)
+                    sesMenu.close(false); moreTips = false; bodyIn.restart(); saved = ""; renaming = false; noting = false; reload(); playIn() }
     onOthersChanged: reload()
     function reload() {
         rep = sel >= 0 ? tools.sessionReport(sel) : ({})
@@ -280,6 +284,8 @@ Item {
             readonly property var all: page.cur ? page.cur.sessions : []
             activeFocusOnTab: true
             onActiveFocusChanged: if (activeFocus) { mark = Math.max(0, all.findIndex(function (s) { return s.id === page.sel })); see() }
+            // coming back to an older session: the list shows it, not its top
+            Timer { running: true; interval: 150; onTriggered: { listCard.mark = Math.max(0, listCard.all.findIndex(function (s) { return s.id === page.sel })); listCard.see() } }
             function move(d) { Motion.keys = true; mark = Math.max(0, Math.min(all.length - 1, mark + d)); see() }
             function see() {
                 var it = sesRep.itemAt(mark)

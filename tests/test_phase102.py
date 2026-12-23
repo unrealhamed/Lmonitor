@@ -103,6 +103,17 @@ chk("best is marked once", [c["best"] for c in row] == [True, False, False, Fals
 chk("the same numbers: no best", not any(c["best"] for r in m["rows"] if r["label"] == "GPU hottest" for c in r["cells"]))
 chk("another game cannot be beside it", not R.compare_many(s(1), [s(2), s(3, game="x.exe")])["ok"])
 
+from lmonitor.qt.tools import Tools as TL
+ns = type("N", (), {"_sess_open": None})()
+start = lambda ids: TL.sessionStart(ns, ids)
+chk("Sessions starts with the newest one", start([9, 8, 7]) == 9 and start([]) == -1)
+TL.sessionOpened(ns, 7, 9)
+chk("coming back: the session that was open", start([9, 8, 7]) == 7)
+chk("a new game was played, or the open one was deleted: the newest", start([10, 9, 8, 7]) == 10 and start([9, 8]) == 9)
+
+bs = open("lmonitor/backend.py", encoding="utf-8").read(); gr_ = bs[bs.index("def session_groups"):bs.index("def session_groups") + 2600]
+chk("the list never reads samples on the window's thread", "self.session_spark(" not in gr_ and "self._sparks.get(" in gr_)
+
 # ---- 5. the pages
 se, gr, pc, st, nu, co, hm = (rd("pages", x) for x in ("SessionsPage.qml", "GraphsPage.qml", "ReportsPage.qml", "StoragePage.qml", "NetUsagePage.qml", "CoolingTestPage.qml", "PersonalizePage.qml"))
 chk("graphs: no network line or set", '"net_down", title' not in gr and '"Network", ' not in gr and "graphNet" in gr)

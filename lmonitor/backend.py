@@ -2470,19 +2470,25 @@ class Backend:
                                    and bool(self._smart_known(i, o).get("fgen")) == bool((self._smart_known(sid, sm) or {}).get("fgen"))])      # 1.42.0
 
     def _smart_all(self):
-        """Works out the older sessions the list still needs (about 10 ms each)."""
+        """Works out the older sessions the list still needs (about 10 ms each), with a breath after each one: the window
+        draws in between. The small lines first, the newest session first: they are what the list shows."""
         rows = sorted(self.session_store.list(), key=lambda x: x["start"])
+        for x in reversed(rows):
+            if not x["summary"].get("live") and x["id"] not in self._sparks:
+                self.session_spark(x["id"])
+                time.sleep(0.004)
         for k, x in enumerate(rows):
             sm = x["summary"]
             if not sm.get("live") and x["id"] not in self._smart and (sm.get("smart") or {}).get("v") != SessionSmart.VERSION:
                 self.session_smart(x["id"], sm, [y["summary"] for y in rows[:k] if y["game"] == x["game"]])
+                time.sleep(0.004)
 
     def smart_warm(self):
-        """The same on a thread of its own (the page asks): the window never waits for it."""
+        """The same on a thread of its own (a moment after the start, and when the page asks): the window never waits for it."""
         if self._smart_busy:
             return
-        need = [x for x in self.session_store.list() if not x["summary"].get("live") and x["id"] not in self._smart
-                and (x["summary"].get("smart") or {}).get("v") != SessionSmart.VERSION]
+        need = [x for x in self.session_store.list() if not x["summary"].get("live") and (x["id"] not in self._sparks
+                or x["id"] not in self._smart and (x["summary"].get("smart") or {}).get("v") != SessionSmart.VERSION)]
         if not need:
             return
         self._smart_busy = True
@@ -2518,7 +2524,7 @@ class Backend:
                                   "duration": SessionView.clock(s["duration"]),
                                   "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                                   "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")), "note": sm.get("note") or "",
-                                  "spark": [] if sm.get("live") else self.session_spark(s["id"])})
+                                  "spark": [] if sm.get("live") else self._sparks.get(s["id"]) or []})      # (smart_warm reads them)
             g["total"] += s["duration"] or 0
             g["last_start"] = max(g["last_start"], s["start"])
             g["summaries"].append(sm)

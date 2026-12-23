@@ -34,6 +34,13 @@ class Tools(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(600)
         self._timer.timeout.connect(self._poll)
+        QTimer.singleShot(4000, self, self._warm)      # after the opening: the first visit to Sessions finds its list ready
+
+    def _warm(self):
+        try:
+            self._b.smart_warm()
+        except Exception:
+            Logger.error("qt tools warm")
 
     # ---- state the pages read
     def _get(self, name):
@@ -179,6 +186,22 @@ class Tools(QObject):
             # report) every second while a game is recorded - 200 sessions = ~20 ms on the UI thread
             text = re.sub(r"\d", "", text)
         return (b.sessions.version, text, rec, b.fps_notice(), self._sess_gen, getattr(b, "smart_gen", 0))
+
+    # ---- which session is open (until the app closes): the page is built again at every visit
+    _sess_open = None               # (its id, the newest id then)
+
+    @Slot(int, int)
+    def sessionOpened(self, sid, newest):
+        self._sess_open = (sid, newest)
+
+    @Slot("QVariantList", result=int)
+    def sessionStart(self, ids):
+        """The session the page starts with: the one that was open, unless a newer one came since or it was deleted."""
+        ids = [int(i) for i in ids]
+        if not ids:
+            return -1
+        sid, newest = self._sess_open or (-1, -1)
+        return sid if sid in ids and newest == ids[0] else ids[0]
 
     _sess_gen = 0
     _cool_gen = 0
