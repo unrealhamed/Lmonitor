@@ -133,20 +133,12 @@ class SystemInfo:
             threading.Thread(target=self._collect, daemon=True).start()
 
     @staticmethod
-    def _powershell(script, timeout=12):
-        return powershell(script, timeout)
+    def _powershell(script, timeout=12, strict=False):
+        return powershell(script, timeout, strict=strict)
 
     @classmethod
     def _json_t(cls, script, timeout):
-        out = cls._powershell(script, timeout)
-        if not out:
-            return []
-        data = json.loads(out)
-        return data if isinstance(data, list) else [data]
-
-    @classmethod
-    def _json(cls, script):
-        out = cls._powershell(script)
+        out = cls._powershell(script, timeout, True)
         if not out:
             return []
         data = json.loads(out)

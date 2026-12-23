@@ -13,13 +13,6 @@ sys.modules["tkinter"] = None
 from lmonitor.backend import Backend
 from lmonitor import engine as E
 b = Backend()
-b.settings.data["show"] = {k: True for k in E.Metrics.KEYS}
-chk("density detailed detected", b.density() == "detailed")
-chk("set_density compact", b.set_density("compact") and b.density() == "compact")
-chk("set_density balanced", b.set_density("balanced") and b.density() == "balanced")
-chk("unknown density refused", not b.set_density("x"))
-b.set_show("fps", False)
-chk("manual change -> custom", b.density() == "")
 # 1.19: one design ("Slate") in two modes
 d = b.ui_style("dark", "mint")
 chk("dark mode + mint", d["bg0"] == "#0E1014" and d["accent"] == "#4FD1B0" and d["light"] is False)

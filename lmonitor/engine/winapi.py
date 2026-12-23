@@ -10,7 +10,6 @@ import subprocess
 import sys
 import threading
 import time
-import traceback
 from ctypes import wintypes
 import psutil
 from lmonitor.engine.base import Logger, Paths, sys32
@@ -82,6 +81,10 @@ class WinApi:
     @classmethod
     def single_instance(cls):
         """Exit if this program is already running."""
+        k = cls.kernel32
+        k.CreateMutexW.restype = wintypes.HANDLE
+        k.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
         tries = 10 if "--elevated" in sys.argv else 1  # old copy may be closing
         for _ in range(tries):
             # a run from the source (tools/dev.py) may stand beside the installed app: it has its own settings
@@ -89,6 +92,9 @@ class WinApi:
                                                    "LmonitorDev" if os.environ.get("LMONITOR_DEV_CTL") else "LmonitorOverlay")
             if cls.kernel32.GetLastError() != 183:  # 183 = already running
                 return
+            if cls._mutex:                      # let go of it: held here it would live on after the old copy closed
+                k.CloseHandle(cls._mutex)
+                cls._mutex = None
             time.sleep(0.5)
         sys.exit(0)
 
@@ -483,24 +489,5 @@ class LibreHardwareHost:
                     break
         except Exception:
             Logger.error("enable extra sensors")
-
-    @hw_locked
-    def dump(self):
-        """Every sensor as text lines (for the troubleshooting report)."""
-        lines = []
-        if self.computer is None:
-            return lines
-        try:
-            for hw in self.computer.Hardware:
-                hw.Update()
-                lines.append(f"[{hw.HardwareType.ToString()}] {hw.Name}")
-                for x in hw.Sensors:
-                    lines.append(
-                        f"  {x.SensorType.ToString():12} {x.Name:34} {x.Value}")
-                lines.append("")
-        except Exception:
-            lines.append(traceback.format_exc())
-        return lines
-
 
 # =============================================================== Slow readings

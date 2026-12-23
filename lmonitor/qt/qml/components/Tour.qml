@@ -140,7 +140,7 @@ Item {
             if (Math.abs(th - h) > 0.5) th = h
         }
         property real wave: 1
-        function greet() { waveAnim.stop(); wave = 1; if (!Motion.still && !Motion.lowEnd) waveAnim.start() }
+        function greet() { waveAnim.stop(); wave = 1; if (!Motion.still && !Clock.lowEnd) waveAnim.start() }
         SequentialAnimation { id: waveAnim; loops: 3
             PauseAnimation { duration: 420 }
             NumberAnimation { target: ring; property: "wave"; from: 0; to: 1; duration: 1100; easing.type: Easing.OutCubic } }

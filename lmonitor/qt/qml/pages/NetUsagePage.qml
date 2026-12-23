@@ -3,7 +3,6 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 import "../components/scale.js" as Scale
-import "../yourpc/parts"
 
 // Network usage (opened from the Network section on Home): right now - both speeds with their
 // last minute, the connection (adapter, type, link speed) and the totals since start-up and
@@ -16,10 +15,7 @@ Item {
     readonly property var d: backend.netUsage
     readonly property bool ready: d.state === "ready"
     readonly property var ranges: [7, 15, 30]
-    readonly property color cDown: Tokens.ypIn
-    readonly property color cUp: Tokens.ypOut
     readonly property var n: backend.dashboard && backend.dashboard.network ? backend.dashboard.network : ({})
-    readonly property int g: Tokens.gap
     Component.onCompleted: backend.setNetUsageOpen(true)
     Component.onDestruction: backend.setNetUsageOpen(false)
 

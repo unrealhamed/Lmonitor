@@ -102,7 +102,8 @@ def _make_tray(app, win, bridge, backend, ico):
 
     a_open.triggered.connect(show_window)
     a_ovl.triggered.connect(lambda on: bridge.setOverlayOn(bool(on)))
-    a_exit.triggered.connect(app.quit)
+    told = []
+    a_exit.triggered.connect(lambda: (told.append(1), app.quit()))      # (no "still on" message while it closes)
 
     def why_slow():                    # the PC check, started at once: "right now" is its first answer
         show_window()
@@ -116,7 +117,6 @@ def _make_tray(app, win, bridge, backend, ico):
     tray.setContextMenu(menu)
     tray.show()
     app._tray_menu = menu              # keep references alive
-    told = []
 
     def on_visibility(_v=None):
         if not win.isVisible() and not told:
@@ -203,6 +203,27 @@ def _run():
             _fail("The graph overlay failed to load (see the QML errors above). "
                   "The main window still works.")
             break
+    # a display added, removed or with another resolution: the overlays go back to their places on the screen
+    known, later = [], QTimer(app)
+    later.setSingleShot(True)
+    later.setInterval(300)
+
+    def screens_settled():
+        for h in [host] + list(bridge.hud_hosts):
+            h.apply()
+        bridge.screensChanged.emit()
+
+    def screens_changed(*_):
+        now = app.screens()
+        for s in now:
+            if s not in known:
+                s.geometryChanged.connect(later.start)
+        known[:] = now
+        later.start()
+    later.timeout.connect(screens_settled)
+    for sig in (app.screenAdded, app.screenRemoved, app.primaryScreenChanged):
+        sig.connect(screens_changed)
+    screens_changed()
     if not ico.isNull():                         # taskbar / Alt+Tab icon of the main window
         engine.rootObjects()[0].setIcon(ico)
     app.aboutToQuit.connect(bridge.stop)

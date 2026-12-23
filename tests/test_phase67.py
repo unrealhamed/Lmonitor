@@ -96,7 +96,7 @@ chk("idle (nothing on screen): CPU sensors at the sampler's pace, board sensors 
     "else self.IDLE_PERIOD if self.idle else 1.0" in be and "if self.idle:" in be and "IDLE_PERIOD = 3.5" in be)
 br_src = read("lmonitor", "qt", "bridge.py")
 chk("overlay bar: FPS 5 times a second only while a game draws frames", 'game = fps_in_bar and (texts.get("fps") or ("N/A",))[0] != "N/A"' in br_src
-    and "wait = self.BAR_FPS_PERIOD if game else" in br_src)
+    and "next_bar = now + (self.BAR_FPS_PERIOD if game else" in br_src)
 chk("overlay bar: the same numbers are not drawn again", "if data == self._ov:" in br_src)
 chk("the sampler says when Lmonitor is idle", "self._b.idle = not busy" in read("lmonitor", "qt", "bridge.py"))
 

@@ -8,7 +8,6 @@ library cost ~50 ms every 2 s, so only this one call is made here.
 hot_spot() -> °C or None (no NVIDIA driver, the card does not report it, any error)."""
 import ctypes
 
-_ID_QUERY = None
 _INIT = 0x0150E828
 _ENUM = 0xE5AC921F
 _THERMAL = 0x65FE3AAD

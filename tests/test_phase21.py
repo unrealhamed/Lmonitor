@@ -44,9 +44,6 @@ chk("wrong SHA-256 is rejected", raises(lambda: U.download(U.latest("1.15.2", op
 chk("wrong size is rejected", raises(lambda: U.download(U.latest("1.15.2", opener(release(size=5, digest=good))), d, opener(SETUP))))
 chk("bad download leaves no .part file behind", not [f for f in _os.listdir(d) if f.endswith(".part")])
 
-cmd = U.install_command(r"C:\t\setup.exe", r"C:\p\Lmonitor.exe")
-chk("install command runs silently, then starts the app", "/SILENT" in cmd and cmd.rstrip().endswith('start "" "C:\\p\\Lmonitor.exe"'))
-
 # GitHub API says "403 rate limit exceeded" (60 requests/hour per IP): use the releases/latest redirect instead
 import urllib.error
 class Redirected(io.BytesIO):

@@ -127,7 +127,7 @@ E._patch("PresentQueue", FakeQ)
 w = F(); w.flush_session = lambda n=None: 0; w._started, w._want_t = time.time() - 6, time.time()
 w._program_in_front = lambda: False; w._restart_if_dead(Dead(), time.time())
 chk("only the desktop in front: nothing is listened to", began == [] and w.direct is None)
-w._program_in_front = lambda: True; w._restart_if_dead(Dead(), time.time())
+w._program_in_front = lambda: True; w.proc = Dead(); w._restart_if_dead(w.proc, time.time())
 chk("PresentMon gives nothing for 4 s: the frames are read directly", began == [1] and w.direct is not None)
 w._names[77] = "game.exe"; q0 = time.perf_counter() - 2.0
 for i in range(200): w._direct_frame(77, 1, q0 + i * 0.01)

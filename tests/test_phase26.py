@@ -51,7 +51,7 @@ class FakeGpu:
 
 class FakeFps:
     alive = True
-    def recent_stats(self, since, fps_window=1.0): return (120.0, 25.0)
+    def recent_stats(self, since): return (120.0, 25.0)
 
 
 def make(window):
@@ -136,12 +136,11 @@ WinApi.foreground_pid = real_fg
 hud = read("lmonitor", "qt", "qml", "components", "GraphHud.qml")
 chk("one sliding picture per chart (painted only on new data)", "renderStrategy: Canvas.Immediate" in hud
     and "plot.drawnEnd = hud.endMs" in hud)
-chk("about 60 steps a second (30 on a weak PC), not every screen refresh", "Clock.lowEnd ? 33 : 16" in hud
+chk("about 60 steps a second (30 on a weak PC), not every screen refresh", "Clock.lowEnd ? 33 : Math.max(16," in hud
     and "FrameAnimation" not in hud)
 chk("power saver: nothing moves", 'readonly property bool smooth: (style.hud_motion || "smooth") === "smooth"' in hud)
 ov = read("lmonitor", "qt", "overlay.py")
 chk("grab check: no Ctrl, no top edge (1.42.0)", "def _grab_check" in ov and "VK_CONTROL" not in ov and "HANDLE" not in ov)
-chk("place from the preview", "def place(self, fx, fy)" in ov)
 win = read("lmonitor", "qt", "qml", "HudWindow.qml")
 chk("the window takes the mouse only while it is grabbed", "enabled: w.st.grab" in win)
 page = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")       # 1.41.0: the Graph preset there
@@ -149,9 +148,6 @@ chk("no large preview to drag in any more (1.41.1)", "backend.placeHud(" not in 
 chk("real time in the time-span choice", '["10 s", "1 min"]' in page)
 chk("the page's preview reads nothing (1.41.1: fixed sample charts)", "setHudPageOpen" not in page and "backend.sampleHuds" in page)
 
-# ---- the place math (HudHost.place / relative) without a screen
-from lmonitor.qt import overlay as ovm
-chk("place() clamps to the screen", "max(0.0, min(1.0, fx))" in ov)
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

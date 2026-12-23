@@ -143,8 +143,8 @@ Item {
     Component.onDestruction: backend.setYourPcOpen(false)
     // Motion.active (the clock of everything that moves) is set by Main.qml: only while this
     // page is the one shown, the window is on screen and no full-screen game is in front
-    // 1.41.0: nothing moves on its own only in Lite mode for older PCs (Settings > Appearance)
-    Binding { target: Motion; property: "reduced"; value: page.cfg.ui_solid === true }
+    // 1.41.0: nothing moves on its own only in Lite mode for older PCs (Settings > Appearance) or with animations off in Windows
+    Binding { target: Motion; property: "reduced"; value: page.cfg.ui_solid === true || page.cfg.sys_anim === false }
     Binding { target: Motion; property: "saver"; value: page.cfg.motion === "saver" }
 
     // ---------------------------------------------------------------- on the window's toolbar

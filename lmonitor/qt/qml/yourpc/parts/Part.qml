@@ -12,11 +12,10 @@ Item {
     property bool hovered: false
     property bool dimmed: false                 // another part is open
     property bool selected: false               // this part is open
-    property bool introRun: false
     property real lift: hovered && !dimmed ? 1 : 0
-    Behavior on lift { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on lift { NumberAnimation { duration: Motion.ms(300); easing.type: Easing.OutCubic } }
     property real dim: dimmed && !selected ? 1 : 0
-    Behavior on dim { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
+    Behavior on dim { NumberAnimation { duration: Motion.ms(450); easing.type: Easing.InOutQuad } }
     property real enter: 1                      // 0 = not shown yet (intro)
     property real ox: 0                         // moved out of place (the launch intro's exploded view)
     property real oy: 0

@@ -4,6 +4,17 @@ What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.42.0
+- Lighter: on a fast screen (over 90 Hz) the pages with moving charts were drawn with every frame of the screen, twice as often as they moved.
+  Home, Graphs and Network usage now need about half the processor, and the Dashboard overlay about a sixth (measured on a 144 Hz laptop)
+- Lighter: an overlay that is switched off gives its graphics memory back, the bar beside a graph is read at its own pace, and nothing is read
+  or worked out for a window that nobody sees. The installed program is about 10 MB smaller
+- The overlays go back to their place when a display is added, removed or gets another resolution
+- "Animations off" in Windows now also stops the fans and the air on Home
+- A known mandatory update no longer gets stuck when its signed file cannot be read for a moment
+- Fixed on the way: a damaged undo list or scan list no longer stops anything (it is kept aside), a game that was closed after a few seconds does
+  not stay "running" in the list, "could not look" is no longer shown as "nothing found" in the PC check, long drive names no longer cover the
+  free space, a report hides user names with a space in them, the PC going to sleep ends a cooling test,
+  and the Classic page no longer says "Processor changed" when only its name was written in another way
 - PC check: each part shows one big number, what it means and a picture of it (a column for each game, or bars for drives, battery and fans).
   The page fills the window instead of leaving it half empty, and fits a small window almost without scrolling
 - PC check: a game's column stands out in every card and says which game it is; a click opens that session. The fan bars are drawn against a

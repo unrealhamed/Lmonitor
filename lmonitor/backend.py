@@ -20,9 +20,9 @@ from lmonitor.graphs import GraphHistory
 from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
-                             Logger, MemoryReader, ReportBuilder,
+                             Logger, MemoryReader,
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
-                             Theme, WinApi, GameSettings, fmt_net, Profiles, OverlayPresets, NetUsage, NetMeter, WhatsNew,
+                             Theme, WinApi, GameSettings, fmt_net, OverlayPresets, NetUsage, NetMeter, WhatsNew,
                              Alerts, SessionReport, SessionSmart, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
                              DriveTemps, OverlaySample)
 
@@ -30,7 +30,6 @@ HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
            ("Storage", "rows_storage"), ("Network", "rows_network"),
            ("Sensors", "rows_sensors"), ("System", "rows_system"))
 HIST = 62            # samples for a sparkline: 60 shown + the ones sliding in and out
-RANGES = (("Real time", 0), ("1 min", 60))     # time spans of every chart in the window
 
 
 class Backend:
@@ -39,11 +38,9 @@ class Backend:
         self.host = LibreHardwareHost()
         self.cpu = CpuReader(self.host)
         self.gpu = GpuReader(self.host)
-        Theme.apply_vendor(self.gpu.vendor())
         self.memory = MemoryReader()
         self.fps = FpsMonitor()
         self.graphs = GraphHistory()
-        self.graph_fans = False         # fan RPM is read only while the Graphs page is open
         self.scanner = DiagRunner(ScanStore())
         self.telemetry = Telemetry(self.host, self.cpu, self.gpu, self.memory)
         self.telemetry.set_interval(self.settings["refresh"])
@@ -325,7 +322,6 @@ class Backend:
         # kept in netmeter.db across restarts; read from there at most once a minute)
         net = tel.network
         main = net.main_adapter()
-        now_t = time.time()
         network = {"down": s.get("net_down"), "up": s.get("net_up"),
                    "adapter": main[0] if main else "",
                    "kind": getattr(net, "kinds", {}).get(main[0], "") if main else "",
@@ -434,7 +430,9 @@ class Backend:
     _safe_bg, _safe_found = None, ""
 
     def _safe_scan(self):
-        self._safe_found = SafeMode.running()
+        found = SafeMode.running()
+        if found is not None:                   # not readable for once: safe mode stays as it was
+            self._safe_found = found
 
     def safe_tick(self, now=None):
         """Every 5 s: is a protected game running? Then stop using the sensor driver."""
@@ -487,6 +485,10 @@ class Backend:
         try:
             self.cpu._bg.period = (CpuReader.GAME_PERIOD if game_fps is not None
                                    else self.IDLE_PERIOD if self.idle else 1.0)
+            # the network and the graphics card too: with nothing on screen they were still read every second
+            slow = self.IDLE_PERIOD if self.idle and game_fps is None else 1.0
+            self.telemetry.network._bg.period = slow
+            self.gpu._reader().period = slow
         except Exception:
             pass
         if self.settings["alerts_on"]:
@@ -879,11 +881,11 @@ class Backend:
 
     def restart_presentmon(self):
         """The "--" fix for FPS: start the frame counter again (on the caller's thread)."""
+        self._fps_try = time.monotonic()        # (ensure_fps on another thread must not start one while this one ends)
         try:
             self.fps.stop()
         except Exception:
             pass
-        self._fps_try = 0.0
         self._fps_off = None                    # a new try: the notice waits for its result
         self.fps.start()
         return self.fps.alive
@@ -982,7 +984,6 @@ class Backend:
 
     def _baseline_now(self):
         inf = self.telemetry.info
-        mem = (self.telemetry.snap or {}).get("g_mem")
         return {"driver": inf.nvidia_driver or (inf.gpu_drivers[0][1] if inf.gpu_drivers else ""),
                 "windows": windows_build(), "cpu": self.host.cpu_name_raw or inf.cpu_registry or "",
                 "gpu": self.gpu.display_name() or "", "ram_gb": round(psutil.virtual_memory().total / 1024 ** 3)}
@@ -1148,9 +1149,6 @@ class Backend:
     def forget_game(self, exe):
         self.settings.forget_game(exe)
 
-    def forget_game_profile(self):
-        self.settings.forget_game(self.settings.game)
-
     def graph_series(self, seconds):
         """Lines for the charts of the window. seconds = 0: real time (the last 10 s, from
         the 4-a-second readings); else that many seconds in 60 slots.
@@ -1180,7 +1178,7 @@ class Backend:
     def version(self):
         return AppInfo.VERSION
 
-    def dashboard(self, range_index=0):
+    def dashboard(self):
         """Everything the dashboard shows, as plain data. Missing values are
         None and the matching status is "none" - never a made-up number."""
         tel = self.telemetry
@@ -1460,13 +1458,21 @@ class Backend:
             pass
         return True
 
+    def _take(self, cfg):
+        """The checked settings of `cfg`, a changed copy. Only what is different now is written: another thread may have
+        noted something of its own meanwhile (a game's name, the scan's version)."""
+        data = self.settings.data
+        for k, v in Settings._clean(cfg).items():
+            if k not in data or data[k] != v and (k in Settings.DEFAULTS):
+                data[k] = v
+
     def set_setting(self, key, value):
         """Set one setting through the engine's validation. -> True if known."""
         if key not in Settings.DEFAULTS:
             return False
         cfg = deepcopy(self.settings.data)
         cfg[key] = value
-        self.settings.data.update(Settings._clean(cfg))
+        self._take(cfg)
         self.settings.note_change([key])
         if key == "profiles_on" and not value and self.settings.game:
             self.game = None
@@ -1482,7 +1488,7 @@ class Backend:
             return False
         cfg = deepcopy(self.settings.data)
         cfg.update(values)
-        self.settings.data.update(Settings._clean(cfg))
+        self._take(cfg)
         self.settings.note_change(list(values))
         self.overlay_changed()
         return True
@@ -1500,18 +1506,6 @@ class Backend:
         self.settings.note_change(changed)
         self.overlay_changed()
         return True
-
-    def set_density(self, key):
-        show = Profiles.density_show(key)
-        if show is None:
-            return False
-        self.settings.data["show"] = show
-        self.settings.note_change(["show"])
-        self.overlay_changed()
-        return True
-
-    def density(self):
-        return Profiles.density_of(self.settings.show)
 
     def overlay_preset(self):
         return OverlayPresets.current(self.settings.data)
@@ -1548,8 +1542,8 @@ class Backend:
         """The overlays' look and place back to the start (1.42.0: nothing else; it wiped nearly every setting)."""
         self.settings.note_change(self.settings.reset_overlay())
 
-    def save_settings(self):
-        self.settings.save()
+    def save_settings(self, wait=True):
+        self.settings.save(wait)
 
     @staticmethod
     def value_hex():
@@ -2297,6 +2291,7 @@ class Backend:
             return False
         self.settings.data["scan_ver"] = AppInfo.VERSION        # this version was scanned (plain text, saved with the rest)
         self.settings.note_change(["scan_ver"])
+        self.settings.save()                                    # (written now: after a crash or "End task" it would scan again)
         return bool(self.scanner.start())
 
     def part_facts(self):
@@ -3029,7 +3024,6 @@ class Backend:
     def clear_history(self):
         """About > Delete my history: game sessions, PC check results and network counts.
         Settings and the Optimizer's undo list stay (the list is needed to undo changes)."""
-        import os
         done = []
         for name, fn in (("sessions", self.session_store.clear), ("network", self.net_meter.clear)):
             try:
@@ -3051,7 +3045,6 @@ class Backend:
 
     # ---- what goes into the diagnostic report about this PC (no names, no serial numbers)
     def report_system(self):
-        import os
         import re
         tel, inf = self.telemetry, self.telemetry.info
         s = tel.snap or {}
@@ -3220,6 +3213,15 @@ class Backend:
         still call it during shutdown: "'MethodObject' object is not callable" in
         error.log.) Closing it also lets go of the PawnIO driver cleanly."""
         BackgroundReader.stopped = True
+        try:                                    # the session of a game that still runs is saved up to now
+            bg = getattr(self.sessions, "_bg", None)
+            t = bg._thread if bg else None
+            if t is not None:
+                t.join(2)
+            self.watch.stop()
+            self.sessions.stop()
+        except Exception:
+            Logger.error("session at exit")
         try:
             self.net_meter.stop()
         except Exception:

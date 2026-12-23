@@ -15,7 +15,7 @@ Item {
     // in 5 % steps: the strength follows the temperature, which moves a little every second - a
     // 0.9 s animation on each of those small moves drew the window at the screen's full rate
     property real shown: Math.round(strength * 20) / 20
-    Behavior on shown { NumberAnimation { duration: 900; easing.type: Easing.InOutQuad } }
+    Behavior on shown { NumberAnimation { duration: Motion.ms(900); easing.type: Easing.InOutQuad } }
     opacity: shown * reveal
     Shape {
         id: disc

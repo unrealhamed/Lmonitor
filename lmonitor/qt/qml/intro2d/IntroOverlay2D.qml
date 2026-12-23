@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Lmonitor
 import "../components"
 import "ease.js" as E
@@ -13,9 +12,6 @@ Item {
     property var plan: ({})
     property bool laptop: true
     property real fadeK: 0                       // the background fades into the app
-    property real fadeMark: 1                    // the mark / brand themselves (desktop: they fade with it)
-    property bool lite: false                    // the 2D intro: no layers / blur / glow (weak PCs)
-    readonly property bool fx: !lite && GraphicsInfo.api !== GraphicsInfo.Software
     readonly property real s: Math.min(width / 1600, height / 900)
     readonly property real ox: (width - 1600 * s) / 2
     readonly property real oy: (height - 900 * s) / 2
@@ -35,17 +31,14 @@ Item {
         id: canvas
         x: ov.ox; y: ov.oy; width: 1600; height: 900
         scale: ov.s; transformOrigin: Item.TopLeft
-        opacity: ov.fadeMark
             // ---- 1. the Lmonitor mark (0 - 1.45 s)
             Item {
                 id: mark
-                visible: !false && ov.t < 1.5
+                visible: ov.t < 1.5
                 x: 800 - 300; y: 450 - 200; width: 600; height: 400     // a real size: a layer needs one
                 readonly property real out: E.prog(ov.t, 0.95, 0.5, "inout")
-                opacity: ov.lite ? Math.pow(1 - out, 3) : 1 - out          // lite: no blur to hide it, so it clears faster
+                opacity: Math.pow(1 - out, 3)          // clears faster than it shrinks
                 transform: [Scale { origin.x: 300; origin.y: 200; xScale: E.lerp(1, 0.55, mark.out); yScale: xScale }, Translate { y: -110 * mark.out }]
-                layer.enabled: (out > 0.01) && ov.fx
-                layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: 0.5 * mark.out }
                 Item { x: 300; y: 200
                 Item {
                     id: icon                         // the Lmonitor logo (1.28.1): pops in, a light passes over it
@@ -86,20 +79,17 @@ Item {
                 id: brandStep
                 visible: ov.t >= 0.95 && ov.t < 2.85
                 x: 0; y: 450 - 200; width: 1600; height: 400               // a real size: a layer needs one
-                readonly property real out: false ? E.prog(ov.t, 0.42, 0.25, "inout") : E.prog(ov.t, 2.25, 0.55, "inout")
-                readonly property real shortIn: false ? E.prog(ov.t, 0, 0.22, "out") : 1
-                opacity: (1 - out) * shortIn
+                readonly property real out: E.prog(ov.t, 2.25, 0.55, "inout")
+                opacity: 1 - out
                 transform: Scale { origin.x: 800; origin.y: 200; xScale: E.lerp(1, 1.25, brandStep.out); yScale: xScale }
-                layer.enabled: (out > 0.01) && ov.fx
-                layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: 0.6 * brandStep.out }
                 Item { x: 800; y: 200
                 // the light streak behind the name
                 Rectangle {
                     id: streak
-                    readonly property real k: false ? 1 : E.prog(ov.t, 1.0, 1.0, "line")
+                    readonly property real k: E.prog(ov.t, 1.0, 1.0, "line")
                     x: -nameRow.width * 1.1; y: -4; width: nameRow.width * 2.2; height: 2
-                    opacity: false ? 0.6 : (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4)
-                    transform: Scale { origin.x: nameRow.width * 1.1; xScale: false ? 1 : Math.min(1, streak.k / 0.6) * (1 + 0.1 * Math.max(0, (streak.k - 0.6) / 0.4)) }
+                    opacity: k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4
+                    transform: Scale { origin.x: nameRow.width * 1.1; xScale: Math.min(1, streak.k / 0.6) * (1 + 0.1 * Math.max(0, (streak.k - 0.6) / 0.4)) }
                     gradient: Gradient { orientation: Gradient.Horizontal
                         GradientStop { position: 0; color: "transparent" } GradientStop { position: 0.5; color: Qt.rgba(0.23, 0.69, 1, 0.9) } GradientStop { position: 1; color: "transparent" } }
                 }
@@ -107,17 +97,13 @@ Item {
                 Item {
                     id: nameBox
                     x: -nameRow.width / 2 + 11; y: -46; width: nameRow.width; height: 92
-                    readonly property real glow: false ? 0.2 : E.frames([[0, 0], [0.4, 0.7], [1, 0.2]], E.prog(ov.t, 1.5, 1.4), "ease")
-                    layer.enabled: (width > 0) && ov.fx
-                    layer.effect: MultiEffect { shadowEnabled: true; shadowColor: Qt.rgba(0.23, 0.69, 1, nameBox.glow); shadowBlur: 0.8 * nameBox.glow + 0.1
-                                                shadowHorizontalOffset: 0; shadowVerticalOffset: 0 }
                     Row {
                         id: nameRow
                         spacing: 0
                         Repeater {
                             model: (ov.plan.brand || "").split("")
                             Item {
-                                readonly property real k: false ? 1 : E.prog(ov.t, 1.0 + index * 0.07, 0.6, "letter")
+                                readonly property real k: E.prog(ov.t, 1.0 + index * 0.07, 0.6, "letter")
                                 width: letter.implicitWidth + 22; height: 92
                                 opacity: Math.min(1, k * 1.6)
                                 transform: [Rotation { axis { x: 1; y: 0; z: 0 } origin.y: 46; angle: -70 * (1 - Math.min(1, k)) },
@@ -127,7 +113,7 @@ Item {
                                 // the metallic shine passing over the letters
                                 Item {
                                     clip: true; height: 92
-                                    readonly property real sk: false ? 1 : E.prog(ov.t, 1.55, 1.1, "ease")
+                                    readonly property real sk: E.prog(ov.t, 1.55, 1.1, "ease")
                                     readonly property real bandX: -200 + (nameRow.width + 400) * sk - parent.x
                                     x: Math.max(0, bandX); width: Math.max(0, Math.min(letter.width, bandX + 140) - Math.max(0, bandX))
                                     visible: sk > 0 && sk < 1 && width > 0
@@ -139,14 +125,14 @@ Item {
                 }
                 // the short blue line and the subtitle
                 Rectangle {
-                    readonly property real k: false ? 1 : E.prog(ov.t, 1.45, 0.7, "line")
+                    readonly property real k: E.prog(ov.t, 1.45, 0.7, "line")
                     x: -210 * k; y: 64; width: 420 * k; height: 2
                     gradient: Gradient { orientation: Gradient.Horizontal
                         GradientStop { position: 0; color: "transparent" } GradientStop { position: 0.5; color: "#3AB0FF" } GradientStop { position: 1; color: "transparent" } }
                 }
                 Text {
                     x: -500; width: 1000; y: 82; horizontalAlignment: Text.AlignHCenter
-                    opacity: false ? 1 : E.prog(ov.t, 1.6, 0.5, "ease")
+                    opacity: E.prog(ov.t, 1.6, 0.5, "ease")
                     textFormat: Text.StyledText
                     text: Tr.line(Tr.t("Found: ") + "@@" + Tr.t(ov.laptop ? "Laptop" : "Desktop") + "##"        // the tags go in after the direction is set
                                   + [ov.laptop ? ov.plan.family || "" : ov.plan.board || ov.plan.family || "", ov.plan.cpu || "", ov.plan.gpu || ""].filter(function (x) { return x !== "" }).map(function (x) { return " · " + x }).join("")).replace("@@", "<b><font color='" + Tokens.text + "'>").replace("##", "</font></b>")

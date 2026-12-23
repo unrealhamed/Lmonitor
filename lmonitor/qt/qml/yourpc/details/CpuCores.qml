@@ -76,10 +76,10 @@ Item {
             opacity: k
             scale: 0.6 + 0.4 * (k < 1 ? 1 - Math.pow(1 - k, 3) * (1 - 0.3 * Math.sin(k * Math.PI)) : 1)
             Rectangle { anchors.fill: parent; radius: 9; color: Qt.rgba(dv.uc(tile.v).r, dv.uc(tile.v).g, dv.uc(tile.v).b, 0.18 + tile.v / 150)
-                        Behavior on color { ColorAnimation { duration: 600 } } }
+                        Behavior on color { ColorAnimation { duration: Motion.ms(600) } } }
             Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 8; color: "transparent"; border.width: 1.5; border.color: "white"
                         opacity: tile.v >= 70 ? 0.9 : index === dv.busiest && tile.v >= 15 ? 0.45 : 0
-                        Behavior on opacity { NumberAnimation { duration: 400 } } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.ms(400) } } }
             Text { width: parent.width; y: parent.height * 0.3; horizontalAlignment: Text.AlignHCenter
                    text: tile.cv ? Math.round(tile.v) + "%" : F.DASH; color: Tokens.light ? "#10161E" : "white"
                    font.family: Tokens.font; font.pixelSize: Math.max(10, Math.min(18, dv.tw * 0.28)); font.weight: Font.ExtraBold }
@@ -108,5 +108,5 @@ Item {
     DLabel { id: lL; ly: 330; px: 465; py: 330; delay: 1100; name: "Load"; valueColor: Tokens.accent
              value: F.pct(dv.c.use); sub: dv.busiest >= 0 ? Tr.line(Tr.t("busiest: ") + dv.coreName(dv.busiest)) : "" }
     DLabel { id: lP; ly: 430; px: 465; py: 430; delay: 1200; name: "Power"
-             value: F.watts(dv.c.power); sub: F.ghz(dv.c.clock) }
+             value: F.watts(dv.c.power); sub: F.mhz(dv.c.clock) }
 }

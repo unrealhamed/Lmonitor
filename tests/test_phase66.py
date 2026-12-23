@@ -120,7 +120,7 @@ clkq = read(*Q, "Lmonitor", "Clock.qml")
 chk("clock: no chart on screen -> no ticks", "running: active && _n > 0" in clkq)
 lc = read(*Q, "components", "LiveLine.qml")
 chk("charts: dropped from the clock when hidden", "onScreen ? Clock.want(key) : Clock.drop(key)" in lc)
-chk("graph overlay: ~60 steps a second over a game (1.40.0)", "Clock.lowEnd ? 33 : 16" in hud)
+chk("graph overlay: ~60 steps a second over a game (1.40.0)", "Clock.lowEnd ? 33 : Math.max(16," in hud)
 chk("Persian titles of the graph overlay without letter spacing", 'font.letterSpacing: Tr.lang === "fa" ? 0 : 1.2' in hud)
 
 chk("version 1.28.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 28, 2))

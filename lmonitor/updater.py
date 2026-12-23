@@ -2,7 +2,7 @@
 
 latest()  -> info dict when a newer release with an installer exists, else None
 download() saves the installer after checking host, size and (if given) SHA-256
-install_command() is the command line that installs it silently and restarts Lmonitor
+write_install_script() makes the script that installs it silently and restarts Lmonitor
 
 Mandatory updates (1.28.1): a release may carry lmonitor-update.json, a manifest signed with the
 release key (tools/sign_release.py, Ed25519). Only a manifest whose signature checks out with
@@ -245,12 +245,6 @@ def updates_folder(exe_dir=None):
 
 def old_updates_folder():
     return os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "Lmonitor", "updates")
-
-
-def install_command(setup, exe):
-    """One cmd line: wait for Lmonitor to exit, install silently, start it again. (Kept for old
-    callers; the app uses write_install_script, which waits for the real exit and keeps the result.)"""
-    return 'ping -n 3 127.0.0.1 >nul & "%s" /SILENT /SUPPRESSMSGBOXES /NORESTART & start "" "%s"' % (setup, exe)
 
 
 START_FLAGS = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP (not DETACHED)

@@ -195,12 +195,12 @@ Window {
     Component.onCompleted: backend.setGraphFast(pages[page].live === true)
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
-    Binding { target: Motion; property: "lowEnd"; value: backend.lowEnd === true }
     // 1.42.0: menus, folds and page changes move only when nothing says no: Lite mode, Animations > Power saver, or
     // animations switched off in Windows
     Binding { target: Motion; property: "still"; value: backend.settings.ui_solid === true || backend.settings.motion === "saver" || backend.settings.sys_anim === false }
     Binding { target: Tokens; property: "solid"; value: backend.settings.ui_solid === true }
     Binding { target: Clock; property: "lowEnd"; value: backend.lowEnd === true }
+    Binding { target: Clock; property: "fast"; value: (backend.screenHz[backend.screens.indexOf(win.Screen.name)] || 60) > 90 }
     Binding { target: Motion; property: "active"
               value: win.shown && !backend.covered && win.page === 0 }
 
@@ -214,7 +214,7 @@ Window {
     readonly property bool gaming: !!(backend.dashboard && backend.dashboard.now && backend.dashboard.now.game)
     property bool introHolding: introOn
     property real sideIn: introOn ? 0 : 1           // the sidebar slides in at the handoff
-    NumberAnimation { id: sideAnim; target: win; property: "sideIn"; from: 0; to: 1; duration: 650
+    NumberAnimation { id: sideAnim; target: win; property: "sideIn"; from: 0; to: 1; duration: Motion.ms(650)
                       easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0.85, 0.25, 1, 1, 1] }
     function introHandoff() {
         introHolding = false
@@ -229,8 +229,8 @@ Window {
     // the window goes out of focus (blurred) behind the share box; not with the
     // software renderer, which cannot draw effects
     property real blurAmount: win.shareSid >= 0 ? 1 : 0
-    Behavior on blurAmount { NumberAnimation { duration: 260 } }
-    layer.enabled: blurAmount > 0 && GraphicsInfo.api !== GraphicsInfo.Software
+    Behavior on blurAmount { NumberAnimation { duration: Motion.ms(260) } }
+    layer.enabled: blurAmount > 0 && !Tokens.solid && GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: stage.blurAmount }
     transform: [Scale { origin.x: stage.width / 2; xScale: Tr.rtl ? -1 : 1 },
                 Scale { xScale: win.zoom; yScale: win.zoom }]
@@ -440,6 +440,7 @@ Window {
     // 1.42.0: the hint of the item under the mouse (components/HintArea.qml)
     function showHint(text, item) {
         if (why.visible) return
+        for (var q = win.shareSid >= 0 ? item : null; q; q = q.parent) if (q === stage) return       // the page lies behind the share box
         var a = item.mapToItem(hint, 0, 0), b = item.mapToItem(hint, item.width, item.height)       // mirrored in Persian
         hint.at = Qt.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
         hint.text = text; hint.owner = item
@@ -459,9 +460,9 @@ Window {
     }
     // 1.41.0: share a game session as a picture (components/ShareDialog.qml)
     property int shareSid: -1                    // the session being shared (-1: the share box is closed)
-    function openShare(sid) { shareCool = 0; shareSid = sid }
+    function openShare(sid) { hint.owner = null; shareCool = 0; shareSid = sid }
     property real shareCool: 0                  // 1.41.1: or a cooling test (its "when")
-    function openCoolShare(when) { shareCool = when; shareSid = 0 }
+    function openCoolShare(when) { hint.owner = null; shareCool = when; shareSid = 0 }
     ErrorReport {                               // 1.41.0: a new error can be reported (never by itself)
         id: errReport
         z: 54

@@ -76,12 +76,12 @@ class Hotkey:
         if vk in (0x05, 0x06):          # mouse buttons cannot be registered
             return False
         try:
-            u = ctypes.windll.user32
+            u = ctypes.WinDLL("user32", use_last_error=True)
             ident, flags = 0x4C4D, sum(_MOD_FLAG[m] for m in mods) | 0x4000
             if u.RegisterHotKey(None, ident, flags, vk):
                 u.UnregisterHotKey(None, ident)
                 return False
-            return ctypes.windll.kernel32.GetLastError() == 1409      # ERROR_HOTKEY_ALREADY_REGISTERED
+            return ctypes.get_last_error() == 1409      # ERROR_HOTKEY_ALREADY_REGISTERED
         except Exception:
             Logger.error("hotkey check")
             return False

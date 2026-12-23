@@ -33,7 +33,6 @@ def frames(pid, name, until, secs=2.0, fps=144):
     t, step = until - secs, 1.0 / fps
     while t < until:
         p.recent.append((t, 1000.0 / fps))
-        p.graph.append(1000.0 / fps)
         p.count += 1
         p.total_ms += 1000.0 / fps
         t += step

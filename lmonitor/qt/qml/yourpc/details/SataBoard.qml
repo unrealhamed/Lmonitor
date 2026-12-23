@@ -93,7 +93,7 @@ Item {
                        font.family: Tokens.font; font.pointSize: 7.875; font.weight: Font.Bold; font.letterSpacing: Tr.rtl ? 0 : 1.2 }
                 Rectangle { x: 190; y: modelData.y; width: 270; height: 10; radius: 5; color: Tokens.ypInner }
                 Rectangle { x: 190; y: modelData.y; height: 10; radius: 5; color: modelData.c; width: dv.bar(v, 270)
-                            Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } } }
+                            Behavior on width { NumberAnimation { duration: Motion.ms(600); easing.type: Easing.OutCubic } } }
                 Text { x: 260; width: 200; y: modelData.y - 20; horizontalAlignment: Text.AlignRight; text: F.mbs(v); color: modelData.c
                        font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.Bold }
             }

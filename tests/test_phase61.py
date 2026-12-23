@@ -15,7 +15,7 @@ Q = ("lmonitor", "qt", "qml")
 
 # ---- the 2D intro: light, its own clocks per part, no effects
 i2 = read(*Q, "intro2d", "Intro2D.qml")
-chk("2D intro: no layers, effects, shaders or 3D", "layer.enabled" not in i2 and "MultiEffect" not in i2 and "QtQuick3D" not in i2 and "lite: true" in i2)
+chk("2D intro: no layers, effects, shaders or 3D", "layer.enabled" not in i2 and "MultiEffect" not in i2 and "QtQuick3D" not in i2)
 chk("2D intro: each part on its own clamped clock", all(k in i2 for k in ("readonly property real flyT:", "readonly property real openT:", "readonly property real keyT:", "readonly property real camT:")))
 chk("2D intro: waits on the empty background until the app has its first data", "property bool appReady" in i2 and "root.calm >= 4" in i2)
 chk("2D intro: lands on Home's schematic, skip to the handoff", "targetRect()" in i2 and "t = handoffAt" in i2)
@@ -24,7 +24,7 @@ main = read(*Q, "Main.qml")
 chk("Main: 2D intro at the start; the app behind is not drawn while an intro covers it", "Intro2D {" in main and "opacity: win.introCover ? 0 : 1" in main)
 chk("Main: no 3D intro, no 3D layer", "intro3d" not in main and "view3dOn" not in main and "play3d" not in main)
 ov = read(*Q, "intro2d", "IntroOverlay2D.qml")
-chk("overlay: lite mode drops the blur / glow layers", "readonly property bool fx: !lite" in ov and ov.count("ov.fx") >= 3)
+chk("overlay: no blur / glow layers at all", "MultiEffect" not in ov and "layer.enabled" not in ov)
 
 # 1.40.0: light mode started on a black stage and jumped to a white app (the user's "goes black for a moment").
 # The stage is the app's own background, and every dark color of the computer has a light one.
@@ -56,7 +56,7 @@ lp = read(*Q, "yourpc", "LivePanel.qml")
 chk("panel numbers and bars glide on the page's clock (no animation of their own)",
     "function onStepped(dt)" in lp and "Behavior on v" not in lp and "component Glide" in lp and "Glide { id: ug;" not in lp and "Behavior on width" not in lp)
 chk("heat glow in 5 % steps", "Math.round(strength * 20) / 20" in read(*Q, "yourpc", "parts", "Glow.qml"))
-chk("the page clock: every frame, 30 a second on a weak PC", "running: m.active && !m.reduced && !m.lowEnd" in read(*Q, "Lmonitor", "Motion.qml") and "def lowEnd(self)" in br)
+chk("the page clock: every frame, 30 a second on a weak PC", "interval: clk.lowEnd ? 33 : 14" in read(*Q, "Lmonitor", "Clock.qml") and "def lowEnd(self)" in br)
 
 # ---- hardware: the new sources are collected
 eng = engine_source()

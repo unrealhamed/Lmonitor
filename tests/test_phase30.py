@@ -15,7 +15,7 @@ def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 
 from copy import deepcopy
 from lmonitor.engine import Hud, Settings
-from lmonitor.backend import Backend, RANGES
+from lmonitor.backend import Backend
 from lmonitor.graphs import GraphHistory
 
 cfg = deepcopy(Settings.DEFAULTS)
@@ -24,7 +24,6 @@ chk("graph overlays start in real time", cfg["hud_window"] == 0)
 chk("an old saved span (30 s, 2 min, 5 min) becomes real time", all(
     Settings._clean(dict(deepcopy(cfg), hud_window=w))["hud_window"] == 0 for w in (30, 120, 300)))
 chk("1 minute is kept", Settings._clean(dict(deepcopy(cfg), hud_window=60))["hud_window"] == 60)
-chk("window charts: real time first, then 1 minute", RANGES == (("Real time", 0), ("1 min", 60)))
 
 
 class FakeTel:

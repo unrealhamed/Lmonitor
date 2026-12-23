@@ -19,8 +19,6 @@ MOBILE_ROLES = {2, 8}                      # Windows' platform role: Mobile, Sla
 DESK_ROLES = {1, 3, 4, 5, 6, 7}            # Desktop, Workstation, servers, Appliance PC
 FORM = {8: "DIMM", 12: "SO-DIMM", 16: "CAMM"}          # Win32_PhysicalMemory.FormFactor
 MEMTYPE = {20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5", 35: "LPDDR5", 30: "LPDDR4", 29: "LPDDR3", 28: "LPDDR2"}
-BUS = {"17": "NVMe", "11": "SATA", "7": "USB", "8": "RAID"}
-MEDIA = {"4": "SSD", "3": "HDD"}
 
 SPECS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "gpu_specs.json")
 CHASSIS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "chassis.json")

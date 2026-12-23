@@ -19,13 +19,12 @@ from PySide6.QtGui import QDesktopServices, QFontDatabase
 
 from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
-from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, OverlayPresets, Profiles, Settings, Theme, WinApi, proposals, sys32
+from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, Settings, Theme, WinApi, proposals, sys32
 from lmonitor.qt.tools import Tools
 
 
 class Bridge(QObject):
     dashboardChanged = Signal()
-    rangeChanged = Signal()
     settingsChanged = Signal()
     overlayChanged = Signal()
     previewChanged = Signal()          # new numbers or other settings: the window's previews
@@ -55,6 +54,8 @@ class Bridge(QObject):
     netUsageChanged = Signal()
     alertRaised = Signal(str, str)     # a warning (title, what to do) for the tray
     alertsChanged = Signal()
+    _save_asked = Signal()
+    screensChanged = Signal()          # a display was added, removed or got another resolution (app.py)
     _alerts_new = Signal(list)         # worker thread -> UI thread
     _game_switched = Signal()          # a game started / ended: its own overlay settings
     trayInfo = Signal(str, str)        # a calm message next to the clock (title, text)
@@ -68,12 +69,10 @@ class Bridge(QObject):
         self._b = backend
         self._d = {"ready": False}
         self._ov = {"groups": [], "graph": None}
-        self._range = 0
         self._hw_tab, self._hw, self._hw_open = 0, [[], []], False
         self._ui_visible = "--startup" not in sys.argv
         self._autostart, self._autostart_err = None, ""
         self._covered = False            # a full-screen program (game) is in front
-        self._active = True              # a Lmonitor window has the focus
         self._qml_errors = []
         self._set_cache = self._prev_cache = self._fonts = self._ui_cache = None
         self._last_texts = {}
@@ -122,7 +121,8 @@ class Bridge(QObject):
         self._save = QTimer(self)
         self._save.setSingleShot(True)
         self._save.setInterval(400)
-        self._save.timeout.connect(self._b.save_settings)
+        self._save.timeout.connect(lambda: self._b.save_settings(wait=False))
+        self._save_asked.connect(self._save.start)      # from a worker thread: a QTimer starts only on its own
         self._trim_once = QTimer(self)
         self._trim_once.setSingleShot(True)
         self._trim_once.setInterval(self.TRIM_AFTER_MS)
@@ -176,8 +176,7 @@ class Bridge(QObject):
                 from lmonitor.hardware.partitions import Partitions
                 Bridge._parts = Partitions()
             Bridge._parts.refresh()
-            a = Bridge._parts.all()
-            return None if a is None else a.get(str(disk), [])
+            return Bridge._parts.one(disk)
         except Exception:
             Logger.error("partitions")
             return None
@@ -387,7 +386,7 @@ class Bridge(QObject):
             self._b.settings["mandatory_manifest"] = info["manifest"]
         else:
             self._b.settings["mandatory_manifest"] = None
-        self._save.start()
+        self._save_asked.emit()
 
     @Slot()
     def openUpdatePage(self):
@@ -419,9 +418,12 @@ class Bridge(QObject):
 
     def _on_update(self, d):
         if self._upd.get("mandatory") and not d.get("mandatory"):
-            if d.get("state") == "none":         # checked: nothing newer any more (release withdrawn)
+            if d.get("state") in ("none", "available"):      # checked: withdrawn, or a newer one that nobody has to install
                 self.blocked = False
                 self._remember_mandatory(None)
+                for h in [getattr(self, "host", None)] + list(getattr(self, "hud_hosts", [])):
+                    if h is not None:            # the overlays that waited come back
+                        h.apply()
             else:                                # a failed check never lifts a known mandatory update
                 return
         self._upd = d
@@ -502,6 +504,8 @@ class Bridge(QObject):
                          state="ready", path=path)
             else:
                 info = updater.latest(AppInfo.VERSION)
+                if mand and info is not None and not info.get("mandatory") and not info.get("manifest"):
+                    info = self._info           # its signed file could not be read this time: still the same mandatory update
                 if info is None and mand:
                     d = {"state": "none"}
                 elif info is None:
@@ -605,13 +609,13 @@ class Bridge(QObject):
                     self._alerts_going = going
                     self._alerts_new.emit(new)
                 if shown or not told:           # nobody sees it otherwise: skip the work (the first one always: no empty pages)
-                    self._sampled.emit(self._b.dashboard(self._range))
+                    self._sampled.emit(self._b.dashboard())
                     told = True
             except Exception:
                 Logger.error("qt sampler")
                 if shown:                       # the readings failed: "--" on the page, not the last numbers
                     try:
-                        self._sampled.emit(self._b.dashboard(self._range))
+                        self._sampled.emit(self._b.dashboard())
                     except Exception:
                         Logger.error("qt sampler page")
             # behind a full-screen game the window is not drawn, but the readings go on
@@ -630,7 +634,7 @@ class Bridge(QObject):
     def _overlay_loop(self):
         """The bar's numbers (only while the bar is on screen) and, every 2 s,
         PresentMon / game-session housekeeping."""
-        housekeeping = 0.0
+        housekeeping, next_bar, woken = 0.0, 0.0, True
         while not self._stop.is_set():
             wait = 2.0
             try:
@@ -653,7 +657,8 @@ class Bridge(QObject):
                     # scanner.version, so the page shows it without a call from this thread)
                     b.auto_scan_tick()
                     b.sessions.tick()                   # 1.42.0: always
-                if shown:
+                # (a chart beside the bar wakes this loop more often than the bar needs)
+                if shown and (woken or now >= next_bar - 0.005):
                     # 1.30.1: while a game draws, the sensors of the bar are read every 0.5 s too
                     texts = b.overlay_read(game=bool(fps_in_bar and self._bar_game))
                     self._last_texts = texts
@@ -664,18 +669,22 @@ class Bridge(QObject):
                     # second all day long for a bar that only said N/A)
                     game = fps_in_bar and (texts.get("fps") or ("N/A",))[0] != "N/A"
                     self._bar_game = bool(game)
-                    wait = self.BAR_FPS_PERIOD if game else max(0.5, float(b.settings["refresh"]))
+                    next_bar = now + (self.BAR_FPS_PERIOD if game else max(0.5, float(b.settings["refresh"])))
+                if shown:
+                    wait = min(wait, max(0.01, next_bar - time.monotonic()))
                 b.graph_fast = self._graph_fast and self._ui_visible and not self._covered
+                if shown or hud or b.graph_fast:
+                    b.fps._show_t = time.time()         # somebody sees the frames: they are asked for quickly
                 if hud or b.graph_fast:
                     # the graph overlay: new data once per reading -
                     # once a second, or 4x a second in real time
                     if b.hud_tick():
                         live = b.live_view() if b.graph_fast else None
                         self._hud_sampled.emit({"views": b.hud_views() if hud else None, "live": live})
-                    wait = min(wait, b.hud_period() / 5)
+                    wait = min(wait, max(0.01, b._hud_t + b.hud_period() - time.time()))     # when the next one is due
             except Exception:
                 Logger.error("qt overlay sampler")
-            self._ov_wake.wait(wait)
+            woken = self._ov_wake.wait(wait)
             self._ov_wake.clear()
 
     def _hud_wanted(self):
@@ -695,7 +704,6 @@ class Bridge(QObject):
 
     def setAppActive(self, active):
         """Called by app.py when a Lmonitor window gains / loses the focus."""
-        self._active = bool(active)
         if active:
             self._wake.set()
 
@@ -762,12 +770,6 @@ class Bridge(QObject):
             return
         self.setSetting(Settings.HUD_PREFIXES[n] + key[4:], value)
 
-    @Slot(int, float, float)
-    def placeHud(self, n, fx, fy):
-        """Dragged in the preview: put the overlay at this place of its screen (0..1)."""
-        if 0 <= n < len(self.hud_hosts):
-            self.hud_hosts[n].place(fx, fy)
-
     has_game_icons = False
 
     @Property(bool, constant=True)
@@ -797,12 +799,6 @@ class Bridge(QObject):
         fx, fy = OverlayHost.place_of(self._b.settings["pos"])
         return {"x": fx, "y": fy}
 
-    @Slot(float, float)
-    def placeOverlay(self, fx, fy):
-        """Dragged in the preview: put the game bar at this place of its screen (0..1)."""
-        if self.host is not None:
-            self.host.place(fx, fy)
-
     @Property("QVariantList", constant=True)
     def hudCatalog(self):
         return [{"key": k, "title": Hud.ITEMS[k][0], "unit": Hud.ITEMS[k][1]} for k in Hud.ORDER]
@@ -810,10 +806,6 @@ class Bridge(QObject):
     @Property("QVariantList", constant=True)
     def hudThemes(self):
         return [{"key": k, "name": n, "accent": a, "colors": c} for k, n, a, c in Hud.THEMES]
-
-    @Property(int, constant=True)
-    def hudMaxItems(self):
-        return Hud.MAX_ITEMS
 
     @Slot(int, str, bool)
     def setHudItem(self, n, key, on):
@@ -938,6 +930,8 @@ class Bridge(QObject):
         self.netUsageChanged.emit()
 
     def _nu_poll(self):
+        if not getattr(self, "_ui_visible", True) or getattr(self, "_covered", False):
+            return                              # nobody sees the page
         # (the page stays open: today's number goes on, at the pace of Home's, 1.41.1)
         # ... and the day names follow the language at once
         if self._b.net_usage.version != self._nu["seen"] or self._b.settings["language"] != self._nu.get("lang") or time.monotonic() - self._nu.get("t", 0) >= self._b.TODAY_EVERY:
@@ -1015,10 +1009,6 @@ class Bridge(QObject):
         """Milliseconds between samples (the charts slide over this time)."""
         return self._b.interval_ms()
 
-    @Property(int, notify=rangeChanged)
-    def rangeIndex(self):
-        return self._range
-
     @Slot(bool)
     def setGraphFast(self, on):
         """A page shows real-time charts (4 readings a second while it is visible)."""
@@ -1029,10 +1019,6 @@ class Bridge(QObject):
     @Slot(int, result="QVariantMap")
     def graphs(self, seconds):
         return self._b.graph_series(seconds)
-
-    @Slot(bool)
-    def setGraphsOpen(self, on):
-        self._b.graph_fans = bool(on)
 
     # ---- hardware page (cached telemetry rows)
     @Property("QStringList", constant=True)
@@ -1155,15 +1141,6 @@ class Bridge(QObject):
         return [{"key": k, "name": n, "hex": lt if light else dk} for k, n, dk, lt in Theme.UI_ACCENTS]
 
     @Property(str, notify=settingsChanged)
-    def density(self):
-        return self._b.density()
-
-    @Slot(str)
-    def setDensity(self, key):
-        if self._b.set_density(key):
-            self.settingsTouched()
-
-    @Property(str, notify=settingsChanged)
     def overlayPreset(self):
         """The Overlay page's preset: minimal / custom / card / graph (the look whose settings are shown)."""
         return self._b.overlay_preset()
@@ -1218,15 +1195,6 @@ class Bridge(QObject):
         except Exception:
             Logger.error("error report dismiss")
 
-    @Property("QStringList", constant=True)
-    def fonts(self):
-        bad = {"wingdings", "wingdings 2", "wingdings 3", "webdings", "marlett",
-               "symbol", "mt extra", "holo mdl2 assets", "segoe mdl2 assets",
-               "segoe fluent icons", "bookshelf symbol 7"}
-        return sorted({f for f in QFontDatabase.families()
-                       if not f.startswith("@") and f.lower() not in bad},
-                      key=str.lower)
-
     def resolveFont(self, want):
         if self._fonts is None:
             self._fonts = {f.lower(): f for f in QFontDatabase.families()}
@@ -1236,16 +1204,16 @@ class Bridge(QObject):
                 return have[str(name).lower()]
         return want
 
-    @Property("QStringList", notify=hardwareChanged)
+    @Property("QStringList", notify=screensChanged)
     def screens(self):
         return self.host.screen_names() if self.host else []
 
-    @Property("QStringList", notify=hardwareChanged)
+    @Property("QStringList", notify=screensChanged)
     def screenLabels(self):
         """The displays of `screens`, in the same order, with names for people."""
         return self.host.screen_labels() if self.host else []
 
-    @Property("QVariantList", notify=hardwareChanged)
+    @Property("QVariantList", notify=screensChanged)
     def screenHz(self):
         """The refresh rates of `screens`, in the same order (QML's Screen does not tell it)."""
         return self.host.screen_hz() if self.host else []
@@ -1261,7 +1229,8 @@ class Bridge(QObject):
             h.settingsChanged()
         if self.hud_hosts:
             self.hudStateChanged.emit()
-            self._wake.set()                 # the sampler may need to run faster now
+        if getattr(self._b, "idle", True):
+            self._wake.set()                 # the sampler runs slowly: it may need to be faster now
 
     # ---- warnings (see engine.Alerts)
     def _on_alerts(self, new):
@@ -1290,6 +1259,7 @@ class Bridge(QObject):
     def _cool_reminder(self):
         """Every three months, when switched on (Cooling test page): a calm message next to the clock."""
         if self._b.cooling_due():
+            self._save.start()                  # when it last reminded
             fa = self._b.settings["language"] == "fa"
             self.trayInfo.emit("وقت آزمون خنک‌کننده است" if fa else "Time for a cooling test",
                                "سه ماه گذشته است. یک آزمون تازه نشان می‌دهد کامپیوترت هنوز به همان خنکی می‌ماند یا نه." if fa else
@@ -1317,11 +1287,6 @@ class Bridge(QObject):
     def forgetGame(self, exe):
         """The Overlay page: this game uses the normal overlay settings again."""
         self._b.forget_game(exe)
-        self.settingsTouched()
-
-    @Slot()
-    def forgetGameProfile(self):
-        self._b.forget_game_profile()
         self.settingsTouched()
 
     @Slot(str, "QVariant")

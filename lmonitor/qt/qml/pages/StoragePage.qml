@@ -10,7 +10,6 @@ Item {
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.storage
     readonly property bool busy: d.busy === true
-    readonly property int g: Tokens.gap
     property var sel: ({})                       // cache id -> ticked
     property bool seeded: false
     property string job: "caches"                // what the page is reading: caches / folders / large
@@ -55,9 +54,9 @@ Item {
                             readonly property int n: Math.max(1, Math.min((page.d.drives || []).length, Math.floor((body.width + 14) / 374)))
                             width: (body.width - 14 * (n - 1)) / n; height: 96
                             Icon { x: 18; y: 18; name: "disk"; color: Tokens.text }
-                            Text { id: dn; x: 42; y: 16; text: modelData.mount + (modelData.label ? " · " + modelData.label : ""); color: Tokens.text
+                            Text { id: dn; x: 42; y: 16; width: Math.min(implicitWidth, parent.width - 18 - fr.width - 12 - x); elide: Text.ElideRight; text: modelData.mount + (modelData.label ? " · " + modelData.label : ""); color: Tokens.text
                                    font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                            Text { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: Tr.line(modelData.free + Tr.t(" free of ") + modelData.total); color: Tokens.sub
+                            Text { id: fr; anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: Tr.line(modelData.free + Tr.t(" free of ") + modelData.total); color: Tokens.sub
                                    font.family: Tokens.font; font.pointSize: 8.6 }
                             Rectangle { x: 18; y: 46; width: parent.width - 36; height: 10; radius: 5; color: Tokens.well
                                 Rectangle { height: 10; radius: 5; width: Math.max(10, parent.width * Math.min(100, modelData.pct) / 100)

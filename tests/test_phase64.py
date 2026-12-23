@@ -26,7 +26,7 @@ for p in (("lmonitor", "qt", "qml", "intro3d"), ("lmonitor", "qt", "qml", "yourp
 bat, trim = read("scripts", "build_app.bat"), read("tools", "trim_build.py")
 chk("build: no Qt Quick 3D imports", "QtQuick3D" not in bat and "mesh3d" not in bat and "intro3d" not in bat)
 chk("trim: no Quick 3D / shader compiler kept, only the QML modules Lmonitor imports", "Quick3D" not in trim and "Qt6ShaderTools" not in trim
-    and '"*.qmltypes"' not in trim and "QtQuick/Shapes/*.qmltypes" in trim)
+    and 'DROP_FILES = "*.qmltypes"' in trim and "QtQuick/Shapes/qmlshapesplugin.dll" in trim and '"QtOpenGL.pyd"' not in trim)
 qml = ""
 for d, _, fs in _os.walk(_os.path.join(ROOT, *Q)):
     for f in fs:
@@ -111,8 +111,8 @@ chk("desktop intro: lands, powers on, glass door on its back hinge, scan, parts 
 chk("the desktop drawing can move its parts apart", "property real apart: 0" in ds and "ox: -60 * sc.apart" in ds and "property real ox: 0" in read(*Q, "yourpc", "parts", "Part.qml"))
 
 # ---- 7. lighter
-chk("Home clock every frame (30 / s on a weak PC); charts 30 / s on a weak PC", "running: m.active && !m.reduced && !m.lowEnd" in read(*Q, "Lmonitor", "Motion.qml")
-    and "interval: 33" in read(*Q, "Lmonitor", "Clock.qml"))
+chk("Home clock every frame (30 / s on a weak PC); charts 30 / s on a weak PC", "moving: active && !reduced" in read(*Q, "Lmonitor", "Motion.qml")
+    and "interval: clk.lowEnd ? 33 : 14" in read(*Q, "Lmonitor", "Clock.qml"))
 chk("no pointer tilt of the drawing", "rotX" not in page)
 
 # ---- version, What's new, Persian

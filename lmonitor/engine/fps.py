@@ -28,7 +28,6 @@ class PresentQueue:
 
     def __init__(self, on_present):
         self.on_present = on_present
-        self.events = 0
         self._session = self._trace = None
         self._freq = 1e7
 
@@ -93,7 +92,6 @@ class PresentQueue:
             return
         try:
             h = _at(rec, 104)                                   # EVENT_RECORD
-            self.events += 1
             data = _un("<Q", h, 96)[0]
             chain = _un("<Q", _at(data, 8))[0] if data and _un("<H", h, 86)[0] >= 8 else 0
             self.on_present(_un("<I", h, 12)[0], chain, _un("<q", h, 16)[0] / self._freq)
@@ -129,20 +127,16 @@ class FpsMonitor:
                  "msedgewebview2.exe"} | SHELL
 
     class ProcData:
-        __slots__ = ("recent", "graph", "total_ms", "count", "last", "low",
-                     "low_time", "name", "hist", "clock", "held", "held_hud", "modes",
+        __slots__ = ("recent", "total_ms", "count", "last", "name", "hist", "clock", "held", "held_hud", "modes",
                      "chain", "chain_n", "chain_t", "seen", "fresh", "sync_on", "sync_n",
                      "rend", "lat", "typed")
 
         def __init__(self):
             self.recent = deque()  # (frame time, ms) of the last 60 seconds
             self.clock = 0.0       # time of this program's newest frame (see _reader)
-            self.graph = deque(maxlen=Theme.GRAPH_POINTS)
             self.total_ms = 0.0
             self.count = 0
             self.last = 0.0
-            self.low = None
-            self.low_time = 0.0
             self.name = ""
             self.hist = [0] * 4001   # frame times in 0.25 ms steps (sessions)
             self.held = None         # (time, fps, last frame ms): the bar's last good reading
@@ -217,7 +211,6 @@ class FpsMonitor:
         self._before = self._front = None      # the one before it; the program in front
         self._direct_last, self._names = {}, {}        # (program, chain) -> its last present; names
         self._want_t = 0.0     # last time an overlay asked for the numbers (flushing, see _flusher)
-        self.flushes = 0       # successful flushes (tests, diagnostics)
         atexit.register(self.stop)
 
     def target(self, now=None):
@@ -358,11 +351,16 @@ class FpsMonitor:
         if self.direct is not None and now - self._direct_t > 30 and not any(
                 now - p.last < 30 for p in list(self.procs.values())):
             d, self.direct = self.direct, None      # nothing draws any more (the desktop): stop listening
+            self._direct_off, self._direct_fg = now, WinApi.foreground_pid()
             d.stop()
         if (silent > (self.DRY_AGAIN if self._was_dry and self._lines <= 1 else self.DRY_DIRECT) and self.direct is None and not (gone and now - self._started > 5)
-                and self._program_in_front()):
+                # an idle program in front (Word) drew nothing: it is not tried again at once, only after a minute
+                and (now - self._direct_off > 60 or WinApi.foreground_pid() != self._direct_fg) and self._program_in_front()):
             d = PresentQueue(self._direct_frame)
             if d.start():
+                if proc is not self.proc:       # Lmonitor is closing: nobody would stop it
+                    d.stop()
+                    return True
                 first = not self._was_dry
                 self.direct, self._was_dry, self._direct_t = d, True, now
                 self.status = "reading frames directly (PresentMon gives none)"
@@ -395,6 +393,8 @@ class FpsMonitor:
     # ---- frames without PresentMon
     direct = None
     _direct_t = 0.0         # when reading directly began
+    _direct_off, _direct_fg = 0.0, None     # when it was given up because nothing drew, and the program in front then
+    _show_t = 0.0           # when an overlay or a live chart last showed frames (set by the window): only then flushing helps
     _was_dry = False        # PresentMon gave nothing before (since Lmonitor started)
     _line_t = 0.0           # when PresentMon last gave a line
 
@@ -469,7 +469,7 @@ class FpsMonitor:
                         return
                 except Exception:
                     Logger.error("fps watch")
-            busy = now - self._want_t <= self.FLUSH_WANTED and any(
+            busy = now - self._show_t <= self.FLUSH_WANTED and any(
                 now - p.last <= self.ALIVE for p in list(self.procs.values()))
             if busy and fails < 20:
                 try:
@@ -479,7 +479,6 @@ class FpsMonitor:
                 except Exception:
                     rc = -1
                 if rc == 0:
-                    self.flushes += 1
                     fails = 0
                 else:
                     fails += 1                      # no rights / no session: stop trying after a while
@@ -651,7 +650,6 @@ class FpsMonitor:
                 p.recent.clear()
             else:
                 p.recent.append((t, ms))
-            p.graph.append(ms)
             p.total_ms += ms
             p.count += 1
             cut = now - 60
@@ -726,7 +724,7 @@ class FpsMonitor:
             total += (now - newest - lag) * 1000.0
         return cnt, total, last
 
-    def recent_stats(self, since, fps_window=1.0):
+    def recent_stats(self, since):
         """Program in front: (FPS of the newest frames, worst frame time in ms of the frames since
         `since`), or None when it draws no frames. Cheap: reads the kept frame list. `since` is
         moved back by the newest frame's age, onto the frames' own clock (see _reader)."""
@@ -893,8 +891,6 @@ class FpsMonitor:
                                 break
                 graph.reverse()
         low = self.low_now(times)               # outside the lock
-        with self.lock:
-            p.low = low
         return fps, avg, low, last, graph
 
 

@@ -65,7 +65,7 @@ Item {
         text: l.value
         color: l.hover > 0.5 ? Tokens.accent : l.valueColor
         font.family: Tokens.font; font.pixelSize: 16; font.weight: Font.Bold
-        Behavior on color { ColorAnimation { duration: 250 } }
+        Behavior on color { ColorAnimation { duration: Motion.ms(250) } }
     }
     Text {
         id: subT

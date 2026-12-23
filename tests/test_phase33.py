@@ -80,10 +80,10 @@ chk("Home rows are not rebuilt every second", "model: page.drives.length" in das
 chk("Graphs chips are not rebuilt 4x a second", "fanKey" in graphs)
 
 # ---- 7. lighter animation
-chk("graph overlay: ~60 steps a second, 30 on a weak PC (1.40.0)", "Clock.lowEnd ? 33 : 16" in qml("components", "GraphHud.qml"))
+chk("graph overlay: ~60 steps a second, 30 on a weak PC (1.40.0)", "Clock.lowEnd ? 33 : Math.max(16," in qml("components", "GraphHud.qml"))
 chk("hidden graph overlay: clock stops", "animate: w.visible" in qml("HudWindow.qml"))
 # 1.23.0: a 16 ms timer (a per-frame animation drew the window at the screen's full rate)
-chk("window charts: 30 steps a second on weak PCs", "interval: 33" in qml("Lmonitor", "Clock.qml"))
+chk("window charts: 30 steps a second on weak PCs", "interval: clk.lowEnd ? 33 : 14" in qml("Lmonitor", "Clock.qml"))
 
 # ---- 8. dead code
 for name in ("Diagnostics", "Recorder", "Monitor"):

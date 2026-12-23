@@ -90,7 +90,7 @@ Item {
     onStyleChanged: sync()
     Component.onCompleted: { sync(); Qt.callLater(function () { if (typeof bar.checkUpright === "function") bar.checkUpright() }) }
     Timer { id: settle; interval: 450; onTriggered: bar.reorder = false }
-    Transition { id: glide; NumberAnimation { properties: "x,y"; duration: 280; easing.type: Easing.OutCubic } }
+    Transition { id: glide; NumberAnimation { properties: "x,y"; duration: Motion.ms(280); easing.type: Easing.OutCubic } }
 
     Rectangle {
         x: bar.cx; width: bar.implicitWidth; height: bar.implicitHeight
@@ -149,7 +149,7 @@ Item {
                 id: sp
                 still: bar.still
                 x: Math.round(bar.px * 0.65); width: Math.round(bar.px * 5.5); height: parent.height
-                values: bar.model.graph || []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
+                values: bar.horizontal ? bar.model.graph || [] : []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
                 color: bar.style.value_hex || Tokens.cyan
             }
         }
@@ -176,7 +176,7 @@ Item {
             visible: !!bar.model.graph && bar.model.graph.length > 1
             still: bar.still
             width: Math.round(bar.px * 8); height: visible ? Math.round(bar.px * 1.6) : 0
-            values: bar.model.graph || []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
+            values: bar.horizontal ? [] : bar.model.graph || []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
             color: bar.style.value_hex || Tokens.cyan
         }
     }

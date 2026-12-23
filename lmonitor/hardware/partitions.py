@@ -101,9 +101,7 @@ class Partitions:
                 self.on_change()
         threading.Thread(target=work, name="partitions", daemon=True).start()
 
-    def all(self):
-        """{disk id: [partition with live free / used / pct]} or None while the first read runs."""
+    def one(self, disk):
+        """[partition with live free / used / pct] of one drive, or None while the first read runs."""
         d = self._data
-        if d is None:
-            return None
-        return {k: live_free(v) for k, v in d.items()}
+        return None if d is None else live_free(d.get(str(disk), []))

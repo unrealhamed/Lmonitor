@@ -12,7 +12,7 @@ import time
 import uuid
 from ctypes import wintypes
 import psutil
-from lmonitor.engine.base import Logger, OEM, Paths, powershell, sys32
+from lmonitor.engine.base import write_file, Logger, OEM, Paths, powershell, sys32
 from lmonitor.engine.readers import process_usage
 from lmonitor.engine.appinfo import fmt_size
 
@@ -307,9 +307,13 @@ class GameSettings:
         """Set the 'good' values. -> the previous values (to undo)."""
         it = cls.ITEMS[sid]
         before, _, _ = cls.read(sid)
-        for i, (hive, path, name, g) in enumerate(it["values"]):
-            v = g if good else it["other"][i]
-            Reg.set(hive, path, name, v, "sz" if isinstance(v, str) else "dword")
+        try:
+            for i, (hive, path, name, g) in enumerate(it["values"]):
+                v = g if good else it["other"][i]
+                Reg.set(hive, path, name, v, "sz" if isinstance(v, str) else "dword")
+        except Exception:                           # half of it done and nowhere written down: put back at once
+            cls.restore(before)
+            raise
         if sid == "mouse":
             cls.mouse_now()
         return before
@@ -329,7 +333,10 @@ class GameSettings:
     @classmethod
     def back(cls, before):
         """Do Windows' values stand again as `before` says? (read back after an undo)"""
-        return all(Reg.get(*k.split("|", 2)) == old for k, old in before.items())
+        def now(k):
+            r = Reg.get(*k.split("|", 2))           # (value, type) or None
+            return r[0] if r else None
+        return all(now(k) == old for k, old in before.items())
 
     @classmethod
     def restore(cls, before):
@@ -452,20 +459,29 @@ class ChangeLog:
         self.lock = threading.Lock()
 
     def load(self):
-        try:
-            with open(self.path, "r", encoding="utf-8") as f:
-                d = json.load(f)
-            return d if isinstance(d, list) else []
-        except Exception:
-            return []
+        for i in range(5):
+            try:
+                with open(self.path, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                return d if isinstance(d, list) else []
+            except FileNotFoundError:
+                return []
+            except OSError:                         # a virus scanner holds it for a moment: an empty answer here made
+                if i == 4:                          # the next change overwrite everything that could still be undone
+                    raise
+                time.sleep(0.1)
+            except ValueError:                      # damaged: kept aside, a new one is started
+                Logger.note("change log", "changes.json was damaged - a new one is started")
+                try:
+                    os.replace(self.path, self.path + ".damaged")
+                except OSError:
+                    pass
+                return []
 
     def _save(self, items):
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            tmp = self.path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(items[-self.KEEP:], f)
-            os.replace(tmp, self.path)
+            write_file(self.path, json.dumps(items[-self.KEEP:]))
         except Exception:
             Logger.error("change log")
 

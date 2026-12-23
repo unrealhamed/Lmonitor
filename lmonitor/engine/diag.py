@@ -24,7 +24,7 @@ class ScanStore:
         try:
             with open(self.path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            return data if isinstance(data, list) else []
+            return [s for s in data if isinstance(s, dict) and isinstance(s.get("issues"), list) and "t" in s] if isinstance(data, list) else []
         except Exception:
             return []
 
@@ -89,21 +89,24 @@ class DiagCollector:
     def disks():
         out = []
         for p in psutil.disk_partitions(all=False):
-            if "cdrom" in p.opts or not p.fstype:
+            if "cdrom" in p.opts or "removable" in p.opts or not p.fstype:
                 continue
             try:
                 u = psutil.disk_usage(p.mountpoint)
             except OSError:
                 continue
-            out.append({"mount": p.mountpoint, "total": u.total, "free": u.free})
+            if u.total > 8 * 1024 ** 3:             # (a small service partition is always "full", as in part_facts)
+                out.append({"mount": p.mountpoint, "total": u.total, "free": u.free})
         return out
 
     @classmethod
     def events(cls):
         rows = SystemInfo._json_t(
-            "Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3; "
-            "StartTime=(Get-Date).AddDays(-7)} -MaxEvents 1500 -ErrorAction "
-            "SilentlyContinue | Select-Object ProviderName,Id,Level,"
+            # (no event found is an error for Get-WinEvent too; every other error means: not known)
+            "try{$e=Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3; "
+            "StartTime=(Get-Date).AddDays(-7)} -MaxEvents 1500 -ErrorAction Stop}"
+            "catch{if($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*'){$e=@()}else{exit 1}};"
+            "$e | Select-Object ProviderName,Id,Level,"
             "@{n='T';e={$_.TimeCreated.ToString('s')}} | ConvertTo-Json -Compress", 40)
         return [{"p": str(r.get("ProviderName") or ""), "id": int(r.get("Id") or 0),
                  "lvl": int(r.get("Level") or 0), "t": str(r.get("T") or "")}
@@ -112,7 +115,7 @@ class DiagCollector:
     @staticmethod
     def gpu_drivers():
         rows = SystemInfo._json_t(
-            "Get-CimInstance Win32_VideoController | Select-Object Name,"
+            "Get-CimInstance Win32_VideoController -ErrorAction Stop | Select-Object Name,"
             "DriverVersion,@{n='Date';e={if($_.DriverDate){$_.DriverDate.ToString("
             "'yyyy-MM-dd')}else{''}}} | ConvertTo-Json -Compress", 20)
         return [{"name": str(r.get("Name") or ""), "ver": str(r.get("DriverVersion") or ""),
@@ -121,7 +124,7 @@ class DiagCollector:
     @staticmethod
     def problem_devices():
         rows = SystemInfo._json_t(
-            "Get-CimInstance Win32_PnPEntity | Where-Object {$_.ConfigManagerErrorCode"
+            "Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object {$_.ConfigManagerErrorCode"
             " -ne 0 -and $_.ConfigManagerErrorCode -ne 22} | Select-Object Name,"
             "PNPClass,ConfigManagerErrorCode | ConvertTo-Json -Compress", 25)
         return [{"name": str(r.get("Name") or "?"), "cls": str(r.get("PNPClass") or ""),

@@ -22,12 +22,13 @@
 ## Why Lmonitor
 
 - **Your own PC, drawn.** Home draws your laptop's real cooling layout - fans, heat pipes, CPU, GPU, memory, drive, battery - with the live number on each part. Click a part to look inside.
-- **An overlay in one click.** Pick Minimal, Full, Dashboard, Graph or your own Custom bar and see its design before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game.
+- **An overlay in one click.** Pick Simple, Custom, Dashboard or Graph and see it before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game. F9, or any key you like, shows and hides it.
 - **Share a game as a picture.** A clean card with your real FPS, lows, frame-time line and temperatures - story or wide, dark or light, English or Persian. Nothing is uploaded.
 - **A cooling test that knows when it is done.** It ends by itself when the temperature stands still. Run it before and after cleaning your laptop and compare: temperature, speed held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
 - **Know when it slowed down from heat.** The graphics driver's own "slowed down by heat" is recorded in every game and said in plain words, with what to do.
 - **"Why is my PC slow?"** A few seconds of watching, then plain words: which program, heat limit or Windows background job is slowing the PC right now.
-- **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures and what limited the frame rate: an FPS lock, the graphics card, the processor, power or heat. When an FPS lock holds the game, it says what your PC could reach without it, from your own sessions.
+- **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures and what limited the frame rate: an FPS lock, the graphics card, the processor, power or heat. When an FPS lock holds the game, it says what your PC could reach without it, from your own sessions. Compare up to five sessions side by side.
+- **Watch any program.** Not a game? Pick an open program and see how much of the processor and memory it really uses.
 - **A grade for every part.** PC check gives the processor, graphics card, memory, storage, fans and battery an A, B or C from what Lmonitor already measured, says why, and offers one thing to do.
 - **Light, free and open source.** With the window hidden and the overlay bar on, Lmonitor used about **0.1 % of the processor** in our measurements. English and Persian, light and dark.
 
@@ -39,11 +40,11 @@
     <td width="50%"><img src="docs/screenshots/part-gpu-en.png" alt="A part opened"><br><sub><b>Click a part</b> - its details, a live chart and a plain tip</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/overlay-settings-en.png" alt="The Overlay page with its five overlays"><br><sub><b>Five overlays</b> - Minimal, Full, Dashboard, Graph and your own Custom bar (sample numbers)</sub></td>
+    <td><img src="docs/screenshots/overlay-settings-en.png" alt="The Overlay page with its four looks"><br><sub><b>Four overlays</b> - Simple, Custom, Dashboard and Graph (sample numbers)</sub></td>
     <td><img src="docs/screenshots/sessions-en.png" alt="A game session report"><br><sub><b>Sessions</b> - a real game report with what limited the frame rate</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/hardware-en.png" alt="Hardware page with PC cooling"><br><sub><b>Hardware</b> - every part, <i>PC cooling</i> and warnings</sub></td>
+    <td><img src="docs/screenshots/hardware-en.png" alt="Hardware page"><br><sub><b>Hardware</b> - every part with its numbers, and warnings</sub></td>
     <td><img src="docs/screenshots/graphs-en.png" alt="Graphs"><br><sub><b>Graphs</b> - add the lines you want, each unit on its own scale</sub></td>
   </tr>
   <tr>
@@ -59,9 +60,10 @@
 |---|---|
 | ![Overlay card](docs/screenshots/overlay-card-game.png) <br><sub>Overlay <b>Dashboard</b></sub> | ![Graph overlay](docs/screenshots/overlay-hud-game.png) <br><sub><b>Graph overlay</b> - live charts over the game</sub> |
 | ![Network usage](docs/screenshots/network-usage-en.png) <br><sub><b>Network usage</b> per day, part of the day and program</sub> | ![Settings](docs/screenshots/settings-en.png) <br><sub><b>Settings</b> - language, look, animations (Full / Power saver), Lite mode for older PCs</sub> |
-| ![Advanced overlay settings](docs/screenshots/overlay-advanced-en.png) <br><sub>Advanced settings: every number of the overlay bar, one by one</sub> | |
+| ![Custom overlay](docs/screenshots/overlay-custom-game.png) <br><sub>Overlay <b>Custom</b> - one line with the numbers you pick</sub> | ![PC cooling](docs/screenshots/pc-cooling-en.png) <br><sub><b>PC cooling</b> - the cooling test, and does the PC still cool as in its first week</sub> |
+| ![Compare](docs/screenshots/compare-en.png) <br><sub><b>Compare</b> sessions of a game side by side</sub> | ![Guided tour](docs/screenshots/tour-en.png) <br><sub>A short <b>guided tour</b> for the first start</sub> |
 
-Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, running on battery. Some program names are covered. The Overlay page shows sample numbers. The Dashboard and Graph overlay pictures show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page shows sample numbers. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install
@@ -96,7 +98,7 @@ A small signed driver that lets [LibreHardwareMonitor](https://github.com/LibreH
 Measured on the author's laptop:
 - window hidden, overlay bar on: about **0.1 %** of the processor;
 - installed Lmonitor with the window hidden: about **0.07 %** of the processor and **29 MB** of memory;
-- Home open on the screen: about 1.6 - 2.9 %; *Settings > Animations > Power saver* brings Home to about 1.2 %.
+- Home open on the screen: about 2.1 % (moving fans and charts); *Settings > Animations > Power saver* or *Lite mode* brings Home to about 1 %.
 
 Lmonitor draws its window on the GPU that drives the screen, not on the game's GPU, and tells RivaTuner not to hook it. The effect on FPS inside real games has not been measured yet - please tell us what you see.
 </details>

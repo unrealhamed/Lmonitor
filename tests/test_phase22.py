@@ -57,7 +57,6 @@ def fake_read(fast=False):
 b.telemetry.sensors.read = fake_read
 b.sample()
 chk("Graphs closed: the fans are still recorded (1.27.0: no holes in the fan history)", calls and "CPU Fan" in b.graph_series(60)["fans"])
-b.graph_fans = True
 b.sample()
 s = b.graph_series(60)
 chk("Graphs open: fan RPM is recorded (fans only, no temperatures)", list(s["fans"]) == ["CPU Fan"] and 3100.0 in s["fans"]["CPU Fan"])

@@ -93,6 +93,7 @@ Item {
     readonly property var mounts: [[102, 150], [102, 268], [102, 386], [600, 150]]
     // what each mount shows: a confirmed fan, then a channel without a speed (dashed), else nothing
     readonly property var mountCh: caseConf.concat(caseOpen).slice(0, mounts.length)
+    readonly property int mountN: mountCh.length        // (a number of its own: the click areas are not made anew with every reading)
     readonly property int extraFans: Math.max(0, caseConf.length + caseOpen.length - mounts.length)
     function fanRps(v) { return v === undefined || v === null ? 0.55 : v <= 0 ? 0 : Math.max(0.5, Math.min(2, v / 1200)) }
     readonly property real gpuFanRps: {
@@ -113,7 +114,7 @@ Item {
     }
     property real labelReveal: 1
     property real focusK: openPart !== "" ? 1 : 0
-    Behavior on focusK { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
+    Behavior on focusK { NumberAnimation { duration: Motion.ms(450); easing.type: Easing.InOutQuad } }
     property real flowReveal: 1
     function delayedLabels() {
         if (Motion.reduced) { labelReveal = 1; flowReveal = 1; return }
@@ -425,8 +426,8 @@ Item {
     Repeater {
         model: [["board", sc.boardB[0], sc.boardB[1], sc.boardB[2], sc.boardB[3], true],
                 // each fan / mount: exactly its visible size (a framed fan is 72 x 72, a dashed mount 64 x 64)
-                ["fans", 102 - 36, 150 - 36, 72, 72, sc.mountCh.length > 0], ["fans", 102 - 36, 268 - 36, 72, 72, sc.mountCh.length > 1],
-                ["fans", 102 - 36, 386 - 36, 72, 72, sc.mountCh.length > 2], ["fans", 600 - 36, 150 - 36, 72, 72, sc.mountCh.length > 3],
+                ["fans", 102 - 36, 150 - 36, 72, 72, sc.mountN > 0], ["fans", 102 - 36, 268 - 36, 72, 72, sc.mountN > 1],
+                ["fans", 102 - 36, 386 - 36, 72, 72, sc.mountN > 2], ["fans", 600 - 36, 150 - 36, 72, 72, sc.mountN > 3],
                 ["fans", caseTag.x, caseTag.y, caseTag.width, caseTag.height, true],   // the "Case fans" tag (also when none is reported)
                 [sc.m2Parts[1] || "nvme", 214 - 4, 400, sc.m2B[2] + 8 + 90, 30, sc.nvmes.length > 1],     // the second M.2 drive
                 ["psu", 376, 476, 278, 128, true],

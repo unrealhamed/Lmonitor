@@ -87,7 +87,7 @@ class GameOptions:
     @classmethod
     def _names(cls, exe, title=""):
         """The names this game's folder may have, without spaces and signs."""
-        d, stem = os.path.dirname(exe), os.path.splitext(os.path.basename(exe))[0]
+        stem = os.path.splitext(os.path.basename(exe))[0]
         out, root = [], cls._root(exe)
         proj = re.search(r"[\\/]([^\\/]+)[\\/]Binaries[\\/]", exe, re.I)
         short = re.sub(r"(?i)[-_ ]?(win64|win32|wingdk|shipping|x64|x86|dx1[12]|game|client)", "", stem)
@@ -467,9 +467,11 @@ class GameOptions:
                 return self.registry(self.exe, self.title) or None if self.now else None
             if os.path.getmtime(self.path) == self.stamp:
                 return self.states[-1][1]
-            self.stamp = os.path.getmtime(self.path)
-            o = self.parse(self.path)
-            return o if self.sure(o) >= 2 else None
+            stamp, o = os.path.getmtime(self.path), self.parse(self.path)
+            if self.sure(o) < 2:
+                return None                     # (the game is writing it right now: tried again next time)
+            self.stamp = stamp
+            return o
         except OSError:
             return None
 
@@ -482,10 +484,10 @@ class GameOptions:
             return None
         now = time.time() if now is None else now
         o = self.again()
+        if o is None:                           # not readable at this moment: nothing is said now, the next time counts
+            return None
         if o != self.states[-1][1]:
             self.states.append((now, o))
-        if any(o is None for _, o in self.states):
-            return None
         since, o = self.states[-1]
         if len(self.states) > 1 and since - start > self.EARLY * max(1.0, now - start):
             o = {k: v for k, v in o.items() if all(x.get(k) == v for _, x in self.states)}

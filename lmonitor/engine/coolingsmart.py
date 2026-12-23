@@ -13,7 +13,6 @@ busy programs, the idle temperatures before it).
 Texts for the window are pairs [English, Persian]. A number that was not measured takes no part in anything."""
 import ctypes
 import math
-import time
 from ctypes import wintypes
 from lmonitor.engine.base import Logger
 
@@ -128,14 +127,6 @@ class CoolingSmart:
         mt, mv = sum(x for x, _ in v) / len(v), sum(y for _, y in v) / len(v)
         d = sum((x - mt) ** 2 for x, _ in v)
         return sum((x - mt) * (y - mv) for x, y in v) / d * 60 if d else None
-
-    @classmethod
-    def flat(cls, rows, cols, span, limit):
-        """Every loaded part's temperature changes less than `limit` °C a minute over `span` seconds."""
-        secs = rows[-1][0] if rows else 0
-        s = [cls.slope(rows, i, secs, span) for i in cols]
-        s = [x for x in s if x is not None]
-        return bool(s) and all(abs(x) < limit for x in s)
 
     @classmethod
     def noise(cls, rows, i, secs, span):

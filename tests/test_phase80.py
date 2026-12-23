@@ -28,7 +28,7 @@ class FakeTimer:
     def start(self): self.on = True
     def stop(self): self.on = False
 polled = []
-t = NS(paused=False, _page="sessions", _sig={}, _timer=FakeTimer(), _poll=lambda: polled.append(1))
+t = NS(paused=False, _page="sessions", _sig={}, _timer=FakeTimer(), _poll=lambda: polled.append(1), _warm_due=False)
 t._timer.start()
 T.Tools.pause(t, True)
 chk("hidden: the timer stops", t.paused and not t._timer.on)
@@ -71,12 +71,14 @@ chk("smoke test exists", _os.path.exists(_os.path.join(ROOT, "tests", "ui_smoke"
 ck, mo = read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml"), read("lmonitor", "qt", "qml", "Lmonitor", "Motion.qml")
 step = "Math.max(1, Math.round(0.0166 / Math.max(0.001, smoothFrameTime)))"
 chk("live-line clock steps every N frames (~60 a second)", step in ck and "if (++clk._skip < every) return" in ck)
-chk("motion clock too, the skipped frames' time is added", step in mo and "m._dt += Math.min(smoothFrameTime, 0.05)" in mo
-    and "if (++m._skip < every) return" in mo)
+chk("motion clock too, the skipped frames' time is added", "clk._dt += Math.min(smoothFrameTime, 0.05)" in ck
+    and "Motion.step(" in ck and "FrameAnimation" not in mo)
+chk("a fast screen: a timer gives the beat, not every frame of the screen (1.42.0)", "interval: clk.lowEnd ? 33 : 14" in ck
+    and "running: clk.beating && !clk.lowEnd && !clk.fast" in ck)
 for n_hz in (60, 75, 120, 144, 165, 240):
     every = max(1, round(0.0166 / (1.0 / n_hz)))
     chk("%d Hz screen: %d steps a second" % (n_hz, round(n_hz / every)), 48 <= n_hz / every <= 83)
-chk("weak PCs keep their 30 steps a second", "running: clk.running && clk.lowEnd" in ck and "running: m.active && !m.reduced && m.lowEnd" in mo)
+chk("weak PCs keep their 30 steps a second", "running: clk.beating && (clk.lowEnd || clk.fast)" in ck)
 
 # ---- 7. Animations > Power saver (1.40.4): everything moves, 30 steps a second
 import copy

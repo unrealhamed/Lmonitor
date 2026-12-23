@@ -5,6 +5,7 @@ No window code lives here."""
 import ctypes
 import os
 import struct
+import threading
 import time
 from ctypes import wintypes
 import psutil
@@ -70,10 +71,16 @@ class AsusFans:
     FANS = (("CPU", 0x00110013), ("GPU", 0x00110014), ("Middle", 0x00110031))
     _h = None
     _tried = False
+    _lock = threading.RLock()           # asked from three threads: the second one waits for the answer of the first
     _present = None                     # the fans this laptop has (asked once)
 
     @classmethod
     def _open(cls):
+        with cls._lock:
+            return cls._open_once()
+
+    @classmethod
+    def _open_once(cls):
         if cls._tried:
             return cls._h
         cls._tried = True
@@ -113,17 +120,19 @@ class AsusFans:
     @classmethod
     def fans(cls):
         """[(name, device id)] of the fans this laptop reports."""
-        if cls._present is None:
-            cls._present = []
-            if cls._open() is not None:
-                for name, dev in cls.FANS:
-                    try:
-                        v = cls._status(dev)
-                    except Exception:
-                        v = None
-                    if v is not None and v & 0x10000:
-                        cls._present.append((name, dev))
-        return cls._present
+        with cls._lock:
+            if cls._present is None:
+                found = []
+                if cls._open() is not None:
+                    for name, dev in cls.FANS:
+                        try:
+                            v = cls._status(dev)
+                        except Exception:
+                            v = None
+                        if v is not None and v & 0x10000:
+                            found.append((name, dev))
+                cls._present = found
+            return cls._present
 
     @classmethod
     def read(cls):

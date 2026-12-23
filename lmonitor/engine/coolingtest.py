@@ -337,6 +337,8 @@ class CoolingTest:
         now = time.monotonic() if now is None else now
         return max(0.0, now - self.t0) if self.state == "running" else 0.0
 
+    GAP = 30.0              # s without a reading: the test can not be trusted any more
+
     def tick(self, snap, fans=(), g_heat=None, now=None):
         """One reading while the test runs. snap: the telemetry reading (c_temp, c_clk, c_pow, c_use,
         g_temp, g_clk, g_pow, g_use)."""
@@ -345,6 +347,14 @@ class CoolingTest:
         now = time.monotonic() if now is None else now
         try:
             s = now - self.t0
+            last = (self.cool or self.rows or [None])[-1]
+            if last is not None and s - last[0] > self.GAP:     # the PC slept: the minutes in between were never measured
+                if self.phase == "cool":
+                    self.cool = []
+                    self._finish("")
+                else:
+                    self._end("error")
+                return
             ct, gt = snap.get("c_temp"), snap.get("g_temp")
             fan = max(fans) if fans else None
             if self.phase == "cool":

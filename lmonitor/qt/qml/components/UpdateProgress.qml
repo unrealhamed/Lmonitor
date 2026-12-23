@@ -79,7 +79,7 @@ Item {
             Item {
                 id: fillBox
                 width: Math.max(bar.height, bar.width * up.k); height: bar.height
-                Behavior on width { enabled: !Motion.reduced; NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+                Behavior on width { enabled: !Motion.reduced; NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
                 // a soft glow under the fill
                 Rectangle { x: -3; y: -4; width: parent.width + 6; height: parent.height + 8; radius: height / 2
                             color: Tokens.accentA(0.18) }

@@ -135,31 +135,11 @@ QtObject {
     readonly property string fontDisplay: _families.indexOf("Segoe UI Variable Display") >= 0 ? "Segoe UI Variable Display" : "Segoe UI"
     // Windows' own icon font (Windows 11; Windows 10 has the same glyphs in MDL2)
     readonly property string iconFont: _families.indexOf("Segoe Fluent Icons") >= 0 ? "Segoe Fluent Icons" : "Segoe MDL2 Assets"
-    readonly property int fsTitle: 26
-    readonly property int fsHead: 15
-    readonly property int fsBig: 34
     readonly property int fsBody: 13
     readonly property int fsSmall: 12
 
-    function fmtNet(bps, unit) {        // the same text as the overlay (engine.fmt_net)
-        if (bps === null || bps === undefined) return "--"
-        if (unit === "bits") {
-            var bits = bps * 8
-            return bits >= 1e6 ? (bits / 1e6).toFixed(1) + "Mbps" : (bits / 1e3).toFixed(0) + "Kbps"
-        }
-        return bps >= 1048576 ? (bps / 1048576).toFixed(1) + "MB/s" : (bps / 1024).toFixed(0) + "KB/s"
-    }
     function sevColor(s) {
         return s === "warn" ? danger : s === "notice" ? warn : s === "ok" ? accent
              : s === "info" ? info : dim
-    }
-    function statusColor(s) {
-        return s === "hot" || s === "high" || s === "full" ? danger
-             : s === "warm" || s === "low" ? warn
-             : s === "ok" ? accent : dim
-    }
-    function statusText(s) {
-        return Tr.t(({ok: "Optimal", warm: "Warm", hot: "Hot", high: "Very busy",
-                      low: "Low space", full: "Almost full"})[s] || "No data")
     }
 }

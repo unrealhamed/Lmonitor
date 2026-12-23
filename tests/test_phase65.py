@@ -131,15 +131,6 @@ try:
 except updater.UpdateError:
     chk("download: unsigned mandatory raises", True)
 
-# ---- 6. install chain: wait -> silent setup -> start Lmonitor again (dummy setup)
-mark = _os.path.join(tmp, "ran.txt")
-setup = _os.path.join(tmp, "Lmonitor_Setup_9.9.9.bat")
-open(setup, "w").write('@echo %%* > "%s"\n' % mark)
-cmd = updater.install_command(setup, _os.path.join(tmp, "nothing.exe"))
-chk("install command: waits, runs silently, restarts", cmd.startswith("ping -n 3") and "/SILENT" in cmd and "/NORESTART" in cmd and cmd.rstrip().endswith('start "" "%s"' % _os.path.join(tmp, "nothing.exe")))
-subprocess.run('cmd /c "%s"' % cmd.replace(' & start "" "%s"' % _os.path.join(tmp, "nothing.exe"), ""), creationflags=0x08000000, timeout=30)
-chk("install command: the setup ran with the silent switches", _os.path.exists(mark) and "/SILENT" in open(mark).read())
-
 # ---- 7. the app side
 br, qml, mainq, app, ov = read("lmonitor", "qt", "bridge.py"), read("lmonitor", "qt", "qml", "components", "MandatoryUpdate.qml"), \
     read("lmonitor", "qt", "qml", "Main.qml"), read("lmonitor", "qt", "app.py"), read("lmonitor", "qt", "overlay.py")

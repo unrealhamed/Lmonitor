@@ -35,8 +35,8 @@ src = engine_source()
 chk("the design is loaded from settings.json", 'for k in ("pos", "x", "y", "layout", "ov_design"' in src)
 
 # ---- 2. the classic bar is unchanged
-chk("OverlayBar.qml unchanged (1.40.0: its frame graph is new, its groups keep their width for 10 s; 1.41.0: a late check skips a bar that is gone; 1.41.1: `still` for the fixed previews; 1.42.0: the graph under the lines too)",
-    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "6a752feea1ad0bc48484396847058e23bfe80ee9ced59b0fd517aededfbb8d74")
+chk("OverlayBar.qml unchanged (1.40.0: its frame graph is new, its groups keep their width for 10 s; 1.41.0: a late check skips a bar that is gone; 1.41.1: `still` for the fixed previews; 1.42.0: the graph under the lines too, the one not shown gets no data)",
+    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "cf6d51ae7af3aabec8e56529fe12e7b90291c7b99fb878b3392bbf04d2d850bf")
 ow = read("lmonitor", "qt", "qml", "OverlayWindow.qml")
 chk("overlay window: one design at a time (Loader: bar or card)",
     'sourceComponent: w.card ? cardDesign : barDesign' in ow and 'backend.settings.ov_design === "card"' in ow)

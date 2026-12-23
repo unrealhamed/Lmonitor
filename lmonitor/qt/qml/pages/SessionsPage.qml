@@ -16,7 +16,6 @@ Item {
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.sessions
     readonly property var items: d.items || []
-    readonly property int g: Tokens.gap
     property int sel: -1
     // not kept: comparing, picking to delete, open menus
     function keep() { return {sel: sel, rows: rows} }

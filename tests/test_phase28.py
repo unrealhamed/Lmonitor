@@ -36,7 +36,7 @@ chk("unknown keys are refused", b.set_many({"nope": 1}) is False)
 b.set_many({"x": 50, "y": 60, "pos": "custom"})
 chk("the bar's dragged place is kept too", (b.settings["pos"], b.settings["x"], b.settings["y"]) == ("custom", 50, 60))
 ov = read("lmonitor", "qt", "overlay.py")
-chk("both overlays and the bar save their place in one go", ov.count("set_many(") == 3 and 'set_setting(p + "x"' not in ov)
+chk("both overlays and the bar save their place in one go", ov.count("set_many(") == 2 and 'set_setting(p + "x"' not in ov)
 
 # ---- one graph overlay (1.42.0; the second one is merged into it: test_phase101)
 src = engine_source()

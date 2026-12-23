@@ -109,7 +109,7 @@ def known_program_path(exe):
     user's registry; only read). For sessions recorded before 1.41.1, whose game name was never read. "" if none."""
     global _RUN_PATHS
     if _RUN_PATHS is None:
-        _RUN_PATHS = {}
+        found = {}                       # (published when it is complete: another thread may ask meanwhile)
         import winreg
         # two lists Windows keeps of programs that ran: the compatibility assistant's and the shell's name cache
         for sub in (r"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache",
@@ -129,8 +129,9 @@ def known_program_path(exe):
                     name = name[:-len(".FriendlyAppName")]
                 base = os.path.basename(name).lower()
                 if base.endswith(".exe") and ":" in name:
-                    _RUN_PATHS[base] = name           # the last one listed (usually the newest install) wins
+                    found[base] = name           # the last one listed (usually the newest install) wins
             winreg.CloseKey(key)
+        _RUN_PATHS = found
     p = _RUN_PATHS.get((exe or "").lower(), "")
     return p if p and os.path.isfile(p) else ""
 
@@ -203,7 +204,7 @@ class SessionStore:
             con = self._con()
             try:
                 for sid, text in con.execute(
-                        "SELECT id, summary FROM sessions").fetchall():
+                        "SELECT id, summary FROM sessions WHERE summary LIKE '%\"live\": true%'").fetchall():
                     s = json.loads(text)
                     if s.get("live"):
                         s["live"] = False
@@ -1064,6 +1065,12 @@ class SessionRecorder:
         if cur is None:
             return None
         if end - cur["start"] < self.MIN_SECONDS or cur["n"] < 5:
+            if cur["sid"] is not None:           # saved once while it ran, but too short in the end: it stayed "running" in the list
+                try:
+                    self.store.delete([cur["sid"]])
+                except Exception:
+                    Logger.error("session drop")
+                self.version += 1
             return None
         return self._save(cur, end, live=False)
 
@@ -1478,13 +1485,26 @@ class Baseline:
     def __init__(self, path=None):
         self.path = path or os.path.join(Paths.CFG_DIR, "baseline.json")
 
+    @staticmethod
+    def same(a, b):
+        """Is it the same part? Windows and the sensor library write one processor in two ways
+        ("Intel(R) Core(TM) i7" / "Intel Core i7"): that is not a new processor."""
+        def plain(v):
+            v = re.sub(r"\((?:r|tm|c)\)|[\u00ae\u2122]|\bcpu\b|@.*$", " ", str(v), flags=re.I)
+            return " ".join(v.lower().split())
+        return plain(a) == plain(b)
+
     def load(self):
         try:
             with open(self.path, encoding="utf-8") as f:
                 d = json.load(f)
-            return d if isinstance(d, dict) else {}
         except Exception:
             return {}
+        if not isinstance(d, dict):
+            return {}
+        # "changes" that were only another way of writing (before 1.42.0) are not shown any more
+        d["changes"] = [c for c in d.get("changes") or [] if isinstance(c, dict) and not self.same(c.get("before"), c.get("after"))]
+        return d
 
     def update(self, now_vals, t=None):
         """now_vals: {key: value} (empty values are skipped - unknown is not a change).
@@ -1497,7 +1517,7 @@ class Baseline:
             if v in (None, ""):
                 continue
             old = base.get(key)
-            if old not in (None, "") and str(old) != str(v):
+            if old not in (None, "") and not self.same(old, v):
                 new.append({"key": key, "label": label, "before": old, "after": v, "t": t})
             base[key] = v
         d = {"values": base, "changes": (hist + new)[-self.KEEP:], "t": t}
@@ -1767,8 +1787,6 @@ class SessionSmart:
     (Reflex), is averaged over the played time."""
     VERSION = 2                 # 2 (1.41.1): the cap's source, the readings at the cap, the limiter by name
     STEP = 2.0
-    STATES = ("cap", "gpu", "cpu", "power", "thermal", "loading", "menu", "pause", "other")
-    LEFT_OUT = ("loading", "menu", "pause")
     MIN_PLAY = 15               # played samples (30 s) before anything is said
     CAP_SHARE = 0.25            # share of the played time on one level to call it a cap
     CAP_TOL = 0.04              # within 4 % of the level

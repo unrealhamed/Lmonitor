@@ -147,7 +147,7 @@ Item {
             Rectangle { anchors.centerIn: parent; width: 64; height: 64; radius: 32; color: "transparent"
                         border.width: 1.5; border.color: modelData[0] === "gpu" ? Tokens.ypWarm : Tokens.ypHeat
                         opacity: chipHit.enabled && chipHit.containsMouse ? 0.7 : 0
-                        Behavior on opacity { NumberAnimation { duration: 180 } } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.ms(180) } } }
         }
     }
 
@@ -162,12 +162,12 @@ Item {
              sub: Tr.line(Tr.t("estimated") + " · " + Tr.t(dv.hasGpu ? "one cooler for both chips" : "one cooler")) }
     DLabel { id: lCpu; ly: 360; px: 272; py: 363; delay: 1100; valueColor: Tokens.ypTemp(dv.c.temp, "cpu")
              opacity: dv.hasGpu && dv.onGpu ? 0.45 : 1
-             Behavior on opacity { NumberAnimation { duration: 400 } }
+             Behavior on opacity { NumberAnimation { duration: Motion.ms(400) } }
              name: "CPU" + (dv.cd.model ? " · " + dv.cd.model : ""); value: F.temp(dv.c.temp)
              sub: F.join([F.known(dv.c.use) ? F.pct(dv.c.use) : "", dv.cd.cores ? Tr.line(dv.cd.cores + Tr.t(" cores")) : ""]) }
     DLabel { id: lGpu; visible: dv.hasGpu; ly: 450; px: 355; py: 411; delay: 1200; valueColor: Tokens.ypTemp(dv.g.temp, "gpu")
              opacity: dv.onGpu ? 1 : 0.45
-             Behavior on opacity { NumberAnimation { duration: 400 } }
+             Behavior on opacity { NumberAnimation { duration: Motion.ms(400) } }
              name: "GPU · " + F.shortGpu(dv.gd.name); value: F.temp(dv.g.temp)
              sub: F.join([F.known(dv.g.use) ? F.pct(dv.g.use) : "", dv.g.vram ? Math.round(dv.g.vram[1]) + " GB" : ""]) }
 }

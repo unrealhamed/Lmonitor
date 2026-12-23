@@ -136,7 +136,7 @@ chk("what would help: GPU-bound -> lower settings likely more FPS, no FPS number
 chk("what would help: not enough data -> says so", E.SessionReport.what_if({})[0]["sure"] is False)
 apps = E.SessionAnalyzer.apps({"backup.exe": [0.0, 10 * 2 ** 20, 300.0]}, 10)
 chk("a program busy with the disk counts as heavy", apps and apps[0]["disk"] == 30.0)
-d = b.dashboard(0) if b.sample() is None else None
+d = b.dashboard() if b.sample() is None else None
 ins = b.insights()
 chk("Home: four status lines and insights", [r["t"] for r in ins["status"]] == ["Temperatures", "PC check", "Crashes and restarts", "Graphics driver"]
     and isinstance(ins["items"], list))

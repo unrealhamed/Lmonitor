@@ -22,8 +22,6 @@ Item {
     function refresh() { d = backend.graphs(secs) }
     onSecsChanged: refresh()
     Connections { target: backend; function onLiveChanged() { page.refresh() } }      // 4 new readings a second
-    Component.onCompleted: backend.setGraphsOpen(true)
-    Component.onDestruction: backend.setGraphsOpen(false)
     // a reading of the sensor library comes once a second: the chart is then drawn a little later, so
     // every line's end is already there when it slides in
     readonly property bool slowLine: lines.some(function (k) { return k === "c_temp" || k === "c_pow" || k.indexOf("fan:") === 0 })
@@ -45,7 +43,7 @@ Item {
         {key: "r_use", title: "RAM usage", unit: "pct", color: "#8E6CEF"},
         {key: "c_pow", title: "CPU power", unit: "w", color: "#D9A514"},
         {key: "g_pow", title: "GPU power", unit: "w", color: "#14A3A0"},
-        {key: "fps", title: "FPS", unit: "fps", color: "#4F86F7", rt: true}]          // 1.42.0: the network has a page of its own
+        {key: "fps", title: "FPS", unit: "fps", color: "#4F86F7"}]          // 1.42.0: the network has a page of its own
     // the names change only when a fan appears / disappears: a text key keeps the lists from
     // being rebuilt on every new reading
     readonly property string fanKey: Object.keys(d.fans || {}).join("\u0001")

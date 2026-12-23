@@ -21,7 +21,6 @@ Item {
     readonly property var slow: d.slow || ({})
     readonly property bool busy: d.busy === true
     readonly property bool scanning: d.scanning === true || busy
-    readonly property int g: Tokens.gap
     readonly property var parts: d.parts || []
     readonly property var extra: (d.extra || []).filter(function (i) { return i.sev !== "ok" })
     readonly property string worst: { var w = ""; for (var i = 0; i < parts.length; ++i) { var x = parts[i].grade
@@ -176,7 +175,7 @@ Item {
                             }
                             Fold { open: gk.open
                             Finding { width: parent.width; sev: modelData.sev; title: modelData.plain ? modelData.title || "" : ""; explain: modelData.explain || ""
-                                      fix: modelData.fix || ""; items: modelData.evidence || []; area: ""
+                                      fix: modelData.fix || ""; items: modelData.evidence || []
                                       openText: modelData.open_text || ""; openTarget: modelData.open || ""; first: true } }
                         }
                     }
@@ -401,7 +400,6 @@ Item {
         property string title: ""
         property string explain: ""
         property string fix: ""
-        property string area: ""
         property var items: []
         property string openText: ""
         property string openTarget: ""
@@ -412,8 +410,6 @@ Item {
         Row { spacing: 8; visible: parent.title !== ""          // (no title: shown under its own line, "More")
             Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: Tokens.sevColor(parent.parent.sev) }
             Text { text: Tr.t(parent.parent.title); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.DemiBold }
-            Text { visible: parent.parent.area !== ""; text: Tr.t(parent.parent.area); color: Tokens.dim
-                   font.family: Tokens.font; font.pointSize: 8.6; anchors.verticalCenter: parent.verticalCenter }
         }
         Repeater { model: parent.items
             Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6

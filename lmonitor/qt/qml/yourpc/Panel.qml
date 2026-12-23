@@ -306,14 +306,15 @@ Item {
             Grid {
                 id: grid; width: parent.width; columns: 2; rowSpacing: 10; columnSpacing: 10
                 Repeater {
-                    model: pn.c.stats
+                    model: pn.c.stats.length              // (by number: a new reading changes the texts, the boxes stay)
                     Rectangle {
+                        readonly property var st: pn.c.stats[index] || ({label: "", value: "", color: Tokens.text})
                         width: (grid.width - 10) / 2; height: 62; radius: 12; color: Tokens.well
-                        Text { x: 13; y: 10; width: parent.width - 26; text: modelData.label; color: Tokens.sub; elide: Text.ElideRight
+                        Text { x: 13; y: 10; width: parent.width - 26; text: st.label; color: Tokens.sub; elide: Text.ElideRight
                                font.family: Tokens.font; font.pixelSize: 14 }
-                        Text { x: 13; y: 31; width: parent.width - 26; text: F.counted(modelData.value, pn.count); color: modelData.color; elide: Text.ElideRight
+                        Text { x: 13; y: 31; width: parent.width - 26; text: F.counted(st.value, pn.count); color: st.color; elide: Text.ElideRight
                                font.family: Tokens.fontDisplay; font.pixelSize: 18; font.weight: Font.DemiBold
-                               Behavior on color { ColorAnimation { duration: 400 } } }
+                               Behavior on color { ColorAnimation { duration: Motion.ms(400) } } }
                     }
                 }
             }
@@ -335,20 +336,21 @@ Item {
                              : Tr.line(Tr.t("Parts of the drive") + " · " + partsR.parts.length)
                        color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.Bold }
                 Repeater {
-                    model: partsR.parts || []
+                    model: (partsR.parts || []).length
                     Item {
+                        readonly property var pt: (partsR.parts || [])[index] || ({})
                         width: partsCol.width; height: 38
-                        Text { y: 0; width: parent.width * 0.5; elide: Text.ElideRight; text: partsR.pname(modelData)
-                               color: modelData.letter ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Text { y: 0; width: parent.width * 0.5; elide: Text.ElideRight; text: partsR.pname(pt)
+                               color: pt.letter ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.DemiBold }
                         // used / total and the share used; a dash = Windows does not report it (not 0)
                         Text { anchors.right: parent.right; y: 0; LayoutMirroring.enabled: false
-                               text: (F.known(modelData.used) ? partsR.bsize(modelData.used) + " / " : F.DASH + " / ") + partsR.bsize(modelData.size)
-                                     + (F.known(modelData.pct) ? "  ·  " + modelData.pct + "%" : "")
+                               text: (F.known(pt.used) ? partsR.bsize(pt.used) + " / " : F.DASH + " / ") + partsR.bsize(pt.size)
+                                     + (F.known(pt.pct) ? "  ·  " + pt.pct + "%" : "")
                                color: Tokens.ypText; font.family: Tokens.font; font.pixelSize: 12 }
                         Rectangle { y: 20; width: parent.width; height: 4; radius: 2; color: Tokens.ypPartHi
-                                    Rectangle { height: 4; radius: 2; width: parent.width * (F.known(modelData.pct) ? modelData.pct / 100 : 0)
-                                                color: modelData.pct >= 90 ? Tokens.ypRed : Tokens.ypRead } }
-                        Text { y: 26; text: F.known(modelData.free) ? Tr.line(partsR.bsize(modelData.free) + " " + Tr.t("free")) : (modelData.fs ? "" : Tr.t("nothing readable here"))
+                                    Rectangle { height: 4; radius: 2; width: parent.width * (F.known(pt.pct) ? pt.pct / 100 : 0)
+                                                color: pt.pct >= 90 ? Tokens.ypRed : Tokens.ypRead } }
+                        Text { y: 26; text: F.known(pt.free) ? Tr.line(partsR.bsize(pt.free) + " " + Tr.t("free")) : (pt.fs ? "" : Tr.t("nothing readable here"))
                                color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 10 }
                     }
                 }

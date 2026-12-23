@@ -49,7 +49,7 @@ chk("a cool processor held by its power limit keeps its score", c.state == "done
 c, _ = run("cpu", 300, c_temp=90, c_clk=lambda s: 4000 if s < 35 else 2600)
 chk("... a hot one that slows down loses points", c.result["cpu_score"] < 40)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("Persian texts of the new results", all(x in fa for x in ("The graphics card's test did not start.", "The PC lets the processor use only about", "performance mode may make it faster.")))
+chk("Persian texts of the new results", all(x in fa for x in ("The graphics card's test did not start.", "The PC lets the processor use only about")))
 
 fp = read("lmonitor", "engine", "fps.py")
 chk("PresentMon is asked for frame types and PC latency", '"--track_frame_type"' in fp and '"--track_pc_latency"' in fp)

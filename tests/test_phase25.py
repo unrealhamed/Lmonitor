@@ -22,17 +22,16 @@ chk("off by default (nothing new appears over games after an update)", c["hud_on
 chk("default charts are known", all(k in Hud.ITEMS for k in c["hud_items"]))
 bad_cfg = deepcopy(cfg)
 bad_cfg.update(hud_items=["fps", "nope", "fps", "g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow"],
-               hud_pos="middle", hud_size="xl", hud_layout=3, hud_style=None, hud_theme="pink",
-               hud_alpha=500, hud_window=7, hud_mode="sometimes", hud_x="1", hud_y=4,
+               hud_pos="middle", hud_size="xl", hud_layout=3, hud_theme="pink",
+               hud_alpha=500, hud_window=7, hud_x="1", hud_y=4,
                hud_monitor="")
 c = Settings._clean(bad_cfg)
 chk("unknown / repeated charts dropped, all others kept (1.42.0: no limit)", c["hud_items"][:6] == ["fps", "g_temp", "c_temp", "g_use", "c_use", "r_use"] and len(set(c["hud_items"])) == len(c["hud_items"]))
 chk("bad position -> top right", c["hud_pos"] == "tr")
-chk("bad size / layout / style / theme -> defaults",
-    (c["hud_size"], c["hud_layout"], c["hud_style"], c["hud_theme"]) == ("m", "v", "clean", "neon"))   # 1.41.0: one clean look
+chk("bad size / layout / theme -> defaults",
+    (c["hud_size"], c["hud_layout"], c["hud_theme"]) == ("m", "v", "neon"))
 chk("opacity kept between 0 and 100", c["hud_alpha"] == 100)
 chk("bad time span -> real time", c["hud_window"] == 0)
-chk("bad visibility -> always", c["hud_mode"] == "always")
 chk("half a saved position is dropped", c["hud_x"] is None and c["hud_y"] is None)
 chk("empty monitor -> primary", c["hud_monitor"] == "primary")
 c = Settings._clean(dict(deepcopy(cfg), hud_items=[]))
@@ -52,7 +51,7 @@ from lmonitor.graphs import GraphHistory
 class FakeFps:
     alive = True
     def __init__(self, st): self.st = st
-    def recent_stats(self, since, fps_window=1.0): return self.st
+    def recent_stats(self, since): return self.st
 
 
 class FakeTel:

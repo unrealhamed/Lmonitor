@@ -173,13 +173,13 @@ Item {
                                 property real p1: g.open && nav.parts.dash ? 1 : 0
                                 property real p2: g.open && nav.parts.graph ? 1 : 0
                                 readonly property color cLine: Tokens.lineStrong
-                                readonly property color cAcc: Tokens.accent
                                 onBaseChanged: requestPaint()
                                 onActChanged: requestPaint()
                                 onP0Changed: requestPaint()
                                 onP1Changed: requestPaint()
                                 onP2Changed: requestPaint()
                                 onCLineChanged: requestPaint()
+                                readonly property color cAcc: Tokens.accent
                                 onCAccChanged: requestPaint()
                                 // from the rail (x 20) with a round corner to the name (x 35)
                                 function trace(ctx, y0, y, p) {

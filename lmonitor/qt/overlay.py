@@ -169,6 +169,8 @@ class OverlayHost(QObject, _Slide, _Drag):
         self.win = window
         window.setFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
                         | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        window.setPersistentGraphics(False)             # switched off, it gives its graphics memory and threads back
+        window.setPersistentSceneGraph(False)
         window.widthChanged.connect(self.apply)
         window.heightChanged.connect(self.apply)
         self.apply()
@@ -216,18 +218,6 @@ class OverlayHost(QObject, _Slide, _Drag):
         """A named place -> (across, down) as fractions of the free room."""
         pos = {"left": "tl", "center": "tc", "right": "tr"}.get(pos, pos)
         return ({"l": 0.0, "c": 0.5, "r": 1.0}.get(pos[1:], 0.0), {"t": 0.0, "m": 0.5, "b": 1.0}.get(pos[:1], 0.0))
-
-    def place(self, fx, fy):
-        """Put it at a place of its screen given as fractions (0..1), from the settings page's preview."""
-        sc, w = self.screen(), self.win
-        if w is None:
-            return
-        g, dpr = sc.geometry(), sc.devicePixelRatio()
-        fx, fy = max(0.0, min(1.0, fx)), max(0.0, min(1.0, fy))
-        self.b.set_many({"x": int(fx * max(0, g.width() - w.width()) * dpr), "y": int(fy * max(0, g.height() - w.height()) * dpr),
-                         "pos": "custom"})
-        self.bridge.settingsTouched()
-        self.apply()
 
     def rel_place(self):
         """Where it rests now, as fractions of its screen's free room (the preview shows it there)."""
@@ -370,6 +360,8 @@ class HudHost(QObject, _Slide, _Drag):
         self.win = window
         window.setFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
                         | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        window.setPersistentGraphics(False)             # switched off, it gives its graphics memory and threads back
+        window.setPersistentSceneGraph(False)
         window.widthChanged.connect(self.apply)
         window.heightChanged.connect(self.apply)
         self.apply()
@@ -458,15 +450,6 @@ class HudHost(QObject, _Slide, _Drag):
         b.set_many({p + "monitor": sc.name() if sc != QGuiApplication.primaryScreen() else "primary",
                     p + "x": int(x * dpr), p + "y": int(y * dpr), p + "pos": "custom"})
         self.bridge.settingsTouched()
-
-    def place(self, fx, fy):
-        """Put it at a place of its screen given as fractions (0..1), e.g. from the preview."""
-        w, sc = self.win, self.screen()
-        if w is None:
-            return
-        g = sc.geometry()
-        fx, fy = max(0.0, min(1.0, fx)), max(0.0, min(1.0, fy))
-        self._save_place(sc, fx * max(0, g.width() - w.width()), fy * max(0, g.height() - w.height()))
 
     def saveMoved(self):
         """After a drag on the screen: remember where it is now."""

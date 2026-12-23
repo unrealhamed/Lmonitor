@@ -707,13 +707,14 @@ class SafeMode:
 
     @classmethod
     def running(cls):
-        """Name of a protected game / anti-cheat program that runs now, or ""."""
+        """Name of a protected game / anti-cheat program that runs now, "" (none), or None (the list could not be read)."""
         try:
             for name in process_names():
                 if cls.is_protected(name):
                     return name
         except Exception:
             Logger.error("safe mode scan")
+            return None
         return ""
 
 

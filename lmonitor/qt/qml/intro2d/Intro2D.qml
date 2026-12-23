@@ -90,12 +90,10 @@ Item {
     // ---- the background, the mark and the brand (without effects)
     IntroOverlay2D {
         anchors.fill: parent
-        lite: true
         t: root.ovT
         plan: root.plan
         laptop: root.laptop
         fadeK: root.gone ? 1 : 0
-        fadeMark: 1
     }
 
     // ================================================================ the laptop

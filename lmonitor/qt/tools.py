@@ -36,7 +36,12 @@ class Tools(QObject):
         self._timer.timeout.connect(self._poll)
         QTimer.singleShot(2000, self, self._warm)      # after the opening: the first visit to Sessions finds its list ready
 
+    _warm_due = False
+
     def _warm(self):
+        if self.paused:                         # started with Windows, only the tray: worked out when the window opens
+            self._warm_due = True
+            return
         try:
             self._b.smart_warm()
         except Exception:
@@ -105,11 +110,6 @@ class Tools(QObject):
         threading.Thread(target=self._b.cooling_test.stop, args=("user",), name="cooling test stop", daemon=True).start()
         self._bump("cooling")
 
-    @Slot(float)
-    def coolingDelete(self, when):
-        self._b.cooling_test.delete(when)
-        self._bump("cooling")
-
     @Slot("QVariantList")
     def coolingDeleteMany(self, whens):
         """Several saved tests at once (Select mode, like Sessions)."""
@@ -146,6 +146,7 @@ class Tools(QObject):
         self._b.set_setting("cool_remind", bool(on))
         if on:                                  # three months from now, not at once
             self._b.set_setting("cool_reminded", int(time.time()))
+        self._bridge.settingsTouched()          # (that writes it to the file)
         self._bump("cooling")
 
     @Slot(float, bool, result="QVariantMap")
@@ -240,6 +241,9 @@ class Tools(QObject):
         if paused == self.paused:
             return
         self.paused = paused
+        if not paused and self._warm_due:
+            self._warm_due = False
+            self._warm()
         if paused:
             self._timer.stop()
         elif self._page:

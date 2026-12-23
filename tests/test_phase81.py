@@ -14,7 +14,7 @@ def chk(name, cond):
 read = lambda *p: open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 
 import lmonitor.engine as E
-P, S, Pr = E.OverlayPresets, E.Settings, E.Profiles
+P, S = E.OverlayPresets, E.Settings
 D = deepcopy(S.DEFAULTS)
 
 # ---- 1-4. the looks of the Overlay page and the switches: test_phase101 (1.42.0)

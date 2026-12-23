@@ -13,7 +13,6 @@ Item {
     property var pipes: []
     property real caseTop: 40
     readonly property string allPipes: pipes.join(" ")
-    readonly property bool slim: fins.length > 0 && fins[0][3] < 20      // low stacks (other families): a smaller grille
 
     Repeater {                              // the back stacks: grille, duct, aluminium
         model: c.fins

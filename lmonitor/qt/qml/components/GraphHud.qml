@@ -37,7 +37,8 @@ Item {
     property real nowMs: 0
     // One clock for every chart of the overlay: about 60 steps a second, so the lines glide (1.40.0;
     // before, a slow line moved in steps of 0.7 px). "Power saver" moves only with new readings.
-    readonly property int tickMs: Clock.lowEnd ? 33 : 16
+    // (a slow line - a long time span - needs fewer steps: never more than a third of a pixel at once, 1.42.0)
+    readonly property int tickMs: Clock.lowEnd ? 33 : Math.max(16, Math.min(40, 0.33 * slotMs * (points - 1) / Math.max(1, tileW)))
     Timer {
         interval: hud.tickMs; repeat: true
         running: hud.smooth && hud.visible
@@ -159,8 +160,6 @@ Item {
                     id: cv
                     objectName: "hudPlot" + index     // read by the smoothness test
                     readonly property real smoothPos: plot.drawnEnd <= 0 ? 0 : x - plot.step * hud.extra - plot.step * (plot.drawnEnd % 1e7) / hud.slotMs
-                    readonly property real stepPx: plot.step
-                    readonly property real drawnEndMs: plot.drawnEnd
                     readonly property real minX: plot.width - width
                     readonly property real restX: -hud.extra * plot.step   // newest point at the right edge
                     x: !hud.smooth || plot.drawnEnd <= 0 ? Math.max(minX, restX)

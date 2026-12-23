@@ -54,7 +54,7 @@ chk("no pointer tilt (1.28.0: a perspective redraw on every mouse move)", "rotX"
 
 # ---- cost: no per-frame animations, no endless animators inside the page
 mo = read(*Q, "Lmonitor", "Motion.qml")
-chk("motion clock: every frame while the page is open, 30/s on a weak PC (1.40.0)", "property FrameAnimation frames" in mo and "running: m.active && !m.reduced && !m.lowEnd" in mo and "interval: 33" in mo)
+chk("motion clock: every frame while the page is open, 30/s on a weak PC (1.40.0)", "readonly property bool moving: active && !reduced" in mo and "Motion.step(" in read(*Q, "Lmonitor", "Clock.qml"))
 chk("chart clock is a timer too", "property Timer ticker" in read(*Q, "Lmonitor", "Clock.qml"))
 loops = []
 for f in glob.glob(_os.path.join(ROOT, *Q, "yourpc", "**", "*.qml"), recursive=True):
@@ -62,7 +62,7 @@ for f in glob.glob(_os.path.join(ROOT, *Q, "yourpc", "**", "*.qml"), recursive=T
     for m in re.finditer(r"loops: Animation\.Infinite", s):
         loops.append(_os.path.basename(f))
 chk("no endless animation on the page (the loading text pulses on the page clock since 1.27.0)", loops == [])
-chk("reduced motion stops the clock", "running: m.active && !m.reduced" in mo)
+chk("reduced motion stops the clock", "moving: active && !reduced" in mo and "beating: running || Motion.moving" in read(*Q, "Lmonitor", "Clock.qml"))
 
 # ---- honesty
 bat = read(*Q, "yourpc", "details", "BatteryCells.qml")

@@ -38,7 +38,6 @@ class Telemetry:
         self.history = {k: deque(maxlen=self.HISTORY) for k in self.CHARTS}
         self.snap = {}
         self.interval = 1.0
-        self.sample_ms = 0.0
         self._last = 0.0
         self.driver_ok = lambda: True   # the App connects these two
         self.is_admin = lambda: True
@@ -53,7 +52,7 @@ class Telemetry:
 
     def sample(self):
         self.info.start()
-        t0, now = time.perf_counter(), time.time()
+        now = time.time()
         if self._last and now - self._last > self.interval * 3 + 1:
             for h in self.history.values():
                 h.append(None)  # the window was closed: show a gap
@@ -72,7 +71,6 @@ class Telemetry:
         for k in self.CHARTS:
             self.history[k].append(s[k])
         self.snap = s
-        self.sample_ms = (time.perf_counter() - t0) * 1000
         return s
 
     # ---- text rows for the Hardware page

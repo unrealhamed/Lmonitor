@@ -84,8 +84,8 @@ yp = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Lite mode: nothing moves on its own, 30 steps a second", 'property: "reduced"; value: page.cfg.ui_solid === true' in yp
     and 'self._b.settings.get("ui_solid") is True' in read("lmonitor", "qt", "bridge.py"))
 c = E.Settings._clean(dict(base, ov_custom="bad", show_mode="hotkey", hud_mode="hotkey", hud_style="hud"))
-chk("old / bad settings: no hidden-until-F9, no F10, one clean look",
-    c["ov_custom"] == {} and c["show_mode"] == "always" and c["hud_mode"] == "always" and c["hud_style"] == "clean")
+chk("old / bad settings: what nothing reads any more goes away",
+    c["ov_custom"] == {} and not {"show_mode", "hud_mode", "hud_style"} & set(c))
 ov = read("lmonitor", "qt", "overlay.py")
 chk("F9 is the app's own switch (the switch and the texts stay true)",
     "self.bridge.setOverlayOn(not OverlayPresets.is_on(self.b.settings.data))" in ov and "hold_until" not in ov and "hotkey_secs" not in ov)

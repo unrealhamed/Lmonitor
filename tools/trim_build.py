@@ -14,16 +14,15 @@ KEEP_TOP = ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6OpenGL.dll", "Qt6
             "Qt6QmlMeta.dll", "Qt6QmlModels.dll", "Qt6QmlWorkerScript.dll", "Qt6Quick.dll",
             "Qt6QuickEffects.dll",                       # blur behind the What's new box
             "Qt6QuickShapes.dll",                        # the Your PC drawing (QtQuick.Shapes)
-            "Qt6Widgets.dll", "QtCore.pyd", "QtGui.pyd", "QtNetwork.pyd", "QtOpenGL.pyd",
+            "Qt6Widgets.dll", "QtCore.pyd", "QtGui.pyd",       # (QtOpenGL.pyd and QtNetwork.pyd, 10 MB, are never loaded: 1.42.0)
             "QtQml.pyd", "QtQuick.pyd", "QtWidgets.pyd", "msvcp*.dll", "vcruntime*.dll", "concrt*.dll",
             "pyside6*.dll", "shiboken6*.dll", "*.py", "*.pyi", "*.json")
-KEEP_PLUGINS = ("platforms/qwindows.dll", "platforms/qoffscreen.dll", "styles/*", "imageformats/qico.dll")
-# "QtQuick/plugins.qmltypes", not "QtQuick/*.qmltypes": fnmatch's * also crosses "/", which kept the type files of
-# every unused QtQuick module (Scene3D, Particles, VirtualKeyboard, ...) - about 1 MB (1.41.0)
-KEEP_QML = ("QtQml/*", "QtQuick/qmldir", "QtQuick/plugins.qmltypes", "QtQuick/qtquick2plugin.dll",
+KEEP_PLUGINS = ("platforms/qwindows.dll", "styles/*", "imageformats/qico.dll")
+# (only the modules Lmonitor imports; *.qmltypes are for editors, a running program never reads them: DROP_FILES)
+KEEP_QML = ("QtQml/*", "QtQuick/qmldir", "QtQuick/qtquick2plugin.dll",
             "QtQuick/Window/*", "QtQuick/Effects/*", "QtQuick/Shapes/qmldir",
-            "QtQuick/Shapes/qmlshapesplugin.dll", "QtQuick/Shapes/*.qmltypes",
-            "QtQuick/Window/*.qmltypes", "QtQuick/Effects/*.qmltypes")   # only the modules Lmonitor imports
+            "QtQuick/Shapes/qmlshapesplugin.dll")
+DROP_FILES = "*.qmltypes"
 DROP_DIRS = ("translations", "resources", "typesystems", "include", "glue", "doc", "metatypes")
 
 
@@ -39,25 +38,10 @@ def prune(base, patterns):
     for d, _, files in os.walk(base, topdown=False):
         for f in files:
             full = os.path.join(d, f)
-            if not wanted(os.path.relpath(full, base).replace("\\", "/"), patterns):
+            if fnmatch.fnmatch(f, DROP_FILES) or not wanted(os.path.relpath(full, base).replace("\\", "/"), patterns):
                 os.remove(full)
         if d != base and not os.listdir(d):
             os.rmdir(d)
-
-
-# Qt DLLs that are loaded at run time only (no import table points to them), so PyInstaller does
-# not copy them (none since the 3D view was removed in 1.28.0).
-ADD_TOP = ()
-
-
-def add_runtime_dlls(folder):
-    import PySide6
-    src = os.path.dirname(PySide6.__file__)
-    dst = os.path.join(folder, "_internal", "PySide6")
-    for name in ADD_TOP:
-        if not os.path.isfile(os.path.join(dst, name)) and os.path.isfile(os.path.join(src, name)):
-            shutil.copy2(os.path.join(src, name), os.path.join(dst, name))
-            print("added", name)
 
 
 def trim(folder):
@@ -77,5 +61,4 @@ def trim(folder):
 
 
 if __name__ == "__main__":
-    add_runtime_dlls(sys.argv[1])
     trim(sys.argv[1])

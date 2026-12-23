@@ -16,52 +16,8 @@ from lmonitor.engine.diag import DiagAnalyzer
 class ReportBuilder:
     """Builds one report from what was measured: the last Diagnostics scans,
     the game sessions and the Optimizer / Storage change log.
-
-    The score is explainable: it starts at 100 and every deduction is listed
-    with its reason. A check that could not be done is NEVER counted as
-    healthy - it is listed as 'not counted', and with too little data there is
-    no score at all. The point values are Lmonitor's own choice."""
-    AREAS = ["Startup", "Power", "Storage", "Event Log", "Drivers", "Memory",
-             "Services", "Settings"]
-    WARN_PTS, NOTICE_PTS, AREA_CAP = 15, 5, 25
-    MIN_COVERAGE = 0.5            # fewer answered areas than this: no score
+"""
     SESSIONS_SHOWN = 10
-
-    @classmethod
-    def score(cls, issues):
-        """-> {'value': int|None, 'covered', 'total', 'deductions', 'unknown',
-               'text'}"""
-        if not issues:
-            return {"value": None, "covered": 0, "total": len(cls.AREAS),
-                    "deductions": [], "unknown": [],
-                    "text": "Not checked yet. Press \"Check my PC\" first."}
-        answered = {i["area"] for i in issues if i["sev"] != "unknown"}
-        covered = len([a for a in cls.AREAS if a in answered])
-        unknown = [{"area": i["area"], "title": i["title"]}
-                   for i in issues if i["sev"] == "unknown"]
-        per_area, deductions = {}, []
-        for i in issues:
-            pts = {"warn": cls.WARN_PTS, "notice": cls.NOTICE_PTS}.get(i["sev"], 0)
-            if not pts:
-                continue
-            room = cls.AREA_CAP - per_area.get(i["area"], 0)
-            take = min(pts, max(0, room))
-            per_area[i["area"]] = per_area.get(i["area"], 0) + take
-            deductions.append({"area": i["area"], "title": i["title"],
-                               "sev": i["sev"], "points": take,
-                               "why": (i.get("evidence") or [""])[0]})
-        total = len(cls.AREAS)
-        if covered / total < cls.MIN_COVERAGE:
-            return {"value": None, "covered": covered, "total": total,
-                    "deductions": deductions, "unknown": unknown,
-                    "text": f"Only {covered} of {total} areas could be checked - "
-                            "not enough data for a score."}
-        value = max(0, 100 - sum(d["points"] for d in deductions))
-        text = f"{value} / 100 - based on {covered} of {total} areas"
-        if covered < total:
-            text += f" ({total - covered} could not be checked and are not counted as healthy)"
-        return {"value": value, "covered": covered, "total": total,
-                "deductions": deductions, "unknown": unknown, "text": text}
 
     @staticmethod
     def compare_scans(old, new):
@@ -173,7 +129,7 @@ class ReportBuilder:
     @staticmethod
     def redact(text):
         """Hide the Windows user name in paths (C:\\Users\\name -> C:\\Users\\<user>)."""
-        return re.sub(r"(?i)([A-Z]:[\\/]+Users[\\/]+)[^\\/\s\"']+", r"\1<user>", text)
+        return re.sub(r"(?i)([A-Z]:[\\/]+Users[\\/]+)(?:[^\\/\"'<>|:*?\r\n]+(?=[\\/])|[^\\/\s\"'<>]+)", r"\1<user>", text)
 
     @classmethod
     def to_json(cls, rep):
@@ -886,11 +842,14 @@ class PartsHistory:
     def add(self, batt, disk_free, now=None):
         """Today's point (one per day; later readings of the same day replace it)."""
         day = time.strftime("%Y-%m-%d", time.localtime(time.time() if now is None else now))
-        pts = [p for p in self.load() if p.get("day") != day]
+        old = self.load()
+        pts = [p for p in old if p.get("day") != day]
         if batt is None and disk_free is None:
             return pts
         pts.append({"day": day, "batt": batt, "disk_free": disk_free})
         pts = sorted(pts, key=lambda p: p["day"])[-self.KEEP:]
+        if pts == old:                          # nothing new: the drive is left alone
+            return pts
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".tmp"

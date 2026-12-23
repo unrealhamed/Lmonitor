@@ -68,6 +68,7 @@ class FakeScanner:
 class FakeSettings:
     def __init__(self, v): self.data = {"scan_ver": v}; self.changed = []
     def note_change(self, k): self.changed += k
+    def save(self): pass
 class FakeSessions:
     cur = None
 def bk(when, ver, game=False, up=999):

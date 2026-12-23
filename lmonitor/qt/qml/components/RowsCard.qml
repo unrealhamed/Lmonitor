@@ -18,26 +18,27 @@ Card {
         id: body
         x: 20; y: sec.title !== "" ? 46 : 16; width: parent.width - 40
         Repeater {
-            model: sec.rows
+            model: (sec.rows || []).length
             Item {
+                readonly property var row: sec.rows[index] || ({kind: "row", a: "", b: "", c: null})
                 width: body.width
                 height: Math.max(val.implicitHeight, 20) + 12
                 Rectangle { visible: index > 0; width: parent.width; height: 1; color: Tokens.line }
-                Text { visible: modelData.b === ""; x: 0; y: 8; width: parent.width; wrapMode: Text.Wrap
-                       text: Tr.t(modelData.a); color: Tokens.sub
+                Text { visible: row.b === ""; x: 0; y: 8; width: parent.width; wrapMode: Text.Wrap
+                       text: Tr.t(row.a); color: Tokens.sub
                        font.family: Tokens.font; font.pixelSize: sec.fs }
-                Text { visible: modelData.b !== ""; x: 0; y: 8; width: parent.width * 0.38; text: Tr.t(modelData.a)
+                Text { visible: row.b !== ""; x: 0; y: 8; width: parent.width * 0.38; text: Tr.t(row.a)
                        color: Tokens.dim; elide: Text.ElideRight
                        font.family: Tokens.font; font.pixelSize: sec.fs }
-                Text { id: val; visible: modelData.b !== ""; x: parent.width * 0.40; y: 8; width: parent.width * 0.60
+                Text { id: val; visible: row.b !== ""; x: parent.width * 0.40; y: 8; width: parent.width * 0.60
                        horizontalAlignment: Text.AlignRight; wrapMode: Text.Wrap
-                       text: Tr.val(modelData.b)
-                       color: modelData.kind === "row" && typeof modelData.c === "string" && modelData.c.charAt(0) === "#" ? modelData.c : Tokens.text
+                       text: Tr.val(row.b)
+                       color: row.kind === "row" && typeof row.c === "string" && row.c.charAt(0) === "#" ? row.c : Tokens.text
                        font.family: Tokens.font; font.pixelSize: sec.fs; font.bold: true }
-                Rectangle { visible: modelData.kind === "bar" && modelData.c !== null
+                Rectangle { visible: row.kind === "bar" && row.c !== null
                             x: 0; y: parent.height - 5; width: parent.width; height: 3; radius: 2; color: Tokens.track
                     Rectangle { height: parent.height; radius: 2; color: Tokens.accent
-                                width: parent.width * Math.max(0, Math.min(1, Number(modelData.c) || 0)) } }
+                                width: parent.width * Math.max(0, Math.min(1, Number(row.c) || 0)) } }
             }
         }
     }

@@ -168,20 +168,21 @@ class NetworkReader:
         """(down, up) in bytes/s of the real adapters that are up. A VPN's traffic also
         passes through a real adapter, so adding the virtual ones would count it twice.
         Virtual adapters only count when no real adapter is up."""
-        if not self.speeds or self._bg.stale():   # the reading stopped: its last speeds are old
+        speeds, info = self.speeds, self.info     # (the reading thread puts new ones in their place at any moment)
+        if not speeds or self._bg.stale():        # the reading stopped: its last speeds are old
             return None, None
-        up_now = [n for n in self.speeds if self.info.get(n, (False, 0))[0]]
+        up_now = [n for n in speeds if info.get(n, (False, 0))[0]]
         use = [n for n in up_now if n not in self.virtual] or up_now
-        return (sum(self.speeds[n][0] for n in use),
-                sum(self.speeds[n][1] for n in use))
+        return sum(speeds[n][0] for n in use), sum(speeds[n][1] for n in use)
 
     def since_boot(self):
         """(received, sent) bytes of the real adapters that are up, counted by Windows since
         each adapter came up (normally: since start-up). (None, None) before the first reading."""
-        if self.prev is None:
+        prev = self.prev
+        if prev is None:
             return None, None
         up = [n for n, (isup, _sp) in self.info.items() if isup and n not in self.virtual]
-        c = self.prev[1]
+        c = prev[1]
         return (sum(c[n][0] for n in up if n in c), sum(c[n][1] for n in up if n in c))
 
     def main_adapter(self):
@@ -194,7 +195,8 @@ class NetworkReader:
 
     def interfaces(self):
         """[(name, link Mbit/s, down, up)] for interfaces that are up."""
-        return [(n, sp, *self.speeds.get(n, (None, None)))
+        speeds = self.speeds
+        return [(n, sp, *speeds.get(n, (None, None)))
                 for n, (isup, sp) in sorted(self.info.items()) if isup]
 
 
@@ -233,7 +235,7 @@ class EseReader:
             return 4096
 
     def __enter__(self):
-        E, z = self.E, ctypes.c_size_t(0)
+        E = self.E
         EseReader._n += 1
         self._ck(E.JetCreateInstanceW(ctypes.byref(self.inst), "lmonitor-%d" % EseReader._n), "instance")
         sp = lambda pid, num, text: self._ck(E.JetSetSystemParameterW(
@@ -285,7 +287,7 @@ class EseReader:
                 row = {}
                 for c, cid in ids.items():
                     r = E.JetRetrieveColumn(self.ses, t, cid, buf, size, ctypes.byref(got), 0, None)
-                    row[c] = buf.raw[:min(got.value, size)] if r >= 0 and r != 1004 else None  # 1004: null
+                    row[c] = ctypes.string_at(buf, min(got.value, size)) if r >= 0 and r != 1004 else None  # 1004: null
                 out.append(row)
                 rc = E.JetMove(self.ses, t, ctypes.c_long(1), 0)
             return out
@@ -498,14 +500,12 @@ class NetUsage:
     @staticmethod
     def ole_time(raw):
         """OLE Automation date (days since 1899-12-30, UTC) -> time.time() seconds."""
-        import struct
         days = struct.unpack("<d", raw)[0]
         return (days - 25569.0) * 86400.0
 
     @classmethod
     def parse(cls, net_rows, id_rows):
         """Raw rows of the two tables -> ([(local hour start, app, down, up)], newest)."""
-        import struct
         names = {}
         for r in id_rows:
             try:
@@ -653,10 +653,10 @@ class NetUsage:
         rows = [r for r in self._kept["rows"] if r[0] >= d0]
         return (rows, self._kept["newest"]) if rows else None
 
-    def _all_rows(self, now=None):
+    def _all_rows(self, now=None, first=0.0):
         """The one source of every total (Home, Hardware, Network usage): Windows' records + Lmonitor's own count for the
         time after the newest of them. The one fallback, while Windows' records are not read: today's records kept
-        from the last read, and Lmonitor's own count for the rest."""
+        from the last read, and Lmonitor's own count for the rest. first: Lmonitor's own count only from this time on."""
         with self._lock:
             rows, since = list(self.rows), self.newest or 0.0
         kept = None if self.loaded or rows else self._kept_today(now)
@@ -664,7 +664,7 @@ class NetUsage:
         if kept:
             rows = list(kept[0])
         if self.meter is not None:
-            for t, down, up in self.meter.slots(since):
+            for t, down, up in self.meter.slots(max(since, first)):
                 if kept and d0 <= t < kept[1]:
                     continue                 # that part of today is in the kept records
                 lt = time.localtime(t)
@@ -700,7 +700,7 @@ class NetUsage:
         starts.reverse()
         idx = {s: i for i, s in enumerate(starts)}
         out = [{"start": s, "down": 0, "up": 0} for s in starts]
-        for hour, _app, down, up in self._all_rows(now):
+        for hour, _app, down, up in self._all_rows(now, starts[0] if starts else 0.0):
             i = idx.get(self.day_start(hour))
             if i is not None:
                 out[i]["down"] += down
@@ -713,7 +713,7 @@ class NetUsage:
         only = None if hour is None else {hour} if isinstance(hour, int) else set(hour)
         hours = [{"down": 0, "up": 0} for _ in range(24)]
         apps = {}
-        for h, app, down, up in self._all_rows():
+        for h, app, down, up in self._all_rows(first=start):
             if self.day_start(h) != start:
                 continue
             hh = time.localtime(h).tm_hour

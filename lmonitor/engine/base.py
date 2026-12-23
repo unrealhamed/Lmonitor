@@ -92,17 +92,8 @@ class Theme:
     FAN_COLOR = "#3fd0c2"
 
     # ---- main window (colors that do not depend on the GPU vendor)
-    C_BG, C_SIDE = "#17171b", "#111114"
-    C_CARD, C_TRACK = "#212126", "#34343c"
-    SUB, TXT, DIM = "#9a9aa8", "#f2f2f5", "#7c7c88"
+    SUB = "#9a9aa8"
     C_OK = "#3ddc84"                    # "everything fine" dot
-
-    # ---- accent colors by GPU vendor (applied once at start-up)
-    NVIDIA = {"accent": "#76b900", "hi": "#8fd400", "on": "#0d1200"}
-    AMD = {"accent": "#ed1c24", "hi": "#ff4048", "on": "#ffffff"}
-    NEUTRAL = {"accent": "#6f8cff", "hi": "#8ea5ff", "on": "#0a0d1c"}
-    ACCENT, ACCENT_HI, C_ON = NVIDIA["accent"], NVIDIA["hi"], NVIDIA["on"]
-    VENDOR = NVIDIA
 
     # ---- the window: one design ("Slate") in two modes; see lmonitor/qt/qml/Lmonitor/Tokens.qml
     UI_MODES = ("dark", "light", "auto")                 # auto = the same as Windows (apps mode)
@@ -132,14 +123,6 @@ class Theme:
                    "blue": "blue", "cyan": "blue", "indigo": "blue", "violet": "violet",
                    "orange": "orange", "gold": "orange", "yellow": "orange", "red": "pink",
                    "rose": "pink", "pink": "pink", "silver": "slate", "custom": "blue"}
-
-    @classmethod
-    def apply_vendor(cls, vendor):
-        """vendor: "nvidia" -> green, "amd" -> red, anything else -> neutral."""
-        p = {"nvidia": cls.NVIDIA, "amd": cls.AMD}.get(vendor, cls.NEUTRAL)
-        cls.VENDOR = p
-        cls.ACCENT, cls.ACCENT_HI, cls.C_ON = p["accent"], p["hi"], p["on"]
-        return p
 
     @staticmethod
     def _on_color(accent):
@@ -192,7 +175,7 @@ class Theme:
         """#rrggbb of an overlay background name."""
         for k, _, color in cls.OVERLAY_BGS:
             if k == key:
-                return color or cls.mix("#101010", cls.ACCENT, 0.30)
+                return color
         return cls.BG
 
     @staticmethod
@@ -440,12 +423,16 @@ def sys32(name):
 PS_UTF8 = "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);"
 
 
-def powershell(script, timeout=12, env=None):
-    """Run a fixed script without a window. -> its text output."""
+def powershell(script, timeout=12, env=None, strict=False):
+    """Run a fixed script without a window. -> its text output. strict: a script that failed without an answer raises
+    (nothing found and could not look are not the same)."""
     r = subprocess.run([sys32("powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", PS_UTF8 + script],
                        capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=env,
                        creationflags=0x08000000 if os.name == "nt" else 0)
-    return r.stdout.decode("utf-8", "replace").strip()
+    out = r.stdout.decode("utf-8", "replace").strip()
+    if strict and r.returncode and not out:
+        raise RuntimeError("PowerShell: " + r.stderr.decode("utf-8", "replace").strip()[:200])
+    return out
 
 
 OEM = "oem" if os.name == "nt" else "utf-8"        # the code page Windows' own console programs answer in
@@ -486,19 +473,19 @@ class Settings:
                 # 1.31.3: the card's size (% of its small base size) and its background (% opacity)
                 "card_size": 100, "card_alpha": 70,
                 "text": 11, "graph": 100, "alpha": 80, "on": True,
-                "driver_asked": False, "look": "dark", "bg": "black",
+                "look": "dark", "bg": "black",
                 "palette": "auto", "net_unit": "bytes",
                 "ui_mode": "light", "ui_accent": "blue",
                 "overlay_key": "F9",        # 1.42.0: the key that turns the overlay on and off (engine/hotkey.py)
-                "show_mode": "always", "hotkey_secs": 5, "language": "en",
+                "language": "en",
                 "font": "Consolas", "weight": "bold", "label_weight": "bold",
                 "value_color": "white",
                 # graph overlay (HUD) - see class Hud
                 "hud_on": False, "hud_items": ["fps", "ft", "g_temp", "c_temp"],
                 "hud_pos": "tr", "hud_x": None, "hud_y": None, "hud_monitor": "primary",
-                "hud_size": "m", "hud_layout": "v", "hud_style": "clean",
+                "hud_size": "m", "hud_layout": "v",
                 "hud_theme": "neon", "hud_alpha": 65, "hud_window": 0,
-                "hud_mode": "always", "hud_motion": "smooth",
+                "hud_motion": "smooth",
                 # anti-cheat safe mode: auto / always / off (see class SafeMode)
                 "safe_mode": "auto",
                 # window look
@@ -553,7 +540,7 @@ class Settings:
                   "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
-                    "order", "show_mode", "hotkey_secs")
+                    "order")
     MAX_PROFILES = 50
     _save_lock = threading.Lock()
     game = ""               # the game whose own settings are in use (see begin_game)
@@ -703,13 +690,12 @@ class Settings:
         cfg = deepcopy(self.DEFAULTS)
         try:
             for k in ("pos", "x", "y", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "on",
-                      "driver_asked", "look", "bg", "monitor", "refresh",
+                      "look", "bg", "monitor", "refresh",
                       "palette", "net_unit",
-                      "show_mode", "hotkey_secs", "font", "weight",
+                      "font", "weight",
                       "label_weight", "value_color", "language", "hud_on", "hud_items",
                       "hud_pos", "hud_x", "hud_y", "hud_monitor", "hud_size", "hud_layout",
-                      "hud_style", "hud_theme", "hud_alpha", "hud_window", "hud_mode",
-                      "hud_motion"):
+                      "hud_theme", "hud_alpha", "hud_window", "hud_motion"):
                 if k in raw:
                     cfg[k] = raw[k]
             for k in self.EXTRA_KEYS:
@@ -808,14 +794,11 @@ class Settings:
         cfg["card_size"] = cls._num(cfg["card_size"], 80, 160, 100, 5)
         cfg["card_alpha"] = cls._num(cfg["card_alpha"], 0, 100, 70, 5)
         cfg["on"] = bool(cfg["on"])
-        cfg["driver_asked"] = bool(cfg["driver_asked"])
-        cfg.pop("sessions_on", None)                     # 1.42.0: games are always recorded; an older "off" goes away with it
+        # settings of older versions that nothing reads any more (1.42.0: games are always recorded, the overlay is on or off)
+        for k in ("sessions_on", "driver_asked", "show_mode", "hotkey_secs", "hud_style", "hud_mode"):
+            cfg.pop(k, None)
         from lmonitor.engine.hotkey import Hotkey       # a later part: imported when used
         cfg["overlay_key"] = Hotkey.clean(cfg.get("overlay_key"))
-        # 1.41.0: no "hidden until F9" any more: F9 turns the overlay itself on and off (f9_on)
-        cfg["show_mode"] = "always"
-        if cfg["hotkey_secs"] not in (3, 5, 10):
-            cfg["hotkey_secs"] = 5
         if cfg.get("home_style") not in ("yourpc", "classic"):
             cfg["home_style"] = "yourpc"
         for k, most in (("graph_lines", 8), ("graph_off", 8)):
@@ -853,10 +836,8 @@ class Settings:
             cfg[P + "items"] = Hud.clean_items(cfg[P + "items"])
             for key, allowed, default in ((P + "pos", Hud.POS, "tr"), (P + "size", Hud.SIZES, "m"),
                                           (P + "layout", Hud.LAYOUTS, "v"),
-                                          (P + "style", Hud.STYLES, "clean"),
                                           (P + "theme", [t[0] for t in Hud.THEMES], "neon"),
                                           (P + "window", Hud.WINDOWS, 0),
-                                          (P + "mode", ("always",), "always"),     # 1.41.0: F9 toggles every overlay; F10 is gone
                                           (P + "motion", Hud.MOTIONS, "smooth")):
                 if cfg[key] not in allowed or isinstance(cfg[key], bool):
                     cfg[key] = default
@@ -934,15 +915,29 @@ class Settings:
         cfg.update({k: v for k, v in merge(one, two).items() if k in cls.DEFAULTS})
         drop(cfg)
 
-    def save(self):
+    _to_save = None
+
+    def save(self, wait=True):
+        """wait=False: the file is written by a thread of its own (a slow drive or a virus scanner must not hold the window)."""
         try:
-            os.makedirs(Paths.CFG_DIR, exist_ok=True)
             out = self.data
             if self.game:               # a game's own settings are in use: save the normal ones
                 out = dict(self.data)
                 out.update(self.base)
-            with self._save_lock:
-                write_file(Paths.CFG_FILE, json.dumps(out))
+            self._to_save = json.dumps(out)
+        except Exception:
+            Logger.error("settings save")
+            return
+        if wait:
+            self._write()
+        else:
+            threading.Thread(target=self._write, name="settings save", daemon=True).start()
+
+    def _write(self):
+        try:
+            os.makedirs(Paths.CFG_DIR, exist_ok=True)
+            with self._save_lock:           # (always the newest text, whichever thread comes last)
+                write_file(Paths.CFG_FILE, self._to_save)
         except Exception:
             Logger.error("settings save")
 
@@ -965,29 +960,6 @@ class Settings:
         self.data.update(deepcopy(self.DEFAULTS))
         self.data["seen_version"] = seen          # "Reset" must not show What's new again
         self.data["onboard"] = onboard            # ... nor the welcome
-
-
-# =============================================================== Profiles
-class Profiles:
-    """Density presets: which metrics the bar shows (real switches)."""
-    DENSITY = (("compact", "Compact", ("fps", "g_use", "c_use", "r_use")),
-               ("balanced", "Balanced", ("fps", "low", "g_use", "g_temp",
-                                         "c_use", "c_temp", "r_use")),
-               ("detailed", "Detailed", None))        # None = everything
-
-    @classmethod
-    def density_show(cls, key):
-        for k, _, keys in cls.DENSITY:
-            if k == key:
-                return {m: (keys is None or m in keys) for m in Metrics.KEYS}
-        return None
-
-    @classmethod
-    def density_of(cls, show):
-        for k, _, _ in cls.DENSITY:
-            if cls.density_show(k) == {m: bool(show.get(m)) for m in Metrics.KEYS}:
-                return k
-        return ""                       # custom
 
 
 # =============================================================== OverlayPresets

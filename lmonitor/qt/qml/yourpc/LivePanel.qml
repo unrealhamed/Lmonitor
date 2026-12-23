@@ -49,8 +49,6 @@ Item {
     NumberAnimation { id: countAnim; target: lp; property: "countK"; from: 0; to: 1; duration: 900; easing.type: Easing.OutCubic }
     readonly property color cpuC: brand(cpuMaker) !== "" ? brand(cpuMaker) : Tokens.ypHeat
     readonly property color gpuC: brand(gpuMaker) !== "" ? brand(gpuMaker) : Tokens.ypWrite
-    readonly property string cpuMakerName: ({intel: "Intel", ryzen: "AMD Ryzen"})[cpuMaker] || ""
-    readonly property string gpuMakerName: ({nvidia: "NVIDIA", radeon: "AMD Radeon", intel: "Intel"})[gpuMaker] || ""
 
     // 1.41.1: in the unit that fits (B/s, KB/s, MB/s, or bits), the newest reading itself: "0.0 MB/s" stood still before
     function speed(k, v) { var x = now(k, v); return F.known(x) ? Scale.net(x, backend.settings.net_unit) : F.DASH }

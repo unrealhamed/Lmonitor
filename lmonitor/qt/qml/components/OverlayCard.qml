@@ -151,13 +151,32 @@ Item {
     }
 
     // ---- a small ring and its value next to it
+    Timer {
+        id: glide
+        property bool again: false              // a ring is still on its way
+        interval: 33; repeat: true
+        onTriggered: Qt.callLater(function () { if (!glide.again) glide.stop(); glide.again = false })
+    }
+
     component Reading: Item {
         id: rd
         property string text: "\u2014"
         property real frac: -1
         // 1.31.5: the arc moves smoothly to a new reading (the number next to it is the measured one)
-        property real shown: Math.max(0, frac)
-        Behavior on shown { enabled: !Motion.reduced && !card.still; NumberAnimation { duration: Motion.ms(500); easing.type: Easing.InOutSine } }
+        // 1.42.0: in 30 steps a second, all rings together: an animation drew the overlay with every frame of the screen,
+        // 144 times a second over a game, for a ring of 14 px
+        readonly property real aim: Math.max(0, frac)
+        property real shown: 0
+        Component.onCompleted: shown = aim
+        onAimChanged: if (card.still || Motion.still || Motion.reduced) shown = aim; else glide.start()
+        Connections {
+            target: glide
+            function onTriggered() {
+                if (rd.shown === rd.aim) return
+                rd.shown = Math.abs(rd.aim - rd.shown) < 0.012 ? rd.aim : rd.shown + (rd.aim - rd.shown) * 0.28
+                if (rd.shown !== rd.aim) glide.again = true
+            }
+        }
         property color tone: "white"
         property bool missing: false
         readonly property int dd: card.px(14)

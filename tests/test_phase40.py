@@ -82,7 +82,7 @@ s.save(); chk("saved file has no old keys", "ui_theme" not in json.load(open(E.P
 from lmonitor.backend import Backend
 b = Backend()
 b.sample(); time.sleep(0.3); b.sample()
-d = b.dashboard(0)
+d = b.dashboard()
 pc = d.get("pc_info", {})
 # 1.41.0: no 0-100 PC check score any more (the PC check's part grades say it)
 chk("This PC: up time, battery, power plan, no score", all(k in pc for k in ("uptime", "battery", "plan", "windows")) and "score" not in pc

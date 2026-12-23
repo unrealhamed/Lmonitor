@@ -16,13 +16,11 @@ Item {
     property int tab: 0
     function keep() { return {tab: tab, open: more.open} }
     function restore(k) { tab = k.tab; more.open = k.open }
-    readonly property int g: Tokens.gap
     readonly property var lay: backend.hardwareLayout || {}
     readonly property var yp: backend.dashboard && backend.dashboard.yp ? backend.dashboard.yp : ({})
     Component.onCompleted: backend.setYourPcOpen(true)
     Component.onDestruction: { backend.openHardware(0, false); backend.setYourPcOpen(false) }
     function n0(v, u) { return v === null || v === undefined || isNaN(v) ? "—" : Math.round(v) + (u || "") }
-    function ghz(mhz) { return mhz === null || mhz === undefined ? "—" : (mhz >= 1000 ? (mhz / 1000).toFixed(2) + " GHz" : Math.round(mhz) + " MHz") }
     function join(a) { return Tr.line(a.filter(function (x) { return x && x !== "—" }).join("  ·  ") || "—") }
     function mhz(v) { return v === null || v === undefined || isNaN(v) ? "" : Math.round(v) + " MHz" }
     // "WD PC SN560 SDDPNQE-1T00-1002" -> "WD SN560" (the rest is a part number); 1024 GB -> "1 TB"
@@ -176,8 +174,11 @@ Item {
                                 Flow { width: parent.width
                                        Segmented { model: backend.hardwareTabs; index: page.tab; onPicked: function (i) { page.tab = i; backend.openHardware(i, true) } } }
                                 Repeater {
-                                    model: moreFold.built ? [].concat(backend.hardware[0] || [], backend.hardware[1] || []) : []
-                                    RowsCard { width: parent.width; fs: 13.5; flat: true; title: modelData.title; rows: modelData.rows }
+                                    id: moreRep
+                                    readonly property var secs: moreFold.built ? [].concat(backend.hardware[0] || [], backend.hardware[1] || []) : []
+                                    model: secs.length          // (by number: a new reading changes the texts, the cards stay)
+                                    RowsCard { readonly property var one: moreRep.secs[index] || ({title: "", rows: []})
+                                               width: parent.width; fs: 13.5; flat: true; title: one.title; rows: one.rows }
                                 }
                               }
                             }

@@ -142,7 +142,7 @@ Item {
     property real labelReveal: 1
     // 1 while a part is open: the rest (labels, air, glow) steps back
     property real focusK: openPart !== "" ? 1 : 0
-    Behavior on focusK { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
+    Behavior on focusK { NumberAnimation { duration: Motion.ms(450); easing.type: Easing.InOutQuad } }
     property real flowReveal: 1
     function delayedLabels() {
         if (Motion.reduced) { labelReveal = 1; flowReveal = 1; return }
@@ -364,7 +364,7 @@ Item {
             Rectangle { x: sc.batR[0] + 12; y: sc.batR[1] + sc.batR[3] - 18; width: sc.batR[2] - 24; height: 4; radius: 2; color: Tokens.light ? "#E4E9F0" : Tokens.ypPartHi }
             Rectangle { id: chargeBar; x: sc.batR[0] + 12; y: sc.batR[1] + sc.batR[3] - 18; height: 4; radius: 2; color: Tokens.accent; opacity: 0.9
                         width: sc.batL && F.known(sc.batL.pct) ? (sc.batR[2] - 24) * sc.batL.pct / 100 : 0
-                        Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } } }
+                        Behavior on width { NumberAnimation { duration: Motion.ms(900); easing.type: Easing.OutCubic } } }
         }
 
         // ---- air: in from the bottom, through the fans, out of the vents
