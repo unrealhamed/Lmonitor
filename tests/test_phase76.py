@@ -157,7 +157,7 @@ chk("the other way round too, and back to not set", G.state("fso", G.read("fso")
 E._patch("Reg", real); E.GameSettings.mouse_now = real_now
 o = E.Optimizer(None)
 o.plans = [{"guid": E.PowerManager.BALANCED, "name": "Balanced", "active": False}, {"guid": "x", "name": "Silent", "active": False}, {"guid": "y", "name": "Turbo", "active": True}]
-chk("presets use the plans this PC has", o.preset_steps("gaming") == [] and o.preset_steps("quiet")[0][0] == "Power mode: Turbo -> Silent" and o.preset_steps("battery") == [] and o.preset_note("battery"))
+chk("presets use the plans this PC has", o.preset_steps("gaming") == [] and o.preset_steps("quiet")[0][0] == "Power mode: Turbo -> Silent" and o.preset_steps("battery")[0][0] == "Power mode: Turbo -> Silent" and not o.preset_note("battery"))
 # ---- no other operating system named in the new files
 new = main + st + gp + hw + read(*Q, "components", "Card.qml") + read(*Q, "components", "Wallpaper.qml") + "".join(pg.values()) \
     + read(*Q, "components", "GameScene.qml") + read(*Q, "components", "ScenePreview.qml") + read(*Q, "components", "PosGrid.qml")

@@ -90,7 +90,7 @@ ov = read("lmonitor", "qt", "overlay.py")
 chk("F9 is the app's own switch (the switch and the texts stay true)",
     "self.bridge.setOverlayOn(not OverlayPresets.is_on(self.b.settings.data))" in ov and "hold_until" not in ov and "hotkey_secs" not in ov)
 chk("every overlay slides in from the nearest edge and out again",
-    "class _Slide" in ov and "class OverlayHost(QObject, _Slide)" in ov and "class HudHost(QObject, _Slide)" in ov
+    "class _Slide" in ov and "class OverlayHost(QObject, _Slide, _Drag)" in ov and "class HudHost(QObject, _Slide, _Drag)" in ov
     and ov.count("self._slide_in()") >= 2 and ov.count("self._slide_out()") >= 2 and "VK_F10" not in ov)
 gh = read(*Q, "components", "GraphHud.qml")
 chk("graph overlay: no gaming look at all", "gaming" not in gh.replace("live charts for gaming", "") and "Gaming HUD" not in fa)

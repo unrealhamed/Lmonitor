@@ -3,8 +3,8 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 
-// Hardware > PC cooling. On top one line: does this PC still cool as at first (components/CoolingNow.qml, 1.42.0). Under it
-// the cooling test (1.41.0; smart since 1.41.1, engine/coolingtest.py + coolingsmart.py): a full load on the
+// Hardware > PC cooling. The test first; under the "ready?" card, does this PC still cool as at first (components/CoolingNow.qml,
+// 1.42.0), beside the saved tests. The cooling test (1.41.0; smart since 1.41.1, engine/coolingtest.py + coolingsmart.py): a full load on the
 // processor, the graphics card or both that ends by itself when the temperature stands still (or runs until the
 // person stops it), then two minutes of cooling down. 1.42.0: before a test there are two cards - the choices in their order
 // (what, how long, a name) and beside them "ready?" with the start button, always in view. Is the PC ready for a fair test (mains power,
@@ -247,7 +247,6 @@ Item {
         Column {
             id: body; width: parent.width; spacing: 18
 
-            CoolingNow { objectName: "coolNow"; visible: !page.running && !page.inner; width: parent.width; Spot { name: "cooling.now" } }
             Column { visible: !page.running; width: parent.width; spacing: 6
               SectionTitle { visible: !page.inner; text: "Cooling test"; big: true }
               Text { x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6
@@ -569,9 +568,19 @@ Item {
                 }
             }
 
+            Item {                                       // ---- under the choices: saved tests + the reminder; under "ready?": the games
+                id: lower
+                readonly property bool side: setup.visible && setup.wide
+                readonly property real leftW: side ? choose.width : width
+                width: parent.width; height: Math.max(remind.y + remind.height, coolNow.visible ? coolNow.y + coolNow.height : 0)
+            CoolingNow { id: coolNow; objectName: "coolNow"; visible: !page.running && !page.inner
+                         x: lower.side ? choose.width + 14 : 0; width: lower.side ? setup.rightW : lower.width
+                         y: lower.side ? ready.height + 14 - setup.height - body.spacing : 0 }      // right under the card above it
             Card {                                       // ---- saved results, compare two
+                id: savedCard
                 visible: (page.d.saved || []).length > 0
-                width: parent.width; height: visible ? savedCol.height + 40 : 0
+                y: !lower.side && coolNow.visible ? coolNow.height + body.spacing : 0
+                width: lower.leftW; height: visible ? savedCol.height + 40 : 0
                 Column {
                     id: savedCol
                     x: 22; y: 20; width: parent.width - 44; spacing: 10
@@ -698,13 +707,16 @@ Item {
                 }
             }
             Card {                                       // ---- the reminder (off by default, only on this PC)
-                width: parent.width; height: 62
+                id: remind
+                y: savedCard.y + (savedCard.visible ? savedCard.height + body.spacing : 0)
+                width: lower.leftW; height: 62
                 Icon { x: 22; anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: 18; color: Tokens.sub }
                 Column { x: 54; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 130; spacing: 2
                     Text { width: parent.width; elide: Text.ElideRight; text: Tr.t("Remind me every 3 months"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
                     Text { width: parent.width; elide: Text.ElideRight; text: Tr.t("A message next to the clock. Nothing is sent anywhere."); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 } }
                 ToggleSwitch { objectName: "coolRemind"; anchors.right: parent.right; anchors.rightMargin: 22; anchors.verticalCenter: parent.verticalCenter
                                checked: page.d.remind === true; onToggled: function (v) { tools.coolingRemind(v) } }
+            }
             }
         }
     }

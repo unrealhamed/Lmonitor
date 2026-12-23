@@ -279,7 +279,7 @@ Item {
                                                                     : "The last minute. Good for seeing when a game got slower."
                                       Segmented { model: ["10 s", "1 min"]; index: page.h.hud_window === 60 ? 1 : 0
                                                   onPicked: function (i) { backend.setHudSetting(0, "hud_window", i ? 60 : 0) } } }
-                            ListRow { icon: "pin"; title: "Position"; note: "Pick a spot for the overlay."
+                            ListRow { icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
                                       PosGrid { columns: 3; cells: ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.h.hud_pos || ""; at: page.hudRel
                                                 onPicked: function (v) { backend.setHudSetting(0, "hud_pos", v) } } }
                         }
@@ -287,7 +287,7 @@ Item {
                     Card {                           // the dashboard: place, size, background
                         visible: page.look === "card"; width: parent.width; height: visible ? dRows.height : 0
                         Column { id: dRows; width: parent.width
-                            ListRow { icon: "pin"; title: "Position"; note: "Pick a spot for the overlay."
+                            ListRow { icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
                                       PosGrid { columns: 3; cells: ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.s.pos; at: page.place
                                                 onPicked: function (v) { backend.setSetting("pos", v) } } }
                             SliderItem { label: Tr.t("Dashboard size"); unit: "%"; from: 80; to: 160; step: 5; value: page.s.card_size; onMoved: function (v) { backend.setSetting("card_size", v) } }
@@ -338,7 +338,7 @@ Item {
                     Card {                           // the bar: place and look
                         visible: page.look === "minimal" || page.look === "custom"; width: parent.width; height: visible ? bRows.height : 0
                         Column { id: bRows; width: parent.width
-                            ListRow { objectName: "posRow"; icon: "pin"; title: "Position"; note: "Pick a spot for the overlay."
+                            ListRow { objectName: "posRow"; icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
                                       PosGrid { columns: 3; cells: ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.s.pos; at: page.place      // dragged: the nearest spot
                                                 onPicked: function (v) { backend.setSetting("pos", v) } } }
                             ListRow { icon: "overlay"; title: "Direction"; note: "Side by side, or one under the other."
@@ -348,10 +348,8 @@ Item {
                             Item { width: parent.width; height: bNote.height + 12
                                    Note { id: bNote; x: 16; width: parent.width - 32; text: Tr.t("It never goes below 40%, so the numbers stay easy to read.") } }
                             ScreenRow {}
-                            MoveRow {}
                         }
                     }
-                    Card { visible: page.look === "card"; width: parent.width; height: visible ? mvC.height : 0; MoveRow { id: mvC; first: true } }
                     Card {                           // the graph overlay: its look
                         visible: page.isGraph; width: parent.width; height: visible ? lRows.height : 0
                         Column { id: lRows; width: parent.width
@@ -440,9 +438,5 @@ Item {
         Segmented { model: ["Main screen"].concat(backend.screenLabels)
                     index: ["primary"].concat(backend.screens).indexOf(scr.graph ? page.h.hud_monitor : page.s.monitor)
                     onPicked: function (i) { var v = ["primary"].concat(backend.screens)[i]; if (scr.graph) backend.setHudSetting(0, "hud_monitor", v); else backend.setSetting("monitor", v) } }
-    }
-    component MoveRow: ListRow {
-        icon: "motion"; title: "Move with mouse"; note: backend.moving ? "Drag the overlay, then press Done." : "Drag it on your screen. Its place is remembered."
-        Pill { small: true; primary: backend.moving; label: backend.moving ? "Done" : "Move"; onClicked: backend.setMoving(!backend.moving) }
     }
 }

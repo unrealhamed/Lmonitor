@@ -9,6 +9,7 @@ import re
 import subprocess
 import threading
 import time
+import uuid
 from ctypes import wintypes
 import psutil
 from lmonitor.engine.base import Logger, OEM, Paths, powershell, sys32
@@ -204,6 +205,35 @@ class PowerManager:
         if not re.fullmatch(cls.GUID, guid or ""):
             return False
         rc, _ = cls.run(["/setactive", guid])
+        return rc == 0
+
+    # Windows' own energy saver (dimmer screen, less work in the background): the battery % under which it starts by
+    # itself. 100 = as soon as the charger is out. Each power mode keeps its own number.
+    SUB_SAVER = "de830923-a562-41af-a086-e3a2c6bad2da"
+    SAVER_AT = "e69653ca-cf7f-4f05-aa73-cb833fa90ad4"
+
+    @classmethod
+    def saver_at(cls, guid):
+        """-> the % for this power mode, or None when Windows does not say. Read only, no program is started."""
+        try:
+            g = lambda s: (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(s).bytes_le)
+            v = wintypes.DWORD()
+            fn = ctypes.WinDLL("powrprof").PowerReadDCValueIndex
+            if fn(None, g(guid), g(cls.SUB_SAVER), g(cls.SAVER_AT), ctypes.byref(v)) == 0 and v.value <= 100:
+                return int(v.value)
+        except Exception:
+            Logger.error("energy saver level")
+        return None
+
+    @classmethod
+    def set_saver_at(cls, guid, pct):
+        """Write it, then switch to the mode in use again: only then Windows takes the new number."""
+        if not re.fullmatch(cls.GUID, guid or "") or not 0 <= int(pct) <= 100:
+            return False
+        rc, _ = cls.run(["/setdcvalueindex", guid, cls.SUB_SAVER, cls.SAVER_AT, str(int(pct))])
+        act = cls.active()
+        if rc == 0 and act and act["guid"] == guid:
+            cls.set_active(guid)
         return rc == 0
 
 
@@ -571,6 +601,21 @@ class Optimizer:
                             message="You can undo this under \"Changes so far\"." if ok else
                             "Windows did not switch. The old power mode stays.")
 
+    # ---- Windows' energy saver on the battery
+    def set_saver(self, guid, group=""):
+        old = PowerManager.saver_at(guid)
+        if old is None:
+            return self._result(ok=False, title=self.SAVER_TITLE, before="", after="",
+                                message="Windows does not have this setting here.")
+        PowerManager.set_saver_at(guid, 100)
+        ok = PowerManager.saver_at(guid) == 100
+        cid = self._log("saver", group + self.SAVER_TITLE, f"{old}%", "100%" if ok else f"{old}%",
+                        {"type": "saver", "guid": guid, "at": old}, ok)
+        return self._result(ok=ok, id=cid, title=group + self.SAVER_TITLE, before=f"{old}%",
+                            after="100%" if ok else "unchanged",
+                            message="You can undo this under \"Changes so far\"." if ok else
+                            "Windows did not keep the change. Nothing was changed.")
+
     # ---- game settings
     def set_setting(self, sid, group="", good=True):
         """good: the value that is best for games; False = the opposite."""
@@ -604,11 +649,14 @@ class Optimizer:
             StartupManager.restore(rv["key"], rv["raw"])
         elif t == "power":
             PowerManager.set_active(rv["guid"])
+        elif t == "saver":
+            PowerManager.set_saver_at(rv["guid"], rv["at"])
         elif t == "setting":
             GameSettings.restore(rv["before"])
         self.refresh()
         now = {"startup": lambda: "Enabled" if (StartupManager.find(rv["key"]) or {}).get("enabled") else "Disabled",
-               "power": lambda: PowerManager.active() == rv["guid"],
+               "power": lambda: (PowerManager.active() or {}).get("guid") == rv["guid"],
+               "saver": lambda: PowerManager.saver_at(rv["guid"]) == rv["at"],
                "setting": lambda: GameSettings.back(rv["before"])}.get(t)
         ok = now is None or now() in (True, item["before"])          # read back: said only when it is so
         if not ok:
@@ -622,9 +670,10 @@ class Optimizer:
     # ---- presets (a few changes together; each is logged on its own)
     PRESETS = (("gaming", "Gaming", "The most FPS, for games"),
                ("quiet", "Quiet", "Cooler and quieter, for everyday work"),
-               ("battery", "Battery saver", "The battery lasts longest"))
+               ("battery", "Battery saver", "Slower, but the battery lasts longer"))
+    SAVER_TITLE = "Windows saves energy as soon as the charger is out"
     # the plan each preset wants: Windows' own plan, or the maker's plan with such a name
-    PLAN_NAMES = {"gaming": ("turbo", "performance"), "quiet": ("silent", "quiet"), "battery": ("power saver", "saver", "eco")}
+    PLAN_NAMES = {"gaming": ("turbo", "performance"), "quiet": ("silent", "quiet"), "battery": ("power saver", "saver", "eco", "silent", "quiet")}
 
     def preset_plan(self, name):
         """The power plan of a preset among the ones this PC has -> plan or None."""
@@ -633,7 +682,7 @@ class Optimizer:
         hit = next((p for p in plans if p["guid"] == guid), None)
         if hit is None:
             hit = next((p for w in self.PLAN_NAMES.get(name, ()) for p in plans if w in p["name"].lower()), None)
-        if hit is None and name in ("quiet", "balanced"):
+        if hit is None and name in ("quiet", "battery"):      # many laptops have only their maker's modes or Balanced (1.42.0)
             hit = next((p for p in plans if p["guid"] == PowerManager.BALANCED), None)
         return hit
 
@@ -645,6 +694,10 @@ class Optimizer:
         if target and act and act["guid"] != target["guid"]:
             steps.append((f"Power mode: {act['name']} -> {target['name']}",
                           "power", (target["guid"],)))
+        if name == "battery" and target:
+            at = PowerManager.saver_at(target["guid"])
+            if at is not None and at < 100:
+                steps.append((self.SAVER_TITLE, "saver", (target["guid"],)))
         if name == "gaming":
             for sid in ("game_mode", "capture", "mouse"):
                 st = self.settings.get(sid)
@@ -668,9 +721,9 @@ class Optimizer:
         group = f"[{name.title()}] "
         failed = []                             # 1.42.0: the steps that did not work are named
         for text, kind, args in steps:
-            r = self.set_power(*args, group=group) if kind == "power" else self.set_setting(*args, group=group)
+            r = {"power": self.set_power, "saver": self.set_saver, "setting": self.set_setting}[kind](*args, group=group)
             if not r["ok"]:
-                failed.append("Power mode" if kind == "power" else GameSettings.ITEMS[args[0]]["title"])
+                failed.append({"power": "Power mode", "saver": self.SAVER_TITLE}.get(kind) or GameSettings.ITEMS[args[0]]["title"])
         if not failed:
             return self._result(ok=True, title=f"{name.title()} preset", before=f"{len(steps)} change(s)", after="applied",
                                 message="You can undo each one under \"Changes so far\".")

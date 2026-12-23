@@ -123,7 +123,7 @@ se, gr, pc, st, nu, co, hm = (rd("pages", x) for x in ("SessionsPage.qml", "Grap
 chk("graphs: no network line or set", '"net_down", title' not in gr and '"Network", ' not in gr and "graphNet" in gr)
 sets = re.findall(r'\{name: "([^"]+)", icon', gr)
 chk("graphs: every set once, the game first", sets[0] == "Gaming" and len(sets) == len(set(sets)) == 7)
-chk("PC check: both questions before everything else", pc.index('"pcVerdict"') < pc.index('"slowCard"') < pc.index('"slowAnswer"') < pc.index('"pcCooling"'))
+chk("PC check: both questions before everything else", pc.index('"pcVerdict"') < pc.index('"slowCard"') < pc.index('"slowAnswer"') < pc.index('"pcParts"'))
 chk("PC check: the tray and RAM card land where the answer opens", "tools.slowCheck(); flick.contentY = 0" in pc)
 chk("network: the days stand in the Days card", nu.index('Tr.t("Days")') < nu.index('"netRange"') < nu.index("id: dayList"))
 chk("storage: Check again beside the temporary files", st.index('Tr.t("Temporary files")') < st.index('"storRescan"') < st.index("id: cc"))

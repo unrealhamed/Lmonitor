@@ -51,17 +51,14 @@ chk("no move button any more", "setHudMoving" not in br)
 # ---- floating: the rule that decides when the window takes the mouse
 from lmonitor.qt.overlay import HudHost
 h = HudHost.__new__(HudHost)
-h.grab = False
-W = HudHost.want_grab
-chk("mouse on the top edge: takes the mouse", W(h, True, True, False, False, False))
-chk("mouse on the body: clicks go through", not W(h, True, False, False, False, False))
-chk("top edge while a full-screen game is in front: goes through", not W(h, True, True, False, False, True))
-chk("Ctrl anywhere on it: takes the mouse (also over a game)", W(h, True, False, True, False, True))
-chk("a drag that started elsewhere and passes over it: ignored", not W(h, True, True, False, True, False))
-chk("mouse outside: goes through", not W(h, False, False, False, False, False))
-h.grab = True
-chk("while being dragged it keeps the mouse, wherever the cursor is", W(h, False, False, False, True, False))
-chk("a maximized normal window is not a full-screen game", "fullscreen_app(True)" in ov and "u.IsZoomed(h)" in src)
+h.grab = h._drag = False
+W = HudHost.want_grab                                    # inside, down, Lmonitor in front
+chk("Lmonitor in front, mouse on it: takes the mouse", W(h, True, False, True))
+chk("a game or another program in front: always goes through", not W(h, True, False, False))
+chk("a drag that started elsewhere and passes over it: ignored", not W(h, True, True, True))
+chk("mouse outside: goes through", not W(h, False, False, True))
+h._drag = True
+chk("while being dragged it keeps the mouse, wherever the cursor is", W(h, False, True, False))
 chk("Qt and Windows are both told about click-through", "setFlag(Qt.WindowTransparentForInput, on)" in ov
     and "click_through_hwnd" in ov)
 

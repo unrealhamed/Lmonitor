@@ -1378,7 +1378,12 @@ class Bridge(QObject):
     # ---- overlay host
     @Property(bool, notify=movingChanged)
     def moving(self):
-        return bool(self.host and self.host.moving)
+        """The bar / dashboard can be dragged right now (overlay.py, _Drag)."""
+        return bool(self.host and self.host.grab)
+
+    def app_front(self):
+        """Is Lmonitor's own window the one in front? Only then an overlay takes the mouse. (Two cheap looks.)"""
+        return self._ui_visible and not self.blocked and WinApi.foreground_pid() == os.getpid()
 
     @Slot(bool)
     def setUiVisible(self, visible):
@@ -1404,13 +1409,10 @@ class Bridge(QObject):
             return
         WinApi.trim_memory()
 
-    @Slot(bool)
-    def setMoving(self, on):
-        if self.host:
-            self.host.setMoving(on)
-
-    @Slot()
-    def saveMoved(self):
-        if self.host:
-            self.host.saveMoved()
+    @Slot(int)
+    def dragStart(self, slot):
+        """The mouse button went down on an overlay: -1 = the bar / dashboard, else a graph overlay."""
+        host = self.host if slot < 0 else (self.hud_hosts[slot] if slot < len(self.hud_hosts) else None)
+        if host:
+            host.dragStart()
 

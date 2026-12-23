@@ -1,0 +1,131 @@
+"""1.42.0, last round:
+- an overlay (bar, dashboard, graphs) takes the mouse only while Lmonitor's own window is in front
+- Optimizer > Battery saver works on laptops that have only their maker's power modes, and is not shown on a desktop PC
+Nothing of Windows is changed here: powercfg and the readings are stood in for."""
+import os
+import sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import lmonitor.engine as E
+from lmonitor.qt import overlay as ov
+
+ok = bad = 0
+
+
+def chk(name, cond):
+    global ok, bad
+    ok, bad = ok + bool(cond), bad + (not cond)
+    if not cond:
+        print("FAIL", name)
+
+
+# ---- 1. dragging, both kinds of overlay
+class Geo:
+    def __init__(self, w): self.w = w
+    def contains(self, p): return self.w.px <= p[0] < self.w.px + 100 and self.w.py <= p[1] < self.w.py + 50
+
+
+class Win:
+    px, py = 10, 10
+    def isVisible(self): return True
+    def geometry(self): return Geo(self)
+    def x(self): return self.px
+    def y(self): return self.py
+
+
+class Bridge:
+    front = True
+    def app_front(self): return self.front
+
+
+mouse, held = [20, 20], set()
+real = ov.QCursor, ov.WinApi.key_down
+ov.QCursor = type("C", (), {"pos": staticmethod(lambda: tuple(mouse))})
+ov.WinApi.key_down = staticmethod(lambda k: k in held)
+for cls in (ov.OverlayHost, ov.HudHost):
+    log = []
+    kind = type("T", (ov._Drag,), {"apply": lambda s: log.append("apply"), "saveMoved": lambda s: log.append("save"),
+                                   "_through": lambda s, on: log.append("through" if on else "takes"), "_grab_changed": lambda s: None})
+    h, n = kind(), cls.__name__
+    h.win, h.bridge, h.state = Win(), Bridge(), "shown"
+    h._drag_setup()
+    chk(n + " uses the shared rule", issubclass(cls, ov._Drag) and "want_grab" not in vars(cls) and "_grab_check" not in vars(cls))
+    h.bridge.front = False
+    h._grab_check()
+    held.add(0x11); h._grab_check(); held.clear()
+    chk(n + ": a game in front, also with Ctrl held: the mouse goes through", log == [] and not h.grab)
+    h.bridge.front = True
+    h._grab_check()
+    chk(n + ": Lmonitor in front: it takes the mouse", h.grab and log == ["takes"])
+    h.dragStart(); held.add(1); h.win.px = 60; mouse[0] = 70; h._grab_check()
+    chk(n + ": nothing is saved while it moves", log == ["takes"] and h.grab)
+    held.clear(); h._grab_check()
+    chk(n + ": let go: the new place is remembered", log == ["takes", "save", "apply"] and not h._drag)
+    log.clear(); h.dragStart(); h._grab_check()
+    chk(n + ": a plain click moves nothing", "save" not in log)
+    h.bridge.front = False; log.clear(); h._grab_check()
+    chk(n + ": back to the game: goes through again", log == ["through"] and not h.grab)
+ov.QCursor, ov.WinApi.key_down = real
+rd = lambda *p: open(os.path.join(ROOT, *p), encoding="utf-8").read()
+Q = ("lmonitor", "qt", "qml")
+chk("no move button left", "MoveRow" not in rd(*Q, "pages", "OverlayPage.qml") and "setMoving" not in rd("lmonitor", "qt", "bridge.py"))
+chk("both windows tell when a drag starts", "backend.dragStart(-1)" in rd(*Q, "OverlayWindow.qml") and "backend.dragStart(w.slot)" in rd(*Q, "HudWindow.qml"))
+
+# ---- 2. Battery saver
+PM = E.PowerManager
+T, SI = "6fecc5ae-f350-48a5-b669-b472cb895ccf", "64a64f24-65b9-4b56-befd-5ec1eaced9b3"
+state = {"active": T, "at": {T: 30, SI: 30}, "keeps": True}
+
+
+def run(args):
+    if args[0] == "/list":
+        return 0, "\n".join("Power Scheme GUID: %s  (%s)%s" % (g, n, " *" if state["active"] == g else "") for g, n in ((SI, "Silent"), (T, "Turbo")))
+    if args[0] == "/getactivescheme":
+        return 0, "Power Scheme GUID: %s  (%s)" % (state["active"], "Silent" if state["active"] == SI else "Turbo")
+    if args[0] == "/setactive":
+        state["active"] = args[1]
+    elif args[0] == "/setdcvalueindex" and state["keeps"]:
+        assert args[2:4] == [PM.SUB_SAVER, PM.SAVER_AT]
+        state["at"][args[1]] = int(args[4])
+    return 0, ""
+
+
+class Log:
+    def __init__(self): self.rows = []
+    def add(self, r): r = dict(r, id=len(self.rows) + 1); self.rows.append(r); return r["id"]
+    def load(self): return self.rows
+    def update(self, i, **k): self.rows[i - 1].update(k)
+
+
+keep = PM.run, PM.saver_at
+PM.run, PM.saver_at = staticmethod(run), staticmethod(lambda g: state["at"].get(g))
+o = E.Optimizer(Log())
+o.refresh = lambda: None
+o.plans = PM.plans()
+steps = o.preset_steps("battery")
+chk("a laptop without Windows' Power saver mode: the maker's quiet mode + the energy saver", [s[1] for s in steps] == ["power", "saver"] and not o.preset_note("battery"))
+r = o.apply_preset("battery")
+chk("both are done and read back", r["ok"] and state["active"] == SI and state["at"] == {T: 30, SI: 100})
+o.plans = PM.plans()
+chk("then nothing is left to do", o.preset_steps("battery") == [])
+for row in reversed(list(o.log.rows)):
+    chk("undo: " + row["kind"], o.revert(row["id"])["ok"])
+chk("everything is as before", state["active"] == T and state["at"] == {T: 30, SI: 30})
+state["keeps"] = False
+r = o.set_saver(SI)
+chk("Windows did not keep it: said so, not claimed", not r["ok"] and o.log.rows[-1]["status"] == "failed")
+PM.run, PM.saver_at = keep
+o.plans = [{"guid": PM.BALANCED, "name": "Balanced", "active": True}]
+chk("only Balanced: no 'not available'", o.preset_note("battery") == "")
+from lmonitor.backend import Backend
+b = Backend.__new__(Backend)
+b._layout = {"kind": "desktop"}
+chk("a desktop PC has no battery choice, also on a UPS", not b.has_battery())
+b._layout = {"kind": "laptop"}
+chk("a laptop has it", b.has_battery())
+chk("asked before the choice is shown", 'name == "battery" and not self.has_battery()' in rd("lmonitor", "backend.py"))
+fa = rd(*Q, "Lmonitor", "fa.js")
+chk("Persian texts", all('"%s":' % t in fa for t in (E.Optimizer.SAVER_TITLE, E.Optimizer.PRESETS[2][2], "Windows does not have this setting here.",
+                                                   "Windows did not keep the change. Nothing was changed.")))
+print("%d passed, %d failed" % (ok, bad))
+sys.exit(1 if bad else 0)

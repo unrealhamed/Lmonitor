@@ -4,13 +4,11 @@ import Lmonitor
 import "../components"
 
 // PC check (1.41.0 redesign; reads only - nothing is changed):
-//  - on top the two questions people come with, side by side (1.42.0): "Is your PC healthy?" (the worst grade in one sentence, with
-//    "Full check" and the last check's time under it) and "Is it slow right now?" with its own button; its answer opens right under them. The scan also runs by itself once a day and
-//    after an update (backend.auto_scan_tick, never during a game); its findings go into the matching part card,
-//    the rest into "Good to know" under the cards. No 0-100 score any more: it contradicted the part grades.
-//  - one sentence on top that follows the worst grade;
-//  - "PC cooling": the verdict, a chart month by month (week by week at first) or, while it is still
-//    learning, how many of the days it needs are there; the cooling test buttons;
+//  - on top the two questions people come with, each one row (1.42.0): is the PC healthy (the worst grade in one sentence, the
+//    last check's time, "Full check") and is it slow right now, with its own button; its answer opens right under them. The scan
+//    also runs by itself once a day and after an update (backend.auto_scan_tick, never during a game); its findings go into the
+//    matching part card, the rest into "Good to know" under the cards. No 0-100 score: it contradicted the part grades.
+//  - PC cooling and the cooling test have a page of their own (1.42.0), so they are not here;
 //  - "Part by part": the cards worst first (C highlighted), each with its grade, why (B / C) and one action where
 //    it helps, plain lines and a labelled trend (engine PartGrades, rules in FEATURES.md); the grade legend in the
 //    header's corner. Grade letters stay A / B / C in Latin in both languages.
@@ -22,7 +20,6 @@ Item {
     readonly property bool busy: d.busy === true
     readonly property bool scanning: d.scanning === true || busy
     readonly property int g: Tokens.gap
-    readonly property var cool: d.cooling || null
     readonly property var parts: d.parts || []
     readonly property var extra: (d.extra || []).filter(function (i) { return i.sev !== "ok" })
     readonly property string worst: { var w = ""; for (var i = 0; i < parts.length; ++i) { var x = parts[i].grade
@@ -40,8 +37,28 @@ Item {
                       else if (a === "slow_check") { tools.slowCheck(); flick.contentY = 0 }
                       else if (a === "storage") page.Window.window.goTo("Storage")
                       else if (a && a.indexOf("open:") === 0) tools.diagOpen(a.slice(5)) }
-    function coolValue(p) { return !p || !p.status || p.status === "none" ? "" : p.status === "learning" ? Tr.t("Learning")
-                                   : p.status === "same" ? Tr.t("As before") : (p.diff > 0 ? "+" : "−") + Math.abs(Math.round(p.diff)) + "°" }
+    // one question of the page: its mark, the answer in one sentence, a quiet line, the button at the end
+    component Ask: Card {
+        id: ask
+        property color tone: Tokens.accent
+        property string letter: ""                  // a grade instead of an icon
+        property string icon: ""
+        property string title: ""
+        property string note: ""
+        default property alias action: end.data
+        readonly property real need: Math.max(44, said.height) + 32
+        width: hero.cw; height: Math.max(need, hero.tall)
+        Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 44; height: 44; radius: 22; color: Tokens.tint(ask.tone, 0.16)
+                    Text { visible: ask.letter !== ""; anchors.centerIn: parent; text: ask.letter; color: ask.tone; font.family: Tokens.fontDisplay; font.pixelSize: 21; font.weight: Font.Bold }
+                    Icon { visible: ask.letter === ""; anchors.centerIn: parent; name: ask.icon; size: 20; color: ask.tone } }
+        Column {
+            id: said
+            x: 76; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - end.width - 18 - 20; spacing: 3
+            Text { width: parent.width; wrapMode: Text.WordWrap; text: ask.title; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.6; font.weight: Font.DemiBold }
+            Text { width: parent.width; wrapMode: Text.WordWrap; text: ask.note; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
+        }
+        Item { id: end; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; width: childrenRect.width; height: childrenRect.height }
+    }
 
     Flickable {
         id: flick
@@ -52,59 +69,38 @@ Item {
             width: flick.width; spacing: 14
             ResultBanner { id: banner; width: parent.width; result: page.d.last; onDismissed: tools.repDismiss() }
 
-            Grid {                                          // ---- the page's two questions, side by side, each with its own button (1.42.0)
+            Grid {                                          // ---- the page's two questions, each a row: how it stands, and its button at the end
                 id: hero
                 Spot { name: "pc.check" }
-                width: parent.width; columns: width >= 820 ? 2 : 1; columnSpacing: 14; rowSpacing: 14
+                width: parent.width; columns: width >= 1100 ? 2 : 1; columnSpacing: 14; rowSpacing: 14
                 readonly property real cw: (width - columnSpacing * (columns - 1)) / columns
-                readonly property real tall: columns > 1 ? Math.max(healthCol.height, slowCol.height) + 36 : 0
-                Rectangle {                                 // 1: is the PC healthy? the worst grade; "Full check" makes this answer new
+                readonly property real tall: columns > 1 ? Math.max(health.need, slowNow.need) : 0
+                Ask {                                       // 1: is the PC healthy? the worst grade; "Full check" makes this answer new
+                    id: health
                     objectName: "pcVerdict"
-                    width: hero.cw; height: Math.max(hero.tall, healthCol.height + 36); radius: Tokens.radiusCard
-                    readonly property color tone: page.worst === "" ? Tokens.sub : page.gradeColor(page.worst)
-                    color: Tokens.tint(tone, 0.10); border.width: 1; border.color: Tokens.tint(tone, 0.45)
-                    Rectangle { x: 18; y: 18; width: 44; height: 44; radius: 22; color: Tokens.tint(parent.tone, 0.18)
-                                Text { anchors.centerIn: parent; text: page.worst || "–"; color: parent.parent.tone
-                                       font.family: Tokens.fontDisplay; font.pixelSize: 21; font.weight: Font.Bold } }
-                    Column {
-                        id: healthCol
-                        x: 76; y: 18; width: parent.width - x - 18; spacing: 4
-                        Text { text: Tr.t("Is your PC healthy?"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
-                        Text { width: parent.width; wrapMode: Text.WordWrap
-                               text: page.d.verdict ? page.both(page.d.verdict) : Tr.t("Working…"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.6; font.weight: Font.DemiBold }
-                        Item { width: 1; height: 6 }
-                        Item { width: parent.width; height: 32
-                            // it runs by itself once a day, so it is the quiet button - until the first check
-                            Pill { id: fullB; objectName: "fullScan"; height: 32; icon: "shield"; primary: page.d.has_scan === false; enabled: !page.scanning
-                                   label: page.scanning ? Tr.t("Checking…") : Tr.t("Full check"); onClicked: tools.repScan() }
-                            Text { x: fullB.width + 12; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4
-                                   text: page.scanning ? Tr.t(tools.diag && tools.diag.progress ? tools.diag.progress : "Working…")
-                                         : Tr.line(Tr.t("Last check: ") + (page.d.scan_t ? Tr.date(page.d.scan_t, true, true) : Tr.t("none yet"))) } }
-                    }
+                    tone: page.worst === "" ? Tokens.sub : page.gradeColor(page.worst)
+                    letter: page.worst || "–"
+                    title: page.d.verdict ? page.both(page.d.verdict) : Tr.t("Working…")
+                    note: page.scanning ? Tr.t(tools.diag && tools.diag.progress ? tools.diag.progress : "Working…")
+                          : Tr.line(Tr.t("Last check: ") + (page.d.scan_t ? Tr.date(page.d.scan_t, true, true) : Tr.t("none yet")))
+                    // it runs by itself once a day, so it is the quiet button - until the first check
+                    Pill { objectName: "fullScan"; height: 36; icon: "shield"; primary: page.d.has_scan === false; enabled: !page.scanning
+                           label: page.scanning ? Tr.t("Checking…") : Tr.t("Full check"); onClicked: tools.repScan() }
                 }
-                Card {                                      // 2: is it slow right now?
+                Ask {                                       // 2: is it slow right now?
+                    id: slowNow
                     objectName: "slowCard"
-                    width: hero.cw; height: Math.max(hero.tall, slowCol.height + 36)
-                    Rectangle { x: 18; y: 18; width: 44; height: 44; radius: 22; color: Tokens.accentA(0.14)
-                                Icon { anchors.centerIn: parent; name: "motion"; size: 20; color: Tokens.accent } }
-                    Column {
-                        id: slowCol
-                        x: 76; y: 18; width: parent.width - x - 18; spacing: 4
-                        Text { text: Tr.t("Is it slow right now?"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
-                        Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.6; font.weight: Font.DemiBold
-                               text: page.slow.busy ? Tr.t("Checking. Keep using the PC as before.") : page.slow.error === true ? Tr.t("The check could not finish. Try again in a moment.")
-                                     : page.slow.has !== true ? Tr.t("Find out in a few seconds what is slowing it down.") : page.slow.ok === true ? Tr.t("Nothing is slowing your PC down right now.") : Tr.t("This is what slows it down:") }
-                        Item { width: 1; height: 6 }
-                        Item { width: parent.width; height: 32
-                            Pill { id: slowB; objectName: "slowCheck"; height: 32; primary: true; icon: page.slow.has && !page.slow.busy ? "refresh" : "search"; enabled: !page.slow.busy
-                                   label: page.slow.busy ? Tr.t("Watching…") : page.slow.has ? Tr.t("Check again") : Tr.t("Check now")
-                                   onClicked: tools.slowCheck() }
-                            Text { x: slowB.width + 12; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4
-                                   // after a check: what it saw, in place of what it looks at
-                                   text: page.slow.has === true && !page.slow.busy
-                                         ? (page.slow.summary || []).filter(function (x) { return x[1] && x[1] !== "--" }).map(function (x) { return Tr.line(Tr.t(x[0]) + " \u2066" + x[1] + "\u2069") }).join(" · ")
-                                         : Tr.t("Looks at programs, Windows, heat and the battery.") } }
-                    }
+                    readonly property bool done: page.slow.has === true && !page.slow.busy
+                    tone: done && page.slow.ok === true ? Tokens.good : Tokens.accent
+                    icon: done && page.slow.ok === true ? "check" : "motion"
+                    title: page.slow.busy ? Tr.t("Checking. Keep using the PC as before.") : page.slow.error === true ? Tr.t("The check could not finish. Try again in a moment.")
+                           : !done ? Tr.t("Is it slow right now?") : page.slow.ok === true ? Tr.t("Nothing is slowing your PC down right now.") : Tr.t("This is what slows it down:")
+                    // after a check: what it saw, in place of what it does
+                    note: done ? (page.slow.summary || []).filter(function (x) { return x[1] && x[1] !== "--" }).map(function (x) { return Tr.line(Tr.t(x[0]) + " \u2066" + x[1] + "\u2069") }).join(" · ")
+                               : page.slow.busy ? Tr.t("Looks at programs, Windows, heat and the battery.") : Tr.t("Find out in a few seconds what is slowing it down.")
+                    Pill { objectName: "slowCheck"; height: 36; primary: true; icon: page.slow.has && !page.slow.busy ? "refresh" : "search"; enabled: !page.slow.busy
+                           label: page.slow.busy ? Tr.t("Watching…") : page.slow.has ? Tr.t("Check again") : Tr.t("Check now")
+                           onClicked: tools.slowCheck() }
                 }
             }
             Card {                                          // the answer to the second question, right under it
@@ -120,84 +116,6 @@ Item {
                         Finding { width: nowCol.width; sev: modelData.sev; title: modelData.title; explain: modelData.explain; fix: modelData.fix
                                   items: modelData.items || []; first: index === 0 }
                     }
-                }
-            }
-
-            Card {                                          // ---- cooling over time: verdict, month by month, the test
-                id: coolCard
-                objectName: "pcCooling"
-                visible: !!page.cool
-                width: parent.width; height: visible ? coolCol.height + 36 : 0
-                readonly property color tone: !page.cool ? Tokens.sub : page.cool.key === "clean" ? Tokens.hot : page.cool.key === "warm" ? Tokens.orange
-                                              : page.cool.key === "good" ? Tokens.good : Tokens.sub
-                Column {
-                    id: coolCol
-                    x: 18; y: 18; width: parent.width - 36; spacing: 12
-                    Item { width: parent.width; height: Math.max(coolHead.height, coolBtns.height)
-                        Row { id: coolHead; spacing: 12; width: parent.width - coolBtns.width - 16
-                            Rectangle { width: 40; height: 40; radius: Tokens.radius; color: Tokens.tint(coolCard.tone, 0.16)
-                                        Icon { anchors.centerIn: parent; name: "fan"; size: 20; color: coolCard.tone } }
-                            Column { width: parent.width - 52; spacing: 3; anchors.verticalCenter: parent.verticalCenter
-                                Text { text: Tr.t("PC cooling"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
-                                Text { width: parent.width; wrapMode: Text.WordWrap; text: page.cool ? Tr.t(page.cool.title) : ""; color: Tokens.text
-                                       font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }
-                                Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
-                                       text: !page.cool ? "" : page.cool.key === "learning"
-                                             ? Tr.line(Tr.t("A good comparison needs about 8 days of games: ") + page.cool.days + Tr.t(" days so far"))
-                                             : Tr.t(page.cool.note || "") } } }
-                        Flow { id: coolBtns; anchors.right: parent.right; spacing: 8; width: Math.min(implicitWidth, 360)
-                            Pill { objectName: "pcCoolTest"; small: true; primary: true; icon: "thermo"; label: Tr.t("Cooling test")
-                                   onClicked: page.Window.window.goTo("Cooling test") }
-                            Pill { objectName: "pcCoolCompare"; small: true; icon: "compare"; label: Tr.t("Compare before and after cleaning")
-                                   onClicked: page.Window.window.goTo("Cooling test") } }
-                    }
-                    Row {                                   // each part's change against its first week
-                        spacing: 18
-                        Repeater {
-                            model: page.cool ? [["cpu", "Processor", Tokens.cpu], ["gpu", "Graphics card", Tokens.gpu]].filter(function (x) { return page.coolValue(page.cool.parts[x[0]]) !== "" }) : []
-                            Row { spacing: 6
-                                readonly property var part: page.cool ? page.cool.parts[modelData[0]] || ({}) : ({})
-                                // still learning: first the days it needs, then the 4 sessions it compares
-                                readonly property bool learning: part.status === "learning"
-                                readonly property int needDays: page.cool ? page.cool.need_days || 8 : 8
-                                readonly property bool byDays: (part.days || 0) < needDays
-                                readonly property real done: Math.min(1, byDays ? (part.days || 0) / needDays : (part.matched || 0) / 4)
-                                Rectangle { width: 10; height: 3; radius: 1.5; color: modelData[2]; anchors.verticalCenter: parent.verticalCenter }
-                                Text { text: Tr.t(modelData[1]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
-                                Rectangle { objectName: "coolPartProgress"; visible: parent.learning; anchors.verticalCenter: parent.verticalCenter
-                                            width: 90; height: 6; radius: 3; color: Tokens.track
-                                            Rectangle { height: 6; radius: 3; width: parent.width * parent.parent.done; color: Tokens.accent } }
-                                Text { visible: parent.learning; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6
-                                       text: Tr.line(parent.byDays ? (parent.part.days || 0) + " " + Tr.t("of") + " " + parent.needDays + " " + Tr.t("days")
-                                                                   : (parent.part.matched || 0) + Tr.t(" of 4 recent sessions")) }
-                                Text { text: page.coolValue(page.cool.parts[modelData[0]]); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.Bold } }
-                        }
-                    }
-                    Column {                                // still learning: how many of the days it needs are there
-                        objectName: "coolProgress"
-                        visible: !!page.cool && page.cool.key === "none"          // learning: each part has its own bar above
-                        width: parent.width; spacing: 6
-                        readonly property int days: page.cool ? Math.min(page.cool.days || 0, page.cool.need_days || 8) : 0
-                        Rectangle { width: parent.width; height: 8; radius: 4; color: Tokens.well
-                            Rectangle { height: 8; radius: 4; color: Tokens.accent
-                                        width: parent.width * (page.cool ? parent.parent.days / Math.max(1, page.cool.need_days || 8) : 0) } }
-                        Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6
-                               text: page.cool ? Tr.line(parent.days + " " + Tr.t("of") + " " + (page.cool.need_days || 8) + " " + Tr.t("days")) : "" }
-                    }
-                    PlainChart {
-                        visible: !!page.cool && page.cool.key !== "learning" && page.cool.key !== "none" && (page.cool.cpu || []).length > 1
-                        width: parent.width; height: visible ? 120 : 0; lo: 20; hi: 100; unit: "°"
-                        series: page.cool ? [page.cool.cpu || [], page.cool.gpu || []] : []
-                        colors: [Tokens.cpu, Tokens.gpu]; labels: page.cool ? page.cool.labels || [] : []
-                    }
-                    Text { visible: !!page.cool && page.cool.key !== "learning" && page.cool.key !== "none" && (page.cool.cpu || []).length > 1
-                           color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8
-                           text: page.cool && page.cool.by === "month" ? Tr.t("The usual temperature of each month, in games of 10 minutes or more.")
-                                                                        : Tr.t("The usual temperature of each week, in games of 10 minutes or more. After the first month you see it month by month.") }
-                    Text { visible: !!page.cool && page.cool.key !== "learning" && page.cool.key !== "none" && (page.cool.cpu || []).length <= 1
-                           width: parent.width; wrapMode: Text.WordWrap
-                           color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
-                           text: Tr.t("The graph grows as you play: every game of 10 minutes or more adds a point.") }
                 }
             }
 
@@ -270,7 +188,8 @@ Item {
                                     Text { id: whyT; width: parent.width - (actBtn.visible ? actBtn.width + 10 : 0); wrapMode: Text.WordWrap
                                            anchors.verticalCenter: parent.verticalCenter
                                            text: page.both(modelData.why); color: pc.tone; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold }
-                                    Pill { id: actBtn; small: true; visible: page.actionLabel(modelData.action) !== ""; anchors.right: parent.right
+                                    Pill { id: actBtn; small: true  // the cooling test is offered once, on the fans: hot parts all have the same cause
+                                           visible: page.actionLabel(modelData.action) !== "" && (modelData.action !== "cooling_test" || modelData.key === "fans"); anchors.right: parent.right
                                            anchors.verticalCenter: parent.verticalCenter
                                            label: Tr.t(page.actionLabel(modelData.action)); onClicked: page.act(modelData.action) }
                                 }

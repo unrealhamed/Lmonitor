@@ -2196,6 +2196,8 @@ class Backend:
                                  "good": bool(st[1]), "text": st[2], "button": it["button"]})
         presets = []
         for name, title, sub in o.PRESETS:
+            if name == "battery" and not self.has_battery():       # a desktop PC: nothing to save
+                continue
             presets.append({"name": name, "title": title, "sub": sub,
                             "steps": [x[0] for x in o.preset_steps(name)],
                             "note": o.preset_note(name)})
@@ -2208,6 +2210,11 @@ class Backend:
         return {"busy": o.busy, "refreshed": o.refreshed, "startup": startup,
                 "plans": plans, "plans_ok": o.plans is not None, "settings": settings,
                 "presets": presets, "history": hist, "last": o.last}
+
+    def has_battery(self):
+        """A laptop? (A desktop on a UPS also "has a battery" for Windows: the kind of PC is asked first.)"""
+        kind = (self._layout or {}).get("kind")
+        return kind == "laptop" or (kind != "desktop" and BatteryReader.read() is not None)
 
     def tools_storage(self):
         st = self.storage
@@ -2249,55 +2256,7 @@ class Backend:
         threading.Thread(target=sd.run, args=(self.slowdown_sensors,), name="slowdown check", daemon=True).start()
         return True
 
-    # ---- PC check (1.41.0): cooling over time at the top, then one graded card per part
-    COOL_TITLES = (("none", "Not enough games yet", "Every game of 10 minutes or more is compared with your PC's first week, at the same amount of work."),
-                   ("learning", "Still learning how your PC cools", ""),
-                   ("clean", "Hotter than in its first week", "Cleaning the fans and new thermal paste usually fix it."),
-                   ("warm", "A little warmer than in its first week", "Keep an eye on it, and keep the air vents free."),
-                   ("good", "Cools as well as in its first week", "The same amount of work, then and now, in all your games."))
-
-    def cooling_summary(self):
-        """The Cooling over time verdict (the same words as the PC cooling page) and its chart: the middle
-        temperature of each month (each week while there is less than two months) at the same kind of load."""
-        st = self._cooling or {}
-        parts = [st.get(k) or {} for k in ("cpu", "gpu")]
-        seen = [p for p in parts if p.get("status") and p["status"] != "none"]
-        judged = [p["diff"] for p in seen if p.get("diff") is not None and p["status"] != "learning"]
-        clean = st.get("clean") or CoolingTrend.CLEAN
-        if not seen:
-            key = "none"
-        elif not judged:
-            key = "learning"
-        else:
-            w = max(judged)
-            key = "clean" if w >= clean else "warm" if w >= 3 else "good"
-        _, title, note = next(x for x in self.COOL_TITLES if x[0] == key)
-        days = max([p.get("days") or 0 for p in seen] or [0])
-        pts = self.cooling_trend.load()
-        def bucket(t, month):
-            lt = time.localtime(t)
-            return time.strftime("%Y-%m", lt) if month else time.strftime("%G-W%V", lt)
-        month = len({bucket(p["t"], True) for p in pts}) >= 2
-        groups = {}
-        for p in pts:
-            g = groups.setdefault(bucket(p["t"], month), {"c": [], "g": [], "t": p["t"]})
-            for k in ("c", "g"):
-                if p.get(k):
-                    g[k].append(p[k][0])
-        keys = sorted(groups)[-12:]
-        med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
-        fa = self.settings["language"] == "fa"
-        def label(t):
-            lt = time.localtime(t)
-            if fa:
-                return self.FA_MONTHS[lt.tm_mon - 1] if month else "%d %s" % (lt.tm_mday, self.FA_MONTHS[lt.tm_mon - 1])
-            return time.strftime("%b" if month else "%d %b", lt).lstrip("0")
-        labels = [label(groups[k]["t"]) for k in keys]
-        return {"key": key, "title": title, "note": note, "days": days, "need_days": st.get("need_days") or CoolingTrend.NEED_DAYS,
-                "by": "month" if month else "week", "labels": labels,
-                "cpu": [med(groups[k]["c"]) for k in keys], "gpu": [med(groups[k]["g"]) for k in keys],
-                "parts": {k: st.get(k) or {} for k in ("cpu", "gpu")}}
-
+    # ---- PC check (1.41.0): one graded card per part
     def pc_grades(self):
         """The PC check's grades for Home (worked out again at most every 5 minutes, or after a new scan)."""
         now = time.monotonic()
@@ -2413,15 +2372,15 @@ class Backend:
         out["scan_t"] = self.scanner.when or 0
         out["scanning"] = bool(self.scanner.running)
         out["has_scan"] = self.scanner.when is not None
-        # 1.41.0: cooling over time and the graded parts (worked out at most every 30 s: they read the sessions,
+        # 1.41.0: the graded parts (worked out at most every 30 s: they read the sessions,
         # the drives and the fans - cheap, but the page asks for this on every change)
         now = time.monotonic()
         if now - getattr(self, "_parts_t", -99) >= 30 or getattr(self, "_parts_scan", None) != self.scanner.version:
             try:
-                self._parts = dict(PartGrades.build(self.part_facts()), cooling=self.cooling_summary())
+                self._parts = PartGrades.build(self.part_facts())
             except Exception:
                 Logger.error("pc check parts")
-                self._parts = {"parts": [], "verdict": None, "extra": [], "battery_note": False, "cooling": None}
+                self._parts = {"parts": [], "verdict": None, "extra": [], "battery_note": False}
             self._parts_t, self._parts_scan = now, self.scanner.version
         out.update(self._parts)
         return out

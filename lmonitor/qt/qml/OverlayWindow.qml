@@ -4,8 +4,8 @@ import Lmonitor
 import "components"
 
 // The real overlay: a frameless, transparent, always-on-top window.
-// Python (OverlayHost) places it, makes it click-through and handles F9 /
-// move mode. In move mode the bar can be dragged; right-click ends it.
+// Python (OverlayHost) places it, makes it click-through and handles F9. While Lmonitor's own
+// window is in front it can be dragged (backend.moving).
 Window {
     id: w
     visible: false
@@ -59,7 +59,7 @@ Window {
         id: cardDesign
         OverlayCard { objectName: "ovCard"; model: backend.overlay; style: backend.settings; edge: w.edge }
     }
-    Rectangle {                         // move-mode outline
+    Rectangle {                         // outline while the mouse can drag it
         visible: backend.moving
         x: w.bar ? w.bar.cx : 0; width: w.bar ? w.bar.implicitWidth : 0; height: w.bar ? w.bar.implicitHeight : 0
         color: "transparent"
@@ -70,11 +70,7 @@ Window {
     MouseArea {
         anchors.fill: parent
         enabled: backend.moving
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onPressed: function (m) {
-            if (m.button === Qt.RightButton) backend.setMoving(false)
-            else w.startSystemMove()
-        }
-        onReleased: backend.saveMoved()
+        cursorShape: Qt.SizeAllCursor
+        onPressed: { backend.dragStart(-1); w.startSystemMove() }      // Python saves the new place when the button is released
     }
 }

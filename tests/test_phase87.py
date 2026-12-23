@@ -91,10 +91,9 @@ chk("grading reads only (no sensor, process or setting touched there)", not any(
 
 # ---- 3. PC check page
 rp = read(*Q, "pages", "ReportsPage.qml")
-chk("page: cooling over time first, then the parts, then the checks", rp.index('objectName: "pcCooling"') < rp.index('objectName: "pcParts"')
+chk("page: the parts, then the checks", rp.index('objectName: "pcParts"')
     < rp.index('objectName: "goodToKnow"'))
-chk("cooling card: verdict, chart by month / week, the cooling test and compare buttons", all(x in rp for x in (
-    "page.cool.title", "page.cool.labels", 'objectName: "pcCoolTest"', 'objectName: "pcCoolCompare"', 'goTo("Cooling test")')))
+chk("cooling has its own page: no card, chart or test buttons of it here (1.42.0)", "pcCool" not in rp and "page.cool" not in rp and "cooling_summary" not in be)
 chk("part cards: grade, plain lines, a small trend; 'not enough data' when missing", all(x in rp for x in (
     "modelData.grade || \"–\"", "page.both(modelData)", "bare: true", 'Tr.t("Not enough data yet")')))
 chk("all the existing checks and actions stay", all(x in rp for x in ("tools.slowCheck()", "tools.repScan()", 'tools.repSave("html")', 'tools.repSave("json")',
@@ -104,12 +103,12 @@ chk("only the design system's colours on the page", not re.search(r'"#[0-9A-Fa-f
 chk("cards: as many columns as fit (1.41.1)", "Math.floor((width + 14) / 374)" in rp and "n % c === c - 1" in rp)
 pc = read(*Q, "components", "PlainChart.qml")
 chk("charts: names for points (months) and a bare small trend", "property var labels" in pc and "property bool bare" in pc)
-chk("backend: the parts and cooling over time on the page, worked out at most every 30 s",
-    "PartGrades.build(self.part_facts())" in be and "self.cooling_summary()" in be and "now - getattr(self, \"_parts_t\", -99) >= 30" in be)
+chk("backend: the parts on the page, worked out at most every 30 s",
+    "PartGrades.build(self.part_facts())" in be and "now - getattr(self, \"_parts_t\", -99) >= 30" in be)
 fe = read("docs", "FEATURES.md")
 chk("the grading rules are written in FEATURES.md", "قانون‌های نمره (`PartGrades`" in fe and "پس‌زمینه‌ی پیش‌نمایش" in fe)
 fa = read(*Q, "Lmonitor", "fa.js")
-need = ("Compare before and after cleaning", "Part by part", "A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet", "Not enough data yet",
+need = ("Part by part", "A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet", "Not enough data yet",
         "The graph grows day by day.", "The graph grows as you play.", "Memory (RAM)", "Storage", "Fans", "Battery", "Take a cooling test")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)

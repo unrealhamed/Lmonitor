@@ -4,8 +4,8 @@ import Lmonitor
 import "components"
 
 // The graph overlay's window: frameless, transparent, always
-// on top, click-through. It floats: put the mouse on its top edge and drag (Python's
-// HudHost lets the window take the mouse only then). Its size depends on the settings
+// on top, click-through. While Lmonitor's own window is in front it can be dragged
+// (Python's _Drag lets the window take the mouse only then). Its size depends on the settings
 // only, so new numbers never resize it over the game.
 Window {
     id: w
@@ -43,6 +43,6 @@ Window {
         anchors.fill: parent
         enabled: w.st.grab
         cursorShape: Qt.SizeAllCursor
-        onPressed: w.startSystemMove()  // Python saves the new place when the button is released
+        onPressed: { backend.dragStart(w.slot); w.startSystemMove() }  // Python saves the new place when the button is released
     }
 }

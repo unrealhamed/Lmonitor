@@ -4,7 +4,11 @@ What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.42.0
-- PC cooling is a page of its own under Hardware: one line says if the PC still cools as in its first week, the cooling test stands under it
+- PC cooling is a page of its own under Hardware: the cooling test, and beside the saved tests a small card that says if the PC still cools as in
+  its first week. PC check no longer repeats it, and its two questions on top are one short row each
+- Overlays can be dragged with the mouse only while Lmonitor's own window is in front, never by accident in a game (no top edge, no Ctrl, no button)
+- Optimizer: Battery saver works on laptops that have only their maker's power modes; it also lets Windows save energy as soon as the charger is
+  out. Not shown on a desktop PC
 - A guided tour for a new install: ten short steps, about a minute. After an update a card lists what is new and can show it to you. Both can be
   seen again in Settings; they never open in the tray or while a game runs
 - Sessions: the small picture of a game's FPS in the list is shown only when the window is maximized or full screen; the arrow and its colour always

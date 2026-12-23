@@ -168,7 +168,7 @@ pg = read("lmonitor/qt/qml/pages/CoolingTestPage.qml")
 chk("a warning screen before the start", 'objectName: "coolWarning"' in pg and "coolAccept" not in pg and 'objectName: "coolStart"' in pg)
 chk("a Stop button while it runs", 'objectName: "coolStop"' in pg)
 chk("the processor, the graphics card or both (1.41.0)", 'objectName: "coolKinds"' in pg and "tools.coolingStart(nameIn.text, page.kind, page.pickEndless, page.tags)" in pg)
-chk("the cooling of the games stands above the test, not beside a running test or a result", 'objectName: "coolNow"; visible: !page.running && !page.inner' in pg)
+chk("the cooling of the games stands beside the saved tests, not beside a running test or a result", 'objectName: "coolNow"; visible: !page.running && !page.inner' in pg)
 
 # ---- 4. Persian texts
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")

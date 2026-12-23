@@ -1,4 +1,4 @@
-"""The Qt overlay bar: window placement, click-through, move mode, F9 on / off with a slide,
+"""The Qt overlay bar: window placement, click-through, dragging, F9 on / off with a slide,
 blur. The look itself is QML (OverlayWindow.qml / OverlayBar.qml); the numbers
 come from Backend.overlay_view.
 
@@ -98,19 +98,71 @@ class _Slide:
             Logger.error("qt overlay slide")
 
 
-class OverlayHost(QObject, _Slide):
+class _Drag:
+    """Moving an overlay with the mouse (1.42.0: the same for the bar, the dashboard and the graphs). Only while Lmonitor's own
+    window is in front: put the mouse on the overlay and drag it. In a game, or with any other program in front, the mouse
+    always goes through it - no top edge, no Ctrl (a game's crouch key moved it by accident)."""
+
+    def _drag_setup(self):
+        self.grab = False                    # the window takes the mouse right now
+        self._drag = False                   # the button went down on it (dragStart, from its QML)
+        self._from = (0, 0)
+
+    def want_grab(self, inside, down, front):
+        """Should the window take the mouse now? (plain rule, tested without a screen)"""
+        if self._drag and down:
+            return True                      # being dragged: keep it
+        return front and inside and not down      # a drag that started elsewhere passes by
+
+    def dragStart(self):
+        self._drag, self._from = True, (self.win.x(), self.win.y())
+
+    def _through(self, on):
+        """Mouse clicks go through the window (on) or the window takes them (off)."""
+        try:
+            # Qt itself also ignores the mouse while this flag is set, so both are switched
+            self.win.setFlag(Qt.WindowTransparentForInput, on)
+            WinApi.click_through_hwnd(int(self.win.winId()), on)
+            if not on:
+                WinApi.keep_on_top_hwnd(int(self.win.winId()))
+        except Exception:
+            Logger.error("qt overlay click-through")
+
+    def _grab_check(self):
+        w = self.win
+        if w is None:
+            return
+        front = self.bridge.app_front()
+        if not (front or self.grab or self._drag):
+            return                           # a game or another program: nothing to look at
+        down = WinApi.key_down(VK_LBUTTON) or WinApi.key_down(VK_RBUTTON)      # either: the buttons may be swapped in Windows
+        grab = w.isVisible() and (self.state == "shown" or self._drag) \
+            and self.want_grab(w.geometry().contains(QCursor.pos()), down, front)
+        # Windows moves the window itself while the button is down, and this timer may not run during that time -
+        # so the new place is read afterwards, from where the window really is.
+        if self._drag and not down:
+            self._drag = False
+            if (w.x(), w.y()) != self._from:
+                self.saveMoved()
+            self.apply()                     # into the screen, with its margin
+        if grab != self.grab:
+            self.grab = grab
+            self._through(not grab)
+            self._grab_changed()
+
+
+class OverlayHost(QObject, _Slide, _Drag):
     def __init__(self, bridge, backend, parent=None):
         super().__init__(parent)
         self.bridge, self.b = bridge, backend
         self.win = None
-        self.moving = False
         self._f9 = False        # is the overlay's key held
-        self._pos = (0, 0)
         self._look_key = None
         self.poll = QTimer(self)
         self.poll.setInterval(50)
         self.poll.timeout.connect(self._poll)
         self._slide_setup()
+        self._drag_setup()
 
     # ---- wiring
     def attach(self, window):
@@ -203,22 +255,12 @@ class OverlayHost(QObject, _Slide):
             return
         self._sync_poll()
         try:
-            w.setFlag(Qt.WindowTransparentForInput, not self.moving)
+            w.setFlag(Qt.WindowTransparentForInput, not self.grab)
             if self.wanted():
-                if self.moving:                    # dragged by hand: no slide, never pulled away
-                    self.anim.stop()
-                    self.state, self.r = "shown", 1.0
-                    if self._pos == (0, 0):
-                        self._pos = self._target()
-                        w.setPosition(*self._pos)
-                    if not w.isVisible():
-                        w.show()
-                        self._shown()
-                elif not w.isVisible() or self.state in ("out", "hidden"):
+                if not w.isVisible() or self.state in ("out", "hidden"):
                     self._slide_in()               # 1.41.0: in from the nearest edge
-                elif self.state == "shown":
-                    self._pos = self._target()
-                    w.setPosition(*self._pos)
+                elif self.state == "shown" and not self._drag:      # never pull it away from the mouse
+                    w.setPosition(*self._target())
                 self._look()
             elif w.isVisible():
                 self._slide_out()                  # and out again, then hidden
@@ -240,15 +282,10 @@ class OverlayHost(QObject, _Slide):
         except Exception:
             Logger.error("qt overlay look")
 
-    # ---- move mode
-    @Slot(bool)
-    def setMoving(self, on):
-        self.moving = bool(on)
+    # ---- dragging (_Drag)
+    def _grab_changed(self):
         self.bridge.movingChanged.emit()
-        self._pos = (0, 0)
-        self.apply()
 
-    @Slot()
     def saveMoved(self):
         """After a drag: remember the position (physical px, relative)."""
         w = self.win
@@ -266,6 +303,7 @@ class OverlayHost(QObject, _Slide):
         if d and not self._f9 and not (pick is not None and pick.listening):
             self.press()
         self._f9 = d
+        self._grab_check()
         now = time.monotonic()
         if now - getattr(self, "_top_t", 0.0) >= 5.0 and self.win is not None and self.win.isVisible():
             self._top_t = now
@@ -283,7 +321,7 @@ class OverlayHost(QObject, _Slide):
     def press(self):
         """The key (F9 by default): every overlay of the current preset on or off - the same as the app's switch, so the
         switch, Home and the tray all show the truth."""
-        if getattr(self.bridge, "blocked", False) or self.moving:
+        if getattr(self.bridge, "blocked", False) or self._drag:
             return False
         self.bridge.setOverlayOn(not OverlayPresets.is_on(self.b.settings.data))
         return True
@@ -291,12 +329,10 @@ class OverlayHost(QObject, _Slide):
     @Slot()
     def settingsChanged(self):
         """The user changed a setting: re-place and restyle (bar)."""
-        self._pos = (0, 0)
         self.apply()
 
 
-VK_CONTROL = 0x11
-VK_LBUTTON = 0x01
+VK_LBUTTON, VK_RBUTTON = 0x01, 0x02
 HUD_MARGIN = 16          # px from the screen edge (logical)
 
 
@@ -308,14 +344,11 @@ def hud_place(x, y, w, h, area):
     return int(max(l, min(r - w, x))), int(max(t, min(b - h, y)))
 
 
-class HudHost(QObject, _Slide):
+class HudHost(QObject, _Slide, _Drag):
     """The graph overlay's window: placement, click-through, a slide in and out
-    (1.41.0; F9 is read by OverlayHost), and dragging. It floats: put the mouse on its top edge and drag it - no button, no key.
-    (Not while a full-screen game is in front, so it can never take a click from a game;
-    holding Ctrl makes the whole overlay draggable anywhere, also over a game.)
+    (1.41.0; F9 is read by OverlayHost), and dragging (_Drag).
 
     Its size depends on the settings only, so it never resizes over a game."""
-    HANDLE = 26                              # px: the top edge that takes the mouse
 
     def __init__(self, bridge, backend, index=0, parent=None):
         super().__init__(parent)
@@ -323,8 +356,7 @@ class HudHost(QObject, _Slide):
         self.index = index
         self.p = Settings.HUD_PREFIXES[index]    # "hud_"
         self.win = None
-        self.grab = False                    # the window takes the mouse right now
-        self._drag = False                   # the button is down on it
+        self._drag_setup()
         self._ticks = 0
         self.poll = QTimer(self)
         self.poll.setInterval(40)
@@ -385,7 +417,7 @@ class HudHost(QObject, _Slide):
             if self.wanted():
                 if not w.isVisible() or self.state in ("out", "hidden"):
                     self._slide_in()               # 1.41.0: in from the nearest edge
-                elif self.state == "shown" and not self.grab:   # never pull it away from the mouse
+                elif self.state == "shown" and not self._drag:   # never pull it away from the mouse
                     w.setPosition(*self._target())
             elif w.isVisible():
                 self._slide_out()
@@ -395,17 +427,6 @@ class HudHost(QObject, _Slide):
     def _shown(self):
         WinApi.keep_on_top_hwnd(int(self.win.winId()))
         self._through(not self.grab)
-
-    def _through(self, on):
-        """Mouse clicks go through the window (on) or the window takes them (off)."""
-        try:
-            # Qt itself also ignores the mouse while this flag is set, so both are switched
-            self.win.setFlag(Qt.WindowTransparentForInput, on)
-            WinApi.click_through_hwnd(int(self.win.winId()), on)
-            if not on:
-                WinApi.keep_on_top_hwnd(int(self.win.winId()))
-        except Exception:
-            Logger.error("qt hud click-through")
 
     def _poll(self):
         self._grab_check()
@@ -418,45 +439,8 @@ class HudHost(QObject, _Slide):
             except Exception:
                 pass
 
-    def want_grab(self, inside, on_handle, ctrl, down, fullscreen):
-        """Should the window take the mouse now? (plain rule, tested without a screen)"""
-        if self.grab and down:
-            return True                            # being dragged: keep it
-        if not inside or down:
-            return False                           # a drag that started elsewhere passes by
-        if ctrl:
-            return True
-        return on_handle and not fullscreen
-
-    def _grab_check(self):
-        w = self.win
-        if w is None:
-            return
-        down = WinApi.key_down(VK_LBUTTON)
-        grab = False
-        if w.isVisible() and (self.state == "shown" or self.grab):     # not while it slides
-            p, g = QCursor.pos(), w.geometry()
-            inside = g.contains(p)
-            on_handle = inside and p.y() - g.y() <= self.HANDLE
-            ctrl = inside and WinApi.key_down(VK_CONTROL)
-            full = WinApi.fullscreen_app(True) if (on_handle and not ctrl and not self.grab) else False
-            grab = self.want_grab(inside, on_handle, ctrl, down, full)
-        # After a drag (the mouse was on it, the button is up again, and it is not where the
-        # settings say): remember the new place. Windows moves the window itself while the
-        # button is down, and this timer may not run during that time - so the check is
-        # made afterwards, from where the window really is.
-        if self.grab:
-            self._drag = True
-        if self._drag and not down and w.isVisible():
-            if (w.x(), w.y()) != self._target():
-                self.saveMoved()
-                w.setPosition(*self._target())      # the margin (hud_place)
-            if not grab:
-                self._drag = False
-        if grab != self.grab:
-            self.grab = grab
-            self._through(not grab)
-            self.bridge.hudShownChanged()
+    def _grab_changed(self):
+        self.bridge.hudShownChanged()
 
     def relative(self):
         """The resting place as fractions of the free room on its screen (0..1)."""

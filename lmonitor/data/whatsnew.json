@@ -8,8 +8,8 @@
              "همه‌ی صفحه‌ها حالا یک جا هستند. روی هر اسم بزن تا صفحه‌هایش زیر آن باز شود."]},
    {"page": "Overlay", "spot": ["looks"], "icon": "overlay",
     "title": ["The overlay has one page", "همه‌ی اورلی در یک صفحه"],
-    "text": ["Pick a look, see it at once, and change its settings right under it.",
-             "یک ظاهر انتخاب کن، همان لحظه ببینش و تنظیمش را درست زیر آن عوض کن."]},
+    "text": ["Pick a look and change it right there. It moves with the mouse only while this window is open, never in a game.",
+             "یک ظاهر انتخاب کن و همان‌جا تنظیمش کن. فقط تا این پنجره باز است با ماوس جابه‌جا می‌شود، نه وسط بازی."]},
    {"page": "Settings", "spot": ["key"], "icon": "key",
     "title": ["Your own overlay key", "کلید دلخواه برای اورلی"],
     "text": ["Does your game already use {key}? Choose another key here.",
@@ -22,10 +22,10 @@
     "title": ["A grade for each part", "نمره برای هر قطعه"],
     "text": ["A, B or C, the reason in plain words, and one thing you can do.",
              "A، B یا C، با دلیلی ساده و یک کاری که می‌توانی بکنی."]},
-   {"page": "Cooling test", "spot": ["cooling.now", "cooling"], "icon": "thermo",
+   {"page": "Cooling test", "spot": ["cooling"], "icon": "thermo",
     "title": ["Cooling has its own page", "خنکی، همه در یک صفحه"],
-    "text": ["See if your PC still cools as it did at first. Under it is the cooling test, and it now ends by itself.",
-             "ببین کامپیوترت هنوز مثل روز اول خنک می‌شود یا نه. آزمون خنک‌کننده زیر آن است و حالا خودش تمام می‌شود."]}
+    "text": ["Take a cooling test, which now ends by itself, and see if your PC still cools as it did at first.",
+             "آزمون خنک‌کننده بگیر که حالا خودش تمام می‌شود، و ببین کامپیوترت هنوز مثل روز اول خنک می‌شود یا نه."]}
   ]}
  ]
 }
