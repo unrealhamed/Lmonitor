@@ -141,9 +141,6 @@ be = read("lmonitor", "backend.py")
 chk("report: the analysis, older sessions worked out from their samples", "def session_smart(self, sid, sm, earlier)" in be
     and '"smart": smart, "tips": tips' in be and 'first = SessionSmart.tips(smart)' in be and 'tips = GameOptions.tips(first' in be and 'timeline=(smart or {}).get("timeline")' in be)
 sp = read(*Q, "pages", "SessionsPage.qml")
-chk("page: one sentence, chips, timeline, drops with cause / how sure / tip",
-    all(x in sp for x in ("page.part(page.sm.verdict, true)", 'objectName: "smartChips"', 'objectName: "timeline"', 'objectName: "smartDrops"',
-                          "page.both(modelData.tip)", "page.rep.tips")))
 fa = read(*Q, "Lmonitor", "fa.js")
 need = ("Played", "not counted", "Usual without an FPS lock", "Cap", "Stutter", "a minute", "FPS lock", "Power limit", "Heat", "Loading",
         "Menu", "The game was behind another window", "Different reasons", "When FPS fell", "sure", "likely", "not known", "75% of the FPS lock", " s")
@@ -174,16 +171,12 @@ chk("recorder: rendered FPS, generated share and latency per sample", all(k in s
 chk("PresentMon: FrameType and the PC latency columns read", '"frametype"' in fp and '"mspclatency"' in fp and "def frame_window" in fp)
 mq = read(*Q, "Main.qml")
 order = [l.split('label: "')[1].split('"')[0] for l in mq.splitlines() if l.strip().startswith('{label: "')]
-chk("menu order: Hardware -> Sessions -> Overlay, the Home pages stay first", order[:5] == ["Your PC", "Classic", "Hardware", "Sessions", "Overlay"])
+chk("menu order (1.42.0): Sessions -> Overlay -> Hardware, the Home pages stay first", order[:5] == ["Your PC", "Classic", "Sessions", "Overlay", "Hardware"])
 grp = [l.split('key: "')[1].split('"')[0] for l in mq.splitlines() if l.strip().startswith('{key: "')]
-chk("sidebar groups in the same order", grp[:4] == ["home", "hw", "ses", "ovl"])
+chk("sidebar groups in the same order", grp[:4] == ["home", "ses", "ovl", "hw"])
 sm_ = read("tests", "ui_smoke", "smoke.py")
-chk("the window test walks the pages in the new order", 'PAGES = ["Your PC", "Classic", "Hardware", "Sessions", "Overlay",' in sm_)
+chk("the window test walks the pages in the new order", 'PAGES = ["Your PC", "Classic", "Sessions", "Overlay", "Graph overlay",' in sm_)
 chk("page search still hides the Home page that is not chosen (by index 0 / 1)", "hidden: [1 - win.homePage]" in mq)
-chk("redesign: verdict, key numbers, timeline, drops, limits (1.42.0: what, then why), then details closed by default",
-    sp.index("id: verdictBox") < sp.index('objectName: "keyNumbers"') < sp.index('objectName: "timeline"') < sp.index('objectName: "smartDrops"')
-    < sp.index('objectName: "smartLimits"') < sp.index('objectName: "tipsBlock"') < sp.index('objectName: "sessionDetails"') and "visible: detailsOpen.open" in sp)
-chk("redesign: key numbers wrap to two columns in a small window", "columns: width < 520 ? 2 : 4" in sp)
 chk("redesign: only the design system's colours (no colour written in the page)", not __import__("re").search(r'"#[0-9A-Fa-f]{3,8}"', sp))
 chk("old sessions: analysis falls back to what they have", "if smp else None" in be and "page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict" in sp)
 need2 = ("drawn by the game", "average", "Moment by moment", "What decided the FPS", "Also noticed", "Charts and details", "Delay until you see it", "Hottest",

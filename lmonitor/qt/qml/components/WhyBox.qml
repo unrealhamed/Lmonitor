@@ -21,7 +21,10 @@ Item {
         width: Math.min(320, root.width - 24); height: col.height + 24; radius: 12
         x: Math.max(12, Math.min(root.width - width - 12, root.at.x - width / 2))
         y: root.at.y + 22 + height > root.height - 12 ? Math.max(12, root.at.y - height - 8) : root.at.y + 22
-        color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong     // solid: the page does not show through
+        color: "transparent"
+        Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
+        Appear {}
+        //     // solid: the page does not show through
         LayoutMirroring.enabled: Tr.rtl; LayoutMirroring.childrenInherit: true   // Persian: from the right
         MouseArea { anchors.fill: parent }       // a click inside does not close it
         Column {

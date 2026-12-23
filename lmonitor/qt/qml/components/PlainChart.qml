@@ -136,7 +136,8 @@ Item {
             Rectangle {
                 visible: ma.containsMouse && ma.first.length > 1
                 x: Math.min(ma.width - width, ma.at / Math.max(1, ma.first.length - 1) * ma.width + 10); y: 4; radius: 8
-                width: tip.width + 18; height: tip.height + 12; color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
+                width: tip.width + 18; height: tip.height + 12; color: "transparent"
+                Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
                 Column { id: tip; x: 9; y: 6; spacing: 2
                          Text { text: (root.labels || []).length > ma.at ? Tr.t(root.labels[ma.at]) : Tr.line(Tr.t("minute ") + Math.round(ma.at / Math.max(1, ma.first.length - 1) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
                          Repeater { model: (root.series || []).length

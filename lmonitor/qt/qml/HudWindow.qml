@@ -3,7 +3,7 @@ import QtQuick.Window
 import Lmonitor
 import "components"
 
-// A graph overlay window (there are two, `slot` 0 and 1): frameless, transparent, always
+// The graph overlay's window: frameless, transparent, always
 // on top, click-through. It floats: put the mouse on its top edge and drag (Python's
 // HudHost lets the window take the mouse only then). Its size depends on the settings
 // only, so new numbers never resize it over the game.
@@ -22,6 +22,7 @@ Window {
         animate: w.visible              // hidden (off / F9): its scroll clock stops
         info: backend.huds[w.slot] || ({items: [], accent: "#35d6ff"})
         style: backend.hudStyles[w.slot] || ({})
+        maxW: Screen.width - 32; maxH: Screen.height - 32       // HUD_MARGIN of overlay.py on both sides
     }
     Rectangle {                         // outline + grip while it can be dragged
         anchors.fill: parent

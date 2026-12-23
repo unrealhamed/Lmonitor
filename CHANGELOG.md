@@ -4,6 +4,17 @@ What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.42.0
+- Sidebar: Home, Sessions, Overlay, Hardware, Graphs, Tools and Settings, with their pages under them; no tabs on top of the pages any more,
+  the page's title shows where it is. The bar, the dashboard and the graph overlay each have their own switch there; in a small window the
+  lists open beside the icons
+- Overlay: one page instead of a page and "Advanced settings". Four looks: Simple, Custom, Dashboard, Graph; under them only the settings of the
+  chosen one. "Full" became Custom with the same numbers. F9 always works
+- Graph overlay: one overlay with up to all ten charts (it was six, and a second overlay); charts of a second graph overlay moved into it
+- Sessions: a quieter page: one sentence, three numbers, the chart and one suggestion; the reasons, heat and power, the game's settings and all numbers open on a click
+- Menus, lists that open and dialogs look and move the same everywhere; no movement in Lite mode, Power saver or with animations off in Windows
+- Panels look more like glass, in every colour, light and dark; the line around a button shows only while the keyboard is used
+- Updates: when a download stands still for 20 seconds or fails, a link to the newest version on GitHub is shown
+- Fixed: the light that passes over the logo at the start was a square
 - Visual review of every page, box and menu (Persian and English, 1920 x 1080 and 1280 x 800, dark and light): about 140 fixes.
   Among them: a warning that is still going on says so and goes away when it is over; free space is counted as Windows counts it;
   the map and the tiles beside it show the same number; a VPN or another tool is never shown as a game in the sidebar; a report of a

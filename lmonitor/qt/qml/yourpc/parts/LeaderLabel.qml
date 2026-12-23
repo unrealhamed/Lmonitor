@@ -40,7 +40,7 @@ Item {
             if (!l.can || e.isAutoRepeat || [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].indexOf(e.key) < 0) return
             e.accepted = true; l.activated()
         }
-        Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; visible: area.activeFocus; border.width: 1.5; border.color: Tokens.accent }
+        Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; visible: area.activeFocus && Motion.keys; border.width: 1.5; border.color: Tokens.accent }
         MouseArea { anchors.fill: parent; enabled: l.can; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onContainsMouseChanged: l.pointed(containsMouse)
                     onClicked: l.activated() }

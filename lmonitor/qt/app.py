@@ -90,7 +90,7 @@ def _make_tray(app, win, bridge, backend, ico):
         t = TEXTS.get(backend.settings["language"], TEXTS["en"])
         for a, s in zip((a_open, a_ovl, a_slow, a_exit), t):
             a.setText(s)
-        a_ovl.setChecked(bool(backend.settings["on"]))
+        a_ovl.setChecked(bridge.overlayOn)           # the bar, the dashboard or the graph overlay (1.42.0)
 
     def show_window():
         if win.visibility() == QWindow.Visibility.Minimized:
@@ -101,7 +101,7 @@ def _make_tray(app, win, bridge, backend, ico):
         win.requestActivate()
 
     a_open.triggered.connect(show_window)
-    a_ovl.triggered.connect(lambda on: bridge.setSetting("on", bool(on)))
+    a_ovl.triggered.connect(lambda on: bridge.setOverlayOn(bool(on)))
     a_exit.triggered.connect(app.quit)
 
     def why_slow():                    # the PC check's "right now" check, started at once
@@ -183,8 +183,8 @@ def _run():
               "The main window still works.")
     else:
         host.attach(engine.rootObjects()[1])
-    from lmonitor.qt.overlay import HudHost      # the two graph overlays
-    for i in range(2):
+    from lmonitor.qt.overlay import HudHost      # the graph overlay
+    for i in range(1):
         hud = HudHost(bridge, backend, i)
         before = len(engine.rootObjects())
         engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "HudWindow.qml")))
@@ -192,8 +192,6 @@ def _run():
             win = engine.rootObjects()[-1]
             win.setProperty("slot", i)
             bridge.hud_hosts.append(hud)
-            if i:                                # the two stand in line (overlay.hud_place)
-                hud.other, bridge.hud_hosts[0].other = bridge.hud_hosts[0], hud
             hud.attach(win)
         else:
             _fail("The graph overlay failed to load (see the QML errors above). "
@@ -337,6 +335,11 @@ def _dev_control(app, engine, win, path):
             ex = QQmlExpression(ctx, win, arg)
             val = ex.evaluate()
             return ("error " + ex.error().toString()) if ex.hasError() else "ok %r" % (val,)
+        if cmd == "upd":                            # an update state to look at (JSON), nothing is downloaded
+            import json
+            b = ctx.contextProperty("backend"); b._upd = json.loads(arg)
+            b.updateChanged.emit()
+            return "ok"
         if cmd == "tray":                           # a clock-menu item by its place (0 = Open ...)
             menu = getattr(app, "_tray_menu", None)
             acts = [a for a in (menu.actions() if menu else []) if not a.isSeparator()]

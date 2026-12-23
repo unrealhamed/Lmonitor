@@ -39,8 +39,8 @@ Item {
         property real dy: 0
         property real px: dragging ? dx : root.fx
         property real py: dragging ? dy : root.fy
-        Behavior on px { enabled: !box.dragging && !root.still; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        Behavior on py { enabled: !box.dragging && !root.still; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        Behavior on px { enabled: !box.dragging && !root.still; NumberAnimation { duration: Motion.ms(260); easing.type: Easing.OutCubic } }
+        Behavior on py { enabled: !box.dragging && !root.still; NumberAnimation { duration: Motion.ms(260); easing.type: Easing.OutCubic } }
         width: iw; height: ih
         transformOrigin: Item.TopLeft
         scale: k

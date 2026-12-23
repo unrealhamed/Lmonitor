@@ -23,7 +23,9 @@ Item {
         visible: root.offered && !root.reading
         anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 18
         width: 360; height: nCol.height + 28; radius: 14
-        color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
+        color: "transparent"
+        Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
+        Appear {}
         MouseArea { anchors.fill: parent }
         Column {
             id: nCol
@@ -49,7 +51,9 @@ Item {
         visible: root.reading
         anchors.centerIn: parent
         width: Math.min(720, root.width - 60); height: Math.min(620, root.height - 60); radius: Tokens.radius + 4
-        color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
+        color: "transparent"
+        Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
+        Appear {}
         MouseArea { anchors.fill: parent }
         Text { id: pt; x: 22; y: 20; anchors.left: parent.left; anchors.leftMargin: 22; text: Tr.t("Error report"); color: Tokens.text
                font.family: Tokens.font; font.pixelSize: 20; font.bold: true }

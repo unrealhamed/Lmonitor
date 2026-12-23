@@ -52,7 +52,9 @@ Item {
         objectName: "shareDialog"
         anchors.centerIn: parent
         width: Math.min(parent.width - 60, 1040); height: Math.min(parent.height - 60, 720)
-        radius: Tokens.radius + 4; color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
+        radius: Tokens.radius + 4; color: "transparent"
+        Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
+        Appear {}
         focus: true
         Keys.onEscapePressed: dlg.close()
         LayoutMirroring.enabled: Tr.rtl; LayoutMirroring.childrenInherit: true

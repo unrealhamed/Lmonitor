@@ -80,7 +80,7 @@ Item {
     property bool pickEndless: false
     // the time as the bars and the ring draw it: it glides from one reading to the next (they jumped once a second)
     property real glide: secs
-    Behavior on glide { enabled: page.running && page.secs > 1 && !Motion.reduced; NumberAnimation { duration: 1150 } }
+    Behavior on glide { enabled: page.running && page.secs > 1 && !Motion.reduced; NumberAnimation { duration: Motion.ms(1150) } }
     readonly property int chartMins: Math.max(1, Math.round((running ? axis : span) / 60))
     readonly property int phase: d.phase === "cool" ? 2 : d.phase === "steady" ? 1 : 0
     property string chartKind: "temp"            // the live chart: temp / clk / pow / fan
@@ -138,7 +138,7 @@ Item {
         Row { x: 16; y: 60; spacing: 4; layoutDirection: Qt.LeftToRight
             Text { id: big; text: page.known(lp.temp) ? Math.round(lp.temp) : "—"; color: page.heat(lp.temp)
                    font.family: Tokens.fontDisplay; font.pixelSize: 40; font.weight: Font.Bold
-                   Behavior on color { ColorAnimation { duration: 400 } } }
+                   Behavior on color { ColorAnimation { duration: Motion.ms(400) } } }
             Text { anchors.baseline: big.baseline; text: "°C"; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 15 } }
         Column { anchors.right: parent.right; anchors.rightMargin: 16; y: page.known(lp.spot) ? 62 : 74; spacing: 3
             Text { anchors.right: parent.right; text: Tr.line(Tr.t("Hottest") + " " + page.deg(lp.hot)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }

@@ -27,6 +27,6 @@ LiveLine {
         return a > b ? [0, 100] : [a - Math.max(2, (b - a) * 0.25), b + Math.max(2, (b - a) * 0.25)]
     }
     lo: range[0]; hi: range[1]
-    Behavior on lo { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
-    Behavior on hi { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+    Behavior on lo { NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
+    Behavior on hi { NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
 }

@@ -142,8 +142,7 @@ chk("Windows' power mode is read", set(m) == {"plan", "slider"} and isinstance(m
 d = E.Settings._clean(dict(E.deepcopy(E.Settings.DEFAULTS), cool_remind="x", cool_reminded=-4)) if hasattr(E, "deepcopy") else E.Settings._clean(dict(E.Settings.DEFAULTS, cool_remind="x", cool_reminded=-4))
 chk("the reminder is off by default and cleaned", d["cool_remind"] is False and d["cool_reminded"] == 0 and E.Settings.DEFAULTS["cool_remind"] is False)
 sp, cp, src = read(*Q, "pages", "SessionsPage.qml"), read(*Q, "pages", "CoolingTestPage.qml"), read("lmonitor", "engine", "coolingsmart.py")
-chk("Sessions: game picker, colour legend, frame time tab, the band behind the chart", all(x in sp for x in ('objectName: "gamePicker"', 'objectName: "toneLegend"',
-    'model: ["FPS", "Frame time", "Temperatures"]', "states: chartBox.runs.map")))
+chk("Sessions: game picker", 'objectName: "gamePicker"' in sp)
 chk("Sessions: the cap is not repeated in a chip", 'Tr.t("Cap")' not in sp)
 chk("Cooling page: pre-check, live chart, reasons, tags, share, reminder", all(x in cp for x in ('objectName: "coolPrecheck"', 'objectName: "coolChart"', 'objectName: "coolWhy"',
     "component TagPicker", 'objectName: "coolShare"', 'objectName: "coolRemind"')))

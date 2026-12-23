@@ -38,30 +38,18 @@ chk("the bar's dragged place is kept too", (b.settings["pos"], b.settings["x"], 
 ov = read("lmonitor", "qt", "overlay.py")
 chk("both overlays and the bar save their place in one go", ov.count("set_many(") == 3 and 'set_setting(p + "x"' not in ov)
 
-# ---- two graph overlays
-chk("second overlay has its own settings", all(("hud2_" + k[4:]) in Settings.DEFAULTS for k in cfg if k.startswith("hud_")))
-chk("second overlay is off by default, in another corner", cfg["hud2_on"] is False and cfg["hud2_pos"] != cfg["hud_pos"])
-c = Settings._clean(dict(deepcopy(cfg), hud2_items=["x", "fps", "fps"], hud2_size="xl", hud2_window=7, hud2_x=5))
-chk("second overlay's settings are checked like the first", c["hud2_items"] == ["fps"] and c["hud2_size"] == "m"
-    and c["hud2_window"] == 0 and c["hud2_x"] is None)
+# ---- one graph overlay (1.42.0; the second one is merged into it: test_phase101)
 src = engine_source()
-chk("second overlay is loaded from settings.json", 'k.startswith("hud2_")' in src)
-b.settings.data = Settings._clean(dict(deepcopy(cfg), hud_on=True, hud2_on=True, hud_window=60, hud2_window=0,
-                                       hud_items=["g_use"], hud2_items=["fps"]))
-chk("one overlay in real time makes the readings fast", b.hud_realtime() and b.hud_period() == 0.25)
-chk("FPS needed when any shown overlay has it", b.hud_wants_fps())
-b.settings.data["hud2_on"] = False
+b.settings.data = Settings._clean(dict(deepcopy(cfg), hud_on=True, hud_window=0, hud_items=["fps"]))
+chk("real time makes the readings fast", b.hud_realtime() and b.hud_period() == 0.25)
+chk("FPS needed when the overlay shows it", b.hud_wants_fps())
+b.settings.data["hud_on"] = False
 chk("a switched-off overlay asks for nothing", not b.hud_realtime() and not b.hud_wants_fps())
 b.hud_page_open = True
 chk("...except while its settings page shows the preview", b.hud_realtime())
 b.hud_page_open = False
-app = read("lmonitor", "qt", "app.py")
-chk("two overlay windows are made", "for i in range(2):" in app and 'setProperty("slot", i)' in app)
-br = read("lmonitor", "qt", "bridge.py")
-chk("the page talks to one overlay by number", "def setHudSetting(self, n, key, value)" in br and "def hudStyles" in br)
-page = read("lmonitor", "qt", "qml", "components", "HudSettings.qml")   # 1.41.0: under Overlay > Advanced
-chk("page: pick Graph 1 / Graph 2", '"Graph 1", "Graph 2"' in page and "backend.setHudSetting(hs.n" in page)
-chk("no move button any more", "Move with mouse" not in page and "setHudMoving" not in br)
+br, app = read("lmonitor", "qt", "bridge.py"), read("lmonitor", "qt", "app.py")
+chk("no move button any more", "setHudMoving" not in br)
 
 # ---- floating: the rule that decides when the window takes the mouse
 from lmonitor.qt.overlay import HudHost
@@ -157,7 +145,7 @@ about = read("lmonitor", "qt", "qml", "pages", "About.qml")
 chk("About: the author's text (spelling fixed in 1.22)", "Lmonitor shows how your PC is doing" in about
     and "Made by unrealhamed, a new developer, together with Claude." in about and "github.com/unrealhamed/Lmonitor" in about)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-for s in ("Safe mode for games with anti-cheat", "Graph 2", "PC check", "INTERFACE AND TEXT SIZE", "Made by a Claude and new developer named unrealhamed."):
+for s in ("Safe mode for games with anti-cheat", "PC check", "INTERFACE AND TEXT SIZE", "Made by a Claude and new developer named unrealhamed."):
     chk("Persian text for '%s'" % s[:30], '"%s":' % s in fa)
 
 print("\n%d passed, %d failed" % (ok, bad))

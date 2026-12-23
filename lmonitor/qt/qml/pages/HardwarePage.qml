@@ -153,6 +153,11 @@ Item {
                                 property bool open: false
                                 onOpenChanged: backend.openHardware(page.tab, open)
                                 width: parent.width; height: 52
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button; Accessible.name: Tr.t("All details")
+                                Keys.onSpacePressed: more.open = !more.open
+                                Keys.onReturnPressed: more.open = !more.open
+                                FocusRing { gap: -3; radius: 14 }
                                 Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
                                 Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 14; color: moreMa.containsMouse ? Tokens.well : "transparent" }
                                 Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: 9; color: Tokens.accentA(0.12)
@@ -160,18 +165,20 @@ Item {
                                 Text { x: 62; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("All details"); color: Tokens.accent
                                        font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }
                                 Icon { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; name: "chev"; color: Tokens.accent
-                                       rotation: more.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } }
+                                       rotation: more.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Motion.ms(220); easing.type: Easing.OutCubic } } }
                                 MouseArea { id: moreMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: more.open = !more.open }
                             }
-                            Column {                // its readings, by tab
-                                visible: more.open
+                            Fold {                  // its readings, by tab
+                              id: moreFold; open: more.open
+                              Column {
                                 x: 16; width: parent.width - 32; topPadding: 4; bottomPadding: 16; spacing: 10
                                 Flow { width: parent.width
                                        Segmented { model: backend.hardwareTabs; index: page.tab; onPicked: function (i) { page.tab = i; backend.openHardware(i, true) } } }
                                 Repeater {
-                                    model: more.open ? [].concat(backend.hardware[0] || [], backend.hardware[1] || []) : []
+                                    model: moreFold.built ? [].concat(backend.hardware[0] || [], backend.hardware[1] || []) : []
                                     RowsCard { width: parent.width; fs: 13.5; flat: true; title: modelData.title; rows: modelData.rows }
                                 }
+                              }
                             }
                         }
                     }

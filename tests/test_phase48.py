@@ -84,7 +84,7 @@ chk("a name only Windows understands is not on the page (1.42.0)", not any("Inde
 a = dict(saved, start=1.0, duration=600, benchmark=True, overlay=True, avg_fps=100.0)
 bb = dict(saved, start=9e9, duration=600, benchmark=True, overlay=False, avg_fps=110.0)
 chk("compare: overlay on -> off listed", "Overlay: on -> off" in E.SessionReport.compare(a, bb)["changed"])
-chk("the overlay state comes from the settings", '"overlay": bool(st["on"] or st["hud_on"] or st["hud2_on"])' in read("lmonitor", "backend.py"))
+chk("the overlay state comes from the settings", '"overlay": bool(st["on"] or st["hud_on"])' in read("lmonitor", "backend.py"))
 sess = read("lmonitor", "qt", "qml", "pages", "SessionsPage.qml")
 chk("pencil names the program", "tools.programRename(page.rep.exe" in sess and "every session of this game" in sess)
 chk("version 1.21.4 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 21, 4))

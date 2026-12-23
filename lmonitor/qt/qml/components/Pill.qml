@@ -25,14 +25,14 @@ Rectangle {
     height: strong ? 32 : small ? 26 : 30; radius: 9
     opacity: enabled ? 1 : 0.45
     scale: ma.pressed ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: 90 } }
+    Behavior on scale { NumberAnimation { duration: Motion.ms(90) } }
     color: primary ? (ma.containsMouse ? Tokens.accentHover : Tokens.accent)
          : danger ? (ma.containsMouse ? Tokens.tint(Tokens.danger, 0.10) : Tokens.cardHi)
          : strong ? Tokens.accentA(ma.containsMouse ? 0.26 : 0.15)
          : (ma.containsMouse ? Qt.tint(Tokens.cardHi, Tokens.fg(0.06)) : Tokens.cardHi)
     border.width: primary ? 0 : 1
     border.color: strong ? Tokens.accentA(0.45) : danger ? Tokens.tint(Tokens.danger, 0.40) : Tokens.line
-    Behavior on color { ColorAnimation { duration: 90 } }
+    Behavior on color { ColorAnimation { duration: Motion.ms(90) } }
     Rectangle { x: 6; y: 1; width: parent.width - 12; height: 1; color: root.primary ? Qt.rgba(1, 1, 1, 0.28) : Tokens.glassHi }
     readonly property color ink: root.primary ? Tokens.accentText : root.danger ? Tokens.danger : root.strong ? Tokens.accent : Tokens.text
     Row {

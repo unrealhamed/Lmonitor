@@ -56,14 +56,20 @@ Item {
                                Rectangle { anchors.centerIn: parent; width: 100 + index * 16; height: width; radius: width / 2; color: "#2DD4A0"; opacity: 0.03 } }
                     Image { anchors.fill: parent; source: "../Lmonitor/logo.png"; sourceSize.width: 168; sourceSize.height: 168
                             smooth: true; mipmap: true }
-                    Item {                           // the light sweep, 0.25 .. 0.8 s
-                        anchors.fill: parent; clip: true
+                    // the light sweep, 0.25 .. 0.8 s. 1.42.0: a white copy of the logo seen through a few narrow windows that
+                    // move over it - so the light has the logo's own round shape (it was a square), also without layers
+                    Item {
+                        id: sweep
+                        anchors.fill: parent
                         readonly property real p: E.prog(ov.t, 0.25, 0.55, "ease")
                         visible: p > 0 && p < 1
-                        Rectangle { x: -30 + 140 * parent.p; y: -10; width: 22; height: 104; rotation: 20; opacity: 0.35
-                                    gradient: Gradient { orientation: Gradient.Horizontal
-                                        GradientStop { position: 0; color: "transparent" } GradientStop { position: 0.5; color: "white" }
-                                        GradientStop { position: 1; color: "transparent" } } }
+                        Repeater { model: 6
+                            Item {
+                                readonly property real w: 34 - index * 6
+                                readonly property real at: -20 + 124 * sweep.p - w / 2
+                                x: Math.max(0, at); width: Math.max(0, Math.min(84, at + w) - x); height: 84; clip: true; opacity: 0.085
+                                Image { x: -parent.x; width: 84; height: 84; source: "../Lmonitor/logo_light.png"; smooth: true }
+                            } }
                     }
                 }
                 Text {

@@ -109,7 +109,8 @@ Item {
         property string key: ""                  // its line: a key of backend.live
         signal clicked()
         Glide { id: gu; target: uc.use }
-        height: 112; radius: 14; color: tma.containsMouse ? Qt.tint(Tokens.well, Tokens.tint(uc.tone, 0.09)) : Tokens.well
+        height: 112; radius: 14; color: "transparent"
+        Glass { anchors.fill: parent; radius: 14; fill: tma.containsMouse ? Qt.tint(Tokens.card, Tokens.tint(uc.tone, 0.09)) : Tokens.card }
         Text { x: 12; y: 14; text: uc.name; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.Bold }
         Text { anchors.right: parent.right; anchors.rightMargin: 12; y: 6
                text: uc.known ? Math.round(gu.v * lp.countK) + "%" : "\u2014"; color: uc.tone
@@ -188,7 +189,7 @@ Item {
             Text { x: 4; text: Tr.t("System"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold
                    opacity: lp.rowK(3) }
             ListGroup {
-                width: parent.width; inset: true
+                width: parent.width
                 opacity: lp.rowK(4); transform: Rise { i: 4 }
                 ListRow { icon: "bell"; title: "Recent alerts"; noteLines: 2
                           note: lp.alerts.length ? Tr.line(Tr.t(lp.alerts[0].title) + " · " + lp.alerts[0].when) : "No warnings so far"

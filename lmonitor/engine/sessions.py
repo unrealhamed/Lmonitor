@@ -1233,7 +1233,7 @@ class SessionView:
             return None if a is None else item(label, "%.0f °C" % a, "average")
         ft = list(s.get("ft") or []) + [None] * 3
         group("Smoothness",
-              item("0.1% Low", "%.0f" % s["low01"], "FPS") if s.get("low01") else None,
+              item("0.1% Low", "%.0f FPS" % s["low01"]) if s.get("low01") else None,
               item("Average Frame time", "%.1f ms" % ft[0]) if ft[0] else None,
               item("Frame count", "{:,}".format(int(s["frames"]))) if s.get("frames") else None)
         vp, vt = s.get("vram_peak"), s.get("vram_total")
@@ -1798,8 +1798,8 @@ class SessionSmart:
         "unknown": ("Lmonitor could not see the reason.", "Lmonitor نتوانست دلیلش را ببیند."),
     }
     TIPS = {
-        "thermal_drv": ("Clean the fans and air vents. The cooling test (in Tools) shows if it helped.", "فن‌ها و دریچه‌های هوا را تمیز کن. «آزمون خنک‌کننده» در ابزارها نشان می‌دهد کمک کرد یا نه."),
-        "thermal_cpu": ("Clean the fans and air vents. The cooling test (in Tools) shows if it helped.", "فن‌ها و دریچه‌های هوا را تمیز کن. «آزمون خنک‌کننده» در ابزارها نشان می‌دهد کمک کرد یا نه."),
+        "thermal_drv": ("Clean the fans and air vents. The cooling test (in Hardware) shows if it helped.", "فن‌ها و دریچه‌های هوا را تمیز کن. «آزمون خنک‌کننده» در سخت‌افزار نشان می‌دهد کمک کرد یا نه."),
+        "thermal_cpu": ("Clean the fans and air vents. The cooling test (in Hardware) shows if it helped.", "فن‌ها و دریچه‌های هوا را تمیز کن. «آزمون خنک‌کننده» در سخت‌افزار نشان می‌دهد کمک کرد یا نه."),
         "battery": ("Plug in the charger while you play.", "موقع بازی شارژر را وصل کن."),
         "power_drv": ("Check that the charger is plugged in and the strongest power mode is chosen. If so, this is normal.", "ببین شارژر وصل باشد و پرقدرت‌ترین حالت برق انتخاب شده باشد. اگر هست، این عادی است."),
         "power_desk": ("This is normal: the graphics card may not use more power than this.", "این عادی است: کارت گرافیک اجازه ندارد بیشتر از این برق مصرف کند."),

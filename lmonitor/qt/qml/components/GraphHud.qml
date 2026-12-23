@@ -53,8 +53,15 @@ Item {
     readonly property real chartH: Math.round(40 * k)
     readonly property real headH: valuePx + titlePx + 6
     readonly property real tileH: headH + chartH + 4
-    readonly property int cols: layout === "h" ? count : layout === "grid" ? Math.min(2, count) : 1
+    // 1.42.0: any number of charts: what does not fit on the screen goes into the next column (or row)
+    property real maxW: 100000
+    property real maxH: 100000
+    readonly property int fitC: Math.max(1, Math.floor((maxW - 2 * pad + gap) / (tileW + gap)))
+    readonly property int fitR: Math.max(1, Math.floor((maxH - 2 * pad + gap) / (tileH + gap)))
+    readonly property int cols: layout === "h" ? Math.min(fitC, count)
+                                : Math.min(fitC, Math.max(layout === "grid" ? Math.min(2, count) : 1, Math.ceil(count / fitR)))
     readonly property int rows: Math.ceil(count / cols)
+    readonly property bool down: layout === "v"          // a column is filled from top to bottom
     implicitWidth: cols * tileW + (cols - 1) * gap + 2 * pad
     implicitHeight: rows * tileH + (rows - 1) * gap + 2 * pad
     width: implicitWidth; height: implicitHeight
@@ -85,8 +92,8 @@ Item {
         Item {
             id: tile
             readonly property var it: hud.itemFor(index)
-            readonly property int col: index % hud.cols
-            readonly property int row: Math.floor(index / hud.cols)
+            readonly property int col: hud.down ? Math.floor(index / hud.rows) : index % hud.cols
+            readonly property int row: hud.down ? index % hud.rows : Math.floor(index / hud.cols)
             readonly property color c: it.color || hud.accent
             x: hud.pad + col * (hud.tileW + hud.gap)
             y: hud.pad + row * (hud.tileH + hud.gap)

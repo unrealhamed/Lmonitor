@@ -521,6 +521,16 @@ class GameOptions:
         return [" · ".join(en), " · ".join(fa)] if en else None
 
     @classmethod
+    def rows(cls, o):
+        """The same, one by one: [[[name en, fa], [value en, fa]]] - only what is certain."""
+        out = []
+        for k in cls.NAMES if o else ():
+            w = cls.word(k, o)
+            if w is not None and not (k == "preset" and o[k] == "custom"):
+                out.append([list(cls.NAMES[k]), list(w)])
+        return out
+
+    @classmethod
     def changes(cls, a, b):
         """What is different between two sessions: [[en, fa]] (a: before, b: after). Only what is known on both sides."""
         out = []

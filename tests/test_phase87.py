@@ -29,12 +29,7 @@ sp = read(*Q, "components", "ScenePreview.qml")
 chk("preview: real size against the screen, and a no-drag mode for tiles", "property bool realScale" in sp and "root.width / root.screenW" in sp
     and "enabled: root.draggable" in sp)
 op = read(*Q, "pages", "OverlayPage.qml")
-chk("one small card under the tiles: the place and F9, no large preview (1.41.1)", "CornerPreview" not in op and op.index("id: tileScene") < op.index("id: placeCard") < op.index("PosGrid {") < op.index("id: f9Row"))
-chk("each preset tile shows its real overlay", all(x in op for x in ("id: tileScene", "draggable: false", "tileMin", "tileFull", "tileCustom",
-                                                                    "OverlayCard { still: true; model:", "info: backend.sampleHuds[0]; animate: false")))
-chk("tiles: each preset's own numbers (1.41.1: fixed samples)", all("backend.sampleBars." + k in op for k in ("minimal", "full", "custom", "card")))
-chk("presets / Advanced behave as before", 'onClicked: { backend.setOverlayPreset(modelData.key); if (modelData.key === "custom") page.advanced = true }' in op
-    and 'objectName: "advanced"' in op)
+chk("each look shows its real overlay", all(x in op for x in ("draggable: false", "tileMin", "tileCustom", "OverlayCard { still: true; model:", "info: backend.sampleHuds[0]; animate: false")))
 br = read("lmonitor", "qt", "bridge.py")
 chk("bridge: no live preset models any more; the samples only with settings", "presetModels" not in br and "setOverlayPageOpen" not in br
     and "self.settingsChanged.connect(self.refreshSamples)" in br)

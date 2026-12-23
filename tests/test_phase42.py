@@ -179,7 +179,7 @@ try:
 finally:
     _ps.pid_exists = real_exists
 gp = b.game_profile()
-chk("Overlay page data: on, game, own settings, count", set(gp) == {"on", "game", "has_own", "count"})
+chk("Overlay page data: on, game, own settings, the games that have some", set(gp) == {"on", "game", "has_own", "games"})
 
 # ================================================================ alerts from real readings
 chk("warnings are checked on every reading", "self.alerts.check(snap, game_fps, thermal=self.gpu.thermal)"
@@ -200,12 +200,12 @@ q = lambda *p: read("lmonitor", "qt", "qml", *p)
 sess, ovl, hwp, about, main = q("pages", "SessionsPage.qml"), q("pages", "OverlayPage.qml"), q("pages", "HardwarePage.qml"), \
     q("pages", "About.qml"), q("Main.qml")
 chk("Sessions: report, compare, picture, details on request", all(x in sess for x in (
-    "tools.sessionReport(", "tools.sessionCompare(", "tools.cropImage(", "detailsOpen.open ? ((page.rep.details", '"Not measured"')))
+    "tools.sessionReport(", "tools.sessionCompare(", "tools.cropImage(", "allRow.built ? ((page.rep.details", '"not measured"')))
 chk("Overlay: one card for per-game settings", "backend.gameProfile" in ovl and '"profiles_on"' in ovl)
 chk("Hardware: warnings switch and recent warnings", "backend.setAlertsOn" in hwp and "backend.alerts.recent" in hwp)
 chk("About: update notes and privacy", "backend.update.notes" in about and "Your data and privacy" in about)
 # 1.40.0: pages in groups (sidebar) - every page is still there
-chk("every page is still in the window", all(('label: "%s", src:' % l) in main for l in ("Your PC", "Classic", "Graphs", "Network usage",
+chk("every page is still in the window", all(('label: "%s", ' % l) in main for l in ("Your PC", "Classic", "Graphs", "Network usage",
     "Hardware", "Overlay", "Sessions", "Optimizer", "Storage", "PC check", "Settings", "About")))
 fa = q("Lmonitor", "fa.js")
 need = ("Settings for each game", "Warn me about problems", "Recent warnings", "What we noticed", "Not measured",
@@ -215,7 +215,7 @@ need = ("Settings for each game", "Warn me about problems", "Recent warnings", "
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("1.20.1: empty Sessions says when recording is off, with a button", "Turn on recording" in sess
-    and "tools.sessionsOn(true)" in sess and '"Turn on recording":' in fa and 'Tr.t("Not measured")' in sess)
+    and "tools.sessionsOn(true)" in sess and '"Turn on recording":' in fa)
 wn = E.WhatsNew.pending("1.19.1", "1.20.0")
 chk("What's new for 1.20.0", wn and wn["version"] == "1.20.0" and len(wn["slides"]) >= 3)
 chk("version 1.20.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 20, 0))

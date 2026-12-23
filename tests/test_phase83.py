@@ -163,7 +163,7 @@ chk("the test stops when Lmonitor closes", 'self._b.cooling_test.stop("closed")'
 chk("every second while the test runs, even hidden", 'or self._b.cooling_test.state == "running"' in br)
 chk("the sampler feeds the test", "self.cooling_test.tick(" in be)
 mq = read("lmonitor/qt/qml/Main.qml")
-chk("Tools > Cooling test page", '{label: "Cooling test", src: "pages/CoolingTestPage.qml", group: "tools", tool: "cooling"}' in mq)
+chk("Hardware > Cooling test page (1.42.0)", '{label: "Cooling test", src: "pages/CoolingTestPage.qml", group: "hw", tool: "cooling"}' in mq)
 pg = read("lmonitor/qt/qml/pages/CoolingTestPage.qml")
 chk("a warning screen before the start", 'objectName: "coolWarning"' in pg and "!page.warned" in pg and "coolAccept" not in pg and 'objectName: "coolStart"' in pg)
 chk("a Stop button while it runs", 'objectName: "coolStop"' in pg)

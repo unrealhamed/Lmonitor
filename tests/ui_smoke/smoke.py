@@ -24,22 +24,22 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
-PAGES = ["Your PC", "Classic", "Hardware", "Sessions", "Overlay", "Graph overlay", "Graphs", "Network usage",
+PAGES = ["Your PC", "Classic", "Sessions", "Overlay", "Graph overlay", "Hardware", "Graphs", "Network usage",
          "Optimizer", "Storage", "PC check", "Settings", "About"]           # 1.41.0: the sidebar's order
 # every setting a person can change, with its other values (the first one of each is not the default)
 from lmonitor.engine import Settings as _S, Theme as _T                       # noqa: E402
 ALTS = {
-    "on": [False], "sessions_on": [False], "hud_on": [True], "hud2_on": [True], "alerts_on": [False],
+    "on": [False], "sessions_on": [False], "hud_on": [True], "alerts_on": [False],
     "profiles_on": [False], "ui_solid": [True],
     "pos": [p for p in _S.POS if p != "left" and p != "custom"], "monitor": ["primary"],
     "refresh": [2, 5], "layout": ["v"], "ov_design": ["card"], "card_size": [80, 160], "card_alpha": [0, 100],
     "text": [8, 18], "graph": [50, 200], "alpha": [40, 100], "look": ["glass"], "bg": [k for k, _, _ in _T.OVERLAY_BGS if k != "black"],
     "net_unit": ["bits"], "ui_mode": [m for m in _T.UI_MODES if m != "light"], "ui_accent": [a[0] for a in _T.UI_ACCENTS if a[0] != "blue"],
-    "f9_on": [False], "language": ["fa"], "font": ["Cascadia Mono"],
+    "language": ["fa"], "font": ["Cascadia Mono"],
     "weight": ["normal"], "label_weight": ["normal"], "value_color": [k for k, _, _ in _T.VALUE_COLORS if k != "white"],
     "hud_items": [["fps", "c_use"]], "hud_pos": ["bl", "br", "tl"], "hud_size": ["s", "l"], "hud_layout": ["h"],
     "hud_theme": ["toxic"], "hud_alpha": [30, 100],
-    "hud_motion": ["calm"], "hud2_size": ["l"], "hud2_layout": ["h"],
+    "hud_motion": ["calm"],
     "safe_mode": ["on", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "saver"],
     "graph_lines": [["c_use", "g_use", "r_use"]], "graph_secs": [60], "intro": ["off"],
     "alerts_off": [["cpu", "fps"]], "alert_cpu": [80, 100], "alert_gpu": [75, 95],
@@ -246,7 +246,7 @@ def main(argv):
                 time.sleep(0.2)
             time.sleep(1.0)
             now = w.settings()
-            diff = [k for k in base if k not in ("x", "y", "hud_x", "hud_y", "hud2_x", "hud2_y", "seen_version", "intro_version", "scan_ver", "game_titles")
+            diff = [k for k in base if k not in ("x", "y", "hud_x", "hud_y", "seen_version", "intro_version", "scan_ver", "game_titles")
                     and now.get(k) != base[k]]
             chk("every setting changed and put back (%d settings)" % len(ALTS), not diff, ", ".join(diff))
             # pages again with the changed look (dark, glass, Persian)
@@ -295,15 +295,15 @@ def main(argv):
                 w.send("shot " + os.path.join(shots, "size_%s.png" % size.replace(" ", "x")).replace("\\", "/"))
             chk("resize 900x600 / 1700x1000", w.js("content.status") == 1)
             # ---- overlays on and off (bar, card, both graph overlays)
-            for k, v in (("on", True), ("ov_design", "card"), ("hud_on", True), ("hud2_on", True)):
+            for k, v in (("on", True), ("ov_design", "card"), ("hud_on", True)):
                 w.js("backend.setSetting(%s, %s)" % (json.dumps(k), json.dumps(v)))
                 time.sleep(2.5)
-            for k in ("hud2_on", "hud_on", "ov_design", "on"):
+            for k in ("hud_on", "ov_design", "on"):
                 w.js("backend.setSetting(%s, %s)" % (json.dumps(k), json.dumps(base[k])))
                 time.sleep(1)
             chk("overlay bar / card / graph overlays on and off", w.settings()["hud_on"] == base["hud_on"])
             final = w.settings()
-            diff = [k for k in orig if k not in ("x", "y", "hud_x", "hud_y", "hud2_x", "hud2_y", "seen_version", "intro_version", "err_seen", "scan_ver", "game_titles")
+            diff = [k for k in orig if k not in ("x", "y", "hud_x", "hud_y", "seen_version", "intro_version", "err_seen", "scan_ver", "game_titles")
                     and final.get(k) != orig[k]]
             chk("all settings as at the start", not diff, ", ".join(diff))
         # ---- measurements

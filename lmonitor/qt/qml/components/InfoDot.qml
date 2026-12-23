@@ -20,8 +20,8 @@ Item {
     Keys.onReturnPressed: show()
     Rectangle {
         anchors.centerIn: parent; width: 14; height: 14; radius: 7
-        color: ma.containsMouse || root.activeFocus ? Tokens.accentA(0.18) : Tokens.fg(0.06)
-        border.width: 1; border.color: ma.containsMouse || root.activeFocus ? Tokens.accentA(0.5) : Tokens.line
+        color: ma.containsMouse || (root.activeFocus && Motion.keys) ? Tokens.accentA(0.18) : Tokens.fg(0.06)
+        border.width: 1; border.color: ma.containsMouse || (root.activeFocus && Motion.keys) ? Tokens.accentA(0.5) : Tokens.line
         Text { anchors.centerIn: parent; text: "i"; color: ma.containsMouse ? Tokens.accent : Tokens.sub
                font.family: Tokens.font; font.pixelSize: 10; font.weight: Font.Bold }
     }

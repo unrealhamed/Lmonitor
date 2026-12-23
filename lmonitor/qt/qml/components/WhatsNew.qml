@@ -17,7 +17,7 @@ Item {
     readonly property bool last: at >= slides.length - 1
     visible: opacity > 0
     opacity: open ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 220 } }
+    Behavior on opacity { NumberAnimation { duration: Motion.ms(220) } }
     onOpenChanged: if (open) { at = 0; takeKeys() }
     // the arrow keys, Enter and Esc work at once - also when the box is open from the start
     // (onOpenChanged does not run then) and after a click somewhere on it
@@ -38,10 +38,10 @@ Item {
         id: card
         anchors.centerIn: parent
         width: Math.min(parent.width - 60, 680); height: Math.min(parent.height - 60, 500)
-        radius: Tokens.radius + 4; color: Tokens.menu
-        border.width: 1; border.color: Tokens.accentA(0.55)
+        radius: Tokens.radius + 4; color: "transparent"
+        Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.accentA(0.55) }
         scale: wn.open ? 1 : 0.94
-        Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: Motion.ms(260); easing.type: Easing.OutBack } }
         LayoutMirroring.enabled: Tr.rtl; LayoutMirroring.childrenInherit: true      // Persian: the steps, the slides and the buttons run from the right (as in Onboarding)
         focus: true
         Keys.onEscapePressed: wn.closed()
@@ -79,8 +79,8 @@ Item {
                     opacity: on ? 1 : 0
                     visible: opacity > 0
                     transform: Translate { x: slide.on ? 0 : ((index < wn.at) !== Tr.rtl ? -40 : 40)
-                                           Behavior on x { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } } }
-                    Behavior on opacity { NumberAnimation { duration: 240 } }
+                                           Behavior on x { NumberAnimation { duration: Motion.ms(320); easing.type: Easing.OutCubic } } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.ms(240) } }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter; y: 0
                         width: 360; height: 176; radius: 14; color: Tokens.fg(0.035)
@@ -116,7 +116,7 @@ Item {
                 model: wn.slides.length
                 Rectangle { width: index === wn.at ? 22 : 8; height: 8; radius: 4
                             color: index === wn.at ? Tokens.accent : Tokens.fg(0.2)
-                            Behavior on width { NumberAnimation { duration: 180 } }
+                            Behavior on width { NumberAnimation { duration: Motion.ms(180) } }
                             MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor
                                         onClicked: wn.at = index } }
             }

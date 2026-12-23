@@ -11,6 +11,11 @@ QtObject {
     property bool saver: false          // Animations > Power saver: no air specks and no heat dashes (1.42.0)
     property real t: 0                  // seconds, only grows while running
     property real sceneScale: 1         // screen pixels per drawing unit (sharp highlight layers)
+    // 1.42.0: the movements of the window itself (menus, accordions, the sidebar, page changes). still = none of them:
+    // Lite mode, Animations > Power saver, or animations switched off in Windows (Main.qml)
+    property bool still: false
+    function ms(n) { return still ? 0 : n }
+    property bool keys: false           // the keyboard moves the focus now (Tab, arrows): only then a focus line is drawn
     property bool lowEnd: false         // a weak PC (backend.lowEnd): 30 steps a second instead of every frame
     signal stepped(real dt)
     // -1..1 slow wave (period in seconds); 0 while motion is reduced

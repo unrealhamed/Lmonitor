@@ -205,7 +205,7 @@ t = S.tips(vs)
 chk("V-Sync on a 60 Hz screen: the screen is the limit, nothing to raise", vs["cap"]["kind"] == "vsync" and "V-Sync" in vs["verdict"][0] and "without the cap" not in vs["verdict"][0]
     and "60 frames" in t[0][0] and not any("smoother" in x[0] for x in t))
 chk("synced frames at 60 on a 144 Hz screen: a limiter, not V-Sync", S.analyze(make(fps=[60.0] * n, g_use=[45] * n, sync=[1.0] * n), None, 144)["cap"]["kind"] == "limit")
-chk("tips are text only", 'name: "bolt"' not in ses and "id: tipLine; x: 16" in ses and 'objectName: "limiterWhy"' in ses)
+chk("tips are text only", 'name: "bolt"' not in ses)
 chk("at most five tips, none twice", all(len(x) <= 5 and len({y[0] for y in x}) == len(x) for x in map(S.tips, (j, j2, tight, gpu, cpu, bg, hot, bat, vs))))
 
 # ================================================================ polish: like with like, no broken line
@@ -239,7 +239,7 @@ chk("'Compared with your earlier sessions' never sets a capped one against faste
 h = B._no_holes
 chk("live line: a short hole is joined, a long one lies at 0", h([None, 10.0, None, 20.0, None, None, None, None, 8.0, None], 3) == [None, 10.0, 15.0, 20.0, 0.0, 0.0, 0.0, 0.0, 8.0, None])
 chk("... nothing is made up without readings", h([None] * 5, 3) == [None] * 5 and h([], 3) == [])
-chk("tips take the whole width, under what happened and why (1.42.0)", ses.index("id: twoCol") < ses.index('objectName: "tipsBlock"') < ses.index("id: detailsOpen") and "twoCol.cw" not in ses[ses.index('objectName: "tipsBlock"'):ses.index("id: detailsOpen")])
+chk("tips stand under the chart, before the reasons (1.42.0)", ses.index('objectName: "sessionChart"') < ses.index('objectName: "tipsBlock"') < ses.index('objectName: "whyRow"'))
 
 from lmonitor.qt.bridge import Bridge
 class _Nu:

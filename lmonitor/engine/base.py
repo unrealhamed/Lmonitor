@@ -283,7 +283,7 @@ class Hud:
              "r_use": ("RAM usage", "%", 100), "g_pow": ("GPU power", "W", None),
              "c_pow": ("CPU power", "W", None), "fans": ("Fans", "rpm", None)}
     ORDER = ["fps", "ft", "g_temp", "c_temp", "g_use", "c_use", "r_use", "g_pow", "c_pow", "fans"]
-    MAX_ITEMS = 6
+    MAX_ITEMS = len(ORDER)       # 1.42.0: every chart can be on (it was 6; more of them make more columns)
     POS = ("tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br", "custom")
     SIZES = ("s", "m", "l")
     LAYOUTS = ("v", "h", "grid")
@@ -482,7 +482,7 @@ class Settings:
                 "ov_design": "bar",
                 "ov_preset": "",            # the Overlay page's last picked preset ("" = never picked; 1.41.0)
                 "ov_custom": {},            # 1.41.0: the Custom preset's own numbers, kept while another preset is used
-                "f9_on": True,              # 1.41.0: F9 turns the overlay on and off (with a slide)
+                "ov_last": [],              # 1.42.0: what was on ("on", "hud_on") when the overlay was switched off: that comes back
                 # 1.31.3: the card's size (% of its small base size) and its background (% opacity)
                 "card_size": 100, "card_alpha": 70,
                 "text": 11, "graph": 100, "alpha": 80, "on": True,
@@ -540,18 +540,16 @@ class Settings:
                 # how often its install was started - kept so it still applies offline
                 "mandatory_manifest": None, "mandatory_tries": None,
                 "order": Metrics.default_order(),
-                "show": {k: True for k in Metrics.KEYS}}
+                # 1.42.0: a new install starts with the Simple bar (it was every number)
+                "show": {k: k in ("fps", "g_use", "c_use", "r_use") for k in Metrics.KEYS}}
 
-    # the second graph overlay: the same settings under "hud2_"
-    HUD_PREFIXES = ("hud_", "hud2_")
-    for _k in [k for k in DEFAULTS if k.startswith("hud_")]:
-        DEFAULTS["hud2_" + _k[4:]] = deepcopy(DEFAULTS[_k])
-    DEFAULTS.update(hud2_pos="tl", hud2_items=["g_use", "c_use", "r_use"], hud2_theme="toxic")
-    del _k
+    # one graph overlay since 1.42.0; the second one ("hud2_") went into it (_merge_graph2)
+    HUD_PREFIXES = ("hud_",)
+    OLD_HUD2 = "hud2_"
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "scan_ver", "alerts_on", "profiles_on",
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
-                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "f9_on", "onboard",
+                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "ov_last", "onboard",
                   "err_offer", "ses_intro", "err_seen", "cool_remind", "cool_reminded")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
@@ -714,8 +712,13 @@ class Settings:
                       "hud_motion"):
                 if k in raw:
                     cfg[k] = raw[k]
-            for k in self.DEFAULTS:
-                if (k.startswith("hud2_") or k in self.EXTRA_KEYS) and k in raw:
+            for k in self.EXTRA_KEYS:
+                if k in raw:
+                    cfg[k] = raw[k]
+            if raw:                                 # a number an older file does not know was shown
+                cfg["show"] = {k: True for k in Metrics.KEYS}
+            for k in raw:                           # the second graph overlay of 1.41 and older: _clean puts it into the first
+                if k.startswith(self.OLD_HUD2):
                     cfg[k] = raw[k]
             # 1.18 and older: 10 themes / 17 accents / 4 sizes -> light or dark, 6 accents, 3 sizes
             if "ui_mode" not in raw and "ui_theme" in raw:
@@ -754,11 +757,15 @@ class Settings:
             cfg["err_offer"] = True
         if not isinstance(cfg.get("err_seen"), int) or isinstance(cfg.get("err_seen"), bool) or cfg["err_seen"] < -1:
             cfg["err_seen"] = -1
+        if cfg.get("ov_preset") == "full":               # 1.42.0: "Full" is gone: the same numbers are now an own pick
+            cfg["ov_preset"], cfg["ov_custom"] = "custom", {}
         if cfg.get("ov_preset") not in ("",) + OverlayPresets.KEYS:
             cfg["ov_preset"] = ""
+        last = cfg.get("ov_last")
+        cfg["ov_last"] = [k for k in ("on", "hud_on") if k in last] if isinstance(last, list) else []
+        cfg.pop("f9_on", None)                           # 1.42.0: F9 always turns the overlay on and off
         oc = cfg.get("ov_custom")
         cfg["ov_custom"] = {k: bool(oc[k]) for k in Metrics.KEYS if k in oc} if isinstance(oc, dict) else {}
-        cfg["f9_on"] = cfg.get("f9_on") is not False
         if not isinstance(cfg["monitor"], str) or not cfg["monitor"] \
                 or len(cfg["monitor"]) > 64:
             cfg["monitor"] = "primary"
@@ -836,7 +843,8 @@ class Settings:
             cfg["intro"] = "short"
         if not isinstance(cfg.get("intro_version"), str):
             cfg["intro_version"] = ""
-        # ---- graph overlays (1 and 2)
+        cls._merge_graph2(cfg)
+        # ---- the graph overlay
         for P in cls.HUD_PREFIXES:
             cfg[P + "on"] = bool(cfg[P + "on"])
             cfg[P + "items"] = Hud.clean_items(cfg[P + "items"])
@@ -889,6 +897,38 @@ class Settings:
                                 if isinstance(p, dict)}
         return cfg
 
+    @classmethod
+    def _merge_graph2(cls, cfg):
+        """1.41 and older had two graph overlays. What was on screen stays: with both on, the second one's charts follow
+        the first one's (none twice); with only the second one on, it becomes the one there is. The same for every game."""
+        P2, profs = cls.OLD_HUD2, cfg.get("game_profiles")
+        games = [p for p in profs.values() if isinstance(p, dict)] if isinstance(profs, dict) else []
+        if not any(k.startswith(P2) for d in [cfg] + games for k in d):
+            return
+        one = {k: deepcopy(cfg[k]) for k in cfg if k.startswith("hud_")}
+        two = {k: deepcopy(cfg[k]) for k in cfg if k.startswith(P2)}
+
+        def merge(a, b):                                # the settings of the one graph overlay
+            if not b.get(P2 + "on"):
+                return {}
+            if not a.get("hud_on"):
+                return dict({"hud_" + k[len(P2):]: v for k, v in b.items()}, hud_on=True)
+            la, lb = (x if isinstance(x, list) else [] for x in (a.get("hud_items"), b.get(P2 + "items")))
+            return {"hud_items": la + [k for k in lb if k not in la]}
+
+        def drop(d):
+            for k in [k for k in d if k.startswith(P2)]:
+                del d[k]
+        for p in games:
+            if any(k.startswith(P2) for k in p) or (two.get(P2 + "on") and any(k.startswith("hud_") for k in p)):
+                new = merge(dict(one, **p), dict(two, **p))
+                if not new and two.get(P2 + "on"):      # this game had the second one off
+                    new = {k: deepcopy(p.get(k, one[k])) for k in ("hud_on", "hud_items") if k in one}
+                p.update({k: v for k, v in new.items() if k in cls.DEFAULTS})
+            drop(p)
+        cfg.update({k: v for k, v in merge(one, two).items() if k in cls.DEFAULTS})
+        drop(cfg)
+
     def save(self):
         try:
             os.makedirs(Paths.CFG_DIR, exist_ok=True)
@@ -902,11 +942,12 @@ class Settings:
             Logger.error("settings save")
 
     # the overlay settings that "Put the overlay settings back" does not touch: shown or not
-    OVERLAY_STAY = ("on", "hud_on", "hud2_on")
+    OVERLAY_STAY = ("on", "hud_on", "ov_last", "ov_design", "ov_preset")
 
     def reset_overlay(self):
-        """The overlays' look, place and numbers back to the start. Everything else stays -> the changed keys."""
-        keys = [k for k in self.profile_keys() + ("look", "bg", "palette", "font", "weight", "label_weight", "value_color", "ov_preset", "ov_custom")
+        """The overlays' look, place and numbers back to the start. Everything else stays -> the changed keys.
+        1.42.0: the look that is picked (Simple / Custom / Dashboard / Graph) stays the picked one."""
+        keys = [k for k in self.profile_keys() + ("look", "bg", "palette", "font", "weight", "label_weight", "value_color", "ov_custom")
                 if k not in self.OVERLAY_STAY]
         for k in keys:
             self.data[k] = deepcopy(self.DEFAULTS[k])
@@ -946,74 +987,108 @@ class Profiles:
 
 # =============================================================== OverlayPresets
 class OverlayPresets:
-    """The four starting points of the Overlay page (1.41.0).
+    """The four looks of the Overlay page (1.42.0; before: presets, with "Full" as a fifth).
 
-    A preset sets only which overlay is used and what it shows: place, size, colours, F9 and the
-    rest stay as they are. Whether the overlay is on is the page's one switch, kept as it is when a
-    preset is picked. Settings that match no preset (an own pick of numbers, the bar and the graph
-    overlay together, ...) are "custom" and keep working exactly as before: nothing is changed
-    until the user picks a preset. The second graph overlay is an extra of its own and is ignored.
-    1.41.0: "custom" can also be picked - the bar with the numbers the user picks (the page shows
-    "What the bar shows" only there); picking it keeps the current numbers."""
-    KEYS = ("minimal", "full", "card", "graph", "custom")
+    minimal (Simple): the bar with four fixed numbers; custom: the bar with the numbers the user picks; card (Dashboard):
+    the small box; graph: the graph overlay. Two windows stand behind them: the game bar ("on", as a bar or as the
+    dashboard: "ov_design") and the graph overlay ("hud_on"). So the bar and the dashboard are never on together, the
+    graph overlay can be on beside either of them. ov_preset is the look whose settings the page shows."""
+    KEYS = ("minimal", "custom", "card", "graph")
+    PARTS = ("bar", "dash", "graph")            # the switches of the sidebar
+    SIMPLE = ("fps", "g_use", "c_use", "r_use")
 
     @staticmethod
     def is_on(s):
         return bool(s.get("on")) or bool(s.get("hud_on"))
 
     @classmethod
-    def values(cls, key, on):
-        """The settings a preset writes, with the overlay on or off. None: not a preset."""
-        on = bool(on)
-        if key == "minimal":
-            return {"ov_design": "bar", "show": Profiles.density_show("compact"), "hud_on": False, "on": on}
-        if key == "full":
-            return {"ov_design": "bar", "show": Profiles.density_show("detailed"), "hud_on": False, "on": on}
-        if key == "card":
-            return {"ov_design": "card", "hud_on": False, "on": on}
-        if key == "graph":
-            return {"hud_on": on, "on": False}
-        if key == "custom":
-            return {"ov_design": "bar", "hud_on": False, "on": on}
-        return None
+    def simple_show(cls):
+        return {m: m in cls.SIMPLE for m in Metrics.KEYS}
 
     @classmethod
-    def matches(cls, key, s):
-        if key == "graph":                  # switched off, the graph preset is known only by its name
-            return not s.get("on") and (bool(s.get("hud_on")) or s.get("ov_preset") == "graph")
-        if s.get("hud_on"):
-            return False
-        if key == "custom":                 # picked by name: the bar with its own numbers
-            return s.get("ov_preset") == "custom" and s.get("ov_design") == "bar"
-        if key == "card":
-            return s.get("ov_design") == "card"
-        if s.get("ov_design") != "bar":
-            return False
-        return Profiles.density_of(s.get("show") or {}) == ("compact" if key == "minimal" else "detailed")
+    def _bar_look(cls, s):
+        """Which bar it is: the Simple one shows its four numbers, everything else is the user's own pick."""
+        if s.get("ov_preset") == "custom":
+            return "custom"
+        show = s.get("show") or {}
+        return "minimal" if {m: bool(show.get(m)) for m in Metrics.KEYS} == cls.simple_show() else "custom"
 
     @classmethod
     def current(cls, s):
-        """"minimal" / "full" / "card" / "graph", or "custom"."""
-        kept = s.get("ov_preset")
-        if kept in cls.KEYS and cls.matches(kept, s):
-            return kept
-        for k in cls.KEYS:
-            if cls.matches(k, s):
-                return k
-        return "custom"
+        """The look the page shows: the picked one while it is on, or else the one that is on."""
+        kept, card = s.get("ov_preset"), s.get("ov_design") == "card"
+        if kept == "graph" and (s.get("hud_on") or not s.get("on")):
+            return "graph"
+        if s.get("on") or not s.get("hud_on"):
+            return "card" if card else cls._bar_look(s)
+        return "graph"
+
+    @classmethod
+    def parts(cls, s):
+        """{"bar", "dash", "graph"}: which overlays are on now."""
+        card = s.get("ov_design") == "card"
+        return {"bar": bool(s.get("on")) and not card, "dash": bool(s.get("on")) and card, "graph": bool(s.get("hud_on"))}
+
+    @classmethod
+    def values(cls, key, s):
+        """The settings picking a look writes; the overlay stays on or off as it is. None: not a look."""
+        if key not in cls.KEYS:
+            return None
+        on, cur, out = cls.is_on(s), cls.current(s), {"ov_preset": key}
+        if key == "graph":
+            if not s.get("hud_on"):
+                out.update(hud_on=on, on=False)
+                if not on:
+                    out["ov_last"] = ["hud_on"]
+            return out
+        out["ov_design"] = "card" if key == "card" else "bar"
+        if not s.get("on"):
+            out.update(on=on, hud_on=False)
+            if not on:
+                out["ov_last"] = ["on"]
+        # the own pick of numbers is kept while another look is used, and comes back
+        was_custom = cur == "custom" or cur in ("card", "graph") and cls._bar_look(s) == "custom"
+        if key != "custom" and was_custom:
+            out["ov_custom"] = dict(s["show"])
+        if key == "minimal":
+            out["show"] = cls.simple_show()
+        elif key == "custom" and cur != "custom" and s.get("ov_custom"):
+            out["show"] = dict(s["show"], **s["ov_custom"])
+        return out
 
     @classmethod
     def switch(cls, s, on):
-        """The page's one switch: the settings to write. On: the overlay of the current preset (the
-        bar for "custom"); off: the bar and the first graph overlay both. The preset is remembered,
-        so a graph preset switched off is still the graph preset."""
-        cur = cls.current(s)
-        out = {"ov_preset": cur if cur in cls.KEYS else s.get("ov_preset", "")}
+        """The one switch (the sidebar's, F9, the tray): off = everything off, and what was on is remembered; on = that
+        comes back (nothing remembered: the look the page shows)."""
         if on:
-            out["hud_on" if cur == "graph" else "on"] = True
-        else:
-            out.update(on=False, hud_on=False)
+            last = [k for k in s.get("ov_last") or [] if k in ("on", "hud_on")]
+            return {k: True for k in last or ["hud_on" if cls.current(s) == "graph" else "on"]}
+        out = {"ov_preset": cls.current(s), "on": False, "hud_on": False}
+        if cls.is_on(s):
+            out["ov_last"] = [k for k in ("on", "hud_on") if s.get(k)]
         return out
+
+    @classmethod
+    def part(cls, s, key, on):
+        """One switch of the sidebar: the settings to write. The bar and the dashboard are one window: only one of them."""
+        if key not in cls.PARTS:
+            return None
+        name = "hud_on" if key == "graph" else "on"
+        if on:
+            out = {name: True}
+            if key == "graph":
+                if not s.get("on"):
+                    out["ov_preset"] = "graph"
+            else:
+                out["ov_design"] = "card" if key == "dash" else "bar"
+                out["ov_preset"] = "card" if key == "dash" else cls._bar_look(s)
+            return out
+        if not cls.parts(s)[key]:
+            return {}
+        other = "on" if name == "hud_on" else "hud_on"
+        if not s.get(other):                        # the last one: the overlay is off now, and this one comes back with it
+            return dict(cls.switch(s, False))
+        return {name: False}
 
 
 # =============================================================== WinApi

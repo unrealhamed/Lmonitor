@@ -15,7 +15,7 @@ Rectangle {
     activeFocusOnTab: true
     Accessible.role: Accessible.PageTabList; Accessible.name: Tr.t(model[activeFocus ? mark : index] || "")
     onActiveFocusChanged: if (activeFocus) mark = Math.max(0, index)
-    function move(d) { mark = Math.max(0, Math.min(model.length - 1, mark + (Tr.rtl ? -d : d))) }
+    function move(d) { Motion.keys = true; mark = Math.max(0, Math.min(model.length - 1, mark + (Tr.rtl ? -d : d))) }
     Keys.onLeftPressed: move(-1)
     Keys.onRightPressed: move(1)
     Keys.onSpacePressed: if (mark !== index) picked(mark)
@@ -39,7 +39,8 @@ Rectangle {
         x: root.at ? root.at.x + 3 : 3; y: 3; width: root.at ? root.at.width : 0; height: root.height - 6
         radius: 7; color: Tokens.raised
         border.width: 1; border.color: Tokens.line
-        Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on width { NumberAnimation { duration: Motion.ms(220); easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: Motion.ms(220); easing.type: Easing.OutCubic } }
         Rectangle { x: 6; y: 1; width: parent.width - 12; height: 1; color: Tokens.glassHi }
     }
     Row {
@@ -54,7 +55,7 @@ Rectangle {
                 readonly property real need: txt.implicitWidth + 24
                 onNeedChanged: Qt.callLater(root.measure)
                 width: Math.max(10, need + root.extra); height: parent.height
-                Rectangle { anchors.fill: parent; visible: root.activeFocus && root.mark === index; radius: 7; color: "transparent"
+                Rectangle { anchors.fill: parent; visible: root.activeFocus && Motion.keys && root.mark === index; radius: 7; color: "transparent"
                             border.width: 2; border.color: Tokens.accentA(0.7) }
                 Text { id: txt; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 8); horizontalAlignment: Text.AlignHCenter
                        elide: Text.ElideRight; text: Tr.t(modelData)

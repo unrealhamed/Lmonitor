@@ -17,13 +17,13 @@ Rectangle {
     width: 38; height: 22; radius: 11
     opacity: enabled ? 1 : 0.45
     color: checked ? Tokens.accent : Tokens.lineStrong
-    Behavior on color { ColorAnimation { duration: 160 } }
+    Behavior on color { ColorAnimation { duration: Motion.ms(160) } }
     Rectangle { y: 2.6; width: 18; height: 18.6; radius: 9; color: Qt.rgba(0, 0, 0, 0.14); x: knob.x }
     Rectangle {
         id: knob
         y: 2; width: 18; height: 18; radius: 9; color: "white"
         x: root.checked ? parent.width - width - 2 : 2
-        Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: Motion.ms(200); easing.type: Easing.OutCubic } }
     }
     MouseArea { anchors.fill: parent; anchors.margins: -6; enabled: root.enabled
                 cursorShape: Qt.PointingHandCursor; onClicked: root.toggled(!root.checked) }

@@ -20,19 +20,20 @@ O = E.OverlaySample
 b = Backend.__new__(Backend)
 b.settings = E.Settings()
 b.overlay_model = E.OverlayModel.__new__(E.OverlayModel); b.overlay_model.settings = b.settings
+b.settings["show"] = dict.fromkeys(E.Metrics.KEYS, True); b.settings["ov_preset"] = "custom"
 b.group_colors = lambda: {"FPS": "#ffffff"}
 bars = b.sample_bars()
 txt = lambda v: {i["key"]: i["text"] for g in v["groups"] for i in g["items"]}
-full = txt(bars["full"])
+full = txt(bars["custom"])
 chk("the sample moment: %s" % full, (full["fps"], full["low"], full["g_use"], full["g_temp"], full["c_use"], full["c_temp"]) ==
     ("144", "1%Low 118", "62%", "68°C", "35%", "71°C") and full["r_amt"].startswith("9.8/"))
 chk("no missing number", not any("—" in t or "--" in t or "N/A" in t for v in bars.values() for t in txt(v).values()))
-chk("minimal shows less; no frame graph where it is not chosen", len(txt(bars["minimal"])) < len(full) and bars["minimal"]["graph"] is None and bars["full"]["graph"])
+chk("minimal shows less; no frame graph where it is not chosen", len(txt(bars["minimal"])) < len(full) and bars["minimal"]["graph"] is None and bars["custom"]["graph"])
 chk("the card has its line and values", bars["card"]["graph"] and bars["card"]["card"]["g_temp"] == "68°C")
 chk("always the same", b.sample_bars() == bars and b.sample_huds() == b.sample_huds())
 b.settings["show"] = dict.fromkeys(E.Metrics.KEYS, False); b.settings["show"].update(fps=True, c_pow=True)
 own = b.sample_bars()
-chk("the numbers the user picks", set(txt(own["bar"])) == {"fps", "c_pow"} and txt(own["full"]) == full)
+chk("the numbers the user picks", set(txt(own["bar"])) == {"fps", "c_pow"} and txt(own["custom"]) == {k: v for k, v in full.items() if k in ("fps", "c_pow")})
 b.settings["hud_items"] = list(E.Hud.ORDER)
 for w in (0, 60):
     b.settings["hud_window"] = w
@@ -64,8 +65,8 @@ for i in range(3): s._d["cpu"] = i; Bridge._update_hints(s)
 chk("hints: told once, not with every reading: %s" % s._ov_hints["gaps"], s.overlayHintsChanged.n == 1 and [g["k"] for g in s._ov_hints["gaps"]] == ["cpu"])
 s._d["safe"] = {"active": True, "game": "X"}; Bridge._update_hints(s)
 chk("... safe mode too", s.overlayHintsChanged.n == 2 and s._ov_hints["safe"] == {"active": True, "game": "X"})
-op, hs = read(Q, "pages", "OverlayPage.qml"), read(Q, "components", "HudSettings.qml")
-chk("the page takes nothing live", not any(x in op + hs for x in ("backend.preview", "backend.huds", "backend.live", "backend.dashboard", "PageOpen(", "Timer {")))
+op, hs = read(Q, "pages", "OverlayPage.qml"), ""
+chk("the page takes nothing live", not any(x in op + hs for x in ("backend.preview", "backend.huds", "backend.live", "backend.dashboard", "PageOpen(")))
 chk("... and says so", op.count('Tr.t("Preview with sample numbers")') == 1 and '"Preview with sample numbers": "پیش‌نمایش با عددهای نمونه"' in read(Q, "Lmonitor", "fa.js"))
 
 # ---- 3. drawn once: no timer runs, nothing moves (and in a game all of it still does)
@@ -90,7 +91,7 @@ def frames(v, secs):
     n = [0]; f = lambda: n.__setitem__(0, n[0] + 1)
     v.frameSwapped.connect(f); spin(secs); v.frameSwapped.disconnect(f); return n[0]
 st = dict(b.settings.data)
-for name, props in (("OverlayBar.qml", {"still": True, "style": st, "model": bars["full"]}), ("OverlayCard.qml", {"still": True, "style": st, "model": bars["card"]}),
+for name, props in (("OverlayBar.qml", {"still": True, "style": st, "model": bars["custom"]}), ("OverlayCard.qml", {"still": True, "style": st, "model": bars["card"]}),
                     ("GraphHud.qml", {"animate": False, "style": st, "info": b.sample_huds()[0]})):
     v, r = load(name, props); spin(0.8)
     run = [t for t in timers(r) if t.property("running")]
@@ -107,7 +108,7 @@ for _ in range(30):
 chk("in a game (still is off) the line still glides", ran)
 r.setProperty("model", dict(live, graph_ms=time.time() * 1000)); n = frames(v, 0.2)
 chk("... %d frames in 0.2 s (so the count above can see motion)" % n, n > 3)
-chk("every tile shows its whole overlay; a long bar line by line", "still: true; minScale: 0.2;" in op and "numbers > 6 ?" in op and op.count("TileBar { model:") == 3)
+chk("every tile shows its whole overlay; a long bar line by line", "still: true; minScale: 0.15;" in op and "n + g[i].items.length > 7" in op and op.count("TileBar { model:") == 2)
 v.close()
 ow, hw = read(Q, "OverlayWindow.qml"), read(Q, "HudWindow.qml")
 chk("the real windows: live numbers, moving", "model: backend.overlay;" in ow and "still" not in ow and "sample" not in ow + hw and "animate: w.visible" in hw)

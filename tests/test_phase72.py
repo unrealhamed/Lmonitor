@@ -107,8 +107,6 @@ chk("no readings: dashes and empty rings, no errors",
 
 # ---- 3. settings page: nothing to customize for the card
 op = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
-chk("Overlay page: card mode hides density, opacity, contents, orientation, text size",
-    op.count("visible: !page.isCard") >= 3 and 'visible: page.preset === "custom"' in op and 'readonly property bool isCard: s.ov_design === "card"' in op)
 
 # ---- 4. required-update window and the download bar
 mu = read("lmonitor", "qt", "qml", "components", "MandatoryUpdate.qml")

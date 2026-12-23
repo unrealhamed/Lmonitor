@@ -141,7 +141,6 @@ Item {
         anchors.fill: parent
         contentHeight: Math.max(side.height, chartCard.height) + 32
         boundsBehavior: Flickable.StopAtBounds
-        MouseArea { width: flick.width; height: flick.contentHeight; enabled: addMenu.open; onClicked: addMenu.open = false }
     Column {                                   // the ready-made sets
         id: side
         width: page.sideW; spacing: 10
@@ -231,8 +230,12 @@ Item {
                       Icon { anchors.verticalCenter: parent.verticalCenter; name: "plus"; size: 14; color: Tokens.text }
                       Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Add"); color: Tokens.text
                              font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } }
-                MouseArea { id: addMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: addMenu.open = !addMenu.open }
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button; Accessible.name: Tr.t("Add")
+                Keys.onSpacePressed: addMenu.show()
+                Keys.onReturnPressed: addMenu.show()
+                FocusRing {}
+                MouseArea { id: addMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: addMenu.show() }
             }
         }
         Item {                                 // the bands: taller with more kinds of units
@@ -263,8 +266,8 @@ Item {
                         fill: true
                         // a new scale glides in instead of jumping
                         minValue: parent.sc.lo; maxValue: parent.sc.hi
-                        Behavior on minValue { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
-                        Behavior on maxValue { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+                        Behavior on minValue { NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
+                        Behavior on maxValue { NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
                         slotMs: page.slotMs; slots: page.points; scrollEnd: page.d.end_ms || 0; extra: page.d.extra || 0
                         delayMs: (page.slowLine ? page.d.slow_ms : page.d.delay_ms) || 0
                     }
@@ -319,51 +322,27 @@ Item {
                text: (page.lines.indexOf("fps") >= 0 ? Tr.t("FPS shows when a game is open.") + " " : "")
                      + Tr.t("Click a name to hide its line.") }
 
-        Rectangle {                            // + Add: every reading, with a tick for the ones on the chart
+        PopMenu {                              // + Add: every reading, with a tick for the ones on the chart
             id: addMenu; objectName: "addMenu"
-            property bool open: false
-            visible: open
-            z: 5
+            owner: addBtn; width: 260
             x: Math.min(parent.width - width - 12, pills.x + addBtn.x); y: pills.y + addBtn.y + addBtn.height + 6
-            width: 260; radius: 12
             // never below the page's end: a smaller window gets a shorter list that scrolls
-            height: Math.min(menuCol.height + 12, open ? Math.max(120, page.height - addMenu.parent.mapToItem(page, 0, y).y - 12) : 380)
-            color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
-            MouseArea { anchors.fill: parent }
-            Rectangle {                        // there is more below / above: where the list is
-                visible: menuFl.contentHeight > menuFl.height + 1
-                x: parent.width - 5; width: 3; radius: 1.5; color: Tokens.lineStrong
-                y: 6 + menuFl.visibleArea.yPosition * menuFl.height; height: Math.max(20, menuFl.visibleArea.heightRatio * menuFl.height)
-            }
-            Flickable {
-                id: menuFl
-                anchors.fill: parent; anchors.margins: 6; contentHeight: menuCol.height; clip: true; boundsBehavior: Flickable.StopAtBounds
+            room: open || built ? Math.max(120, Math.min(420, page.height - addMenu.parent.mapToItem(page, 0, y).y - 12)) : 420
+            Repeater {
+                model: addMenu.built ? page.all : []
                 Column {
-                    id: menuCol; width: parent.width
-                    Repeater {
-                        model: page.all
-                        Column {
-                            id: mi
-                            width: menuCol.width
-                            readonly property bool head: index === 0 || page.all[index - 1].unit !== modelData.unit
-                            readonly property bool on: page.lines.indexOf(modelData.key) >= 0
-                            Text { visible: mi.head; x: 10; topPadding: 6; bottomPadding: 2; text: Tr.t(page.units[modelData.unit].name); color: Tokens.dim
-                                   font.family: Tokens.font; font.pointSize: 7.7; font.weight: Font.DemiBold }
-                            Rectangle {
-                                width: parent.width; height: 32; radius: 7
-                                color: mMa.containsMouse ? Tokens.accent : "transparent"
-                                opacity: !mi.on && page.lines.length >= 8 ? 0.4 : 1
-                                Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 9; height: 9; radius: 4.5; color: modelData.color }
-                                Text { x: 28; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 60; elide: Text.ElideRight
-                                       text: modelData.raw ? modelData.title : Tr.t(modelData.title); color: mMa.containsMouse ? Tokens.accentText : Tokens.text
-                                       font.family: Tokens.font; font.pointSize: 9 }
-                                Icon { visible: mi.on; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                                       name: "ok"; size: 15; color: mMa.containsMouse ? Tokens.accentText : Tokens.accent }
-                                MouseArea { id: mMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                            onClicked: mi.on ? page.remove(modelData.key) : page.add(modelData.key) }
-                            }
-                        }
-                    }
+                    id: mi
+                    width: parent ? parent.width : 240
+                    readonly property bool head: index === 0 || page.all[index - 1].unit !== modelData.unit
+                    readonly property bool on: page.lines.indexOf(modelData.key) >= 0
+                    Text { visible: mi.head; x: 12; topPadding: 8; bottomPadding: 3; text: Tr.t(page.units[modelData.unit].name); color: Tokens.dim
+                           font.family: Tokens.font; font.pointSize: 7.9; font.weight: Font.DemiBold }
+                    PopRow { raw: true; text: modelData.raw ? modelData.title : Tr.t(modelData.title); on: mi.on
+                             opacity: !mi.on && page.lines.length >= 8 ? 0.4 : 1
+                             onClicked: mi.on ? page.remove(modelData.key) : page.add(modelData.key)
+                             Row { spacing: 8
+                                   Icon { visible: mi.on; name: "ok"; size: 15; color: Tokens.accent; anchors.verticalCenter: parent.verticalCenter }
+                                   Rectangle { width: 9; height: 9; radius: 4.5; color: modelData.color; anchors.verticalCenter: parent.verticalCenter } } }
                 }
             }
         }

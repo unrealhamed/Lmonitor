@@ -84,7 +84,7 @@ class Bridge(QObject):
         self.settingsChanged.connect(self.refreshSamples)
         self._bar_game = False                   # the bar showed a game's FPS last time (fast readings)
         self.host = None                         # OverlayHost (set by app.py)
-        self.hud_hosts = []                      # HudHost x2: the graph overlays (set by app.py)
+        self.hud_hosts = []                      # HudHost: the graph overlay (set by app.py)
         self._hud = [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
         self._live = {}                          # the window's small live charts (live_view)
         self._hud_page = False                   # the first-run screens show the graph overlay (live)
@@ -735,7 +735,7 @@ class Bridge(QObject):
 
     @Property("QVariantList", notify=hudChanged)
     def huds(self):
-        """Charts of both graph overlays (new data once per reading while one is shown)."""
+        """Charts of the graph overlay (new data once per reading while one is shown)."""
         return self._hud
 
     def _hud_now(self):
@@ -743,7 +743,7 @@ class Bridge(QObject):
             return self._b.hud_views()
         except Exception:
             Logger.error("hud preview")
-            return [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
+            return [dict(self.HUD_EMPTY)]
 
     @Slot(bool)
     def setHudPageOpen(self, on):
@@ -838,7 +838,7 @@ class Bridge(QObject):
             return
         p = Settings.HUD_PREFIXES[n]
         for k, v in Settings.DEFAULTS.items():
-            if k.startswith(p):
+            if k.startswith(p) and k != p + "on":        # shown or not stays as it is
                 self._b.set_setting(k, v)
         self.settingsTouched()
 
@@ -1083,7 +1083,7 @@ class Bridge(QObject):
             return self._b.sample_bars() if what == "bars" else self._b.sample_huds()
         except Exception:
             Logger.error("overlay samples")
-            return {} if what == "bars" else [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
+            return {} if what == "bars" else [dict(self.HUD_EMPTY)]
 
     @Slot()
     def refreshSamples(self):
@@ -1159,7 +1159,7 @@ class Bridge(QObject):
 
     @Property(str, notify=settingsChanged)
     def overlayPreset(self):
-        """The Overlay page's preset: minimal / full / card / graph, or custom (1.41.0)."""
+        """The Overlay page's preset: minimal / custom / card / graph (the look whose settings are shown)."""
         return self._b.overlay_preset()
 
     @Property(bool, notify=settingsChanged)
@@ -1170,6 +1170,16 @@ class Bridge(QObject):
     @Slot(str)
     def setOverlayPreset(self, key):
         if self._b.set_overlay_preset(key):
+            self.settingsTouched()
+
+    @Property("QVariantMap", notify=settingsChanged)
+    def overlayParts(self):
+        """{"bar", "dash", "graph"}: which overlays are on (the sidebar's switches)."""
+        return self._b.overlays_on()
+
+    @Slot(str, bool)
+    def setOverlayPart(self, key, on):
+        if self._b.set_overlay_part(key, on):
             self.settingsTouched()
 
     @Slot(bool)
@@ -1316,6 +1326,12 @@ class Bridge(QObject):
     def gameProfile(self):
         return self._b.game_profile()
 
+    @Slot(str)
+    def forgetGame(self, exe):
+        """The Overlay page: this game uses the normal overlay settings again."""
+        self._b.forget_game(exe)
+        self.settingsTouched()
+
     @Slot()
     def forgetGameProfile(self):
         self._b.forget_game_profile()
@@ -1342,6 +1358,9 @@ class Bridge(QObject):
         if name in g:
             i = g.index(name)
             j = max(0, min(len(g) - 1, i + d))
+            if self._b.overlay_preset() == "minimal":        # its four lines only: the hidden ones do not count as a place
+                four = [x for x in g if x in ("FPS", "GPU", "CPU", "RAM")]
+                j = g.index(four[max(0, min(3, four.index(name) + d))]) if name in four else i
             g[i], g[j] = g[j], g[i]
             self._b.set_order(dict(order, groups=g))
             self.settingsTouched()

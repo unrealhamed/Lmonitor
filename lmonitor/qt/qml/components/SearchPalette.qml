@@ -13,17 +13,23 @@ Item {
     property int sel: 0
     visible: open || fade.running
     opacity: open ? 1 : 0
-    Behavior on opacity { NumberAnimation { id: fade; duration: 140 } }
+    Behavior on opacity { NumberAnimation { id: fade; duration: Motion.ms(140) } }
     function toggle() { if (open) close(); else { open = true; field.text = ""; sel = 0; field.forceActiveFocus() } }
     function close() { open = false }
     readonly property var hits: {
         var q = field.text.trim().toLowerCase(), out = []
         for (var i = 0; i < pages.length; ++i) {
             if (hidden.indexOf(i) >= 0) continue
-            var en = pages[i].label.toLowerCase(), fa = Tr.t(pages[i].label).toLowerCase()
-            if (!q || en.indexOf(q) >= 0 || fa.indexOf(q) >= 0) out.push(i)
+            var nm = pages[i].name || pages[i].label                      // the name on the sidebar, or the page's older one
+            var all = [pages[i].label, nm, Tr.t(pages[i].label), Tr.t(nm)].join("\n").toLowerCase()
+            if (!q || all.indexOf(q) >= 0) out.push(i)
         }
         return out
+    }
+    // as on the sidebar: the group, then the page ("Hardware > Overview")
+    function title(p) {
+        if (p.label === "Your PC" || p.label === "Classic") return Tr.t("Home")
+        return p.name && p.name !== p.label ? Tr.t(p.label) + "  ›  " + Tr.t(p.name) : Tr.t(p.label)
     }
     onHitsChanged: sel = 0
     Rectangle { anchors.fill: parent; color: Tokens.light ? Qt.rgba(0.16, 0.19, 0.26, 0.16) : Qt.rgba(0, 0, 0, 0.32)
@@ -33,9 +39,10 @@ Item {
         LayoutMirroring.enabled: Tr.rtl; LayoutMirroring.childrenInherit: true
         anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.16
         width: Math.min(520, parent.width - 80); height: 54 + list.height + 10
-        radius: 16; color: Tokens.menu; border.width: 1; border.color: Tokens.line
-        scale: root.open ? 1 : 0.97
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        radius: 16; color: "transparent"
+        Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
+        scale: root.open ? 1 : 0.95
+        Behavior on scale { NumberAnimation { duration: Motion.ms(160); easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent }
         Text { id: icon; anchors.left: parent.left; anchors.leftMargin: 18; anchors.verticalCenter: field.verticalCenter; text: "\uE721"; color: Tokens.dim; font.family: Tokens.iconFont; font.pixelSize: 16 }
         TextInput {
@@ -60,7 +67,7 @@ Item {
                 Rectangle {
                     width: list.width; height: 38; radius: 9
                     color: index === root.sel ? Tokens.accentA(Tokens.light ? 0.14 : 0.22) : "transparent"
-                    Text { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(root.pages[modelData].label)
+                    Text { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: root.title(root.pages[modelData])
                            color: Tokens.text; font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.Medium }
                     MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onEntered: root.sel = index

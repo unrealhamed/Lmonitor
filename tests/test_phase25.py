@@ -26,7 +26,7 @@ bad_cfg.update(hud_items=["fps", "nope", "fps", "g_temp", "c_temp", "g_use", "c_
                hud_alpha=500, hud_window=7, hud_mode="sometimes", hud_x="1", hud_y=4,
                hud_monitor="")
 c = Settings._clean(bad_cfg)
-chk("unknown / repeated charts dropped, at most 6", c["hud_items"] == ["fps", "g_temp", "c_temp", "g_use", "c_use", "r_use"])
+chk("unknown / repeated charts dropped, all others kept (1.42.0: no limit)", c["hud_items"][:6] == ["fps", "g_temp", "c_temp", "g_use", "c_use", "r_use"] and len(set(c["hud_items"])) == len(c["hud_items"]))
 chk("bad position -> top right", c["hud_pos"] == "tr")
 chk("bad size / layout / style / theme -> defaults",
     (c["hud_size"], c["hud_layout"], c["hud_style"], c["hud_theme"]) == ("m", "v", "clean", "neon"))   # 1.41.0: one clean look
@@ -117,7 +117,7 @@ app = read("lmonitor", "qt", "app.py")
 chk("app loads the graph overlay window", "HudWindow.qml" in app and "HudHost" in app)
 main = read("lmonitor", "qt", "qml", "Main.qml")
 # 1.41.0: no page of its own - its settings are under Overlay > Advanced (HudSettings) with the Graph preset
-chk("graph overlay settings on the Overlay page", "HudSettings {" in read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
+chk("graph overlay settings on the Overlay page", "chart_" in read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
     and '"pages/HudPage.qml"' not in main and '"Graph overlay": "Overlay"' in main)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 for s in ("Graph overlay", "BACKGROUND OPACITY", "Frame time"):

@@ -29,7 +29,7 @@ Item {
         Rectangle {
             id: knob; width: 16; height: 16; radius: 8; y: -5; color: Tokens.accent
             scale: drag.pressed ? 1.12 : 1
-            Rectangle { anchors.fill: parent; anchors.margins: -4; radius: 12; visible: root.activeFocus; color: "transparent"; border.width: 2; border.color: Tokens.accent }
+            Rectangle { anchors.fill: parent; anchors.margins: -4; radius: 12; visible: root.activeFocus && Motion.keys; color: "transparent"; border.width: 2; border.color: Tokens.accent }
             x: Math.max(0, Math.min(1, (root.value - root.from) / (root.to - root.from))) * (track.width - width)
         }
         MouseArea {

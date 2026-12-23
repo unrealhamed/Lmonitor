@@ -91,7 +91,7 @@ chk("Home: the rows in order", order == sorted(order))
 chk("Home: no temperatures chart, no separate card", "homeHeat" not in lp and "PlainChart" not in lp and lp.count("LiveTrace {") == 1 and 'goTo("Cooling test")' in lp)
 call("set", "fa"); chk("Persian: Not tested yet", bare(call("t", "No saved test")) == "آزمون ذخیره‌شده‌ای نیست"); call("set", "en")
 sp = read(*Q, "components", "SearchPalette.qml")
-chk("page search: a solid background like the menus", "color: Tokens.menu" in sp and "glassStrong" not in sp)
+chk("page search: a solid background like the menus", "fill: Tokens.menu" in sp and "glassStrong" not in sp)
 ls = read(*Q, "yourpc", "LaptopScene.qml"); ll = read(*Q, "yourpc", "parts", "LeaderLabel.qml")
 chk("Your PC labels: seven, at the old places; in a small window inside the case", ls.count("lx: 606; ex: 588;") == 7 and ls.count("LeaderLabel {") == 7 and "sc.cs[1] + 14 : 48" in ls and "(sc.cs[3] - 46) / 6 : 62" in ls)
 chk("Your PC labels: open through the drawing's own signal, same rule for both", "function pick(l) { sc.picked(l.key, l.px, l.py + g.y) }" in ls

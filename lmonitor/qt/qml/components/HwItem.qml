@@ -28,6 +28,11 @@ Item {
     Item {
         id: head
         width: parent.width; height: Math.max(56, ttl.height + 18)
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button; Accessible.name: root.title
+        Keys.onSpacePressed: root.open = !root.open
+        Keys.onReturnPressed: root.open = !root.open
+        FocusRing { gap: -3; radius: 14 }
         Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 14; color: ma.containsMouse ? Tokens.well : "transparent" }
         Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: 9; color: Tokens.well
                     Icon { anchors.centerIn: parent; name: root.icon || "dots"; size: 19; stroke: 1.8 } }
@@ -50,20 +55,17 @@ Item {
             WhyDot { kind: root.whyKind || "cpu"; missing: root.whyKind !== "" && root.whyMissing; anchors.verticalCenter: parent.verticalCenter }
         }
         Icon { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; name: "chev"; color: Tokens.dim; opacity: 0.75
-               rotation: root.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } }
+               rotation: root.open ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Motion.ms(220); easing.type: Easing.OutCubic } } }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.open = !root.open }
     }
-    Item {
+    Fold {
         id: body
-        y: head.height; width: parent.width; clip: true
-        height: root.open ? inner.height + 14 : 0
-        visible: height > 0
-        Behavior on height { NumberAnimation { duration: Motion.reduced ? 0 : 240; easing.type: Easing.OutCubic } }
+        y: head.height; width: parent.width; open: root.open; gap: 14
         Column {
             id: inner
-            x: 62; y: 2; width: parent.width - 78; spacing: 9
+            x: 62; width: parent.width - 78; spacing: 9
             Repeater {
-                model: root.open ? root.shown.length : 0
+                model: body.built ? root.shown.length : 0
                 Item {
                     readonly property var fact: root.shown[index] || ["", ""]
                     width: inner.width; height: Math.max(20, fv.height)

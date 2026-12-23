@@ -92,17 +92,11 @@ chk("the baseline itself gives no grade", line(test(100, True))[0] is None)
 chk("another part's test says nothing", not any("آخرین آزمون" in x for x in line(test(100), "cpu")[1]))
 chk("no x / 100 left", "/ 100." not in read("lmonitor", "engine", "reports.py"))
 
-# ---- two graph overlays
-from lmonitor.qt.overlay import hud_place, HUD_MARGIN as M, HUD_GAP as G
+# ---- the graph overlay's place
+from lmonitor.qt.overlay import hud_place, HUD_MARGIN as M
 A = (0, 0, 1920, 1080)
-one = hud_place(1727, 0, 192, 466, A)
-chk("never on the screen's edge", one == (1920 - 192 - M, M))
-two = hud_place(1727, 470, 192, 236, A, (*one, 192, 466))
-chk("the second one under the first, on the same line", two == (one[0], one[1] + 466 + G))
-chk("both at the same place: one under the other", hud_place(*one, 192, 466, A, (*one, 192, 466)) == (one[0], one[1] + 466 + G))
-x, y = hud_place(*one, 192, 700, A, (*one, 192, 700))
-chk("no room under or over: beside it", (x, y) == (one[0] - G - 192, M))
-chk("far away: left where it was put", hud_place(100, 500, 192, 236, A, (*one, 192, 466)) == (100, 500))
+chk("never on the screen's edge", hud_place(1727, 0, 192, 466, A) == (1920 - 192 - M, M))
+chk("away from the edges: left where it was put", hud_place(100, 500, 192, 236, A) == (100, 500))
 
 # ---- suggestions: short items
 ses = [{"game": "g.exe", "display": "Game", "start": float(t), "duration": 600, "avg_fps": float(f)} for t, f in ((1000, 60), (2000, 60), (6000, 90), (7000, 90))]
@@ -112,7 +106,6 @@ chk("one short line of detail each", all(len(i["why"]) < 90 and i["why"].count("
 
 # ---- layout
 ov, art = read(*Q, "pages", "OverlayPage.qml"), read(*Q, "components", "WhatsNewArt.qml")
-chk("Overlay: no large preview, one card with the grid and F9", "CornerPreview" not in ov and 'objectName: "placeCard"' in ov and "PosGrid" in ov and "f9Row" in ov)
 chk("What's New: every slide's picture exists", all('"%s"' % s["art"] in art for e in E.WhatsNew.ENTRIES[:1] for s in e["slides"]))
 print("RESULT:", "ALL OK" if not bad else "%d FAILED" % bad)
 sys.exit(1 if bad else 0)

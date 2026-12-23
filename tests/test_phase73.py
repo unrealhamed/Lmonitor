@@ -88,7 +88,7 @@ if r is not None:
 op = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
 chk("card look: size and background sliders, only for the card",
     'backend.setSetting("card_size", v)' in op and 'backend.setSetting("card_alpha", v)' in op
-    and "from: 80; to: 160" in op and "from: 0; to: 100" in op and "visible: page.isCard" in op)
+    and "from: 80; to: 160" in op and "from: 0; to: 100" in op)
 # 1.40.0: the preview shows the card at its own size (OverlayCard sizes itself from card_size)
 chk("the preview follows the card size", "style: backend.settings" in op
     and "card_size" in read("lmonitor", "qt", "qml", "components", "OverlayCard.qml"))

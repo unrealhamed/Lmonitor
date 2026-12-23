@@ -28,9 +28,14 @@ Item {
             speed = speed > 0 ? speed * 0.7 + s * 0.3 : s
         }
         if (d < lastDone) speed = 0                 // a new download
+        if (d !== lastDone) { stuck = false; still.restart() }
         lastDone = d; lastT = t
     }
     onUChanged: sample()
+    // 1.42.0: no new byte for 20 seconds: say so, with the way to get the file by hand. It goes away when it moves again
+    property bool stuck: false
+    onStChanged: { stuck = false; if (st === "downloading") still.restart(); else still.stop() }
+    Timer { id: still; interval: 20000; onTriggered: { up.stuck = up.st === "downloading"; up.speed = 0 } }
     function mb(b) { return (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) }
     function timeLeft() {
         var rest = (u.total || 0) - (u.done || 0)
@@ -80,7 +85,7 @@ Item {
                             color: Tokens.accentA(0.18) }
                 Rectangle {
                     id: fill
-                    anchors.fill: parent; radius: height / 2; clip: true
+                    anchors.fill: parent; radius: height / 2
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0.0; color: Tokens.accent }
@@ -88,6 +93,7 @@ Item {
                         GradientStop { position: 1.0; color: Tokens.violet }
                     }
                     // the light running through the bar
+                    Item { x: 5; width: parent.width - 10; height: parent.height; clip: true      // short of the round ends: a clip is square
                     Rectangle {
                         id: shine
                         width: 90; height: parent.height
@@ -100,8 +106,9 @@ Item {
                         NumberAnimation on x {
                             from: -90; to: Math.max(bar.width, 200); loops: Animation.Infinite
                             duration: up.working ? 900 : 1600
-                            running: up.visible && !Motion.reduced
+                            running: up.visible && !Motion.reduced && !Motion.still && !up.stuck
                         }
+                    }
                     }
                 }
                 // the bright head at the tip, gently breathing
@@ -110,7 +117,7 @@ Item {
                     x: parent.width - width / 2 - 2; anchors.verticalCenter: parent.verticalCenter
                     width: 20; height: 20; radius: 10; color: Tokens.accentA(0.30)
                     SequentialAnimation on scale {
-                        running: up.visible && !Motion.reduced; loops: Animation.Infinite
+                        running: up.visible && !Motion.reduced && !Motion.still && !up.stuck; loops: Animation.Infinite
                         NumberAnimation { to: 1.35; duration: 650; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 0.9; duration: 650; easing.type: Easing.InOutSine }
                     }
@@ -118,5 +125,6 @@ Item {
                 }
             }
         }
+        GetFromGitHub { open: up.stuck }
     }
 }

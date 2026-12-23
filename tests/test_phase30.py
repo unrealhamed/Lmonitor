@@ -20,7 +20,7 @@ from lmonitor.graphs import GraphHistory
 
 cfg = deepcopy(Settings.DEFAULTS)
 chk("graph overlays: real time or 1 minute only", Hud.WINDOWS == (0, 60))
-chk("graph overlays start in real time", cfg["hud_window"] == 0 and cfg["hud2_window"] == 0)
+chk("graph overlays start in real time", cfg["hud_window"] == 0)
 chk("an old saved span (30 s, 2 min, 5 min) becomes real time", all(
     Settings._clean(dict(deepcopy(cfg), hud_window=w))["hud_window"] == 0 for w in (30, 120, 300)))
 chk("1 minute is kept", Settings._clean(dict(deepcopy(cfg), hud_window=60))["hud_window"] == 60)
@@ -64,12 +64,12 @@ chk("leaving the chart pages stops the fast readings", "backend.setGraphFast(pag
 gp = read("lmonitor", "qt", "qml", "pages", "GraphsPage.qml")
 chk("Graphs page: real time and 1 minute only", '[{s: 0, n: "Real time"}, {s: 60, n: "1 min"}]' in gp and "5 min" not in gp)
 chk("every page with live charts gets 4 readings a second", all(re.search(r'label: "%s"[^}]*live: true' % p, main) for p in ("Your PC", "Classic", "Graphs", "Network usage")))
-hp = read("lmonitor", "qt", "qml", "components", "HudSettings.qml")
+hp = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
 chk("Graph overlay page: two spans", 'model: ["10 s", "1 min"]' in hp and "5 min" not in hp)
 dash = read("lmonitor", "qt", "qml", "pages", "Dashboard.qml")
 chk("Home: no overlay settings in the box any more", "Liquid glass look" not in dash and "Show the overlay in games" not in dash
     and "Show only when I press F9" not in dash)
-chk("Home: graph overlay switch at the top (1.40.0: on Your PC's toolbar)", 'backend.setHudSetting(0, "hud_on", v)' in read("lmonitor", "qt", "qml", "yourpc", "YourPcPage.qml"))
+chk("the sidebar has a switch for the graph overlay (1.42.0)", "nav_graph" in read("lmonitor", "qt", "qml", "components", "NavMenu.qml") or '"nav_" +' in read("lmonitor", "qt", "qml", "components", "NavMenu.qml"))
 # 1.40.0 Classic: the game in front is the state line, the last session a row; the chart lives on Graphs
 chk("Home: game in front and last session", "page.now.game" in dash and "page.now.last" in dash)
 

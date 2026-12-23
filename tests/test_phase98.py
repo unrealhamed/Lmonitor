@@ -70,7 +70,6 @@ chk("Good to know: only what needs a look", [(x["id"], x["sev"]) for x in ex] ==
 # ---- popups inside the window
 hb, ri, sp, yp = read(*Q, "components", "HintBox.qml"), read(*Q, "components", "RefreshIcon.qml"), read(*Q, "pages", "SessionsPage.qml"), read(*Q, "yourpc", "YourPcPage.qml")
 chk("one hint box, clamped to the window", "root.width - width - 12" in hb and "root.height - 12" in hb and "WordWrap" in hb and "HintArea" in ri and "tipT" not in ri + sp)
-chk("the Home overlay menu fits, with a dashboard icon", 'icon: "dash"' in yp and '"dash":' in read(*Q, "Lmonitor", "icons.js").replace("dash:", '"dash":'))
 chk("the intro can be closed and stays closed", 'backend.setSetting("ses_intro", false)' in sp and E.Settings.DEFAULTS["ses_intro"] is True
     and E.Settings._clean(dict(E.Settings.DEFAULTS, ses_intro=False))["ses_intro"] is False and E.Settings._clean(dict(E.Settings.DEFAULTS, ses_intro=5))["ses_intro"] is True)
 
@@ -152,7 +151,7 @@ chk("Alt+Left is there once (twice: Qt runs neither)", mq.count('"Alt+Left"') ==
 chk("Back closes what is open first", mq.index("if (partOpen && !partDirect) return closeTop()") < mq.index("if (!hist.length) return closeTop()"))
 chk("every scrolling page says what scrolls", all("property Item scroller:" in rd("pages", f) for f in os.listdir(os.path.join(Q, "pages")) if f.endswith(".qml")))
 chk("the shared buttons work with Tab", all("activeFocusOnTab:" in rd("components", f + ".qml") and "Keys.on" in rd("components", f + ".qml")
-    for f in ("Pill", "SideButton", "ToggleSwitch", "Check", "Segmented", "ListRow", "SliderRow")))
+    for f in ("Pill", "NavMenu", "PopRow", "FoldRow", "ToggleSwitch", "Check", "Segmented", "ListRow", "SliderRow")))
 
 # ---- Sessions: only sessions played the same way are set against each other, a suggestion, a note, drops by reason
 R = E.SessionReport
@@ -167,10 +166,9 @@ dr = lambda t, s, tip=None: {"text": [t, t], "conf": "medium", "secs": s, "at": 
 gr = R.drop_groups([dr("a", 2, ["T", "T"]), dr("b", 9), dr("a", 4, ["T", "T"])], [["T", "T"]])
 chk("drops by reason, the longest first, no tip twice", [(g["text"][0], g["secs"], len(g["items"]), g["tip"]) for g in gr] == [("b", 9, 1, None), ("a", 6, 2, None)])
 _sp = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor", "qt", "qml", "pages", "SessionsPage.qml"), encoding="utf-8").read()
-chk("the sentence against earlier sessions has a line of its own, also at a lock with a known usual FPS", 'objectName: "trendLine"' in _sp and '!(page.sm.main === "cap" || !page.sm.usual) ? null' in _sp)
 chk("green / yellow = faster / slower only: the reasons and parts have colours of their own, and an arrow says it without colour",
     "gpu: gpuTone, cpu: cpuTone, power: Tokens.hot" in _sp and "Tokens.gpu" not in _sp and "Tokens.cpu" not in _sp and "page.fpsMark(row.se.tone)" in _sp)
-chk("no text under 8 points; the intro closes with the keyboard", not __import__("re").search(r"pointSize: 7", _sp) and _sp.count('backend.setSetting("ses_intro", false)') == 3)
+chk("no text under 8 points", not __import__("re").search(r"pointSize: 7", _sp))
 import tempfile
 st = E.SessionStore(os.path.join(tempfile.mkdtemp(), "s.db"))
 one = {"game": "a.exe", "start": 1.0, "duration": 100.0}

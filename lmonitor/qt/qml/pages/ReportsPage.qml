@@ -314,9 +314,10 @@ Item {
                                 Disclose { id: moreBtn; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                                            text: gk.open ? "Less" : "More"; open: gk.open; onOpenChanged: gk.open = open }
                             }
-                            Finding { visible: gk.open; width: parent.width; sev: modelData.sev; title: modelData.plain ? modelData.title || "" : ""; explain: modelData.explain || ""
+                            Fold { open: gk.open
+                            Finding { width: parent.width; sev: modelData.sev; title: modelData.plain ? modelData.title || "" : ""; explain: modelData.explain || ""
                                       fix: modelData.fix || ""; items: modelData.evidence || []; area: ""
-                                      openText: modelData.open_text || ""; openTarget: modelData.open || ""; first: true }
+                                      openText: modelData.open_text || ""; openTarget: modelData.open || ""; first: true } }
                         }
                     }
                 }

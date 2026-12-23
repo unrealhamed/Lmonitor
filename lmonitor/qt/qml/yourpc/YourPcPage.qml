@@ -148,36 +148,12 @@ Item {
     Binding { target: Motion; property: "saver"; value: page.cfg.motion === "saver" }
 
     // ---------------------------------------------------------------- on the window's toolbar
-    // The overlay in one soft box (1.41.1: Start with Windows is only in Settings). The overlay's switch turns all
-    // overlays on / off (like the Overlay page); a click on its name opens a small menu with each
-    // overlay's own switch - the bar or the dashboard (one window: one of them at a time) and the graph overlay.
-    property bool ovMenu: false
-    component MenuRow: Item {                           // one overlay in the menu: icon, name, note, switch
-        id: mr
-        property string icon: ""
-        property string title: ""
-        property string note: ""
-        property bool on: false
-        signal toggled(bool v)
-        // as wide as its longest line (within the menu's limits); a longer note takes a second line, nothing is cut
-        readonly property real want: 50 + Math.max(mrT.implicitWidth, mrN.implicitWidth) + 66
-        width: parent ? parent.width : 288; height: Math.max(54, mrCol.height + 18)
-        Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 8
-                    color: mr.on ? Tokens.accentA(0.16) : Tokens.well
-                    Icon { anchors.centerIn: parent; name: mr.icon; color: mr.on ? Tokens.accent : Tokens.sub } }
-        Column { id: mrCol; x: 50; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 50 - 62; spacing: 2
-                 Text { id: mrT; width: parent.width; text: Tr.t(mr.title); wrapMode: Text.WordWrap; color: Tokens.text
-                        font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
-                 Text { id: mrN; width: parent.width; text: Tr.t(mr.note); wrapMode: Text.WordWrap; color: Tokens.dim
-                        font.family: Tokens.font; font.pointSize: 7.9 } }
-        ToggleSwitch { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-                       checked: mr.on; onToggled: function (v) { mr.toggled(v) } }
-    }
+    // What the PC is doing. The overlay's switches are in the sidebar since 1.42.0.
     property Component acts: Component {
         Item {
             id: actsRoot
             implicitWidth: actsCol.width; implicitHeight: actsCol.height
-            Row {                                       // 1.41.1: one line: what the PC is doing, then the switch
+            Row {
             id: actsCol
             spacing: 18; opacity: page.headIn
             Row {
@@ -197,85 +173,10 @@ Item {
                 }
                 Text {                                  // the overlay (desktop)
                     visible: !page.laptop
-                    text: Tr.line(Tr.t("Overlay") + " " + Tr.t(page.cfg.on ? "on" : "off"))
+                    text: Tr.line(Tr.t("Overlay") + " " + Tr.t(backend.overlayOn ? "on" : "off"))
                     color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
                 }
             }
-            Rectangle {                                 // the switches, in one box like the panels
-                id: swBox
-                objectName: "homeSwitches"
-                anchors.verticalCenter: parent.verticalCenter
-                width: swRow.width + 20; height: 36; radius: 18
-                color: Tokens.cardHi; border.width: 1; border.color: Tokens.line
-                Row {
-                    id: swRow
-                    anchors.centerIn: parent; spacing: 12
-                    Rectangle {                         // the overlay's name: opens the menu
-                        id: ovName
-                        objectName: "homeOverlayMenu"
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: ovNameRow.width + 18; height: 26; radius: 13
-                        color: page.ovMenu || ovMa.containsMouse ? Tokens.well : "transparent"
-                        Row { id: ovNameRow; anchors.centerIn: parent; spacing: 5
-                              Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Overlay"); color: Tokens.text
-                                     font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold }
-                              Icon { anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 12; color: Tokens.sub
-                                     rotation: page.ovMenu ? -90 : 90
-                                     Behavior on rotation { NumberAnimation { duration: 160 } } } }
-                        MouseArea { id: ovMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: page.ovMenu = !page.ovMenu }
-                    }
-                    ToggleSwitch { anchors.verticalCenter: parent.verticalCenter; checked: backend.overlayOn
-                                   onToggled: function (v) { backend.setOverlayOn(v) } }
-                }
-            }
-            }
-            MouseArea {                                 // a click anywhere else closes the menu (and still does its job)
-                parent: actsRoot.Window.window ? actsRoot.Window.window.contentItem : actsRoot
-                anchors.fill: parent; z: 999; enabled: page.ovMenu
-                onPressed: function (mouse) {
-                    var p = ovMenuBox.mapFromItem(this, mouse.x, mouse.y), q = ovName.mapFromItem(this, mouse.x, mouse.y)
-                    var inMenu = p.x >= 0 && p.y >= 0 && p.x <= ovMenuBox.width && p.y <= ovMenuBox.height
-                    var inName = q.x >= 0 && q.y >= 0 && q.x <= ovName.width && q.y <= ovName.height
-                    if (!inMenu && !inName) page.ovMenu = false
-                    mouse.accepted = false
-                }
-            }
-            Rectangle {                                 // the menu: each overlay's own switch
-                id: ovMenuBox
-                objectName: "homeOverlayList"
-                visible: page.ovMenu
-                z: 10
-                // under its name, moved back when it would leave the window: the toolbar ends at the page's edge and is often
-                // narrower than the menu, so x may be below 0
-                x: Math.min(actsRoot.width - width, swBox.x + swRow.x + ovName.x - 4); y: swBox.y + swBox.height + 8
-                width: menuCol.width; height: menuCol.height + 12; radius: 14
-                color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
-                opacity: page.ovMenu ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 140 } }
-                readonly property var st: backend.settings
-                Column {
-                    id: menuCol
-                    y: 6
-                    width: Math.min(Math.max(260, mBar.want, mDash.want, mGraph.want), 340)
-                    Text { x: 14; height: 24; verticalAlignment: Text.AlignVCenter; text: Tr.t("Overlays"); color: Tokens.dim
-                           font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
-                    MenuRow { id: mBar; objectName: "menuBar"; icon: "overlay"; title: "Bar overlay"; note: "One thin line with numbers. Either the bar or the dashboard shows, not both."
-                              on: ovMenuBox.st.on === true && ovMenuBox.st.ov_design !== "card"
-                              onToggled: function (v) { if (v) backend.setSetting("ov_design", "bar"); backend.setSetting("on", v) } }
-                    MenuRow { id: mDash; objectName: "menuDashboard"; icon: "dash"; title: "Dashboard overlay"; note: "A small box with FPS, CPU, GPU and RAM."
-                              on: ovMenuBox.st.on === true && ovMenuBox.st.ov_design === "card"
-                              onToggled: function (v) { if (v) backend.setSetting("ov_design", "card"); backend.setSetting("on", v) } }
-                    MenuRow { id: mGraph; objectName: "menuGraph"; icon: "graph"; title: "Graph overlay"; note: "Moving graphs on top of the game."
-                              on: (backend.hudStyles[0] || ({})).hud_on === true
-                              onToggled: function (v) { backend.setHudSetting(0, "hud_on", v) } }
-                    Rectangle { x: 12; width: menuCol.width - 24; height: 1; color: Tokens.line }
-                    Item { width: menuCol.width; height: 36
-                           Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Overlay settings"); color: Tokens.accent
-                                  font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
-                           MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                       onClicked: { page.ovMenu = false; actsRoot.Window.window.goTo("Overlay") } } }
-                }
             }
         }
     }
@@ -347,7 +248,7 @@ Item {
                 y: holder.height / 2 - camY * camS
                 scale: camS
                 transformOrigin: Item.TopLeft
-                Behavior on opacity { NumberAnimation { duration: 350 } }
+                Behavior on opacity { NumberAnimation { duration: Motion.ms(350) } }
                 onLoaded: page.maybeIntro()
                 Rectangle {
                     id: ripple
@@ -460,7 +361,7 @@ Item {
             z: 20; x: 4; y: 4; height: 38; width: backRow.width + 30; radius: 12
             color: backMouse.containsMouse ? Tokens.accentHover : Tokens.accent
             opacity: shown ? 1 : 0; visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 220 } }
+            Behavior on opacity { NumberAnimation { duration: Motion.ms(220) } }
             Row { id: backRow; anchors.centerIn: parent; spacing: 6
                   Icon { name: "back"; size: 20; stroke: 3; color: Tokens.accentText; anchors.verticalCenter: parent.verticalCenter }
                   Text { text: Tr.t("All parts"); color: Tokens.accentText; font.family: Tokens.font; font.pointSize: 10.5
@@ -473,7 +374,7 @@ Item {
             anchors.left: parent.left; anchors.bottom: parent.bottom; spacing: 8
             visible: page.known && page.laptop              // a desktop's case reaches down here; the panel says it too
             property real openK: page.openPart === "" ? 1 : 0
-            Behavior on openK { NumberAnimation { duration: 250 } }
+            Behavior on openK { NumberAnimation { duration: Motion.ms(250) } }
             opacity: openK * page.headIn
             Icon { name: "search"; size: 13; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter }
             Text { text: Tr.t("Click any part to look inside"); color: Tokens.dim
@@ -498,7 +399,7 @@ Item {
             wide: page.narrow
             width: parent.width; height: page.narrow ? contentHeight : parent.height
             opacity: side.showLive ? 1 : 0; visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.InOutQuad } }
+            Behavior on opacity { NumberAnimation { duration: Motion.ms(250); easing.type: Easing.InOutQuad } }
         }
         Panel {
             id: panel
@@ -506,7 +407,7 @@ Item {
             width: parent.width; height: page.narrow ? contentHeight : parent.height
             page: page
             opacity: side.showLive ? 0 : 1; visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.InOutQuad } }
+            Behavior on opacity { NumberAnimation { duration: Motion.ms(250); easing.type: Easing.InOutQuad } }
         }
     }
     }

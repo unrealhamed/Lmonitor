@@ -21,6 +21,7 @@ Rectangle {
         return cells[r * columns + c] || ""
     }
     function move(dx, dy) {
+        Motion.keys = true
         var c = focusCell % columns + dx, r = Math.floor(focusCell / columns) + dy
         if (c >= 0 && c < columns && r >= 0 && r < rows) focusCell = r * columns + c
     }
@@ -35,7 +36,7 @@ Rectangle {
     Keys.onReturnPressed: pick(focusCell)
     Keys.onEnterPressed: pick(focusCell)
     width: columns * 26 + (columns - 1) * 4 + 12; height: rows * 18 + (rows - 1) * 4 + 12
-    radius: 9; color: Tokens.well; border.width: 1; border.color: activeFocus ? Tokens.accentA(0.6) : Tokens.line
+    radius: 9; color: Tokens.well; border.width: 1; border.color: activeFocus && Motion.keys ? Tokens.accentA(0.6) : Tokens.line
     Grid {
         x: 6; y: 6; columns: root.columns; spacing: 4
         LayoutMirroring.enabled: false
@@ -50,7 +51,7 @@ Rectangle {
                 objectName: "pos_" + v
                 width: 26; height: 18; radius: 4
                 color: v === "" ? "transparent" : on ? Tokens.accent : ma.containsMouse ? Tokens.fg(0.18) : Tokens.fg(0.09)
-                border.width: root.activeFocus && root.focusCell === cell ? 2 : 0
+                border.width: root.activeFocus && Motion.keys && root.focusCell === cell ? 2 : 0
                 border.color: on ? Tokens.text : Tokens.accent
                 MouseArea { id: ma; anchors.fill: parent; enabled: parent.v !== ""; hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor; onClicked: { root.forceActiveFocus(); root.pick(parent.cell) } }

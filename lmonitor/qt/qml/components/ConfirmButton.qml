@@ -18,7 +18,7 @@ Item {
     implicitWidth: asking ? askRow.width : pill.implicitWidth
     implicitHeight: pill.height
     opacity: ready ? 1 : 0.4
-    Behavior on implicitWidth { NumberAnimation { duration: 120 } }
+    Behavior on implicitWidth { NumberAnimation { duration: Motion.ms(120) } }
     Pill { id: pill; visible: !root.asking; label: root.label; icon: root.icon; small: root.small; primary: root.primary; danger: root.danger
            onClicked: if (root.ready) { root.asking = true; t.restart() } }
     Row {

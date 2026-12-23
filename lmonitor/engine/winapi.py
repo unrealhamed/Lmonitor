@@ -84,8 +84,9 @@ class WinApi:
         """Exit if this program is already running."""
         tries = 10 if "--elevated" in sys.argv else 1  # old copy may be closing
         for _ in range(tries):
+            # a run from the source (tools/dev.py) may stand beside the installed app: it has its own settings
             cls._mutex = cls.kernel32.CreateMutexW(None, False,
-                                                   "LmonitorOverlay")
+                                                   "LmonitorDev" if os.environ.get("LMONITOR_DEV_CTL") else "LmonitorOverlay")
             if cls.kernel32.GetLastError() != 183:  # 183 = already running
                 return
             time.sleep(0.5)

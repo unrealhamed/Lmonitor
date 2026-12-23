@@ -74,6 +74,7 @@ Flickable {
                                    onClicked: backend.checkUpdate() }
                         }
                     }
+                    GetFromGitHub { open: page.u.state === "error" && page.u.download === true && !Window.window.failShown }
                     Rectangle {                     // what the new version changes (the release's own text)
                         visible: page.u.state === "available" && !!page.u.notes
                         width: parent.width; height: visible ? notes.height + 20 : 0; radius: 12; color: Tokens.well

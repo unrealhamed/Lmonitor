@@ -16,7 +16,7 @@ Item {
     readonly property bool last: at >= count - 1
     visible: opacity > 0
     opacity: open ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: Motion.reduced ? 0 : 220 } }
+    Behavior on opacity { NumberAnimation { duration: Motion.ms(220) } }
     onOpenChanged: if (open) { at = 0; waited = 0; takeKeys() }
     function takeKeys() { Qt.callLater(function () { if (ob.open) card.forceActiveFocus() }) }
     Component.onCompleted: if (open) takeKeys()
@@ -51,11 +51,11 @@ Item {
         objectName: "onboarding"
         anchors.centerIn: parent
         width: Math.min(parent.width - 60, 720); height: Math.min(parent.height - 60, stage.y + stage.need + 24 + foot.height + 22)      // as high as this step needs (1.41.1)
-        Behavior on height { enabled: ob.open; NumberAnimation { duration: Motion.reduced ? 0 : 220; easing.type: Easing.OutCubic } }
-        radius: Tokens.radius + 4; color: Tokens.menu
-        border.width: 1; border.color: Tokens.accentA(0.55)
+        Behavior on height { enabled: ob.open; NumberAnimation { duration: Motion.ms(220); easing.type: Easing.OutCubic } }
+        radius: Tokens.radius + 4; color: "transparent"
+        Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.accentA(0.55) }
         scale: ob.open ? 1 : 0.94
-        Behavior on scale { NumberAnimation { duration: Motion.reduced ? 0 : 260; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: Motion.ms(260); easing.type: Easing.OutBack } }
         focus: true
         Keys.onEscapePressed: ob.finish()
         Keys.onReturnPressed: ob.next()
@@ -152,7 +152,7 @@ Item {
                     overlay: p === "graph" ? obHud : backend.settings.ov_design === "card" ? obCard : obBar
                 }
                 Component { id: obBar
-                    OverlayBar { still: true; model: scene.p === "full" ? backend.sampleBars.full : backend.sampleBars.minimal; style: backend.settings } }
+                    OverlayBar { still: true; model: scene.p === "custom" ? backend.sampleBars.custom : backend.sampleBars.minimal; style: backend.settings } }
                 Component { id: obCard
                     OverlayCard { still: true; model: backend.sampleBars.card; style: backend.settings } }
                 Component { id: obHud
@@ -161,7 +161,7 @@ Item {
                     id: tiles
                     width: parent.width; spacing: 8
                     Repeater {
-                        model: [{key: "minimal", icon: "overlay", title: "Minimal"}, {key: "full", icon: "sliders", title: "Full"},
+                        model: [{key: "minimal", icon: "overlay", title: "Simple"}, {key: "custom", icon: "sliders", title: "Custom"},
                                 {key: "card", icon: "dash", title: "Dashboard"}, {key: "graph", icon: "graph", title: "Graph"}]
                         Rectangle {
                             objectName: "ob_preset_" + modelData.key

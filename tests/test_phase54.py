@@ -50,8 +50,7 @@ lp = read(*Q, "yourpc", "LivePanel.qml")
 # 1.40.0: live usage, the parts and the system next to the drawing; the part's details when one is open
 chk("Home shows the live panel, part details when a part is open", "LivePanel {" in page and 'showLive: page.openPart === ""' in page)
 chk("the live panel does not repeat the parts the map shows (1.41.1)", not any(k in lp for k in ('p: "ram"', 'p: "fans"', 'p: "pipes"', 'p: "battery"', 'title: "RAM"', 'title: "Disk"')))
-chk("the switches on Home (1.41.1: the overlay with its menu; Start with Windows only in Settings)", "MenuRow {" in page and "property Component acts" in page and 'backend.setHudSetting(0, "hud_on", v)' in page
-    and "setAutostart" not in page and "setAutostart" in read(*Q, "pages", "PersonalizePage.qml"))
+chk("Home has no switches (1.42.0: they are on the sidebar)", "setOverlay" not in page and "setAutostart" not in page and "setAutostart" in read(*Q, "pages", "PersonalizePage.qml"))
 chk("panel: cards, warnings, network, last session",
     all(k in lp for k in ('name: "GPU"', 'name: "CPU"', 'title: "Recent alerts"',
                           'title: "Network"', '"Last game session"')))

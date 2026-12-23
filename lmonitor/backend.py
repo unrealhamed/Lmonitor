@@ -520,7 +520,7 @@ class Backend:
     IDLE_PERIOD = 3.5           # s; the CPU sensors' pace while idle (= the sampler's)
 
     _fl_asus = False            # the speeds come from the ASUS driver (fan_list)
-    FAN_LIST_TTL = 0.2          # s; the bar, both graph overlays and the charts share one reading
+    FAN_LIST_TTL = 0.2          # s; the bar, the graph overlay and the charts share one reading
     _fl, _fl_t, _graph_fan_t = ([], 0.0), 0.0, 0.0
     _hud_snap, _hud_fan_t, _hud_load = -1.0, 0.0, None
 
@@ -1066,7 +1066,7 @@ class Backend:
         drv = inf.nvidia_driver or (inf.gpu_drivers[0][1] if inf.gpu_drivers else "")
         st = self.settings
         return {"plan": self._plan or "", "driver": drv or "", "windows": windows_build(),
-                "overlay": bool(st["on"] or st["hud_on"] or st["hud2_on"])}
+                "overlay": bool(st["on"] or st["hud_on"])}
 
     # ---- every game keeps its own overlay settings (see Settings.begin_game)
     GAME_AFTER = 6.0            # s a program must draw frames in front before it counts as a game
@@ -1106,7 +1106,23 @@ class Backend:
         name = st.game
         return {"on": bool(st["profiles_on"]), "game": self.game_name(name),
                 "has_own": bool(name and name in st["game_profiles"]),
-                "count": len(st["game_profiles"])}
+                "games": self._own_games()}
+
+    LOOKS = {"minimal": "Simple", "custom": "Custom", "card": "Dashboard", "graph": "Graph"}
+
+    def _own_games(self):
+        """The games with an overlay of their own, the newest first: [{"exe", "name", "look"}]."""
+        st, out = self.settings, []
+        normal = dict(st.data, **st.base)
+        for exe, own in reversed(list(st["game_profiles"].items())):
+            s = dict(normal, **own)
+            if not s.get("on"):
+                s["ov_preset"] = "graph" if s.get("hud_on") else s.get("ov_preset")
+            out.append({"exe": exe, "name": self.game_name(exe), "look": self.LOOKS[OverlayPresets.current(s)]})
+        return out[:12]
+
+    def forget_game(self, exe):
+        self.settings.forget_game(exe)
 
     def forget_game_profile(self):
         self.settings.forget_game(self.settings.game)
@@ -1450,6 +1466,8 @@ class Backend:
     def set_show(self, key, on):
         if key not in Metrics.KEYS:
             return False
+        if not on and not any(v for k, v in self.settings.data["show"].items() if k != key):
+            return False                            # 1.42.0: one number always stays (an empty bar looks broken)
         self.settings.data["show"][key] = bool(on)
         changed = ["show"]
         if OverlayPresets.current(self.settings.data) == "custom":     # 1.41.0: the Custom preset keeps its own numbers
@@ -1475,22 +1493,21 @@ class Backend:
         return OverlayPresets.current(self.settings.data)
 
     def set_overlay_preset(self, key):
-        """Pick a preset on the Overlay page; the switch stays as it is."""
-        s = self.settings.data
-        vals = OverlayPresets.values(key, OverlayPresets.is_on(s))
-        if vals is None:
-            return False
-        # 1.41.0: Custom keeps its own numbers - saved when another preset is picked, back when it is picked again
-        if OverlayPresets.current(s) == "custom" and key != "custom":
-            vals["ov_custom"] = dict(s["show"])
-        elif key == "custom" and s.get("ov_custom"):
-            vals["show"] = dict(s["show"], **s["ov_custom"])
-        vals["ov_preset"] = key
-        return self.set_many(vals)
+        """Pick a look on the Overlay page; the switch stays as it is."""
+        vals = OverlayPresets.values(key, self.settings.data)
+        return vals is not None and self.set_many(vals)
 
     def set_overlay_on(self, on):
-        """The Overlay page's one switch."""
+        """The one switch of the overlay (the sidebar, F9, the tray)."""
         return self.set_many(OverlayPresets.switch(self.settings.data, on))
+
+    def overlays_on(self):
+        return OverlayPresets.parts(self.settings.data)
+
+    def set_overlay_part(self, key, on):
+        """The sidebar's switch of one overlay: "bar" / "dash" / "graph"."""
+        vals = OverlayPresets.part(self.settings.data, key, on)
+        return bool(vals) and self.set_many(vals)
 
     def ui_style(self, mode=None, accent=None):
         """Colors and size of the window (plain data, no UI)."""
@@ -1684,7 +1701,7 @@ class Backend:
 
     # ---- the Overlay page's fixed previews (1.41.1): sample numbers in the user's own choice, order and colours
     def sample_bars(self):
-        """{"minimal", "full", "custom", "card", "bar"}: what overlay_view gives, made of OverlaySample only (nothing
+        """{"minimal", "custom", "card", "bar"}: what overlay_view gives, made of OverlaySample only (nothing
         is read). "bar": the numbers chosen now."""
         t = dict(self.overlay_model.from_snap(OverlaySample.SNAP), **OverlaySample.FRAMES)
         t["fans"] = (OverlaySample.fans_text(), None)
@@ -1696,11 +1713,11 @@ class Backend:
         own = dict(s["show"])
         if OverlayPresets.current(s.data) != "custom" and s.get("ov_custom"):
             own.update(s["ov_custom"])
-        return {"minimal": view(Profiles.density_show("compact")), "full": view(Profiles.density_show("detailed")),
+        return {"minimal": view(OverlayPresets.simple_show()), 
                 "custom": view(own), "card": view(OverlayModel.CARD_SHOW), "bar": view(s.show)}
 
     def sample_huds(self):
-        """The same for both graph overlays: hud_view's form, with fixed lines."""
+        """The same for the graph overlay: hud_view's form, with fixed lines."""
         return [self._sample_hud(p) for p in Settings.HUD_PREFIXES]
 
     def _sample_hud(self, prefix):
@@ -2650,7 +2667,8 @@ class Backend:
         tips = GameOptions.tips(first, sm.get("opts"), smart or {}, sm.get("gpu_name"), SessionSmart.TIPS["gpu"], SessionSmart.TIPS["vram"])
         return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "trend_n": min(5, len(same)),
                 "drop_groups": SessionReport.drop_groups((smart or {}).get("drops"), first + tips),
-                "opts": GameOptions.line(sm.get("opts")),
+                "opts": GameOptions.line(sm.get("opts")), "opts_rows": GameOptions.rows(sm.get("opts")),
+                "c_pow": SessionReport._m(sm.get("c_pow"), 0), "g_pow": SessionReport._m(sm.get("g_pow"), 0),
                 "title": own, "game_name": self.file_name(sm["game"]),
                 "bench": bool(sm.get("benchmark")), "trend": SessionReport.trend(sm, same),
                 "whatif": SessionReport.what_if(sm),

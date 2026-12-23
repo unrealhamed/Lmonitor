@@ -22,7 +22,8 @@ Item {
         id: card
         anchors.centerIn: parent
         width: Math.min(560, parent.width - 48); height: col.height + 56
-        radius: 20; color: Tokens.menu; border.width: 1; border.color: Tokens.lineStrong
+        radius: 20; color: "transparent"
+        Glass { anchors.fill: parent; radius: 20; fill: Tokens.menu; line: Tokens.lineStrong }
         transform: Scale { origin.x: card.width / 2; xScale: Tr.rtl ? -1 : 1 }   // Persian: right to left (texts turn themselves back)
         Column {
             id: col
@@ -81,6 +82,7 @@ Item {
                                   + " " + Tr.t("Your current version is still there."))
                 }
                 UpdateProgress { visible: mu.busy; width: parent.width; u: mu.u }
+                GetFromGitHub { open: mu.st === "error" }
             }
             Row {
                 spacing: 10

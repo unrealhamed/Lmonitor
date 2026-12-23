@@ -146,9 +146,8 @@ chk("place from the preview", "def place(self, fx, fy)" in ov)
 win = read("lmonitor", "qt", "qml", "HudWindow.qml")
 chk("the window takes the mouse only while it is grabbed", "enabled: w.st.grab" in win)
 page = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")       # 1.41.0: the Graph preset there
-hs = read("lmonitor", "qt", "qml", "components", "HudSettings.qml")
 chk("no large preview to drag in any more (1.41.1)", "backend.placeHud(" not in page and "CornerPreview" not in page)
-chk("real time in the time-span choice", 'model: ["10 s", "1 min"]' in hs and "readonly property var windows: [0, 60]" in hs)
+chk("real time in the time-span choice", '["10 s", "1 min"]' in page)
 chk("the page's preview reads nothing (1.41.1: fixed sample charts)", "setHudPageOpen" not in page and "backend.sampleHuds" in page)
 
 # ---- the place math (HudHost.place / relative) without a screen

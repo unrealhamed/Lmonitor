@@ -21,7 +21,7 @@ Item {
     readonly property var steps: [10, 16.7, 25, 33.3, 50, 75, 100, 150, 250, 500, 1000]
     property real topMs: 25                    // ms at the top
     property real topNow: topMs
-    Behavior on topNow { enabled: !fg.still; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+    Behavior on topNow { enabled: !fg.still; NumberAnimation { duration: Motion.ms(250); easing.type: Easing.OutCubic } }
     function pickTop() {
         var v = (values || []).slice().sort(function (a, b) { return a - b })
         if (!v.length) return

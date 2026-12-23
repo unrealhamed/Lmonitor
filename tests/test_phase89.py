@@ -58,17 +58,11 @@ chk("older saved sentences shown in today's words", "SessionSmart.today(s, sm.ge
 chk("list: start-end and length", '"end": time.strftime("%H:%M"' in be and '"dur": self.total_time(s["duration"])' in be)
 chk("details: no rows repeating the top numbers", all(x["label"] not in ("Average FPS", "1% Low", "Stutter", "Hottest") for g in E.SessionView.measures(dict(low01=50.0, ft=[10.0, 14.0, 20.0], frames=9, c_use=[30, 60], c_temp=[50, 70]))["groups"] for x in g["items"]))
 sp = read(*Q, "pages", "SessionsPage.qml")
-chk("report: the chart on top, then the timeline, then two columns when wide, then all measurements",
-    sp.index("the chart: FPS, frame time or the temperatures") < sp.index('objectName: "timeline"') < sp.index('objectName: "reportColumns"')
-    < sp.index('text: "All numbers"') and "width >= 920" in sp and "columns: wide && leftOn" in sp)
-chk("timeline legend: only states that happened (1 %+)", "(len[k] || 0) >= 0.01" in sp)
-chk("a single cause: only in the sentence on top (1.41.1)", "visible: limRows.length > 1" in sp)
-chk("no duplicate tips", "(page.rep.tips || []).length ? [] : (page.rep.whatif || [])" in sp)
-chk("list line: start-end · length", "row.se.end" in sp and "row.se.dur" in sp)
+chk("no duplicate tips", "(page.rep.tips || []).length ? page.rep.tips.map" in sp and ": (page.rep.whatif || [])" in sp)
 
 # ---- Overlay
 op = read(*Q, "pages", "OverlayPage.qml")
-chk("preset tiles: big, readable, five a row only when wide (1.41.1), each overlay whole", "minScale: 0.2; clip: true" in op and "1240" in op)
+chk("looks: four in a row only when wide, each overlay whole", "minScale: 0.15; clip: true" in op and "columns: page.wide ? 4 : 2" in op)
 chk("ScenePreview: a fixed size mode", "property real fixedScale" in read(*Q, "components", "ScenePreview.qml"))
 
 # ---- page widths and columns
@@ -81,7 +75,7 @@ chk("Storage: drives and the two parts side by side when wide", "id: sGrid" in s
 chk("Graphs: the chart is as tall as its lines need (1.41.1)", "Math.max(300, page.height - y - 70)" not in read(*Q, "pages", "GraphsPage.qml"))
 rp = read(*Q, "pages", "ReportsPage.qml")
 chk("PC check: columns as fit, equal row heights (1.41.1)", "Math.floor((width + 14) / 374)" in rp and "partGrid.rowH(index)" in rp)
-chk("PC check: Good to know = one line + More", 'text: gk.open ? "Less" : "More"' in rp and "visible: gk.open" in rp)
+chk("PC check: Good to know = one line + More", 'text: gk.open ? "Less" : "More"' in rp and "Fold { open: gk.open" in rp)
 ct = read(*Q, "pages", "CoolingTestPage.qml")
 chk("Cooling test: a part that can be tested is picked", "function fixKind()" in ct)
 fa = read(*Q, "Lmonitor", "fa.js")

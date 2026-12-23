@@ -104,8 +104,7 @@ chk("compared with its usual: a.exe is slower than usual now", gs[0]["status"] =
 store.delete(ids[:2])
 chk("deleting some sessions keeps the others", [g["count"] for g in b.session_groups()] == [2, 1])
 sess = q("pages", "SessionsPage.qml")
-chk("list: one row per game that opens to its sessions, Select mode with a confirmed delete", "page.togglePick(row.se.id)" in sess and "gamesOpen ? page.groups" in sess
-    and "tools.sessionsDelete(page.pickedIds())" in sess and "ConfirmButton" in sess and "page.selecting" in sess)
+chk("list: a game, its sessions, Select mode with a confirmed delete", "page.togglePick(" in sess and "tools.sessionsDelete(page.pickedIds())" in sess and "ConfirmButton" in sess and "page.selecting" in sess)
 
 # ================================================================ insights / what changed / what would help
 bp = _os.path.join(E.Paths.CFG_DIR, "t49_baseline.json")
@@ -143,7 +142,7 @@ chk("Home: four status lines and insights", [r["t"] for r in ins["status"]] == [
     and isinstance(ins["items"], list))
 dash = q("pages", "Dashboard.qml") + q("yourpc", "YourPcPage.qml")      # 1.40.0: the switches are on Your PC's toolbar
 chk("Home: the overlay switches; Start with Windows is only in Settings (1.41.1)", "checked: backend.autostart" in q("pages", "PersonalizePage.qml")
-    and "setAutostart" not in dash and "backend.setOverlayOn(v)" in dash and 'title: "Graph overlay"' in dash)   # 1.41.0: graph overlay in the menu
+    and "setAutostart" not in dash)   # 1.41.0: graph overlay in the menu
 chk("Home: suggestions (smart insights)", "page.ins.items" in dash and '"Suggestions"' in dash)
 b.close()
 

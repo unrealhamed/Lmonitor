@@ -157,7 +157,7 @@ Item {
         property real frac: -1
         // 1.31.5: the arc moves smoothly to a new reading (the number next to it is the measured one)
         property real shown: Math.max(0, frac)
-        Behavior on shown { enabled: !Motion.reduced && !card.still; NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
+        Behavior on shown { enabled: !Motion.reduced && !card.still; NumberAnimation { duration: Motion.ms(500); easing.type: Easing.InOutSine } }
         property color tone: "white"
         property bool missing: false
         readonly property int dd: card.px(14)

@@ -24,21 +24,8 @@ from lmonitor.hardware import hardware_layout as hl
 sp = read(*Q, "components", "ScenePreview.qml")
 chk("preview: the page cannot take the drag over", "preventStealing: true" in sp and "onCanceled: box.dragging = false" in sp)
 
-# ---- 2. Overlay page: Style / Density only through the presets, graph overlay settings under Advanced
-op = read(*Q, "pages", "OverlayPage.qml")
-hs = read(*Q, "components", "HudSettings.qml")
 mq = read(*Q, "Main.qml")
-chk("no Style or Density rows", 'model: ["Bar", "Card"]' not in op and "backend.setDensity(" not in op)
-chk("graph settings under Advanced, bar settings hidden for the Graph preset",
-    "visible: page.advanced && page.isGraph" in op and "visible: page.advanced && !page.isGraph" in op)
-chk("Graph 1 / Graph 2: preview, place and hotkey follow the pick",
-    'backend.setHudSetting(page.hudN, "hud_pos"' in op
-    and "page.hudN = i" in op)
-chk("no 'Gaming HUD' style and no second place grid", "Gaming HUD" not in hs and "PosGrid" not in hs and '"hud_style"' not in hs)
-chk("second graph overlay can be switched on there", 'backend.setHudSetting(1, "hud_on"' in hs)
-chk("no Graph overlay tab; old links land on Overlay",
-    "HudPage.qml" not in mq and '"Graph overlay": "Overlay"' in mq
-    and not _os.path.exists(_os.path.join(ROOT, *Q, "pages", "HudPage.qml")))
+chk("no Graph overlay tab; old links land on Overlay", '"Graph overlay": "Overlay"' in mq and not _os.path.exists(_os.path.join(ROOT, *Q, "pages", "HudPage.qml")))
 
 # ---- 3. not a game
 ign = E.SessionRecorder.IGNORE
@@ -81,86 +68,32 @@ chk("Home > System: one Cooling over time row that opens Hardware",
 
 # ---- Persian
 fa = read(*Q, "Lmonitor", "fa.js")
-need = ("Settings for", "Show a second graph", "A second graph overlay with its own charts and place.",
-        "Picking numbers here makes the overlay your own (Custom).", "Pick the tests to delete.", " test(s) picked", " test(s)?",
+need = ("Pick the tests to delete.", " test(s) picked", " test(s)?",
         "Hotter than in its first week", "A good comparison needs about 8 days of games: ",
         " game(s) in the last week, with the same amount of work")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("Persian: the insight pattern says first week", "hotter than in its first week\\.$/" in fa and "هفته‌ی اولش" in fa)
 
-# ---- 7. (third round) Custom preset, Dashboard name, two motion choices, Lite mode, Home's overlay box
+# ---- 7. Lite mode (the looks and the switches: test_phase101)
 P = E.OverlayPresets
 base = dict(E.Settings.DEFAULTS)
-cus = dict(base, ov_design="bar", hud_on=False, on=True, ov_preset="custom", show=E.Profiles.density_show("compact"))
-chk("Custom is a preset of its own, kept even when its numbers equal Minimal's", P.current(cus) == "custom")
-chk("picking Custom keeps the numbers (no 'show' written)", "show" not in P.values("custom", True) and P.values("custom", True)["ov_design"] == "bar")
-chk("Custom is a saved preset name", E.Settings._clean(dict(base, ov_preset="custom"))["ov_preset"] == "custom")
-chk("tiles: five, the card is called Dashboard", '{key: "custom", icon: "layers", title: "Custom"' in op and 'title: "Dashboard"' in op and 'title: "Card"' not in op
-    and 'title: "Dashboard"' in read(*Q, "components", "Onboarding.qml"))
-i = op.index('objectName: "barShows"')
-chk("'What the bar shows' only with Custom, first under Advanced (1.41.0, fourth round)", 'visible: page.advanced && page.preset === "custom"' in op[i:i + 140] and op.index('objectName: "advanced"') < i < op.index("HudSettings {"))
 pz = read(*Q, "pages", "PersonalizePage.qml")
 chk("Settings: Lite mode replaces Reduce transparency (same key)", 'title: "Lite mode for older PCs"' in pz and "Reduce transparency" not in pz and '"ui_solid"' in pz)
 yp = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Lite mode: nothing moves on its own, 30 steps a second", 'property: "reduced"; value: page.cfg.ui_solid === true' in yp
     and 'self._b.settings.get("ui_solid") is True' in read("lmonitor", "qt", "bridge.py"))
-chk("Home: one box, overlay menu with bar / dashboard / graph switches",
-    all(x in yp for x in ('objectName: "homeSwitches"', 'objectName: "homeOverlayMenu"', 'objectName: "homeOverlayList"',
-                          'title: "Bar overlay"', 'title: "Dashboard overlay"', 'title: "Graph overlay"', 'goTo("Overlay")'))
-    and 'Sw { label: "Graph overlay"' not in yp)
-chk("bar and dashboard: one at a time", 'if (v) backend.setSetting("ov_design", "card"); backend.setSetting("on", v)' in yp
-    and 'if (v) backend.setSetting("ov_design", "bar"); backend.setSetting("on", v)' in yp)
-need = ("Dashboard", "Dashboard size", "The bar with the numbers you pick yourself.", "Overlays", "Bar overlay", "Dashboard overlay",
-        "Overlay settings", "Lite mode for older PCs", "Lite mode is on, so nothing moves by itself.",
-        "Full: fans turn and air moves, very smoothly.", "Moving graphs on top of the game.",
-        "Custom: under Advanced settings, choose what the bar shows and how it looks. Your choices are kept, even if you try another overlay.")
-miss = [k for k in need if ('"%s":' % k) not in fa]
-chk("Persian texts, third round %s" % (miss or ""), not miss)
-
-# ---- 8. fourth round: Custom keeps its numbers, F9 on / off with a slide, Advanced button, no gaming look
-from copy import deepcopy
-from lmonitor.backend import Backend
-b = Backend()
-b.settings.data.update(deepcopy(E.Settings.DEFAULTS))
-b.set_overlay_preset("custom")
-mine = {k: False for k in E.Metrics.KEYS}
-for k in list(mine)[:3]:
-    b.set_show(k, True); mine[k] = True
-for k in list(mine)[3:]:
-    b.set_show(k, False)
-chk("Custom: the picks are kept in ov_custom", b.settings.data["ov_custom"] == mine)
-b.set_overlay_preset("full")
-chk("Full changes what the bar shows", b.settings.data["show"] != mine and b.overlay_preset() == "full")
-b.set_overlay_preset("minimal"); b.set_overlay_preset("custom")
-chk("back to Custom: its own picks come back (the user's bug)", b.settings.data["show"] == mine and b.overlay_preset() == "custom")
-c = E.Settings._clean(dict(base, ov_custom="bad", f9_on="x", show_mode="hotkey", hud_mode="hotkey", hud_style="hud"))
-chk("old / bad settings: no hidden-until-F9, no F10, one clean look, F9 allowed",
-    c["ov_custom"] == {} and c["f9_on"] is True and c["show_mode"] == "always" and c["hud_mode"] == "always" and c["hud_style"] == "clean")
+c = E.Settings._clean(dict(base, ov_custom="bad", show_mode="hotkey", hud_mode="hotkey", hud_style="hud"))
+chk("old / bad settings: no hidden-until-F9, no F10, one clean look",
+    c["ov_custom"] == {} and c["show_mode"] == "always" and c["hud_mode"] == "always" and c["hud_style"] == "clean")
 ov = read("lmonitor", "qt", "overlay.py")
 chk("F9 is the app's own switch (the switch and the texts stay true)",
     "self.bridge.setOverlayOn(not OverlayPresets.is_on(self.b.settings.data))" in ov and "hold_until" not in ov and "hotkey_secs" not in ov)
 chk("every overlay slides in from the nearest edge and out again",
     "class _Slide" in ov and "class OverlayHost(QObject, _Slide)" in ov and "class HudHost(QObject, _Slide)" in ov
     and ov.count("self._slide_in()") >= 2 and ov.count("self._slide_out()") >= 2 and "VK_F10" not in ov)
-op = read(*Q, "pages", "OverlayPage.qml")
-chk("page: one F9 row for every overlay, no 'See it now' / F10 / seconds",
-    'objectName: "f9Row"' in op and 'backend.setSetting("f9_on", v)' in op and "tryReveal" not in op and "F10" not in op and "hotkey_secs" not in op)
-chk("page: the box is called 'Choose your overlay'", 'Tr.t("Choose your overlay")' in op and "Start from a preset" not in op)
-i = op.index('objectName: "barShows"')
-chk("Custom: Position and Hotkey up top like the other presets, the bar's numbers and design under Advanced",
-    op.index('objectName: "placeCard"') < op.index('objectName: "advanced"') < i < op.index('title: "Design"') and "id: designCol" in op and 'page.preset !== "custom"' not in op
-    and 'if (modelData.key === "custom") page.advanced = true' in op)
-chk("Advanced: a big button with an icon and what is inside", 'Tr.t("Advanced settings")' in op and 'name: "sliders"' in op and "Disclose" not in op)
-hs = read(*Q, "components", "HudSettings.qml")
-chk("graph overlay: Graph 1 / 2 is in Look", hs.index('title: "Look"') < hs.index('objectName: "hudPick"') and 'title: "Graph overlay"' not in hs)
 gh = read(*Q, "components", "GraphHud.qml")
 chk("graph overlay: no gaming look at all", "gaming" not in gh.replace("live charts for gaming", "") and "Gaming HUD" not in fa)
-need = ("Choose your overlay", "Advanced settings", "F9 turns the overlay on and off", "Press F9 in a game to show it. Press F9 again to hide it.",
-        "F9 is off. Use the switch at the top of this page.", "Shows and hides the overlay in a game.", "Shows or hides everything",
-        "Which graphs, how many seconds, how they look, and a second one", "Look, screen, order, settings for each game and safe mode")
-miss = [k for k in need if ('"%s":' % k) not in fa]
-chk("Persian texts, fourth round %s" % (miss or ""), not miss)
 
 # ---- 10. 1.41.0: the cooling test loads the processor at full power, the graphics card, or both
 import tempfile as _tf, time
@@ -229,18 +162,6 @@ chk("Persian texts, cooling test %s" % (miss or ""), not miss)
 
 # ---- 9. 1.41.0 fourth round, part two: the Sessions page
 sp = read(*Q, "pages", "SessionsPage.qml")
-chk("report: Compare / Share / more at the top, beside the name", sp.index("id: headActs") < sp.index("id: verdictBox") < sp.index('objectName: "keyNumbers"')
-    and 'label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")' in sp and "// ---- actions\n" not in sp)
-chk("report: one coloured line, the key numbers with the hottest temperatures",
-    "page.toneColor" in sp and "columns: width < 520 ? 2 : 4" in sp and '"Hottest"' in sp and "page.rep.c_max" in sp and "page.rep.g_max" in sp)
-chk("report: drops, 1% Low and heat on the chart", "drops: chartBox.temps ? [] : (chartBox.ch.drops || [])" in sp and "bands: chartBox.ch.heat || []" in sp
-    and "level: chartBox.temps || chartBox.ft || !page.known(page.rep.low1) ? -1" in sp)
-chk("report: noticed and what would help apart, the note behind an i", sp.count("ListGroup {") >= 3 and "Show the measurements" not in sp and "These come from what was measured in this session" in sp)
-chk("list: day headers, coloured FPS, a small line (upright in Persian)", "row.newDay" in sp and "page.fpsTone(row.se.tone)" in sp and "id: spark" in sp
-    and "Math.max(300, Math.min(420, page.width * 0.31))" in sp and "property real top" not in sp)
-chk("compare: its result shows right under the buttons that start it (not at the end of a long report)",
-    sp.index("id: headActs") < sp.index("id: cmpBox") < sp.index("id: verdictBox") and "Card {                                           // ---- comparison" not in sp
-    and "reload(); flick.contentY = 0" in sp)
 pc = read(*Q, "components", "PlainChart.qml")
 chk("chart: bands, drops and a dashed level line", "property var bands" in pc and "property var drops" in pc and "property real level: -1" in pc)
 b = E.Backend if hasattr(E, "Backend") else None
@@ -248,7 +169,7 @@ bk = read("lmonitor", "backend.py")
 chk("backend: day (both languages), tone against the game's usual, small line, chart marks",
     '"day_fa": self.day_name(s["start"], True)' in bk and 'se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"' in bk
     and "def session_spark(self, sid)" in bk and "drops=drops, heat=heat" in bk and '"tone": "none" if sm.get("avg_fps") is None' in bk)
-need = ("Yesterday", "Compare", "Processor, hottest", "Graphics, hottest", "FPS fell suddenly", "Slowed by heat", "What the bar shows, its look, screen, order and more")
+need = ("Yesterday", "Compare", "Processor, hottest", "Graphics, hottest", "FPS fell suddenly", "Slowed by heat")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, Sessions %s" % (miss or ""), not miss)
 

@@ -271,9 +271,14 @@ Item {
                 Rectangle {                    // the light sweep over the lid
                     readonly property real k: E.prog(root.flyT, 2.9, 0.9, "ease")
                     visible: k > 0 && k < 1
-                    x: -parent.width + 2 * parent.width * k; width: parent.width; height: parent.height
+                    // 1.42.0: it has the lid's round corners itself, only the light in it moves (a moving one showed square corners)
+                    readonly property real p: -0.2 + 1.4 * k
+                    readonly property real peak: Math.max(0, Math.min(1, Math.min(p + 0.2, 1.2 - p) / 0.2)) * (root.lt ? 0.6 : 0.18)
+                    id: lidLight
+                    anchors.fill: parent; radius: 18
                     gradient: Gradient { orientation: Gradient.Horizontal
-                        GradientStop { position: 0.3; color: "transparent" } GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, root.lt ? 0.6 : 0.18) } GradientStop { position: 0.7; color: "transparent" } }
+                        GradientStop { position: Math.max(0, lidLight.p - 0.2); color: Qt.rgba(1, 1, 1, 0) } GradientStop { position: Math.max(0, Math.min(1, lidLight.p)); color: Qt.rgba(1, 1, 1, lidLight.peak) }
+                        GradientStop { position: Math.min(1, lidLight.p + 0.2); color: Qt.rgba(1, 1, 1, 0) } }
                 }
             }
             Rectangle { anchors.fill: parent; radius: 18; color: root.lt ? "#7F8998" : "black"; opacity: 0.55 * (1 - root.lidC) }   // turning away from the light
