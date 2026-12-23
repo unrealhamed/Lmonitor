@@ -37,16 +37,20 @@ chk("both chart spans (real time, 1 minute) give CPU / RAM / GPU lines", all(all
 # ---- overlay data + settings through the backend
 m.WinApi.setup()
 b.settings.reset(); b.sample()
+names = [g["name"] for g in b.overlay_view(b.overlay_read())["groups"]]
+chk("a new install shows four numbers (1.42.0: the Simple look)", sorted(names) == ["CPU", "FPS", "GPU", "RAM"])
+def every(): b.settings["ov_preset"] = "custom"; b.settings["show"] = dict.fromkeys(m.Metrics.KEYS, True)
+every()
 v = b.overlay_view(b.overlay_read())
 names = [g["name"] for g in v["groups"]]
-chk("overlay view: groups in the user's order, all items shown by default", names == ["FPS", "GPU", "CPU", "RAM", "NET", "FAN"] and all(g["items"] for g in v["groups"]))
+chk("overlay view: groups in the user's order, all items shown when all are picked", names == ["FPS", "GPU", "CPU", "RAM", "NET", "FAN"] and all(g["items"] for g in v["groups"]))
 b.set_show("g_temp", False); b.set_show("graph", False)
 b.set_order({"groups": ["NET", "CPU"], "items": {}})
 v = b.overlay_view(b.overlay_read())
 chk("hidden items vanish; a saved order is applied (missing groups appended)", [g["name"] for g in v["groups"]][:2] == ["NET", "CPU"] and "g_temp" not in [i["key"] for g in v["groups"] for i in g["items"]])
 chk("unknown metric key refused", b.set_show("nope", True) is False)
 texts = {"g_use": ("90%", "#ff0000"), "c_use": ("5%", None)}
-b.settings.reset(); b.set_setting("value_color", "amber")      # 1.19: one look - white values
+b.settings.reset(); every(); b.set_setting("value_color", "amber")      # 1.19: one look - white values
 v = b.overlay_view(texts)
 cols = {i["key"]: i["color"] for g in v["groups"] for i in g["items"]}
 chk("warning colors are kept, normal values are white", cols["g_use"] == "#ff0000" and cols["c_use"] == "#ffffff"
