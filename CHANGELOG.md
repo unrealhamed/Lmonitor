@@ -8,9 +8,10 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
   The page fills the window instead of leaving it half empty, and fits a small window almost without scrolling
 - PC check: one button checks everything: what slows the PC down right now, then every part. The two boxes on top became one narrow panel
   beside the parts, with how busy the PC is this moment
-- Sessions: the moments when FPS fell stand under the chart; a click shows one on it. The sentence on top also says how long the game was slow
+- Sessions: the moments when FPS fell stand under the chart (beside it in a wide window); a click shows one on it. The sentence on top also says how long the game was slow
   altogether, the suggestion comes after the reasons, "All numbers" is two columns of small cards, and a yellow dot in the list marks a game
   that was not smooth
+- Sessions: Compare could say that a session no longer exists although it was in the list
 - PC cooling is a page of its own under Hardware: the cooling test, and beside the saved tests a small card that says if the PC still cools as in
   its first week. PC check no longer repeats it
 - Overlays can be dragged with the mouse only while Lmonitor's own window is in front, never by accident in a game (no top edge, no Ctrl, no button)

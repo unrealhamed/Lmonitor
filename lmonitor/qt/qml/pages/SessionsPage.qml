@@ -41,7 +41,6 @@ Item {
     property bool moreDrops: false
     property int hot: -1                   // the drop pointed out on the chart
     property bool shooting: false          // while the picture is taken: it says which game it is
-    property bool twoCols: false           // proposal P10 (waiting): in a wide window the drops and temperatures stand beside the chart
     property bool comparing: false         // ticking sessions in the list to stand beside the opened one
     property var others: []                // their ids: one = the two in detail, more = a table (engine SessionReport.compare_many)
     readonly property int most: 4          // beside the opened one: more columns could not be read
@@ -80,7 +79,8 @@ Item {
     onOthersChanged: reload()
     function reload() {
         rep = sel >= 0 ? tools.sessionReport(sel) : ({})
-        cmp = comparing && others.length === 1 && other !== sel ? tools.sessionCompare(sel, other) : ({})
+        // others[0], not "other": this runs while others changes, and other may still hold the old one
+        cmp = comparing && others.length === 1 && others[0] !== sel ? tools.sessionCompare(sel, others[0]) : ({})
         many = comparing && others.length > 1 ? tools.sessionCompareMany(sel, others) : ({})
     }
     // a newly opened report comes alive once: its numbers count up and its line is drawn from the start to the end
@@ -676,8 +676,8 @@ Item {
                             }
                             Item {                           // how much, how hot, how it went, when it was slow: under each other, or in two columns
                                 id: top
-                                readonly property bool two: page.twoCols && width >= 980 && dropsBox.groups.length > 0      // (without drops the second column would be empty)
-                                readonly property real sideW: two ? Math.round(width * 0.34) : width
+                                readonly property bool two: width >= 980 && dropsBox.groups.length > 0      // (without drops the second column would be empty)
+                                readonly property real sideW: two ? Math.round(width * 0.36) : width
                                 readonly property real mainW: two ? width - sideW - 28 : width
                                 readonly property real sideX: two ? mainW + 28 : 0
                                 function end(it) { return it.visible ? it.y + it.height : 0 }
@@ -724,7 +724,7 @@ Item {
                                             readonly property color tone: has ? Tokens.ypTemp(modelData[1], modelData[2] || "cpu") : Tokens.dim
                                             x: 14 + index % heatBox.per * heatBox.cw; y: Math.floor(index / heatBox.per) * 70; width: heatBox.cw; height: 70
                                             Rectangle { visible: hc.all && index % heatBox.per > 0; x: 0; y: 14; width: 1; height: 42; color: Tokens.line }      // not a "highest" like the others
-                                            Item { x: hc.all && index % heatBox.per > 0 ? 16 : 4; y: 12; width: parent.width - x - 12; height: 48
+                                            Item { x: hc.all && index % heatBox.per > 0 ? 16 : 4; y: 12; width: parent.width - x - (hc.all ? 2 : 12); height: 48
                                                 Txt { id: hcL; width: Math.min(implicitWidth, parent.width - 20); elide: Text.ElideRight; color: Tokens.sub; text: hc.all ? Tr.t("Average of all") : Tr.line(Tr.t(modelData[0]) + (heatBox.cw > 170 ? " · " + Tr.t("highest") : "")) }
                                                 InfoDot { term: modelData[3]; x: hcL.width + 6; y: 1 }
                                                 Text { y: 20; visible: hc.has; text: Math.round((modelData[1] || 0) * page.k) + "°"; color: hc.tone; font.family: Tokens.fontDisplay; font.pixelSize: 22; font.weight: Font.Bold }
