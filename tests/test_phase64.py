@@ -26,7 +26,7 @@ for p in (("lmonitor", "qt", "qml", "intro3d"), ("lmonitor", "qt", "qml", "yourp
 bat, trim = read("scripts", "build_app.bat"), read("tools", "trim_build.py")
 chk("build: no Qt Quick 3D imports", "QtQuick3D" not in bat and "mesh3d" not in bat and "intro3d" not in bat)
 chk("trim: no Quick 3D / shader compiler kept, only the QML modules Lmonitor imports", "Quick3D" not in trim and "Qt6ShaderTools" not in trim
-    and 'DROP_FILES = "*.qmltypes"' in trim and "QtQuick/Shapes/qmlshapesplugin.dll" in trim and '"QtOpenGL.pyd"' not in trim)
+    and 'DROP_FILES = "*.qmltypes"' in trim and "QtQuick/Shapes/qmlshapesplugin.dll" in trim and '"QtNetwork.pyd", "QtOpenGL.pyd"' in trim and "check(sys.argv[1])" in trim)      # without them the program does not start
 qml = ""
 for d, _, fs in _os.walk(_os.path.join(ROOT, *Q)):
     for f in fs:

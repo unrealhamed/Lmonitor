@@ -7,7 +7,7 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Lighter: on a fast screen (over 90 Hz) the pages with moving charts were drawn with every frame of the screen, twice as often as they moved.
   Home, Graphs and Network usage now need about half the processor, and the Dashboard overlay about a sixth (measured on a 144 Hz laptop)
 - Lighter: an overlay that is switched off gives its graphics memory back, the bar beside a graph is read at its own pace, and nothing is read
-  or worked out for a window that nobody sees. The installed program is about 10 MB smaller
+  or worked out for a window that nobody sees.
 - The overlays go back to their place when a display is added, removed or gets another resolution
 - "Animations off" in Windows now also stops the fans and the air on Home
 - A known mandatory update no longer gets stuck when its signed file cannot be read for a moment

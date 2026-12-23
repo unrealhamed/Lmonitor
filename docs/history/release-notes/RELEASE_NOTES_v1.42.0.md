@@ -37,7 +37,7 @@ The effect on FPS inside real games has not been measured yet. Please tell us wh
 
 - One shared timer moves everything on screens above 90 Hz; unused functions, settings keys, texts and Qt files are gone.
 - The full list is in [CHANGELOG.md](https://github.com/unrealhamed/Lmonitor/blob/main/CHANGELOG.md).
-- SHA-256 of `Lmonitor_Setup_1.42.0.exe`: `8e1571148c4ff999330355f503205f32e9b9b509dfc11355482130e4bb33f99f`
+- SHA-256 of `Lmonitor_Setup_1.42.0.exe`: `ca9e9174a9fc5a51aeb92df20ebe92a31f1e425d88ce4d7398879940da487d9e`
 </details>
 
 ---

@@ -8,13 +8,15 @@ The list below is what the program really loads while every page is open.
 import fnmatch
 import os
 import shutil
+import subprocess
 import sys
 
 KEEP_TOP = ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6OpenGL.dll", "Qt6Qml.dll",
             "Qt6QmlMeta.dll", "Qt6QmlModels.dll", "Qt6QmlWorkerScript.dll", "Qt6Quick.dll",
             "Qt6QuickEffects.dll",                       # blur behind the What's new box
             "Qt6QuickShapes.dll",                        # the Your PC drawing (QtQuick.Shapes)
-            "Qt6Widgets.dll", "QtCore.pyd", "QtGui.pyd",       # (QtOpenGL.pyd and QtNetwork.pyd, 10 MB, are never loaded: 1.42.0)
+            "Qt6Widgets.dll", "QtCore.pyd", "QtGui.pyd",
+            "QtNetwork.pyd", "QtOpenGL.pyd",             # never imported by Lmonitor, but QtQml and QtQuick do not load without them
             "QtQml.pyd", "QtQuick.pyd", "QtWidgets.pyd", "msvcp*.dll", "vcruntime*.dll", "concrt*.dll",
             "pyside6*.dll", "shiboken6*.dll", "*.py", "*.pyi", "*.json")
 KEEP_PLUGINS = ("platforms/qwindows.dll", "styles/*", "imageformats/qico.dll")
@@ -60,5 +62,26 @@ def trim(folder):
     print("trimmed %d MB -> %d MB" % (before / 2**20, size(folder) / 2**20))
 
 
+CHECK = """
+import os, sys
+import shiboken6, PySide6
+inner = sys.argv[1]
+PySide6.__path__[:] = [os.path.join(inner, "PySide6")]
+dirs = [os.add_dll_directory(os.path.join(inner, d)) for d in ("PySide6", "shiboken6", "")]
+for m in ("QtCore", "QtGui", "QtQml", "QtQuick", "QtWidgets"):
+    __import__("PySide6." + m)
+"""
+
+
+def check(folder):
+    """Load every Qt module Lmonitor imports from the finished folder. A file too many was taken out of the first
+    1.42.0 and the program did not start: such a build must stop here."""
+    r = subprocess.run([sys.executable, "-c", CHECK, os.path.join(os.path.abspath(folder), "_internal")], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit("The trimmed program can not load Qt:\n" + r.stderr[-1500:])
+    print("Qt loads from the trimmed folder")
+
+
 if __name__ == "__main__":
     trim(sys.argv[1])
+    check(sys.argv[1])
