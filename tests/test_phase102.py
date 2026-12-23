@@ -104,7 +104,7 @@ chk("the same numbers: no best", not any(c["best"] for r in m["rows"] if r["labe
 chk("another game cannot be beside it", not R.compare_many(s(1), [s(2), s(3, game="x.exe")])["ok"])
 
 from lmonitor.qt.tools import Tools as TL
-ns = type("N", (), {"_sess_open": None})()
+ns = type("N", (), {"_sess_open": None, "_sess_want": -1})()
 start = lambda ids: TL.sessionStart(ns, ids)
 chk("Sessions starts with the newest one", start([9, 8, 7]) == 9 and start([]) == -1)
 TL.sessionOpened(ns, 7, 9)

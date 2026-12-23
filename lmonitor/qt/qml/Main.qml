@@ -159,6 +159,7 @@ Window {
                   function onOpenPartChanged() { if (content.item && content.item.openPart === "") win.partDirect = false } }
     Connections { target: backend; function onPageRequested(name) { win.goTo(name) } }
     function goTo(name) { show(indexOfLabel(name), false) }
+    function openSession(id) { tools.sessionWanted(id); goTo("Sessions") }      // Back returns to the page it came from
     // Hardware > a part: Your PC opens with that part (once its drawing is ready)
     property string wantPart: ""
     function openPart(part) { var from = page; wantPart = part; show(0, false); partDirect = from !== 0; partTimer.tries = 0; partTimer.restart() }

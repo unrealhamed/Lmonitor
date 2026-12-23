@@ -201,6 +201,7 @@ class Backend:
     # live readings of the parts, only while the Your PC page is open (set by the window)
     yourpc_open = False
     _yp_io, _yp_io_t = None, 0.0
+    _fan_top = 0.0          # the fastest any fan turned since the start (the end of PC check's fan bars may not be under it)
     _fan_max = {}           # sensor fan -> the highest RPM seen this run (a fan that turned once is real)
     _fan_memo = {}          # fan channels: highest speed seen, which channels agree (hw_ident.fan_channels)
 
@@ -512,6 +513,7 @@ class Backend:
         fresh = {n: float(r) for n, r in fans if r is not None} if ft > self._graph_fan_t else {}
         if fresh:
             self._graph_fan_t = ft
+            self._fan_top = max(self._fan_top, *fresh.values())
         self.graphs.add(self.telemetry.snap, fresh, time.time())
 
     _asus_fans = None           # the ASUS driver answers (checked once)
@@ -2352,7 +2354,8 @@ class Backend:
             fans = []
         tests = self.cooling_test.load_all()    # each with its standing to the baseline (as on the Cooling test page)
         tests = [dict(x, rel=self._cooling_rel(x, tests)) for x in tests]
-        return {"sessions": [x["summary"] for x in rows], "cooling": self._cooling or {}, "tests": tests,
+        return {"sessions": [dict(x["summary"], ref={"id": x["id"], "name": self.game_name(x["game"]), "when": self._when(x["start"])}) for x in rows],
+                "fan_top": self._fan_top, "cooling": self._cooling or {}, "tests": tests,
                 "scan": list(self.scanner.issues or []),
                 "drives": drives, "history": hist, "fans": fans, "driver_old": old, "battery": batt,
                 "battery_wh": [round(bat["full_wh"], 1), round(bat["design_wh"], 1)] if bat.get("full_wh") and bat.get("design_wh") else None,

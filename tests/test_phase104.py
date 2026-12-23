@@ -128,6 +128,8 @@ fa = rd(*Q, "Lmonitor", "fa.js")
 chk("Persian texts", all('"%s":' % t in fa for t in (E.Optimizer.SAVER_TITLE, E.Optimizer.PRESETS[2][2], "Windows does not have this setting here.",
                                                    "Windows did not keep the change. Nothing was changed.")))
 # ---- PC check: one big number, what is left to say, and a picture (1.42.0)
+import types
+from lmonitor.qt.tools import Tools
 G = E.PartGrades
 _s = lambda t, r=60: {"c_temp": [0, t], "g_temp": [0, 60], "ram": [0, r]}
 cpu = G.chip("cpu", [_s(70)] * 5, {}, [], {})
@@ -142,7 +144,18 @@ ram = G.ram([_s(70, 95)] * 5)
 chk("PC check: memory almost full = its number is the reason", ram["grade"] == "B" and ram["fig"]["worst"] and not G.ram([_s(70)] * 5)["fig"]["worst"])
 fan = lambda fans, tests=(): next(p for p in G.build({"fans": fans, "tests": list(tests)})["parts"] if p["key"] == "fans")
 two = fan([("CPU fan", 2000), ("GPU fan", 3000)], [{"fan_max": 4000}])
-chk("PC check: each fan against the fastest it was seen", two["fig"]["v"] == "3000 rpm" and [f["part"] for f in two["fans"]] == [0.5, 0.75])
+chk("PC check: a fan seen faster than usual moves the end of the bar", two["fig"]["v"] == "3000 rpm" and [f["part"] for f in two["fans"]] == [0.5, 0.75] and two["fan_scale"] == 4000 and not two["fan_usual"])
+lap = next(p for p in G.build({"fans": [("CPU fan", 2800)], "tests": [{"fan_max": 2800}], "laptop": True})["parts"] if p["key"] == "fans")
+chk("PC check: the fastest speed seen is not full speed", lap["fan_scale"] == 6000 and lap["fan_usual"] and 0.4 < lap["fans"][0]["part"] < 0.5)
+_r = lambda i, t: {"c_temp": [0, t], "ram": [0, 60], "ref": {"id": i, "name": "G", "when": "x"}}
+_g = [_r(i, 60 + i) for i in range(5)] + [_r(9, None)]
+chk("PC check: each column knows its game, also when one was not measured", [r["id"] for r in G.chip("cpu", _g, {}, [], {})["refs"]] == [0, 1, 2, 3, 4]
+    and len(G.ram(_g)["refs"]) == len(G.ram(_g)["trend"]) == 6)
+_t = types.SimpleNamespace(_sess_open=(3, 9), _sess_want=-1)
+Tools.sessionWanted(_t, 5)
+chk("PC check: a click opens that session once, then the open one again", [Tools.sessionStart(_t, [9, 5, 3]), Tools.sessionStart(_t, [9, 5, 3])] == [5, 3])
+Tools.sessionWanted(_t, 77)
+chk("PC check: a deleted session is not asked for again", Tools.sessionStart(_t, [9, 5, 3]) == 3 and _t._sess_want == -1)
 chk("PC check: many fans: four bars, and the text says how many there are", len(fan([("Fan %d" % i, 900) for i in range(6)])["fans"]) == 4
     and "6 fans" in fan([("Fan %d" % i, 900) for i in range(6)])["fig"]["label"][0])
 chk("PC check: fans standing still", fan([("CPU fan", 0)])["fig"]["v"] == "0 rpm" and fan([("CPU fan", 0)])["fans"][0]["part"] == 0)

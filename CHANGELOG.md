@@ -6,6 +6,8 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 ## 1.42.0
 - PC check: each part shows one big number, what it means and a picture of it (a column for each game, or bars for drives, battery and fans).
   The page fills the window instead of leaving it half empty, and fits a small window almost without scrolling
+- PC check: a game's column stands out in every card and says which game it is; a click opens that session. The fan bars are drawn against a
+  usual full speed (6000 rpm on laptops, 3000 on desktops; more if yours turned faster), not against the fastest speed seen so far
 - PC check: one button checks everything: what slows the PC down right now, then every part. The two boxes on top became one narrow panel
   beside the parts, with how busy the PC is this moment
 - Sessions: the moments when FPS fell stand under the chart (beside it in a wide window); a click shows one on it. The sentence on top also says how long the game was slow

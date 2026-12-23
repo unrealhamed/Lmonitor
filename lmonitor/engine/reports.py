@@ -489,12 +489,13 @@ class PartGrades:
         return xs[len(xs) // 2] if xs else None
 
     @classmethod
-    def card(cls, key, rules, fig, trend, unit, none_line=None, chart=None):
+    def card(cls, key, rules, fig, trend, unit, none_line=None, chart=None, refs=()):
         """rules: [(grade or None, [en, fa], short [en, fa] or None, action or None)] - None grade = a plain line.
         fig (1.42.0): the card's one big number {"v": text, "label": [en, fa], "covers": [the lines it already says],
         "fine": what to say when an A has nothing else to say, "about": the reasons that are about this very number
         (then it takes the grade's colour)}; "say": the one or two sentences left for the card.
-        chart: the name [en, fa] of a trend by day / by test, drawn under the bars where there is room."""
+        chart: the name [en, fa] of a trend by day / by test, drawn under the bars where there is room.
+        refs: the game behind each point of the trend ({id, name, when}): a click on its column opens that session."""
         graded = [r for r in rules if r[0]]
         grade = max((r[0] for r in graded), default=None)        # "A" < "B" < "C"
         worst = next((r for r in graded if r[0] == grade), None) if grade in ("B", "C") else None
@@ -511,7 +512,7 @@ class PartGrades:
         if not say and fig.get("fine"):
             say = [fig["fine"]]
         return {"key": key, "grade": grade, "fig": {"v": fig["v"], "label": fig["label"], "worst": bool(worst) and worst[1] in covers + (fig.get("about") or [])} if fig else None, "say": say[:2],
-                "lines": lines[:4], "trend": trend[-cls.TREND:], "unit": unit, "chart": chart,
+                "lines": lines[:4], "trend": trend[-cls.TREND:], "refs": list(refs)[-cls.TREND:], "unit": unit, "chart": chart,
                 "why": worst[1] if worst else None, "short": worst[2] if worst else None,
                 "action": next((r[3] for r in graded if r[0] == grade and r[3]), None) if grade in ("B", "C") else None}
 
@@ -539,12 +540,21 @@ class PartGrades:
             if p["key"] == "storage":
                 p["bars"] = [{"name": d.get("mount") or d["name"], "free_gb": d.get("free_gb"), "total_gb": d.get("total_gb"), "free_pct": d["free_pct"]}
                              for d in f.get("drives") or [] if d.get("free_pct") is not None][:6]
-            elif p["key"] == "fans":            # 1.42.0: each fan now, against the fastest this PC's fans were seen
+            elif p["key"] == "fans":            # 1.42.0: each fan now, against full speed (FULL_RPM), not the fastest seen: that made a slow fan look full
                 seen = [(n, r) for n, r in f.get("fans") or [] if r is not None][:4]
-                top = max([r for _, r in seen] + [t.get("fan_max") or 0 for t in tests] + [1])
-                p["fans"] = [{"name": n, "rpm": int(r), "part": min(1.0, r / top)} for n, r in seen]
+                top = cls.fan_scale([r for _, r in seen] + [f.get("fan_top") or 0] + [t.get("fan_max") or 0 for t in tests], f.get("laptop"))
+                p["fans"], p["fan_scale"] = [{"name": n, "rpm": int(r), "part": min(1.0, r / top)} for n, r in seen], top
+                p["fan_usual"] = top == cls.FULL_RPM[bool(f.get("laptop"))]
         parts.sort(key=lambda p: cls.ORDER[p["grade"]])
         return {"parts": parts, "verdict": cls.verdict(parts), "extra": extra, "battery_note": note}
+
+    # No maker tells Windows the top speed of its fans. A usual one is the end of the bar, and the page says so
+    FULL_RPM = {True: 6000, False: 3000}        # laptop / desktop
+
+    @classmethod
+    def fan_scale(cls, seen, laptop):
+        """The speed at the end of the fan bars: the usual full speed, or more when these fans were seen faster."""
+        return max(cls.FULL_RPM[bool(laptop)], -(-int(max(seen, default=0)) // 500) * 500)
 
     # ---- the full scan's findings: into their part, or "Good to know"
     @staticmethod
@@ -682,7 +692,7 @@ class PartGrades:
                 rules.append(("B", ["Its memory (VRAM) was almost full in %d games. Lowering \"Texture quality\" in the game helps." % full,
                                     "حافظه‌اش (VRAM) در %d بازی تقریباً پر بود. پایین آوردن «کیفیت بافت» در بازی کمک می‌کند." % full],
                               ["VRAM gets full", "VRAM پر می‌شود"], None))
-        return cls.card(k, rules, fig, [round(t) for t in temps if t is not None], "°")
+        return cls.card(k, rules, fig, [round(t) for t in temps if t is not None], "°", refs=[s.get("ref") for s, t in zip(ss, temps) if t is not None])
 
     # ---- memory
     @classmethod
@@ -711,7 +721,7 @@ class PartGrades:
             rules.append(("A", ["There was always enough in your last %d games." % len(ss), "در %d بازی آخر همیشه کافی بود." % len(ss)], None, None))
         if fig.setdefault("about", None) is None:
             fig["about"] = [rules[-1][1]]
-        return cls.card("ram", rules, fig, [round(p) for p in have], "%")
+        return cls.card("ram", rules, fig, [round(p) for p in have], "%", refs=[s.get("ref") for s, p in zip(ss, peaks) if p is not None])
 
     # ---- drives
     FREE_C, FREE_B = 10, 20                     # % free: the Storage page and the scan (diag.LOW_FREE_PCT) use the same

@@ -207,6 +207,11 @@ class Tools(QObject):
     # ---- which session is open (until the app closes): the page is built again at every visit
     _sess_told = None               # the signature the page was told last
     _sess_open = None               # (its id, the newest id then)
+    _sess_want = -1                 # asked for by another page (a column in PC check)
+
+    @Slot(int)
+    def sessionWanted(self, sid):
+        self._sess_want = sid
 
     @Slot(int, int)
     def sessionOpened(self, sid, newest):
@@ -218,6 +223,9 @@ class Tools(QObject):
         ids = [int(i) for i in ids]
         if not ids:
             return -1
+        want, self._sess_want = self._sess_want, -1
+        if want in ids:
+            return want
         sid, newest = self._sess_open or (-1, -1)
         return sid if sid in ids and newest == ids[0] else ids[0]
 

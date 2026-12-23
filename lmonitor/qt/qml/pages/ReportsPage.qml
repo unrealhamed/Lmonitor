@@ -238,7 +238,7 @@ Item {
                             readonly property var bars: page.barsOf(modelData, tone)
                             readonly property int row: Math.floor(index / partGrid.columns)
                             readonly property int inRow: Math.min(partGrid.columns, partGrid.n - row * partGrid.columns)
-                            readonly property real need: pcCol.height + 32 + (games ? 78 : bars.length ? bars.length * 42 : 0)
+                            readonly property real need: pcCol.height + 32 + (games ? 78 : bars.length ? bars.length * 42 + (modelData.fan_scale ? 18 : 0) : 0)
                             width: (partGrid.width - 14 * (inRow - 1)) / inRow; height: partGrid.rowH(row) + partGrid.more
                             x: (index - row * partGrid.columns) * (width + 14)
                             y: { var t = 0; for (var r = 0; r < row; ++r) t += partGrid.rowH(r) + partGrid.more + 14; return t }
@@ -291,21 +291,21 @@ Item {
                             }
                             Item {                          // the picture of it: takes all the room that is left
                                 x: 16; y: pcCol.y + pcCol.height + 12; width: parent.width - 32; height: Math.max(0, parent.height - y - 16)
-                                Games { visible: pc.games; anchors.fill: parent; values: pc.games ? modelData.trend : []; color: pc.inf[2]; unit: modelData.unit || "" }
+                                Games { visible: pc.games; anchors.fill: parent; values: pc.games ? modelData.trend : []; refs: pc.games ? modelData.refs || [] : []; color: pc.inf[2]; unit: modelData.unit || "" }
                                 Item {                      // a tall window: how it went, day by day (or test by test), under the bars
                                     id: dayTrend
-                                    readonly property real room: parent.height - pc.bars.length * 46 - 14
+                                    readonly property real room: parent.height - pc.bars.length * 46 - 14 - scaleT.height
                                     visible: !pc.games && !!modelData.chart && (modelData.trend || []).length > 1 && room >= 80
                                     anchors.bottom: parent.bottom; width: parent.width; height: Math.min(130, room)
                                     Text { id: dtT; width: parent.width; elide: Text.ElideRight; text: page.both(modelData.chart); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8 }
-                                    PlainChart { y: dtT.height + 6; width: parent.width; height: parent.height - y; bare: true; unit: modelData.unit || ""
+                                    PlainChart { y: dtT.height + 6; width: parent.width; height: parent.height - y; bare: true; unit: modelData.unit || ""; hi: modelData.fan_scale || 0
                                                  series: dayTrend.visible ? [modelData.trend] : []; colors: [pc.inf[2]] }
                                 }
                                 Column {
-                                    objectName: "partBars"
-                                    readonly property real each: pc.bars.length ? Math.min(72, (parent.height - (dayTrend.visible ? dayTrend.height + 14 : 0)) / pc.bars.length) : 0
+                                    id: barCol; objectName: "partBars"
+                                    readonly property real each: pc.bars.length ? Math.min(72, (parent.height - scaleT.height - (dayTrend.visible ? dayTrend.height + 14 : 0)) / pc.bars.length) : 0
                                     visible: !pc.games && pc.bars.length > 0
-                                    width: parent.width; y: dayTrend.visible ? 0 : (parent.height - height) / 2
+                                    width: parent.width; y: dayTrend.visible ? 0 : (parent.height - scaleT.height - height) / 2
                                     Repeater { model: pc.bars
                                         Item { width: parent.width; height: parent.each
                                             readonly property real thick: Math.max(7, Math.min(14, height * 0.2))
@@ -315,6 +315,9 @@ Item {
                                                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.parent.thick; radius: height / 2; color: Tokens.track
                                                     Rectangle { visible: modelData.part > 0; height: parent.height; radius: height / 2; width: Math.max(height, parent.width * Math.min(1, modelData.part)); color: modelData.color } } } } }
                                 }
+                                Text { id: scaleT; objectName: "fanScale"; visible: pc.bars.length > 0 && !!modelData.fan_scale; height: visible ? implicitHeight + 4 : 0      // the maker does not tell the top speed: say what the bar means
+                                       y: barCol.y + barCol.height; width: parent.width; elide: Text.ElideRight; verticalAlignment: Text.AlignBottom; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8
+                                       text: modelData.fan_scale ? Tr.line(Tr.t("A full bar is") + " \u2066" + modelData.fan_scale + " rpm\u2069" + Tr.t(modelData.fan_usual ? ", a usual full speed for fans." : ", about the fastest these fans were seen.")) : "" }
                             }
                         }
                     }
@@ -329,27 +332,63 @@ Item {
         }
     }
 
-    // the last games, one column each with its number; the newest at the right, in Persian too (like every chart)
+    // the last games, one column each with its number; the newest at the right, in Persian too (like every chart). A column can be
+    // picked: with the mouse on it (or the arrow keys) it stands out in every card and says its game; a click opens that session
+    property int gameSel: -1                // the session of the picked column
+    function keep() { return {game: gameSel} }      // still marked after Back
+    function restore(k) { gameSel = k.game }
+    property int gameAt: -1                 // the one under the mouse or the keyboard
     component Games: Item {
         id: gm
         property var values: []
+        property var refs: []                // [{id, name, when}], one for each value
         property color color: Tokens.accent
         property string unit: ""
         readonly property bool none: values.length < 2       // no games yet: the empty places of the columns to come
         readonly property real step: width / Math.max(1, none ? 10 : values.length)
+        function ref(i) { return i >= 0 && refs[i] ? refs[i] : null }
+        readonly property int lit: page.gameAt >= 0 ? page.gameAt : page.gameSel
+        readonly property var litRef: { for (var i = 0; i < refs.length; ++i) if (refs[i] && refs[i].id === lit) return refs[i]; return null }
+        property int key: -1
+        function open(i) { var r = ref(i); if (!r || go.running) return; page.gameSel = r.id; go.sid = r.id; if (Motion.still) go.triggered(); else go.start() }
+        Timer { id: go; property int sid: -1; interval: 170; onTriggered: { page.gameAt = -1; page.Window.window.openSession(sid) } }      // the press is seen first
+        activeFocusOnTab: !none && refs.length > 0
+        Accessible.role: Accessible.List; Accessible.name: Tr.t("Your last games")
+        onActiveFocusChanged: { key = activeFocus && Motion.keys ? values.length - 1 : -1; page.gameAt = key >= 0 && ref(key) ? ref(key).id : -1 }
+        function move(d) { key = Math.max(0, Math.min(values.length - 1, (key < 0 ? values.length - 1 : key) + (Tr.rtl ? -d : d))); if (ref(key)) page.gameAt = ref(key).id }
+        Keys.onLeftPressed: move(-1)
+        Keys.onRightPressed: move(1)
+        Keys.onReturnPressed: open(key)
+        Keys.onSpacePressed: open(key)
+        FocusRing { gap: 4; radius: 8 }
         Repeater {
             model: gm.none ? 0 : gm.values
             Item {
+                id: gcol
+                objectName: "gameColumn"
                 readonly property bool last: index === gm.values.length - 1
+                readonly property var ref: gm.ref(index)
+                readonly property bool on: !!ref && ref.id === gm.lit
+                readonly property bool strong: gm.litRef ? on : last      // one column at a time carries the full colour
                 x: (Tr.rtl ? gm.values.length - 1 - index : index) * gm.step; width: gm.step; height: gm.height - 18
-                Rectangle { id: colR; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(40, parent.width - 5); radius: Math.min(5, width / 3)
-                            height: Math.max(3, (parent.height - 16) * Math.min(100, modelData) / 100); color: parent.last ? gm.color : Tokens.tint(gm.color, 0.38) }
+                Rectangle { id: colR; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; radius: Math.min(5, width / 3)
+                            width: Math.min(40, parent.width - 5) + (gcol.on ? Math.min(6, parent.width - 1 - Math.min(40, parent.width - 5)) : 0)
+                            height: Math.max(3, (parent.height - 16) * Math.min(100, modelData) / 100)
+                            color: gcol.strong ? gm.color : Tokens.tint(gm.color, 0.38)
+                            border.width: gcol.on ? 1 : 0; border.color: Tokens.tint(Tokens.text, 0.55)
+                            transformOrigin: Item.Bottom; scale: gcMa.pressed ? 0.93 : 1
+                            Behavior on width { NumberAnimation { duration: Motion.ms(160); easing.type: Easing.OutCubic } }
+                            Behavior on scale { NumberAnimation { duration: Motion.ms(140); easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Motion.ms(160) } } }
                 Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: colR.top; anchors.bottomMargin: 2; text: modelData + (parent.width > 34 ? gm.unit : "")
-                       color: parent.last ? Tokens.text : Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8; font.weight: parent.last ? Font.DemiBold : Font.Normal }
+                       color: gcol.strong ? Tokens.text : Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8; font.weight: gcol.strong ? Font.DemiBold : Font.Normal }
+                MouseArea { id: gcMa; anchors.fill: parent; enabled: !!gcol.ref; hoverEnabled: enabled; cursorShape: Qt.PointingHandCursor
+                            onContainsMouseChanged: { if (containsMouse) page.gameAt = gcol.ref.id; else if (gcol.ref && page.gameAt === gcol.ref.id) page.gameAt = -1 }
+                            onClicked: gm.open(index) }
             }
         }
-        Text { anchors.bottom: parent.bottom; width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8
-               text: gm.none ? Tr.t("The graph grows as you play.") : Tr.t("Each column is one game, the newest at the right.") }
+        Text { objectName: "gamesNote"; anchors.bottom: parent.bottom; width: parent.width; elide: Text.ElideRight; color: gm.litRef ? Tokens.sub : Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8
+               text: gm.none ? Tr.t("The graph grows as you play.") : gm.litRef ? Tr.line("\u2068" + gm.litRef.name + "\u2069  ·  " + Tr.t(gm.litRef.when)) : Tr.t("Each column is one game. Click one to open it.") }
         Repeater {
             model: gm.none ? 10 : 0
             Rectangle { x: index * gm.step + (gm.step - width) / 2; y: gm.height - 18 - height; width: Math.min(40, gm.step - 5); height: Math.max(3, (gm.height - 34) * 0.6); radius: Math.min(5, width / 3)
