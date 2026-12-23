@@ -32,6 +32,9 @@ QtObject {
     readonly property color glassStrong: light ? "#C2F8F9FB" : "#BD1E1F24"
     readonly property color menu: light ? "#F6F7FA" : "#26272C"      // menus and tips: solid, over anything
     readonly property color good: light ? "#2FB05A" : "#3CC46C"
+    // the same two as text: on white the plain ones are too pale to read (1.42.0)
+    readonly property color goodText: light ? "#1A7038" : good
+    readonly property color warnText: light ? "#855B00" : warn
     readonly property color hot: light ? "#EF7A22" : "#F28A33"
     readonly property color wallA: Qt.rgba(accent.r, accent.g, accent.b, light ? 0.20 : 0.24)
     readonly property color wallB: light ? Qt.rgba(1, 0.78, 0.66, 0.42) : Qt.rgba(0.46, 0.28, 0.55, 0.30)

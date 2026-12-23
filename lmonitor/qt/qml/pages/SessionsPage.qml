@@ -100,7 +100,10 @@ Item {
         t = m ? m[first ? 1 : 2] : first ? t : ""
         return Tr.lang === "fa" && t !== "" ? Tr.line(t) : t
     }
-    readonly property var stateColors: ({cap: Tokens.accent, gpu: Tokens.gpu, cpu: Tokens.cpu, power: Tokens.warn, thermal: Tokens.danger,
+    // 1.42.0: on this page green = good / faster and yellow = slower, so the reasons and the parts have colours of their own
+    readonly property color cpuTone: Tokens.cyan
+    readonly property color gpuTone: Tokens.violet
+    readonly property var stateColors: ({cap: Tokens.accent, gpu: gpuTone, cpu: cpuTone, power: Tokens.hot, thermal: Tokens.danger,
                                          loading: Tokens.dim, menu: Tokens.dim, pause: Tokens.dim, other: Tokens.lineStrong})
     readonly property var stateNames: ({cap: "FPS lock", gpu: "Graphics card", cpu: "Processor", power: "Power limit", thermal: "Heat",
                                         loading: "Loading", menu: "Menu", pause: "The game was behind another window", other: "Different reasons"})
@@ -121,7 +124,8 @@ Item {
                                       other: "No single reason: a mix, or something Lmonitor cannot see."})
     function mmss(s) { s = Math.max(0, Math.round(s || 0)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60)
                        return (h ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + s % 60).slice(-2) }
-    function fpsTone(t) { return t === "good" ? Tokens.good : t === "low" ? Tokens.warn : Tokens.sub }
+    function fpsTone(t) { return t === "good" ? Tokens.goodText : t === "low" ? Tokens.warnText : Tokens.sub }
+    function fpsMark(t) { return t === "good" ? "▲ " : t === "low" ? "▼ " : "" }      // not by colour alone
     function known(v) { return v !== null && v !== undefined && !isNaN(v) }
     function togglePick(id) { var o = Object.assign({}, picked); if (o[id]) delete o[id]; else o[id] = true; picked = o }
     function pickedIds() { return Object.keys(picked).map(function (x) { return parseInt(x) }) }
@@ -174,6 +178,11 @@ Item {
                    text: Tr.t("Every time you play, Lmonitor records it by itself and tells you how smooth the game was, and why.")
                    font.family: Tokens.font; font.pointSize: 9.2 }
             Item { objectName: "introClose"; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28
+                   activeFocusOnTab: true
+                   Accessible.role: Accessible.Button; Accessible.name: Tr.t("Close")
+                   Keys.onSpacePressed: backend.setSetting("ses_intro", false)
+                   Keys.onReturnPressed: backend.setSetting("ses_intro", false)
+                   FocusRing { gap: 0; radius: 8 }
                    Rectangle { anchors.fill: parent; radius: 8; color: introMa.containsMouse ? Tokens.fg(0.10) : "transparent" }
                    Icon { anchors.centerIn: parent; name: "x"; size: 13; color: introMa.containsMouse ? Tokens.text : Tokens.sub }
                    HintArea { id: introMa; text: "Close"; onClicked: backend.setSetting("ses_intro", false) } }
@@ -318,10 +327,10 @@ Item {
                             // a day header above the first session of each day
                             readonly property bool newDay: index === 0 || page.cur.sessions[index - 1].day !== se.day
                             readonly property real dayH: newDay ? 26 : 0
-                            readonly property real rowH: 44 + (se.note ? 14 : 0)
+                            readonly property real rowH: 44 + (se.note ? 16 : 0)
                             width: gcol.width; height: rowH + 2 + dayH
-                            Text { visible: row.newDay; x: 20; y: 9; text: Tr.lang === "fa" && row.se.day_fa ? Tr.t(row.se.day_fa) : Tr.t(row.se.day || ""); color: Tokens.dim
-                                   font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
+                            Text { visible: row.newDay; x: 20; y: 9; text: Tr.lang === "fa" && row.se.day_fa ? Tr.t(row.se.day_fa) : Tr.t(row.se.day || ""); color: Tokens.sub
+                                   font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
                             Rectangle { x: 8; y: row.dayH + 1; width: parent.width - 16; height: row.rowH; radius: 11
                                         border.width: listCard.activeFocus && listCard.mark === index ? 2 : 0; border.color: Tokens.accent
                                         color: row.isSel || row.isOther ? Tokens.accentA(row.isOther ? 0.18 : 0.10) : rma.containsMouse ? Tokens.well : "transparent" }
@@ -336,14 +345,14 @@ Item {
                                 Row {
                                     Text { color: page.fpsTone(row.se.tone); font.family: Tokens.font; font.pointSize: 8
                                            font.weight: row.se.tone === "good" || row.se.tone === "low" ? Font.DemiBold : Font.Normal
-                                           text: Tr.line((row.se.live ? Tr.t("recording now") + " · " : "")
+                                           text: Tr.line(page.fpsMark(row.se.tone) + (row.se.live ? Tr.t("recording now") + " · " : "")
                                                          + (page.known(row.se.avg_fps) ? Math.round(row.se.avg_fps) + Tr.t(" FPS avg") : Tr.t("FPS not measured"))) }
                                     Text { visible: page.known(row.se.low1); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8; text: "  ·  " }
                                     Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8
                                            text: page.known(row.se.low1) ? Tr.line("1% Low " + Math.round(row.se.low1)) : "" }
                                 }
                                 Text { visible: !!row.se.note; width: parent.width; elide: Text.ElideRight; text: row.se.note; textFormat: Text.PlainText
-                                       color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8 }
+                                       color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 }
                             }
                             Canvas {                          // its frame rate, small (finished sessions only)
                                 id: spark
@@ -383,10 +392,11 @@ Item {
             visible: page.toned && !page.selecting
             x: 6; width: parent.width - 12; spacing: 12
             Repeater {
-                model: [[Tokens.good, "Faster than this game's usual"], [Tokens.warn, "Slower than usual"], [Tokens.blue, "As usual, or at the FPS lock"]]
+                model: [["good", "Faster than this game's usual"], ["low", "Slower than usual"], ["", "As usual, or at the FPS lock"]]
                 Row { spacing: 6
-                      Rectangle { width: 10; height: 3; radius: 1.5; color: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
-                      Text { text: Tr.t(modelData[1]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8 } }
+                      Rectangle { visible: modelData[0] === ""; width: 10; height: 3; radius: 1.5; color: Tokens.blue; anchors.verticalCenter: parent.verticalCenter }
+                      Text { visible: modelData[0] !== ""; text: page.fpsMark(modelData[0]).trim(); color: page.fpsTone(modelData[0]); font.family: Tokens.font; font.pointSize: 8.2 }
+                      Text { text: Tr.t(modelData[1]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } }
             }
         }
         Item {                                               // delete what was picked
@@ -419,12 +429,12 @@ Item {
         }
         Rectangle {
             id: chip
-            readonly property color tone: gl.gr.status === "slower than usual" ? Tokens.warn : gl.gr.status === "faster than usual" ? Tokens.good : Tokens.sub
+            readonly property color tone: gl.gr.status === "slower than usual" ? Tokens.warnText : gl.gr.status === "faster than usual" ? Tokens.goodText : Tokens.sub
             visible: !!gl.gr.status && gl.gr.status !== "as usual"
             anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
             width: chipT.implicitWidth + 14; height: 20; radius: 6; color: Tokens.tint(tone, 0.13)
             Text { id: chipT; anchors.centerIn: parent; text: Tr.t(gl.gr.status || ""); color: chip.tone
-                   font.family: Tokens.font; font.pointSize: 7.6; font.weight: Font.DemiBold }
+                   font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
         }
     }
     MouseArea { visible: page.gamesOpen; z: 8; anchors.fill: parent; onClicked: page.gamesOpen = false; onWheel: function (w) { w.accepted = true } }
@@ -605,7 +615,7 @@ Item {
                                        onClicked: { page.suggested = -1; page.other = -1; listCard.forceActiveFocus() } }
                             }
                             Text { visible: page.other >= 0 && !!page.cmp.note; width: parent.width; wrapMode: Text.WordWrap
-                                   color: Tokens.warn; font.family: Tokens.font; font.pointSize: 9.4; text: Tr.t(page.cmp.note || "") }
+                                   color: Tokens.warnText; font.family: Tokens.font; font.pointSize: 9.4; text: Tr.t(page.cmp.note || "") }
                             Text { visible: page.cmp.ok === true; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
                                    text: Tr.line(Tr.t("Before: ") + Tr.t(page.cmp.before || "") + " (" + Tr.t(page.cmp.before_dur || "") + ")   ·   " + Tr.t("After: ") + Tr.t(page.cmp.after || "") + " (" + Tr.t(page.cmp.after_dur || "") + ")") }
                             Repeater { model: [["Your note, before: ", page.cmp.before_note], ["Your note, after: ", page.cmp.after_note]].filter(function (x) { return page.cmp.ok === true && !!x[1] })
@@ -614,7 +624,7 @@ Item {
                                 objectName: "cmpUnfair"
                                 visible: (page.cmp.unfair || []).length > 0
                                 width: parent.width; spacing: 6
-                                Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.warn; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold
+                                Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.warnText; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold
                                        text: Tr.t("This is not a fair comparison.") }
                                 Repeater { model: page.cmp.unfair || []
                                     Text { width: cCol.width; wrapMode: Text.WordWrap; text: page.both(modelData); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 } }
@@ -627,7 +637,7 @@ Item {
                                     width: cCol.width; height: 40
                                     Rectangle { width: parent.width; height: 1; color: Tokens.line }
                                     Text { y: 4; width: parent.width * 0.62; wrapMode: Text.WordWrap; text: Tr.t(modelData.text)
-                                           color: modelData.better === true ? Tokens.accent : modelData.better === false ? Tokens.warn : Tokens.text
+                                           color: modelData.better === true ? Tokens.goodText : modelData.better === false ? Tokens.warnText : Tokens.text
                                            font.family: Tokens.font; font.pointSize: 9.4; font.bold: modelData.better !== null }
                                     Text { y: 24; text: Tr.t(modelData.label); color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 12 }
                                     Text { anchors.right: parent.right; y: 10; text: Tr.rtl ? "\u2067\u2066" + modelData.before_text + "\u2069  ←  \u2066" + modelData.after_text + "\u2069\u2069" : modelData.before_text + "  →  " + modelData.after_text
@@ -699,9 +709,22 @@ Item {
                                        fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13 }
                                 Text { x: 14; y: 56; width: parent.width - 28; elide: Text.ElideRight; text: modelData[2]; color: Tokens.dim
                                        visible: modelData[1] !== null && modelData[1] !== undefined
-                                       font.family: Tokens.font; font.pointSize: 7.8 }
+                                       font.family: Tokens.font; font.pointSize: 8.2 }
                             }
                         }
+                    }
+                    Item {                                   // 1.42.0: against the last sessions played the same way (at a lock the FPS is always the same: its 1% Low)
+                        id: trendLine
+                        objectName: "trendLine"
+                        readonly property var it: !page.sm || !(page.sm.main === "cap" || !page.sm.usual) ? null
+                                                  : (page.rep.trend || []).filter(function (x) { return x.label === (page.sm.main === "cap" ? "1% Low" : "Average FPS") })[0] || null
+                        visible: it !== null
+                        width: parent.width; height: trendT.height
+                        Text { id: trendT; x: 4; width: Math.min(implicitWidth, parent.width - 28); wrapMode: Text.WordWrap; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold
+                               color: !trendLine.it ? Tokens.text : trendLine.it.better === true ? Tokens.goodText : trendLine.it.better === false ? Tokens.warnText : Tokens.text
+                               text: trendLine.it ? Tr.line(Tr.t(trendLine.it.label) + ": " + Tr.t(trendLine.it.text) + " · " + Tr.t("compared with your last " + page.rep.trend_n + " sessions like this one")) : "" }
+                        Icon { name: "info"; size: 13; anchors.left: trendT.right; anchors.leftMargin: 7; y: (trendT.height - height) / 2; color: trendMa.containsMouse ? Tokens.accent : Tokens.dim }
+                        HintArea { id: trendMa; text: "You may have been in another part of the game."; cursorShape: Qt.ArrowCursor; acceptedButtons: Qt.NoButton }
                     }
                     Flow {                                   // what is said nowhere else: time left out, this game's normal, latency, the screen
                         objectName: "smartChips"
@@ -716,10 +739,6 @@ Item {
                                 page.sm.usual && page.sm.usual.kind !== "above" ? [["graph", Tr.line(Tr.t("Usual without an FPS lock") + " ~" + Math.round(page.sm.usual.fps) + " FPS"),
                                                   Tr.line(Tr.t("From your other sessions of this game without an FPS lock: ") + page.sm.usual.n
                                                           + (page.sm.usual.capped ? " · " + Tr.t("with a higher FPS lock: ") + page.sm.usual.capped : ""))]] : [],
-                                // 1.42.0: against the last sessions played the same way (at a lock the FPS is always the same: its 1% Low)
-                                page.sm.main === "cap" || !page.sm.usual ? (page.rep.trend || []).filter(function (x) { return x.label === (page.sm.main === "cap" ? "1% Low" : "Average FPS") })
-                                    .map(function (x) { return ["graph", Tr.t(x.label) + ": " + Tr.t(x.text),
-                                                                Tr.t("Compared with your last " + page.rep.trend_n + " sessions of this game that were like this one. You may have been in another part of the game.")] }) : [],
                                 page.known(page.sm.lat_ms) ? [["bolt", Tr.line(Tr.t("Delay until you see it") + " " + Math.round(page.sm.lat_ms) + " ms"),
                                                                 Tr.t("How long it takes until your click shows on the screen. The game reports it (NVIDIA Reflex).")]] : [],
                                 page.sm.hz ? [["monitor", Tr.line(Tr.t("Screen") + " " + page.sm.hz + " Hz"), Tr.line(Tr.t("Your screen can show up to " + page.sm.hz + " frames a second."))]] : [])
@@ -753,8 +772,8 @@ Item {
                             InfoDot { id: chartDot; term: ({fps: "fps", ft: "ft"})[page.chartKind] || ""; x: chartSeg.width + 8; y: 8 }
                             Flow { id: chartKey; x: chartSeg.width + 34; y: 8; width: parent.width - x; spacing: 14; layoutDirection: Tr.rtl ? Qt.LeftToRight : Qt.RightToLeft
                                   Repeater {
-                                      model: chartBox.temps ? [[Tokens.cpu, Tr.t("Processor")], [Tokens.gpu, Tr.t("Graphics")]]
-                                             : chartBox.ft ? [[Tokens.blue, Tr.t("Slowest frames")]].concat(chartBox.med ? [[Tokens.gpu, Tr.t("Usual frames")]] : [])
+                                      model: chartBox.temps ? [[page.cpuTone, Tr.t("Processor")], [page.gpuTone, Tr.t("Graphics")]]
+                                             : chartBox.ft ? [[Tokens.blue, Tr.t("Slowest frames")]].concat(chartBox.med ? [[Tokens.sub, Tr.t("Usual frames")]] : [])
                                              : [[Tokens.blue, Tr.t("This session")]].concat(
                                                                   page.known(page.rep.low1) ? [[Tokens.text, Tr.t("1% Low"), "dash"]] : [],
                                                                   (chartBox.ch.drops || []).length ? [[Tokens.danger, Tr.t("FPS fell suddenly"), "dot"]] : [])
@@ -772,7 +791,7 @@ Item {
                             width: parent.width; height: 216; fill: !chartBox.ft        // the frame time is a line: a filled block said nothing
                             series: chartBox.temps ? [chartBox.ch.c_temp, chartBox.ch.g_temp]
                                     : chartBox.ft ? (chartBox.med ? [chartBox.ch.ft, chartBox.ch.ft_med] : [chartBox.ch.ft]) : [chartBox.ch.fps]
-                            colors: chartBox.temps ? [Tokens.cpu, Tokens.gpu] : [Tokens.blue, Tokens.gpu]
+                            colors: chartBox.temps ? [page.cpuTone, page.gpuTone] : [Tokens.blue, Tokens.sub]
                             lo: chartBox.temps ? 40 : 0; hi: chartBox.temps ? 100 : 0
                             unit: chartBox.temps ? "°" : chartBox.ft ? " ms" : " FPS"; minutes: chartBox.ch.mins || 0
                             states: chartBox.runs.map(function (r) { return [r[1], r[2], page.stateColors[r[0]] || Tokens.line, page.leftOut(r[0]) ? 0.45 : 0.9] })
@@ -836,9 +855,9 @@ Item {
                                             Row { spacing: 8; width: parent.width
                                                 Text { text: dg.many ? Tr.line(Tr.t("in total") + " " + dg.span(modelData.secs)) : dg.line(dg.items[0]); color: Tokens.text
                                                        font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold }
-                                                Rectangle { readonly property color tone: modelData.conf === "high" ? Tokens.good : modelData.conf === "medium" ? Tokens.accent : Tokens.dim
+                                                Rectangle { readonly property color tone: modelData.conf === "high" ? Tokens.accent : Tokens.sub
                                                             width: confT.implicitWidth + 14; height: 18; radius: 6; color: Tokens.tint(tone, 0.14); anchors.verticalCenter: parent.verticalCenter
-                                                            Text { id: confT; anchors.centerIn: parent; color: parent.tone; font.family: Tokens.font; font.pointSize: 7.4; font.weight: Font.DemiBold
+                                                            Text { id: confT; anchors.centerIn: parent; color: parent.tone; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold
                                                                    text: Tr.t(modelData.conf === "high" ? "sure" : modelData.conf === "medium" ? "likely" : "not known") } } }
                                             Text { width: parent.width; wrapMode: Text.WordWrap; text: page.both(modelData.text); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9 }
                                             Text { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: modelData.tip ? page.both(modelData.tip) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
@@ -958,7 +977,7 @@ Item {
                             Repeater {
                                 model: page.rep.trend || []
                                 ListRow { first: index === 0; title: modelData.label; note: modelData.text
-                                          noteColor: modelData.better === true ? Tokens.good : modelData.better === false ? Tokens.warn : Tokens.sub }
+                                          noteColor: modelData.better === true ? Tokens.goodText : modelData.better === false ? Tokens.warnText : Tokens.sub }
                             }
                         }
                         Repeater {                           // every measured number, in cards (1.41.1); nothing the report shows on top
@@ -983,7 +1002,7 @@ Item {
                                             Text { x: 14; y: 30; width: parent.width - 28; elide: Text.ElideRight; text: Tr.t(modelData.value); color: Tokens.text
                                                    font.family: Tokens.fontDisplay; font.pixelSize: modelData.value.length > 14 ? 14 : 19; font.weight: Font.Bold }
                                             Text { x: 14; y: 57; width: parent.width - 28; elide: Text.ElideRight; text: Tr.t(modelData.note); color: Tokens.dim
-                                                   font.family: Tokens.font; font.pointSize: 7.8 }
+                                                   font.family: Tokens.font; font.pointSize: 8.2 }
                                             Rectangle { visible: modelData.frac !== null && modelData.frac !== undefined; x: 14; y: 76; width: parent.width - 28; height: 3; radius: 1.5; color: Tokens.track
                                                         Rectangle { height: 3; radius: 1.5; color: Tokens.accent; width: parent.width * (modelData.frac || 0) } }
                                         }

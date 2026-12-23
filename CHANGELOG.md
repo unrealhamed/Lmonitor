@@ -19,6 +19,8 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Sessions: the report goes from what happened to why to what you can do; slow moments with the same reason are one row
 - Sessions: "than usual" only counts sessions played the same way, and is said on top when the game ran at an FPS lock
 - Sessions: Tab, Up / Down and Enter pick a game and a session
+- Sessions: green and yellow only mean faster / better and slower / worse; the reasons and the parts have colours of their own, an arrow
+  says faster / slower without colour, no tiny text, darker green and yellow words in the light theme
 - Back returns to the same place of a page (its scroll, the Hardware tab, the chosen session) and closes an opened part of the
   drawing first
 - Fixed: Alt + Left did nothing

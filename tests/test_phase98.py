@@ -166,7 +166,11 @@ chk("suggested: the last one before it, else the first after it, never a short, 
 dr = lambda t, s, tip=None: {"text": [t, t], "conf": "medium", "secs": s, "at": s, "ref": 60, "low": 20, "tip": tip}
 gr = R.drop_groups([dr("a", 2, ["T", "T"]), dr("b", 9), dr("a", 4, ["T", "T"])], [["T", "T"]])
 chk("drops by reason, the longest first, no tip twice", [(g["text"][0], g["secs"], len(g["items"]), g["tip"]) for g in gr] == [("b", 9, 1, None), ("a", 6, 2, None)])
-chk("the sentence against earlier sessions also shows at a lock with a known usual FPS", 'page.sm.main === "cap" || !page.sm.usual ? (page.rep.trend' in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor", "qt", "qml", "pages", "SessionsPage.qml"), encoding="utf-8").read())
+_sp = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor", "qt", "qml", "pages", "SessionsPage.qml"), encoding="utf-8").read()
+chk("the sentence against earlier sessions has a line of its own, also at a lock with a known usual FPS", 'objectName: "trendLine"' in _sp and '!(page.sm.main === "cap" || !page.sm.usual) ? null' in _sp)
+chk("green / yellow = faster / slower only: the reasons and parts have colours of their own, and an arrow says it without colour",
+    "gpu: gpuTone, cpu: cpuTone, power: Tokens.hot" in _sp and "Tokens.gpu" not in _sp and "Tokens.cpu" not in _sp and "page.fpsMark(row.se.tone)" in _sp)
+chk("no text under 8 points; the intro closes with the keyboard", not __import__("re").search(r"pointSize: 7", _sp) and _sp.count('backend.setSetting("ses_intro", false)') == 3)
 import tempfile
 st = E.SessionStore(os.path.join(tempfile.mkdtemp(), "s.db"))
 one = {"game": "a.exe", "start": 1.0, "duration": 100.0}
