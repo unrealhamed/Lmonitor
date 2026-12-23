@@ -131,6 +131,7 @@ Item {
             Grid {
                 id: tiles
                 objectName: "looks"
+                Spot { name: "looks" }
                 width: parent.width; spacing: 12; columns: page.wide ? 4 : 2
                 readonly property real w: Math.floor((width - (columns - 1) * spacing) / columns)
                 Repeater {

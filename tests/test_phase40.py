@@ -117,14 +117,9 @@ for old in ("HwCard", "Ring", "StatCard", "UsageBar", "PerfChart", "Dot", "Gauge
         chk("unused component removed: " + old, False)
 chk("unused old components removed", True)
 fa = qml("Lmonitor", "fa.js")
-need = ("This PC", "Up time", "Battery", "Power plan", "Light", "Dark", "Text and button size", "Usage history", "Since start-up",
-        "A new look", "Light and dark", "A new Home", "Fewer, better settings")
+need = ("This PC", "Up time", "Battery", "Power plan", "Light", "Dark", "Text and button size", "Usage history", "Since start-up")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
-wn = E.WhatsNew.pending("1.18.6", "1.19.0")
-art = qml("components", "WhatsNewArt.qml")
-chk("What's new 1.19.0 with its own animations", wn and wn["version"] == "1.19.0"
-    and all(('art.kind === "%s"' % s["art"]) in art for s in wn["slides"]))
 chk("version 1.19.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 19, 0))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

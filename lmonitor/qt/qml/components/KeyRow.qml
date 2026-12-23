@@ -6,6 +6,7 @@ import "."                      // components/Text.qml: upright text in Persian
 // one. Used by Settings > Keyboard. lmonitor/qt/hotkey.py listens; a key others use too is asked about first.
 ListRow {
     id: root
+    Spot { name: "key"; part: root }
     readonly property var pick: backend.keyPicker
     readonly property bool wait: pick.state === "wait"
     readonly property bool ask: pick.state === "ask"

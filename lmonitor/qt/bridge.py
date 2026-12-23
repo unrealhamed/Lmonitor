@@ -87,7 +87,6 @@ class Bridge(QObject):
         self.hud_hosts = []                      # HudHost: the graph overlay (set by app.py)
         self._hud = [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
         self._live = {}                          # the window's small live charts (live_view)
-        self._hud_page = False                   # the first-run screens show the graph overlay (live)
         self._graph_fast = False                 # a page shows real-time charts
         self.tools = Tools(backend, self, self)
         self.tools.pause(not self._ui_visible)        # started at sign-in: only the tray
@@ -621,7 +620,7 @@ class Bridge(QObject):
             # at their normal pace, so the charts have no holes when you come back
             busy = (self._ui_visible or (self.host is not None and self.host.wanted()) or self._hud_wanted()
                     or self._b.cooling_test.state == "running")     # 1.41.0: every second while the cooling test runs
-            self._b.idle = not busy and not self._hud_page and not getattr(self._b, "graph_fast", False)
+            self._b.idle = not busy and not getattr(self._b, "graph_fast", False)
             period = self._b.telemetry.interval if busy else self.HIDDEN_PERIOD
             # the time spent reading counts, so the readings stay evenly spaced
             self._wake.wait(max(0.05, period - (time.monotonic() - started)))
@@ -672,12 +671,12 @@ class Bridge(QObject):
                     self._bar_game = bool(game)
                     wait = self.BAR_FPS_PERIOD if game else max(0.5, float(b.settings["refresh"]))
                 b.graph_fast = self._graph_fast and self._ui_visible and not self._covered
-                if hud or self._hud_page or b.graph_fast:
-                    # the graph overlay (or its settings page): new data once per reading -
+                if hud or b.graph_fast:
+                    # the graph overlay: new data once per reading -
                     # once a second, or 4x a second in real time
                     if b.hud_tick():
                         live = b.live_view() if b.graph_fast else None
-                        self._hud_sampled.emit({"views": b.hud_views() if hud or self._hud_page else None, "live": live})
+                        self._hud_sampled.emit({"views": b.hud_views() if hud else None, "live": live})
                     wait = min(wait, b.hud_period() / 5)
             except Exception:
                 Logger.error("qt overlay sampler")
@@ -740,21 +739,6 @@ class Bridge(QObject):
     def huds(self):
         """Charts of the graph overlay (new data once per reading while one is shown)."""
         return self._hud
-
-    def _hud_now(self):
-        try:
-            return self._b.hud_views()
-        except Exception:
-            Logger.error("hud preview")
-            return [dict(self.HUD_EMPTY)]
-
-    @Slot(bool)
-    def setHudPageOpen(self, on):
-        """The first-run screens show the graph overlay with live numbers: read its values while they are open."""
-        self._hud_page = self._b.hud_page_open = bool(on)
-        self._ov_wake.set()
-        if on:
-            self._on_hud(self._hud_now())
 
     @Property("QVariantList", notify=settingsChanged)
     def hudStyles(self):
@@ -912,7 +896,7 @@ class Bridge(QObject):
             self._wake.set()
 
 
-    # ---- What's new: shown once after an update (components/WhatsNew.qml)
+    # ---- What's new: shown once after an update (components/Tour.qml)
     _wn = None
 
     @Property("QVariantMap", constant=True)
@@ -927,14 +911,21 @@ class Bridge(QObject):
 
     @Property("QVariantMap", constant=True)
     def whatsNewLatest(self):
-        """The newest What's new, for the button on the About page."""
+        """The newest What's new, for Settings and About."""
+        from lmonitor.engine import AppInfo, WhatsNew
+        return WhatsNew.latest(AppInfo.VERSION)
+
+    @Property("QVariantList", constant=True)
+    def tourSteps(self):
         from lmonitor.engine import WhatsNew
-        e = WhatsNew.ENTRIES[0] if WhatsNew.ENTRIES else None
-        return {"version": e["version"], "since": e["since"], "slides": [dict(x) for x in e["slides"]]} if e else {}
+        return WhatsNew.tour()
 
     @Slot()
     def whatsNewDone(self):
+        """The welcome, the tour or What's new was closed: neither comes by itself again (also not after Settings > Reset)."""
         self._b.whats_new_seen()
+        if self._b.set_setting("onboard", "done"):
+            self.settingsTouched()
 
     # ---- network usage (Home > Network): Windows' own records, read when the view opens
     @Property("QVariantMap", notify=netUsageChanged)
@@ -1137,7 +1128,7 @@ class Bridge(QObject):
 
     def _update_hints(self):
         d, gaps = self._d, []
-        can = d.get("can") or {}                # Backend.readable: the first-run screens ask the same
+        can = d.get("can") or {}                # Backend.readable: the tour's last card asks the same
         if d.get("ready"):
             gaps = [{"k": k, "t": t} for k, t in (("cpu", "CPU temperature"), ("gpu", "GPU temperature"), ("fps", "FPS"))
                     if can.get(k) == "missing"]
@@ -1207,16 +1198,10 @@ class Bridge(QObject):
         if self._b.set_overlay_on(on):
             self.settingsTouched()
 
-    # ---- the first-run screens (components/Onboarding.qml, 1.41.0): a new install only
+    # ---- the welcome and the guided tour (components/Tour.qml): a new install only
     @Property(bool, notify=settingsChanged)
     def onboardPending(self):
         return self._b.settings["onboard"] == "pending"
-
-    @Slot()
-    def onboardDone(self):
-        """Finished or skipped: never shown again (also not after Settings > Reset)."""
-        if self._b.set_setting("onboard", "done"):
-            self.settingsTouched()
 
     # ---- 1.41.0: report a new error - the person reads the whole text first, GitHub opens only on a click
     @Slot(result=str)

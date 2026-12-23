@@ -53,10 +53,8 @@ chk("page switches part without going out", "function switchPart(p)" in page and
 chk("the detail is above the 'go back' click area", "z: 16" in page)
 
 import lmonitor.engine as E
-e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.23.2")
-chk("What's new 1.23.2", len(e["slides"]) == 3)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("Persian texts", all('"%s":' % k for k in ("estimated", "Heatsink, a guess", "Heatsink temperature")) and '"Heatsink, a guess":' in fa)
+chk("Persian texts", all('"%s":' % k for k in ("estimated", "Heatsink, a guess")) and '"Heatsink, a guess":' in fa)
 chk("version 1.23.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 23, 2))
 
 print("\n%d passed, %d failed" % (ok, bad))

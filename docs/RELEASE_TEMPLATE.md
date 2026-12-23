@@ -35,11 +35,14 @@ Rules:
 - Attach **both** `Lmonitor_Setup_X.Y.Z.exe` and `lmonitor-update.json` of the same build. Never tick *Pre-release*: the update check only reads the latest release.
 - Add a short `## X.Y.Z` part at the top of `CHANGELOG.md` (`tools/dev.py release` checks for it).
 
-## The in-app *What's new* (`WhatsNew.ENTRIES` in `lmonitor/engine/appinfo.py`)
+## The in-app *What's new* (`lmonitor/data/whatsnew.json`)
 
-- **3 - 5 slides at most**, only what the user can see or feel: a new feature, a visible improvement, an important fix they would have noticed.
-- Each slide: a short **title** and **one sentence** of text, in English and in Persian (`lmonitor/qt/qml/Lmonitor/fa.js`), plus an animation (`anim`) where it helps.
+- Add **one block at the top of `versions`**; no code changes. `{"version": "X.Y.Z", "items": [ ... ]}`
+- **3 - 6 items**, only what the user can see or feel: a new feature, a visible improvement, an important fix they would have noticed.
+- Each item: `icon` (a name of `icons.js`), `title` and one plain sentence `text` (both `[English, Persian]`), `page` (its label in `Main.qml`) and
+  `spot` (the part the tour points at; several names = the first one on screen).
+- A part without a name yet: put `Spot { name: "my.part" }` inside it in its QML file.
 - Never mention internals, refactors, tests, timers, file names or version numbering.
 - An update with nothing the user can see gets **no** What's new entry - it just updates quietly.
-- It is shown once after the update, can be skipped, and stays reachable from *Settings > About > What's new*.
-- Tests 76 / 78 check the order of the entries (newest first).
+- It is shown once after the update, can be skipped, and stays reachable from *Settings > What's new in this version* and *About*.
+- Test 103 checks the pages, parts, icons, both languages and the order (newest first).

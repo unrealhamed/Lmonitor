@@ -117,11 +117,9 @@ chk("no pointer tilt of the drawing", "rotX" not in page)
 
 # ---- version, What's new, Persian
 chk("version 1.28.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 28, 0))
-w = E.WhatsNew.pending("1.23.2", "1.28.0")
-chk("What's new: 1.28.0 first; retired 3D slides never shown", w["slides"][0]["title"] == "A clearer desktop map" and not any("3D" in s["title"] for s in w["slides"]))
 fa = read(*Q, "Lmonitor", "fa.js")
 chk("Persian texts", all('"%s":' % k in fa for k in ("Usage history and details", "IPv4 address", "Model cannot be found out", "Case fans",
-                                                     "This drawing shows the usual layout of this laptop model. It was not drawn from your own device.", "A clearer desktop map", "MOTHERBOARD")))
+                                                     "This drawing shows the usual layout of this laptop model. It was not drawn from your own device.", "MOTHERBOARD")))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

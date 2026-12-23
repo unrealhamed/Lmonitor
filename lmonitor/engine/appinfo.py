@@ -3,6 +3,7 @@
 Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in behaviour).
 No window code lives here."""
 import json
+import os
 import threading
 import time
 try:
@@ -13,254 +14,27 @@ from lmonitor.engine.base import Logger, powershell
 
 
 class WhatsNew:
-    """What a version added, shown once after installing it: a box in the middle of the
-    window with a short animation per item (lmonitor/qt/qml/components/WhatsNew.qml).
+    """What each version added, shown once after an update (lmonitor/qt/qml/components/Tour.qml): a card with the titles,
+    and a short walk to the new parts. The texts and the places are in lmonitor/data/whatsnew.json, the guided tour of a new
+    install in lmonitor/data/tour.json. A version without a block there shows nothing."""
+    DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
-    For a new feature release add an entry at the top: version, the version it is compared
-    with, and one slide per change. "art" picks the animation (netusage, hours, meter,
-    frametime, smooth - or "generic"); "kind" is "new" or "fix". A version without an entry
-    shows nothing. Texts are English; Persian ones are in fa.js."""
-    ENTRIES = (
-        {"version": "1.42.0", "since": "1.41.0", "slides": (       # (1.41.1 was never public: its slides are here)
-            {"art": "report", "kind": "new", "title": "How much FPS your PC really can do",
-             "text": "If a game has an FPS lock, Sessions tells you how much more your PC can do, and what the lock gives you in return: less heat."},
-            {"art": "parts", "kind": "new", "title": "A grade for each part of your PC",
-             "text": "PC check gives each part A, B or C, says why in plain words, and shows the one thing you can do."},
-            {"art": "card", "kind": "new", "title": "Everything about the overlay is on one page",
-             "text": "Pick a look, see it right there, and set it up under it. You can also choose your own key to show or hide it."},
-            {"art": "simple", "kind": "new", "title": "Every word explained",
-             "text": "The app now speaks plainly. Next to FPS, 1% Low and other terms there is a small i: click it for a one-line meaning."},
-            {"art": "pipes", "kind": "new", "title": "A smarter cooling test",
-             "text": "It ends by itself when the temperature stops rising, and tells you if heat makes your PC slower."},
-        )},
-        {"version": "1.41.0", "since": "1.40.4", "slides": (
-            {"art": "smooth", "kind": "new", "title": "Your overlay in one click",
-             "text": "On the Overlay page, pick the look you like: a small bar, a full bar, a dashboard or a graph."},
-            {"art": "frametime", "kind": "new", "title": "Share a game as a picture",
-             "text": "The Share button in Sessions makes a picture with your FPS and temperatures. Nothing is sent anywhere."},
-            {"art": "pipes", "kind": "new", "title": "Does your PC stay cool?",
-             "text": "The cooling test (in Hardware) makes your PC work hard for a few minutes. Do it before and after cleaning the fans to see the difference."},
-            {"art": "frametime", "kind": "new", "title": "Why your game was slow",
-             "text": "Sessions tells you by itself what slowed a game down, for example heat or the graphics card."},
-            {"art": "yourpc", "kind": "new", "title": "Why a number is missing",
-             "text": "Sometimes you see \"--\" instead of a number. Click the small i next to it to see why and how to fix it."},
-        )},
-        {"version": "1.40.4", "since": "1.40.3", "slides": (
-            {"art": "pipes", "kind": "new", "title": "Is your cooling still as good?",
-             "text": "Hardware now compares your recent games with your PC's first month at the same power and load, and Home tells you when it is time to clean the fans."},
-            {"art": "yourpc", "kind": "new", "title": "Your laptop, by its exact name",
-             "text": "If your laptop is not in the list yet, its exact model is shown under the drawing, and one click asks us for its drawing."},
-            {"art": "yourpc", "kind": "fix", "title": "Drives on every PC",
-             "text": "SSDs and hard disks now show on every PC, with smooth read and write bars."},
-            {"art": "smooth", "kind": "new", "title": "Lighter on the processor",
-             "text": "Home now uses about half the processor on a fast screen, and Settings > Animations > Power saver saves even more."},
-        )},
-        {"version": "1.40.3", "since": "1.40.2", "slides": (
-            {"art": "pipes", "kind": "fix", "title": "More laptops find their own drawing",
-             "text": "Some laptops in the list, like the HP Victus 15, were not recognised because only one year of the model was known, and they showed the plain drawing. Every year that shares the same inside is now recognised."},
-        )},
-        {"version": "1.40.2", "since": "1.40.1", "slides": (
-            {"art": "pipes", "kind": "new", "title": "Each laptop drawn from its own inside",
-             "text": "26 laptop families now have their own drawing, made from photos of their real inside: fans, fins, heat pipes, memory, drives and battery where they really are. Asus, Lenovo, HP, Dell and Acer, from older best-sellers to gaming laptops. A model that is not in the list shows its parts only, with no made-up cooler."},
-            {"art": "yourpc", "kind": "fix", "title": "The update check works on older Windows",
-             "text": "On some older Windows PCs the update check failed with a certificate error. Lmonitor now carries its own list of trusted roots, so the check and the download work there too. A hard disk is now drawn as a disk."},
-        )},
-        {"version": "1.40.1", "since": "1.40.0", "slides": (
-            {"art": "yourpc", "kind": "fix", "title": "Older laptops are drawn as laptops",
-             "text": "On slow or busy PCs Windows sometimes answered too late, and older laptops were drawn as a desktop PC. Lmonitor now asks Windows and the firmware directly: the case, the lid and the battery. A battery that showed 255 % now shows --."},
-            {"art": "yourpc", "kind": "new", "title": "Home opens at once",
-             "text": "Lmonitor keeps the last reading of your parts, so the drawing is there as soon as the window opens. Changed or added a part? Settings > Read my PC again."},
-        )},
-        {"version": "1.40.0", "since": "1.31.5", "slides": (
-            {"art": "glass", "kind": "new", "title": "A new look for the whole window",
-             "text": "Lmonitor was drawn again: soft glass panels, a calmer sidebar with grouped pages, a Back button and Ctrl+K to find any page. Light, Dark or Like Windows, six accent colors, and Reduce transparency if you prefer solid panels."},
-            {"art": "lines", "kind": "new", "title": "Build your own chart",
-             "text": "On Graphs, add the lines you want - temperatures, usage, power, FPS, network or fan speed - hide one for a moment or take it away. Lines with the same unit share a scale; different units get their own band. Lmonitor remembers your chart."},
-            {"art": "pipes", "kind": "new", "title": "Hardware and your PC, closer to the real thing",
-             "text": "Hardware now lists every part with its live readings - click one to see it on the drawing. Laptops whose model Lmonitor knows are drawn from their real layout; others are marked as estimated. Personalize is now called Settings."},),
-         },
-        {"version": "1.31.5", "since": "1.31.4", "slides": (
-            {"art": "frametime", "kind": "fix", "title": "A smooth, true frame-time line",
-             "text": "The Card's frame-time line now shows the last two seconds of real frames on a fixed time scale. It glides along smoothly instead of jumping several times a second, and its height scale stays steady. The rings move smoothly to each new reading."},),
-         },
-        {"version": "1.31.4", "since": "1.31.3", "slides": (
-            {"art": "card", "kind": "new", "title": "The Card, redrawn",
-             "text": "The Card overlay was drawn again as a small, quiet widget: the FPS number and its frame-time line on top, CPU, GPU and RAM side by side with small rings below, and the temperatures next to their names. It is smaller and quieter, and its size and background are still yours to set."},
-            {"art": "meter", "kind": "fix", "title": "The update window fits",
-             "text": "In Persian the title of the required-update window ran out of its box. It fits now."},),
-         },
-        {"version": "1.31.3", "since": "1.31.2", "slides": (
-            {"art": "card", "kind": "new", "title": "A smaller Card, your size",
-             "text": "The Card overlay is much smaller and simpler now. Overlay > Card look sets its size and how see-through its background is - down to no background at all."},),
-         },
-        {"version": "1.31.2", "since": "1.31.1", "slides": (
-            {"art": "card", "kind": "new", "title": "The Card, as it was meant to look",
-             "text": "The Card overlay is now one fixed vertical card: FPS with its frame time and frame-time line, CPU and GPU temperature and load, and the RAM in use - each with a small ring. It has no options of its own for now."},
-            {"art": "meter", "kind": "fix", "title": "A clearer update",
-             "text": "The update bar now shows the real download: percent, megabytes, speed and the time left. The required-update window says plainly what happens and that your settings and game history are kept."},),
-         },
-        {"version": "1.31.1", "since": "1.31.0", "slides": (
-            {"art": "card", "kind": "fix", "title": "The card, redesigned",
-             "text": "The Card overlay now has one calm look: one typeface, white numbers, the same small name in every tile, blue rings for load and mint rings for temperature - amber or red only when a part is really warm or hot. The overlay is always in English, so no letters break over your game."},),
-         },
-        {"version": "1.31.0", "since": "1.30.1", "slides": (
-            {"art": "card", "kind": "new", "title": "A new overlay design: Card",
-             "text": "Overlay > Design > Card: a tile per group - a big FPS number with its frame time and frame-time line, rings for CPU and GPU load and temperature, RAM with its ring. It shows the same live numbers and warning colors as the bar; the bar stays the default."},
-            {"art": "frametime", "kind": "fix", "title": "Steadier, more honest numbers",
-             "text": "While you play, the CPU temperature, power and clock in the overlay are read every second instead of every two. Network speeds no longer freeze when Windows sets the clock back, and they show -- instead of old speeds when the network can't be read. \"Later\" on the update bar works again, and opening a game in Sessions picks its newest session without an error."},),
-         },
-        {"version": "1.30.1", "since": "1.30.0", "slides": (
-            {"art": "frametime", "kind": "fix", "title": "Every number keeps up",
-             "text": "Avg and 1% Low now follow the game: both are measured over the last 10 seconds and updated with every reading - Avg used to include every frame since the game started, menus and loading screens too. While you play, the bar reads the graphics card and the network every half second."},),
-         },
-        {"version": "1.30.0", "since": "1.29.0", "slides": (
-            {"art": "frametime", "kind": "fix", "title": "FPS in real time",
-             "text": "The overlay's FPS and frame time now follow the game within about 0.2 s. Windows used to hand the frames over once a second; Lmonitor now asks for them every tenth of a second while an overlay shows them. A program that draws to two windows no longer shows double the FPS."},
-            {"art": "meter", "kind": "new", "title": "GPU hot spot",
-             "text": "Next to the GPU temperature you now see the hot spot - the hottest point of the graphics chip - in the overlay, the graph overlay, the Graphs page, Your PC and the dashboard, when the card reports it."},
-            {"art": "design", "kind": "new", "title": "A cleaner overlay",
-             "text": "The overlay bar is redrawn: the numbers are big and bold, units and labels are small and quiet, and thin lines replace the separators. FPS stands out, and it reads at a glance."},
-            {"art": "simple", "kind": "fix", "title": "Sensible temperature colors",
-             "text": "Temperatures are colored by what each part can really take: white is normal, yellow warm, red hot and dark red at the part's limit. A processor, a graphics card, its hot spot and a drive each have their own limits - 60 °C is no longer red."},),
-         },
-        {"version": "1.29.0", "since": "1.28.2", "slides": (
-            {"art": "simple", "kind": "new", "title": "Why is my PC slow?",
-             "text": "PC check can now tell you what slows your PC down right now: the programs that keep the processor, memory or drives busy, Windows' own background work, heat limits and the power state - each in plain words with what you can do. It is also in the tray menu."},
-            {"art": "smooth", "kind": "fix", "title": "Lighter and quicker to start",
-             "text": "The window opens about half a second sooner, and Lmonitor uses 40 - 50 % less processor time in the background: an NVIDIA graphics card is no longer read twice."},
-            {"art": "simple", "kind": "fix", "title": "Clearer pages",
-             "text": "PC check counts only what needs your attention and lists the rest as good to know. The Hardware page shows your real network card instead of every virtual layer, and every fan Lmonitor can read. The tray menu speaks your language."},),
-         },
-        {"version": "1.28.2", "since": "1.28.1", "slides": (
-            {"art": "frametime", "kind": "fix", "title": "FPS that keeps up",
-             "text": "The FPS number now follows the newest frames, so a sudden drop shows up about as fast as Windows hands the frames over - not seconds later. A game that freezes shows it at once instead of keeping its last number."},
-            {"art": "meter", "kind": "new", "title": "Fan speeds in both overlays",
-             "text": "The overlay bar and the graph overlay can show every fan your PC reports, each with its name and speed. A fan whose sensor gives nothing shows \"--\", never a guess."},
-            {"art": "smooth", "kind": "fix", "title": "Smoother, lighter charts",
-             "text": "Charts no longer break up when they open or step in place: every value goes in once, at the time it was read, and CPU usage is really read four times a second in real time. Charts redraw only as often as their line moves, which halves the work of the 1-minute view."},),
-         },
-        {"version": "1.28.1", "since": "1.28.0", "slides": (
-            {"art": "simple", "kind": "new", "title": "A new look",
-             "text": "Lmonitor has a new logo: a chip with a live pulse running through it. You see it on the taskbar, the desktop shortcut, the installer and the start animation."},
-            {"art": "yourpc", "kind": "fix", "title": "Your real fans",
-             "text": "On desktop PCs the map draws the fans your motherboard actually reports turning - not a fixed number. A header that never turned is shown with a question mark, and the same fan read through two chips counts once. Every part, fans included, is now clicked exactly where it is drawn."},
-            {"art": "netusage", "kind": "fix", "title": "Network history that shows up",
-             "text": "The network usage page reads Windows' records even when Windows is writing to them at that moment. If they still cannot be read, it shows what Lmonitor measured itself instead of an empty page."},
-            {"art": "simple", "kind": "new", "title": "Signed updates",
-             "text": "Every update is now checked against a digital signature before it runs. When an update is important enough to be required, Lmonitor tells you why and installs it in one click."},),
-         },
-        {"version": "1.28.0", "since": "1.27.0", "slides": (
-            {"art": "yourpc", "kind": "new", "title": "A clearer desktop map",
-             "text": "The desktop PC on Home is built around the motherboard now: the processor, memory, M.2 drives and graphics card sit on it, the fans at the front, the power supply and drives in the bottom. Each part shows its own numbers; click one for everything about it."},
-            {"art": "yourpc", "kind": "new", "title": "Your laptop's own cooling",
-             "text": "The laptop drawing follows your model: one fan or two or three, where the fins and vents are, how the heat pipes run. Under the drawing it says how sure that is - your model's family, the fans your laptop reports, or a guess."},
-            {"art": "netusage", "kind": "new", "title": "Network details from Home",
-             "text": "Click Network on Home: both speeds live with the last minute, your connection (adapter, link speed, address), what was used today and since start-up, and the usage history per day, hour and program."},
-            {"art": "simple", "kind": "fix", "title": "The power supply, told straight",
-             "text": "The power supply is a part of its own now. Lmonitor shows its model only when the power supply or the PC's firmware really reports it, and otherwise says that it cannot be read - never the processor's and graphics card's power in its place."},
-            {"art": "intro", "kind": "fix", "title": "2D only: lighter and smoother",
-             "text": "The 3D view is gone, and with it about 20 MB of the program. The start animation of desktop PCs is 2D now, Home moves at 30 steps a second instead of 50, and on weak PCs the charts step 30 times a second: less work for old processors."},),
-         },
-        {"version": "1.27.0", "since": "1.26.0", "slides": ()},   # its 3D slides were removed with the 3D view
-        {"version": "1.26.0", "since": "1.25.0", "slides": (
-            {"art": "meter", "kind": "fix", "title": "SSD temperature without admin",
-             "text": "Your SSD's temperature now comes from Windows itself, so it shows even without administrator rights."},),
-         },
-        {"version": "1.25.0", "since": "1.24.0", "slides": (
-            {"art": "intro", "kind": "new", "title": "A launch intro for your PC",
-             "text": "When Lmonitor opens, your laptop or PC flies in, opens up and powers on, then lands right on the Home drawing. It is short after the first time; pick Full, Short or Off under Launch animation in Personalize. Any click or key skips it."},),
-         },
-        {"version": "1.24.0", "since": "1.23.2", "slides": (
-            {"art": "yourpc", "kind": "new", "title": "Shaped like your model",
-             "text": "Lmonitor reads your laptop's model (or your motherboard's size) and draws the inside the way that family is usually built: where the fans, vents and battery are."},
-            {"art": "dashboard", "kind": "new", "title": "Cleaner live cards",
-             "text": "CPU and GPU now show their load, temperature, clock and power with one clear line of the last minute. Storage took the place of video memory, and inside the laptop picture you can jump between CPU and GPU."},),
-         },
-        {"version": "1.23.2", "since": "1.23.1", "slides": (
-            {"art": "dashboard", "kind": "new", "title": "Live cards in your brand's colors",
-             "text": "CPU and GPU now show their load with a live chart of the last minute, in NVIDIA, AMD Radeon, Intel or Ryzen colors. The chart of an opened part moves live too."},
-            {"art": "exploded", "kind": "new", "title": "Heatsink temperature",
-             "text": "Open the CPU or the graphics card to see about how warm the heatsink is - estimated from the chips' temperature and power, and always marked as an estimate."},
-            {"art": "yourpc", "kind": "fix", "title": "A bigger, more real picture",
-             "text": "The drawing is larger in a normal-size window, the fans have real swept blades, and a click anywhere goes back from an opened part."},),
-         },
-        {"version": "1.23.1", "since": "1.23.0", "slides": (
-            {"art": "dashboard", "kind": "new", "title": "Live usage next to your PC",
-             "text": "Beside the drawing: CPU and GPU load, memory, video memory, network with a live 60-second chart and today's total, the system drive, and your last game session. The Overlay, Graph overlay and Start with Windows switches are back on Home."},
-            {"art": "yourpc", "kind": "new", "title": "Real fan speeds on ASUS laptops",
-             "text": "Lmonitor now reads the fans the way Armoury Crate does: the drawing turns them at their real speed, and they stand still when the laptop is cool enough to stop them."},
-            {"art": "report", "kind": "new", "title": "Ask an AI about your game",
-             "text": "Export for AI analysis saves one file with everything about a session - your hardware, the numbers, what Lmonitor noticed and every reading - plus a ready question. Give it to any AI chat for a full analysis. No user or PC name is in it."},),
-         },
-        {"version": "1.23.0", "since": "1.22.2", "slides": (
-            {"art": "yourpc", "kind": "new", "title": "Meet your PC",
-             "text": "Home now shows a live drawing of this computer, made from the parts Windows reports. Fans turn with their real speed, air and heat move, and every part shows its own reading."},
-            {"art": "exploded", "kind": "new", "title": "Look inside any part",
-             "text": "Click a part and the view flies in: the graphics card opens layer by layer, the processor shows every core, and memory, drives and the battery open up too. Back or Esc returns."},
-            {"art": "simple", "kind": "new", "title": "Your choice",
-             "text": "Prefer the cards? Personalize > Home page switches back to Classic. Motion follows Windows' animation setting, or pick Full or Reduced."},
-            {"art": "smooth", "kind": "fix", "title": "Lighter on your PC",
-             "text": "Moving pictures and charts are now drawn at most 50-60 times a second, also on 144 Hz screens: the same smooth look for about half the work."},
-            {"art": "report", "kind": "fix", "title": "Save as picture works again",
-             "text": "Saving a session report as a picture failed in the installed program. It works now, and it says where the picture went."},),
-         },
-        {"version": "1.22.0", "since": "1.21.4", "slides": (
-            {"art": "dashboard", "kind": "new", "title": "A smarter Home",
-             "text": "Home now opens with the state of your PC in four lines and Smart insights: the few things that matter, each with its reason. Start with Windows sits next to the overlay switches."},
-            {"art": "report", "kind": "new", "title": "One row per game",
-             "text": "Sessions groups every game into one row with how many times you played it. Open it with the arrow, and use Select to delete several at once. Alt-tabbing no longer splits a game into two sessions."},
-            {"art": "frametime", "kind": "new", "title": "What you can do",
-             "text": "Each report tells you what a change would probably do - lower settings, more RAM, a faster processor - from what your game measured. Directions, never made-up numbers."},
-            {"art": "simple", "kind": "fix", "title": "A tidier overlay",
-             "text": "The overlay's background now always fits its numbers, and left / right placement sits right against the edge of the screen."},),
-         },
-        {"version": "1.21.0", "since": "1.20.2", "slides": (
-            {"art": "simple", "kind": "fix", "title": "Starts with Windows - reliably",
-             "text": "If the Windows task for \"Start with Windows\" got lost, Lmonitor makes it again. And when the taskbar is not ready at sign-in, Lmonitor waits for it instead of running without an icon."},
-            {"art": "report", "kind": "new", "title": "Benchmark in one click",
-             "text": "Press Run a benchmark in Sessions and go back to your game: one minute is recorded the same way every time, so two runs are easy to compare."},
-            {"art": "frametime", "kind": "new", "title": "What limited your FPS",
-             "text": "Each report now says whether the graphics card, its power settings or something else set the frame rate - only as sure as the measurements allow."},
-            {"art": "design", "kind": "new", "title": "Your PC, your data",
-             "text": "The PC check report now lists your hardware, drivers and which sensors work. In About you can delete your history with one click."},),
-         },
-        {"version": "1.20.0", "since": "1.19.1", "slides": (
-            {"art": "report", "kind": "new", "title": "A report after every game",
-             "text": "Sessions now shows the main numbers first - FPS, 1% and 0.1% lows, temperatures, power - and what slowed the game down, in plain words. Compare two sessions to see if a change helped."},
-            {"art": "alerts", "kind": "new", "title": "Warnings that matter",
-             "text": "Lmonitor tells you when your PC gets too hot, slows down because of heat, runs out of memory or the frame rate drops a lot - once, not again and again. Turn it off on the Hardware page."},
-            {"art": "profiles", "kind": "new", "title": "Settings for each game",
-             "text": "Change the overlays while a game runs and that game keeps them. Next time it starts, they come back by themselves."},
-            {"art": "simple", "kind": "new", "title": "Honest numbers",
-             "text": "A sensor that stops answering shows as not available - never an old value. About now explains what Lmonitor keeps on your PC, and an update shows what it changes before you install it."},),
-         },
-        {"version": "1.19.0", "since": "1.18.6", "slides": (
-            {"art": "design", "kind": "new", "title": "A new look",
-             "text": "A calmer, cleaner design: flat cards, icons in the menu and clear colors, made for Windows."},
-            {"art": "lightdark", "kind": "new", "title": "Light and dark",
-             "text": "Pick Light or Dark in Personalize, with one of six accent colors. Both modes are designed with the same care."},
-            {"art": "dashboard", "kind": "new", "title": "A new Home",
-             "text": "Four clear cards with the temperature in the middle of each gauge, the network, and This PC: up time, battery and power plan."},
-            {"art": "simple", "kind": "new", "title": "Fewer, better settings",
-             "text": "Personalize and the overlay's look were simplified: no more themes, fonts, corner styles, glass or color pickers."},),
-         },
-        {"version": "1.18.5", "since": "1.18.0", "slides": (
-            {"art": "netusage", "kind": "new", "title": "Network usage",
-             "text": "Click the Network card on Home: how much you downloaded and uploaded in the "
-                     "last 1, 15 or 30 days - every day, every hour and every program."},
-            {"art": "hours", "kind": "new", "title": "Hour by hour, easy to read",
-             "text": "Pick a day and every hour gets one line: the time, the amount and a bar. "
-                     "Click an hour to see which programs used it."},
-            {"art": "meter", "kind": "new", "title": "Today, without waiting",
-             "text": "Windows writes its records late. Lmonitor now counts the newest hours itself, "
-                     "so today's usage shows right away."},
-            {"art": "frametime", "kind": "fix", "title": "Steady frame time",
-             "text": "The graph overlay no longer jumps to -- or shows holes in Frame time while "
-                     "the game runs at a steady frame rate."},
-            {"art": "smooth", "kind": "fix", "title": "Charts in one piece",
-             "text": "Real-time charts stay one line when you switch between pages."}),
-         },
-    )
+    @classmethod
+    def _read(cls, name, key):
+        try:
+            with open(os.path.join(cls.DATA, name), encoding="utf-8") as f:
+                return json.load(f)[key]
+        except Exception:
+            Logger.error("tour texts")
+            return []
+
+    @classmethod
+    def versions(cls):
+        return cls._read("whatsnew.json", "versions")
+
+    @classmethod
+    def tour(cls):
+        return cls._read("tour.json", "steps")
 
     @staticmethod
     def parse(v):
@@ -271,14 +45,17 @@ class WhatsNew:
 
     @classmethod
     def pending(cls, seen, current):
-        """What to show: {version, since, slides} for every entry newer than `seen` up to
-        `current` (newest first, slides joined), or None."""
+        """What to show: {version, items} of every version newer than `seen` up to `current` (newest first), or None."""
         s, c = cls.parse(seen or "0"), cls.parse(current)
-        got = [e for e in cls.ENTRIES if s < cls.parse(e["version"]) <= c]
-        if not got:
-            return None
-        slides = [dict(x) for e in got for x in e["slides"] if not x.get("gone")]   # "gone": a feature removed later
-        return {"version": got[0]["version"], "since": got[-1]["since"], "slides": slides} if slides else None
+        got = [e for e in cls.versions() if s < cls.parse(e["version"]) <= c]
+        items = [x for e in got for x in e["items"]]
+        return {"version": got[0]["version"], "items": items} if items else None
+
+    @classmethod
+    def latest(cls, current):
+        """The newest version that has something to show (Settings > What's new in this version)."""
+        return next(({"version": e["version"], "items": e["items"]} for e in cls.versions()
+                     if cls.parse(e["version"]) <= cls.parse(current)), {})
 
 
 # =============================================================== App info

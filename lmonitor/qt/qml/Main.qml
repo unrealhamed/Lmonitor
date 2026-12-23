@@ -125,7 +125,8 @@ Window {
         Motion.keys = Date.now() - pressedAt > 350
         if (!it || !it.activeFocusOnTab) { lastFocus = it; return }
         if (covered && inside(it, stage)) {
-            var box = wnOpen ? whatsNew : obOpen ? obLoader : palette.open ? palette : shareSid >= 0 ? shareLoader : why.visible ? why : errReport.visible ? errReport : null
+            if (tourOpen) { tourLoader.item.takeKeys(); return }
+            var box = palette.open ? palette : shareSid >= 0 ? shareLoader : why.visible ? why : errReport.visible ? errReport : null
             var to = box ? box.nextItemInFocusChain(true) : null
             if (to && inside(to, box)) to.forceActiveFocus()
             else if (lastFocus && lastFocus !== it) lastFocus.forceActiveFocus()
@@ -139,7 +140,7 @@ Window {
         else if (y + it.height + room > f.contentY + f.height) f.contentY = Math.min(Math.max(0, f.contentHeight - f.height), y + it.height + room - f.height)
     }
     // what lies over the page, and closing it: the same for Back and Esc (Esc never leaves a page)
-    readonly property bool blocked: introOn || wnOpen || obOpen || backend.update.mandatory === true      // they have buttons of their own
+    readonly property bool blocked: introOn || tourOpen || backend.update.mandatory === true      // they have buttons of their own
     readonly property bool covered: blocked || palette.open || why.visible || shareSid >= 0 || errReport.visible
     readonly property bool partOpen: !!content.item && content.item.objectName === "ypPage" && content.item.openPart !== ""
     readonly property bool innerOpen: !!content.item && content.item.inner === true
@@ -173,8 +174,8 @@ Window {
     Shortcut { sequence: "Alt+Left"; onActivated: win.goBack() }
     Shortcut { sequence: "Back"; onActivated: win.goBack() }
     Shortcut { sequence: "Escape"; enabled: !win.blocked && (win.covered || win.partOpen); onActivated: win.closeTop() }
-    Shortcut { sequence: "Ctrl+K"; onActivated: palette.toggle() }
-    Shortcut { sequence: "Ctrl+F"; onActivated: palette.toggle() }
+    Shortcut { sequence: "Ctrl+K"; enabled: !win.blocked; onActivated: palette.toggle() }
+    Shortcut { sequence: "Ctrl+F"; enabled: !win.blocked; onActivated: palette.toggle() }
     onPageChanged: {
         if (page !== 0) { partTimer.stop(); wantPart = ""; partDirect = false }
         why.close(); hint.owner = null                              // an open explanation belongs to the page that was left
@@ -205,11 +206,6 @@ Window {
     // Persian: the whole window is drawn mirrored (sidebar on the right, rows from the
     // right); every Text turns itself back (components/Text.qml), charts keep time
     // running left to right.
-    // "What's new": once after an update that added something; again from About
-    property var wnInfo: backend.whatsNew
-    property bool wnDone: false
-    readonly property bool wnOpen: shown && !wnDone && !!wnInfo.slides && wnInfo.slides.length > 0 && !introOn && backend.update.mandatory !== true
-
     // ---- the launch intro (intro2d/Intro2D.qml): over the window while the app loads behind it;
     // Home waits with its own entrance until the handoff (introHolding)
     readonly property var introPlan: backend.introPlan
@@ -224,15 +220,14 @@ Window {
         sideAnim.restart()
         if (content.item && content.item.handoffEntrance) content.item.handoffEntrance()
     }
-    function showWhatsNew() { wnInfo = backend.whatsNewLatest; wnDone = false }
 
     Item {
     id: stage
     opacity: win.introCover ? 0 : 1
     width: win.width / win.zoom; height: win.height / win.zoom
-    // the window goes out of focus (blurred) behind the What's new box; not with the
+    // the window goes out of focus (blurred) behind the share box; not with the
     // software renderer, which cannot draw effects
-    property real blurAmount: win.wnOpen || win.obOpen || win.shareSid >= 0 ? 1 : 0
+    property real blurAmount: win.shareSid >= 0 ? 1 : 0
     Behavior on blurAmount { NumberAnimation { duration: 260 } }
     layer.enabled: blurAmount > 0 && GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: stage.blurAmount }
@@ -469,7 +464,7 @@ Window {
     ErrorReport {                               // 1.41.0: a new error can be reported (never by itself)
         id: errReport
         z: 54
-        visible: win.shown && !win.introOn && (offered || reading)
+        visible: win.shown && !win.introOn && !win.tourOpen && (offered || reading)
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
     }
@@ -523,27 +518,48 @@ Window {
     }
     // closing the window while a mandatory update waits closes Lmonitor (not just to the tray)
     onClosing: function (close) { if (backend.update.mandatory === true) backend.quitApp() }
-    WhatsNew {
-        id: whatsNew
-        z: 50
-        width: win.width / win.zoom; height: win.height / win.zoom
-        transform: Scale { xScale: win.zoom; yScale: win.zoom }
-        info: win.wnInfo
-        open: win.wnOpen
-        onClosed: { win.wnDone = true; backend.whatsNewDone() }
+    // ---- the guided tour (components/Tour.qml, 1.42.0): the welcome of a new install, "What's new" after an update.
+    // It never comes by itself in the tray, under the intro, or while a game runs: it waits for the window.
+    property var tourNews: backend.whatsNew      // {version, items} not seen yet
+    readonly property bool tourWaits: backend.onboardPending || !!tourNews.items
+    readonly property bool tourMay: shown && !introHolding && !covered && !gaming && !backend.covered && content.status === Loader.Ready
+                                    && !!backend.dashboard && backend.dashboard.ready === true
+    readonly property bool tourOpen: tourLoader.active
+    readonly property bool tourReady: content.status === Loader.Ready && content.opacity > 0.3
+    readonly property Item pageScroller: content.item && content.item.scroller ? content.item.scroller : null
+    property string tourKind: ""
+    property var tourInfo: ({})
+    property bool tourAuto: false                // it came by itself
+    property var tourFrom: null                  // where the person was: the tour goes back there and leaves no trace in Back
+    Timer { interval: 900; running: win.tourMay && win.tourWaits && !win.tourOpen; onTriggered: win.openTour(win.tourNews.items ? "news" : "welcome", win.tourNews, true) }
+    onGamingChanged: if (gaming && tourOpen && tourAuto) tourLoader.item.end("wait")
+    function openTour(kind, info, auto) {
+        if (tourOpen || blocked) return
+        closeTop()
+        tourKind = kind; tourInfo = info || ({}); tourAuto = auto === true
+        tourFrom = {hist: hist.slice(), place: place()}
+        tourLoader.active = true
     }
-    // the first-run screens (1.41.0): a new install only, after the intro (components/Onboarding.qml)
-    property bool obDone: false
-    readonly property bool obOpen: shown && !obDone && backend.onboardPending && !introOn && !wnOpen && backend.update.mandatory !== true
-    Loader {
-        id: obLoader                            // the first-run screens: built only on a new install, while open
-        z: 51
-        active: win.obOpen
+    function showTour() { openTour("walk") }
+    function showWhatsNew() { var n = backend.whatsNewLatest; if (n.items) openTour("news", n) }
+    function tourPage(name) { show(indexOfLabel(name), true) }
+    function tourClosed(how) {
+        if (how !== "wait") { tourNews = ({}); backend.whatsNewDone() }       // shown once, however it ended
+        tourLoader.active = false
+        returning = tourFrom.place.page === page ? null : tourFrom.place
+        show(tourFrom.place.page, true); hist = tourFrom.hist; tourFrom = null
+        if (how === "later" && tourAuto) toast("You can see this again any time in Settings.")
+    }
+    Loader {                                     // built only while it is open
+        id: tourLoader
+        z: 59; active: false
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
-        sourceComponent: Onboarding {
-            open: true
-            onClosed: { win.obDone = true; backend.onboardDone() }
+        sourceComponent: Tour {
+            app: win; kind: win.tourKind === "walk" ? "" : win.tourKind; fresh: win.tourKind === "news"; version: win.tourInfo.version || ""
+            steps: win.tourKind === "news" ? win.tourInfo.items : backend.tourSteps.filter(function (s) { return !s.home || (s.home === "classic") === win.classicHome })
+            onClosed: function (how) { win.tourClosed(how) }
+            Component.onCompleted: if (win.tourKind === "walk") Qt.callLater(walk)
         }
     }
 }

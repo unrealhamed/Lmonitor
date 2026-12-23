@@ -113,6 +113,7 @@ Item {
                     onHereChanged: { Qt.callLater(part.retarget); if (here) pop.restart() }
                     Connections { target: nav; function onNarrowChanged() { part.retarget() } }
                     width: col.width; height: row.height + fold.height
+                    Spot { name: "nav." + g.key }
                     Item {                       // ---- the group's name
                         id: row
                         width: parent.width; height: 40
@@ -248,6 +249,7 @@ Item {
                                     MouseArea { id: siMa; anchors.fill: parent; enabled: g.open; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nav.app.show(modelData, false) }
                                 }
                             }
+                            Item { visible: fold.ovl; x: 34; y: list.sy(0) - 40; width: parent.width - x; height: 3 * 36 + 24; Spot { name: "nav.switches" } }
                             Text { visible: fold.ovl; x: 50; y: list.sy(0) - 38; height: 18; verticalAlignment: Text.AlignVCenter; opacity: fold.k
                                    text: Tr.t("On the game screen"); color: Tokens.dim; font.family: Tokens.font; font.pixelSize: 11 }
                             Repeater {           // the overlay's own switches
@@ -283,6 +285,7 @@ Item {
     }
 
     Card { anchors.fill: parent; radius: 20 }
+    Spot { name: "nav" }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }
     Flickable {
         id: fl
@@ -302,6 +305,7 @@ Item {
             }
             Rectangle {                          // search (Ctrl+K): every page by name
                 id: searchBtn
+                Spot { name: "search" }
                 width: parent.width; height: 34; radius: 10
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button; Accessible.name: Tr.t("Search")

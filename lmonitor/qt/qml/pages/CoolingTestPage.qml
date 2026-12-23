@@ -252,6 +252,7 @@ Item {
             Item {                                       // ---- before a test: the choices, and beside them "ready?" with the start button
                 id: setup
                 objectName: "coolSetup"
+                Spot { name: "cooling" }
                 visible: !page.running && !page.inner
                 readonly property bool wide: width >= 860
                 readonly property real rightW: wide ? Math.round(Math.max(330, Math.min(460, width * 0.38))) : width

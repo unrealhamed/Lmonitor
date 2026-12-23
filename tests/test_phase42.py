@@ -215,8 +215,6 @@ need = ("Settings for each game", "Warn me about problems", "Recent warnings", "
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("1.42.0: games are always recorded: no switch for it on the page", "sessionsOn" not in sess and "sessions_on" not in sess)
-wn = E.WhatsNew.pending("1.19.1", "1.20.0")
-chk("What's new for 1.20.0", wn and wn["version"] == "1.20.0" and len(wn["slides"]) >= 3)
 chk("version 1.20.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 20, 0))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

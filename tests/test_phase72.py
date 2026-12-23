@@ -148,11 +148,6 @@ if up is not None:
 
 # ---- 5. version and What's new
 chk("version 1.31.2 or later", tuple(int(x) for x in E.AppInfo.VERSION.split(".")) >= (1, 31, 2))
-e = [x for x in E.WhatsNew.ENTRIES if x["version"] == "1.31.2"][0]
-chk("What's new 1.31.2", len(e["slides"]) == 2)
-chk("What's new text in Persian", all('"%s":' % sl["title"] in fa and '"%s":' % sl["text"] in fa for sl in e["slides"]))
-art = read("lmonitor", "qt", "qml", "components", "WhatsNewArt.qml")
-chk("What's new art exists", all('"%s"' % sl["art"] in art for sl in e["slides"]))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

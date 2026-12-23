@@ -100,9 +100,6 @@ for k in ("Card look", "CARD SIZE", "BACKGROUND",
 
 # ---- 5. version and What's new
 chk("version 1.31.3 or later", tuple(int(x) for x in E.AppInfo.VERSION.split(".")) >= (1, 31, 3))
-e = [x for x in E.WhatsNew.ENTRIES if x["version"] == "1.31.3"][0]
-chk("What's new 1.31.3", len(e["slides"]) == 1)
-chk("What's new in Persian", all('"%s":' % sl["title"] in fa and '"%s":' % sl["text"] in fa for sl in e["slides"]))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

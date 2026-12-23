@@ -70,8 +70,6 @@ chk("the same rule as Sessions", "SAME_FPS, SAME_TEMP, SAME_POW = 3.0, 2.0, 3.0"
 ct = read(*Q, "pages", "CoolingTestPage.qml")
 chk("page: % of the baseline, dash for old tests, progress and end of the watching", 'page.vsText(modelData.rel); color: hot ? Tokens.danger : page.vsColor(modelData.rel)' in ct
     and "coolIdleBar" in ct and "idleWait >= 45" in ct and "coolVerdict" in ct)
-ob = read(*Q, "components", "Onboarding.qml")
-chk("first start: 'Checking...' ends", "waited >= 15" in ob and '"late"' in ob and '"off"' in ob)
 
 # ---- PC check
 G = E.PartGrades
@@ -92,8 +90,6 @@ chk("drive names without part numbers", [js.evaluate("(%s)(%s)" % (m.group(0).st
 chk("All details sits in the parts card", 'objectName: "allDetails"' in hw and "Disclose" not in hw)
 se = read(*Q, "pages", "SessionsPage.qml")
 chk("Sessions: arrows for Persian", "\u2190" in se or "\\u2190" in se)
-wn = read(*Q, "components", "WhatsNew.qml")
-chk("What's New runs from the right in Persian", "LayoutMirroring.enabled: Tr.rtl" in wn)
 it = read(*Q, "intro2d", "Intro2D.qml")
 chk("intro: the screen is dark, no white flash", "scr.bright" not in it and 'color: root.lt ? "#E9EDF2"' not in it)
 sc = read(*Q, "share", "ShareCard.qml")

@@ -503,10 +503,10 @@ class Settings:
                 "safe_mode": "auto",
                 # window look
                 "ui_scale": 100,
-                # the newest version whose "What's new" box was shown (see class WhatsNew)
+                # the newest version whose "What's new" was shown (see class WhatsNew)
                 "seen_version": "",
                 "scan_ver": "",                    # 1.41.0: the version the PC check's full scan last ran on (auto scan)
-                # the three first-run screens (components/Onboarding.qml, 1.41.0): "pending" only on a new
+                # the welcome and the guided tour (components/Tour.qml, 1.42.0): "pending" only on a new
                 # install (Settings.__init__), so people who update never see them
                 "onboard": "done",
                 "err_offer": True,      # 1.41.0: offer to report a new error (never sent by itself)
@@ -564,7 +564,7 @@ class Settings:
         self.existed = os.path.exists(Paths.CFG_FILE)    # False on a new install
         self.data = self._load()
         if not self.existed:
-            self.data["onboard"] = "pending"            # a new install: the first-run screens (1.41.0)
+            self.data["onboard"] = "pending"            # a new install: the welcome card and the guided tour
         self.game = ""          # the game whose own settings are in use right now
         self.base = {}          # the normal settings, kept while a game's are in use
 
@@ -961,7 +961,7 @@ class Settings:
         self.data.clear()
         self.data.update(deepcopy(self.DEFAULTS))
         self.data["seen_version"] = seen          # "Reset" must not show What's new again
-        self.data["onboard"] = onboard            # ... nor the first-run screens
+        self.data["onboard"] = onboard            # ... nor the welcome
 
 
 # =============================================================== Profiles

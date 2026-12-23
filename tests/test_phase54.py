@@ -87,9 +87,7 @@ chk("Sessions: button + where the file went", "tools.sessionAiExport(page.sel)" 
 # ---- Persian, What's new, version
 fa = read(*Q, "Lmonitor", "fa.js")
 chk("Persian texts", all('"%s":' % k in fa for k in ("Right now", "Last game session", "Save a file for an AI to read",
-                                                    "off: the laptop is cool", "Real fan speeds on ASUS laptops")))
-e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.23.1")
-chk("What's new 1.23.1", len(e["slides"]) == 3)
+                                                    "off: the laptop is cool")))
 chk("version 1.23.1 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 23, 1))
 
 print("\n%d passed, %d failed" % (ok, bad))

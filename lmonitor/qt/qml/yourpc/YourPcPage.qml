@@ -201,6 +201,7 @@ Item {
         clip: true
     Item {
         id: stage
+        Spot { name: "home" }
         x: 0; y: 0
         width: page.narrow ? page.width : page.width - page.panelW - 40
         height: page.narrow ? Math.max(300, Math.min(page.width * 0.56, scroller.height - 120)) : scroller.height

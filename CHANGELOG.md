@@ -4,6 +4,9 @@ What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.42.0
+- A guided tour for a new install: ten short steps, about a minute. After an update a card lists what is new and can show it to you. Both can be
+  seen again in Settings; they never open in the tray or while a game runs
+- Sessions: the small picture of a game's FPS in the list is shown only when the window is maximized or full screen; the arrow and its colour always
 - Sidebar: Home, Sessions, Overlay, Hardware, Graphs, Tools and Settings, with their pages under them; no tabs on top of the pages any more,
   the page's title shows where it is. The bar, the dashboard and the graph overlay each have their own switch there; in a small window the
   lists open beside the icons

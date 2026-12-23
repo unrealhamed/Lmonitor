@@ -1773,12 +1773,10 @@ class Backend:
                 "net_down", "net_up", "g_hot")
     HUD_FAST = {"g_use": True, "g_temp": True, "g_pow": True, "g_clk": True, "g_mem": True}
 
-    hud_page_open = False               # the settings page shows a live preview
-
     def _hud_active(self):
-        """Prefixes of the graph overlays that are switched on (all while the page is open)."""
+        """Prefixes of the graph overlays that are switched on."""
         S = self.settings
-        return [p for p in Settings.HUD_PREFIXES if S[p + "on"] or self.hud_page_open]
+        return [p for p in Settings.HUD_PREFIXES if S[p + "on"]]
 
     def hud_wants_fps(self):
         return any(k in ("fps", "ft") for p in self._hud_active() for k in self.settings[p + "items"])

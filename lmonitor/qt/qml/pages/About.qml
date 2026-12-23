@@ -81,8 +81,8 @@ Flickable {
                         Text { id: notes; x: 12; y: 10; width: parent.width - 24; wrapMode: Text.WordWrap; text: backend.update.notes || ""
                                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; lineHeight: 1.2 }
                     }
-                    Rectangle { width: parent.width; height: 1; color: Tokens.line; visible: !!backend.whatsNewLatest.slides }
-                    Pill { visible: !!backend.whatsNewLatest.slides; small: true; icon: "spark"; label: Tr.t("What's new"); onClicked: Window.window.showWhatsNew() }
+                    Rectangle { width: parent.width; height: 1; color: Tokens.line; visible: !!backend.whatsNewLatest.items }
+                    Pill { visible: !!backend.whatsNewLatest.items; small: true; icon: "spark"; label: Tr.t("What's new"); onClicked: Window.window.showWhatsNew() }
                 }
             }
         }

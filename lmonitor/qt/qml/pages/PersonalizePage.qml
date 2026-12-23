@@ -65,13 +65,21 @@ Item {
                         ListRow { icon: "bell"; title: "Warnings"; note: "Heat, a full drive, full RAM, a worn battery, falling FPS. Choose which ones you want."
                                   clickable: true; onClicked: Window.window.goTo("Hardware") }
                     }
+                    ListGroup {
+                        width: parent.width; title: "Get to know Lmonitor"
+                        ListRow { objectName: "tourAgain"; icon: "play"; title: "Show the tour again"; note: "The most useful parts, in about a minute."
+                                  clickable: true; chevron: true; onClicked: Window.window.showTour() }
+                        ListRow { objectName: "newsAgain"; icon: "spark"; title: "What's new in this version"; visible: !!backend.whatsNewLatest.items
+                                  clickable: true; chevron: true; onClicked: Window.window.showWhatsNew() }
+                    }
             }
             Column {
                 id: colB
+                Spot { name: "look"; part: lookBox }
                 x: col.two ? col.cw + 24 : 0; y: col.two ? 0 : colA.height + 28
                 width: col.cw; spacing: 28
                     ListGroup {
-                        width: parent.width; title: "Appearance"
+                        id: lookBox; width: parent.width; title: "Appearance"
                         ListRow { icon: "sun"; title: "Light or dark"; note: "The overlay in games always stays dark."
                                   Segmented { model: ["Light", "Dark", "Like Windows"]
                                               index: ["light", "dark", "auto"].indexOf(page.s.ui_mode)

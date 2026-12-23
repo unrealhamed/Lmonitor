@@ -78,9 +78,6 @@ chk("Persian title is short", '"Update Lmonitor to keep using it": "برای ا�
 
 # ---- 3. version and What's new
 chk("version 1.31.4 or later", tuple(int(x) for x in E.AppInfo.VERSION.split(".")) >= (1, 31, 4))
-e = [x for x in E.WhatsNew.ENTRIES if x["version"] == "1.31.4"][0]
-chk("What's new 1.31.4", len(e["slides"]) == 2)
-chk("What's new in Persian", all('"%s":' % sl["title"] in fa and '"%s":' % sl["text"] in fa for sl in e["slides"]))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

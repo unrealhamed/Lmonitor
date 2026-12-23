@@ -48,8 +48,8 @@ chk("the Network usage page shows the same number", v["bars"][-1]["text"] == v["
 S = Missing.state
 chk("readable: a reading / only no game in front = ok", S("cpu", {"cause": "admin"}, True) == "ok" and S("fps", {"cause": "nogame"}, False) == "ok")
 chk("readable: no admin = missing, still starting = wait", S("fps", {"cause": "admin"}, False) == "missing" and S("cpu", {"cause": "reading"}, False) == "wait")
-ob, br = read(*Q, "components", "Onboarding.qml"), read("lmonitor", "qt", "bridge.py")
-chk("the first-run check and the Overlay page ask the same", "d.can" in ob and 'can.get(k) == "missing"' in br and "cpu_sensor" not in ob + br)
+ob, br = read(*Q, "components", "Tour.qml"), read("lmonitor", "qt", "bridge.py")
+chk("the end of the tour and the Overlay page ask the same", "dc.d.can" in ob and 'can.get(k) == "missing"' in br and "cpu_sensor" not in ob + br)
 
 # ---- fans: one source, one form
 F = [("CPU fan", 2500), ("GPU fan", 2800)]
@@ -105,7 +105,5 @@ chk("the change and the game are two items", {"Windows build changed.", "Game no
 chk("one short line of detail each", all(len(i["why"]) < 90 and i["why"].count(". ") <= 1 for i in items))
 
 # ---- layout
-ov, art = read(*Q, "pages", "OverlayPage.qml"), read(*Q, "components", "WhatsNewArt.qml")
-chk("What's New: every slide's picture exists", all('"%s"' % s["art"] in art for e in E.WhatsNew.ENTRIES[:1] for s in e["slides"]))
 print("RESULT:", "ALL OK" if not bad else "%d FAILED" % bad)
 sys.exit(1 if bad else 0)

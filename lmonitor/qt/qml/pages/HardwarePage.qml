@@ -79,6 +79,7 @@ Item {
                 Column {                    // 1.41.1: the parts, then this computer under them (the column ended half way down)
                     width: parent.w; spacing: 22
                     Card {                                          // ---- the parts
+                        Spot { name: "parts" }
                         width: parent.width; height: parts.height
                         Column {
                             id: parts; width: parent.width

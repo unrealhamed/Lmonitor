@@ -51,11 +51,8 @@ lp = read(*Q, "LivePanel.qml")
 chk("design M: name + model, readings, big load, a plain line", "fillTop: 0" in lp and "text: uc.model" in lp and "text: uc.name" in lp)
 chk("the panel scrolls when it does not fit; the last session only when there is one", "contentHeight > height" in lp and "visible: lp.last !== null" in lp)
 
-e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.24.0")
-chk("What's new 1.24.0 (its 3D slide removed in 1.41.0)", len(e["slides"]) == 2 and not any("3D" in x["title"] for x in e["slides"]))
-chk("no retired 3D slide is kept anywhere", not any(x.get("gone") or "3D" in x["title"] for w in E.WhatsNew.ENTRIES for x in w["slides"]))
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("Persian texts", all('"%s":' % k in fa for k in ("Drawing: ", "Shaped like your model")) and '"Your PC in 3D":' not in fa)
+chk("Persian texts", all('"%s":' % k in fa for k in ("Drawing: ",)) and '"Your PC in 3D":' not in fa)
 chk("version 1.24.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 24, 0))
 
 print("\n%d passed, %d failed" % (ok, bad))

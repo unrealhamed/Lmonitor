@@ -45,9 +45,6 @@ chk("real time makes the readings fast", b.hud_realtime() and b.hud_period() == 
 chk("FPS needed when the overlay shows it", b.hud_wants_fps())
 b.settings.data["hud_on"] = False
 chk("a switched-off overlay asks for nothing", not b.hud_realtime() and not b.hud_wants_fps())
-b.hud_page_open = True
-chk("...except while its settings page shows the preview", b.hud_realtime())
-b.hud_page_open = False
 br, app = read("lmonitor", "qt", "bridge.py"), read("lmonitor", "qt", "app.py")
 chk("no move button any more", "setHudMoving" not in br)
 

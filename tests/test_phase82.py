@@ -92,23 +92,13 @@ finally:
     E.Paths.CFG_DIR, E.Paths.CFG_FILE = old
 src = read("lmonitor", "engine", "base.py")
 chk("Settings.__init__ marks only a new install", 'if not self.existed:\n            self.data["onboard"] = "pending"' in src.replace("\r\n", "\n"))
-ob = read("lmonitor/qt/qml/components/Onboarding.qml")
-chk("three screens: sensors, overlay, hotkey", '["What Lmonitor can read", "Pick your overlay", "One key for games"]' in ob)
-chk("skippable (a button and Esc)", "Tr.t(\"Skip\")" in ob and "Keys.onEscapePressed: ob.finish()" in ob)
-chk("the sensors screen shows the real reason and its fix", "ob.why[modelData.k]" in ob and "backend.fixMissing(" in ob)
-chk("the overlay screen uses the same presets", "backend.setOverlayPreset(modelData.key)" in ob)
-chk("the hotkey screen: F9 and the Sessions page", '"F9"' in ob and "Sessions page" in ob)
-chk("uses the design's tokens", ob.count("Tokens.") > 20)
-chk("Main: after the intro, never with What's new or a mandatory update",
-    "readonly property bool obOpen: shown && !obDone && backend.onboardPending && !introOn && !wnOpen && backend.update.mandatory !== true" in mq)
-chk("bridge: onboardPending / onboardDone", "def onboardPending(self):" in br and "def onboardDone(self):" in br)
+chk("bridge: the welcome is remembered once (the tour itself: phase 103)", "def onboardPending(self):" in br and 'set_setting("onboard", "done")' in br)
 
 # ---- 5. Persian texts
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")
 need = list(M.TEXTS.values()) + ["Why there is no number", "Shows -- in games:", "Open again as administrator", "Install PawnIO",
-        "Start the FPS counter again", "Skip", "What Lmonitor can read", "Pick your overlay", "One key for games", "Works",
-        "Checking...", "Not available", "Start using Lmonitor", "Your games are recorded by themselves",
-        "CPU temperature and power use", "Graphics card temperature", "FPS in games"]
+        "Start the FPS counter again", "Skip", "Works",
+        "Checking...", "Not available", "Start using Lmonitor", "Graphics card temperature"]
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 

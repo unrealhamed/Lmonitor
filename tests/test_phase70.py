@@ -122,10 +122,8 @@ chk("bridge: fast only while the bar shows a game's FPS", "b.overlay_read(game=b
 chk("CPU sensors keep their pace in a game (the sensor library visits every core)", E.CpuReader.GAME_PERIOD == 2.0)
 
 fa = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "fa.js"), encoding="utf-8").read()
-wn = [e for e in E.WhatsNew.ENTRIES if e["version"] == "1.30.1"][0]
-chk("version 1.30.1 (or newer) with What's new in Persian too",
-    tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 30, 1)
-    and all(x["title"] in fa and x["text"] in fa for x in wn["slides"]))
+chk("version 1.30.1 (or newer)",
+    tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 30, 1))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

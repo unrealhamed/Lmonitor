@@ -124,11 +124,7 @@ chk("Sessions: a click picks the session (opening a game does not rebuild the ro
 
 # ---- 7. version and What's new
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-wn = [e for e in E.WhatsNew.ENTRIES if e["version"] == "1.31.0"][0]
-chk("version 1.31.0 with What's new in Persian too", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 31, 0)
-    and all(json.dumps(x["title"])[1:-1] in fa and json.dumps(x["text"], ensure_ascii=False)[1:-1] in fa for x in wn["slides"]))
-art = read("lmonitor", "qt", "qml", "components", "WhatsNewArt.qml")
-chk("its own animation (card)", wn["slides"][0]["art"] == "card" and 'visible: art.kind === "card"' in art)
+chk("version 1.31.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 31, 0))
 for k in ("Bar", "Card", "Design"):
     if '"%s":' % k not in fa:
         chk("Persian for %s" % k, False)

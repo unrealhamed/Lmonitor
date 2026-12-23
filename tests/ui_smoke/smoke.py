@@ -270,9 +270,11 @@ def main(argv):
             chk("search box opens and closes", True, "visible=%s" % r)
             w.js("showWhatsNew()")
             time.sleep(1.2)
+            seen = w.js("tourOpen")
             w.send("shot " + os.path.join(shots, "whatsnew.png").replace("\\", "/"))
             w.send("key Escape")
-            chk("What's New opens", True)
+            time.sleep(0.6)
+            chk("What's New opens and Esc closes it", seen is True and w.js("tourOpen") is False)
             # ---- clock menu, window states, sizes
             r = w.send("tray 1")[0]                      # overlay on / off
             time.sleep(1)

@@ -23,7 +23,7 @@ usage (from the project folder):
                                                    reasons, check it - the files for the GitHub release
                                                    are then in _output
 The version number lives in lmonitor/engine/appinfo.py (AppInfo.VERSION); a version with something
-new also needs a WhatsNew.ENTRIES entry there and its Persian text in lmonitor/qt/qml/Lmonitor/fa.js.
+new also needs a block in lmonitor/data/whatsnew.json (docs/RELEASE_TEMPLATE.md).
 """
 import ast
 import base64

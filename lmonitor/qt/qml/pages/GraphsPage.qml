@@ -220,6 +220,7 @@ Item {
     }
     Card {                                     // the chart
         id: chartCard
+        Spot { name: "graph" }
         x: page.sideW + 14; width: flick.width - x
         height: foot.y + foot.height + 18
         Text { id: cardTitle; x: 18; y: 21; text: Tr.t(page.presetName || "Your chart"); color: Tokens.text

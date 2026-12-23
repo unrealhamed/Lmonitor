@@ -54,6 +54,7 @@ Item {
 
             Grid {                                          // ---- the page's two questions, side by side, each with its own button (1.42.0)
                 id: hero
+                Spot { name: "pc.check" }
                 width: parent.width; columns: width >= 820 ? 2 : 1; columnSpacing: 14; rowSpacing: 14
                 readonly property real cw: (width - columnSpacing * (columns - 1)) / columns
                 readonly property real tall: columns > 1 ? Math.max(healthCol.height, slowCol.height) + 36 : 0
@@ -202,6 +203,7 @@ Item {
 
             Column {                                        // ---- part by part, each with a grade
                 objectName: "pcParts"
+                Spot { name: "pc.parts" }
                 visible: page.parts.length > 0
                 width: parent.width; spacing: 10
                 Item { width: parent.width; height: 18

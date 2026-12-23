@@ -157,11 +157,9 @@ chk("Sessions: benchmark button, tag, over time", "tools.benchStart()" in sess a
 chk("About: delete my history (asks first)", "backend.clearHistory()" in about and "ConfirmButton" in about)
 fa = q("Lmonitor", "fa.js")
 need = ("Measure FPS (1 minute)", "Cancel measuring", "Against your earlier sessions of this game", "Delete my history",
-        "The graphics card worked at full power most of the time.", "What limited your FPS")
+        "The graphics card worked at full power most of the time.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
-wn = E.WhatsNew.pending("1.20.2", "1.21.0")
-chk("What's new 1.21.0", wn and wn["version"] == "1.21.0" and len(wn["slides"]) == 4)
 chk("version 1.21.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 21, 0))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

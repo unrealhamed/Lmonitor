@@ -64,7 +64,7 @@ chk("one kind of menu: sidebar, Sessions, Graphs", {"NavMenu.qml", "SessionsPage
 flat = [os.path.basename(f) for f in glob.glob(os.path.join(Q, "**", "*.qml"), recursive=True) if re.search(r"\bcolor: Tokens\.menu\b", open(f, encoding="utf-8").read())]
 chk("every menu and dialog is glass %s" % flat, not flat)
 chk("Lite mode: solid panels", "lit: !Tokens.solid" in rd("components", "Glass.qml"))
-raw = [os.path.basename(f) for f in glob.glob(os.path.join(Q, "pages", "*.qml")) + [os.path.join(Q, "components", x + ".qml") for x in ("NavMenu", "Fold", "FoldRow", "PopMenu", "PopRow", "HwItem", "Disclose", "SearchPalette", "WhatsNew", "Pill")]
+raw = [os.path.basename(f) for f in glob.glob(os.path.join(Q, "pages", "*.qml")) + [os.path.join(Q, "components", x + ".qml") for x in ("NavMenu", "Fold", "FoldRow", "PopMenu", "PopRow", "HwItem", "Disclose", "SearchPalette", "Tour", "Pill")]
        if re.search(r"Behavior on [^\n]*duration: \d", open(f, encoding="utf-8").read())]
 chk("movements stop with Motion.still %s" % raw, not raw)
 still = re.search(r'property: "still"; value: ([^\n]*)', mq).group(1)

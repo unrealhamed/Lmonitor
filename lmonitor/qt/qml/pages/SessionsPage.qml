@@ -24,6 +24,7 @@ Item {
         if (!items.some(function (s) { return s.id === k.sel })) return
         sel = k.sel; rows = k.rows || ({})
     }
+    readonly property bool big: page.Window.visibility === Window.Maximized || page.Window.visibility === Window.FullScreen
     property bool stale: false              // the list changed while nobody saw the page
     // the page stays between visits (Main.qml): each one starts like a new page, with the session that was open
     function enter() {
@@ -198,6 +199,7 @@ Item {
     readonly property real listY: notice.height > 0 ? notice.height + 14 : 0
 
     Card {                                                   // nothing recorded yet
+        Spot { name: "sessions" }
         visible: page.d.groups !== undefined && page.items.length === 0      // not before the list was read
         y: page.listY; width: parent.width; height: emptyCol.height + 72
         Column {
@@ -343,9 +345,9 @@ Item {
                                       Icon { name: "clock"; size: 12; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter }
                                       Txt { text: Tr.line(Tr.t((row.se.dur || "").replace(/^(\d+ h) 0 min$/, "$1"))); color: Tokens.sub } }
                             }
-                            Loader {                         // how its FPS went
+                            Loader {                         // how its FPS went; only in a big window (user, 2026-12-23): a small one keeps the number with its arrow
                                 x: row.x0 + (Tr.rtl ? 138 : 92); y: row.dayH + 12; width: fpsT.x - x - 12; height: 28      // after the longest "2 h 54 min"
-                                active: row.near && width >= 40 && (row.se.spark || []).length > 3
+                                active: page.big && row.near && width >= 40 && (row.se.spark || []).length > 3
                                 sourceComponent: PlainChart { bare: true; enabled: false; opacity: row.isSel ? 1 : 0.7; series: [row.se.spark]; colors: [row.se.tone === "low" ? Tokens.warn : row.se.tone === "good" ? Tokens.good : Tokens.blue] }
                             }
                             Txt { id: fpsT; anchors.right: parent.right; anchors.rightMargin: 12; y: row.dayH + 26 - height / 2; font.weight: Font.DemiBold
@@ -414,6 +416,7 @@ Item {
         PopRow { objectName: "deleteSession"; icon: "trash"; danger: true; text: "Delete this session"; ask: "Delete it? Click again"; onClicked: sesMenu.pick(function () { tools.sessionDelete(page.sel) }) }
     }
 
+    Spot { name: "sessions"; part: flick }
     Flickable {                                              // the report
         id: flick
         visible: page.items.length > 0 && page.sel >= 0
@@ -730,6 +733,7 @@ Item {
                             Item {                           // what to do: one suggestion, the others one click away
                                 id: tipsBox
                                 objectName: "tipsBlock"
+                                Spot { name: "tips" }
                                 readonly property var all: (page.rep.tips || []).length ? page.rep.tips.map(function (x) { return page.both(x) }) : (page.rep.whatif || []).map(function (x) { return Tr.t(x.text) })
                                 visible: all.length > 0; width: parent.width; height: visible ? tipCard.height + 24 : 0
                                 Rectangle {

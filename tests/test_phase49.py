@@ -154,7 +154,7 @@ chk("installer: plain welcome / done texts, fewer pages", "WelcomeLabel1=Welcome
 chk("installer pictures are made by the build", "make_installer_art.py" in read("scripts", "build_installer.bat"))
 fa = q("Lmonitor", "fa.js")
 need = ("Games", "Select", "Smart insights", "What you can do", "Processor", "Graphics card", "as usual",
-        "slower than usual", "Lmonitor is still getting to know your PC.", "A smarter Home")
+        "slower than usual", "Lmonitor is still getting to know your PC.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("version 1.22.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 22, 0))

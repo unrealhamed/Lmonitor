@@ -136,9 +136,6 @@ chk("no other operating system named in the app, tests, docs or README", not hit
 # ---- 5. version and What's new
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 chk("version 1.31.5 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 31, 5))
-e = next(x for x in E.WhatsNew.ENTRIES if x["version"] == "1.31.5")
-chk("What's new 1.31.5 kept", e["version"] == "1.31.5")
-chk("What's new in Persian", all('"%s":' % sl["title"] in fa and '"%s":' % sl["text"] in fa for sl in e["slides"]))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)
