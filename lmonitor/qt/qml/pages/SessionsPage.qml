@@ -120,6 +120,14 @@ Item {
         })
     }
 
+    // 1.42.0: a program the person picked is watched (engine/watch.py); when it was stopped here, its report opens
+    readonly property var w: d.watch || ({})
+    property bool waitWatch: false
+    onWChanged: if (waitWatch && !w.on && w.done !== undefined && w.done >= 0) {
+        waitWatch = false
+        if (w.done > 0) { if (comparing) toggleCompare(); sel = w.done }
+        else { var win = page.Window.window; if (win && win.toast) win.toast("That was too short. Nothing was saved.") }
+    }
     property bool selecting: false          // "Select" mode: pick sessions to delete
     property var picked: ({})               // session id -> true
     // 1.41.0 (engine SessionSmart): what limited the game moment by moment, its drops with their causes
@@ -184,6 +192,19 @@ Item {
                    font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
             Pill { id: benchStop; objectName: "benchStop"; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; small: true; label: "Cancel measuring"; onClicked: tools.benchStop() }
         }
+        Card {                                               // a program is being watched: which one, since when, and how to end it
+            objectName: "watchNote"
+            visible: page.w.on === true
+            width: parent.width; height: visible ? 56 : 0
+            GameArt { id: watchArt; x: 14; width: 32; anchors.verticalCenter: parent.verticalCenter; name: page.w.name || ""; exe: page.w.exe || "" }
+            Column { x: 60; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - watchStop.width - 28; spacing: 1
+                Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold
+                       text: page.w.on ? Tr.line(Tr.t("Watching: ") + "\u2068" + page.w.name + "\u2069") : "" }
+                Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
+                       text: page.w.ending ? Tr.t("Saving…") : Tr.line(Tr.t("Since ") + "\u2066" + (page.w.since || "") + "\u2069. " + Tr.t("It also ends by itself when you close the program.")) } }
+            Pill { id: watchStop; objectName: "watchStop"; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; small: true; primary: true; enabled: !page.w.ending
+                   label: "Stop and see the report"; onClicked: { page.waitWatch = true; tools.watchStop() } }
+        }
         Card {                                               // 1.42.0: the frame counter does not run: what, why, what to do
             id: offCard
             objectName: "fpsOff"
@@ -220,7 +241,9 @@ Item {
                    text: Tr.t("Play a game for at least a minute while Lmonitor is open. Here you then see how smooth it was, and why.") }
             Text { visible: !page.d.off && !!page.d.status; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Tr.t(page.d.status || ""); color: Tokens.dim
                    font.family: Tokens.font; font.pointSize: 8.4 }
-            Pill { visible: !page.d.bench; anchors.horizontalCenter: parent.horizontalCenter; icon: "play"; label: "Measure FPS (1 minute)"; onClicked: tools.benchStart() }
+            Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 8
+                  Pill { visible: !page.d.bench; icon: "play"; label: "Measure FPS (1 minute)"; onClicked: tools.benchStart() }
+                  Pill { id: emptyWatch; visible: !page.w.on; icon: "eye"; label: "Watch a program"; onClicked: watchMenu.openAt(emptyWatch) } }
         }
     }
 
@@ -283,7 +306,9 @@ Item {
               text: Tr.t(page.others.length ? "Tick more sessions if you like, up to 5 together." : "Tick the sessions to compare with.") }
         Card {
             id: listCard
-            width: parent.width; height: Math.min(listCol.room, gcol.height + 16)
+            // not longer than the report beside it (a short report left the list hanging far below it), but never under four sessions
+            readonly property real beside: Math.max(250, dcol.height - y)
+            width: parent.width; height: Math.min(listCol.room, gcol.height + 16, beside)
             // the keyboard (1.42.0): Tab reaches the list, Up / Down move, Space / Enter choose what a click would
             property int mark: 0
             readonly property var all: page.cur ? page.cur.sessions : []
@@ -358,7 +383,7 @@ Item {
                             }
                             Txt { id: fpsT; anchors.right: parent.right; anchors.rightMargin: 12; y: row.dayH + 26 - height / 2; font.weight: Font.DemiBold
                                   color: row.se.live ? Tokens.accent : row.se.tone === "good" || row.se.tone === "low" ? page.fpsTone(row.se.tone) : row.isSel ? Tokens.text : Tokens.sub
-                                  text: row.se.live ? Tr.t("recording now") : page.known(row.se.avg_fps) ? Tr.line(page.fpsMark(row.se.tone) + "\u2066" + Math.round(row.se.avg_fps) + " FPS\u2069") : Tr.t("FPS not measured") }
+                                  text: row.se.live ? Tr.t("recording now") : page.known(row.se.avg_fps) ? Tr.line(page.fpsMark(row.se.tone) + "\u2066" + Math.round(row.se.avg_fps) + " FPS\u2069") : row.se.use ? "\u2066CPU " + row.se.use + "\u2069" : Tr.t("FPS not measured") }
                             Rectangle { objectName: "roughDot"; visible: !!row.se.rough; anchors.right: fpsT.left; anchors.rightMargin: 8; y: row.dayH + 26 - height / 2; width: 7; height: 7; radius: 3.5; color: Tokens.warn }      // not smooth; the smooth ones have no mark
                             Txt { visible: !!row.se.note; x: row.x0; y: row.dayH + 46; width: parent.width - x - 12; elide: Text.ElideRight; text: row.se.note || ""; textFormat: Text.PlainText; color: Tokens.sub }
                             HintArea { id: rma; objectName: "sessionRow"; anchors.topMargin: row.dayH; z: -1
@@ -411,16 +436,38 @@ Item {
         function place() { var p = dotsBtn.mapToItem(page, dotsBtn.width, dotsBtn.height); x = p.x - width; y = p.y + 8; room = page.height - y - 12 }
         function pick(f) { close(Motion.keys); f() }
         PopRow { icon: "edit"; text: page.rep.note ? "Change the note" : "Add a note"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startNote) }
-        PopRow { objectName: "shareSession"; icon: "export"; text: "Share as a picture"; visible: !page.rep.live; height: visible ? 36 : 0
+        PopRow { objectName: "shareSession"; icon: "export"; text: "Share as a picture"; visible: !page.rep.live && !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(function () { page.Window.window.openShare(page.sel) }) }
-        PopRow { icon: "tag"; text: "Change the game's name"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startName) }
+        PopRow { icon: "tag"; text: page.rep.watch ? "Change the program's name" : "Change the game's name"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startName) }
         PopRow { icon: "camera"; text: "Save as picture"; onClicked: sesMenu.pick(function () { page.savedKind = "picture"; page.savePicture() }) }
-        PopRow { icon: "file"; text: "Save a file for an AI to read"
+        PopRow { icon: "file"; text: "Save a file for an AI to read"; visible: !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(function () { page.savedKind = "ai"; var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 }) }
         PopRow { icon: "play"; text: "Measure FPS (1 minute)"; visible: !page.d.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(tools.benchStart) }
+        PopRow { objectName: "watchProgram"; icon: "eye"; text: "Watch a program"; visible: !page.w.on; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { watchMenu.openAt(dotsBtn) }) }
         PopRow { icon: "ok"; text: "Select several sessions"; onClicked: sesMenu.pick(function () { page.comparing = false; page.selecting = true }) }
         Item { width: parent.width; height: 9; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
         PopRow { objectName: "deleteSession"; icon: "trash"; danger: true; text: "Delete this session"; ask: "Delete it? Click again"; onClicked: sesMenu.pick(function () { tools.sessionDelete(page.sel) }) }
+    }
+
+    PopMenu {                                                // ---- the open programs, to pick the one to watch
+        id: watchMenu
+        objectName: "watchMenu"
+        width: 320
+        function openAt(it) {
+            owner = it; tools.watchLook()
+            var p = it.mapToItem(page, it.width, it.height)
+            x = Math.max(8, Math.min(page.width - width - 8, p.x - width)); y = p.y + 8; room = Math.max(200, page.height - y - 12); show()
+        }
+        Text { x: 12; width: parent.width - 24; topPadding: 8; bottomPadding: 8; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
+               text: Tr.t(page.w.safe ? "A game with anti-cheat is open. Until you close it, Lmonitor does not look at other programs."
+                          : page.w.looking || !page.w.ready ? "Looking for open programs…"
+                          : (page.w.programs || []).length ? "Which open program should Lmonitor watch? It does not have to be a game."
+                          : "No open program was found. Open it first, then come back here.") }
+        Repeater {
+            model: watchMenu.built && !page.w.looking && !page.w.safe ? page.w.programs || [] : []
+            PopRow { objectName: "watchPick"; raw: true; text: modelData.name; height: 42; picture: Component { GameArt { width: 28; name: modelData.name; exe: modelData.exe } }
+                     onClicked: { watchMenu.close(Motion.keys); page.waitWatch = false; if (tools.watchStart(modelData.pid)) flick.contentY = 0 } }
+        }
     }
 
     Spot { name: "sessions"; part: flick }
@@ -466,7 +513,7 @@ Item {
                             id: headActs
                             visible: !page.renaming
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                            Pill { height: 32; icon: "compare"; visible: page.comparing || (!!page.cur && page.cur.sessions.length > 1); label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
+                            Pill { height: 32; icon: "compare"; visible: page.comparing || (!!page.cur && page.cur.sessions.length > 1 && !page.rep.prog); label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
                                    onClicked: page.toggleCompare() }
                             Pill { id: dotsBtn; objectName: "sessionDots"; strong: true; icon: "dots"; label: ""; Accessible.name: Tr.t("More"); onClicked: { sesMenu.place(); sesMenu.show() } }
                         }
@@ -498,7 +545,7 @@ Item {
                         }
                     }
                     Txt { visible: page.renaming; topPadding: 10; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
-                          text: Tr.t("This name is shown for every session of this game. Leave it empty for the game's own name.") }
+                          text: Tr.t(page.rep.watch ? "This name is shown for every session of this program. Leave it empty for the program's own name." : "This name is shown for every session of this game. Leave it empty for the game's own name.") }
                     Item {                                   // 1.42.0: the user's own words about this session (written from the menu)
                         objectName: "sessionNote"
                         visible: page.noting || !!page.rep.note
@@ -668,10 +715,10 @@ Item {
                                             Icon { anchors.centerIn: parent; size: 18; stroke: 2; color: vBox.ink; name: vBox.tone === "good" ? "check" : vBox.tone === "none" ? "info" : "alert" } }
                                 Column { id: vCol; x: 64; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 16; spacing: 2
                                     Text { id: vT; objectName: "verdict"; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 18; font.weight: Font.Bold
-                                           text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict || "") }
+                                           text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : page.rep.prog ? page.both(page.rep.prog.text) : Tr.t(page.rep.verdict || "") }
                                     Txt { objectName: "verdictWhy"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
                                           // how big the slow moments were, then what decided the FPS
-                                          text: [page.rep.drop_sum ? page.both(page.rep.drop_sum) : "", page.sm && page.sm.verdict ? page.part(page.sm.verdict, false) : ""].filter(function (x) { return x !== "" }).join(" ") }
+                                          text: page.rep.prog ? page.both(page.rep.prog.more) : [page.rep.drop_sum ? page.both(page.rep.drop_sum) : "", page.sm && page.sm.verdict ? page.part(page.sm.verdict, false) : ""].filter(function (x) { return x !== "" }).join(" ") }
                                 }
                             }
                             Item {                           // how much, how hot, how it went, when it was slow: under each other, or in two columns
@@ -689,7 +736,9 @@ Item {
                                     readonly property bool fgen: !!(page.sm && page.sm.fgen && page.sm.play_rfps)
                                     function up(t) { return t === null || page.k >= 1 || isNaN(t) ? t : Math.round(Number(t) * page.k) }
                                     Repeater {
-                                        model: [[page.tile("avg_fps"), keyNums.fgen ? Tr.line("FPS · " + Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : "FPS", "fps"],
+                                        model: page.rep.prog ? [[Tr.line("\u2066" + page.rep.prog.cpu + "\u2069"), Tr.t("Processor, average"), ""], [Tr.line("\u2066" + page.rep.prog.ram_max + "\u2069"), Tr.t("RAM, at most"), ""],
+                                                                 [Tr.line(Tr.t(page.rep.played)), Tr.t("Watched"), ""]]
+                                             : [[page.tile("avg_fps"), keyNums.fgen ? Tr.line("FPS · " + Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : "FPS", "fps"],
                                                 [page.tile("low1"), "1% Low", "low1"],
                                                 [page.rep.played ? Tr.line(Tr.t(page.rep.played)) : null, Tr.t("Played"), ""]]
                                         Item {
@@ -705,8 +754,8 @@ Item {
                                     id: heatBox
                                     objectName: "heatNumbers"
                                     readonly property var h: page.rep.heat || ({})
-                                    readonly property var cells: [["CPU", h.cpu, "cpu", "", "The highest temperature of the processor in this game."],
-                                                                  ["GPU", h.gpu, "gpu", "", "The highest temperature of the graphics card in this game."]]
+                                    readonly property var cells: [["CPU", h.cpu, "cpu", "", page.rep.prog ? "The highest temperature of the processor in this time." : "The highest temperature of the processor in this game."],
+                                                                  ["GPU", h.gpu, "gpu", "", page.rep.prog ? "The highest temperature of the graphics card in this time." : "The highest temperature of the graphics card in this game."]]
                                         .concat(page.known(h.spot) ? [["Hot spot", h.spot, "hot", "hotspot", ""]] : [])
                                         .concat([["Average of all", h.avg, "", "avgtemp", ""]])
                                     visible: page.known(h.cpu) || page.known(h.gpu)
@@ -738,8 +787,10 @@ Item {
                                     id: chartBox
                                     objectName: "sessionChart"
                                     readonly property var ch: page.rep.chart || ({})
-                                    visible: !!ch.fps; y: top.two ? keyNums.height + 10 : heatBox.y + heatBox.height + 16; width: top.mainW; spacing: 4
-                                    PlainChart { width: parent.width; height: top.two ? 250 : 190; hot: page.hot; series: [chartBox.ch.fps]; colors: [Tokens.blue]; unit: " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k; drops: page.k >= 1 ? chartBox.ch.drops || [] : [] }
+                                    readonly property var line: page.rep.prog ? ch.p_use || [] : ch.fps || []
+                                    visible: line.some(function (v) { return v !== null }); y: top.two ? keyNums.height + 10 : heatBox.y + heatBox.height + 16; width: top.mainW; spacing: 4
+                                    Txt { visible: !!page.rep.prog; text: Tr.t("How much of the processor the program used"); color: Tokens.sub; bottomPadding: 6 }
+                                    PlainChart { width: parent.width; height: top.two ? 250 : 190; hot: page.hot; series: [chartBox.line]; colors: [page.rep.prog ? page.cpuTone : Tokens.blue]; unit: page.rep.prog ? "%" : " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k; drops: page.k >= 1 ? chartBox.ch.drops || [] : [] }
                                     Item {
                                         x: Tr.rtl ? 34 : 0; width: parent.width - 34; height: 20
                                         Txt { x: Tr.rtl ? parent.width - width : 0; text: "0:00"; color: Tokens.dim }
@@ -796,15 +847,35 @@ Item {
                                           MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor; onClicked: page.moreDrops = true } }
                                 }
                             }
+                            Item {                           // what to do: one suggestion, the others one click away
+                                id: tipsBox
+                                objectName: "tipsBlock"
+                                Spot { name: "tips" }
+                                readonly property var all: (page.rep.tips || []).length ? page.rep.tips.map(function (x) { return page.both(x) }) : (page.rep.whatif || []).map(function (x) { return Tr.t(x.text) })
+                                visible: all.length > 0; width: parent.width; height: visible ? tipCol.height + 26 : 0
+                                Icon { y: 15; name: "spark"; size: 16; color: Tokens.accent }
+                                    Column {
+                                        id: tipCol; x: 26; y: 13; width: parent.width - x; spacing: 6
+                                        Repeater { model: page.moreTips ? tipsBox.all : tipsBox.all.slice(0, 1)
+                                            Txt { width: tipCol.width; wrapMode: Text.WordWrap; text: modelData } }
+                                        Txt { id: moreT; visible: !page.moreTips && tipsBox.all.length > 1; color: Tokens.accent; font.pointSize: 10.4; font.weight: Font.Bold; text: Tr.t(tipsBox.all.length === 2 ? "One more suggestion" : "More suggestions")
+                                              activeFocusOnTab: visible; Accessible.role: Accessible.Button
+                                              Keys.onSpacePressed: page.moreTips = true
+                                              Keys.onReturnPressed: page.moreTips = true
+                                              FocusRing { radius: 6 }
+                                              MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor; onClicked: page.moreTips = true } }
+                                    }
+                            }
                             FoldRow {                        // ---- why
                                 id: whyRow
                                 objectName: "whyRow"
-                                first: true
+                                first: !tipsBox.visible
+                                strong: true
                                 // only what really happened (5 % of the played time or more)
                                 readonly property var kinds: !page.sm || !page.sm.share ? [] : Object.keys(page.sm.share).filter(function (k) { return page.sm.share[k] >= 0.02 })
                                                                  .sort(function (a, b) { return page.sm.share[b] - page.sm.share[a] })
                                 readonly property var ft: chartBox.ch.ft || []
-                                visible: kinds.length > 0 || (page.rep.noticed || []).length > 0 || ft.length > 1
+                                visible: !page.rep.prog && (kinds.length > 0 || (page.rep.noticed || []).length > 0 || ft.length > 1)
                                 title: "Why was it like this?"
                                 side: kinds.length ? Tr.t(page.stateNames[kinds[0]] || "") : ""; sideColor: kinds[0] === "thermal" || kinds[0] === "power" ? Tokens.warnText : Tokens.sub
                                 open: !!page.rows.why; onOpenChanged: page.setRow("why", open)
@@ -846,32 +917,13 @@ Item {
                                     }
                                 }
                             }
-                            Item {                           // what to do: one suggestion, the others one click away
-                                id: tipsBox
-                                objectName: "tipsBlock"
-                                Spot { name: "tips" }
-                                readonly property var all: (page.rep.tips || []).length ? page.rep.tips.map(function (x) { return page.both(x) }) : (page.rep.whatif || []).map(function (x) { return Tr.t(x.text) })
-                                visible: all.length > 0; width: parent.width; height: visible ? tipCol.height + 26 : 0
-                                Rectangle { width: parent.width; height: 1; color: Tokens.line; visible: whyRow.visible }
-                                Icon { y: 15; name: "spark"; size: 16; color: Tokens.accent }
-                                    Column {
-                                        id: tipCol; x: 26; y: 13; width: parent.width - x; spacing: 6
-                                        Repeater { model: page.moreTips ? tipsBox.all : tipsBox.all.slice(0, 1)
-                                            Txt { width: tipCol.width; wrapMode: Text.WordWrap; text: modelData } }
-                                        Txt { id: moreT; visible: !page.moreTips && tipsBox.all.length > 1; color: Tokens.accent; font.weight: Font.DemiBold; text: Tr.t(tipsBox.all.length === 2 ? "One more suggestion" : "More suggestions")
-                                              activeFocusOnTab: visible; Accessible.role: Accessible.Button
-                                              Keys.onSpacePressed: page.moreTips = true
-                                              Keys.onReturnPressed: page.moreTips = true
-                                              FocusRing { radius: 6 }
-                                              MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor; onClicked: page.moreTips = true } }
-                                    }
-                            }
                             FoldRow {                        // ---- against the last sessions played the same way
                                 id: trendRow
                                 objectName: "trendLine"
                                 readonly property var it: !page.sm || !(page.sm.main === "cap" || !page.sm.usual) ? (page.rep.trend || [])[0] || null
                                                           : (page.rep.trend || []).filter(function (x) { return x.label === (page.sm.main === "cap" ? "1% Low" : "Average FPS") })[0] || (page.rep.trend || [])[0] || null
                                 visible: it !== null
+                                strong: true
                                 title: "Compared with usual"
                                 side: !it ? "" : it.better === null ? Tr.t("As usual") : Tr.line((it.label === "Average FPS" ? "FPS" : it.label) + ": " + Tr.t(it.text))
                                 sideColor: !it || it.better === null ? Tokens.sub : it.better ? Tokens.goodText : Tokens.warnText
@@ -890,6 +942,7 @@ Item {
                                 readonly property var c: chartBox.ch.c_temp || []
                                 readonly property var gt: chartBox.ch.g_temp || []
                                 visible: page.known(page.rep.c_max) || page.known(page.rep.g_max)
+                                strong: true; first: !!page.rep.prog
                                 title: "Heat and power"
                                 side: "\u2066" + [page.known(page.rep.c_pow) ? "CPU " + Math.round(page.rep.c_pow) + " W" : "", page.known(page.rep.g_pow) ? "GPU " + Math.round(page.rep.g_pow) + " W" : ""].filter(function (x) { return x !== "" }).join("  ·  ") + "\u2069"
                                 open: !!page.rows.heat; onOpenChanged: page.setRow("heat", open)
@@ -909,6 +962,7 @@ Item {
                                 objectName: "gameOptions"
                                 readonly property var its: page.rep.opts_rows || []
                                 visible: its.length > 0
+                                strong: true
                                 title: "Game settings"
                                 side: { var p = its.filter(function (r) { return r[0][0] === "Graphics quality" })[0] || its[0]; return p ? Tr.line(p[1][Tr.lang === "fa" ? 1 : 0]) : "" }
                                 open: !!page.rows.set; onOpenChanged: page.setRow("set", open)
@@ -924,6 +978,7 @@ Item {
                             FoldRow {                        // ---- for those who want every number
                                 id: allRow
                                 objectName: "sessionDetails"
+                                strong: true
                                 title: "All numbers"
                                 open: !!page.rows.all; onOpenChanged: page.setRow("all", open)
                                 Row {

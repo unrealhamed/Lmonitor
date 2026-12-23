@@ -93,10 +93,10 @@ class FakeSessions:
     safe = False
 
 
-b.host, b.sessions = host, FakeSessions()
+b.host, b.sessions, b.watch = host, FakeSessions(), FakeSessions()
 b.settings.data["safe_mode"] = "always"
 b.safe_active, b._safe_t = False, 0.0
-chk("'always' switches it on", b.safe_tick(100.0) is True and host.suspended and b.sessions.safe is True)
+chk("'always' switches it on", b.safe_tick(100.0) is True and host.suspended and b.sessions.safe is True and b.watch.safe is True)
 chk("checked at most every 5 s", b.safe_tick(101.0) is True)
 b.settings.data["safe_mode"] = "off"
 chk("'off' switches it off again", b.safe_tick(110.0) is False and not host.suspended and b.sessions.safe is False)

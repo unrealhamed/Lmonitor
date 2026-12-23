@@ -100,9 +100,10 @@ Item {
     component TileBar: Column {                  // a long flat bar stands in two or three lines, so it can be read
         id: tb
         property var model: null
+        property bool lines: page.s.layout === "v"           // one line for each part, under each other
         readonly property var parts: {
             var g = model && model.groups ? model.groups : [], out = [], n = 0
-            if (page.s.layout === "v" || !g.length) return [model]
+            if (tb.lines || !g.length) return [model]
             for (var i = 0; i < g.length; ++i) {
                 if (!out.length || n + g[i].items.length > 7) { out.push([]); n = 0 }
                 out[out.length - 1].push(g[i]); n += g[i].items.length
@@ -110,10 +111,10 @@ Item {
             return out.map(function (x, i) { return {groups: x, graph: i === 0 ? tb.model.graph : null, graph_gap: 0, graph_ms: 0} })
         }
         spacing: 3
-        Repeater { model: tb.parts; OverlayBar { still: true; model: modelData; style: backend.settings } }
+        Repeater { model: tb.parts; OverlayBar { still: true; model: modelData; style: tb.lines ? Object.assign({}, backend.settings, {layout: "v"}) : backend.settings } }
     }
     Component { id: tileMin; TileBar { model: backend.sampleBars.minimal } }
-    Component { id: tileCustom; TileBar { model: backend.sampleBars.custom } }
+    Component { id: tileCustom; TileBar { lines: true; model: backend.sampleBars.custom } }        // always under each other: a long line was cut in two and too small to read
     Component { id: tileCard; OverlayCard { still: true; model: backend.sampleBars.card; style: backend.settings } }
     Component { id: tileHud; GraphHud { info: backend.sampleHuds[0]; animate: false; style: page.h; maxW: Screen.width - 32; maxH: Screen.height - 32 } }
 
@@ -170,7 +171,7 @@ Item {
                         }
                         Text { x: 14; y: scene.y + scene.height + 9; text: Tr.t(modelData.title); color: tile.on ? Tokens.accent : Tokens.text
                                font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                        Note { id: noteT; x: 14; y: scene.y + scene.height + 30; width: parent.width - 28; text: Tr.t(modelData.note); maximumLineCount: 2; elide: Text.ElideRight }
+                        Note { id: noteT; x: 14; y: scene.y + scene.height + 30; width: parent.width - 28; text: Tr.t(modelData.note) + (modelData.key === "custom" && page.s.layout !== "v" ? " " + Tr.t("In the game it is one line.") : ""); maximumLineCount: 2; elide: Text.ElideRight }
                         FocusRing { gap: 2; radius: 16 }
                         MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tile.pick() }
                     }

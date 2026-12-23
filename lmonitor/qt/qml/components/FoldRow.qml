@@ -10,6 +10,7 @@ Item {
     property color sideColor: Tokens.sub
     property bool open: false
     property bool first: false
+    property bool strong: false                  // the headings of a long report: bolder, so the eye finds them (Sessions)
     readonly property alias built: fold.built
     default property alias body: fold.body
     width: parent ? parent.width : 400
@@ -24,7 +25,7 @@ Item {
         Keys.onReturnPressed: root.open = !root.open
         Rectangle { x: -10; y: 4; width: parent.width + 20; height: parent.height - 7; radius: 10; color: ma.containsMouse ? Tokens.well : "transparent" }
         FocusRing { gap: -3; radius: 10 }
-        Text { id: tt; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(root.title); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
+        Text { id: tt; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(root.title); color: Tokens.text; font.family: Tokens.font; font.pointSize: root.strong ? 10.6 : 9.8; font.weight: root.strong ? Font.Bold : Font.DemiBold }
         Text { anchors.right: chev.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width - tt.width - 50); elide: Text.ElideRight
                text: root.side; color: root.sideColor; font.family: Tokens.font; font.pointSize: 9.8 }
         Icon { id: chev; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 14; color: Tokens.dim

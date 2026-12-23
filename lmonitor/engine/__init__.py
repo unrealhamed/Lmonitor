@@ -69,7 +69,8 @@ from lmonitor.engine.sensors import (
 from lmonitor.engine.gameoptions import GameOptions
 from lmonitor.engine.sessions import (
     CoolingTrend, Alerts, Baseline, Insights, SessionAnalyzer, SessionRecorder, SessionReport, SessionSmart, screen_hz,
-    SessionStore, SessionView, windows_build)
+    SessionStore, SessionView, never_game, windows_build)
+from lmonitor.engine.watch import ProgramReport, ProgramWatch
 from lmonitor.engine.diag import (
     DiagAnalyzer, DiagCollector, DiagRunner, Missing, ScanStore)
 from lmonitor.engine.optimizer import (
@@ -83,10 +84,10 @@ from lmonitor.engine.overlaysample import OverlaySample
 from lmonitor.engine.coolingsmart import CoolingSmart, Precheck, power_mode
 from lmonitor.engine.coolingtest import (
     CoolingTest, CpuLoad5, FmaKernel, GpuLoad, on_battery)
-from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, diag, optimizer, reports, telemetry,
+from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry,
                              overlaysample, coolingsmart, coolingtest)
 
-_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, diag, optimizer, reports, telemetry, overlaysample, coolingsmart, coolingtest,)
+_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry, overlaysample, coolingsmart, coolingtest,)
 
 
 def _patch(name, value):

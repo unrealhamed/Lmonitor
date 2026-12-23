@@ -882,8 +882,11 @@ class Settings:
         if not isinstance(cfg.get("scan_ver"), str) or len(cfg["scan_ver"]) > 20:
             cfg["scan_ver"] = ""
         titles = cfg.get("game_titles") if isinstance(cfg.get("game_titles"), dict) else {}
-        cfg["game_titles"] = {str(k)[:120].lower(): " ".join(str(v).split())[:60]
-                              for k, v in list(titles.items())[-300:] if str(v).strip()}
+        # 1.42.0: only up to the first NUL (a title read too far: "FurMark(GUI)\0\0..."); and a script's window that was taken for
+        # a game called "Python" goes, with the overlay settings it got as one
+        titles = {str(k)[:120].lower(): " ".join(str(v).split("\x00")[0].split())[:60] for k, v in list(titles.items())[-300:]}
+        scripts = {k for k, v in titles.items() if v.lower() == "python" and not k.startswith("python")}
+        cfg["game_titles"] = {k: v for k, v in titles.items() if v and k not in scripts}
         names = cfg["game_names"] if isinstance(cfg["game_names"], dict) else {}
         cfg["game_names"] = {str(k)[:120].lower(): " ".join(str(v).split())[:60]
                              for k, v in list(names.items())[-300:] if str(v).strip()}
@@ -896,7 +899,7 @@ class Settings:
             profs = {}
         cfg["game_profiles"] = {str(g)[:80].lower(): {k: v for k, v in p.items() if k in pk}
                                 for g, p in list(profs.items())[-cls.MAX_PROFILES:]
-                                if isinstance(p, dict)}
+                                if isinstance(p, dict) and str(g).lower() not in scripts}
         return cfg
 
     @classmethod

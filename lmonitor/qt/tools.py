@@ -202,7 +202,7 @@ class Tools(QObject):
             # with sessions in the list, a ticking clock must not rebuild the list (and the open
             # report) every second while a game is recorded - 200 sessions = ~20 ms on the UI thread
             text = re.sub(r"\d", "", text)
-        return (b.sessions.version, text, rec, b.fps_notice(), self._sess_gen, getattr(b, "smart_gen", 0))
+        return (b.sessions.version, text, rec, b.fps_notice(), self._sess_gen, getattr(b, "smart_gen", 0), b.watch.gen)
 
     # ---- which session is open (until the app closes): the page is built again at every visit
     _sess_told = None               # the signature the page was told last
@@ -573,6 +573,25 @@ class Tools(QObject):
     @Slot()
     def benchStop(self):
         self._b.sessions.stop_bench()
+        self._bump("sessions")
+
+    # ---- 1.42.0: watching a program the person picks (engine/watch.py)
+    @Slot()
+    def watchLook(self):
+        """Reads which programs are open; the page follows with its next poll."""
+        if not self._b.watch.looking:
+            self._b.watch.looking = True
+            threading.Thread(target=self._b.watch.look, name="open programs", daemon=True).start()
+
+    @Slot(int, result=bool)
+    def watchStart(self, pid):
+        ok = self._b.watch.start(pid)
+        self._bump("sessions")
+        return ok
+
+    @Slot()
+    def watchStop(self):
+        self._b.watch.stop_watch()
         self._bump("sessions")
 
     @Slot(int, "QVariantList", result="QVariantMap")

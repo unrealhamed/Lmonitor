@@ -23,22 +23,8 @@ GENERIC_TITLE = ("client", "launcher", "executable", "application", "bootstrap",
                  "x64", "binaries", "bin", "game", "launcher")
 
 
-def program_title(path):
-    """The game's own name from its file (1.41.1): the file description ("God of War Ragnarök" for GoWR.exe),
-    else the product name, else its folder ("Dying Light" for DyingLightGame.exe) - whichever is a real name and
-    not just the file's name again. "" when none is (nothing is made up)."""
-    if not path or not os.path.isfile(path):
-        return ""
-    stem = os.path.splitext(os.path.basename(path))[0]
-    norm = lambda s: "".join(ch for ch in (s or "").lower() if ch.isalnum())
-    def good(s):
-        s = " ".join((s or "").split())
-        if not s or len(s) > 60 or norm(s) in (norm(stem), ""):
-            return ""
-        words = [w for w in s.lower().replace("-", " ").split()]
-        if words and all(w in GENERIC_TITLE for w in words):
-            return ""
-        return s
+def file_texts(path):
+    """{"FileDescription", "ProductName"}: what the program's file says about itself ({} when nothing)."""
     vals = {}
     try:
         v = ctypes.windll.version
@@ -56,9 +42,29 @@ def program_title(path):
                         if key in vals:
                             continue
                         if v.VerQueryValueW(buf, "\\StringFileInfo\\%s\\%s" % (lang, key), ctypes.byref(ptr), ctypes.byref(n)) and n.value:
-                            vals[key] = ctypes.wstring_at(ptr, n.value).rstrip("\x00")
+                            vals[key] = ctypes.wstring_at(ptr, n.value).split("\x00")[0]      # (some files say it is longer than it is)
     except Exception:
         pass
+    return vals
+
+
+def program_title(path):
+    """The game's own name from its file (1.41.1): the file description ("God of War Ragnarök" for GoWR.exe),
+    else the product name, else its folder ("Dying Light" for DyingLightGame.exe) - whichever is a real name and
+    not just the file's name again. "" when none is (nothing is made up)."""
+    if not path or not os.path.isfile(path):
+        return ""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    norm = lambda s: "".join(ch for ch in (s or "").lower() if ch.isalnum())
+    def good(s):
+        s = " ".join((s or "").split())
+        if not s or len(s) > 60 or norm(s) in (norm(stem), ""):
+            return ""
+        words = [w for w in s.lower().replace("-", " ").split()]
+        if words and all(w in GENERIC_TITLE for w in words):
+            return ""
+        return s
+    vals = file_texts(path)
     desc, prod = good(vals.get("FileDescription")), good(vals.get("ProductName"))
     # "Roblox Game Client": a description that names the program's part, not the game -> the product name
     if desc and any(w in desc.lower().split() for w in ("client", "launcher")) and prod:
@@ -74,6 +80,27 @@ def program_title(path):
     return best or folder
 
 
+_NEVER = {}
+
+
+def never_game(pid, name):
+    """Is this program surely not a game? By its file name, or because it is Python itself under another file name (a script
+    that draws a window was taken for a game called "Python")."""
+    low = (name or "").lower()
+    if low in SessionRecorder.IGNORE:
+        return True
+    if (pid, low) not in _NEVER:
+        try:
+            title = program_title(psutil.Process(pid).exe())
+        except Exception:
+            return False
+        if len(_NEVER) > 200:
+            _NEVER.clear()
+        _NEVER[(pid, low)] = title.lower() in NOT_GAME_TITLES
+    return _NEVER[(pid, low)]
+
+
+NOT_GAME_TITLES = ("python",)
 _RUN_PATHS = None
 
 
@@ -269,7 +296,12 @@ class SessionStore:
         return sm
 
     def list(self):
-        """Newest first: [{'id', 'game', 'start', 'duration', 'summary'}]"""
+        """The games, newest first: [{'id', 'game', 'start', 'duration', 'summary'}]"""
+        return [x for x in self.every() if not x["summary"].get("watch")]
+
+    def every(self):
+        """The same with the programs the person had watched (engine/watch.py): only the Sessions page shows them. Everything
+        that learns from games (the usual FPS, the cooling, PC check, Home) takes list()."""
         try:
             con = self._con()
             try:
@@ -700,6 +732,8 @@ class SessionRecorder:
         self.procs = {}             # psutil.Process objects (cpu% needs history)
         self._bg = None
         self.extra = lambda: {}     # the backend adds the power plan / graphics driver
+        self.after = None           # done after every step on the same thread: step(now) of ProgramWatch
+        self.taken = lambda pid: False      # is this program watched on request already?
 
     # ---- scheduling
     def tick(self):
@@ -718,6 +752,11 @@ class SessionRecorder:
             self.step(time.time())
         except Exception:
             Logger.error("session step")
+        try:
+            if self.after:
+                self.after(time.time())
+        except Exception:
+            Logger.error("program watch step")
         finally:
             self.busy = False
 
@@ -765,7 +804,7 @@ class SessionRecorder:
         cur = self.fps.current()
         if self.bench and now - self.bench["asked"] > self.BENCH_WAIT:
             self.bench, self.bench_done = None, (None, "Benchmark cancelled: no game was started")
-        if cur is None or cur[1].lower() in self.IGNORE:
+        if cur is None or self.taken(cur[0]) or never_game(*cur[:2]):
             self.cand = None
             return
         pid, name = cur
@@ -778,23 +817,26 @@ class SessionRecorder:
             if base is None:
                 return
             self.cand = None
-            try:
-                psutil.cpu_percent(percpu=True)          # primes the per-core counters
-            except Exception:
-                pass
-            self.cur = {"pid": pid, "name": name, "start": now, "base": base,
-                        "normal": self._normal(name), "hz": screen_hz(), "win_t": now, "sync0": None, "io0": None,
-                        "title": self._title(pid, name),
-                        "phist": [0] * 4001, "pcount": 0, "pms": 0.0,
-                        "last": base[:2], "last_frame": now, "n": 0,
-                        "c": {k: [] for k in self.KEYS}, "apps": {},
-                        "scans": 0, "approx": False, "hist": base[2],
-                        "sid": None, "extra": self._extra(), "bench": bool(self.bench),
-                        "ptime": self._ptime(pid), "paused": False,
-                        "acc": [0, 0.0, [0] * 4001, {}]}
-            if self.bench:
-                self.bench["state"] = "running"
-            self.cur["opt"] = self._options(pid, self.cur["title"])
+            self._begin(pid, name, base, now)
+
+    def _begin(self, pid, name, base, now):
+        try:
+            psutil.cpu_percent(percpu=True)          # primes the per-core counters
+        except Exception:
+            pass
+        self.cur = {"pid": pid, "name": name, "start": now, "base": base,
+                    "normal": self._normal(name), "hz": screen_hz(), "win_t": now, "sync0": None, "io0": None,
+                    "title": self._title(pid, name),
+                    "phist": [0] * 4001, "pcount": 0, "pms": 0.0,
+                    "last": base[:2], "last_frame": now, "n": 0,
+                    "c": {k: [] for k in self.KEYS}, "apps": {},
+                    "scans": 0, "approx": False, "hist": base[2],
+                    "sid": None, "extra": self._extra(), "bench": bool(self.bench),
+                    "ptime": self._ptime(pid), "paused": False,
+                    "acc": [0, 0.0, [0] * 4001, {}]}
+        if self.bench:
+            self.bench["state"] = "running"
+        self.cur["opt"] = self._options(pid, self.cur["title"])
 
     PAUSE_MAX = 1800        # s a launch may draw no frames (minimized / alt-tab) and still be the same session
 
@@ -922,23 +964,29 @@ class SessionRecorder:
             Logger.error("session extra")
             return {}
 
-    def _sample(self, now):
-        cur, fps = self.cur, self.fps
-        if not fps.recent(cur["pid"], self.END_AFTER):
+    def _drawing(self, cur, now):
+        """Does the game draw? False: this moment is not recorded (it waits, or it was closed: then the session ends)."""
+        if not self.fps.recent(cur["pid"], self.END_AFTER):
             if cur.get("bench"):             # the game closed before the minute was over
                 self.cur, self.bench = None, None
                 self.bench_done = (None, "Benchmark stopped: the game was closed before the minute was over")
-                return
+                return False
             # No frames for a while. If the same launch of the game is still running (it was
             # minimized, or you alt-tabbed away) this is NOT the end of the session: nothing is
             # recorded meanwhile and it goes on when the game draws again. Before, every
             # alt-tab of 20 s+ ended the session and coming back made a second one.
             if self._alive(cur) and now - cur["last_frame"] < self.PAUSE_MAX:
                 cur["paused"] = True
-                return
+                return False
             self.finish(cur["last_frame"])
-            return
+            return False
         cur["paused"] = False
+        return True
+
+    def _sample(self, now):
+        cur, fps = self.cur, self.fps
+        if not self._drawing(cur, now):
+            return
         c = cur["c"]
         counters = fps.counters(cur["pid"])
         f = None
@@ -1105,6 +1153,7 @@ class SessionRecorder:
             Logger.error("session game options")
         summary["live"] = live
         summary["benchmark"] = bool(bench)
+        summary.update(self._about(cur))
         try:
             if cur["sid"] is None:
                 cur["sid"] = self.store.save(summary, cur["c"])
@@ -1116,6 +1165,10 @@ class SessionRecorder:
         self.last_id = cur["sid"]
         self.version += 1
         return self.last_id
+
+    def _about(self, cur):
+        """More for the summary (ProgramWatch: what the program itself used)."""
+        return {}
 
     def stop(self):
         if self.cur is not None:

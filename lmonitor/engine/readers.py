@@ -638,11 +638,12 @@ def process_names():
     return names
 
 
-def process_usage():
+def process_usage(private=False):
     """Every running program in ONE Windows call (NtQuerySystemInformation): {pid: (name,
     CPU time in 100 ns, working set bytes)}. A few milliseconds - asking each program on its
     own (psutil) took ~700 ms of CPU for 270 programs, every 10 s during a game, and held up
-    Lmonitor's other threads (a felt stutter). Empty dict when Windows says no."""
+    Lmonitor's other threads (a felt stutter). Empty dict when Windows says no.
+    private: one more value, the memory that is only its own (what Task Manager shows)."""
     nt = ctypes.WinDLL("ntdll")
     nt.NtQuerySystemInformation.argtypes = [wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG,
                                             ctypes.POINTER(wintypes.ULONG)]
@@ -673,7 +674,7 @@ def process_usage():
         name = ""
         if ptr and ln and base <= ptr < base + size:
             name = ctypes.wstring_at(ptr, ln // 2)
-        out[pid] = (name, user + kern, ws, io)
+        out[pid] = (name, user + kern, ws, io, u64(off + 8)) if private else (name, user + kern, ws, io)
         if not nxt:
             break
         off += nxt

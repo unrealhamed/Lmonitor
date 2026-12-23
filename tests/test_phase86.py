@@ -178,7 +178,7 @@ sm_ = read("tests", "ui_smoke", "smoke.py")
 chk("the window test walks the pages in the new order", 'PAGES = ["Your PC", "Classic", "Sessions", "Overlay", "Graph overlay",' in sm_)
 chk("page search still hides the Home page that is not chosen (by index 0 / 1)", "hidden: [1 - win.homePage]" in mq)
 chk("redesign: only the design system's colours (no colour written in the page)", not __import__("re").search(r'"#[0-9A-Fa-f]{3,8}"', sp))
-chk("old sessions: analysis falls back to what they have", "if smp else None" in be and "page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict" in sp)
+chk("old sessions: analysis falls back to what they have", "if smp else None" in be and "page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : page.rep.prog ? page.both(page.rep.prog.text) : Tr.t(page.rep.verdict" in sp)
 need2 = ("drawn by the game", "average", "Moment by moment", "What decided the FPS", "Also noticed", "Charts and details", "Delay until you see it", "Hottest",
          "°C processor / graphics")
 miss2 = [k for k in need2 if ('"%s":' % k) not in fa]
