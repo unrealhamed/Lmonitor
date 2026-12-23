@@ -398,6 +398,10 @@ class Bridge(QObject):
         page = (self._info or {}).get("page") or "https://github.com/%s/releases/latest" % updater.REPO
         QDesktopServices.openUrl(QUrl(page))
 
+    @Property(bool, constant=True)
+    def isAdmin(self):
+        return bool(WinApi.admin)
+
     @Slot(str)
     def fixMissing(self, fix):
         """The fix button next to a "--" (engine.Missing): only what the user clicked, nothing else.
@@ -651,8 +655,7 @@ class Bridge(QObject):
                     # 1.41.0: the PC check's full scan by itself (daily / after an update; the Tools poll follows
                     # scanner.version, so the page shows it without a call from this thread)
                     b.auto_scan_tick()
-                    if b.settings["sessions_on"] or b.sessions.bench:
-                        b.sessions.tick()
+                    b.sessions.tick()                   # 1.42.0: always
                     if b.sessions.bench_done:           # a benchmark ended: say so next to the clock
                         done, b.sessions.bench_done = b.sessions.bench_done, None
                         self._bench_finished.emit(done[1])
@@ -785,6 +788,23 @@ class Bridge(QObject):
         """Dragged in the preview: put the overlay at this place of its screen (0..1)."""
         if 0 <= n < len(self.hud_hosts):
             self.hud_hosts[n].place(fx, fy)
+
+    has_game_icons = False
+
+    @Property(bool, constant=True)
+    def gameIcons(self):
+        """May GameArt.qml ask for image://gameicon/...? (app.py adds the provider before the window is loaded.)"""
+        return self.has_game_icons
+
+    _key_picker = None
+
+    @Property(QObject, constant=True)
+    def keyPicker(self):
+        """Listens for a new overlay key (components/KeyRow.qml)."""
+        if self._key_picker is None:
+            from lmonitor.qt.hotkey import KeyPicker
+            self._key_picker = KeyPicker(self, self._b)
+        return self._key_picker
 
     @Property("QVariantMap", notify=settingsChanged)
     def overlayPlace(self):

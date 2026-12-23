@@ -46,13 +46,7 @@ Item {
             ResultBanner { id: banner; width: parent.width; result: page.d.last; onDismissed: tools.storDismiss() }
             Column {
                 width: parent.width; spacing: 10
-                Item {                                           // 1.41.1: the drives' header: how many, and the scan
-                    objectName: "drivesHead"
-                    width: parent.width; height: 26
-                    SectionTitle { anchors.verticalCenter: parent.verticalCenter; text: "Drives" }
-                    Pill { objectName: "storRescan"; anchors.right: parent.right; small: true; icon: "refresh"; enabled: !page.busy
-                           label: page.busy ? Tr.t("Working…") : Tr.t("Check again"); onClicked: { page.job = "caches"; tools.storScanCaches() } }
-                }
+                SectionTitle { objectName: "drivesHead"; text: "Drives" }
                 Flow {                                           // the drives
                     width: parent.width; spacing: 14
                     Repeater {
@@ -76,13 +70,20 @@ Item {
 
             Grid {                                           // 1.41.1: the cache list and the big folders side by side when wide
                 id: sGrid
-                width: parent.width; columns: width >= 1240 ? 2 : 1; columnSpacing: 18; rowSpacing: 22
+                width: parent.width; columns: width >= 1240 ? 2 : 1; columnSpacing: 14; rowSpacing: 22
                 readonly property real cw: (width - columnSpacing * (columns - 1)) / columns
                 Column {
                     width: sGrid.cw; spacing: 10
-                    SectionTitle { text: "Temporary files"; sideColor: Tokens.accent
-                                   side: page.busy && page.job === "caches" && page.d.progress ? Tr.line(Tr.t("Checking ") + page.d.progress)
+                    Item {                                       // 1.42.0: "Check again" beside the name of the list it reads (it stood over the drives)
+                        width: parent.width; height: 26
+                        Text { id: tmpT; x: 6; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Temporary files"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
+                        Pill { id: rescan; objectName: "storRescan"; x: tmpT.x + tmpT.width + 10; small: true; icon: "refresh"; enabled: !page.busy
+                               label: page.busy && page.job === "caches" ? Tr.t("Working…") : Tr.t("Check again"); onClicked: { page.job = "caches"; tools.storScanCaches() } }
+                        Text { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width - rescan.x - rescan.width - 16); elide: Text.ElideRight
+                               color: Tokens.accent; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold
+                               text: page.busy && page.job === "caches" && page.d.progress ? Tr.line(Tr.t("Checking ") + page.d.progress)
                                          : page.d.scanned ? Tr.line(Tr.t("Can free about ") + page.d.reclaimable) : "" }
+                    }
                     Card {                                       // the caches: tick, name, size; biggest first, nothing without a size
                         width: parent.width; height: cc.height
                         Column {
@@ -123,7 +124,7 @@ Item {
 
                 Column {
                     width: sGrid.cw; spacing: 10
-                    SectionTitle { text: "Big folders and large files" }
+                    Item { width: parent.width; height: 26; SectionTitle { anchors.verticalCenter: parent.verticalCenter; text: "Big folders and large files" } }      // as tall as the title beside it: the cards start on one line
                     Flow {                                       // side by side when there is room, else one under the other
                         width: parent.width; spacing: 14
                         readonly property real w: width >= 760 ? (width - 14) / 2 : width

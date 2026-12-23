@@ -226,7 +226,7 @@ def put(k, fps, main, game="g.exe", smart=True):
         s["smart"] = {"v": S.VERSION, "main": main, "share": {main: 1.0}, "play_fps": fps, "play_secs": 600, "lim": None, "drops": [], "cap": {"fps": fps, "kind": "limit"} if main == "cap" else None}
     return b.session_store.save(s, {"t": []})
 ids = [put(0, 100.0, "gpu"), put(1, 102.0, "gpu"), put(2, 60.0, "cap"), put(3, 101.0, "cpu"), put(4, 80.0, "gpu"), put(5, 60.0, "cap"), put(6, 55.0, None, smart=False)]
-b.settings = {"game_names": {}}; b.game_name = b.file_name = lambda x: x
+b.telemetry = type("T", (), {"snap": {}}); b.settings = {"game_names": {}}; b.game_name = b.file_name = lambda x: x
 g = b.session_groups()[0]; tone = {x["id"]: x["tone"] for x in g["sessions"]}
 chk("held at its cap: as expected, never slower", [tone[ids[i]] for i in (2, 5)] == ["same", "same"])
 chk("without a cap: against the ones without a cap only", [tone[ids[i]] for i in (0, 1, 3, 4)] == ["same", "same", "same", "low"] )

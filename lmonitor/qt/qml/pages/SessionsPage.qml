@@ -6,7 +6,8 @@ import "../components"
 
 // Games are noticed automatically (a program drawing frames in front, seen by
 // PresentMon); sessions of a minute or longer are saved on this PC.
-// Left: the game picker on top, under it only that game's sessions by day: when it was and its frame rate.
+// Left: the game picker on top, under it only that game's sessions by day: when, how long it was played, the line of its FPS and
+// its average (1.42.0). Games are always recorded; there is no switch.
 // Right (1.42.0, docs/design/sessions): one card that answers in this order - was it good, how much, how it went over
 // time, what to do - and under it closed lines whose short answer is always seen: why, against the usual, heat and
 // power, the game's settings, all numbers. The rarer actions are behind the three dots. Three text sizes only.
@@ -27,9 +28,12 @@ Item {
     property var rows: ({})                // the lines that are open: they stay open from session to session
     function setRow(k, on) { if (!!rows[k] === on) return; var o = Object.assign({}, rows); o[k] = on; rows = o }
     property bool moreTips: false
-    property bool comparing: false         // picking the second session in the list
-    property int other: -1
+    property bool comparing: false         // ticking sessions in the list to stand beside the opened one
+    property var others: []                // their ids: one = the two in detail, more = a table (engine SessionReport.compare_many)
+    readonly property int most: 4          // beside the opened one: more columns could not be read
+    readonly property int other: others.length ? others[0] : -1
     property var cmp: ({})
+    property var many: ({})
     property string saved: ""
     property string savedKind: "picture"        // what the box above the report talks about: picture / ai
     property bool renaming: false
@@ -41,28 +45,38 @@ Item {
     function toggleCompare() {
         comparing = !comparing
         suggested = comparing ? tools.sessionSuggest(sel) : -1
-        other = suggested
-        reload(); flick.contentY = 0; bodyIn.restart()
+        others = suggested >= 0 ? [suggested] : []
+        flick.contentY = 0; bodyIn.restart()
     }
     // the name belongs to the program: every session of it, now and later, shows it
     function saveName() { tools.programRename(page.rep.exe || "", nameEdit.text); page.renaming = false }
 
     onItemsChanged: {
-        var ok = false, ok2 = false
-        for (var i = 0; i < items.length; ++i) { if (items[i].id === sel) ok = true; if (items[i].id === other) ok2 = true }
-        if (!ok) { sel = items.length ? items[0].id : -1 }
-        if (!ok2) other = -1
-        reload()
+        var ids = items.map(function (x) { return x.id })
+        if (ids.indexOf(sel) < 0) sel = ids.length ? ids[0] : -1
+        var left = others.filter(function (x) { return ids.indexOf(x) >= 0 })
+        if (left.length !== others.length) others = left; else reload()
     }
-    onSelChanged: { sesMenu.close(false); moreTips = false; bodyIn.restart(); saved = ""; renaming = false; noting = false; reload() }
-    onOtherChanged: reload()
+    onSelChanged: { sesMenu.close(false); moreTips = false; bodyIn.restart(); saved = ""; renaming = false; noting = false; reload(); playIn() }
+    onOthersChanged: reload()
     function reload() {
         rep = sel >= 0 ? tools.sessionReport(sel) : ({})
-        cmp = (comparing && other >= 0 && other !== sel) ? tools.sessionCompare(sel, other) : ({})
+        cmp = comparing && others.length === 1 && other !== sel ? tools.sessionCompare(sel, other) : ({})
+        many = comparing && others.length > 1 ? tools.sessionCompareMany(sel, others) : ({})
     }
+    // a newly opened report comes alive once: its numbers count up and its line is drawn from the start to the end
+    property real k: 1
+    function playIn() { if (Motion.still) k = 1; else kIn.restart() }
+    NumberAnimation { id: kIn; target: page; property: "k"; from: 0; to: 1; duration: Motion.ms(900); easing.type: Easing.OutCubic }
     function pick(id) {
-        if (comparing && id !== sel) other = id
-        else if (!comparing) sel = id
+        if (!comparing) { sel = id; return }
+        if (id === sel) return
+        var o = others.filter(function (x) { return x !== id })
+        if (o.length === others.length) {
+            if (o.length >= most) { var w = page.Window.window; if (w && w.toast) w.toast("You can compare up to 5 sessions at once."); return }
+            o.push(id)
+        }
+        others = o
     }
     function savePicture() {
         page.saved = ""                      // the box above the report goes away for the picture
@@ -118,7 +132,7 @@ Item {
     readonly property var groups: d.groups || []
     readonly property var cur: { for (var i = 0; i < groups.length; ++i) if (holds(groups[i], sel)) return groups[i]; return groups.length ? groups[0] : null }
     function holds(gr, id) { for (var i = 0; i < gr.sessions.length; ++i) if (gr.sessions[i].id === id) return true; return false }
-    function pickGame(gr) { if (!holds(gr, sel) && gr.sessions.length) sel = gr.sessions[0].id }       // its newest session
+    function pickGame(gr) { if (comparing && !holds(gr, sel)) toggleCompare(); if (!holds(gr, sel) && gr.sessions.length) sel = gr.sessions[0].id }       // its newest session
     function allPicked(gr) { for (var i = 0; i < gr.sessions.length; ++i) if (!picked[gr.sessions[i].id]) return false; return gr.sessions.length > 0 }
     function pickGroup(gr) {
         var all = allPicked(gr), o = Object.assign({}, picked)
@@ -128,27 +142,10 @@ Item {
 
     property Component acts: Component {
         Row { spacing: 8
-              Pill { visible: page.selecting; label: "Cancel"; onClicked: page.endSelect() }
-              Rectangle {                           // recording games: on / off
-                  id: rec
-                  width: recRow.width + 26; height: 32; radius: 9; color: recMa.containsMouse ? Qt.tint(Tokens.cardHi, Tokens.fg(0.06)) : Tokens.cardHi
-                  border.width: 1; border.color: Tokens.line
-                  activeFocusOnTab: true
-                  Accessible.role: Accessible.CheckBox; Accessible.name: recT.text; Accessible.checked: page.d.enabled === true
-                  Keys.onSpacePressed: tools.sessionsOn(page.d.enabled !== true)
-                  Keys.onReturnPressed: tools.sessionsOn(page.d.enabled !== true)
-                  FocusRing {}
-                  Row { id: recRow; anchors.centerIn: parent; spacing: 7
-                        Rectangle { width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
-                                    color: page.d.enabled !== true ? Tokens.dim : page.d.off ? Tokens.warn : Tokens.good }        // on is fine: green, not a red "live" dot
-                        Text { id: recT; text: page.d.enabled !== true ? Tr.t("Not recording") : page.d.off ? Tr.t("Cannot record now") : Tr.t("Records your games"); color: Tokens.text
-                               font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold } }
-                  HintArea { id: recMa; text: page.d.enabled === true ? "Click to stop recording your games." : "Click to record your games again."
-                             onClicked: tools.sessionsOn(page.d.enabled !== true) }
-              } }
+              Pill { visible: page.selecting; label: "Cancel"; onClicked: page.endSelect() } }
     }
 
-    Column {                                                 // ---- over the list: recording off / how the frame counter is
+    Column {                                                 // ---- over the list: how the frame counter is
         id: notice
         width: parent.width; spacing: 14
         Card {                                               // 1.42.0: what this page is, in one line, until it is closed
@@ -179,7 +176,7 @@ Item {
                    font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
             Pill { id: benchStop; objectName: "benchStop"; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; small: true; label: "Cancel measuring"; onClicked: tools.benchStop() }
         }
-        Card {                                               // 1.42.0: recording is on, but the frame counter does not run: what, why, what to do
+        Card {                                               // 1.42.0: the frame counter does not run: what, why, what to do
             id: offCard
             objectName: "fpsOff"
             readonly property string why: page.d.off || ""
@@ -196,40 +193,25 @@ Item {
                    label: Tr.t(({admin: "Open again as administrator", presentmon: "Start the FPS counter again"})[offCard.why] || "Open the download page")
                    onClicked: offCard.why === "presentmon_file" ? backend.openUpdatePage() : backend.fixMissing(offCard.why) }
         }
-        Card {
-            visible: page.d.enabled === false && page.items.length > 0
-            width: parent.width; height: visible ? 66 : 0
-            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "alert"; color: Tokens.warn; size: 20 }
-            Column { x: 52; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                     Text { text: Tr.t("Recording is off"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                     Text { text: Tr.t("New games are not saved. Turn it on, then play for at least a minute."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.5 } }
-            Pill { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; primary: true; small: true
-                   label: Tr.t("Turn on recording"); onClicked: tools.sessionsOn(true) }
-        }
     }
     readonly property real listY: notice.height > 0 ? notice.height + 14 : 0
 
     Card {                                                   // nothing recorded yet
-        visible: page.d.enabled !== undefined && page.items.length === 0      // not before the list was read
+        visible: page.d.groups !== undefined && page.items.length === 0      // not before the list was read
         y: page.listY; width: parent.width; height: emptyCol.height + 72
         Column {
             id: emptyCol
             anchors.centerIn: parent; width: Math.min(560, parent.width - 40); spacing: 8
             Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "game"; size: 34; color: Tokens.dim; stroke: 1.3 }
             Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Tokens.text
-                   text: page.d.enabled === true ? Tr.t("No sessions yet") : Tr.t("Recording is off")
+                   text: Tr.t("No sessions yet")
                    font.family: Tokens.font; font.pointSize: 10.3; font.weight: Font.DemiBold }
             Text { width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4; lineHeight: 1.15
-                   text: page.d.enabled === true
-                         ? Tr.t("Play a game for at least a minute while Lmonitor is open. Here you then see how smooth it was, and why.")
-                         : Tr.t("Turn it on and play for at least a minute. The report then shows here.") }
-            Text { visible: page.d.enabled === true && !page.d.off && !!page.d.status; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Tr.t(page.d.status || ""); color: Tokens.dim
+                   text: Tr.t("Play a game for at least a minute while Lmonitor is open. Here you then see how smooth it was, and why.") }
+            Text { visible: !page.d.off && !!page.d.status; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Tr.t(page.d.status || ""); color: Tokens.dim
                    font.family: Tokens.font; font.pointSize: 8.4 }
-            Item { width: 1; height: 2; visible: page.d.enabled !== true }
-            Pill { visible: page.d.enabled !== true; anchors.horizontalCenter: parent.horizontalCenter; primary: true
-                   label: Tr.t("Turn on recording"); onClicked: tools.sessionsOn(true) }
-            Pill { visible: page.d.enabled === true && !page.d.bench; anchors.horizontalCenter: parent.horizontalCenter; icon: "play"; label: "Measure FPS (1 minute)"; onClicked: tools.benchStart() }
+            Pill { visible: !page.d.bench; anchors.horizontalCenter: parent.horizontalCenter; icon: "play"; label: "Measure FPS (1 minute)"; onClicked: tools.benchStart() }
         }
     }
 
@@ -254,7 +236,7 @@ Item {
     component GameLine: Item {                               // a game: its tile, its name, how many sessions and how long
         id: gl
         property var gr: ({})
-        GameArt { id: glArt; x: 12; anchors.verticalCenter: parent.verticalCenter; name: gl.gr.name || "" }
+        GameArt { id: glArt; x: 12; anchors.verticalCenter: parent.verticalCenter; name: gl.gr.name || ""; exe: gl.gr.exe || "" }
         Column {
             x: 58; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 6
             Txt { width: parent.width; elide: Text.ElideRight; text: gl.gr.name || ""; font.weight: Font.DemiBold }
@@ -268,7 +250,7 @@ Item {
     Column {
         id: listCol
         visible: page.items.length > 0
-        y: page.listY; width: Math.round(Math.max(260, Math.min(330, page.width * 0.24))); spacing: 10
+        y: page.listY; width: Math.round(Math.max(272, Math.min(340, page.width * 0.25))); spacing: 10
         readonly property real room: page.height - page.listY - 20 - pickBox.height - 10 - (hintT.visible ? hintT.height + 10 : 0) - (delBar.visible ? delBar.height + 10 : 0)
         Card {                                               // ---- the game picker
             id: pickBox
@@ -289,7 +271,7 @@ Item {
             MouseArea { id: pma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: gameMenu.show() }
         }
         Txt { id: hintT; visible: page.comparing; x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; color: Tokens.accent
-              text: Tr.t(page.other >= 0 ? "Pick another one to change it." : "Pick the session to compare with.") }
+              text: Tr.t(page.others.length ? "Tick more sessions if you like, up to 5 together." : "Tick the sessions to compare with.") }
         Card {
             id: listCard
             width: parent.width; height: Math.min(listCol.room, gcol.height + 16)
@@ -327,28 +309,47 @@ Item {
                             id: row
                             readonly property var se: modelData
                             readonly property bool isSel: !page.selecting && se.id === page.sel
-                            readonly property bool isOther: page.comparing && se.id === page.other
+                            readonly property bool isOther: page.comparing && page.others.indexOf(se.id) >= 0
+                            readonly property bool ticks: page.selecting || page.comparing
                             // a day header above the first session of each day
                             readonly property bool newDay: index === 0 || page.cur.sessions[index - 1].day !== se.day
                             readonly property real dayH: newDay ? (index === 0 ? 28 : 38) : 0
-                            readonly property real rowH: se.note ? 56 : 38
-                            width: gcol.width; height: rowH + 2 + dayH
+                            readonly property real rowH: se.note ? 72 : 52
+                            readonly property real x0: ticks ? 40 : 14
+                            readonly property bool near: y + height > lv.contentY - 200 && y < lv.contentY + lv.height + 200       // only the lines that can be seen are drawn
+                            width: gcol.width; height: rowH + 3 + dayH
                             Txt { visible: row.newDay; x: 10; y: row.dayH - 25; text: Tr.lang === "fa" && row.se.day_fa ? Tr.t(row.se.day_fa) : Tr.t(row.se.day || ""); color: Tokens.sub }
-                            Rectangle { y: row.dayH; width: parent.width; height: row.rowH; radius: 10
+                            Rectangle { y: row.dayH; width: parent.width; height: row.rowH; radius: 12
                                         readonly property bool marked: listCard.activeFocus && Motion.keys && listCard.mark === index
                                         border.width: marked ? 2 : row.isOther ? 1 : 0; border.color: marked ? Tokens.accent : Tokens.accentA(0.55)
-                                        color: row.isSel ? Tokens.accentA(0.14) : rma.containsMouse ? Tokens.well : "transparent"
-                                        Behavior on color { ColorAnimation { duration: Motion.ms(110) } } }
-                            Check { id: ck; activeFocusOnTab: false; visible: page.selecting; x: 10; y: row.dayH + 19 - height / 2; checked: !!page.picked[row.se.id]
-                                    onToggled: page.togglePick(row.se.id) }
-                            Icon { id: benchI; visible: !!row.se.bench; name: "play"; size: 12; color: Tokens.sub; x: page.selecting ? 38 : 10; y: row.dayH + 13 }
-                            Txt { x: (page.selecting ? 38 : 10) + (benchI.visible ? 18 : 0); y: row.dayH + 19 - height / 2; text: Tr.line(row.se.time || ""); font.weight: row.isSel ? Font.DemiBold : Font.Normal }
-                            Txt { anchors.right: parent.right; anchors.rightMargin: 10; y: row.dayH + 19 - height / 2; font.weight: row.isSel ? Font.DemiBold : Font.Normal
+                                        color: row.isSel ? Tokens.accentA(0.16) : row.isOther ? Tokens.accentA(0.07) : rma.containsMouse ? Tokens.well : "transparent"
+                                        Behavior on color { ColorAnimation { duration: Motion.ms(110) } }
+                                        Rectangle { x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; radius: 1.5; color: Tokens.accent       // the opened one
+                                                    height: row.isSel ? 26 : 0; Behavior on height { NumberAnimation { duration: Motion.ms(240); easing.type: Easing.OutCubic } } } }
+                            Check { id: ck; activeFocusOnTab: false; visible: row.ticks; x: 12; y: row.dayH + 26 - height / 2; opacity: page.comparing && row.isSel ? 0.5 : 1
+                                    checked: page.selecting ? !!page.picked[row.se.id] : row.isSel || row.isOther
+                                    onToggled: page.selecting ? page.togglePick(row.se.id) : page.pick(row.se.id) }
+                            Column {                         // when, and under it how long it was played
+                                id: whenCol
+                                x: row.x0; y: row.dayH + 26 - height / 2; spacing: 1
+                                Row { spacing: 5
+                                      Icon { visible: !!row.se.bench; name: "play"; size: 12; color: Tokens.sub; anchors.verticalCenter: parent.verticalCenter }
+                                      Txt { text: Tr.line(row.se.time || ""); font.weight: Font.DemiBold } }
+                                Row { objectName: "playedFor"; spacing: 5
+                                      Icon { name: "clock"; size: 12; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter }
+                                      Txt { text: Tr.line(Tr.t((row.se.dur || "").replace(/^(\d+ h) 0 min$/, "$1"))); color: Tokens.sub } }
+                            }
+                            Loader {                         // how its FPS went
+                                x: row.x0 + (Tr.rtl ? 138 : 92); y: row.dayH + 12; width: fpsT.x - x - 12; height: 28      // after the longest "2 h 54 min"
+                                active: row.near && width >= 40 && (row.se.spark || []).length > 3
+                                sourceComponent: PlainChart { bare: true; enabled: false; opacity: row.isSel ? 1 : 0.7; series: [row.se.spark]; colors: [row.se.tone === "low" ? Tokens.warn : row.se.tone === "good" ? Tokens.good : Tokens.blue] }
+                            }
+                            Txt { id: fpsT; anchors.right: parent.right; anchors.rightMargin: 12; y: row.dayH + 26 - height / 2; font.weight: Font.DemiBold
                                   color: row.se.live ? Tokens.accent : row.se.tone === "good" || row.se.tone === "low" ? page.fpsTone(row.se.tone) : row.isSel ? Tokens.text : Tokens.sub
                                   text: row.se.live ? Tr.t("recording now") : page.known(row.se.avg_fps) ? Tr.line(page.fpsMark(row.se.tone) + "\u2066" + Math.round(row.se.avg_fps) + " FPS\u2069") : Tr.t("FPS not measured") }
-                            Txt { visible: !!row.se.note; x: 10; y: row.dayH + 30; width: parent.width - 20; elide: Text.ElideRight; text: row.se.note || ""; textFormat: Text.PlainText; color: Tokens.sub }
+                            Txt { visible: !!row.se.note; x: row.x0; y: row.dayH + 46; width: parent.width - x - 12; elide: Text.ElideRight; text: row.se.note || ""; textFormat: Text.PlainText; color: Tokens.sub }
                             HintArea { id: rma; objectName: "sessionRow"; anchors.topMargin: row.dayH; z: -1
-                                       text: row.se.tone === "good" ? "Faster than this game's usual" : row.se.tone === "low" ? "Slower than this game's usual" : ""
+                                       text: page.comparing && row.isSel ? "This is the session you opened." : row.se.tone === "good" ? "Faster than this game's usual" : row.se.tone === "low" ? "Slower than this game's usual" : ""
                                        onClicked: page.selecting ? page.togglePick(row.se.id) : page.pick(row.se.id) }
                         }
                     }
@@ -446,7 +447,7 @@ Item {
                     id: rcol; x: 22; y: 18; width: parent.width - 44
                     Item {                                   // ---- the game, when, and its two buttons
                         width: parent.width; height: 46
-                        GameArt { id: bigArt; width: 44; anchors.verticalCenter: parent.verticalCenter; name: page.rep.game || ""; bench: !!page.rep.bench }
+                        GameArt { id: bigArt; width: 44; anchors.verticalCenter: parent.verticalCenter; name: page.rep.game || ""; exe: page.rep.exe || ""; bench: !!page.rep.bench }
                         Row {
                             id: headActs
                             visible: !page.renaming
@@ -460,7 +461,7 @@ Item {
                             x: 56; anchors.verticalCenter: parent.verticalCenter; width: rcol.width - x - headActs.width - 16
                             Txt { width: parent.width; elide: Text.ElideRight; text: page.rep.game || ""; font.weight: Font.Bold }
                             Txt { width: parent.width; elide: Text.ElideRight; color: Tokens.sub
-                                  text: Tr.line((page.rep.title ? page.rep.game_name + " · " : "") + Tr.t(page.rep.when || "") + (page.rep.chart && page.rep.chart.mins ? " · " + page.rep.chart.mins + Tr.t(" min") : "")
+                                  text: Tr.line((page.rep.title ? page.rep.game_name + " · " : "") + Tr.t(page.rep.when || "")
                                                 + (page.rep.live ? Tr.t("  ·  still recording") : "")) }
                         }
                         Rectangle {
@@ -515,20 +516,72 @@ Item {
                         Column {                             // ---- the comparison takes the report's place
                             id: cCol; visible: page.comparing; width: parent.width; topPadding: 18; bottomPadding: 8; spacing: 12
                             Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 18; font.weight: Font.Bold
-                                   text: page.other < 0 ? Tr.t("Which session should it be compared with?") : page.cmp.ok ? Tr.line(Tr.t("Compared with ") + Tr.t((page.cmpOlder ? page.cmp.before : page.cmp.after) || "")) : Tr.t("These two cannot be compared") }
-                            Txt { visible: page.other < 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
-                                  text: Tr.t("Pick one from the list. For example, one from before you cleaned the fans or changed a setting.") }
+                                   text: !page.others.length ? Tr.t("Which sessions should it be compared with?") : page.others.length > 1 ? (page.many.ok ? Tr.line((page.others.length + 1) + Tr.t(" sessions side by side")) : Tr.t("These sessions cannot be compared")) : page.cmp.ok ? Tr.line(Tr.t("Compared with ") + Tr.t((page.cmpOlder ? page.cmp.before : page.cmp.after) || "")) : Tr.t("These two cannot be compared") }
+                            Txt { visible: !page.others.length; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
+                                  text: Tr.t("Tick one or more in the list. For example, one from before you cleaned the fans or changed a setting.") }
                             Txt { visible: page.other >= 0 && page.cmp.ok === true; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
                                   text: Tr.t(page.cmpOlder ? "The first number is from that session, the second one is from this one." : "The first number is from this session, the second one is from that one.") }
                             Item {                           // 1.42.0: the session it starts with is only a suggestion
                                 objectName: "cmpSuggested"
-                                visible: page.other >= 0 && page.other === page.suggested; width: parent.width; height: Math.max(sugT.height, sugB.height)
+                                visible: page.others.length === 1 && page.other === page.suggested; width: parent.width; height: Math.max(sugT.height, sugB.height)
                                 Txt { id: sugT; width: parent.width - sugB.width - 12; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; color: Tokens.sub
                                       text: Tr.t("Lmonitor suggests the last session that looks like this one.") }
                                 Pill { id: sugB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; label: Tr.t("Choose another one")
-                                       onClicked: { page.suggested = -1; page.other = -1; listCard.forceActiveFocus() } }
+                                       onClicked: { page.suggested = -1; page.others = []; listCard.forceActiveFocus() } }
                             }
                             Txt { visible: page.other >= 0 && !!page.cmp.note; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.warnText; text: Tr.t(page.cmp.note || "") }
+                            Txt { visible: page.others.length > 1 && !!page.many.note; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.warnText; text: Tr.t(page.many.note || "") }
+                            Column {                         // three or more: a table, one column for each session, the oldest first
+                                id: mt
+                                objectName: "cmpMany"
+                                readonly property var cols: page.many.ok ? page.many.cols : []
+                                readonly property real nameW: Math.max(104, Math.min(170, width * 0.17))
+                                readonly property real colW: (width - nameW) / Math.max(1, cols.length)
+                                visible: cols.length > 0; width: parent.width
+                                Item {
+                                    id: mtHead
+                                    readonly property real tall: mt.colW < 170 ? 94 : 62      // narrow: the date and the length wrap instead of being cut
+                                    width: parent.width; height: tall
+                                    Repeater { model: mt.cols
+                                        Item { x: mt.nameW + index * mt.colW; width: mt.colW; height: mtHead.tall
+                                               Rectangle { visible: modelData.base; anchors.fill: parent; anchors.rightMargin: 6; radius: 10; color: Tokens.accentA(0.12) }
+                                               Column { x: 10; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 22; spacing: 1
+                                                        Txt { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; font.weight: Font.DemiBold; color: modelData.base ? Tokens.accent : Tokens.text; text: modelData.base ? Tr.t("This session") : Tr.line(Tr.t(modelData.when)) }
+                                                        Txt { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; color: Tokens.sub; text: Tr.line((modelData.base ? Tr.t(modelData.when) : Tr.t(modelData.dur))) } } } }
+                                }
+                                Repeater {
+                                    model: page.many.ok ? page.many.rows : []
+                                    Item {
+                                        id: mr
+                                        readonly property var cells: modelData.cells
+                                        readonly property string unit: modelData.unit
+                                        readonly property bool pct: modelData.pct
+                                        readonly property real full: cells.reduce(function (a, c) { return Math.max(a, c.value || 0) }, 1)
+                                        width: mt.width; height: 62
+                                        Rectangle { width: parent.width; height: 1; color: Tokens.line }
+                                        Txt { id: mrT; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, mt.nameW - 26); wrapMode: Text.WordWrap; maximumLineCount: 2; text: Tr.t(modelData.label) }
+                                        InfoDot { term: Terms.of(modelData.label); anchors.verticalCenter: parent.verticalCenter; x: mrT.width + 6 }
+                                        Repeater { model: mr.cells
+                                            Item {
+                                                x: mt.nameW + index * mt.colW; width: mt.colW; height: mr.height
+                                                readonly property color tone: modelData.better === true ? Tokens.goodText : modelData.better === false ? Tokens.warnText : Tokens.sub
+                                                Row { x: 10; y: 10; spacing: 8
+                                                      Text { text: modelData.value === null ? "—" : Math.round(modelData.value) + (mr.unit === "°C" ? "°" : mr.unit ? " " + mr.unit : ""); color: modelData.value === null ? Tokens.dim : Tokens.text
+                                                             font.family: Tokens.fontDisplay; font.pixelSize: 19; font.weight: Font.Bold }
+                                                      Icon { visible: modelData.best; name: "check"; size: 13; stroke: 3; color: Tokens.goodText; anchors.verticalCenter: parent.verticalCenter }
+                                                      Txt { visible: typeof modelData.diff === "number"; anchors.verticalCenter: parent.verticalCenter; color: parent.parent.tone; font.pointSize: 8.6
+                                                            text: typeof modelData.diff !== "number" ? "" : modelData.diff === 0 ? Tr.t("the same") : "\u2066" + (modelData.diff > 0 ? "+" : "−") + Math.abs(modelData.diff) + (mr.pct ? "%" : mr.unit === "°C" ? "°" : "") + "\u2069" } }
+                                                Rectangle { x: 10; y: 42; width: parent.width - 26; height: 5; radius: 2.5; color: Tokens.well
+                                                            Rectangle { height: 5; radius: 2.5; width: parent.width * (modelData.value || 0) / mr.full * page.k; color: modelData.best ? Tokens.good : mt.cols[index] && mt.cols[index].base ? Tokens.accent : Tokens.accentA(0.5) } }
+                                            } }
+                                    }
+                                }
+                                Rectangle { width: parent.width; height: 1; color: Tokens.line }
+                                Txt { topPadding: 10; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; text: Tr.t("The small numbers show the difference to the session you opened. A tick marks the best one.") }
+                                Repeater { model: mt.cols.filter(function (c) { return !c.fair })
+                                    Txt { width: mt.width; topPadding: 6; wrapMode: Text.WordWrap; color: Tokens.warnText
+                                          text: Tr.line(Tr.t("Not a fair comparison with ") + Tr.t(modelData.when) + ": " + modelData.why.map(function (w) { return page.both(w) }).join(" ")) } }
+                            }
                             Repeater { model: [["Your note, before: ", page.cmp.before_note], ["Your note, after: ", page.cmp.after_note]].filter(function (x) { return page.cmp.ok === true && !!x[1] })
                                 Txt { width: cCol.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: Tr.t(modelData[0]) + modelData[1] } }
                             Column {                         // 1.42.0: the two were not played under the same conditions
@@ -586,42 +639,88 @@ Item {
 
                         Column {                             // ---- the report
                             id: sCol; visible: !page.comparing; width: parent.width; topPadding: 16
-                            Text { id: vT; objectName: "verdict"; width: parent.width; wrapMode: Text.WordWrap; visible: text !== ""; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 18; font.weight: Font.Bold
-                                   text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict || "") }
-                            Txt { objectName: "verdictWhy"; visible: text !== ""; topPadding: 2; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
-                                  text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, false) : "" }
-                            Row {                            // the three numbers
+                            Rectangle {                      // the answer first: its colour, its mark, one sentence
+                                id: vBox
+                                readonly property string tone: page.rep.tone || "none"
+                                readonly property color ink: tone === "good" ? Tokens.good : tone === "warn" || tone === "notice" ? Tokens.warn : Tokens.sub
+                                visible: vT.text !== ""; width: parent.width; height: visible ? Math.max(64, vCol.height + 26) : 0; radius: 14
+                                border.width: 1; border.color: Tokens.tint(ink, 0.30)
+                                gradient: Gradient { orientation: Gradient.Horizontal
+                                                     GradientStop { position: 0; color: Tokens.tint(vBox.ink, 0.20) }
+                                                     GradientStop { position: 1; color: Tokens.tint(vBox.ink, 0.04) } }
+                                Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; radius: 18; color: Tokens.tint(vBox.ink, 0.22)
+                                            scale: 0.6 + 0.4 * page.k
+                                            Icon { anchors.centerIn: parent; size: 18; stroke: 2; color: vBox.ink; name: vBox.tone === "good" ? "check" : vBox.tone === "none" ? "info" : "alert" } }
+                                Column { id: vCol; x: 64; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 16; spacing: 2
+                                    Text { id: vT; objectName: "verdict"; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 18; font.weight: Font.Bold
+                                           text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : Tr.t(page.rep.verdict || "") }
+                                    Txt { objectName: "verdictWhy"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub
+                                          text: page.sm && page.sm.verdict ? page.part(page.sm.verdict, false) : "" }
+                                }
+                            }
+                            Row {                            // how smooth, and how long: the three big numbers
                                 id: keyNums
                                 objectName: "keyNumbers"
-                                width: parent.width; spacing: 14; topPadding: 16; bottomPadding: 14
+                                width: parent.width; spacing: 14; topPadding: 16; bottomPadding: 6
                                 readonly property bool fgen: !!(page.sm && page.sm.fgen && page.sm.play_rfps)
-                                readonly property bool cHot: page.known(page.rep.c_max) && (!page.known(page.rep.g_max) || page.rep.c_max >= page.rep.g_max)
-                                readonly property var hot: cHot ? page.rep.c_max : page.rep.g_max
+                                function up(t) { return t === null || page.k >= 1 || isNaN(t) ? t : Math.round(Number(t) * page.k) }
                                 Repeater {
-                                    model: [["FPS", page.tile("avg_fps"), keyNums.fgen ? Tr.line("FPS · " + Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : "FPS", "fps", Tokens.text],
-                                            ["1% Low", page.tile("low1"), "1% Low", "low1", Tokens.text],
-                                            ["Hottest", page.known(keyNums.hot) ? Math.round(keyNums.hot) + "°" : null, Tr.line(Tr.t("Hottest") + (page.known(keyNums.hot) ? " (" + (keyNums.cHot ? "CPU" : "GPU") + ")" : "")), "",
-                                             page.known(keyNums.hot) && Tokens.ypTemp(keyNums.hot, keyNums.cHot ? "cpu" : "gpu") !== Tokens.ypText ? Tokens.warnText : Tokens.text]]
+                                    model: [[page.tile("avg_fps"), keyNums.fgen ? Tr.line("FPS · " + Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : "FPS", "fps"],
+                                            [page.tile("low1"), "1% Low", "low1"],
+                                            [page.rep.dur ? Tr.line(Tr.t(page.rep.dur)) : null, Tr.t("Played"), ""]]
                                     Item {
-                                        width: (keyNums.width - 28) / 3; height: 58
-                                        Text { width: parent.width; elide: Text.ElideRight; readonly property bool has: modelData[1] !== null; text: has ? modelData[1] : "—"; color: has ? modelData[4] : Tokens.dim
-                                               font.family: Tokens.fontDisplay; font.pixelSize: 30; font.weight: Font.Bold }
-                                        Txt { id: kL; y: 38; width: Math.min(implicitWidth, parent.width - 24); elide: Text.ElideRight; color: Tokens.sub; text: modelData[1] === null ? Tr.line(modelData[2] + " · " + Tr.t("not measured")) : modelData[2] }
-                                        InfoDot { term: modelData[3]; x: kL.width + 7; y: 39 }
+                                        width: (keyNums.width - 28) / 3; height: 60
+                                        Text { width: parent.width; elide: Text.ElideRight; readonly property bool has: modelData[0] !== null; text: has ? keyNums.up(modelData[0]) : "—"; color: has ? Tokens.text : Tokens.dim
+                                               font.family: Tokens.fontDisplay; font.pixelSize: index === 2 ? 24 : 32; font.weight: Font.Bold; height: 38; verticalAlignment: Text.AlignBottom }
+                                        Txt { id: kL; y: 40; width: Math.min(implicitWidth, parent.width - 24); elide: Text.ElideRight; color: Tokens.sub; text: modelData[0] === null ? Tr.line(modelData[1] + " · " + Tr.t("not measured")) : modelData[1] }
+                                        InfoDot { term: modelData[2]; x: kL.width + 7; y: 41 }
                                     }
                                 }
                             }
+                            Rectangle {                      // the temperatures: the highest of each part, and all of them together
+                                id: heatBox
+                                objectName: "heatNumbers"
+                                readonly property var h: page.rep.heat || ({})
+                                // a session from before the hot spot was recorded: its place is shown only when this PC can read it
+                                readonly property var cells: [["CPU", h.cpu, "cpu", "", "The highest temperature of the processor in this game."],
+                                                              ["GPU", h.gpu, "gpu", "", "The highest temperature of the graphics card in this game."]]
+                                    .concat(page.known(h.spot) || h.can_spot ? [["Hot spot", h.spot, "hot", "hotspot", ""]] : [])
+                                    .concat([["Average of all", h.avg, "", "avgtemp", ""]])
+                                visible: page.known(h.cpu) || page.known(h.gpu)
+                                width: parent.width; height: visible ? 70 : 0; radius: 14; color: Tokens.well
+                                readonly property real cw: (width - 28) / cells.length
+                                Repeater {
+                                    model: heatBox.cells
+                                    Item {
+                                        id: hc
+                                        readonly property bool has: page.known(modelData[1])
+                                        readonly property bool all: modelData[2] === ""
+                                        // the overlay's colours: white normal, yellow warm, red hot, dark red at the part's limit
+                                        readonly property color tone: has ? Tokens.ypTemp(modelData[1], modelData[2] || "cpu") : Tokens.dim
+                                        x: 14 + index * heatBox.cw; width: heatBox.cw; height: 70
+                                        Rectangle { visible: hc.all; x: 0; y: 14; width: 1; height: 42; color: Tokens.line }      // not a "highest" like the others
+                                        Item { x: hc.all ? 16 : 4; y: 12; width: parent.width - x - 12; height: 48
+                                            Txt { id: hcL; width: Math.min(implicitWidth, parent.width - 20); elide: Text.ElideRight; color: Tokens.sub; text: hc.all ? Tr.t("Average of all") : Tr.line(Tr.t(modelData[0]) + (heatBox.cw > 170 ? " · " + Tr.t("highest") : "")) }
+                                            InfoDot { term: modelData[3]; x: hcL.width + 6; y: 1 }
+                                            Text { y: 20; visible: hc.has; text: Math.round((modelData[1] || 0) * page.k) + "°"; color: hc.tone; font.family: Tokens.fontDisplay; font.pixelSize: 22; font.weight: Font.Bold }
+                                            Txt { visible: !hc.has; y: 26; width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.pointSize: 8.4; text: Tr.t("from your next game") }
+                                            HintArea { text: modelData[4]; enabled: text !== ""; cursorShape: Qt.ArrowCursor; acceptedButtons: Qt.NoButton }
+                                        }
+                                    }
+                                }
+                            }
+                            Item { width: 1; height: 16 }
                             Column {                         // FPS over the time that was played
                                 id: chartBox
                                 objectName: "sessionChart"
                                 readonly property var ch: page.rep.chart || ({})
                                 visible: !!ch.fps; width: parent.width; spacing: 4
-                                PlainChart { width: parent.width; height: 190; series: [chartBox.ch.fps]; colors: [Tokens.blue]; unit: " FPS"; minutes: chartBox.ch.mins || 0; drops: chartBox.ch.drops || [] }
+                                PlainChart { width: parent.width; height: 190; series: [chartBox.ch.fps]; colors: [Tokens.blue]; unit: " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k; drops: page.k >= 1 ? chartBox.ch.drops || [] : [] }
                                 Item {
                                     x: Tr.rtl ? 34 : 0; width: parent.width - 34; height: 20
                                     Txt { x: Tr.rtl ? parent.width - width : 0; text: "0:00"; color: Tokens.dim }
                                     Dot { visible: (chartBox.ch.drops || []).length > 0; anchors.horizontalCenter: parent.horizontalCenter; tone: Tokens.danger; label: Tr.t("FPS fell suddenly") }
-                                    Txt { x: Tr.rtl ? 0 : parent.width - width; text: (chartBox.ch.mins || 0) + ":00"; color: Tokens.dim }
+                                    Txt { x: Tr.rtl ? 0 : parent.width - width; text: chartBox.ch.end || ""; color: Tokens.dim }
                                 }
                             }
                             Item {                           // what to do: one suggestion, the others one click away
@@ -742,7 +841,7 @@ Item {
                                 readonly property var gt: chartBox.ch.g_temp || []
                                 visible: page.known(page.rep.c_max) || page.known(page.rep.g_max)
                                 title: "Heat and power"
-                                side: "\u2066" + [page.known(page.rep.c_max) ? "CPU " + Math.round(page.rep.c_max) + "°" : "", page.known(page.rep.g_max) ? "GPU " + Math.round(page.rep.g_max) + "°" : ""].filter(function (x) { return x !== "" }).join("  ·  ") + "\u2069"
+                                side: "\u2066" + [page.known(page.rep.c_pow) ? "CPU " + Math.round(page.rep.c_pow) + " W" : "", page.known(page.rep.g_pow) ? "GPU " + Math.round(page.rep.g_pow) + " W" : ""].filter(function (x) { return x !== "" }).join("  ·  ") + "\u2069"
                                 open: !!page.rows.heat; onOpenChanged: page.setRow("heat", open)
                                 Column {
                                     width: parent.width; spacing: 8

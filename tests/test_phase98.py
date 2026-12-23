@@ -124,7 +124,7 @@ chk("all worked", preset(True, True)["after"] == "applied")
 from types import SimpleNamespace as NS
 import lmonitor.backend as BK
 class W(BK.Backend):
-    def __init__(self): self.fps = NS(alive=False); self.settings = {"sessions_on": True}
+    def __init__(self): self.fps = NS(alive=False); self.settings = {}
 adm, pm = BK.WinApi.admin, BK.Paths.PRESENTMON
 try:
     BK.WinApi.admin, BK.Paths.PRESENTMON = False, __file__
@@ -137,8 +137,8 @@ try:
     chk("one that ends at once does not count as running", w.fps_notice(119) != "")
     w.fps.alive = True; w._fps_watch(True, 120); w._fps_watch(True, 126)
     chk("it runs again: gone", w.fps_notice(200) == "")
-    w.fps.alive = False; w._fps_watch(True, 200); w.settings["sessions_on"] = False
-    chk("recording switched off: its own notice, not this one", w.fps_notice(300) == "")
+    w.fps.alive = False; w._fps_watch(True, 200)
+    chk("it stopped again: said again (games are always recorded, 1.42.0)", w.fps_notice(300) != "")
 finally:
     BK.WinApi.admin, BK.Paths.PRESENTMON = adm, pm
 

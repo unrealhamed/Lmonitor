@@ -488,7 +488,8 @@ class Settings:
                 "text": 11, "graph": 100, "alpha": 80, "on": True,
                 "driver_asked": False, "look": "dark", "bg": "black",
                 "palette": "auto", "net_unit": "bytes",
-                "ui_mode": "light", "ui_accent": "blue", "sessions_on": True,
+                "ui_mode": "light", "ui_accent": "blue",
+                "overlay_key": "F9",        # 1.42.0: the key that turns the overlay on and off (engine/hotkey.py)
                 "show_mode": "always", "hotkey_secs": 5, "language": "en",
                 "font": "Consolas", "weight": "bold", "label_weight": "bold",
                 "value_color": "white",
@@ -550,7 +551,7 @@ class Settings:
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
                   "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "ov_last", "onboard",
-                  "err_offer", "ses_intro", "err_seen", "cool_remind", "cool_reminded")
+                  "err_offer", "ses_intro", "err_seen", "cool_remind", "cool_reminded", "overlay_key")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
@@ -705,7 +706,7 @@ class Settings:
             for k in ("pos", "x", "y", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "on",
                       "driver_asked", "look", "bg", "monitor", "refresh",
                       "palette", "net_unit",
-                      "sessions_on", "show_mode", "hotkey_secs", "font", "weight",
+                      "show_mode", "hotkey_secs", "font", "weight",
                       "label_weight", "value_color", "language", "hud_on", "hud_items",
                       "hud_pos", "hud_x", "hud_y", "hud_monitor", "hud_size", "hud_layout",
                       "hud_style", "hud_theme", "hud_alpha", "hud_window", "hud_mode",
@@ -809,7 +810,9 @@ class Settings:
         cfg["card_alpha"] = cls._num(cfg["card_alpha"], 0, 100, 70, 5)
         cfg["on"] = bool(cfg["on"])
         cfg["driver_asked"] = bool(cfg["driver_asked"])
-        cfg["sessions_on"] = bool(cfg["sessions_on"])
+        cfg.pop("sessions_on", None)                     # 1.42.0: games are always recorded; an older "off" goes away with it
+        from lmonitor.engine.hotkey import Hotkey       # a later part: imported when used
+        cfg["overlay_key"] = Hotkey.clean(cfg.get("overlay_key"))
         # 1.41.0: no "hidden until F9" any more: F9 turns the overlay itself on and off (f9_on)
         cfg["show_mode"] = "always"
         if cfg["hotkey_secs"] not in (3, 5, 10):
@@ -819,7 +822,8 @@ class Settings:
         for k, most in (("graph_lines", 8), ("graph_off", 8)):
             v = cfg.get(k)
             v = [x for x in v if isinstance(x, str) and 0 < len(x) <= 80] if isinstance(v, list) else []
-            cfg[k] = list(dict.fromkeys(v))[:most]
+            # 1.42.0: the network has its own page: its two lines leave the chart
+            cfg[k] = [x for x in dict.fromkeys(v) if x not in ("net_down", "net_up")][:most]
         if not cfg["graph_lines"]:
             cfg["graph_lines"] = ["c_temp", "g_temp"]
         # 1.40.0: real time and one minute only; a saved 5 / 10 minutes becomes the minute

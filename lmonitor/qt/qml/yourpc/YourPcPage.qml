@@ -369,22 +369,13 @@ Item {
             MouseArea { id: backMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: page.close() }
         }
-
-        Row {                                           // hint at the bottom
-            anchors.left: parent.left; anchors.bottom: parent.bottom; spacing: 8
-            visible: page.known && page.laptop              // a desktop's case reaches down here; the panel says it too
-            property real openK: page.openPart === "" ? 1 : 0
-            Behavior on openK { NumberAnimation { duration: Motion.ms(250) } }
-            opacity: openK * page.headIn
-            Icon { name: "search"; size: 13; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: Tr.t("Click any part to look inside"); color: Tokens.dim
-                   font.family: Tokens.font; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
-        }
     }
 
     // ---------------------------------------------------------------- the panel
     Rectangle { x: page.narrow ? 0 : stage.width + 20; y: page.narrow ? stage.height + 12 : 0
-                width: page.narrow ? page.width : 1; height: page.narrow ? 1 : stage.height; color: Tokens.line; opacity: page.headIn }
+                width: page.narrow ? page.width : 1; height: page.narrow ? 1 : Math.min(stage.height, Math.round(side.contentHeight) - 18); color: Tokens.line; opacity: page.headIn
+                // 1.42.0: as long as what stands beside it, not down to the end of the page
+                Behavior on height { enabled: !page.narrow; NumberAnimation { duration: Motion.ms(250); easing.type: Easing.OutCubic } } }
     // the panel: live usage and the parts while nothing is open, the opened part's details otherwise
     Item {
         id: side

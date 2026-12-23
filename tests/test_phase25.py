@@ -101,7 +101,7 @@ chk("nice max: 230 W -> 250 (round number)", Backend._nice_max([230], 10) in (25
 chk("nice max: floor kept for small numbers", Backend._nice_max([3], 60) == 60)
 # ---- the window and its host
 ov = read("lmonitor", "qt", "overlay.py")
-chk("graph overlay host exists, F9 (not F10) toggles it (1.41.0)", "class HudHost" in ov and "VK_F10" not in ov and "VK_F9" in ov)
+chk("graph overlay host exists, F9 (not F10) toggles it (1.41.0)", "class HudHost" in ov and "VK_F10" not in ov and "overlay_key" in ov)
 chk("click-through flags are set", ov.split("class HudHost")[1].count("WindowTransparentForInput") >= 2)
 win = read("lmonitor", "qt", "qml", "HudWindow.qml")
 chk("window size comes from the settings (never from the numbers)",

@@ -5,7 +5,8 @@ import "../components"
 
 // Tools > Cooling test (1.41.0; smart since 1.41.1, engine/coolingtest.py + coolingsmart.py): a full load on the
 // processor, the graphics card or both that ends by itself when the temperature stands still (or runs until the
-// person stops it), then two minutes of cooling down. Before it: is the PC ready for a fair test (mains power,
+// person stops it), then two minutes of cooling down. 1.42.0: before a test there are two cards - the choices in their order
+// (what, how long, a name) and beside them "ready?" with the start button, always in view. Is the PC ready for a fair test (mains power,
 // power mode, busy programs, idle temperature). While it runs: the time left, the three phases, each loaded part
 // live and a live chart (temperature / speed / power / fans). After it: a score against this PC's first test
 // under the same conditions, why, what held it back, what to do, the last similar test. Saved tests carry tags
@@ -20,7 +21,6 @@ Item {
     Timer { id: toResult; interval: 80; onTriggered: flick.contentY = Math.max(0, Math.min(resCard.y - 4, flick.contentHeight - flick.height)) }
     readonly property var res: d.result || null
     readonly property var lv: d.live || ({})
-    property bool warned: false                  // a test was started here: the warning has been seen
     property string kind: "cpu"                  // what to test: cpu / gpu / both
     // 1.41.1: a part that cannot be tested here (no temperature) is not left picked: the first that can is
     function fixKind() { if (!can(kind)) kind = can("cpu") ? "cpu" : can("gpu") ? "gpu" : kind }
@@ -195,6 +195,18 @@ Item {
                 MouseArea { id: tgMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tp.flipped(modelData) } } }
     }
 
+    component StepHead: Item {                   // "1  What should work hard?"
+        id: sh
+        property int n: 1
+        property string text: ""
+        property string side: ""
+        width: parent ? parent.width : 400; height: 24
+        Rectangle { width: 22; height: 22; radius: 11; color: Tokens.accentA(0.18); anchors.verticalCenter: parent.verticalCenter
+                    Text { anchors.centerIn: parent; text: sh.n; color: Tokens.accent; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.Bold } }
+        Text { id: shT; x: 32; anchors.verticalCenter: parent.verticalCenter; text: sh.text; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.DemiBold }
+        Text { visible: sh.side !== ""; x: shT.x + shT.width + 10; width: parent.width - x; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: sh.side; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
+    }
+
     Flickable {
         id: flick
         anchors.fill: parent
@@ -203,119 +215,77 @@ Item {
         Column {
             id: body; width: parent.width; spacing: 18
 
-            Card {                                       // ---- choose and start / running
-                width: parent.width; height: main.height + 40
-                Column {
-                    id: main
-                    x: 22; y: 20; width: parent.width - 44; spacing: 16
-                    Row { spacing: 10
-                          Icon { name: "thermo"; size: 22; color: Tokens.accent; anchors.verticalCenter: parent.verticalCenter }
-                          Text { text: Tr.t("Cooling test"); color: Tokens.text; font.family: Tokens.font; font.pixelSize: 20; font.bold: true
-                                 anchors.verticalCenter: parent.verticalCenter } }
-                    Text { visible: !page.running; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2; lineHeight: 1.15
-                           text: Tr.t("Makes your processor, graphics card or both work hard, to see how well they stay cool. It ends by itself in 2.5 to 10 minutes. Run it before and after cleaning to see the difference.") }
+            Text { visible: !page.running; x: 4; width: parent.width - 8; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6
+                   text: Tr.t("Your PC works hard for a few minutes, and you see how well it stays cool. Do it before and after cleaning to see the difference.") }
 
-                    // ---- what to test
-                    Row {
-                        objectName: "coolKinds"
-                        visible: !page.running
-                        width: parent.width; spacing: 10
-                        Repeater {
-                            model: [{k: "cpu", icon: "chip", t: "Processor", n: page.d.heavy === false ? "The whole processor is busy" : "Heavy calculations on the whole processor"},
-                                    {k: "gpu", icon: "gpu", t: "Graphics card", n: "Draws a moving picture as fast as it can, in a small window"},
-                                    {k: "both", icon: "flame", t: "Both", n: "The hardest one, like a heavy game"}]
-                            Rectangle {
-                                readonly property bool on: page.kind === modelData.k
-                                readonly property bool ok: page.can(modelData.k)
-                                width: (parent.width - 20) / 3; height: 122; radius: 14
-                                color: on ? Tokens.accentA(0.12) : kma.containsMouse && ok ? Qt.tint(Tokens.well, Tokens.fg(0.04)) : Tokens.well
-                                border.width: on ? 1.5 : 1; border.color: on ? Tokens.accent : Tokens.line
-                                opacity: ok ? 1 : 0.5
-                                Rectangle { x: 14; y: 14; width: 32; height: 32; radius: 9; color: parent.on ? Tokens.accentA(0.2) : Tokens.cardHi
-                                            Icon { anchors.centerIn: parent; name: modelData.icon; size: 17; color: parent.parent.on ? Tokens.accent : Tokens.sub } }
-                                Column { x: 14; y: 54; width: parent.width - 28; spacing: 2
-                                    Text { text: Tr.t(modelData.t); color: parent.parent.on ? Tokens.accent : Tokens.text; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
-                                    Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8
-                                           text: parent.parent.ok ? Tr.t(modelData.n)
-                                                 : modelData.k === "gpu" ? Tr.t("The graphics card's temperature cannot be read") : Tr.t("The processor's temperature is needed: open Lmonitor as administrator") } }
-                                MouseArea { id: kma; anchors.fill: parent; hoverEnabled: true; enabled: parent.ok; cursorShape: Qt.PointingHandCursor
-                                            onClicked: page.kind = modelData.k }
-                            }
-                        }
-                    }
-                    // ---- is the PC ready for a fair test?
+            Item {                                       // ---- before a test: the choices, and beside them "ready?" with the start button
+                id: setup
+                objectName: "coolSetup"
+                visible: !page.running
+                readonly property bool wide: width >= 860
+                readonly property real rightW: wide ? Math.round(Math.max(330, Math.min(460, width * 0.38))) : width
+                width: parent.width; height: !visible ? 0 : wide ? Math.max(choose.height, ready.height) : choose.height + 14 + ready.height
+                Card {
+                    id: choose
+                    width: setup.wide ? setup.width - setup.rightW - 14 : setup.width; height: setup.wide ? Math.max(chCol.height + 40, ready.height) : chCol.height + 40
                     Column {
-                        objectName: "coolPrecheck"
-                        visible: !page.running
-                        width: parent.width; spacing: 8
-                        Text { text: Tr.t("Ready for a fair test?"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
-                        Grid {
-                            id: preGrid
-                            width: parent.width; columns: width >= 860 ? 4 : 2; columnSpacing: 10; rowSpacing: 10
+                        id: chCol
+                        x: 20; y: 20; width: parent.width - 40; spacing: 12
+                        StepHead { n: 1; text: Tr.t("What should work hard?") }
+                        Row {
+                            objectName: "coolKinds"
+                            width: parent.width; spacing: 10
                             Repeater {
-                                model: [
-                                    {o: "coolBattery", icon: "power", t: "Power source", ok: page.pre.ac === null || page.pre.ac === undefined ? null : page.pre.ac === true,
-                                     v: page.pre.ac === false ? Tr.t("On battery") : page.pre.ac === true ? Tr.t("Plugged in") : Tr.t("Unknown"),
-                                     n: page.pre.ac === false ? Tr.t("The laptop is on its battery, so Windows makes it slower. Plug it in for a correct result.") : ""},
-                                    {o: "coolMode", icon: "bolt", t: "Power mode", ok: page.pre.plan ? true : null, v: page.mode(page.pre),
-                                     n: Tr.t("Only tests in the same power mode are compared.")},
-                                    {o: "coolApps", icon: "layers", t: "Other programs", ok: (page.pre.apps || []).length === 0,
-                                     v: (page.pre.apps || []).length === 0 ? Tr.t("None busy") : Tr.line(page.pre.apps.map(function (a) { return a.name + " " + Math.round(a.cpu) + "%" }).join(" · ")),
-                                     n: (page.pre.apps || []).length ? Tr.t("Close them. They warm the PC up too.") : ""},
-                                    {o: "coolIdle", icon: "thermo", t: "Temperature before the test", ok: page.idleOpen ? null : page.idle.stable,
-                                     v: page.idleOut ? Tr.t("Not readable") : page.idleOpen ? Tr.t("Checking...")
-                                        : page.kind === "both" ? Tr.line(Tr.t("Processor") + " " + page.deg(page.idle.c) + " · " + Tr.t("Graphics card") + " " + page.deg(page.idle.g))
-                                        : page.deg(page.kind === "gpu" ? page.idle.g : page.idle.c),
-                                     n: page.idleOut ? Tr.t("No number came. You can still start.") : page.idleOpen ? "" : page.idle.stable === false ? ((page.idle.use || 0) >= 15 ? Tr.t("The PC is busy right now. Wait a moment.") : Tr.t("Still changing. Wait a minute or two.")) : Tr.t("Steady."),
-                                     bar: page.idleOpen && !page.idleOut}]
+                                model: [{k: "cpu", icon: "chip", t: "Processor", n: page.d.heavy === false ? "The whole processor is busy" : "Heavy calculations on the whole processor", c: Tokens.cpu},
+                                        {k: "gpu", icon: "gpu", t: "Graphics card", n: "Draws a moving picture as fast as it can", c: Tokens.gpu},
+                                        {k: "both", icon: "flame", t: "Both", n: "The hardest one, like a heavy game", c: Tokens.orange}]
                                 Rectangle {
-                                    objectName: modelData.o
-                                    readonly property color tone: modelData.ok === true ? Tokens.good : modelData.ok === false ? Tokens.warn : Tokens.sub
-                                    width: (preGrid.width - 10 * (preGrid.columns - 1)) / preGrid.columns; height: 96; radius: 12; color: modelData.ok === false ? Tokens.tint(Tokens.warn, 0.10) : Tokens.well
-                                    Icon { x: 12; y: 12; name: modelData.icon; size: 15; color: parent.tone }
-                                    Text { x: 34; y: 11; width: parent.width - 60; elide: Text.ElideRight; text: Tr.t(modelData.t); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
-                                    Icon { anchors.right: parent.right; anchors.rightMargin: 12; y: 12; size: 14; visible: modelData.ok !== null; name: modelData.ok ? "ok" : "alert"; color: parent.tone }
-                                    Text { x: 12; y: 33; width: parent.width - 24; elide: Text.ElideRight; text: modelData.v; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
-                                    Text { x: 12; y: 54; width: parent.width - 24; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; text: modelData.n; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.9 }
-                                    Rectangle { objectName: "coolIdleBar"; visible: modelData.bar === true; x: 12; y: 64; width: parent.width - 24; height: 6; radius: 3; color: Tokens.track
-                                                Rectangle { height: 6; radius: 3; color: Tokens.accent; width: parent.width * Math.max(0.04, page.idle.done || 0) } }
+                                    id: kt
+                                    readonly property bool on: page.kind === modelData.k && ok
+                                    readonly property bool ok: page.can(modelData.k)
+                                    width: (parent.width - 20) / 3; height: width > 300 ? 108 : 132; radius: 14
+                                    color: on ? Tokens.tint(modelData.c, 0.13) : kma.containsMouse && ok ? Qt.tint(Tokens.well, Tokens.fg(0.04)) : Tokens.well
+                                    border.width: on ? 1.5 : 1; border.color: on ? modelData.c : Tokens.line
+                                    Behavior on color { ColorAnimation { duration: Motion.ms(160) } }
+                                    activeFocusOnTab: ok
+                                    Accessible.role: Accessible.RadioButton; Accessible.checked: on; Accessible.name: Tr.t(modelData.t)
+                                    Keys.onSpacePressed: page.kind = modelData.k
+                                    Keys.onReturnPressed: page.kind = modelData.k
+                                    FocusRing {}
+                                    Rectangle { x: 14; y: 14; width: 36; height: 36; radius: 10; opacity: kt.ok ? 1 : 0.5; color: kt.on ? Tokens.tint(modelData.c, 0.24) : Tokens.cardHi
+                                                Icon { anchors.centerIn: parent; name: modelData.icon; size: 19; color: kt.on ? modelData.c : Tokens.sub } }
+                                    Rectangle { visible: kt.on; anchors.right: parent.right; anchors.rightMargin: 12; y: 14; width: 18; height: 18; radius: 9; color: modelData.c
+                                                Icon { anchors.centerIn: parent; name: "check"; size: 11; stroke: 3; color: "white" } }
+                                    Column { x: 14; y: 58; width: parent.width - 24; spacing: 2
+                                        Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.t); color: kt.ok ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
+                                        Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+                                               text: Tr.t(kt.ok ? modelData.n : modelData.k === "gpu" ? "Its temperature cannot be read" : "Needs the processor's temperature") } }
+                                    MouseArea { id: kma; anchors.fill: parent; hoverEnabled: true; enabled: kt.ok; cursorShape: Qt.PointingHandCursor
+                                                onClicked: page.kind = modelData.k }
                                 }
                             }
                         }
-                    }
-
-                    // the warning, right above the start button (no "I understand" step any more)
-                    Rectangle {
-                        objectName: "coolWarning"
-                        visible: !page.running && !page.warned && page.can(page.kind)
-                        width: parent.width; height: visible ? warnCol.height + 28 : 0; radius: 12
-                        color: Tokens.tint(Tokens.orange, 0.12); border.width: 1; border.color: Tokens.tint(Tokens.orange, 0.4)
-                        Column {
-                            id: warnCol
-                            x: 14; y: 14; width: parent.width - 28; spacing: 10
-                            Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold
-                                   text: Tr.t("Before you start") }
-                            Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; lineHeight: 1.15
-                                   text: Tr.t("Your PC gets warm and the fans get loud. That is how it should be. First plug in the laptop, close games and heavy programs, and keep the air vents free. If it gets too hot, the test stops by itself. You can stop it at any time. It changes no settings. The graphics card's test opens a small window at the bottom of the screen.") }
+                        Item {                               // why two of them cannot be picked, and the one click that changes it
+                            objectName: "coolNeedsAdmin"
+                            visible: !page.can("cpu"); width: parent.width; height: visible ? Math.max(admT.height, admB.height) : 0
+                            Text { id: admT; width: parent.width - admB.width - 12; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; color: Tokens.warnText; font.family: Tokens.font; font.pointSize: 8.6
+                                   text: Tr.t("The processor's temperature is needed: open Lmonitor as administrator") }
+                            Pill { id: admB; visible: !backend.isAdmin; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; label: "Open again as administrator"; onClicked: backend.fixMissing("admin") }
                         }
-                    }
-                    // how long
-                    Column {
-                        objectName: "coolLength"
-                        visible: !page.running && page.can(page.kind)
-                        width: parent.width; spacing: 6
-                        Segmented { model: ["Ends by itself", "No time limit"]; index: page.pickEndless ? 1 : 0; onPicked: function (i) { page.pickEndless = i === 1 } }
-                        Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6
-                               text: page.pickEndless ? Tr.t("It runs until you stop it. After five minutes it also gives a result.") : Tr.t("Stops when the temperature has been steady for a minute, after 10 minutes at most.") }
-                    }
-                    TagPicker { visible: !page.running && page.can(page.kind); width: parent.width; on: page.tags; onFlipped: function (t) { page.flipTag(t) } }
-                    // name + start
-                    Row {
-                        visible: !page.running && page.can(page.kind)
-                        spacing: 10
+                        Item { width: 1; height: 2 }
+                        StepHead { n: 2; text: Tr.t("How long?") }
+                        Column {
+                            objectName: "coolLength"
+                            width: parent.width; spacing: 6
+                            Segmented { model: ["Ends by itself", "No time limit"]; index: page.pickEndless ? 1 : 0; onPicked: function (i) { page.pickEndless = i === 1 } }
+                            Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6
+                                   text: page.pickEndless ? Tr.t("It runs until you stop it. After five minutes it also gives a result.") : Tr.t("Ends when the temperature stays the same for a minute: 2.5 to 10 minutes.") }
+                        }
+                        Item { width: 1; height: 2 }
+                        StepHead { n: 3; text: Tr.t("Why this test?"); side: Tr.t("optional: helps you find it later") }
+                        TagPicker { width: parent.width; on: page.tags; onFlipped: function (t) { page.flipTag(t) } }
                         Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 260; height: 36; radius: 10; color: Tokens.well; border.width: 1; border.color: Tokens.line
+                            width: Math.min(340, parent.width); height: 36; radius: 10; color: Tokens.well; border.width: 1; border.color: nameIn.activeFocus ? Tokens.accent : Tokens.line
                             TextInput {
                                 id: nameIn
                                 objectName: "coolName"
@@ -331,8 +301,85 @@ Item {
                                        text: Tr.t("Name (optional)"); color: Tokens.dim; font: nameIn.font }
                             }
                         }
-                        Pill { objectName: "coolStart"; anchors.verticalCenter: parent.verticalCenter; primary: true; icon: "play"; label: Tr.t("Start the test")
-                               onClicked: { page.warned = true; tools.coolingStart(nameIn.text, page.kind, page.pickEndless, page.tags); page.tags = []; nameIn.text = ""; page.chartKind = "temp"; flick.contentY = 0 } }
+                    }
+                }
+                Card {                                   // ---- is the PC ready for a fair test? then start
+                    id: ready
+                    objectName: "coolPrecheck"
+                    x: setup.wide ? choose.width + 14 : 0; y: setup.wide ? 0 : choose.height + 14
+                    width: setup.rightW; height: rdCol.height + 40
+                    Column {
+                        id: rdCol
+                        x: 20; y: 20; width: parent.width - 40; spacing: 14
+                        Text { text: Tr.t("Ready for a fair test?"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.DemiBold }
+                        Column {
+                            width: parent.width
+                            Repeater {
+                                model: [
+                                    {o: "coolBattery", icon: "power", t: "Power source", ok: page.pre.ac === null || page.pre.ac === undefined ? null : page.pre.ac === true,
+                                     v: page.pre.ac === false ? Tr.t("On battery") : page.pre.ac === true ? Tr.t("Plugged in") : Tr.t("Unknown"),
+                                     n: page.pre.ac === false ? Tr.t("The laptop is on its battery, so Windows makes it slower. Plug it in for a correct result.") : ""},
+                                    {o: "coolMode", icon: "bolt", t: "Power mode", ok: page.pre.plan ? true : null, v: page.mode(page.pre), n: ""},
+                                    {o: "coolApps", icon: "layers", t: "Other programs", ok: (page.pre.apps || []).length === 0,
+                                     v: (page.pre.apps || []).length === 0 ? Tr.t("None busy") : Tr.line(page.pre.apps.slice(0, 2).map(function (a) { return a.name + " " + Math.round(a.cpu) + "%" }).join(" · ")),
+                                     n: (page.pre.apps || []).length ? Tr.t("Close them. They warm the PC up too.") : ""},
+                                    {o: "coolIdle", icon: "thermo", t: "Temperature now", ok: page.idleOpen ? null : page.idle.stable,
+                                     v: page.idleOut ? Tr.t("Not readable") : page.idleOpen ? Tr.t("Checking...")
+                                        : page.kind === "both" ? Tr.line(page.deg(page.idle.c) + " · " + page.deg(page.idle.g))
+                                        : page.deg(page.kind === "gpu" ? page.idle.g : page.idle.c),
+                                     n: page.idleOut ? Tr.t("No number came. You can still start.") : page.idleOpen || page.idle.stable !== false ? "" : (page.idle.use || 0) >= 15 ? Tr.t("The PC is busy right now. Wait a moment.") : Tr.t("Still changing. Wait a minute or two."),
+                                     bar: page.idleOpen && !page.idleOut}]
+                                Item {
+                                    id: pr
+                                    objectName: modelData.o
+                                    readonly property color tone: modelData.ok === true ? Tokens.good : modelData.ok === false ? Tokens.warn : Tokens.sub
+                                    width: parent.width; height: 42 + (prN.visible ? prN.height + 6 : 0) + (modelData.bar ? 8 : 0)
+                                    Rectangle { visible: index > 0; width: parent.width; height: 1; color: Tokens.line }
+                                    Rectangle { y: 8; width: 26; height: 26; radius: 13; color: Tokens.tint(pr.tone, 0.15)
+                                                Icon { anchors.centerIn: parent; size: 14; stroke: modelData.ok === true ? 2.6 : 1.6; name: modelData.ok === true ? "check" : modelData.ok === false ? "alert" : modelData.icon; color: pr.tone } }
+                                    Text { id: prT; x: 38; y: 21 - height / 2; text: Tr.t(modelData.t); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
+                                    Text { anchors.right: parent.right; y: 21 - height / 2; width: Math.min(implicitWidth, parent.width - prT.x - prT.width - 12); elide: Text.ElideRight; text: modelData.v; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold }
+                                    Text { id: prN; visible: modelData.n !== ""; x: 38; y: 38; width: parent.width - 38; wrapMode: Text.WordWrap; text: modelData.n; color: modelData.ok === false ? Tokens.warnText : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
+                                    Rectangle { objectName: "coolIdleBar"; visible: modelData.bar === true; x: 38; y: 40; width: parent.width - 38; height: 4; radius: 2; color: Tokens.track
+                                                Rectangle { height: 4; radius: 2; color: Tokens.accent; width: parent.width * Math.max(0.04, page.idle.done || 0) } }
+                                }
+                            }
+                        }
+                        Rectangle {                      // what will happen, right above the button that makes it happen
+                            objectName: "coolWarning"
+                            visible: page.can(page.kind)
+                            width: parent.width; height: visible ? warnCol.height + 24 : 0; radius: 12; color: Tokens.tint(Tokens.orange, 0.10)
+                            Column {
+                                id: warnCol
+                                x: 12; y: 12; width: parent.width - 24; spacing: 7
+                                Repeater {
+                                    model: [["fan", "The PC gets warm and the fans get loud. That is normal."], ["shield", "If it gets too hot, the test stops by itself. It changes no settings."]]
+                                           .concat(page.kind === "cpu" ? [] : [["overlay", "A small window opens at the bottom of the screen."]])
+                                    Item { width: warnCol.width; height: wT.height
+                                           Icon { y: 1; name: modelData[0]; size: 15; color: Tokens.orange }
+                                           Text { id: wT; x: 26; width: parent.width - 26; wrapMode: Text.WordWrap; text: Tr.t(modelData[1]); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8 } }
+                                }
+                            }
+                        }
+                        Pill { objectName: "coolStart"; visible: page.can(page.kind); width: parent.width; height: visible ? 44 : 0; radius: 12; primary: true; icon: "play"; label: Tr.t("Start the test")
+                               onClicked: { tools.coolingStart(nameIn.text, page.kind, page.pickEndless, page.tags); page.tags = []; nameIn.text = ""; page.chartKind = "temp"; flick.contentY = 0 } }
+                    }
+                }
+            }
+
+            Card {                                       // ---- running
+                visible: page.running
+                width: parent.width; height: visible ? main.height + 40 : 0
+                Column {
+                    id: main
+                    x: 22; y: 20; width: parent.width - 44; spacing: 16
+                    Item {                               // what is tested, and the way out: stopping has to be quick
+                        width: parent.width; height: 34
+                        Column { anchors.verticalCenter: parent.verticalCenter; spacing: 1
+                            Text { text: page.kindName(page.runKind); color: Tokens.text; font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }
+                            Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6
+                                   text: page.known(page.lv.fan) ? (page.lv.fan > 0 ? Tr.line(Tr.t("Fans") + " " + Math.round(page.lv.fan) + " rpm") : Tr.t("The fans show 0 rpm")) : Tr.t("This PC does not tell how fast its fans turn") } }
+                        Pill { objectName: "coolStop"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; danger: true; icon: "stop"; label: Tr.t(page.phase === 2 ? "Skip the rest" : page.endless && page.secs >= 300 ? "Finish" : "Stop"); onClicked: tools.coolingStop() }
                     }
 
                     // ---- while it runs
@@ -377,10 +424,6 @@ Item {
                             }
                         }
                         TestChart { width: parent.width }
-                        Row { spacing: 12
-                            Pill { objectName: "coolStop"; danger: true; icon: "stop"; label: Tr.t(page.phase === 2 ? "Skip the rest" : page.endless && page.secs >= 300 ? "Finish" : "Stop"); onClicked: tools.coolingStop() }
-                            Text { anchors.verticalCenter: parent.verticalCenter; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
-                                   text: page.known(page.lv.fan) ? (page.lv.fan > 0 ? Tr.line(Tr.t("Fans") + " " + Math.round(page.lv.fan) + " rpm") : Tr.t("The fans show 0 rpm")) : Tr.t("This PC does not tell how fast its fans turn") } }
                     }
                 }
             }

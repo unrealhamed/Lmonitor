@@ -14,8 +14,8 @@ from PySide6.QtGui import QCursor, QGuiApplication
 
 from lmonitor.qt import displays
 from lmonitor.engine import Logger, OverlayPresets, Settings, WinApi
+from lmonitor.engine.hotkey import Hotkey
 
-VK_F9 = 0x78
 SLIDE = 0.35            # seconds for one slide
 FRAME_MS = 15
 
@@ -104,7 +104,7 @@ class OverlayHost(QObject, _Slide):
         self.bridge, self.b = bridge, backend
         self.win = None
         self.moving = False
-        self._f9 = False
+        self._f9 = False        # is the overlay's key held
         self._pos = (0, 0)
         self._look_key = None
         self.poll = QTimer(self)
@@ -122,7 +122,7 @@ class OverlayHost(QObject, _Slide):
         self.apply()
 
     def _sync_poll(self):
-        """F9 is always watched, also with every overlay off: it turns them on (1.42.0: no setting for it)."""
+        """The key (settings["overlay_key"], F9 by default) is always watched, also with every overlay off: it turns them on (1.42.0: no setting for it)."""
         self.poll.setInterval(50)
         if not self.poll.isActive():
             self.poll.start()
@@ -259,10 +259,11 @@ class OverlayHost(QObject, _Slide):
                          "pos": "custom"})
         self.bridge.settingsTouched()
 
-    # ---- F9: the overlay on / off (1.41.0)
+    # ---- the key (F9 by default): the overlay on / off (1.41.0)
     def _poll(self):
-        d = WinApi.key_down(VK_F9)
-        if d and not self._f9:
+        d = Hotkey.down(self.b.settings["overlay_key"], WinApi.key_down)
+        pick = getattr(self.bridge, "_key_picker", None)
+        if d and not self._f9 and not (pick is not None and pick.listening):
             self.press()
         self._f9 = d
         now = time.monotonic()
@@ -275,8 +276,12 @@ class OverlayHost(QObject, _Slide):
             except Exception:
                 pass
 
+    def hold_key(self):
+        """A new key was just picked with this very press: count it as held until it is let go."""
+        self._f9 = True
+
     def press(self):
-        """F9: every overlay of the current preset on or off - the same as the app's switch, so the
+        """The key (F9 by default): every overlay of the current preset on or off - the same as the app's switch, so the
         switch, Home and the tray all show the truth."""
         if getattr(self.bridge, "blocked", False) or self.moving:
             return False

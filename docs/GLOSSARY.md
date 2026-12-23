@@ -34,6 +34,7 @@
 | `w` | W | W | وات: مقدار برقی که یک قطعه الان مصرف می‌کند. مصرف بیشتر یعنی گرمای بیشتر. | Watt: how much electricity a part uses right now. More power means more heat. |
 | `mhz` | MHz | MHz | سرعت کار یک قطعه. همیشه خودش کم و زیاد می‌شود. | The working speed of a part. It goes up and down by itself all the time. |
 | `hotspot` | داغ‌ترین نقطه | Hot spot | داغ‌ترین نقطه‌ی داخل کارت گرافیک. همیشه کمی از بقیه‌ی آن داغ‌تر است. | The hottest point inside the graphics card. It is always a little hotter than the rest. |
+| `avgtemp` | میانگین دما | Average temperature | دمای معمول پردازنده، کارت گرافیک و داغ‌ترین نقطه‌ی آن در طول بازی، در یک عدد. | The usual temperature of the processor, the graphics card and its hot spot during the game, put together in one number. |
 | `cap` | قفل FPS | FPS lock | عددی که FPS از آن بالاتر نمی‌رود. بازی یا خودت آن را می‌گذاری. کامپیوتر را خنک‌تر و کم‌صداتر نگه می‌دارد. | A number the FPS does not go above. The game or you set it. It keeps the PC cooler and quieter. |
 | `vsync` | V-Sync | V-Sync | یک تنظیم بازی: بازی منتظر نمایشگر می‌ماند تا تصویر پاره نشود. FPS را هم قفل می‌کند. | A game setting: the game waits for the screen, so the picture does not tear. It also locks the FPS. |
 | `driver` | درایور | Driver | برنامه‌ای که به ویندوز کمک می‌کند با یک قطعه، مثل کارت گرافیک، کار کند. | The program that lets Windows use a part, like the graphics card. |

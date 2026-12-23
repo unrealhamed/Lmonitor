@@ -122,8 +122,8 @@ Item {
                     }
                     ListGroup {
                         width: parent.width; title: "Keyboard"
+                        KeyRow {}                               // the only one that can be changed, so it stands first
                         ListRow { icon: "search"; title: "Search pages"; value: "Ctrl K" }
-                        ListRow { icon: "overlay"; title: "Show or hide the overlay in games"; value: "F9" }
                         ListRow { icon: "back"; title: "Back"; value: "Alt ←" }
                     }
             }

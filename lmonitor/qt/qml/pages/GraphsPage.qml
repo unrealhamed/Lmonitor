@@ -1,11 +1,12 @@
 import QtQuick
+import QtQuick.Window
 import Lmonitor
 import "../components"
 import "../components/scale.js" as Scale
 import "../yourpc/fmt.js" as F
 
 // Graphs (1.40.0): one chart for any mix of readings. Each kind of unit gets its own band with
-// its own scale (temperature, usage, power, frame rate, network, fan speed), so different units
+// its own scale (temperature, usage, power, frame rate, fan speed), so different units
 // are never drawn against one shared, misleading scale. Ready-made sets on the side; the chosen
 // lines, hidden lines and the time range (real time or one minute) are remembered. Every value is a real reading
 // (backend.graphs); a reading that is missing leaves a gap and says "No number yet".
@@ -33,9 +34,8 @@ Item {
         pct: {name: "Usage", suffix: "%", unit: "%", min: 0, fixed: 100},
         w: {name: "Power", suffix: " W", unit: "W", min: 0, step: 10},
         fps: {name: "FPS", suffix: "", min: 0, step: 30},
-        net: {name: "Network", kind: "net", min: 0, step: 0},
         rpm: {name: "Fan speed", kind: "rpm", unit: "rpm", min: 0, step: 500}})
-    readonly property var unitOrder: ["temp", "pct", "w", "fps", "net", "rpm"]
+    readonly property var unitOrder: ["temp", "pct", "w", "fps", "rpm"]
     readonly property var base: [
         {key: "c_temp", title: "CPU temperature", unit: "temp", color: "#F28C38"},
         {key: "g_temp", title: "GPU temperature", unit: "temp", color: "#E5484D"},
@@ -45,9 +45,7 @@ Item {
         {key: "r_use", title: "RAM usage", unit: "pct", color: "#8E6CEF"},
         {key: "c_pow", title: "CPU power", unit: "w", color: "#D9A514"},
         {key: "g_pow", title: "GPU power", unit: "w", color: "#14A3A0"},
-        {key: "fps", title: "FPS", unit: "fps", color: "#4F86F7", rt: true},
-        {key: "net_down", title: "Download", unit: "net", color: "#2AA7C4"},
-        {key: "net_up", title: "Upload", unit: "net", color: "#E39A35"}]
+        {key: "fps", title: "FPS", unit: "fps", color: "#4F86F7", rt: true}]          // 1.42.0: the network has a page of its own
     // the names change only when a fan appears / disappears: a text key keeps the lists from
     // being rebuilt on every new reading
     readonly property string fanKey: Object.keys(d.fans || {}).join("\u0001")
@@ -75,7 +73,6 @@ Item {
     function fmt(m, v) {
         if (v === null || v === undefined) return "—"
         var u = units[m.unit]
-        if (u.kind === "net") return Scale.net(v, backend.settings.net_unit)
         if (u.kind === "rpm") return Math.round(v) + " rpm"
         return Math.round(v) + u.suffix
     }
@@ -109,7 +106,6 @@ Item {
         var none = lo > hi
         if (u.fixed) return Scale.nice(0, u.fixed, {parts: tall ? 4 : 2, suffix: u.suffix, fixed: true})
         if (u.fit) return Scale.nice(none ? 20 : Math.max(0, lo - 2), none ? 100 : Math.max(hi + 2, lo + 8), {parts: parts, least: 5, suffix: u.suffix})
-        if (u.kind === "net") return Scale.nice(0, none ? 1024 : Math.max(256, hi * 1.08), {parts: parts, kind: "net", unit: backend.settings.net_unit})
         return Scale.nice(0, Math.max(u.step || 10, none ? 0 : hi * 1.06), {parts: parts, least: 1, suffix: u.kind === "rpm" ? "" : u.suffix})
     }
     // lowest / average / highest of what the chart shows
@@ -122,64 +118,106 @@ Item {
         return n ? [nowOf(key), lo, sum / n, hi] : [null, null, null, null]
     }
 
-    // ---- ready-made sets
-    readonly property var presets: [
-        {name: "Temperatures", keys: ["c_temp", "g_temp", "g_hot"]},
-        {name: "Usage", keys: ["c_use", "g_use", "r_use"]},
-        {name: "Gaming", keys: ["fps", "g_use", "g_temp"]},
-        {name: "Network", keys: ["net_down", "net_up"]},
-        {name: "Fan speed", keys: []},
-        {name: "Power", keys: ["c_pow", "g_pow"]}]
+    // ---- ready-made sets, grouped by the question they answer (1.42.0): the game first (what most people open this for), then one
+    // part at a time, then the same reading of every part beside each other
+    readonly property var presetGroups: [
+        {title: "While you play", sets: [{name: "Gaming", icon: "game", note: "FPS, and how busy and hot the GPU is", keys: ["fps", "g_use", "g_temp"]}]},
+        {title: "One part", sets: [{name: "Processor", icon: "chip", note: "CPU: heat, usage, power", keys: ["c_temp", "c_use", "c_pow"]},
+                                   {name: "Graphics card", icon: "gpu", note: "GPU: heat, usage, power", keys: ["g_temp", "g_use", "g_pow"]}]},
+        {title: "Compare the parts", sets: [{name: "Temperatures", icon: "thermo", note: "CPU, GPU and hot spot", keys: ["c_temp", "g_temp", "g_hot"]},
+                                            {name: "Usage", icon: "dash", note: "CPU, GPU and RAM", keys: ["c_use", "g_use", "r_use"]},
+                                            {name: "Power", icon: "bolt", note: "CPU and GPU", keys: ["c_pow", "g_pow"]},
+                                            {name: "Fan speed", icon: "fan", note: "Every fan", keys: []}]}]
+    readonly property var presets: presetGroups.reduce(function (a, gr) { return a.concat(gr.sets) }, [])
     function presetKeys(p) { return p.name === "Fan speed" ? fanNames.map(function (n) { return "fan:" + n }) : p.keys }
     function presetOn(p) { var k = presetKeys(p); return k.length > 0 && k.length === lines.length && k.every(function (x) { return page.lines.indexOf(x) >= 0 }) }
 
     // ================================================================= layout
-    readonly property real sideW: 250
+    readonly property real sideW: 272
     readonly property string presetName: { var p = presets.filter(presetOn)[0]; return p ? p.name : "" }
     Flickable {
         id: flick
         anchors.fill: parent
-        contentHeight: Math.max(side.height, chartCard.height) + 32
+        contentHeight: Math.max(side.height, chartCard.height + 14 + netCard.height) + 32
         boundsBehavior: Flickable.StopAtBounds
     Column {                                   // the ready-made sets
         id: side
-        width: page.sideW; spacing: 10
-        SectionTitle { text: "Ready-made graphs" }
-        Card {
-            width: parent.width; height: presetCol.height
+        width: page.sideW; spacing: 12
+        Repeater {
+            model: page.presetGroups
             Column {
-                id: presetCol; width: parent.width
-                Repeater {
-                    model: page.presets
-                    Item {
-                        readonly property var keys: page.presetKeys(modelData)
-                        readonly property bool on: page.presetOn(modelData)
-                        width: presetCol.width; height: 52
-                        opacity: keys.length ? 1 : 0.5
-                        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 14
-                                    color: parent.on ? Tokens.accentA(0.13) : pMa.containsMouse ? Tokens.well : "transparent" }
-                        Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
-                        Text { x: 16; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData.name); color: parent.on ? Tokens.accent : Tokens.text
-                               font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                        Text { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-                               color: Tokens.text; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold
-                               text: { var k = parent.keys      // the first of its lines that has a reading; the fans: all of them, as on every page
-                                       if (modelData.name === "Fan speed") return F.fans(k.map(page.nowOf))
-                                       if (modelData.name === "Gaming" && page.nowOf("fps") === null) return Tr.t("No game")
-                                       for (var i = 0; i < k.length; ++i) { var m = page.metric(k[i]), v = m ? page.nowOf(k[i]) : null
-                                                                            if (v !== null && v !== undefined) return page.fmt(m, v) + (k[i] === "fps" ? " FPS" : "") }
-                                       return "—" } }
-                        MouseArea { id: pMa; anchors.fill: parent; hoverEnabled: true; enabled: parent.keys.length > 0
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: { page.setOff([]); page.setLines(parent.keys) } }
+                id: pg
+                width: side.width; spacing: 6
+                SectionTitle { text: modelData.title }
+                Card {
+                    width: parent.width; height: presetCol.height + 8
+                    Column {
+                        id: presetCol; y: 4; width: parent.width
+                        Repeater {
+                            model: modelData.sets
+                            Item {
+                                id: ps
+                                objectName: "preset_" + modelData.name
+                                readonly property var keys: page.presetKeys(modelData)
+                                readonly property bool can: keys.length > 0
+                                readonly property bool on: page.presetOn(modelData)
+                                function pick() { if (can) { page.setOff([]); page.setLines(keys) } }
+                                width: presetCol.width; height: 54
+                                activeFocusOnTab: can
+                                Accessible.role: Accessible.RadioButton; Accessible.checked: on; Accessible.name: Tr.t(modelData.name)
+                                Keys.onSpacePressed: pick()
+                                Keys.onReturnPressed: pick()
+                                Rectangle { anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 4; anchors.topMargin: 1; anchors.bottomMargin: 1; radius: 12
+                                            color: ps.on ? Tokens.accentA(0.15) : pMa.containsMouse ? Tokens.well : "transparent"
+                                            border.width: ps.on ? 1 : 0; border.color: Tokens.accentA(0.5) }
+                                FocusRing { gap: -3; radius: 12 }
+                                Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; radius: 8; color: ps.on ? Tokens.accentA(0.2) : Tokens.well; opacity: ps.can ? 1 : 0.5
+                                            Icon { anchors.centerIn: parent; name: modelData.icon; size: 16; color: ps.on ? Tokens.accent : Tokens.sub } }
+                                Column { x: 54; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 14; spacing: 1
+                                    Item { width: parent.width; height: psT.height
+                                        Text { id: psT; text: Tr.t(modelData.name); color: ps.on ? Tokens.accent : ps.can ? Tokens.text : Tokens.sub
+                                               font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
+                                        Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                               color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold
+                                               text: { var k = ps.keys      // the first of its lines that has a reading; the fans: all of them, as on every page
+                                                       if (modelData.name === "Fan speed") return ps.can ? F.fans(k.map(page.nowOf)) : ""
+                                                       if (modelData.name === "Gaming" && page.nowOf("fps") === null) return Tr.t("No game")
+                                                       for (var i = 0; i < k.length; ++i) { var m = page.metric(k[i]), v = m ? page.nowOf(k[i]) : null
+                                                                                            if (v !== null && v !== undefined) return page.fmt(m, v) + (k[i] === "fps" ? " FPS" : "") }
+                                                       return "—" } } }
+                                    Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(ps.can ? modelData.note : "This PC does not tell it"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } }
+                                MouseArea { id: pMa; anchors.fill: parent; hoverEnabled: true; enabled: ps.can; cursorShape: Qt.PointingHandCursor; onClicked: ps.pick() }
+                            }
+                        }
                     }
                 }
             }
         }
-        Text { x: 4; width: parent.width - 8; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4; lineHeight: 1.15
-               text: Tr.t("Choose one to fill the graph. You can add or remove lines yourself.") }
     }
 
+    Card {                                     // the network has no line on the chart: its two numbers stand at the bottom of the page
+        id: netCard
+        objectName: "graphNet"
+        x: chartCard.x; y: chartCard.height + 14; width: chartCard.width; height: 50
+        function open() { page.Window.window.goTo("Network usage") }
+        readonly property var net: Clock.live.now || ({})
+        function speed(k) { var v = net[k]; return v === null || v === undefined ? "—" : Scale.net(v, backend.settings.net_unit) }
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button; Accessible.name: Tr.t("Network usage")
+        Keys.onSpacePressed: open()
+        Keys.onReturnPressed: open()
+        FocusRing {}
+        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 12; color: netMa.containsMouse ? Tokens.well : "transparent" }
+        Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "net"; color: Tokens.sub }
+        Row { x: 46; anchors.verticalCenter: parent.verticalCenter; spacing: 22
+              Repeater { model: [["Download", "net_down", Tokens.cyan], ["Upload", "net_up", Tokens.orange]]
+                         Row { spacing: 7
+                               Text { text: Tr.t(modelData[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
+                               Text { text: "\u2066" + netCard.speed(modelData[1]) + "\u2069"; color: modelData[2]; font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.Bold } } } }
+        Text { anchors.right: netCh.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Network usage"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
+        Icon { id: netCh; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 14; color: Tokens.dim }
+        MouseArea { id: netMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: netCard.open() }
+    }
     Card {                                     // the chart
         id: chartCard
         x: page.sideW + 14; width: flick.width - x
@@ -260,7 +298,7 @@ Item {
                     y: index * (bands.laneH + bands.headH + bands.gapH) + bands.headH; width: bands.width; height: bands.laneH
                     GraphChart {
                         width: parent.width; height: parent.height
-                        axisEnd: !Tr.rtl; ticks: parent.sc.ticks; wideLabels: page.lanes.some(function (l) { return l.unit === "net" })   // the bands end on one line
+                        axisEnd: !Tr.rtl; ticks: parent.sc.ticks
                         series: parent.series
                         colors: modelData.items.map(function (m) { return m.color })
                         fill: true
@@ -284,7 +322,7 @@ Item {
         Item {                                 // the time axis; time runs left to right in both languages
             id: times
             x: 18; y: bands.y + bands.height + 8; width: parent.width - 36; height: 14
-            readonly property real gap: page.lanes.some(function (l) { return l.unit === "net" }) ? 72 : 48
+            readonly property real gap: 48
             readonly property string ago: page.secs === 0 ? Tr.t("10 s ago") : Tr.t(page.ranges[page.rangeIndex].n + " ago")
             Text { x: Tr.rtl ? parent.width - width : 0; text: times.ago; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
             Text { x: Tr.rtl ? times.gap : parent.width - times.gap - width; text: Tr.t("now"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }

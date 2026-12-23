@@ -7,7 +7,7 @@ import "../components"
 // Overlay settings (1.42.0): one page, two steps. 1: pick a look - Simple, Custom, Dashboard or Graph (OverlayPresets in
 // the engine). 2: only that look's own settings, all of them, in two columns. The card of the picked look is the preview:
 // it is drawn again after every change. The overlays themselves are switched on and off in the sidebar
-// (components/NavMenu.qml) and with F9. Every control writes through the backend (engine validation) and is saved.
+// (components/NavMenu.qml) and with the overlay's key (F9; components/KeyRow.qml). Every control writes through the backend (engine validation) and is saved.
 // The previews are fixed pictures with sample numbers (1.41.1: backend.sampleBars / sampleHuds, engine OverlaySample) made
 // by the real OverlayBar / OverlayCard / GraphHud: no readings, no timers. The page takes one thing from the readings:
 // which ones a game's overlay cannot get on this PC (backend.overlayHints, told only when it changes).
@@ -182,6 +182,9 @@ Item {
                        text: Tr.t("The overlay is off. Turn it on to see it in games."); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.2 }
                 Pill { id: onBtn; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; primary: true; small: true; label: "Turn it on"; onClicked: backend.setOverlayOn(true) }
             }
+
+            // the key works for every look, so it stands between "which look" and the look's own settings
+            Card { objectName: "keyCard"; width: parent.width; height: keyRow.height; KeyRow { id: keyRow; width: parent.width } }
 
             Item { width: 1; height: 2 }
             Step { n: 2; text: Tr.t("Set up: ") + page.lookName; side: Tr.t("Every change shows on the card above.") }

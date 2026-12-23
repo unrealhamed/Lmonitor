@@ -17,13 +17,14 @@ var terms = {
     w: ["W", "Watt: how much electricity a part uses right now. More power means more heat."],
     mhz: ["MHz", "The working speed of a part. It goes up and down by itself all the time."],
     hotspot: ["Hot spot", "The hottest point inside the graphics card. It is always a little hotter than the rest."],
+    avgtemp: ["Average temperature", "The usual temperature of the processor, the graphics card and its hot spot during the game, put together in one number."],
     cap: ["FPS lock", "A number the FPS does not go above. The game or you set it. It keeps the PC cooler and quieter."],
     vsync: ["V-Sync", "A game setting: the game waits for the screen, so the picture does not tear. It also locks the FPS."],
     driver: ["Driver", "The program that lets Windows use a part, like the graphics card."],
     overlay: ["Overlay", "The small bar with numbers that Lmonitor shows on top of your game."],
     session: ["Session", "One time you played a game, from opening to closing it."]
 }
-var order = ["fps", "frame", "low1", "low01", "ft", "stutter", "hottest", "cpu", "gpu", "ram", "vram", "rpm", "w", "mhz", "hotspot", "cap", "vsync", "driver", "overlay", "session"]
+var order = ["fps", "frame", "low1", "low01", "ft", "stutter", "hottest", "cpu", "gpu", "ram", "vram", "rpm", "w", "mhz", "hotspot", "avgtemp", "cap", "vsync", "driver", "overlay", "session"]
 // a label of a page -> its term ("" = the label is plain enough)
 var labels = {"FPS": "fps", "Frame rate": "fps", "Average": "fps", "1% Low": "low1", "0.1% Low": "low01", "Frame time": "ft", "Frametime": "ft", "Average Frame time": "ft",
               "Frame count": "frame", "Stutter": "stutter", "Hottest": "hottest",

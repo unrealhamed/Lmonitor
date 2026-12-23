@@ -29,7 +29,7 @@ PAGES = ["Your PC", "Classic", "Sessions", "Overlay", "Graph overlay", "Hardware
 # every setting a person can change, with its other values (the first one of each is not the default)
 from lmonitor.engine import Settings as _S, Theme as _T                       # noqa: E402
 ALTS = {
-    "on": [False], "sessions_on": [False], "hud_on": [True], "alerts_on": [False],
+    "on": [False], "overlay_key": ["Ctrl+F8"], "hud_on": [True], "alerts_on": [False],
     "profiles_on": [False], "ui_solid": [True],
     "pos": [p for p in _S.POS if p != "left" and p != "custom"], "monitor": ["primary"],
     "refresh": [2, 5], "layout": ["v"], "ov_design": ["card"], "card_size": [80, 160], "card_alpha": [0, 100],

@@ -9,8 +9,18 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
   lists open beside the icons
 - Overlay: one page instead of a page and "Advanced settings". Four looks: Simple, Custom, Dashboard, Graph; under them only the settings of the
   chosen one. "Full" became Custom with the same numbers. F9 always works
+- Overlay: F9 can be any key you like (also with Ctrl, Alt, Shift, or a side button of the mouse). It says when Windows, the game or another
+  program uses that key, and "Back to F9" is one click
+- Sessions: how long each game was played and a small picture of its FPS stand in the list; the game's own icon; the highest CPU, GPU and hot
+  spot temperature and the average of all of them; up to five sessions side by side. Games are always recorded, the switch for it is gone
+- Cooling test: three numbered steps, a short "ready?" list and one big start button; while it runs, Stop is on top
+- PC check: "Is your PC healthy?" and "Is it slow right now?" stand on top, each with its own button
+- Live graphs: ready-made graphs in three groups (while you play, one part, compare the parts); the network left the chart, its speed is at the
+  bottom of the page
+- Network usage: 7 / 15 / 30 days stand in the list they change. Storage: "Check again" stands beside the files it checks
+- Home: the line beside the small cards ends where the cards end
 - Graph overlay: one overlay with up to all ten charts (it was six, and a second overlay); charts of a second graph overlay moved into it
-- Sessions: a quieter page: one sentence, three numbers, the chart and one suggestion; the reasons, heat and power, the game's settings and all numbers open on a click
+- Sessions: a quieter page: one sentence, the main numbers, the chart and one suggestion; the reasons, heat and power, the game's settings and all numbers open on a click
 - Menus, lists that open and dialogs look and move the same everywhere; no movement in Lite mode, Power saver or with animations off in Windows
 - Panels look more like glass, in every colour, light and dark; the line around a button shows only while the keyboard is used
 - Updates: when a download stands still for 20 seconds or fails, a link to the newest version on GitHub is shown

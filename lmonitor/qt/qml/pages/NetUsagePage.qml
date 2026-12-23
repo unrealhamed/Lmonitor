@@ -27,12 +27,6 @@ Item {
     function speed(k) { var v = (Clock.live.now || ({}))[k]; return v === null || v === undefined ? "" : Scale.net(v, backend.settings.net_unit) }
     component Title: Text { color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
     component Small: Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
-    property Component acts: Component {
-        Row { Segmented { anchors.verticalCenter: parent.verticalCenter; model: ["7 days", "15 days", "30 days"]
-                          index: Math.max(0, page.ranges.indexOf(page.d.days || 7))
-                          onPicked: function (i) { backend.netUsageRange(page.ranges[i]) } } }
-    }
-
     Flickable {
         id: flick
         anchors.fill: parent
@@ -114,9 +108,13 @@ Item {
                     // Windows' records are read when the page opens; this reads them again now
                     RefreshIcon { objectName: "netRefresh"; x: daysT.x + daysT.width + 6; anchors.verticalCenter: daysT.verticalCenter; busy: page.d.busy === true; onClicked: backend.netUsageRefresh() }
                     Small { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: page.d.total ? Tr.line(Tr.t("Total ") + page.d.total) : "" }
+                    // 1.42.0: how many days, in the card it changes, right over the list (it stood in the window's corner, as if it changed the live numbers too)
+                    Segmented { id: rangeSeg; objectName: "netRange"; x: 18; y: 48; model: ["7 days", "15 days", "30 days"]
+                                index: Math.max(0, page.ranges.indexOf(page.d.days || 7))
+                                onPicked: function (i) { backend.netUsageRange(page.ranges[i]) } }
                     ListView {
                         id: dayList
-                        x: 8; y: 50; width: parent.width - 16; height: parent.height - 60; clip: true
+                        x: 8; y: rangeSeg.y + rangeSeg.height + 10; width: parent.width - 16; height: parent.height - y - 10; clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         readonly property var bars: page.d.bars || []
                         model: bars.length

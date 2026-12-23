@@ -109,11 +109,11 @@ chk("Home's PC check row follows the worst grade", '"Needs attention", "B": "Kee
 chk("What's New no longer speaks of a check score", "PC check score" not in read("lmonitor", "engine", "appinfo.py"))
 
 # ---- the page
-chk("the grade banner holds Full scan and the last scan's time (1.41.1)", rp.index('objectName: "pcVerdict"') < rp.index('Tr.t("Last check: ")') < rp.index('objectName: "fullScan"') < rp.index('objectName: "pcCooling"')
+chk("the grade banner holds Full scan and the last scan's time (1.41.1)", rp.index('objectName: "pcVerdict"') < rp.index('objectName: "fullScan"') < rp.index('Tr.t("Last check: ")') < rp.index('objectName: "pcCooling"')
     and "property Component acts" not in rp)
-chk("order: the sentence, cooling, the parts, then Good to know, then 'slowing right now'",
-    rp.index('objectName: "pcVerdict"') < rp.index('objectName: "pcCooling"') < rp.index('objectName: "pcParts"')
-    < rp.index('objectName: "goodToKnow"') < rp.index('Tr.t("Is something slowing your PC down right now?")'))
+chk("order: the sentence, 'slow right now' beside it (1.42.0), cooling, the parts, then Good to know",
+    rp.index('objectName: "pcVerdict"') < rp.index('objectName: "slowCard"') < rp.index('objectName: "pcCooling"') < rp.index('objectName: "pcParts"')
+    < rp.index('objectName: "goodToKnow"'))
 chk("C cards highlighted, B / C why + action", 'visible: modelData.grade === "C"' in rp and "page.both(modelData.why)" in rp and "page.act(modelData.action)" in rp)
 chk("the legend always in the 'Part by part' header", 'Tr.t("A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet")' in rp)
 chk("grade letters are never translated", "text: modelData.grade || \"–\"" in rp and 'text: page.worst || "–"' in rp)

@@ -168,6 +168,12 @@ def _run():
     engine = QQmlApplicationEngine()
     engine.addImportPath(qml_dir())
     engine.warnings.connect(lambda errs: [bridge.addQmlError(e.toString()) for e in errs])
+    try:
+        from lmonitor.qt.gameicon import GameIcons
+        engine.addImageProvider("gameicon", GameIcons())      # Sessions: the games' own icons
+        bridge.has_game_icons = True
+    except Exception as e:
+        bridge.addQmlError("game icons: %s" % e)
     engine.rootContext().setContextProperty("backend", bridge)
     engine.rootContext().setContextProperty("tools", bridge.tools)
     engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "Main.qml")))

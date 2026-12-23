@@ -57,7 +57,7 @@ Item {
     function size(bytes) { return !F.known(bytes) ? F.DASH : bytes >= 1e9 ? (bytes / 1073741824).toFixed(1) + " GB" : Math.round(bytes / 1048576) + " MB" }
     function dur(secs) {
         if (!F.known(secs) || secs <= 0) return ""
-        var all = Math.round(secs / 60), h = Math.floor(all / 60), m = all % 60
+        var all = Math.max(1, Math.floor(secs / 60)), h = Math.floor(all / 60), m = all % 60
         if (Tr.rtl) return h ? h + " ساعت و " + m + " دقیقه" : m + " دقیقه"
         return h ? h + " h " + m + " min" : m + " min"
     }

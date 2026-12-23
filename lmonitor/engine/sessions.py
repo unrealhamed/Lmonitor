@@ -625,6 +625,7 @@ class SessionAnalyzer:
             "ram": [a(c["ram"]), cls.mx(c["ram"])],
             "c_temp": [a(c["c_temp"]), cls.mx(c["c_temp"])],
             "g_temp": [a(c["g_temp"]), cls.mx(c["g_temp"])],
+            "g_hot": [a(c.get("g_hot") or []), cls.mx(c.get("g_hot") or [])],
             "c_clk": [a(c["c_clk"]), cls.mx(c["c_clk"])],
             "g_clk": [a(c["g_clk"]), cls.mx(c["g_clk"])],
             "vram_peak": cls.mx(c["vram"]), "vram_total": cls.mx(c["vram_total"]),
@@ -682,11 +683,13 @@ class SessionRecorder:
             # frame generation: the RENDERED FPS and the share of generated frames; the PC latency (Reflex)
             "rfps", "gen", "lat",
             # 1.41.1: how evenly the frames came (the middle distance from the sample's median frame time, as a share of it)
-            "jit")
+            "jit",
+            # 1.42.0: the hottest point of the graphics card, when it reports one
+            "g_hot")
 
     def __init__(self, fps, cpu, gpu, store, enabled=lambda: True):
         self.fps, self.cpu, self.gpu, self.store = fps, cpu, gpu, store
-        self.enabled = enabled
+        self.enabled = enabled      # (always, since 1.42.0; the tests can hold it back)
         from lmonitor.engine.telemetry import CpuLoad  # a later part: imported when used
         self.load = CpuLoad()
         self.cur = None
@@ -980,6 +983,10 @@ class SessionRecorder:
                "ram": vm.percent, "avail": vm.available / 1024 ** 3,
                "g_plim": getattr(self.gpu, "power_limit", None),
                "g_therm": getattr(self.gpu, "thermal", None)}       # 1.41.0: the driver's own "slowed by heat"
+        try:
+            row["g_hot"] = self.gpu.hot()
+        except Exception:
+            row["g_hot"] = None                 # a reader without one
         row.update(self._more(cur, now, f, gu))
         for k in self.KEYS:
             c[k].append(row[k])
@@ -1240,7 +1247,7 @@ class SessionView:
         group("How busy your PC was", use("Processor", "c_use"), use("Graphics card", "g_use"), use("Memory (RAM)", "ram"),
               item("VRAM", "%.1f GB" % vp, "at the fullest moment, of %.0f GB" % vt, min(1.0, vp / vt)) if vp is not None and vt else None)
         group("Temperature, power use and speed",
-              temp("Processor temperature", "c_temp"), temp("Graphics card temperature", "g_temp"),
+              temp("Processor temperature", "c_temp"), temp("Graphics card temperature", "g_temp"), temp("Hot spot", "g_hot"),
               num("Processor power use", "c_pow", "W"), num("Graphics card power use", "g_pow", "W"),
               num("Processor speed", "c_clk", "MHz"), num("Graphics card speed", "g_clk", "MHz"))
         group("Settings during the game",
@@ -2807,6 +2814,62 @@ class SessionReport:
         if None not in (pa, pb) and pa != pb:
             out.append(["One ran with the charger, the other on the battery.", "یکی با شارژر بود و دیگری با باتری."])
         return out
+
+    # ---- the temperatures of one session, for the top of its report
+    @classmethod
+    def heat(cls, s):
+        """1.42.0: {cpu, gpu, spot: the highest of each, avg: the middle of the parts' averages, of: [parts in it]}; None = not measured."""
+        m, parts = cls._m, (("cpu", "c_temp"), ("gpu", "g_temp"), ("spot", "g_hot"))
+        out = {n: m(s.get(k), 1) for n, k in parts}
+        avgs = [(n, m(s.get(k), 0)) for n, k in parts if m(s.get(k), 0) is not None]
+        out["avg"] = sum(v for _, v in avgs) / len(avgs) if avgs else None
+        out["of"] = [n for n, _ in avgs]
+        return out
+
+    # ---- three or more sessions in one table
+    MOST = 5                    # columns that can still be read
+    MANY = (("Average FPS", lambda s, m: s.get("avg_fps"), "", True, True), ("1% Low", lambda s, m: s.get("low1"), "", True, True),
+            ("CPU hottest", lambda s, m: m(s.get("c_temp"), 1), "°C", False, False), ("GPU hottest", lambda s, m: m(s.get("g_temp"), 1), "°C", False, False),
+            ("Hot spot", lambda s, m: m(s.get("g_hot"), 1), "°C", False, False),
+            ("CPU power", lambda s, m: m(s.get("c_pow"), 0), "W", False, None), ("GPU power", lambda s, m: m(s.get("g_pow"), 0), "W", False, None))
+
+    @classmethod
+    def compare_many(cls, base, others):
+        """1.42.0: base (the opened session) beside others, the oldest first. Every pair is judged by compare() against base, so two
+        and five sessions follow the same rules. -> {ok, note, order: [index: 0 = base, 1.. = others], rows: [{label, unit, cells:
+        [{value, diff, better, best}]}], fair: [is this one played under the same conditions as base], why: [[[en, fa]]]}"""
+        every = [base] + list(others)[:cls.MOST - 1]
+        pairs = [None] + [cls.compare(base, o) for o in every[1:]]
+        bad = next((p for p in pairs[1:] if not p["ok"]), None)
+        res = {"ok": False, "note": bad["note"] if bad else "", "order": [], "rows": [], "fair": [], "why": []}
+        if bad or len(every) < 2:
+            return res
+        order = sorted(range(len(every)), key=lambda i: every[i]["start"])
+        fair = [not p["unfair"] if p else True for p in pairs]
+        for label, get, unit, pct, more in cls.MANY:
+            vals = [get(s, cls._m) for s in every]
+            if sum(v is not None for v in vals) < 2:
+                continue
+            same = cls.SAME_FPS if pct else cls.SAME_TEMP if unit == "°C" else cls.SAME_POW
+            cells = []
+            for i in order:
+                v, b, c = vals[i], vals[0], {"value": vals[i], "diff": None, "better": None, "best": False}
+                if i and v is not None and b is not None and not (pct and b <= 0):
+                    d = (v - b) / b * 100 if pct else round(v) - round(b)
+                    c["diff"] = 0 if abs(d) < same else round(d)
+                    if c["diff"] and fair[i] and more is not None:
+                        c["better"] = (d > 0) == more
+                cells.append(c)
+            # a "best" only when it is a real difference and all were played under the same conditions
+            known = [v for v in vals if v is not None]
+            if more is not None and all(fair):
+                top, end = (max(known), min(known)) if more else (min(known), max(known))
+                if (abs(top - end) / max(1e-9, min(top, end)) * 100 if pct else abs(round(top) - round(end))) >= same:
+                    for c in cells:
+                        c["best"] = c["value"] is not None and round(c["value"]) == round(top)
+            res["rows"].append({"label": label, "unit": unit, "pct": pct, "cells": cells})
+        res.update(ok=bool(res["rows"]), order=order, fair=[fair[i] for i in order], why=[(pairs[i] or {}).get("unfair") or [] for i in order])
+        return res
 
     @classmethod
     def compare(cls, a, b, changes=()):

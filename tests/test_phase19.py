@@ -86,7 +86,6 @@ store.delete([sid]); os.remove(store.path)
 started = []
 b.fps.start = lambda: started.append(1)
 b.fps.stop = lambda: started.append(0)
-b.settings.data["sessions_on"] = False
 b._fps_try = 0
 b.ensure_fps(True); b.ensure_fps(True)
 chk("PresentMon start is retried at most every 10 s", started == [1])

@@ -186,12 +186,12 @@ Item {
                 visible: ob.at === 2
                 width: parent.width; spacing: 14
                 Repeater {
-                    model: [{key: "F9", t: "Shows and hides the overlay in a game.", n: "Press it again to bring it back."}]   // 1.41.0: F10 is gone
+                    model: [{key: backend.settings.overlay_key || "F9", t: "Shows and hides the overlay in a game.", n: "Press it again to bring it back."}]   // 1.41.0: F10 is gone
                     Row {
                         anchors.left: parent.left; spacing: 16
-                        Rectangle { width: 64; height: 52; radius: 10; color: Tokens.well; border.width: 1; border.color: Tokens.lineStrong
+                        Rectangle { width: Math.max(64, obKey.implicitWidth + 28); height: 52; radius: 10; color: Tokens.well; border.width: 1; border.color: Tokens.lineStrong
                                     Rectangle { anchors.fill: parent; anchors.bottomMargin: 4; radius: 10; color: Tokens.raised
-                                                Text { anchors.centerIn: parent; text: modelData.key; color: Tokens.text
+                                                Text { id: obKey; anchors.centerIn: parent; text: modelData.key; color: Tokens.text
                                                        font.family: Tokens.fontDisplay; font.pixelSize: 18; font.weight: Font.Bold } } }
                         Column { anchors.verticalCenter: parent.verticalCenter; spacing: 3
                                  Text { anchors.left: parent.left; text: Tr.t(modelData.t); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }

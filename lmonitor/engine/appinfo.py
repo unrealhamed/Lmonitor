@@ -27,7 +27,7 @@ class WhatsNew:
             {"art": "parts", "kind": "new", "title": "A grade for each part of your PC",
              "text": "PC check gives each part A, B or C, says why in plain words, and shows the one thing you can do."},
             {"art": "card", "kind": "new", "title": "Everything about the overlay is on one page",
-             "text": "Pick a look, see it right there, and set it up under it. The menu has a switch for each overlay."},
+             "text": "Pick a look, see it right there, and set it up under it. You can also choose your own key to show or hide it."},
             {"art": "simple", "kind": "new", "title": "Every word explained",
              "text": "The app now speaks plainly. Next to FPS, 1% Low and other terms there is a small i: click it for a one-line meaning."},
             {"art": "pipes", "kind": "new", "title": "A smarter cooling test",

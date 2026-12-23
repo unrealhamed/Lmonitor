@@ -4,7 +4,8 @@ import Lmonitor
 import "../components"
 
 // PC check (1.41.0 redesign; reads only - nothing is changed):
-//  - the grade banner on top: one sentence, "Full check" and the last scan's time in it (1.41.1). The scan also runs by itself once a day and
+//  - on top the two questions people come with, side by side (1.42.0): "Is your PC healthy?" (the worst grade in one sentence, with
+//    "Full check" and the last check's time under it) and "Is it slow right now?" with its own button; its answer opens right under them. The scan also runs by itself once a day and
 //    after an update (backend.auto_scan_tick, never during a game); its findings go into the matching part card,
 //    the rest into "Good to know" under the cards. No 0-100 score any more: it contradicted the part grades.
 //  - one sentence on top that follows the worst grade;
@@ -13,7 +14,6 @@ import "../components"
 //  - "Part by part": the cards worst first (C highlighted), each with its grade, why (B / C) and one action where
 //    it helps, plain lines and a labelled trend (engine PartGrades, rules in FEATURES.md); the grade legend in the
 //    header's corner. Grade letters stay A / B / C in Latin in both languages.
-//  - "Is something slowing your PC down right now?" as before.
 Item {
     id: page
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
@@ -37,7 +37,7 @@ Item {
     function actionLabel(a) { return a === "cooling_test" ? "Take the cooling test" : a === "slow_check" ? "See what uses RAM"
                                      : a === "storage" ? "Free up space" : a && a.indexOf("open:") === 0 ? "Open settings" : "" }
     function act(a) { if (a === "cooling_test") page.Window.window.goTo("Cooling test")
-                      else if (a === "slow_check") { tools.slowCheck(); flick.contentY = Math.max(0, flick.contentHeight - flick.height) }
+                      else if (a === "slow_check") { tools.slowCheck(); flick.contentY = 0 }
                       else if (a === "storage") page.Window.window.goTo("Storage")
                       else if (a && a.indexOf("open:") === 0) tools.diagOpen(a.slice(5)) }
     function coolValue(p) { return !p || !p.status || p.status === "none" ? "" : p.status === "learning" ? Tr.t("Learning")
@@ -52,22 +52,74 @@ Item {
             width: flick.width; spacing: 14
             ResultBanner { id: banner; width: parent.width; result: page.d.last; onDismissed: tools.repDismiss() }
 
-            Rectangle {                                     // ---- one sentence: the worst grade; the full scan with the last one's time
-                objectName: "pcVerdict"
-                width: parent.width; height: Math.max(54, vT.implicitHeight + 28); radius: Tokens.radius
-                readonly property color tone: page.worst === "" ? Tokens.sub : page.gradeColor(page.worst)
-                color: Tokens.tint(tone, 0.10); border.width: 1; border.color: Tokens.tint(tone, 0.45)
-                Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; radius: 16; color: Tokens.tint(parent.tone, 0.18)
-                            Text { anchors.centerIn: parent; text: page.worst || "–"; color: parent.parent.tone
-                                   font.family: Tokens.fontDisplay; font.pixelSize: 16; font.weight: Font.Bold } }
-                Text { id: vT; x: 58; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 58 - scanRow.width - 28; wrapMode: Text.WordWrap
-                       text: page.d.verdict ? page.both(page.d.verdict) : Tr.t("Working…"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.DemiBold }
-                Row { id: scanRow; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 12
-                    Text { anchors.verticalCenter: parent.verticalCenter; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4
-                           text: page.scanning ? Tr.t(tools.diag && tools.diag.progress ? tools.diag.progress : "Working…")
-                                 : Tr.line(Tr.t("Last check: ") + (page.d.scan_t ? Tr.date(page.d.scan_t, true, true) : Tr.t("none yet"))) }
-                    Pill { objectName: "fullScan"; anchors.verticalCenter: parent.verticalCenter; small: true; icon: "shield"; enabled: !page.scanning
-                           label: page.scanning ? Tr.t("Checking…") : Tr.t("Full check"); onClicked: tools.repScan() } }
+            Grid {                                          // ---- the page's two questions, side by side, each with its own button (1.42.0)
+                id: hero
+                width: parent.width; columns: width >= 820 ? 2 : 1; columnSpacing: 14; rowSpacing: 14
+                readonly property real cw: (width - columnSpacing * (columns - 1)) / columns
+                readonly property real tall: columns > 1 ? Math.max(healthCol.height, slowCol.height) + 36 : 0
+                Rectangle {                                 // 1: is the PC healthy? the worst grade; "Full check" makes this answer new
+                    objectName: "pcVerdict"
+                    width: hero.cw; height: Math.max(hero.tall, healthCol.height + 36); radius: Tokens.radiusCard
+                    readonly property color tone: page.worst === "" ? Tokens.sub : page.gradeColor(page.worst)
+                    color: Tokens.tint(tone, 0.10); border.width: 1; border.color: Tokens.tint(tone, 0.45)
+                    Rectangle { x: 18; y: 18; width: 44; height: 44; radius: 22; color: Tokens.tint(parent.tone, 0.18)
+                                Text { anchors.centerIn: parent; text: page.worst || "–"; color: parent.parent.tone
+                                       font.family: Tokens.fontDisplay; font.pixelSize: 21; font.weight: Font.Bold } }
+                    Column {
+                        id: healthCol
+                        x: 76; y: 18; width: parent.width - x - 18; spacing: 4
+                        Text { text: Tr.t("Is your PC healthy?"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
+                        Text { width: parent.width; wrapMode: Text.WordWrap
+                               text: page.d.verdict ? page.both(page.d.verdict) : Tr.t("Working…"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.6; font.weight: Font.DemiBold }
+                        Item { width: 1; height: 6 }
+                        Item { width: parent.width; height: 32
+                            // it runs by itself once a day, so it is the quiet button - until the first check
+                            Pill { id: fullB; objectName: "fullScan"; height: 32; icon: "shield"; primary: page.d.has_scan === false; enabled: !page.scanning
+                                   label: page.scanning ? Tr.t("Checking…") : Tr.t("Full check"); onClicked: tools.repScan() }
+                            Text { x: fullB.width + 12; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4
+                                   text: page.scanning ? Tr.t(tools.diag && tools.diag.progress ? tools.diag.progress : "Working…")
+                                         : Tr.line(Tr.t("Last check: ") + (page.d.scan_t ? Tr.date(page.d.scan_t, true, true) : Tr.t("none yet"))) } }
+                    }
+                }
+                Card {                                      // 2: is it slow right now?
+                    objectName: "slowCard"
+                    width: hero.cw; height: Math.max(hero.tall, slowCol.height + 36)
+                    Rectangle { x: 18; y: 18; width: 44; height: 44; radius: 22; color: Tokens.accentA(0.14)
+                                Icon { anchors.centerIn: parent; name: "motion"; size: 20; color: Tokens.accent } }
+                    Column {
+                        id: slowCol
+                        x: 76; y: 18; width: parent.width - x - 18; spacing: 4
+                        Text { text: Tr.t("Is it slow right now?"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
+                        Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.6; font.weight: Font.DemiBold
+                               text: page.slow.busy ? Tr.t("Checking. Keep using the PC as before.") : page.slow.error === true ? Tr.t("The check could not finish. Try again in a moment.")
+                                     : page.slow.has !== true ? Tr.t("Find out in a few seconds what is slowing it down.") : page.slow.ok === true ? Tr.t("Nothing is slowing your PC down right now.") : Tr.t("This is what slows it down:") }
+                        Item { width: 1; height: 6 }
+                        Item { width: parent.width; height: 32
+                            Pill { id: slowB; objectName: "slowCheck"; height: 32; primary: true; icon: page.slow.has && !page.slow.busy ? "refresh" : "search"; enabled: !page.slow.busy
+                                   label: page.slow.busy ? Tr.t("Watching…") : page.slow.has ? Tr.t("Check again") : Tr.t("Check now")
+                                   onClicked: tools.slowCheck() }
+                            Text { x: slowB.width + 12; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4
+                                   // after a check: what it saw, in place of what it looks at
+                                   text: page.slow.has === true && !page.slow.busy
+                                         ? (page.slow.summary || []).filter(function (x) { return x[1] && x[1] !== "--" }).map(function (x) { return Tr.line(Tr.t(x[0]) + " \u2066" + x[1] + "\u2069") }).join(" · ")
+                                         : Tr.t("Looks at programs, Windows, heat and the battery.") } }
+                    }
+                }
+            }
+            Card {                                          // the answer to the second question, right under it
+                id: slowAnswer
+                objectName: "slowAnswer"
+                visible: page.slow.has === true && !page.slow.busy && (page.slow.findings || []).length > 0
+                width: parent.width; height: visible ? nowCol.height + 32 : 0
+                Column {
+                    id: nowCol
+                    x: 18; y: 16; width: parent.width - 36; spacing: 10
+                    Repeater {
+                        model: page.slow.busy ? [] : (page.slow.findings || [])
+                        Finding { width: nowCol.width; sev: modelData.sev; title: modelData.title; explain: modelData.explain; fix: modelData.fix
+                                  items: modelData.items || []; first: index === 0 }
+                    }
+                }
             }
 
             Card {                                          // ---- cooling over time: verdict, month by month, the test
@@ -328,52 +380,6 @@ Item {
                 Pill { small: true; icon: "export"; label: Tr.t("Save report"); onClicked: if (!page.busy) tools.repSave("html") }
                 Pill { small: true; label: "JSON"; onClicked: if (!page.busy) tools.repSave("json") }
                 Pill { small: true; icon: "folder"; label: ""; onClicked: tools.repOpen() }
-            }
-
-            Card {                                      // ---- is something slowing the PC right now
-                width: parent.width; height: nowCol.height + 34
-                Column {
-                    id: nowCol
-                    x: 18; y: 17; width: parent.width - 36; spacing: 10
-                    Row { spacing: 8
-                          Icon { name: "motion"; color: Tokens.text; anchors.verticalCenter: parent.verticalCenter }
-                          Text { text: Tr.t("Is something slowing your PC down right now?"); color: Tokens.text
-                                 font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold } }
-                    Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.15
-                           text: Tr.t("Lmonitor watches your PC for a few seconds and tells you what is slowing it down: a program, Windows itself, heat or the battery.") }
-                    Flow {
-                        visible: page.slow.has === true && !page.slow.busy
-                        width: parent.width; spacing: 6
-                        Repeater {
-                            model: page.slow.summary || []
-                            Rectangle {
-                                height: 24; width: chip.implicitWidth + 18; radius: 12; color: Tokens.well
-                                Text { id: chip; anchors.centerIn: parent; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3
-                                       text: Tr.line(Tr.t(modelData[0]) + "  " + modelData[1]) }
-                            }
-                        }
-                    }
-                    Text { visible: page.slow.busy === true; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9
-                           text: Tr.t("Checking. Keep using the PC as before.") }
-                    Row {
-                        visible: page.slow.has === true && !page.slow.busy && page.slow.ok === true
-                        spacing: 8
-                        Icon { name: "ok"; color: Tokens.good; anchors.verticalCenter: parent.verticalCenter }
-                        Text { color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold
-                               text: Tr.t("Nothing is slowing your PC down right now.") }
-                    }
-                    Text { visible: page.slow.error === true && !page.slow.busy; color: Tokens.warn
-                           font.family: Tokens.font; font.pointSize: 8.9; text: Tr.t("The check could not finish. Try again in a moment.") }
-                    Repeater {
-                        model: page.slow.busy ? [] : (page.slow.findings || [])
-                        Finding { width: nowCol.width; sev: modelData.sev; title: modelData.title; explain: modelData.explain; fix: modelData.fix
-                                  items: modelData.items || []; first: index === 0 }
-                    }
-                    Item { width: 1; height: 2 }
-                    Pill { primary: true
-                           label: page.slow.busy ? Tr.t("Watching…") : page.slow.has ? Tr.t("Check again") : Tr.t("Check now")
-                           onClicked: if (!page.slow.busy) tools.slowCheck() }
-                }
             }
         }
     }

@@ -169,7 +169,7 @@ class Tools(QObject):
             # with sessions in the list, a ticking clock must not rebuild the list (and the open
             # report) every second while a game is recorded - 200 sessions = ~20 ms on the UI thread
             text = re.sub(r"\d", "", text)
-        return (b.sessions.version, text, rec, b.settings["sessions_on"], b.fps_notice(), self._sess_gen, getattr(b, "smart_gen", 0))
+        return (b.sessions.version, text, rec, b.fps_notice(), self._sess_gen, getattr(b, "smart_gen", 0))
 
     _sess_gen = 0
     _cool_gen = 0
@@ -512,8 +512,10 @@ class Tools(QObject):
         self._b.sessions.stop_bench()
         self._bump("sessions")
 
-    @Slot(bool)
-    def sessionsOn(self, on):
-        self._b.set_setting("sessions_on", bool(on))
-        self._bridge.settingsTouched()
-        self._bump("sessions")
+    @Slot(int, "QVariantList", result="QVariantMap")
+    def sessionCompareMany(self, base, others):
+        try:
+            return self._b.session_compare_many(int(base), [int(x) for x in others])
+        except Exception:
+            Logger.error("qt session compare many")
+            return {"ok": False, "note": "", "rows": [], "cols": []}

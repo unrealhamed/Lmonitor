@@ -92,7 +92,7 @@ chk("grading reads only (no sensor, process or setting touched there)", not any(
 # ---- 3. PC check page
 rp = read(*Q, "pages", "ReportsPage.qml")
 chk("page: cooling over time first, then the parts, then the checks", rp.index('objectName: "pcCooling"') < rp.index('objectName: "pcParts"')
-    < rp.index('objectName: "goodToKnow"') < rp.index('Tr.t("Is something slowing your PC down right now?")'))
+    < rp.index('objectName: "goodToKnow"'))
 chk("cooling card: verdict, chart by month / week, the cooling test and compare buttons", all(x in rp for x in (
     "page.cool.title", "page.cool.labels", 'objectName: "pcCoolTest"', 'objectName: "pcCoolCompare"', 'goTo("Cooling test")')))
 chk("part cards: grade, plain lines, a small trend; 'not enough data' when missing", all(x in rp for x in (

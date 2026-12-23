@@ -62,8 +62,7 @@ class Backend:
         self.storage = Storage(self.change_log)
         self.reports = Reports(self.scanner.store, self.session_store, self.change_log)
         self.reports.system = self.report_system
-        self.sessions = SessionRecorder(self.fps, self.cpu, self.gpu, self.session_store,
-                                        lambda: self.settings["sessions_on"])
+        self.sessions = SessionRecorder(self.fps, self.cpu, self.gpu, self.session_store)
         self.sessions.extra = self.session_extra
         self.sessions.on_title = self.learn_title       # 1.41.1: the game's own name from its file
         self.alerts = Alerts()
@@ -883,7 +882,7 @@ class Backend:
     def fps_notice(self, now=None):
         """The Sessions page: "" or why no game can be recorded now ("admin" / "presentmon" / "presentmon_file")."""
         now = time.monotonic() if now is None else now
-        if not self.settings["sessions_on"] or self._fps_off is None or now - self._fps_off < self.FPS_OFF_AFTER:
+        if self._fps_off is None or now - self._fps_off < self.FPS_OFF_AFTER:
             return ""
         return Missing.cause("fps", {"admin": bool(WinApi.admin), "fps_file": os.path.exists(Paths.PRESENTMON), "fps_alive": False})
 
@@ -1575,18 +1574,14 @@ class Backend:
         self._sys_t = 0.0
 
     def ensure_fps(self, overlay_wants_fps):
-        """PresentMon runs only while something needs it (FPS in the bar, or
-        session recording). Retried at most every 10 seconds."""
-        want = bool(overlay_wants_fps or self.settings["sessions_on"] or self.settings["profiles_on"]
-                    or self.sessions.bench)
-        self._fps_watch(want)
-        if want and not self.fps.alive:
+        """PresentMon runs all the time: every game is recorded (1.42.0: no switch for it any more).
+        Retried at most every 10 seconds."""
+        self._fps_watch(True)
+        if not self.fps.alive:
             now = time.monotonic()
             if now - self._fps_try >= 10:
                 self._fps_try = now
                 self.fps.start()
-        elif not want and self.fps.alive:
-            self.fps.stop()
 
     OVERLAY_TAGS = {"avg": "avg", "low": "1% Low", "g_hot": "hot", "r_swap": "swap"}
     OVERLAY_PREFIX = ("Avg ", "1%Low ", "Swap ")
@@ -2424,7 +2419,7 @@ class Backend:
                           "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                           "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark"))})
         bench = self.sessions.bench
-        return {"status": status, "recording": rec, "enabled": bool(self.settings["sessions_on"]), "off": self.fps_notice(),
+        return {"status": status, "recording": rec, "off": self.fps_notice(),
                 "bench": bench["state"] if bench else "",
                 "items": items, "groups": self.session_groups()}
 
@@ -2675,7 +2670,8 @@ class Backend:
                 "when": self._when(sm["start"]), "live": bool(sm.get("live")),
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
                 "smart": smart, "tips": tips,
-                "tone": "none" if sm.get("avg_fps") is None else tone,
+                "tone": "none" if sm.get("avg_fps") is None else tone, "dur": self.total_time(sm.get("duration")),
+                "heat": dict(SessionReport.heat(sm), can_spot=(self.telemetry.snap or {}).get("g_hot") is not None),
                 "low1": sm.get("low1"), "c_max": SessionReport._m(sm.get("c_temp"), 1),
                 "g_max": SessionReport._m(sm.get("g_temp"), 1),
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
@@ -2789,7 +2785,7 @@ class Backend:
                 i = j + 1
             else:
                 i += 1
-        return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), c_max=top["c_temp"], g_max=top["g_temp"],
+        return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), end="%d:%02d" % divmod(int(t[-1] - t[0]), 60), c_max=top["c_temp"], g_max=top["g_temp"],
                     drops=drops, heat=heat, timeline=(smart or {}).get("timeline") or [])
 
     # ---- the share card of one session (1.41.0, share/ShareCard.qml): only measured numbers
@@ -2991,6 +2987,18 @@ class Backend:
         for row in r["rows"]:
             row["before_text"] = "%.0f%s" % (row["before"], (" " + row["unit"]) if row["unit"] else "")
             row["after_text"] = "%.0f%s" % (row["after"], (" " + row["unit"]) if row["unit"] else "")
+        return r
+
+    def session_compare_many(self, base, others):
+        """The opened session beside up to four others (SessionReport.compare_many), with what each column is called."""
+        ids = [base] + [i for i in dict.fromkeys(others) if i != base][:SessionReport.MOST - 1]
+        sums = [self._summary(i) for i in ids]
+        if None in sums:
+            return {"ok": False, "note": "One of the sessions no longer exists.", "rows": [], "cols": []}
+        r = SessionReport.compare_many(dict(sums[0], smart=self._smart_known(base, sums[0])),
+                                       [dict(s, smart=self._smart_known(i, s)) for i, s in zip(ids[1:], sums[1:])])
+        r["cols"] = [{"id": ids[i], "base": i == 0, "when": self._when(sums[i]["start"]), "dur": self.total_time(sums[i].get("duration")),
+                      "note": sums[i].get("note") or "", "fair": r["fair"][n], "why": r["why"][n]} for n, i in enumerate(r["order"])]
         return r
 
     def clear_history(self):
