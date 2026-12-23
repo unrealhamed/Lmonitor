@@ -509,7 +509,6 @@ class Settings:
                 # the three first-run screens (components/Onboarding.qml, 1.41.0): "pending" only on a new
                 # install (Settings.__init__), so people who update never see them
                 "onboard": "done",
-                "ses_intro": True,      # 1.42.0: the one line on top of Sessions that says what the page is (closed with its x)
                 "err_offer": True,      # 1.41.0: offer to report a new error (never sent by itself)
                 "cool_remind": False, "cool_reminded": 0,     # 1.41.1: remind of a cooling test every 3 months (when it last did)
                 "err_seen": -1,         # error.log's size when last looked at (-1: not yet; old errors are not offered)
@@ -551,7 +550,7 @@ class Settings:
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
                   "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "ov_last", "onboard",
-                  "err_offer", "ses_intro", "err_seen", "cool_remind", "cool_reminded", "overlay_key")
+                  "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "monitor", "layout", "ov_design", "card_size", "card_alpha", "text", "graph", "alpha", "show",
                     "order", "show_mode", "hotkey_secs")
@@ -871,7 +870,6 @@ class Settings:
             if cfg[P + "pos"] == "custom" and cfg[P + "x"] is None:
                 cfg[P + "pos"] = "tr"
         # ---- safe mode / window look
-        cfg["ses_intro"] = cfg.get("ses_intro") is not False
         if cfg["safe_mode"] not in ("auto", "always", "off"):
             cfg["safe_mode"] = "auto"
         if cfg["ui_scale"] not in Theme.UI_SCALES or isinstance(cfg["ui_scale"], bool):

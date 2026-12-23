@@ -70,8 +70,7 @@ chk("Good to know: only what needs a look", [(x["id"], x["sev"]) for x in ex] ==
 # ---- popups inside the window
 hb, ri, sp, yp = read(*Q, "components", "HintBox.qml"), read(*Q, "components", "RefreshIcon.qml"), read(*Q, "pages", "SessionsPage.qml"), read(*Q, "yourpc", "YourPcPage.qml")
 chk("one hint box, clamped to the window", "root.width - width - 12" in hb and "root.height - 12" in hb and "WordWrap" in hb and "HintArea" in ri and "tipT" not in ri + sp)
-chk("the intro can be closed and stays closed", 'backend.setSetting("ses_intro", false)' in sp and E.Settings.DEFAULTS["ses_intro"] is True
-    and E.Settings._clean(dict(E.Settings.DEFAULTS, ses_intro=False))["ses_intro"] is False and E.Settings._clean(dict(E.Settings.DEFAULTS, ses_intro=5))["ses_intro"] is True)
+chk("no intro line on top (1.42.0, the user took it away); its old setting goes silently", "ses_intro" not in sp and "ses_intro" not in E.Settings.DEFAULTS)
 
 # ---- the saved cooling tests are never lost to a failed read
 d = tempfile.mkdtemp(); p = _os.path.join(d, "cooling_tests.json")

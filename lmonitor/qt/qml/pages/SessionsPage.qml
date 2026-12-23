@@ -24,6 +24,15 @@ Item {
         if (!items.some(function (s) { return s.id === k.sel })) return
         sel = k.sel; rows = k.rows || ({})
     }
+    property bool stale: false              // the list changed while nobody saw the page
+    // the page stays between visits (Main.qml): each one starts like a new page, with the session that was open
+    function enter() {
+        endSelect(); comparing = false; others = []; rows = ({}); flick.contentY = 0
+        var s = tools.sessionStart(items.map(function (x) { return x.id }))
+        if (s !== sel) sel = s; else { if (stale) reload(); playIn() }
+        stale = false
+        seeSel.restart()
+    }
     property var rep: ({})
     property var rows: ({})                // the lines that are open: they stay open from session to session
     function setRow(k, on) { if (!!rows[k] === on) return; var o = Object.assign({}, rows); o[k] = on; rows = o }
@@ -54,6 +63,7 @@ Item {
     onItemsChanged: {
         var ids = items.map(function (x) { return x.id })
         // the newest one at first; coming back here from another page: the one that was open (tools remembers it)
+        if (!page.visible && sel >= 0 && ids.indexOf(sel) >= 0) { stale = true; return }             // enter() chooses and reads
         var was = sel
         if (ids.indexOf(sel) < 0) sel = tools.sessionStart(ids)       // (its report is read by onSelChanged)
         else tools.sessionOpened(sel, ids[0])
@@ -132,6 +142,11 @@ Item {
     function togglePick(id) { var o = Object.assign({}, picked); if (o[id]) delete o[id]; else o[id] = true; picked = o }
     function pickedIds() { return Object.keys(picked).map(function (x) { return parseInt(x) }) }
     function endSelect() { selecting = false; picked = ({}) }
+    // the rows of the list, a step after `cur`: no row is ever thrown away (a row on its way out gave errors)
+    property var listRows: []
+    onCurChanged: Qt.callLater(syncRows)
+    ListModel { id: made }
+    function syncRows() { listRows = cur ? cur.sessions : []; while (made.count < listRows.length) made.append({n: made.count}) }
     // the game picker: the list shows the game that holds the opened session
     readonly property var groups: d.groups || []
     readonly property var cur: { for (var i = 0; i < groups.length; ++i) if (holds(groups[i], sel)) return groups[i]; return groups.length ? groups[0] : null }
@@ -152,24 +167,6 @@ Item {
     Column {                                                 // ---- over the list: how the frame counter is
         id: notice
         width: parent.width; spacing: 14
-        Card {                                               // 1.42.0: what this page is, in one line, until it is closed
-            objectName: "sessionsIntro"
-            visible: backend.settings.ses_intro !== false
-            width: parent.width; height: visible ? Math.max(46, introT.height + 24) : 0
-            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "info"; color: Tokens.accent; size: 17 }
-            Text { id: introT; x: 48; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48 - 52; wrapMode: Text.WordWrap; color: Tokens.text
-                   text: Tr.t("Every time you play, Lmonitor records it by itself and tells you how smooth the game was, and why.")
-                   font.family: Tokens.font; font.pointSize: 9.2 }
-            Item { objectName: "introClose"; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28
-                   activeFocusOnTab: true
-                   Accessible.role: Accessible.Button; Accessible.name: Tr.t("Close")
-                   Keys.onSpacePressed: backend.setSetting("ses_intro", false)
-                   Keys.onReturnPressed: backend.setSetting("ses_intro", false)
-                   FocusRing { gap: 0; radius: 8 }
-                   Rectangle { anchors.fill: parent; radius: 8; color: introMa.containsMouse ? Tokens.fg(0.10) : "transparent" }
-                   Icon { anchors.centerIn: parent; name: "x"; size: 13; color: introMa.containsMouse ? Tokens.text : Tokens.sub }
-                   HintArea { id: introMa; text: "Close"; onClicked: backend.setSetting("ses_intro", false) } }
-        }
         Card {                                               // the one-minute measurement: what to do now
             objectName: "benchNote"
             visible: !!page.d.bench
@@ -285,7 +282,7 @@ Item {
             activeFocusOnTab: true
             onActiveFocusChanged: if (activeFocus) { mark = Math.max(0, all.findIndex(function (s) { return s.id === page.sel })); see() }
             // coming back to an older session: the list shows it, not its top
-            Timer { running: true; interval: 150; onTriggered: { listCard.mark = Math.max(0, listCard.all.findIndex(function (s) { return s.id === page.sel })); listCard.see() } }
+            Timer { id: seeSel; running: true; interval: 150; onTriggered: { listCard.mark = Math.max(0, listCard.all.findIndex(function (s) { return s.id === page.sel })); listCard.see() } }
             function move(d) { Motion.keys = true; mark = Math.max(0, Math.min(all.length - 1, mark + d)); see() }
             function see() {
                 var it = sesRep.itemAt(mark)
@@ -310,15 +307,16 @@ Item {
                     }
                     Repeater {                               // its sessions, the newest first
                         id: sesRep
-                        model: page.cur ? page.cur.sessions : []
+                        model: made                          // rows are only added: another game fills the same rows; the ones it does not need are hidden
                         delegate: Item {
                             id: row
-                            readonly property var se: modelData
+                            visible: index < page.listRows.length
+                            readonly property var se: page.listRows[index] || ({})
                             readonly property bool isSel: !page.selecting && se.id === page.sel
                             readonly property bool isOther: page.comparing && page.others.indexOf(se.id) >= 0
                             readonly property bool ticks: page.selecting || page.comparing
                             // a day header above the first session of each day
-                            readonly property bool newDay: index === 0 || page.cur.sessions[index - 1].day !== se.day
+                            readonly property bool newDay: index === 0 || (page.listRows[index - 1] || se).day !== se.day
                             readonly property real dayH: newDay ? (index === 0 ? 28 : 38) : 0
                             readonly property real rowH: se.note ? 72 : 52
                             readonly property real x0: ticks ? 40 : 14

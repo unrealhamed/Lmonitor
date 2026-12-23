@@ -15,6 +15,7 @@ Canvas {
     property bool upright: false
     width: size; height: size
     transform: Scale { origin.x: c.width / 2; xScale: c.upright ? -1 : 1 }
+    onVisibleChanged: if (visible) requestPaint()          // made while hidden (a page built ahead): never painted until now
     onNameChanged: requestPaint()
     onColorChanged: requestPaint()
     onSizeChanged: requestPaint()

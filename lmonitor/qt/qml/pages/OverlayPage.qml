@@ -175,14 +175,6 @@ Item {
                     }
                 }
             }
-            Card {                                   // nothing is on: say so, and where the switch is
-                visible: !backend.overlayOn; width: parent.width; height: visible ? 52 : 0
-                Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "info"; color: Tokens.warnText }
-                Text { objectName: "offNote"; x: 44; width: parent.width - x - onBtn.width - 30; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                       text: Tr.t("The overlay is off. Turn it on to see it in games."); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.2 }
-                Pill { id: onBtn; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; primary: true; small: true; label: "Turn it on"; onClicked: backend.setOverlayOn(true) }
-            }
-
 
             Item { width: 1; height: 2 }
             Step { n: 2; text: Tr.t("Set up: ") + page.lookName; side: Tr.t("Every change shows on the card above.") }

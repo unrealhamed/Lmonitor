@@ -114,6 +114,10 @@ chk("a new game was played, or the open one was deleted: the newest", start([10,
 bs = open("lmonitor/backend.py", encoding="utf-8").read(); gr_ = bs[bs.index("def session_groups"):bs.index("def session_groups") + 2600]
 chk("the list never reads samples on the window's thread", "self.session_spark(" not in gr_ and "self._sparks.get(" in gr_)
 
+mq2 = open("lmonitor/qt/qml/Main.qml", encoding="utf-8").read(); sq2 = open("lmonitor/qt/qml/pages/SessionsPage.qml", encoding="utf-8").read()
+chk("Sessions is built ahead and stays; its data comes before the page", "asynchronous: true; active: false" in mq2 and "function enter()" in sq2
+    and mq2.index('tools.setPage(pages[page].tool || "")') < mq2.index("content.open()  "))
+
 # ---- 5. the pages
 se, gr, pc, st, nu, co, hm = (rd("pages", x) for x in ("SessionsPage.qml", "GraphsPage.qml", "ReportsPage.qml", "StoragePage.qml", "NetUsagePage.qml", "CoolingTestPage.qml", "PersonalizePage.qml"))
 chk("graphs: no network line or set", '"net_down", title' not in gr and '"Network", ' not in gr and "graphNet" in gr)

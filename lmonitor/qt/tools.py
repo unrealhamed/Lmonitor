@@ -34,13 +34,30 @@ class Tools(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(600)
         self._timer.timeout.connect(self._poll)
-        QTimer.singleShot(4000, self, self._warm)      # after the opening: the first visit to Sessions finds its list ready
+        QTimer.singleShot(2000, self, self._warm)      # after the opening: the first visit to Sessions finds its list ready
 
     def _warm(self):
         try:
             self._b.smart_warm()
         except Exception:
             Logger.error("qt tools warm")
+            return
+        self._fill()
+
+    def _fill(self):
+        """The list is there before the first visit: once the sessions are worked out (Main.qml builds the page itself ahead)."""
+        if getattr(self._b, "_smart_busy", False):
+            QTimer.singleShot(250, self, self._fill)
+            return
+        if self._page == "sessions" or self._sess_told is not None:
+            return
+        try:
+            sig = self._signature("sessions")
+            self._state["sessions"] = self._b.tools_sessions()
+            self._sig["sessions"] = self._sess_told = sig
+            self.sessionsChanged.emit()
+        except Exception:
+            Logger.error("qt tools fill")
 
     # ---- state the pages read
     def _get(self, name):
@@ -188,6 +205,7 @@ class Tools(QObject):
         return (b.sessions.version, text, rec, b.fps_notice(), self._sess_gen, getattr(b, "smart_gen", 0))
 
     # ---- which session is open (until the app closes): the page is built again at every visit
+    _sess_told = None               # the signature the page was told last
     _sess_open = None               # (its id, the newest id then)
 
     @Slot(int, int)
@@ -230,7 +248,12 @@ class Tools(QObject):
             if self._sig.get(name) == sig:
                 return
             self._sig[name] = sig
-            self._state[name] = getattr(self._b, "tools_" + name if name != "opt" else "tools_opt")()
+            new = getattr(self._b, "tools_" + name if name != "opt" else "tools_opt")()
+            if name == "sessions" and sig == self._sess_told and new == self._state[name]:
+                return                              # the page is still there and shows this already
+            self._state[name] = new
+            if name == "sessions":
+                self._sess_told = sig
             getattr(self, name + "Changed").emit()
             if name == "reports":                   # the PC check page also lists the scan's findings
                 self._state["diag"] = self._b.tools_diag()

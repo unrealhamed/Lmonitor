@@ -80,7 +80,7 @@ Window {
     function show(i, back) {
         if (i < 0 || i === page) return
         dir = i > page ? 1 : -1
-        if (!back) { var h = hist.slice(); h.push(place()); if (h.length > 40) h.shift(); hist = h }
+        if (!back) { returning = null; var h = hist.slice(); h.push(place()); if (h.length > 40) h.shift(); hist = h }
         page = i
         var l = Object.assign({}, lastIn); l[groupOf(i)] = i; lastIn = l
     }
@@ -94,9 +94,8 @@ Window {
         if (innerOpen) { content.item.innerBack(); return true }    // a step inside the page (the cooling test's result)
         if (!hist.length) return closeTop()
         var h = hist.slice(); var was = h.pop(); hist = h
-        returning = was
+        returning = was                                             // (taken by the page when it is there)
         show(was.page, true)
-        returning = null
         return true
     }
     function place() {
@@ -180,6 +179,7 @@ Window {
         if (page !== 0) { partTimer.stop(); wantPart = ""; partDirect = false }
         why.close(); hint.owner = null                              // an open explanation belongs to the page that was left
         tools.setPage(pages[page].tool || "")
+        content.open()                                              // after its data: the page never starts empty
         backend.setGraphFast(pages[page].live === true)              // 4 readings a second for the live charts
     }
 
@@ -329,18 +329,34 @@ Window {
     x: toolbar.x - 16; y: toolbar.y + toolbar.height
     width: toolbar.width + 32
     height: parent.height - y - (updBar.visible ? updBar.height + 24 : updLoad.visible ? updLoad.height + 24 : 0)    // the last rows stay above the bar
-    Loader {
+    // The page on screen. Each page is built when it opens and leaves with the next one, except Sessions: the largest one is
+    // built once, in small steps while nobody waits for it, and stays (1.42.0: its first opening stopped the window for 0.2 s).
+    Item {
         id: content
+        property bool kept: false            // the page on screen is the one that stays
+        readonly property Item item: kept ? stay.item : once.item
+        readonly property int status: kept ? stay.status : once.status
+        function open() {
+            var p = win.pages[win.page]
+            if (p.label === "Sessions" && stay.status === Loader.Loading) stay.asynchronous = false      // wanted now: the rest at once
+            kept = p.label === "Sessions" && stay.status === Loader.Ready
+            if (!kept) { once.source = p.src; return }
+            once.source = ""
+            stay.item.enter(); came()
+        }
+        Component.onCompleted: open()
+        Loader { id: once; anchors.fill: parent; onLoaded: content.came() }
+        Loader { id: stay; anchors.fill: parent; visible: content.kept; asynchronous: true; active: false; source: "pages/SessionsPage.qml" }
+        Timer { interval: 700; running: win.visible && !win.introHolding && !stay.active; onTriggered: stay.active = true }
         // a page grows with the window up to 1560 wide (1.41.1: was 1120 - a wide window kept a third of it empty),
         // in the middle; pages lay out in more columns when wide. The drawing of the PC takes all.
         width: win.page === 0 ? toolbar.width : Math.min(1560, toolbar.width)
         property real dy: 0                  // a new page comes in a little from where it lies in the sidebar
         x: (parent.width - width) / 2; y: 8 + dy; height: parent.height - 8 - (win.page === 0 ? 14 : 0)
-        source: win.pages[win.page].src
         opacity: 0
-        onLoaded: {
+        function came() {
             opacity = 0; fadeIn.restart()
-            var was = win.returning
+            var was = win.returning; win.returning = null
             if (was && was.keep && item.restore) item.restore(was.keep)
             scrollBack.begin(was ? was.y : 0)
         }

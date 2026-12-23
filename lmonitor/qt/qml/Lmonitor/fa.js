@@ -1007,7 +1007,6 @@ var strings = {
     " of 4 recent sessions": " از 4 جلسه‌ی اخیر",
     "Pick a spot for the overlay.": "جای اورلی را انتخاب کن.",
     "With the same work and the same power use. Cleaning the fans usually helps.": "با همان مقدار کار و همان مصرف برق. تمیز کردن فن‌ها معمولاً کمک می‌کند.", "At the same power and load. Cleaning the fans usually helps.": "با همان مقدار کار و همان مصرف برق. تمیز کردن فن‌ها معمولاً کمک می‌کند.",
-    "The overlay is off. Turn it on to see it in games.": "اورلی خاموش است. روشنش کن تا در بازی ببینی‌اش.",
     "Silent": "بی‌صدا",
     "Turbo": "توربو",
     "Smoothness": "روان بودن بازی", "Frames": "روان بودن بازی",
@@ -1807,7 +1806,6 @@ var strings = {
     "The small bar with numbers that Lmonitor shows on top of your game.": "نوار کوچک عددها که Lmonitor روی بازی نشان می‌دهد.",
     "One time you played a game, from opening to closing it.": "یک بار بازی کردن، از باز کردن بازی تا بستنش.",
     "What do these words mean?": "این کلمه‌ها یعنی چه؟",
-    "Every time you play, Lmonitor records it by itself and tells you how smooth the game was, and why.": "هر بار که بازی می‌کنی، Lmonitor خودکار ضبطش می‌کند و می‌گوید بازی چقدر روان بود و چرا.",
     "V-Sync": "V-Sync",
     // ---- 1.42.0: the sidebar, the overlay page, the shorter Sessions page
     "Download stuck? Get the new version straight from GitHub.": "دانلود جلو نمی‌رود؟ نسخه‌ی تازه را مستقیم از GitHub بگیر.",
@@ -1846,7 +1844,6 @@ var strings = {
     "The CPU's temperature, power and speed are never read in any game.": "دما، برق و سرعت CPU در هیچ بازی‌ای خوانده نمی‌شود.",
     "The Simple bar always shows these four numbers. You can only change their order.": "نوار ساده همیشه همین چهار عدد را نشان می‌دهد. فقط جایشان را می‌توانی عوض کنی.",
     "The last minute. Good for seeing when a game got slower.": "یک دقیقه‌ی آخر. برای وقتی خوب است که می‌خواهی ببینی بازی کِی کند شد.",
-    "Turn it on": "روشنش کن",
     "Use the normal settings? Click again": "تنظیم معمولی؟ دوباره بزن",
     "What the overlay shows": "اورلی چه چیزی نشان بدهد",
     "While such a game is open, the CPU's temperature, power and speed show \"—\". FPS, GPU, RAM and the overlay keep working.": "وقتی چنین بازی‌ای باز است، به‌جای دما، برق و سرعت CPU علامت «—» می‌بینی. FPS، GPU، RAM و خود اورلی کار می‌کنند.",
