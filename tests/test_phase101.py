@@ -53,6 +53,8 @@ groups = re.findall(r'\{key: "(\w+)", label: "([^"]+)"', mq)
 chk("the menu's order", [g for g, _ in groups][:6] == ["home", "ses", "ovl", "hw", "gr", "tools"] or [l for _, l in groups][:6] == ["Home", "Sessions", "Overlay", "Hardware", "Graphs", "Tools"])
 chk("every page belongs to a group of the menu", all(g in dict(groups) for _, g in pages) and len(pages) >= 12)
 chk("no switch beside the word Overlay (its three parts have their own)", "navMaster" not in nav and "setMaster" not in nav)
+chk("the light under the mouse goes from name to name, never back to the top (bug found by the user, 2026-12-23)",
+    "y: part.lastHot ? part.lastHot.y : 0" in nav and "enabled: ghost.opacity > 0.05" in nav and "part.hot ? part.hot.y" not in nav)
 chk("the pages are not in tabs on top any more", "tabTile" not in mq and not os.path.exists(os.path.join(Q, "components", "SideButton.qml")))
 chk("overlay page: the four looks, all charts, no Advanced", all(k in op for k in O.KEYS) and "Advanced settings" not in op and '"f9_on"' not in op)
 

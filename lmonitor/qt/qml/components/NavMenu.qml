@@ -60,6 +60,8 @@ Item {
         width: parent.width; height: col.height
         property Item target: null               // the row the pill lies on; none while the page is in an open group
         property Item hot: null
+        property Item lastHot: null              // the ghost fades out where it was, it never runs back to the top
+        onHotChanged: if (hot) lastHot = hot
         property real slide: 0                   // how far the pill still is from its new place
         function retarget() {
             var to = null
@@ -74,10 +76,12 @@ Item {
         }
         QtObject { id: lastY; property Item target: null }
         NumberAnimation { id: slideAnim; target: part; property: "slide"; to: 0; duration: Motion.ms(550); easing.type: Easing.OutBack; easing.overshoot: 1.1 }
-        Rectangle {                              // under the mouse
+        Rectangle {                              // under the mouse: it glides between the names, and appears right on the first one
+            id: ghost
+            objectName: "navGhost"
             width: parent.width; height: 40; radius: 11; color: Tokens.well
-            y: part.hot ? part.hot.y : 0; opacity: part.hot && part.hot !== part.target ? 1 : 0
-            Behavior on y { NumberAnimation { duration: Motion.ms(320); easing.type: Easing.OutExpo } }
+            y: part.lastHot ? part.lastHot.y : 0; opacity: part.hot && part.hot !== part.target ? 1 : 0
+            Behavior on y { enabled: ghost.opacity > 0.05; NumberAnimation { duration: Motion.ms(320); easing.type: Easing.OutExpo } }
             Behavior on opacity { NumberAnimation { duration: Motion.ms(200) } }
         }
         Item {                                   // the pill under the page's name
@@ -130,7 +134,7 @@ Item {
                         Text { visible: !nav.narrow; x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - tail.width - 14; elide: Text.ElideRight
                                text: Tr.t(modelData.label); color: g.here || rowMa.containsMouse ? Tokens.text : Tokens.sub
                                font.family: Tokens.font; font.pixelSize: 14; font.weight: g.here ? Font.DemiBold : Font.Normal }
-                        MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        MouseArea { id: rowMa; width: parent.width; height: parent.height + (g.open ? 0 : col.spacing); hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onContainsMouseChanged: { if (containsMouse) part.hot = g; else if (part.hot === g) part.hot = null }
                                     onClicked: nav.click(g.key, row) }
                         Row {
