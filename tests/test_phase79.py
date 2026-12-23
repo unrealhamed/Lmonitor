@@ -143,7 +143,7 @@ chk("one game alone does not decide", ct4.update(early + one, now=now)["gpu"]["s
 chk("points are kept apart from the 200 sessions", len(ct2.load()) == 13 and ct2.update(early + hot, now=now)["points"] == 13)
 hp = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "HardwarePage.qml"), encoding="utf-8").read()
 be = open(_os.path.join(ROOT, "lmonitor", "backend.py"), encoding="utf-8").read()
-chk("its own page shows it (1.42.0, not Hardware any more), Home gets the insight", "coolG" not in hp and "CoolingNow {" in open(os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "CoolingTestPage.qml"), encoding="utf-8").read() and '"cooling": self._cooling' in be and "CoolingTrend.insight(self._cooling)" in be)
+chk("its own page shows it (1.42.0, not Hardware any more), Home gets the insight", "coolG" not in hp and "CoolingNow {" in open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "CoolingTestPage.qml"), encoding="utf-8").read() and '"cooling": self._cooling' in be and "CoolingTrend.insight(self._cooling)" in be)
 chk("Persian: cooling texts and the insight pattern", all(('"%s":' % k) in fa for k in ("PC cooling", "Hotter than in its first week", "As before"))
     and "hotter than in its first week\\.$/" in fa)
 # ---- 1.40.4: ask for a drawing (a GitHub issue the person sends)
