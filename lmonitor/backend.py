@@ -17,7 +17,7 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
-from lmonitor.engine import (AppInfo, Missing, CoolingTest, CoolingSmart, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, GameOptions, Missing, CoolingTest, CoolingSmart, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader, ReportBuilder,
@@ -2646,9 +2646,11 @@ class Backend:
         tone = "warn" if any(n["sev"] == "warn" for n in noticed) else "notice" if any(n["sev"] == "notice" for n in noticed) else "good"
         if smart and smart.get("play_fps"):
             tone = max(tone, SessionSmart.level(smart, sm.get("duration")), key=rank.index)
-        tips = SessionSmart.tips(smart) if smart else []
+        first = SessionSmart.tips(smart) if smart else []
+        tips = GameOptions.tips(first, sm.get("opts"), smart or {}, sm.get("gpu_name"), SessionSmart.TIPS["gpu"], SessionSmart.TIPS["vram"])
         return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "trend_n": min(5, len(same)),
-                "drop_groups": SessionReport.drop_groups((smart or {}).get("drops"), tips),
+                "drop_groups": SessionReport.drop_groups((smart or {}).get("drops"), first + tips),
+                "opts": GameOptions.line(sm.get("opts")),
                 "title": own, "game_name": self.file_name(sm["game"]),
                 "bench": bool(sm.get("benchmark")), "trend": SessionReport.trend(sm, same),
                 "whatif": SessionReport.what_if(sm),

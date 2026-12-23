@@ -21,6 +21,9 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Sessions: Tab, Up / Down and Enter pick a game and a session
 - Sessions: green and yellow only mean faster / better and slower / worse; the reasons and the parts have colours of their own, an arrow
   says faster / slower without colour, no tiny text, darker green and yellow words in the light theme
+- Sessions: for offline games Lmonitor reads the game's own settings file (resolution, quality, DLSS / FSR / XeSS, frame generation, FPS lock)
+  and shows them in the report, says what changed between two sessions, and gives advice that fits the game and the graphics card.
+  A game it does not understand looks as before; games with an anti-cheat are left alone; nothing is ever written
 - Back returns to the same place of a page (its scroll, the Hardware tab, the chosen session) and closes an opened part of the
   drawing first
 - Fixed: Alt + Left did nothing

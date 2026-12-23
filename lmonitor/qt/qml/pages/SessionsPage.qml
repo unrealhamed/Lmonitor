@@ -644,8 +644,13 @@ Item {
                                            color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
                                 }
                             }
-                            Text { visible: (page.cmp.changed || []).length > 0; text: Tr.t("What changed between the two"); color: Tokens.text
+                            Text { visible: (page.cmp.opts || []).length + (page.cmp.changed || []).length > 0; text: Tr.t("What changed between the two"); color: Tokens.text
                                    font.family: Tokens.font; font.pointSize: 9.4; font.bold: true }
+                            Repeater { model: page.cmp.opts || []        // 1.42.0: the game's own settings
+                                Text { width: cCol.width; wrapMode: Text.WordWrap; text: Tr.line("•  " + modelData[Tr.lang === "fa" ? 1 : 0]); color: Tokens.text
+                                       font.family: Tokens.font; font.pointSize: 9.2 } }
+                            Text { objectName: "cmpBecause"; visible: !!page.cmp.because; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text
+                                   font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold; text: page.cmp.because ? page.both(page.cmp.because) : "" }
                             Repeater { model: page.cmp.changed || []
                                 Text { width: cCol.width; wrapMode: Text.WordWrap; text: "•  " + Tr.t(modelData); color: Tokens.sub
                                        font.family: Tokens.font; font.pointSize: 8.6 } }
@@ -654,7 +659,8 @@ Item {
                                    text: Tr.t("Small differences (under 3% FPS or 2 °C) count as the same, because no two games are exactly alike.") }
                             Text { visible: page.cmp.ok === true; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim
                                    font.family: Tokens.font; font.pixelSize: 12
-                                   text: Tr.t("Lmonitor cannot see the game's own settings, such as resolution and graphics quality. Check that they were the same both times.") }
+                                   text: page.cmp.seen ? Tr.t((page.cmp.opts || []).length ? "Lmonitor may not see every setting of the game." : "The game settings Lmonitor could read were the same both times.")
+                                       : Tr.t("Lmonitor cannot see the game's own settings, such as resolution and graphics quality. Check that they were the same both times.") }
                         }
                     }
                     Rectangle {                              // how it went, in one coloured line
@@ -725,6 +731,16 @@ Item {
                                text: trendLine.it ? Tr.line(Tr.t(trendLine.it.label) + ": " + Tr.t(trendLine.it.text) + " · " + Tr.t("compared with your last " + page.rep.trend_n + " sessions like this one")) : "" }
                         Icon { name: "info"; size: 13; anchors.left: trendT.right; anchors.leftMargin: 7; y: (trendT.height - height) / 2; color: trendMa.containsMouse ? Tokens.accent : Tokens.dim }
                         HintArea { id: trendMa; text: "You may have been in another part of the game."; cursorShape: Qt.ArrowCursor; acceptedButtons: Qt.NoButton }
+                    }
+                    Item {                                   // 1.42.0: the game's own settings, only when they could be read
+                        objectName: "gameOptions"
+                        visible: !!page.rep.opts
+                        width: parent.width; height: optT.height
+                        Text { id: optT; x: 4; width: Math.min(implicitWidth, parent.width - 28); wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2
+                               text: page.rep.opts ? Tr.line(Tr.t("Game settings: ") + page.rep.opts[Tr.lang === "fa" ? 1 : 0]) : "" }
+                        Icon { name: "info"; size: 13; anchors.left: optT.right; anchors.leftMargin: 7; y: (optT.height - height) / 2; color: optMa.containsMouse ? Tokens.accent : Tokens.dim }
+                        HintArea { id: optMa; cursorShape: Qt.ArrowCursor; acceptedButtons: Qt.NoButton
+                                   text: "Read from the game's own settings file. DLSS, FSR and XeSS draw a smaller picture and enlarge it, so you get more FPS. Frame generation adds extra frames between the real ones." }
                     }
                     Flow {                                   // what is said nowhere else: time left out, this game's normal, latency, the screen
                         objectName: "smartChips"

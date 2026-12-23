@@ -97,6 +97,7 @@ class Store:
     def update(self, sid, s, c): self.rows[sid - 1] = s
 st, fps = Store(), FakeFps()
 rec = E.SessionRecorder(fps, FakeCpu(), FakeGpu(), st, enabled=lambda: False)   # recording itself off
+rec._options = lambda pid, title: type("Opt", (), {"session": lambda self, start, end: {"cap": 60, "vsync": "off"}})()      # 1.42.0
 rec.start_bench(1000.0)
 chk("benchmark waits for a game", "go back to your game" in rec.status()[0])
 t = 1000.0
@@ -105,6 +106,7 @@ for i in range(40):
     rec.step(t); t += 2
 chk("one minute recorded, saved as a benchmark, recording-off does not stop it",
     len(st.rows) == 1 and st.rows[0]["benchmark"] and 58 <= st.rows[0]["duration"] <= 62)
+chk("the game's own settings are saved with the session (1.42.0)", st.rows[0].get("opts") == {"cap": 60, "vsync": "off"})
 chk("then it is done and says so", rec.bench is None and rec.bench_done and rec.bench_done[1] == "Benchmark finished")
 rec.bench_done = None
 rec.start_bench(t)

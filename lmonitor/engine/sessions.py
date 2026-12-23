@@ -15,6 +15,7 @@ import psutil
 from lmonitor.engine.base import Logger, Paths, db_open
 from lmonitor.engine.readers import BackgroundReader, process_usage
 from lmonitor.engine.fps import FpsMonitor
+from lmonitor.engine.gameoptions import GameOptions
 from lmonitor.engine.winapi import WinApi
 
 
@@ -790,6 +791,7 @@ class SessionRecorder:
                         "acc": [0, 0.0, [0] * 4001, {}]}
             if self.bench:
                 self.bench["state"] = "running"
+            self.cur["opt"] = self._options(pid, self.cur["title"])
 
     PAUSE_MAX = 1800        # s a launch may draw no frames (minimized / alt-tab) and still be the same session
 
@@ -804,6 +806,18 @@ class SessionRecorder:
             return t
         except Exception:
             return ""
+
+    def _options(self, pid, title):
+        """1.42.0: the game's own graphics settings, from the file it keeps them in (offline games only), or None."""
+        if self.safe:
+            return None
+        try:
+            return GameOptions(psutil.Process(pid).exe(), title)
+        except psutil.Error:
+            return None
+        except Exception:
+            Logger.error("session game options")
+            return None
 
     def _normal(self, name):
         """This game's normal from its earlier finished sessions (SessionSmart.learn), or None."""
@@ -1076,6 +1090,12 @@ class SessionRecorder:
             summary["smart"] = smart
         except Exception:
             Logger.error("session smart")
+        try:
+            opts = cur["opt"].session(cur["start"], end) if cur.get("opt") else None
+            if opts:
+                summary["opts"] = opts
+        except Exception:
+            Logger.error("session game options")
         summary["live"] = live
         summary["benchmark"] = bool(bench)
         try:
@@ -2697,6 +2717,8 @@ class SessionReport:
             ca, cb = [(s.get("cap") or {}).get("fps") or 0 for s in (sa, sb)]
             if abs(ca - cb) > 0.05 * max(ca, cb):
                 return False
+        if strict and GameOptions.changes(a.get("opts"), b.get("opts")):       # the game's own settings, when both are known
+            return False
         pa, pb = sa.get("batt"), sb.get("batt")
         if pa != pb and None not in (pa, pb) or strict and None in (pa, pb):
             return False
@@ -2768,7 +2790,8 @@ class SessionReport:
         analysis of both knows. -> [[en, fa]], empty when nothing was found."""
         sa, sb = a.get("smart") or {}, b.get("smart") or {}
         out = []
-        ga, gb = [bool(s.get("fgen")) if s.get("play_fps") else None for s in (sa, sb)]
+        ga, gb = [{"on": True, "off": False}.get((x.get("opts") or {}).get("fg"), bool(s.get("fgen")) if s.get("play_fps") else None) or bool(s.get("fgen"))
+                  if s.get("play_fps") or (x.get("opts") or {}).get("fg") else None for x, s in ((a, sa), (b, sb))]
         if None not in (ga, gb) and ga != gb:
             out.append(["Frame generation (DLSS, FSR or similar) was on only in the %s one. It adds extra frames between the real ones, so the FPS looks higher." % ("later" if gb else "earlier"),
                         "ساخت فریم اضافه (DLSS، FSR و مانند آن) فقط در جلسه‌ی %s روشن بود. این کار بین فریم‌های واقعی، فریم اضافه می‌گذارد و FPS بیشتر دیده می‌شود." % ("بعدی" if gb else "قبلی")])
@@ -2845,6 +2868,15 @@ class SessionReport:
             if end_a <= c.get("t", 0) <= b["start"] and c.get("status") in ("applied", "reverted") and c.get("title"):
                 ch.append(c["title"])
         res["changed"] = ch[:8]
+        oa, ob = a.get("opts"), b.get("opts")
+        res["seen"] = bool(oa and ob)                       # the game's settings are known both times (else the window says it cannot see them)
+        res["opts"] = GameOptions.changes(oa, ob)
+        fps = next((r for r in rows if r["label"] == "Average FPS"), None)
+        # one single difference, and nothing holds the FPS at a number: then the change can be put down to it
+        if (len(res["opts"]) == 1 and not ch and not res["unfair"] and fps and fps["better"] is not None
+                and all(SessionSmart.held(x.get("smart")) is False for x in (a, b))):
+            res["because"] = ["Only this setting was different. If you played the same part of the game, the FPS most likely changed because of it.",
+                              "فقط همین تنظیم فرق داشت. اگر همان جای بازی بودی، به احتمال زیاد FPS به خاطر همین عوض شد."]
         return res
 
 

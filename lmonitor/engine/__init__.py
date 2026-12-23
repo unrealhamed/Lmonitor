@@ -12,6 +12,7 @@ Dependency rule: the engine never imports a UI module.
   appinfo.py What's new, the app's version and links, value formatting, system info (drives, drivers, battery).
   network.py Drive activity, network adapters and Windows' network usage database (ESE).
   sensors.py Drive temperatures, ASUS fans, the battery and the sensor reader.
+  gameoptions.py The graphics settings of an offline game, read from its own settings file (1.42.0).
   sessions.py Game sessions: store, analyzer, recorder, view, alerts, baseline, insights, report.
   diag.py    Diagnostics: scans, collector, analyzer, runner.
   optimizer.py Registry, startup, power plans, game settings, cleaning, the optimizer and storage.
@@ -65,6 +66,7 @@ from lmonitor.engine.network import (
     StorageReader, _ColumnDef, _IfRow2, interface_table)
 from lmonitor.engine.sensors import (
     AsusFans, BatteryReader, DriveTemps, SensorReader, battery_pct)
+from lmonitor.engine.gameoptions import GameOptions
 from lmonitor.engine.sessions import (
     CoolingTrend, Alerts, Baseline, Insights, SessionAnalyzer, SessionRecorder, SessionReport, SessionSmart, screen_hz,
     SessionStore, SessionView, windows_build)
@@ -81,10 +83,10 @@ from lmonitor.engine.overlaysample import OverlaySample
 from lmonitor.engine.coolingsmart import CoolingSmart, Precheck, power_mode
 from lmonitor.engine.coolingtest import (
     CoolingTest, CpuLoad5, FmaKernel, GpuLoad, on_battery)
-from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, sessions, diag, optimizer, reports, telemetry,
+from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, diag, optimizer, reports, telemetry,
                              overlaysample, coolingsmart, coolingtest)
 
-_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, sessions, diag, optimizer, reports, telemetry, overlaysample, coolingsmart, coolingtest,)
+_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, diag, optimizer, reports, telemetry, overlaysample, coolingsmart, coolingtest,)
 
 
 def _patch(name, value):
