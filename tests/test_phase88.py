@@ -30,8 +30,8 @@ chk("cards worst first (C, B, A, no data)", [p["grade"] for p in r["parts"]] == 
     and r["parts"][0]["key"] == "cpu")
 cpu = r["parts"][0]
 chk("a C card says why, in plain words, with one action", cpu["why"][0] == "It reached 97 °C. That is as hot as it may get." and cpu["action"] == "cooling_test")
-chk("every card's chart has a label in both languages", all(p["chart"] and len(p["chart"]) == 2 and p["chart"][1] for p in r["parts"])
-    and cpu["chart"][0] == "Hottest temperature, last 5 games")
+chk("the trends by day are named in both languages (the games' columns have one line of their own)",
+    all(len(c) == 2 and c[1] for c in (G.battery(88, [])["chart"], G.storage([{"name": "S", "health": "Healthy"}], [])["chart"])))
 chk("A cards have no why / action", all(p["why"] is None and p["action"] is None for p in r["parts"] if p["grade"] == "A"))
 st = next(p for p in r["parts"] if p["key"] == "storage")
 txt = " ".join(l[0] for l in st["lines"])
@@ -114,7 +114,7 @@ chk("the grade banner holds Full scan and the last scan's time (1.41.1)", rp.ind
 chk("order: the sentence, 'slow right now' beside it (1.42.0), the parts, then Good to know",
     rp.index('objectName: "pcVerdict"') < rp.index('objectName: "slowCard"') < rp.index('objectName: "pcParts"')
     < rp.index('objectName: "goodToKnow"'))
-chk("C cards highlighted, B / C why + action", 'visible: modelData.grade === "C"' in rp and "page.both(modelData.why)" in rp and "page.act(modelData.action)" in rp)
+chk("C cards highlighted, B / C why + action", 'visible: modelData.grade === "C"' in rp and "page.both(modelData)" in rp and "pc.bad && index === 0" in rp and "page.act(modelData.action)" in rp)
 chk("the legend always in the 'Part by part' header", 'Tr.t("A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet")' in rp)
 chk("grade letters are never translated", "text: modelData.grade || \"–\"" in rp and 'letter: page.worst || "–"' in rp)
 chk("the small charts are labelled", "page.both(modelData.chart)" in rp)

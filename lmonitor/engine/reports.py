@@ -489,18 +489,31 @@ class PartGrades:
         return xs[len(xs) // 2] if xs else None
 
     @classmethod
-    def card(cls, key, rules, info, trend, unit, chart, none_line=None):
-        """rules: [(grade or None, [en, fa], short [en, fa] or None, action or None)] - None grade = a plain line."""
+    def card(cls, key, rules, fig, trend, unit, none_line=None, chart=None):
+        """rules: [(grade or None, [en, fa], short [en, fa] or None, action or None)] - None grade = a plain line.
+        fig (1.42.0): the card's one big number {"v": text, "label": [en, fa], "covers": [the lines it already says],
+        "fine": what to say when an A has nothing else to say, "about": the reasons that are about this very number
+        (then it takes the grade's colour)}; "say": the one or two sentences left for the card.
+        chart: the name [en, fa] of a trend by day / by test, drawn under the bars where there is room."""
         graded = [r for r in rules if r[0]]
         grade = max((r[0] for r in graded), default=None)        # "A" < "B" < "C"
         worst = next((r for r in graded if r[0] == grade), None) if grade in ("B", "C") else None
         lines = [r[1] for r in rules if r[1]]
         if not graded and none_line:
             lines = [none_line] + lines
-        return {"key": key, "grade": grade, "lines": lines[:4], "trend": trend[-cls.TREND:], "unit": unit, "chart": chart,
+        fig = fig or {}
+        covers = fig.get("covers") or []
+        first = None
+        if worst:                               # the number says it already: its short form carries the reason
+            sh = worst[2] or ["", ""]
+            first = worst[1] if worst[1] not in covers else [sh[0][:1].upper() + sh[0][1:] + ".", sh[1] + "."]
+        say = ([first] if first else []) + [x for x in lines if x not in covers and (not worst or x != worst[1])]
+        if not say and fig.get("fine"):
+            say = [fig["fine"]]
+        return {"key": key, "grade": grade, "fig": {"v": fig["v"], "label": fig["label"], "worst": bool(worst) and worst[1] in covers + (fig.get("about") or [])} if fig else None, "say": say[:2],
+                "lines": lines[:4], "trend": trend[-cls.TREND:], "unit": unit, "chart": chart,
                 "why": worst[1] if worst else None, "short": worst[2] if worst else None,
-                "action": next((r[3] for r in graded if r[0] == grade and r[3]), None) if grade in ("B", "C") else None,
-                "info": info}
+                "action": next((r[3] for r in graded if r[0] == grade and r[3]), None) if grade in ("B", "C") else None}
 
     @classmethod
     def build(cls, f):
@@ -526,6 +539,10 @@ class PartGrades:
             if p["key"] == "storage":
                 p["bars"] = [{"name": d.get("mount") or d["name"], "free_gb": d.get("free_gb"), "total_gb": d.get("total_gb"), "free_pct": d["free_pct"]}
                              for d in f.get("drives") or [] if d.get("free_pct") is not None][:6]
+            elif p["key"] == "fans":            # 1.42.0: each fan now, against the fastest this PC's fans were seen
+                seen = [(n, r) for n, r in f.get("fans") or [] if r is not None][:4]
+                top = max([r for _, r in seen] + [t.get("fan_max") or 0 for t in tests] + [1])
+                p["fans"] = [{"name": n, "rpm": int(r), "part": min(1.0, r / top)} for n, r in seen]
         parts.sort(key=lambda p: cls.ORDER[p["grade"]])
         return {"parts": parts, "verdict": cls.verdict(parts), "extra": extra, "battery_note": note}
 
@@ -601,7 +618,6 @@ class PartGrades:
         n_en, n_fa = ("processor", "پردازنده") if k == "cpu" else ("graphics card", "کارت گرافیک")
         temps = [cls._m(s.get(temp_key), 1) for s in ss]
         have = [t for t in temps if t is not None]
-        chart = ["Hottest temperature, last %d games" % len(have), "داغ‌ترین دما، %d بازی آخر" % len(have)]
         if k == "cpu":
             slowed = sum(1 for s in ss if s.get("cpu_status") == "possible" and not s.get("c_approx"))
         else:
@@ -613,24 +629,29 @@ class PartGrades:
         too_hot = bool(mine) and mine[-1].get("reason") in (("cpu_hot",) if k == "cpu" else ("gpu_hot", "spot_hot"))
         if f.get("driver_old"):                 # said below in its own words
             found = [i for i in found if not (str(i.get("id") or "").startswith("gpu_") and i.get("sev") == "notice")]
-        rules = cls.scan_rules(found)
+        rules, fig = cls.scan_rules(found), None
         if too_hot:
             rules.append(("C", ["Its last cooling test stopped because it got too hot.", "آخرین آزمون خنک‌کننده‌اش متوقف شد، چون خیلی داغ شد."],
                           ["the %s got too hot in its last test" % n_en, "%s در آخرین آزمون خیلی داغ شد" % n_fa], "cooling_test"))
         if len(have) < cls.MIN_SESSIONS and vs is None and not too_hot:
-            return cls.card(k, rules, None, [], "°", chart, cls.no_data(len(have), len(ss), k))
+            return cls.card(k, rules, None, [], "°", cls.no_data(len(have), len(ss), k))
         if have:
             med, top = cls._med(have), max(have)
+            n = len(have)
             line = ["Hottest in your last %d games: %d °C (usually %d °C)." % (len(have), round(top), round(med)),
                     "داغ‌ترین لحظه در %d بازی آخر: %d درجه (معمولاً %d درجه)." % (len(have), round(top), round(med))]
+            fig = {"v": "%d°" % round(top), "covers": [line], "about": [], "fine": ["Its temperature in games is fine.", "دمایش در بازی‌ها خوب است."],
+                   "label": ["the hottest in your last %d games, usually %d°" % (n, round(med)), "داغ‌ترین لحظه در %d بازی آخر، معمولاً %d°" % (n, round(med))]}
             if top >= hot_c:
                 rules.append(("C", ["It reached %d °C. That is as hot as it may get." % round(top), "به %d درجه رسید؛ از این داغ‌تر نباید بشود." % round(top)],
                               ["the %s gets very hot" % n_en, "%s خیلی داغ می‌شود" % n_fa], "cooling_test"))
+                fig["about"] = [rules[-1][1]]
                 rules.insert(0, (None, line, None, None))
             elif med >= warm_c:
                 rules.append(("B", ["It usually reaches %d °C in games. That is a little warm." % round(med),
                                     "در بازی‌ها معمولاً به %d درجه می‌رسد. کمی گرم است." % round(med)],
                               ["the %s gets a little warm" % n_en, "%s کمی گرم می‌شود" % n_fa], "cooling_test"))
+                fig["about"] = [rules[-1][1]]
                 rules.insert(0, (None, line, None, None))
             else:
                 rules.insert(0, ("A", line, None, None))
@@ -661,21 +682,23 @@ class PartGrades:
                 rules.append(("B", ["Its memory (VRAM) was almost full in %d games. Lowering \"Texture quality\" in the game helps." % full,
                                     "حافظه‌اش (VRAM) در %d بازی تقریباً پر بود. پایین آوردن «کیفیت بافت» در بازی کمک می‌کند." % full],
                               ["VRAM gets full", "VRAM پر می‌شود"], None))
-        return cls.card(k, rules, None, [round(t) for t in temps if t is not None], "°", chart)
+        return cls.card(k, rules, fig, [round(t) for t in temps if t is not None], "°")
 
     # ---- memory
     @classmethod
     def ram(cls, ss, found=()):
         peaks = [cls._m(s.get("ram"), 1) for s in ss]
         have = [p for p in peaks if p is not None]
-        chart = ["Most RAM used, last %d games" % len(have), "بیشترین مصرف RAM، %d بازی آخر" % len(have)]
         rules = cls.scan_rules(found)
         if len(have) < cls.MIN_SESSIONS:
-            return cls.card("ram", rules, None, [], "%", chart, cls.no_data(len(have), len(ss)))
+            return cls.card("ram", rules, None, [], "%", cls.no_data(len(have), len(ss)))
         low = sum(1 for s in ss if s.get("mem_status") == "low")
         med = cls._med(have)
-        rules.insert(0, (None, ["RAM used while you play: usually %d%%, at most %d%%." % (round(med), round(max(have))),
-                                "RAM پرشده موقع بازی: معمولاً %d%%، حداکثر %d%%." % (round(med), round(max(have)))], None, None))
+        line = ["RAM used while you play: usually %d%%, at most %d%%." % (round(med), round(max(have))),
+                                "RAM پرشده موقع بازی: معمولاً %d%%، حداکثر %d%%." % (round(med), round(max(have)))]
+        rules.insert(0, (None, line, None, None))
+        fig = {"v": "%d%%" % round(max(have)), "covers": [line],
+               "label": ["the most used in your last %d games, usually %d%%" % (len(have), round(med)), "بیشترین مصرف در %d بازی آخر، معمولاً %d%%" % (len(have), round(med))]}
         if low:
             rules.append(("C" if low >= 2 else "B", ["It almost ran out in %d of your last %d games." % (low, len(ss)),
                                                      "در %d بازی از %d بازی آخر تقریباً تمام شد." % (low, len(ss))],
@@ -684,8 +707,11 @@ class PartGrades:
             rules.append(("B", ["It is usually almost full while you play.", "هنگام بازی معمولاً تقریباً پر است."],
                           ["RAM is almost full in games", "RAM در بازی‌ها تقریباً پر است"], "slow_check"))
         else:
+            fig["about"] = []
             rules.append(("A", ["There was always enough in your last %d games." % len(ss), "در %d بازی آخر همیشه کافی بود." % len(ss)], None, None))
-        return cls.card("ram", rules, None, [round(p) for p in have], "%", chart)
+        if fig.setdefault("about", None) is None:
+            fig["about"] = [rules[-1][1]]
+        return cls.card("ram", rules, fig, [round(p) for p in have], "%")
 
     # ---- drives
     FREE_C, FREE_B = 10, 20                     # % free: the Storage page and the scan (diag.LOW_FREE_PCT) use the same
@@ -701,6 +727,7 @@ class PartGrades:
         free = [d for d in drives if d.get("free_pct") is not None]
         # the free space of this moment is read below: an older scan does not say it once more
         rules = cls.scan_rules([i for i in found if not (free and str(i.get("id") or "").startswith("disk_"))])
+        fig = None
         if free:
             w = min(free, key=lambda d: d["free_pct"])
             line = ["Free space: %d%% on drive %s." % (w["free_pct"], str(w.get("mount") or w["name"]).rstrip(":\\")),
@@ -710,9 +737,12 @@ class PartGrades:
                                                "%s %s" % ((w.get("mount") or w["name"]).rstrip(":"), "تقریباً پر است" if w["free_pct"] < cls.FREE_C else "دارد پر می‌شود")], "storage"))
             else:
                 rules.append((None, line, None, None))
+            m, many = str(w.get("mount") or w["name"]).rstrip(":\\"), len(free) > 1
+            fig = {"v": "%d%%" % w["free_pct"], "covers": [line],
+                   "label": ["free on %s, %s" % (m, "the fullest drive") if many else "free on %s" % m, "خالی در %s%s" % (m, "، پرترین درایو" if many else "")]}
         if not known:
-            return cls.card("storage", rules, None, trend, "%", chart, ["Not enough data: Windows did not report your drives' health.",
-                                                                         "داده‌ی کافی نیست. ویندوز نگفت درایوها سالم‌اند یا نه."])
+            return cls.card("storage", rules, fig, trend, "%", ["Windows did not say if your drives are healthy, so there is no grade.",
+                                                                         "ویندوز نگفت درایوها سالم‌اند یا نه، برای همین نمره ندارد."], chart)
         bad = [d for d in known if d.get("health") == "Unhealthy"]
         warn = [d for d in known if d.get("health") == "Warning"]
         if bad or warn:
@@ -735,7 +765,7 @@ class PartGrades:
             w = max(temps, key=lambda d: d["temp"])
             rules.append(("B" if w["temp"] >= 70 else "A", ["Temperature: %d °C now." % w["temp"], "دما: الان %d درجه." % w["temp"]],
                           ["a drive is hot", "یک درایو داغ است"], None))
-        return cls.card("storage", rules, None, trend, "%", chart)
+        return cls.card("storage", rules, fig, trend, "%", chart=chart)
 
     # ---- fans
     @staticmethod
@@ -755,17 +785,26 @@ class PartGrades:
         chart = ["Highest fan speed in the cooling tests", "بیشترین سرعت فن در آزمون‌های خنک‌کننده"]
         parts = [(n, (cool.get(k) or {})) for k, n in (("cpu", ("processor", "پردازنده")), ("gpu", ("graphics card", "کارت گرافیک")))]
         judged = [(n, p) for n, p in parts if p.get("status") in ("same", "cooler", "warmer") and p.get("diff") is not None]
-        rules = []
+        rules, fig = [], None
         if rpm:
-            rules.append((None, cls.fans_now(rpm), None, None))
+            line = cls.fans_now(rpm)
+            still = not any(rpm)
+            top = ["up to %d rpm in the cooling tests" % max(test_max), "تا %d rpm در آزمون‌های خنک‌کننده" % max(test_max)] if test_max else None
+            now = (["now, standing still", "الان، ایستاده"] if still else ["now", "الان"] if len(rpm) == 1 else
+                   ["the fastest of %d fans now" % len(rpm), "تندترین فن از %d فن، الان" % len(rpm)])
+            fig = {"v": "%d rpm" % max(rpm), "covers": [line],
+                   "label": [now[0] + (", " + top[0] if top else ""), now[1] + ("، " + top[1] if top else "")]}
+            rules.append((None, line, None, None))
         elif not test_max:
-            return cls.card("fans", [], None, [], " rpm", chart, ["Not enough data. This PC does not tell its fans' speed.",
+            return cls.card("fans", [], None, [], " rpm", ["Not enough data. This PC does not tell its fans' speed.",
                                                                     "داده‌ی کافی نیست. این کامپیوتر سرعت فن‌هایش را نمی‌گوید."])
         if test_max:
             rules.append((None, ["Highest speed in the cooling tests: %d rpm." % max(test_max), "بیشترین سرعت در آزمون‌های خنک‌کننده: %d rpm." % max(test_max)], None, None))
+            if fig:
+                fig["covers"].append(rules[-1][1])
         if not judged:
             rules.append((None, ["The grade comes after about 8 days of playing.", "نمره بعد از حدود 8 روز بازی می‌آید."], None, None))
-            return cls.card("fans", rules, None, test_max, " rpm", chart)
+            return cls.card("fans", rules, fig, test_max, " rpm", chart=chart)
         n, p = max(judged, key=lambda x: x[1]["diff"])
         d = p["diff"]
         if d >= 3:
@@ -774,7 +813,7 @@ class PartGrades:
                           ["the fans may be dusty", "شاید فن‌ها گرد و خاک گرفته باشند"], "cooling_test"))
         else:
             rules.append(("A", ["It stays as cool as in the first week.", "کامپیوتر به خنکی هفته‌ی اول است."], None, None))
-        return cls.card("fans", rules, None, test_max, " rpm", chart)
+        return cls.card("fans", rules, fig, test_max, " rpm", chart=chart)
 
     # ---- battery (laptops)
     @classmethod
@@ -782,7 +821,7 @@ class PartGrades:
         trend = [round(h["batt"]) for h in history if h.get("batt") is not None]
         chart = ["Battery health, by day", "سلامت باتری، روزبه‌روز"]
         if health is None:
-            return cls.card("battery", [], None, trend, "%", chart, ["Not enough data. Windows did not say today how much the battery can hold.",
+            return cls.card("battery", [], None, trend, "%", ["Not enough data. Windows did not say today how much the battery can hold.",
                                                                        "داده‌ی کافی نیست. ویندوز امروز نگفت باتری چقدر شارژ نگه می‌دارد."])
         line = ["It holds %d%% of the charge it held when new." % health, "%d%% شارژ روز اولش را نگه می‌دارد." % health]
         if health < 60:
@@ -793,7 +832,9 @@ class PartGrades:
                      (None, ["Some wear is normal after a few years.", "کمی فرسودگی بعد از چند سال عادی است."], None, None)]
         else:
             rules = [("A", line, None, None)]
-        return cls.card("battery", rules, None, trend, "%", chart)
+        fig = {"v": "%d%%" % health, "covers": [line], "label": ["of the charge it held when new", "از شارژ روز اولش مانده"],
+               "fine": ["The battery is in good shape.", "حال باتری خوب است."]}
+        return cls.card("battery", rules, fig, trend, "%", chart=chart)
 
     # ---- the one sentence on top
     @classmethod

@@ -4,6 +4,8 @@ What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.42.0
+- PC check: each part shows one big number, what it means and a picture of it (a column for each game, or bars for drives, battery and fans).
+  The page fills the window instead of leaving it half empty, and fits a small window almost without scrolling
 - PC cooling is a page of its own under Hardware: the cooling test, and beside the saved tests a small card that says if the PC still cools as in
   its first week. PC check no longer repeats it, and its two questions on top are one short row each
 - Overlays can be dragged with the mouse only while Lmonitor's own window is in front, never by accident in a game (no top edge, no Ctrl, no button)

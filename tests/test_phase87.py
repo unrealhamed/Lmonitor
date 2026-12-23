@@ -94,13 +94,13 @@ rp = read(*Q, "pages", "ReportsPage.qml")
 chk("page: the parts, then the checks", rp.index('objectName: "pcParts"')
     < rp.index('objectName: "goodToKnow"'))
 chk("cooling has its own page: no card, chart or test buttons of it here (1.42.0)", "pcCool" not in rp and "page.cool" not in rp and "cooling_summary" not in be)
-chk("part cards: grade, plain lines, a small trend; 'not enough data' when missing", all(x in rp for x in (
-    "modelData.grade || \"–\"", "page.both(modelData)", "bare: true", 'Tr.t("Not enough data yet")')))
+chk("part cards: grade, one number, plain lines, a picture (1.42.0)", all(x in rp for x in (
+    "modelData.grade || \"–\"", "page.both(modelData)", "bare: true", "pc.fig.v", "Games { visible: pc.games")))
 chk("all the existing checks and actions stay", all(x in rp for x in ("tools.slowCheck()", "tools.repScan()", 'tools.repSave("html")', 'tools.repSave("json")',
                                                                       "tools.repOpen()", "tools.diagOpen(", "page.extra")))
 chk("no new nav item (PC check stays under Tools)", read(*Q, "Main.qml").count('src: "pages/ReportsPage.qml"') == 1)
 chk("only the design system's colours on the page", not re.search(r'"#[0-9A-Fa-f]{3,8}"', rp))
-chk("cards: as many columns as fit (1.41.1)", "Math.floor((width + 14) / 374)" in rp and "n % c === c - 1" in rp)
+chk("cards: as many columns as fit (1.41.1)", "Math.floor((width + 14) / 290)" in rp and "n % c === c - 1" in rp)
 pc = read(*Q, "components", "PlainChart.qml")
 chk("charts: names for points (months) and a bare small trend", "property var labels" in pc and "property bool bare" in pc)
 chk("backend: the parts on the page, worked out at most every 30 s",
@@ -109,7 +109,7 @@ fe = read("docs", "FEATURES.md")
 chk("the grading rules are written in FEATURES.md", "قانون‌های نمره (`PartGrades`" in fe and "پس‌زمینه‌ی پیش‌نمایش" in fe)
 fa = read(*Q, "Lmonitor", "fa.js")
 need = ("Part by part", "A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet", "Not enough data yet",
-        "The graph grows day by day.", "The graph grows as you play.", "Memory (RAM)", "Storage", "Fans", "Battery", "Take a cooling test")
+        "The graph grows as you play.", "Memory (RAM)", "Storage", "Fans", "Battery", "Take the cooling test")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 

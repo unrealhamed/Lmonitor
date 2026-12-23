@@ -127,5 +127,28 @@ chk("asked before the choice is shown", 'name == "battery" and not self.has_batt
 fa = rd(*Q, "Lmonitor", "fa.js")
 chk("Persian texts", all('"%s":' % t in fa for t in (E.Optimizer.SAVER_TITLE, E.Optimizer.PRESETS[2][2], "Windows does not have this setting here.",
                                                    "Windows did not keep the change. Nothing was changed.")))
+# ---- PC check: one big number, what is left to say, and a picture (1.42.0)
+G = E.PartGrades
+_s = lambda t, r=60: {"c_temp": [0, t], "g_temp": [0, 60], "ram": [0, r]}
+cpu = G.chip("cpu", [_s(70)] * 5, {}, [], {})
+chk("PC check: the number is not said twice", cpu["fig"]["v"] == "70°" and cpu["say"] == [["Its temperature in games is fine.", "دمایش در بازی‌ها خوب است."]])
+hot = G.chip("cpu", [_s(97)] * 5, {}, [], {})
+warm = G.chip("cpu", [_s(70)] * 5, {"status": "warmer", "diff": 8}, [], {})
+chk("PC check: the number is coloured only when it is the reason", hot["fig"]["worst"] is True and warm["grade"] == "C" and warm["fig"]["worst"] is False)
+chk("PC check: for B / C the reason comes first", hot["say"][0] == hot["why"] and warm["say"][0] == warm["why"])
+bat = G.battery(73, [])
+chk("PC check: battery", bat["fig"]["v"] == "73%" and bat["fig"]["worst"] and bat["say"][0] == ["The battery is a little worn.", "باتری کمی فرسوده شده."] and len(bat["say"]) == 2)
+ram = G.ram([_s(70, 95)] * 5)
+chk("PC check: memory almost full = its number is the reason", ram["grade"] == "B" and ram["fig"]["worst"] and not G.ram([_s(70)] * 5)["fig"]["worst"])
+fan = lambda fans, tests=(): next(p for p in G.build({"fans": fans, "tests": list(tests)})["parts"] if p["key"] == "fans")
+two = fan([("CPU fan", 2000), ("GPU fan", 3000)], [{"fan_max": 4000}])
+chk("PC check: each fan against the fastest it was seen", two["fig"]["v"] == "3000 rpm" and [f["part"] for f in two["fans"]] == [0.5, 0.75])
+chk("PC check: many fans: four bars, and the text says how many there are", len(fan([("Fan %d" % i, 900) for i in range(6)])["fans"]) == 4
+    and "6 fans" in fan([("Fan %d" % i, 900) for i in range(6)])["fig"]["label"][0])
+chk("PC check: fans standing still", fan([("CPU fan", 0)])["fig"]["v"] == "0 rpm" and fan([("CPU fan", 0)])["fans"][0]["part"] == 0)
+chk("PC check: no data, no number", all(p["fig"] is None and len(p["say"]) == 1 for p in G.build({})["parts"]))
+allp = [cpu, hot, warm, bat, ram, two, G.storage([{"name": "C:", "mount": "C:", "free_pct": 5}, {"name": "S", "health": "Healthy"}], [])]
+chk("PC check: number labels and sentences in both languages", all(x[0] and x[1] for p in allp for x in [p["fig"]["label"]] + p["say"]))
+
 print("%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)
