@@ -50,6 +50,9 @@ def version():
 
 
 # ---------------------------------------------------------------- test
+TEST_SECS = 120             # the slowest single test needs far less
+
+
 def cmd_test(names):
     if not names:
         return subprocess.call([PY, os.path.join(ROOT, "tests", "run_all.py")], cwd=ROOT, env=_env(os.environ.get("APPDATA", "")))
@@ -59,8 +62,14 @@ def cmd_test(names):
         path = os.path.join(ROOT, "tests", n if n.endswith(".py") else n + ".py")
         if not os.path.exists(path):
             path = os.path.join(ROOT, "tests", "test_phase%s.py" % n)       # "dev.py test 79"
-        r = subprocess.run([PY, "-u", path], cwd=ROOT, env=_env(tmp), capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+        for again in (True, False):             # a test that hangs once (seen: Qt while closing) may not hold a build for ever
+            try:
+                r = subprocess.run([PY, "-u", path], cwd=ROOT, env=_env(tmp), capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", timeout=TEST_SECS)
+                break
+            except subprocess.TimeoutExpired:
+                print("HUNG    %s  no end after %d s%s" % (os.path.basename(path), TEST_SECS, ", once more" if again else ""), flush=True)
+                r = subprocess.CompletedProcess([], 1, "", "")
         out = r.stdout + r.stderr
         fails = [l for l in out.splitlines() if l.startswith("FAIL") or "Traceback" in l or "Error" in l[:30]]
         summary = (re.findall(r"\d+ passed, \d+ failed", out) or ["exit %d" % r.returncode])[-1]
