@@ -53,7 +53,7 @@ Item {
         width: parent.width - x - root.controlWidth - (root.chevron ? 40 : 16) - 12; spacing: 1
         Text { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: Tr.t(root.title); color: root.titleColor
                font.family: Tokens.font; font.pointSize: root.big ? 11 : 9.6; font.weight: Font.DemiBold }
-        Text { id: noteT; visible: root.note !== ""; width: parent.width - (root.valueLow && valueT.visible ? valueT.implicitWidth + 10 : 0); wrapMode: Text.WordWrap; maximumLineCount: root.noteLines; elide: Text.ElideRight
+        Text { id: noteT; visible: root.note !== ""; width: parent.width - (root.valueLow && valueT.visible ? valueT.width + 10 : 0); wrapMode: Text.WordWrap; maximumLineCount: root.noteLines; elide: Text.ElideRight
                text: Tr.t(root.note); color: root.noteColor; font.family: Tokens.font; font.pointSize: root.big ? 9.8 : 8.3 }
     }
     Item {
@@ -64,6 +64,8 @@ Item {
         width: childrenRect.width; height: childrenRect.height
     }
     Text { id: valueT; visible: root.value !== ""; text: root.value; color: root.valueColor
+           // beside the note: never more than 60 % of the line, so a long value cannot push the note away
+           width: root.valueLow ? Math.min(implicitWidth, texts.width * 0.6) : implicitWidth; elide: Text.ElideRight
            anchors.right: parent.right; anchors.rightMargin: root.chevron ? 38 : 16; y: root.valueLow ? texts.y + noteT.y + (noteT.height - height) / 2 : (root.height - height) / 2
            font.family: Tokens.font; font.pointSize: root.big ? 10.6 : 9; font.weight: root.valueStrong ? Font.DemiBold : Font.Normal }
     Icon { visible: root.chevron; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter

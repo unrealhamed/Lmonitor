@@ -220,8 +220,8 @@ Item {
                     id: coolTestRow
                     objectName: "homeCoolTest"
                     readonly property var vs: lp.cool ? lp.cool.vs || null : null
-                    // "3% better" is short enough for the row; "the same" says to what
-                    readonly property var words: !vs ? null : vs.tone === "good" || vs.tone === "warn" ? vs.short : vs.text
+                    // short words only: the row is narrow ("the same" says to what, it still fits)
+                    readonly property var words: !vs ? null : vs.tone === "same" ? vs.text : vs.short
                     icon: "thermo"; title: "Last cooling test"; noteLines: 2; valueLow: true
                     note: lp.cool ? lp.when(lp.cool.when) : "No saved test"
                     value: !lp.cool ? "" : !words ? F.DASH : Tr.lang === "fa" ? Tr.line(words[1]) : words[0]

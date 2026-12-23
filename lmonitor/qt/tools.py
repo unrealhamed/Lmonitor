@@ -103,6 +103,15 @@ class Tools(QObject):
             Logger.error("qt cooling compare")
             return {}
 
+    @Slot(float, result="QVariantMap")
+    def coolingOpen(self, when):
+        """A saved test, to look at it again."""
+        try:
+            return self._b.cooling_saved(when)
+        except Exception:
+            Logger.error("qt cooling open")
+            return {}
+
     @Slot(float, str)
     def coolingTag(self, when, tag):
         self._b.cooling_test.tag(when, tag)

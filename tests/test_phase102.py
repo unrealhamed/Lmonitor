@@ -73,6 +73,21 @@ chk("Back leaves the result first, then the page", "if (innerOpen) { content.ite
 pq = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor/qt/qml/components/PlainChart.qml"), encoding="utf-8").read()
 chk("the pointer's line stays on what is drawn", "mouseX <= root.plotW * root.reveal" in pq and "root.part" not in pq)
 
+cq = open("lmonitor/qt/qml/pages/CoolingTestPage.qml", encoding="utf-8").read()
+chk("a saved test opens again with a click", "page.openSaved(w)" in cq and "tools.coolingOpen(w)" in cq)
+chk("the open one closes with a second click, and it has its chart", "if (page.inner && page.res.when === w) page.innerBack()" in cq and "page.src.gline || []" in cq)
+from lmonitor.backend import Backend as BK
+from lmonitor.engine import CoolingTest as CT2
+bk, ct2 = BK.__new__(BK), CT2.__new__(CT2)
+old = {"when": 5.0, "name": "CPU TEST", "kind": "cpu", "verdict": "good", "score": 100, "reason": "", "cpu_score": 100, "cond": {"ac": True, "plan": "Turbo"},
+       "line": {"c": [40.0, 70.0, 50.0], "g": [], "span": 289.0, "load": 168.1}}
+ct2.load_all = lambda: [old]; bk.__dict__["_cooling_test"] = ct2
+op = bk.cooling_saved(5.0)
+chk("an older saved test: its line and words, no invented charts", op["line"] == [40.0, 70.0, 50.0] and op["title"] and op["clk"] == [] and op["steady"] is None and op["result"]["name"] == "CPU TEST")
+chk("a deleted test: nothing to open", bk.cooling_saved(6.0) == {})
+chk("Home: a long value cannot cover the title of its row", 'vs.tone === "same" ? vs.text : vs.short' in open("lmonitor/qt/qml/yourpc/LivePanel.qml", encoding="utf-8").read()
+    and "texts.width * 0.6" in open("lmonitor/qt/qml/components/ListRow.qml", encoding="utf-8").read())
+
 # ---- 3. the temperatures of a session
 s = lambda i, **k: dict({"id": i, "game": "g.exe", "start": 1000.0 * i, "duration": 900, "avg_fps": 60.0, "low1": 40.0, "c_temp": [70, 80], "g_temp": [60, 70], "g_hot": [80, 90]}, **k)
 h = R.heat(s(1)); chk("the highest of each, and the middle of the averages", (h["cpu"], h["gpu"], h["spot"], round(h["avg"])) == (80, 70, 90, 70))
@@ -97,7 +112,7 @@ chk("PC check: both questions before everything else", pc.index('"pcVerdict"') <
 chk("PC check: the tray and RAM card land where the answer opens", "tools.slowCheck(); flick.contentY = 0" in pc)
 chk("network: the days stand in the Days card", nu.index('Tr.t("Days")') < nu.index('"netRange"') < nu.index("id: dayList"))
 chk("storage: Check again beside the temporary files", st.index('Tr.t("Temporary files")') < st.index('"storRescan"') < st.index("id: cc"))
-chk("the key is on the overlay page and in Settings", "KeyRow" in rd("pages", "OverlayPage.qml") and "KeyRow" in hm)
+chk("the key is changed in Settings only", "KeyRow {" not in rd("pages", "OverlayPage.qml") and "KeyRow" in hm)
 
 # ---- 6. every new text has Persian
 fa = rd("Lmonitor", "fa.js")

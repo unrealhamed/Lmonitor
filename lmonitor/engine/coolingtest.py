@@ -434,6 +434,8 @@ class CoolingTest:
         step = max(1, -(-len(full) // self.LINE))
         cut = lambda k: [None if x[k] is None else round(x[k], 1) for x in full[::step]]
         r["line"] = {"c": cut(1) if self.kind != "gpu" else [], "g": cut(5) if self.kind != "cpu" else [],
+                     # 1.42.0: a saved test opens again with its whole chart
+                     "t": cut(0), "clk": cut(2), "pow": cut(3), "gclk": cut(8), "gpow": cut(9), "fan": cut(6), "steady": self._steady,
                      "span": full[-1][0] if full else 0, "load": self.rows[-1][0] if self.rows else 0}
         if r["reason"] == "" and r["score"] is not None:
             r["rel"] = CoolingSmart.relative(r, self.first(r))

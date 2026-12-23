@@ -3,7 +3,7 @@ import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
 // The key that shows and hides the overlay in games (1.42.0): the key as a key cap, "Change", and "Back to F9" when it is another
-// one. Used by the Overlay page and Settings > Keyboard. lmonitor/qt/hotkey.py listens; a key others use too is asked about first.
+// one. Used by Settings > Keyboard. lmonitor/qt/hotkey.py listens; a key others use too is asked about first.
 ListRow {
     id: root
     readonly property var pick: backend.keyPicker

@@ -770,12 +770,10 @@ class Backend:
         return dict(self._cooling_item(x), title=words[0], cpu=self.clean_cpu(self._cpu_name() or ""), gpu=self.clean_gpu(self._gpu_name() or ""),
                     pc="" if hide_pc else self.clean_pc(lay.get("system") or {}), link=self.SHARE_LINK)
 
-    def tools_cooling(self):
-        """The Cooling test page: the state, the live readings, the result and the saved tests."""
-        ct = self.cooling_test
-        last = (ct.cool or ct.rows or [None])[-1]
-        res = ct.result
-        words = CoolingTest.VERDICTS.get(res["verdict"]) if res else None
+    @staticmethod
+    def _cooling_words(res):
+        """The two sentences on top of a result: (title, text); None without one."""
+        words = CoolingTest.VERDICTS.get(res.get("verdict") or "") if res else None
         if (words and res.get("cpu_score") is not None and (res.get("clk_drop") or 0) >= 10 and res.get("pow_avg")
                 and (res.get("cpu_end") or 99) < 80):       # slower although cool: the PC's own power limit
             first = words[1]
@@ -785,6 +783,27 @@ class Backend:
             if not any(x["cause"] == "power" for x in res.get("limits") or []):
                 first += " The PC lets the processor use only about %d W." % round(res["pow_avg"])
             words = (words[0], first)
+        return words
+
+    def cooling_saved(self, when):
+        """A saved test as its result looked when it ended: the same keys the page reads for a new one."""
+        x = next((x for x in self.cooling_test.load_all() if x.get("when") == when), None)
+        if x is None:
+            return {}
+        words, line = self._cooling_words(x) or ("", ""), x.get("line") or {}
+        prev = self.cooling_test.previous(x)
+        return {"result": self._cooling_item(x), "title": words[0], "text": words[1],
+                "against": CoolingSmart.against(x, prev) if x.get("cond") else None,
+                "times": line.get("t") or [], "line": line.get("c") or [], "gline": line.get("g") or [], "clk": line.get("clk") or [],
+                "gclk": line.get("gclk") or [], "pow": line.get("pow") or [], "gpow": line.get("gpow") or [], "fans": line.get("fan") or [],
+                "span": line.get("span") or 0, "load_secs": line.get("load") or 0, "steady": line.get("steady")}
+
+    def tools_cooling(self):
+        """The Cooling test page: the state, the live readings, the result and the saved tests."""
+        ct = self.cooling_test
+        last = (ct.cool or ct.rows or [None])[-1]
+        res = ct.result
+        words = self._cooling_words(res)
         every = ct.load_all()
         saved = [self._cooling_item(x, every) for x in reversed(every)]
         snap = self.telemetry.snap or {}
