@@ -781,8 +781,10 @@ class Backend:
             first = words[1]
             if res["verdict"] == "good":                    # (its usual words say "kept its speed" - here it did not)
                 first = "The processor stayed cool enough while fully busy."
-            words = (words[0], first + " The PC lets the processor use only about %d W. The maker's Turbo or "
-                                          "performance mode may make it faster." % round(res["pow_avg"]))
+            # the lines under it say the power limit and what may help: said once, there
+            if not any(x["cause"] == "power" for x in res.get("limits") or []):
+                first += " The PC lets the processor use only about %d W." % round(res["pow_avg"])
+            words = (words[0], first)
         every = ct.load_all()
         saved = [self._cooling_item(x, every) for x in reversed(every)]
         snap = self.telemetry.snap or {}

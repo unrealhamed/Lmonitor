@@ -452,6 +452,9 @@ class CoolingSmart:
         elif str(r.get("verdict") or "").replace("g_", "") in ("hot", "attention"):
             out.append(["It got hot, but it did not slow down yet. Open air vents and clean fans make it cooler.",
                         "داغ شد، ولی هنوز کند نشد. دریچه‌ی باز و فن تمیز خنک‌ترش می‌کند."])
+        elif any(x["cause"] == "power" for x in lim) and "turbo" in str((r.get("cond") or {}).get("plan") or "").lower():
+            out.append(["The cooling is fine. The PC was already in Turbo mode and still did not use more power than this.",
+                        "خنک‌کننده خوب است. کامپیوتر همین حالا هم در حالت توربو بود و باز بیشتر از این برق مصرف نکرد."])
         elif any(x["cause"] == "power" for x in lim):
             out.append(["The cooling is fine. The maker lets it use only this much power. The maker's performance mode may allow more.",
                         "خنک‌کننده خوب است. سازنده فقط همین‌قدر مصرف برق را اجازه داده است. شاید حالت پرقدرت خود سازنده بیشتر اجازه بدهد."])

@@ -71,9 +71,10 @@ Item {
     function vsText(rel, short) { return rel && rel.vs ? both(short ? rel.vs.short : rel.vs.text) : "—" }
     function vsColor(rel) { var t = rel && rel.vs ? rel.vs.tone : ""; return t === "good" ? Tokens.good : t === "warn" ? Tokens.warn : Tokens.sub }
     function kindName(k) { return k === "gpu" ? Tr.t("Graphics card") : k === "both" ? Tr.t("Processor + graphics card") : Tr.t("Processor") }
-    // the readings drawn left to right as they come: the rest of the axis waits (it grows a minute at a time)
+    // the readings drawn left to right as they come: the rest of the axis waits. Five minutes hold a usual test
+    // with its rest; a longer one makes the axis grow with it, bit by bit (a minute at a time made the line jump back)
     readonly property real span: d.span || 0
-    readonly property int axis: Math.max(180, Math.ceil((span + 5) / 60) * 60)
+    readonly property real axis: Math.max(300, span + 5)
     function padded(a) { var o = (a || []).slice(), n = running && span > 1 ? Math.round(o.length * axis / span) : o.length; while (o.length < n) o.push(null); return o }
     readonly property int secs: d.secs || 0
     readonly property bool endless: d.endless === true       // 1.41.1: no time limit - until the person stops it
