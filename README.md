@@ -93,7 +93,7 @@ A small signed driver that lets [LibreHardwareMonitor](https://github.com/LibreH
 <details>
 <summary><b>Does it slow my games down?</b></summary>
 
-Measured on the author's laptop (see [docs/history/QA_REPORT_1.41.0.md](docs/history/QA_REPORT_1.41.0.md)):
+Measured on the author's laptop:
 - window hidden, overlay bar on: about **0.1 %** of the processor;
 - installed Lmonitor with the window hidden: about **0.07 %** of the processor and **29 MB** of memory;
 - Home open on the screen: about 1.6 - 2.9 %; *Settings > Animations > Power saver* brings Home to about 1.2 %.

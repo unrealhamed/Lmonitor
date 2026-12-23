@@ -298,7 +298,7 @@
 | خنک‌کننده در طول زمان | مهم‌ترین کاربرد (گرد و خاک، خمیر) | همان روش |
 
 ## ابزار توسعه
-- **`tools/dev.py`:** `test`، `check`، `run`، `ui`، `shot`، `release`. جزئیاتش در `CLAUDE.md` است.
+- **`tools/dev.py`:** `test`، `check`، `run`، `ui`، `shot`، `release`.
 - **`tools/validate_chassis.py`:** بررسی `chassis.json` (قطعه‌ها داخل بدنه، قاعده‌ها به چیدمان موجود، منبع هر خانواده).
 - **طرح آینده:** `docs/design/SENSOR_SERVICE.md` (سرویس جدای سنسورها و رابط بدون ادمین؛ فقط طرح، فقط محلی).
 - **آزمون دود:** `tests/ui_smoke/smoke.py`
