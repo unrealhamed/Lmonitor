@@ -68,6 +68,10 @@ t1, t2 = (CS2.tips(dict(pw, cond={"ac": True, "plan": p}))[0] for p in ("Turbo",
 chk("Turbo is not suggested to a PC in Turbo", "already in Turbo" in t1[0] and "توربو" in t1[1] and "performance mode" in t2[0])
 ctq = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor/qt/qml/pages/CoolingTestPage.qml"), encoding="utf-8").read()
 chk("the chart's axis grows smoothly", "Math.max(300, span + 5)" in ctq and "/ 60) * 60" not in ctq)
+mq = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor/qt/qml/Main.qml"), encoding="utf-8").read()
+chk("Back leaves the result first, then the page", "if (innerOpen) { content.item.innerBack(); return true }" in mq and "function innerBack()" in ctq)
+pq = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor/qt/qml/components/PlainChart.qml"), encoding="utf-8").read()
+chk("the pointer's line stays on what is drawn", "mouseX <= root.plotW * root.reveal" in pq and "root.part" not in pq)
 
 # ---- 3. the temperatures of a session
 s = lambda i, **k: dict({"id": i, "game": "g.exe", "start": 1000.0 * i, "duration": 900, "avg_fps": 60.0, "low1": 40.0, "c_temp": [70, 80], "g_temp": [60, 70], "g_hot": [80, 90]}, **k)

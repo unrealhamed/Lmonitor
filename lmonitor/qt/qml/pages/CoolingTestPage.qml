@@ -17,8 +17,11 @@ Item {
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.cooling
     readonly property bool running: d.state === "running"
-    onRunningChanged: if (running) flick.contentY = 0; else if (res) toResult.start()      // the test just ended: its result comes into view
-    Timer { id: toResult; interval: 80; onTriggered: flick.contentY = Math.max(0, Math.min(resCard.y - 4, flick.contentHeight - flick.height)) }
+    // the test just ended: its result takes the page's place; Back (Main.qml: innerBack) returns to the start of a new test
+    property bool showRes: false
+    readonly property bool inner: showRes && !running && res !== null
+    function innerBack() { showRes = false; flick.contentY = 0 }
+    onRunningChanged: { showRes = !running && !!d.result; flick.contentY = 0 }
     readonly property var res: d.result || null
     readonly property var lv: d.live || ({})
     property string kind: "cpu"                  // what to test: cpu / gpu / both
@@ -75,20 +78,29 @@ Item {
     // with its rest; a longer one makes the axis grow with it, bit by bit (a minute at a time made the line jump back)
     readonly property real span: d.span || 0
     readonly property real axis: Math.max(300, span + 5)
-    function padded(a) { var o = (a || []).slice(), n = running && span > 1 ? Math.round(o.length * axis / span) : o.length; while (o.length < n) o.push(null); return o }
     readonly property int secs: d.secs || 0
     readonly property bool endless: d.endless === true       // 1.41.1: no time limit - until the person stops it
     property bool pickEndless: false
-    // the time as the bars and the ring draw it: it glides from one reading to the next (they jumped once a second)
-    property real glide: secs
-    Behavior on glide { enabled: page.running && page.secs > 1 && !Motion.reduced; NumberAnimation { duration: Motion.ms(1150) } }
+    // the time as the chart and the ring draw it: one steady clock a little behind the readings, so there is always a
+    // next point to draw towards (an animation restarted by every reading stopped and went)
+    property real shown: 0
+    property real ringV: 0
+    readonly property real ringTo: known(d.left) ? Math.min(1, shown / Math.max(1, secs + d.left)) : 1
+    function step(dt) {
+        var gap = Math.max(0, span - 1.2) - shown
+        shown = gap > 6 || gap < -2 ? shown + gap : Math.min(Math.max(span, shown), shown + dt * Math.max(0, Math.min(3, 1 + gap * 0.4)))
+        ringV += (ringTo - ringV) * Math.min(1, dt * 5)
+    }
+    FrameAnimation { running: page.running && page.visible && !Motion.still; onTriggered: page.step(Math.min(0.1, frameTime)) }
+    onSpanChanged: if (Motion.still) { shown = span; ringV = ringTo }
     readonly property int chartMins: Math.max(1, Math.round((running ? axis : span) / 60))
     readonly property int phase: d.phase === "cool" ? 2 : d.phase === "steady" ? 1 : 0
     property string chartKind: "temp"            // the live chart: temp / clk / pow / fan
+    readonly property var chartXs: { var all = running ? axis : span; return all > 0 ? (d.times || []).map(function (t) { return Math.min(1, t / all) }) : [] }
     readonly property var chartSeries: {
         var k = chartKind, c = k === "clk" ? d.clk : k === "pow" ? d.pow : d.line, g = k === "clk" ? d.gclk : k === "pow" ? d.gpow : d.gline
-        if (k === "fan") return [padded(d.fans)]
-        return cpuOn && gpuOn ? [padded(c), k === "temp" ? page.padded(page.d.gline) : padded(g)] : cpuOn ? [padded(c)] : [padded(g)]
+        if (k === "fan") return [d.fans || []]
+        return cpuOn && gpuOn ? [c || [], g || []] : cpuOn ? [c || []] : [g || []]
     }
     // the phases as a band behind the chart
     readonly property var phaseBand: {
@@ -98,6 +110,7 @@ Item {
         var o = [[0, st / all, Tokens.orange, 0.7]]
         if (st < load) o.push([st / all, load / all, Tokens.accent, 0.8])
         if (span > load) o.push([load / all, span / all, Tokens.good, 0.8])
+        if (running) o[o.length - 1][1] = 1             // the chart uncovers it together with the line
         return o
     }
     readonly property var cmp: pickA !== null && pickB !== null ? tools.coolingCompare(pickA, pickB) : ({})
@@ -171,7 +184,7 @@ Item {
                                    Rectangle { width: 10; height: 3; radius: 1.5; color: modelData[1]; anchors.verticalCenter: parent.verticalCenter }
                                    Text { text: Tr.t(modelData[2]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } } } }
         }
-        PlainChart { width: parent.width; height: 184; reveal: page.running ? Math.min(1, page.glide / page.axis) : 1
+        PlainChart { width: parent.width; height: 184; reveal: page.running ? Math.min(1, page.shown / page.axis) : 1; xs: page.chartXs
                      lo: page.chartKind === "temp" ? 20 : 0; hi: page.chartKind === "temp" ? 100 : 0
                      unit: page.chartKind === "temp" ? "°" : page.chartKind === "clk" ? " MHz" : page.chartKind === "pow" ? " W" : " rpm"; minutes: page.chartMins
                      series: page.chartSeries; states: page.phaseBand
@@ -222,7 +235,7 @@ Item {
             Item {                                       // ---- before a test: the choices, and beside them "ready?" with the start button
                 id: setup
                 objectName: "coolSetup"
-                visible: !page.running
+                visible: !page.running && !page.inner
                 readonly property bool wide: width >= 860
                 readonly property real rightW: wide ? Math.round(Math.max(330, Math.min(460, width * 0.38))) : width
                 width: parent.width; height: !visible ? 0 : wide ? Math.max(choose.height, ready.height) : choose.height + 14 + ready.height
@@ -392,7 +405,7 @@ Item {
                             Item {                       // the time left, in a ring
                                 width: 176; height: 176
                                 Ring { anchors.fill: parent; thick: 12; color: [Tokens.orange, Tokens.accent, Tokens.good][page.phase]
-                                       value: page.known(page.d.left) ? Math.min(1, Math.round(page.glide * 6) / 6 / Math.max(1, page.secs + page.d.left)) : 1 }
+                                       value: Math.round(page.ringV * 2000) / 2000 }
                                 Column { anchors.centerIn: parent; spacing: 0
                                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: page.clock(page.known(page.d.left) ? page.d.left : page.secs)
                                            color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 34; font.weight: Font.Bold }
@@ -468,6 +481,7 @@ Item {
                             Text { width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
                                    text: page.res ? Tr.line([page.title(page.res), page.kindName(page.res.kind || "cpu"), page.res.cond ? page.mode(page.res.cond) : "", page.clock(page.res.secs)].filter(function (x) { return x !== "" }).join("  ·  ")) : "" } }
                         Row { id: resActs; anchors.right: parent.right; spacing: 8
+                            Pill { objectName: "coolAgain"; visible: page.inner; small: true; height: 32; icon: "refresh"; label: Tr.t("New test"); onClicked: page.innerBack() }
                             Pill { objectName: "coolShare"; visible: !!(page.res && page.known(page.res.score)); small: true; height: 32; primary: true; icon: "export"; label: Tr.t("Share")
                                    onClicked: page.Window.window.openCoolShare(page.res.when) } }
                     }

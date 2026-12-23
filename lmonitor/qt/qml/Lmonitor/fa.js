@@ -1087,6 +1087,7 @@ var strings = {
     "so far": "گذشته",
     "Hot spot, hottest": "داغ‌ترین نقطه، بیشترین",
     "Highest power use": "بیشترین مصرف برق",
+    "New test": "آزمون تازه",
     "Finish": "پایان",
     "No time limit: stop it whenever you like. From five minutes on it also gets a score.": "بدون محدودیت زمان: هر وقت خواستی متوقفش کن. از پنج دقیقه به بعد نمره هم می‌گیرد.",
     "No time limit: stop it whenever you like. The last minute counts for the score.": "بدون محدودیت زمان: هر وقت خواستی متوقفش کن. دقیقه‌ی آخر برای نمره حساب می‌شود.",

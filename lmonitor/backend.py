@@ -815,7 +815,7 @@ class Backend:
                                                    "c_hot": max([r[1] for r in rows if r[1] is not None], default=None),
                                                    "g_hot": max([r[5] for r in rows if r[5] is not None], default=None),
                                                    "c_fall": fall(2), "g_fall": fall(8)},
-                "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6),
+                "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6),
                 "span": rows[-1][0] if rows else 0,
                 "result": self._cooling_item(res) if res else None,
                 "against": CoolingSmart.against(res, prev) if res and res.get("cond") else None, "title": words[0] if words else "", "text": words[1] if words else "",

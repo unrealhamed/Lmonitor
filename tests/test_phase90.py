@@ -97,7 +97,7 @@ chk("hot spot 30 above the card's temperature lowers the score", c.result["gpu_s
 c, _ = endless(50, stop=False, g_temp=80, g_hot=105, g_use=98)
 chk("hot spot at 105: stops by itself", c.state == "stopped" and c.result["verdict"] == "g_spot_hot" and not c.gpu_load.on)
 pg = read("lmonitor", "qt", "qml", "pages", "CoolingTestPage.qml")
-chk("the ring, phases and chart glide between readings", pg.count("page.glide") >= 2 and "Behavior on glide" in pg and "reveal:" in pg)
+chk("the ring, phases and chart glide between readings", pg.count("page.shown") >= 1 and "FrameAnimation" in pg and "reveal:" in pg and "page.ringV" in pg)
 chk("the page offers the length and shows the hot spot", '"No time limit"' in pg and "page.lv.g_spot" in pg and "res.spot_max" in pg)
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

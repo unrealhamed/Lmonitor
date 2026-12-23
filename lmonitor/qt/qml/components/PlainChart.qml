@@ -19,6 +19,17 @@ Item {
     property var labels: []                 // 1.41.0: a name for each point (months, days) instead of "minute N" in the tip
     property bool bare: false               // 1.41.0: a small trend - the line only, no scale (the values are in the tip)
     property real reveal: 1                 // 0..1 of the width that is shown
+    // where each reading stands, 0..1 of the width (a running test: its real time on an axis that is longer still);
+    // empty = evenly over the whole width
+    property var xs: []
+    onXsChanged: cv.requestPaint()
+    function pos(i, n) { return xs && xs.length ? (xs[i] === undefined ? 1 : xs[i]) : i / Math.max(1, n - 1) }
+    function spot(f, n) {                   // the place of f (0..1) among the readings, with its fraction
+        if (!(xs && xs.length)) return Math.max(0, Math.min(n - 1, f * (n - 1)))
+        var i = Math.min(xs.length, n) - 1
+        while (i > 0 && xs[i] > f) --i
+        return i >= n - 1 ? n - 1 : i + Math.max(0, Math.min(1, (f - xs[i]) / Math.max(1e-6, xs[i + 1] - xs[i])))
+    }
     property var bands: []
     property color bandColor: Tokens.orange
     property var states: []                 // 1.41.1: [[from, to, color, opacity], ...]: what was going on, as a quiet band behind the lines
@@ -54,12 +65,13 @@ Item {
                        color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8 }
             }
         }
+        Item { width: root.plotW * root.reveal; height: root.height; clip: root.reveal < 1
         Repeater {                              // the states: a faint wash over the height, solid along the bottom edge
             model: root.states || []
             Item { x: modelData[0] * root.plotW; width: Math.max(1, (modelData[1] - modelData[0]) * root.plotW); height: root.height
                    Rectangle { width: parent.width; height: parent.height - 8; color: modelData[2]; opacity: 0.13 * modelData[3] }
                    Rectangle { y: parent.height - 8; width: parent.width; height: 8; color: modelData[2]; opacity: modelData[3] } }
-        }
+        } }
         Repeater {                              // the bands, behind the lines
             model: root.bands || []
             Rectangle { x: modelData[0] * root.plotW; width: Math.max(3, (modelData[1] - modelData[0]) * root.plotW); height: root.plotH
@@ -67,7 +79,7 @@ Item {
                         Rectangle { width: parent.width; height: 3; radius: 1.5; color: root.bandColor } }
         }
         Item {                                  // reveal: a running test uncovers its line smoothly (1.41.1)
-            width: Math.ceil(root.plotW * root.reveal); height: root.height; clip: root.reveal < 1
+            width: root.plotW * root.reveal; height: root.height; clip: root.reveal < 1
             Canvas {
                 id: cv
                 width: root.plotW; height: root.height
@@ -77,7 +89,7 @@ Item {
                     var H = root.plotH
                     ;(root.series || []).forEach(function (a, k) {
                         if (!a || a.length < 2) return
-                        var dx = width / (a.length - 1), col = root.colors[k] || Tokens.blue, open = false, x0 = 0, lastX = 0
+                        var X = function (i) { return root.pos(i, a.length) * cv.width }, col = root.colors[k] || Tokens.blue, open = false, x0 = 0, lastX = 0
                         function y(v) { return H - (v - root.lo) / Math.max(1, root.peak - root.lo) * H }
                         c.lineWidth = 1.8; c.lineJoin = "round"; c.strokeStyle = col
                         function end() {
@@ -93,7 +105,7 @@ Item {
                             if (a[j] !== null && a[j] !== undefined) continue
                             var b = j; while (b < a.length && (a[b] === null || a[b] === undefined)) ++b
                             if (b < a.length && b - j <= root.bridge && a[j - 1] !== null && a[j - 1] !== undefined) {
-                                var xa = (j - 1) * dx, xb = b * dx, ya = y(a[j - 1]), yb = y(a[b])
+                                var xa = X(j - 1), xb = X(b), ya = y(a[j - 1]), yb = y(a[b])
                                 if (root.fill) { c.beginPath(); c.moveTo(xa, ya); c.lineTo(xb, yb); c.lineTo(xb, H); c.lineTo(xa, H); c.closePath()
                                                  c.fillStyle = Qt.rgba(col.r, col.g, col.b, root.series.length > 1 ? 0.12 : 0.17); c.fill() }
                                 c.beginPath()
@@ -105,8 +117,8 @@ Item {
                         }
                         for (var i = 0; i < a.length; ++i) {
                             if (a[i] === null || a[i] === undefined) { if (open) end(); continue }
-                            if (!open) { c.beginPath(); c.moveTo(i * dx, y(a[i])); x0 = i * dx; open = true } else c.lineTo(i * dx, y(a[i]))
-                            lastX = i * dx
+                            if (!open) { c.beginPath(); c.moveTo(X(i), y(a[i])); x0 = X(i); open = true } else c.lineTo(X(i), y(a[i]))
+                            lastX = X(i)
                         }
                         if (open) end()
                     })
@@ -117,6 +129,20 @@ Item {
                         c.stroke()
                     }
                 }
+            }
+        }
+        Repeater {                              // the head of a running line: it moves smoothly between the pixels
+            model: root.reveal < 1 ? (root.series || []).length : 0
+            Rectangle {
+                readonly property var a: (root.series || [])[index] || []
+                readonly property real at: a.length > 1 ? root.spot(root.reveal, a.length) : 0
+                readonly property var v0: a[Math.floor(at)]
+                readonly property var v1: a[Math.ceil(at)]
+                readonly property bool ok: a.length > 1 && v0 !== null && v0 !== undefined && v1 !== null && v1 !== undefined
+                visible: ok; width: 8; height: 8; radius: 4; antialiasing: true; color: root.colors[index] || Tokens.blue
+                x: root.plotW * root.reveal - 4
+                y: ok ? root.plotH - (v0 + (v1 - v0) * (at - Math.floor(at)) - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH - 4 : 0
+                Rectangle { anchors.centerIn: parent; width: 18; height: 18; radius: 9; color: parent.color; opacity: 0.22 }
             }
         }
         Repeater {                              // the sharp drops: a thin line and a dot at the top
@@ -131,15 +157,18 @@ Item {
             id: ma
             width: root.plotW; height: root.height; hoverEnabled: true; acceptedButtons: Qt.NoButton
             readonly property var first: (root.series || [])[0] || []
-            readonly property int at: first.length > 1 ? Math.max(0, Math.min(first.length - 1, Math.round(mouseX / width * (first.length - 1)))) : 0
-            Rectangle { visible: ma.containsMouse; x: ma.at / Math.max(1, ma.first.length - 1) * ma.width; width: 1; height: parent.height; color: Tokens.dim; opacity: 0.6 }
+            readonly property int at: first.length > 1 ? Math.round(root.spot(mouseX / width, first.length)) : 0
+            // only over what is drawn already: ahead of a running line there is nothing to read, and it jumped with every reading
+            readonly property bool over: containsMouse && first.length > 1 && mouseX <= root.plotW * root.reveal
+            readonly property real px: root.pos(at, first.length) * width
+            Rectangle { visible: ma.over; x: ma.px; width: 1; height: parent.height; color: Tokens.dim; opacity: 0.6 }
             Rectangle {
-                visible: ma.containsMouse && ma.first.length > 1
-                x: Math.min(ma.width - width, ma.at / Math.max(1, ma.first.length - 1) * ma.width + 10); y: 4; radius: 8
+                visible: ma.over
+                x: Math.min(ma.width - width, ma.px + 10); y: 4; radius: 8
                 width: tip.width + 18; height: tip.height + 12; color: "transparent"
                 Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
                 Column { id: tip; x: 9; y: 6; spacing: 2
-                         Text { text: (root.labels || []).length > ma.at ? Tr.t(root.labels[ma.at]) : Tr.line(Tr.t("minute ") + Math.round(ma.at / Math.max(1, ma.first.length - 1) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
+                         Text { text: (root.labels || []).length > ma.at ? Tr.t(root.labels[ma.at]) : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
                          Repeater { model: (root.series || []).length
                                     Row { spacing: 6
                                           Rectangle { width: 8; height: 8; radius: 4; color: root.colors[index] || Tokens.blue; anchors.verticalCenter: parent.verticalCenter }

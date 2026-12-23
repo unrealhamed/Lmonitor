@@ -154,7 +154,7 @@ chk("the shader is compiled and ships beside the window", _os.path.exists(_os.pa
 cp = read(*Q, "pages", "CoolingTestPage.qml")
 chk("page: choose, battery warning, time ring, phases, both parts live, rings for the score, against the last test",
     all(x in cp for x in ('objectName: "coolKinds"', 'o: "coolBattery"', "component Ring", 'objectName: "coolPhases"',
-                          "component LivePart", 'objectName: "coolVsLast"', "page.padded(page.d.gline)")))
+                          "component LivePart", 'objectName: "coolVsLast"', "[c || [], g || []]")))
 need = ("Both", "Warming up", "Holding the load", "Last minute", "left", "not tested", "Against your last test", "Processor + graphics card",
         "The laptop is on its battery, so Windows makes it slower. Plug it in for a correct result.")
 miss = [k for k in need if ('"%s":' % k) not in fa]

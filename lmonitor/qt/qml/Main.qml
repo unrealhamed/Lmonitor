@@ -91,6 +91,7 @@ Window {
     function goBack() {
         if (covered) return closeTop()                              // a box over the page: only that one closes
         if (partOpen && !partDirect) return closeTop()              // an opened part of the drawing first
+        if (innerOpen) { content.item.innerBack(); return true }    // a step inside the page (the cooling test's result)
         if (!hist.length) return closeTop()
         var h = hist.slice(); var was = h.pop(); hist = h
         returning = was
@@ -142,6 +143,7 @@ Window {
     readonly property bool blocked: introOn || wnOpen || obOpen || backend.update.mandatory === true      // they have buttons of their own
     readonly property bool covered: blocked || palette.open || why.visible || shareSid >= 0 || errReport.visible
     readonly property bool partOpen: !!content.item && content.item.objectName === "ypPage" && content.item.openPart !== ""
+    readonly property bool innerOpen: !!content.item && content.item.inner === true
     property bool partDirect: false          // opened from another page ("Show on the map"): Back returns there
     function closeTop() {
         if (blocked) return false
@@ -257,7 +259,7 @@ Window {
         width: parent.width - x - 28; height: 50; z: 3
         Rectangle {
             id: backBtn
-            visible: win.hist.length > 0
+            visible: win.hist.length > 0 || win.innerOpen
             width: visible ? 40 : 0; height: 40; radius: 12
             anchors.verticalCenter: parent.verticalCenter
             color: backMa.containsMouse ? Tokens.accentA(0.26) : Tokens.accentA(0.15)
