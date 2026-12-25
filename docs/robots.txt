@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://unrealhamed.github.io/Lmonitor/sitemap.xml

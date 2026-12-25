@@ -9,6 +9,7 @@ Short version: change the version number, run the tests, build the installer, ta
 
 ## 2. Build
 1. Run `scripts/build_installer.bat` (see `docs/BUILD.md`). It also writes the signed `_output\lmonitor-update.json` of exactly this installer (mandatory, unless `LMONITOR_OPTIONAL=1` is set). Attach both files; never mix files of two builds.
+   - The website shows the version too: run `python tools/site/build_site.py` and commit `docs/`. Its texts are in that file; never edit `docs/index.html` or `docs/fa/index.html` by hand.
 2. Install the result `_output\Lmonitor_Setup_<version>.exe` on your own PC and check: the program starts, the tray icon appears, the overlay works, Uninstall works. **Do this before publishing.**
 
 ## 3. Publish on GitHub

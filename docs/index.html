@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPS Overlay &amp; GPU Temperature Monitor for Windows | Lmonitor</title>
+<meta name="description" content="Free, open-source FPS counter for Windows 10 and 11. See FPS, GPU and CPU temperature while gaming, then read in plain words why a game slowed down.">
+<link rel="canonical" href="https://unrealhamed.github.io/Lmonitor/">
+<link rel="alternate" hreflang="en" href="https://unrealhamed.github.io/Lmonitor/">
+<link rel="alternate" hreflang="fa" href="https://unrealhamed.github.io/Lmonitor/fa/">
+<link rel="alternate" hreflang="x-default" href="https://unrealhamed.github.io/Lmonitor/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="Hamed">
+<meta name="theme-color" content="#0B0F14">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lmonitor">
+<meta property="og:title" content="See how your PC really feels while you play">
+<meta property="og:description" content="Free, open-source FPS counter for Windows 10 and 11. See FPS, GPU and CPU temperature while gaming, then read in plain words why a game slowed down.">
+<meta property="og:url" content="https://unrealhamed.github.io/Lmonitor/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fa_IR">
+<meta property="og:image" content="https://unrealhamed.github.io/Lmonitor/assets/og-en.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lmonitor: a laptop drawn with live temperatures and fan speeds">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="See how your PC really feels while you play">
+<meta name="twitter:description" content="Free, open-source FPS counter for Windows 10 and 11. See FPS, GPU and CPU temperature while gaming, then read in plain words why a game slowed down.">
+<meta name="twitter:image" content="https://unrealhamed.github.io/Lmonitor/assets/og-en.png">
+<meta name="twitter:image:alt" content="Lmonitor: a laptop drawn with live temperatures and fan speeds">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="brand/lmonitor-logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://unrealhamed.github.io/Lmonitor/#website","url":"https://unrealhamed.github.io/Lmonitor/","name":"Lmonitor","inLanguage":["en","fa"],"publisher":{"@id":"https://unrealhamed.github.io/Lmonitor/#hamed"}},{"@type":"Person","@id":"https://unrealhamed.github.io/Lmonitor/#hamed","name":"Hamed","email":"mailto:unrealhamed@gmail.com","url":"https://github.com/unrealhamed"},{"@type":"SoftwareApplication","@id":"https://unrealhamed.github.io/Lmonitor/#app","name":"Lmonitor","url":"https://unrealhamed.github.io/Lmonitor/","description":"Free, open-source FPS counter for Windows 10 and 11. See FPS, GPU and CPU temperature while gaming, then read in plain words why a game slowed down.","inLanguage":["en","fa"],"applicationCategory":"UtilitiesApplication","applicationSubCategory":"FPS overlay and hardware monitor","operatingSystem":"Windows 10, Windows 11","softwareVersion":"1.43.0","downloadUrl":"https://github.com/unrealhamed/Lmonitor/releases/latest","releaseNotes":"https://github.com/unrealhamed/Lmonitor/releases/latest","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://unrealhamed.github.io/Lmonitor/#hamed"},"image":"https://unrealhamed.github.io/Lmonitor/assets/og-en.png","screenshot":["https://unrealhamed.github.io/Lmonitor/screenshots/home-en.png","https://unrealhamed.github.io/Lmonitor/screenshots/overlay-settings-en.png","https://unrealhamed.github.io/Lmonitor/screenshots/sessions-en.png"],"sameAs":"https://github.com/unrealhamed/Lmonitor"}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="bgfx"></div>
+<nav aria-label="Main"><div class="wrap">
+ <a class="brand" href="./"><img src="brand/lmonitor-logo.svg" width="30" height="30" alt="">Lmonitor <span class="beta">Beta</span></a>
+ <div class="links"><a href="#features">Features</a><a href="#trust">Safety</a><a href="#faq">FAQ</a></div>
+ <div class="lang"><a href="fa/" lang="fa" hreflang="fa" aria-label="فا، فارسی">فا</a><a href="./" lang="en" hreflang="en" aria-label="EN, English" aria-current="page">EN</a></div>
+ <a class="gh" href="https://github.com/unrealhamed/Lmonitor" aria-label="Lmonitor on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+</div></nav>
+
+<main id="main">
+<header class="hero"><div class="wrap">
+ <p class="pill"><b>New</b><span>Version 1.43 · free and open source</span></p>
+ <h1>See how your PC <em>really feels</em> while you play</h1>
+ <p class="lead">FPS, temperatures and every part's load on top of your game — and after you play, a plain report that tells you why it slowed down. In words anyone understands.</p>
+ <div class="cta">
+  <a class="btn main" href="https://github.com/unrealhamed/Lmonitor/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Free download for Windows</span></a>
+  <a class="btn ghost" href="#features">See what it does</a>
+ </div>
+ <p class="meta"><span>Windows 10 and 11</span><span>English and Persian</span><span>No ads</span></p>
+ <div class="shot"><video src="screenshots/hero-intro.mp4" poster="assets/img/home-en-1280.webp" width="1280" height="800" autoplay muted loop playsinline preload="metadata" aria-label="Lmonitor opening: the laptop's cooling is drawn with live numbers"></video></div>
+ <ul class="trust" id="trust">
+  <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Only reads sensors</li>
+  <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M9.9 4.2A10 10 0 0 1 22 12a10.4 10.4 0 0 1-2.6 3.6M6.1 6.1A10.4 10.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.4-1"/></svg>Sends nothing anywhere</li>
+  <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m9 9 6 6M15 9l-6 6"/></svg>Never touches your game</li>
+  <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Light, even on older PCs</li>
+ </ul>
+</div></header>
+
+<section id="features"><div class="wrap">
+ <div class="sh rv"><div class="kicker">Features</div>
+  <h2>Everything you need, nothing you don't</h2></div>
+
+ <article class="feat rv">
+  <div class="txt"><div class="kicker">Overlay</div>
+   <h3>Live numbers, right on your game</h3>
+   <p>Pick one of four looks: a tiny FPS capsule, your own bar, a dashboard or live graphs. Hide it any time with F9.</p>
+   <ul><li>FPS, 1% Low and Frame time</li><li>GPU, CPU and RAM temperature and load</li><li>Clicks go to the game, not the overlay</li></ul></div>
+  <div class="frame"><img src="assets/img/overlay-settings-en-960.webp" srcset="assets/img/overlay-settings-en-640.webp 640w, assets/img/overlay-settings-en-960.webp 960w, assets/img/overlay-settings-en-1280.webp 1280w" sizes="(max-width:860px) calc(100vw - 50px), 590px" width="1280" height="800" alt="Lmonitor's Overlay page: four looks of the FPS overlay with sample numbers" loading="lazy" decoding="async"></div>
+ </article>
+
+ <article class="feat rev rv">
+  <div class="txt"><div class="kicker">Sessions</div>
+   <h3>After every game, know why it slowed down</h3>
+   <p>Every game is recorded by itself. Lmonitor tells you plainly how it ran, which part held the FPS back, and what will help.</p>
+   <ul><li>Compare several sessions side by side</li><li>Loading and menus are left out</li></ul></div>
+  <div class="frame"><img src="assets/img/sessions-en-960.webp" srcset="assets/img/sessions-en-640.webp 640w, assets/img/sessions-en-960.webp 960w, assets/img/sessions-en-1280.webp 1280w" sizes="(max-width:860px) calc(100vw - 50px), 590px" width="1280" height="800" alt="A game session report in Lmonitor: average FPS, lows, temperatures and what limited the frame rate" loading="lazy" decoding="async"></div>
+ </article>
+
+ <article class="feat rv">
+  <div class="txt"><div class="kicker">Hardware map</div>
+   <h3>See your laptop or PC from the inside</h3>
+   <p>Your parts are drawn with live numbers. Click one and it opens in layers, with a plain tip.</p></div>
+  <div class="frame"><img src="assets/img/part-gpu-en-960.webp" srcset="assets/img/part-gpu-en-640.webp 640w, assets/img/part-gpu-en-960.webp 960w, assets/img/part-gpu-en-1280.webp 1280w" sizes="(max-width:860px) calc(100vw - 50px), 590px" width="1280" height="800" alt="The graphics card opened in layers, with its live temperature and load" loading="lazy" decoding="async"></div>
+ </article>
+
+ <div class="cards">
+  <article class="card rv"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg></div><h3>Cooling test</h3><p>See if your PC still cools like in its first week, or if the fans need a clean.</p></article>
+  <article class="card rv"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></div><h3>PC check</h3><p>Every part gets a grade, with the reason, in plain words.</p></article>
+  <article class="card rv"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-6"/></svg></div><h3>Graphs and network use</h3><p>Add the lines you want; see which program used your internet.</p></article>
+ </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+ <div class="sh rv"><div class="kicker">FAQ</div><h2>A few common questions</h2></div>
+ <div class="faq">
+  <details class="rv"><summary>Is it really free?</summary><p>Yes. Free and open source, no ads, no account. The code is open on GitHub for everyone.</p></details>
+  <details class="rv"><summary>Is it safe with anti-cheat games?</summary><p>Lmonitor never touches a game; it only reads sensors. It also has a Safe mode for games like Valorant. Still, no program can promise what every anti-cheat will accept.</p></details>
+  <details class="rv"><summary>Why does Windows warn me on install?</summary><p>Because the app isn't digitally signed yet. This is normal for new apps; Lmonitor's full code is on GitHub for anyone to check.</p></details>
+  <details class="rv"><summary>What does "beta" mean?</summary><p>It means the app is still growing and updates may come often and without much notice. Your settings and game history are kept with every update.</p></details>
+ </div>
+
+ <div class="final rv">
+  <h2>Ready to see what your PC is doing?</h2>
+  <div class="cta"><a class="btn main" href="https://github.com/unrealhamed/Lmonitor/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Free download</span></a></div>
+ </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+ <p>Made by Hamed, with help from Claude AI · Open source under the MIT license · <a href="mailto:unrealhamed@gmail.com">unrealhamed@gmail.com</a></p>
+ <p><a href="https://github.com/unrealhamed/Lmonitor">GitHub</a> · <a href="https://github.com/unrealhamed/Lmonitor/issues">Report a problem</a></p>
+</div></footer>
+</body>
+</html>

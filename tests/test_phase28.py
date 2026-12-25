@@ -137,7 +137,7 @@ chk("built exe keeps Windows' own taskbar identity (icon, pinning)", 'if not get
 chk("main window gets the icon", "engine.rootObjects()[0].setIcon(ico)" in app)
 about = read("lmonitor", "qt", "qml", "pages", "About.qml")
 chk("About: the author's text (spelling fixed in 1.22)", "Lmonitor shows how your PC is doing" in about
-    and "Made by unrealhamed, a new developer, together with Claude." in about and "github.com/unrealhamed/Lmonitor" in about)
+    and "Made by Hamed, a new developer, together with Claude." in about and "github.com/unrealhamed/Lmonitor" in about)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
 for s in ("PC check", "INTERFACE AND TEXT SIZE"):
     chk("Persian text for '%s'" % s[:30], '"%s":' % s in fa)

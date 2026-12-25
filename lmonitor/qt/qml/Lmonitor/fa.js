@@ -529,7 +529,7 @@ var strings = {
     "No warnings, nothing has changed, and your games run as usual.": "هشداری نبوده، چیزی عوض نشده و بازی‌هایت مثل همیشه‌اند.",
     "Windows build": "نسخه‌ی ویندوز",
     "Lmonitor shows how your PC is doing: FPS, temperatures, RAM and internet. You can see them on top of your games, and it keeps a record of every game you play.": "Lmonitor نشان می‌دهد حال کامپیوترت چطور است: FPS، دما، RAM و اینترنت. می‌توانی این‌ها را روی بازی ببینی، و هر بازی‌ات را هم ثبت می‌کند.",
-    "Made by unrealhamed, a new developer, together with Claude.": "ساخته‌ی unrealhamed، یک برنامه‌نویس تازه‌کار، همراه با Claude.",
+    "Made by Hamed, a new developer, together with Claude.": "ساخته‌ی حامد، یک برنامه‌نویس تازه‌کار، همراه با Claude.",
     "Administrator rights are needed for the temperature": "برای دما دسترسی مدیر لازم است",
     "The part that counts FPS (PresentMon) is not running": "بخش شمارش FPS (PresentMon) کار نمی‌کند", "The frame counter (PresentMon) is not running": "بخش شمارش FPS (PresentMon) کار نمی‌کند",
     // ---- 1.23.0: Your PC home page

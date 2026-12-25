@@ -10,6 +10,8 @@
 
 <p align="center"><b>ببین داخل لپ‌تاپ یا کامپیوتر گیمینگت واقعاً چه خبر است - قطعه به قطعه، زنده، و روی بازی‌هایت.</b></p>
 
+<p align="center"><a href="https://unrealhamed.github.io/Lmonitor/fa/"><b>سایت Lmonitor</b></a></p>
+
 <p align="center">
   <a href="https://github.com/unrealhamed/Lmonitor/releases"><img src="https://img.shields.io/github/v/release/unrealhamed/Lmonitor?include_prereleases&label=download&color=2f6fed" alt="آخرین نسخه"></a>
   <img src="https://img.shields.io/badge/status-beta-f0a030" alt="بتا">

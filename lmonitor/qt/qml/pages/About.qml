@@ -37,7 +37,7 @@ Flickable {
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2; lineHeight: 1.15
                        text: Tr.t("Lmonitor is in beta: updates may come often and without much notice.") }
                 Row { spacing: 8
-                      Text { text: Tr.t("Made by unrealhamed, a new developer, together with Claude."); color: Tokens.dim
+                      Text { text: Tr.t("Made by Hamed, a new developer, together with Claude."); color: Tokens.dim
                              font.family: Tokens.font; font.pointSize: 8.4 }
                       Text { text: "GitHub"; color: Tokens.accent; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold
                              MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
