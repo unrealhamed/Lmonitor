@@ -82,7 +82,7 @@ class Theme:
     VALUE_COLORS = (("white", "White", "#ffffff"), ("soft", "Soft", "#d9d9e0"),
                     ("cyan", "Cyan", "#7fe3ff"), ("lime", "Lime", "#b6ff6a"),
                     ("amber", "Amber", "#ffd166"), ("accent", "Accent", None))
-    OVERLAY_GROUPS = {"FPS": "#ffffff", "GPU": "#7ee36a", "CPU": "#5fb0ff", "RAM": "#c49bff", "NET": "#5ac8fa",
+    OVERLAY_GROUPS = {"FPS": "#ffffff", "GPU": "#7ee36a", "CPU": "#5fb0ff", "RAM": "#b0b0b0", "NET": "#5ac8fa",
                       "FAN": "#3fd0c2"}              # GPU and CPU: when the maker is unknown (BRANDS); none is yellow or orange, that is OVERLAY_OFF's place
     OVERLAY_OFF = "#ffb14a"                          # the one alarm colour: what is off right now
     OVERLAY_PALETTES = (

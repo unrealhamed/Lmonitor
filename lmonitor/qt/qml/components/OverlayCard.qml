@@ -39,10 +39,11 @@ Item {
 
     function num(t) { var m = /^~?(-?[0-9.]+)/.exec(String(t === undefined || t === null ? "" : t)); return m ? parseFloat(m[1]) : null }
     function whole(t, u) { var v = num(t); return v === null ? "\u2014" : Math.round(v) + u }
+    readonly property var tints: (model && model.tints) || ({})       // the makers' colours, the same as the bar's
     readonly property var parts: [
-        {name: "GPU", use: "g_use", temp: "g_temp", tint: "#7ee36a", r: 36},
-        {name: "CPU", use: "c_use", temp: "c_temp", tint: "#5fb0ff", r: 27},
-        {name: "RAM", use: "r_use", temp: "", tint: "#c49bff", r: 18}]
+        {name: "GPU", use: "g_use", temp: "g_temp", tint: tints.GPU || "#7ee36a", r: 36},
+        {name: "CPU", use: "c_use", temp: "c_temp", tint: tints.CPU || "#5fb0ff", r: 27},
+        {name: "RAM", use: "r_use", temp: "", tint: tints.RAM || "#b0b0b0", r: 18}]
     component Label: OverlayText { glass: card.a }
 
     OverlayGlass { x: card.margin; y: card.margin; width: card.glassW; height: card.glassH; radius: card.px(20); k: card.k; alpha: card.a; still: card.still }

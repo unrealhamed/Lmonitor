@@ -256,6 +256,7 @@ var strings = {
     "Save HTML report": "ذخیره‌ی گزارش HTML",  "What the report contains": "گزارش شامل چیست",
     "App theme": "پوسته‌ی برنامه", "Accent color": "رنگ برنامه", "Language": "زبان",
     "Default": "پیش‌فرض", "Auto": "خودکار",  "Day": "روز", "Black": "مشکی", "White": "سفید", "Blue": "آبی",  "Orange": "نارنجی", "Pink": "صورتی",   "Teal": "سبزآبی",  "Amber": "کهربایی",
+    "The game is behind another window, so nothing is counted yet. Go back to the game and the numbers will come.": "بازی پشت یک پنجره‌ی دیگر است، برای همین هنوز چیزی حساب نمی‌شود. به بازی برگرد تا عددها بیایند.",
     "Bright and clean for daylight": "روشن و تمیز برای روز", "Violet dusk with a mint glow (my own design)": "غروب بنفش با درخشش نعنایی",
     "Gaming overlay and system monitor": "اورلی بازی و مانیتور سیستم", "Lmonitor is a gaming overlay and system monitor for Windows. It shows FPS, CPU, GPU, RAM and network readings on top of your game, and keeps a record of your play sessions.": "Lmonitor یک اورلی بازی و مانیتور سیستم برای ویندوز است. FPS و وضعیت CPU، GPU، RAM و شبکه را روی بازی نشان می‌دهد و جلسه‌های بازی‌ات را ثبت می‌کند.",
     "A new version is available": "نسخه‌ی جدید آماده است", "You have the latest version": "آخرین نسخه را داری", "Check for updates": "بررسی به‌روزرسانی",  "Could not check: ": "بررسی نشد: ", "Download and install ": "دانلود و نصب ", "Downloading...": "در حال دانلود...", "Installing. Lmonitor opens again by itself.": "در حال نصب. Lmonitor خودش دوباره باز می‌شود.",  "not found": "پیدا نشد", "none yet": "هنوز چیزی نیست",

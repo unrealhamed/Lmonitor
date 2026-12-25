@@ -225,6 +225,7 @@ Window {
     Binding { target: Motion; property: "still"; value: win.calm || lookSwap.busy }
     readonly property bool calm: backend.settings.ui_solid === true || backend.settings.motion === "saver" || backend.settings.sys_anim === false
     Binding { target: Tokens; property: "solid"; value: backend.settings.ui_solid === true }
+    Binding { target: Tokens; property: "brands"; value: backend.brands }          // the makers' colours of this PC's processor and graphics card
     Binding { target: Clock; property: "lowEnd"; value: backend.lowEnd === true }
     // one step for every movement of the program (qt/pace.py)
     readonly property real screenHz: backend.screenHz[backend.screens.indexOf(win.Screen.name)] || 60

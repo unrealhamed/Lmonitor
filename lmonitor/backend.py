@@ -1779,6 +1779,7 @@ class Backend:
         game = not re.search(r"N/A|--|—", texts.get("fps", ("--", None))[0])
         card.update(game=game, reads=bool(self.fps.alive))
         return {"groups": groups, "graph": texts.get("__graph"), "card": card, "simple": simple, "off": sorted(off), "tones": tones,
+                "tints": {k: gc[k] for k in ("GPU", "CPU", "RAM") if gc.get(k)},
                 "graph_gap": texts.get("__graph_gap", 0.0), "graph_ms": texts.get("__graph_ms", 0.0)}
 
     # ---- the Overlay page's fixed previews (1.41.1): sample numbers in the user's own choice, order and colours
@@ -2532,7 +2533,9 @@ class Backend:
                                   "day": self.day_name(s["start"]), "day_fa": self.day_name(s["start"], True), "time": time.strftime("%H:%M", time.localtime(s["start"])),
                                   # 1.41.1: start - end and the length ("22:54 - 23:20 · 26 min")
                                   "end": time.strftime("%H:%M", time.localtime((s.get("summary") or {}).get("end") or s["start"] + (s["duration"] or 0))),
-                                  "dur": self.total_time(self._real_secs(sm)),
+                                  # still recording: how long it runs; the player looks at this list, so the game is behind it and paused
+                                  # (1.43.0 said "0 s" the whole time)
+                                  "dur": self.total_time(s["duration"] if sm.get("live") else self._real_secs(sm)),
                                   "duration": SessionView.clock(self._real_secs(sm)),
                                   "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                                   "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")), "note": sm.get("note") or "",
@@ -2715,6 +2718,14 @@ class Backend:
                     "c_pow": SessionReport._m(sm.get("c_pow"), 0), "g_pow": SessionReport._m(sm.get("g_pow"), 0),
                     "c_max": SessionReport._m(sm.get("c_temp"), 1), "g_max": SessionReport._m(sm.get("g_temp"), 1),
                     "details": self._program_detail(sid, sm), "chart": self.session_chart(sid)}
+        if sm.get("live") and smart and not smart.get("play_secs") and smart.get("pauses"):
+            # another window has been in front since the start (often Lmonitor itself): nothing was played, so there is no number and
+            # no verdict yet. 1.43.0 showed the numbers of the pause, and "smooth"
+            return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "title": own,
+                    "game_name": self.file_name(sm["game"]), "when": self._when(sm["start"]), "live": True, "waiting": True, "smart": None,
+                    "tiles": [], "tone": "none", "dur": self.total_time(sm.get("duration")), "played": self.total_time(0), "heat": {},
+                    "brands": self._session_brands(sm), "chart": dict(self.session_chart(sid) or {}, ft=[]),
+                    "verdict": "The game is behind another window, so nothing is counted yet. Go back to the game and the numbers will come."}
         first = SessionSmart.tips(smart) if smart else []
         tips = GameOptions.tips(first, sm.get("opts"), smart or {}, sm.get("gpu_name"), SessionSmart.TIPS["gpu"], SessionSmart.TIPS["vram"])
         return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "trend_n": min(5, len(same)),

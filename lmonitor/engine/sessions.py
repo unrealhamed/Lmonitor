@@ -1245,9 +1245,21 @@ class SessionRecorder:
                                          [cur["start"] + g["at"] for g in cur["gaps"]], state)
         except Exception:
             Logger.error("session smart")
+        if self._about(cur):                     # a watched program works behind other windows: nothing of it is a pause
+            state = []
+            if smart:
+                smart["pauses"] = []
         # 1.43.0: a pause is in none of the numbers (heat, load and power are the played ones too)
         if state.count("pause") and len(state) - state.count("pause") >= 5:
             c = {k: [x for x, st in zip(v, state) if st != "pause"] for k, v in c.items()}
+        elif not live and state and state.count("pause") == len(state):       # open behind other windows the whole time: never played
+            if cur["sid"] is not None:
+                try:
+                    self.store.delete([cur["sid"]])
+                except Exception:
+                    Logger.error("session drop")
+                self.version += 1
+            return None
         summary = SessionAnalyzer.summarize(c, meta, frames)
         summary["end"] = end
         if cur["gaps"]:

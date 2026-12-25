@@ -60,12 +60,13 @@ class Scene:
         self.fps, self.gpu = Fps(), Gpu()
         self.rec = r = SessionRecorder(self.fps, Cpu(), self.gpu, self.store)
         r._ptime = lambda pid: float(pid); r._alive = lambda cur: self.fps.on and cur["pid"] == self.fps.pid; r._options = lambda pid, title: None
+    front = True
     def play(self, secs, fps=60, load=90.0):
         self.gpu.load = load
         for _ in range(int(secs / 2)):
             n = fps * 2
             self.fps.cnt[0] += n; self.fps.cnt[1] += 2000.0; self.fps.cnt[2][int(4000.0 / fps)] += n; self.fps.ms = [1000.0 / fps] * n
-            E.WinApi.foreground_pid = staticmethod(lambda: self.fps.pid)
+            E.WinApi.foreground_pid = staticmethod(lambda: self.fps.pid if self.front else 1)
             self.rec.step(self.t); self.t += 2
     def closed(self, secs):
         self.fps.on = False
@@ -134,5 +135,26 @@ tx = {"c_temp": ("90°C", Th.temp(90)), "g_temp": ("60°C", Th.temp(60, "gpu")),
 v = b.overlay_view(tx); it = {x["key"]: x["tone"] for g in v["groups"] for x in g["items"]}
 chk("Custom and Dashboard get them", it == {"c_temp": D, "g_temp": ""} and v["tones"] == {"c_temp": D})
 chk("the Simple bar keeps its orange", b.overlay_view(tx, simple=True)["tones"] == {})
+
+# ================================================================ 6. seen on the user's PC, 2026-12-25
+chk("the window gets the makers' colours", 'target: Tokens; property: "brands"; value: backend.brands' in open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Main.qml"), encoding="utf-8").read())
+b.group_colors = lambda: {"GPU": "#76B900", "CPU": "#4AA8EE", "RAM": "#b0b0b0"}
+chk("the dashboard has the bar's colours", b.overlay_view(tx)["tints"] == {"GPU": "#76B900", "CPU": "#4AA8EE", "RAM": "#b0b0b0"})
+live = {"id": 1, "game": "g.exe", "start": 1000.0, "duration": 150.0,
+        "summary": {"game": "g.exe", "start": 1000.0, "duration": 150.0, "paused": 150, "live": True, "avg_fps": 60.0,
+                    "smart": {"v": E.SessionSmart.VERSION, "play_secs": 0, "pauses": [{"at": 0, "secs": 150, "why": "away"}]}}}
+w = Backend.__new__(Backend)
+w._every_session = lambda: [live]; w.settings = {"game_names": {}}; w.session_chart = lambda sid: {}; w._smart = {}; w._layout = {}; w._sparks = {}
+w.session_store = NS(samples=lambda sid: None, list=lambda: [live])
+chk("a game that is being recorded behind Lmonitor: the time it runs, not 0 s", w.session_groups()[0]["sessions"][0]["dur"] == "2 min")
+r = w.session_report(1)
+s = Scene(); s.front = False; s.play(200); kept = len(s.store.list()); live_row = s.store.list()[0]["summary"]
+chk("recorded behind another window: in the list while it runs, all of it a pause", kept == 1 and live_row["live"] and live_row["smart"]["play_secs"] == 0)
+chk("... and gone when it was never played", s.end() == [])
+s = Scene(); s.front = False; s.play(100); s.front = True; s.play(100); row = s.end()
+chk("looked at Lmonitor first, then played: only the play counts", len(row) == 1 and abs(row[0]["summary"]["smart"]["play_secs"] - 100) <= 4 and row[0]["summary"]["paused"] > 80)      # (recording starts some seconds after the game)
+s = Scene(); s.rec._about = lambda cur: {"watch": True}; s.front = False; s.play(200); s.closed(30); row = s.store.every()
+chk("a watched program works behind other windows: no pause", len(row) == 1 and not row[0]["summary"].get("paused"))
+chk("... and no numbers of the pause, no \"smooth\"", r.get("waiting") is True and r["tiles"] == [] and r["tone"] == "none" and "behind another window" in r["verdict"])
 
 print("%d passed, %d failed" % (ok, bad)); sys.exit(1 if bad else 0)
