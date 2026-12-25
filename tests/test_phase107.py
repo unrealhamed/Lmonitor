@@ -128,7 +128,7 @@ b._hud_t, b._hud_live = _t.time() - 60, {"g_use": 3.0}
 b._sys_ok, b._sys_cache = _t.monotonic(), {"g_use": ("98%", None), "c_use": ("20%", None), "r_use": ("50%", None)}
 b.watch_tick(); b._watch.since["g_use"] -= 4; b._watch_t = 0; b.watch_tick()
 chk("a busy graphics card is seen although old readings say 3 %", b.off_now == {"g_use"})
-tx = dict(b._sys_cache, fps=("60 FPS", None), low=("1%Low 50", None))
+tx = dict(b._sys_cache, g_temp=("--", None), g_pow=("--", None), fps=("60 FPS", None), low=("1%Low 50", None))
 v = {g["name"]: [(i["key"], i["value"] + i["unit"], i["off"]) for i in g["items"]] for g in b.overlay_view(tx, simple=True)["groups"]}
 chk("... the bar shows its load and its temperature side by side: %s" % v["GPU"], v["GPU"] == [("g_use", "98%", True), ("g_temp", "71°C", False)] and [x[0] for x in v["CPU"]] == ["c_use"])
 v = {g["name"]: [(i["key"], i["off"]) for i in g["items"]] for g in b.overlay_view(tx, simple=False)["groups"]}
@@ -143,7 +143,7 @@ from lmonitor.qt import pace
 s = NS(_ov_rev=4, got=[]); s._on_overlay = s.got.append
 Bridge._on_overlay_sampled(s, (3, "old")); Bridge._on_overlay_sampled(s, (4, "new"))
 chk("a reading of the look before is not drawn", s.got == ["new"])
-s = NS(_ov_rev=0, got=[], host=NS(wanted=lambda: True), _last_texts={"g_use": ("50%", None)}, _last_texts_t=_t.monotonic(),
+s = NS(_ov_rev=0, got=[], host=NS(wanted=lambda: True), _last_texts={"g_use": ("50%", None), "c_temp": ("--", None)}, _last_texts_t=_t.monotonic(),
        _b=NS(overlay_model=NS(from_snap=lambda x: {"g_use": ("9%", None), "c_temp": ("60°C", None)}), telemetry=NS(snap={}), overlay_view=lambda x: x)); s._on_overlay = s.got.append
 Bridge._overlay_now(s)
 chk("the new look has every number at once, the newest ones first", s._ov_rev == 1 and s.got == [{"g_use": ("50%", None), "c_temp": ("60°C", None)}])

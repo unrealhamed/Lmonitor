@@ -1723,8 +1723,8 @@ class Backend:
             hot = {k for k in off if OverlayWatch.GROUP[k] == gname.lower()}
             if hot and simple:              # while a part is off: its load and temperature side by side, also when not picked
                 extra = {k for k in hot.union(OverlayWatch.PAIR[gname]) if not show.get(k)}
-                if extra - set(texts):      # not read for the bar: from the window's own readings
-                    texts = dict(self.overlay_model.from_snap(self.telemetry.snap or {}), **texts)
+                if any(texts.get(k, ("--",))[0] == "--" for k in extra):      # not read for the bar ("--"): from the window's own readings
+                    texts = dict(self.overlay_model.from_snap(self.telemetry.snap or {}), **{k: t for k, t in texts.items() if not (k in extra and t[0] == "--")})
                 extra = {k for k in extra if k in texts and texts[k][0] != "--"}
                 vis = [it for it in items if show.get(it[0]) or it[0] in extra]
             rows = []

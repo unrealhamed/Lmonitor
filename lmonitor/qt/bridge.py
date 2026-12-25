@@ -735,7 +735,7 @@ class Bridge(QObject):
             b = self._b
             texts = dict(b.overlay_model.from_snap(b.telemetry.snap or {}))
             if self._last_texts and time.monotonic() - self._last_texts_t < 3.0:
-                texts.update(self._last_texts)
+                texts.update({k: t for k, t in self._last_texts.items() if k not in texts or not (isinstance(t, tuple) and t[0] == "--")})      # "--": not read for the look before
             self._on_overlay(b.overlay_view(texts))
         except Exception:
             Logger.error("qt overlay now")
