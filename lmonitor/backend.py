@@ -1738,7 +1738,7 @@ class Backend:
         items that are switched on. Plain data (no colors resolved by the UI).
         show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's.
         1.43.0: the Simple bar is white; what is off (watch_tick) says so with "off": the bar opens, orange, for it. The numbers of
-        Custom and Dashboard have the colour of their temperature or load, "tone" (engine.Thresholds, as in 1.42.0; user, 2026-12-25)."""
+        Custom and Dashboard have the colour of their temperature or load, "tone" (engine.Thresholds; user, 2026-12-25)."""
         om = self.overlay_model
         simple = om.simple if simple is None else simple
         off = self.off_now if off is None else off

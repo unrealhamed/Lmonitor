@@ -49,8 +49,8 @@ class Theme:
     BG = "#101010"
     WHITE = "#ffffff"
     YELLOW = "#ffd400"
-    RED = "#ff3b30"
-    DARKRED = "#b00020"
+    RED = "#ff6a5a"
+    DARKRED = "#f01030"             # 1.43.0: #b00020 was hard to read on the dark overlays; RED is lighter, so the two stay apart
     GRAY = "#b0b0b0"
     # 1.43.0: a graphics card or processor is drawn in its maker's colour everywhere (user). (dark mode, light mode: NVIDIA's green
     # is too pale on white, on the overlays' dark glass as small text: Intel's blue and AMD's red are too dark there)
@@ -336,7 +336,9 @@ class Thresholds:
              "drive": ((75, Theme.DARKRED), (65, Theme.RED), (55, Theme.YELLOW)),
              "board": ((95, Theme.DARKRED), (85, Theme.RED), (70, Theme.YELLOW))}
     TEMP = TEMPS["cpu"]
-    USE = ((70, Theme.DARKRED), (50, Theme.RED), (30, Theme.YELLOW))
+    # Load, 1.43.0 (user, 2026-12-25; before, 30 % was yellow and 70 % dark red): only near the end, and red at most - dark red is
+    # for temperatures. A graphics card has no limit: in a game 99 % is what it is for.
+    USES = {"cpu": ((95, Theme.RED), (85, Theme.YELLOW)), "mem": ((93, Theme.RED), (85, Theme.YELLOW)), "gpu": ()}
 
     @staticmethod
     def _pick(v, table):
@@ -352,8 +354,8 @@ class Thresholds:
         return cls._pick(v, cls.TEMPS.get(kind, cls.TEMPS["board"]))
 
     @classmethod
-    def use(cls, v):
-        return cls._pick(v, cls.USE)
+    def use(cls, v, kind):
+        return cls._pick(v, cls.USES[kind])
 
 
 # =============================================================== Logger

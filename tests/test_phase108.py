@@ -118,12 +118,14 @@ c, g = Theme.brand("amd", "amd", 0); chk("both from AMD: still two colours", c a
 chk("not known: no colour of a maker", tuple(Theme.brand("", "", 1)) == ("", ""))
 chk("the maker from the name", (Backend.vendor("AMD Ryzen 7 7800X3D", True), Backend.vendor("Intel(R) Core(TM) i5-12450H", True), Backend.vendor("something", True)) == ("amd", "intel", ""))
 
-# ================================================================ 5. the colours of the overlay's numbers (Custom, Dashboard): the rule of 1.42.0
+# ================================================================ 5. the colours of the overlay's numbers (Custom, Dashboard)
 W, Y, D, X = Theme.WHITE, Theme.YELLOW, Theme.RED, Theme.DARKRED
-chk("the same colours", (W, Y, D, X) == ("#ffffff", "#ffd400", "#ff3b30", "#b00020"))
+chk("the four colours", (W, Y, D, X) == ("#ffffff", "#ffd400", "#ff6a5a", "#f01030"))
 chk("processor: 74 / 75 / 88 / 95 °C", [Th.temp(v) for v in (74, 75, 88, 95)] == [W, Y, D, X])
 chk("graphics card: 71 / 72 / 81 / 87 °C", [Th.temp(v, "gpu") for v in (71, 72, 81, 87)] == [W, Y, D, X])
-chk("load: 29 / 30 / 50 / 70 %", [Th.use(v) for v in (29, 30, 50, 70)] == [W, Y, D, X])
+chk("processor load: 84 / 85 / 95 / 100 %, never dark red", [Th.use(v, "cpu") for v in (84, 85, 95, 100)] == [W, Y, D, D])
+chk("memory: 84 / 85 / 93 / 100 %, never dark red", [Th.use(v, "mem") for v in (84, 85, 93, 100)] == [W, Y, D, D])
+chk("a busy graphics card stays white", Th.use(100, "gpu") == W)
 from types import SimpleNamespace as NS
 b = Backend.__new__(Backend); b.fps = NS(alive=True); b.group_colors = lambda: {}
 class St(dict): show = {"c_temp": True, "g_temp": True}
