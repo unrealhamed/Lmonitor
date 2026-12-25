@@ -4,7 +4,6 @@ Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in beha
 No window code lives here."""
 import json
 import os
-import re
 import sqlite3
 import subprocess
 import sys
@@ -50,8 +49,8 @@ class Theme:
     BG = "#101010"
     WHITE = "#ffffff"
     YELLOW = "#ffd400"
-    RED = "#ff6a5a"
-    DARKRED = "#f01030"             # (1.43.0: #b00020 could not be read on the dark overlays)
+    RED = "#ff3b30"
+    DARKRED = "#b00020"
     GRAY = "#b0b0b0"
     # 1.43.0: a graphics card or processor is drawn in its maker's colour everywhere (user). (dark mode, light mode: NVIDIA's green
     # is too pale on white, on the overlays' dark glass as small text: Intel's blue and AMD's red are too dark there)
@@ -331,20 +330,13 @@ class Thresholds:
       hot   the GPU's hot spot, normally 10 - 20 °C above the core; AMD's limit is 110 °C
       drive NVMe / SSDs slow down at about 70 - 80 °C
       board motherboard / VRM / other sensors"""
-    TEMPS = {"cpu": ((95, Theme.DARKRED), (85, Theme.RED), (75, Theme.YELLOW)),
-             "gpu": ((87, Theme.DARKRED), (80, Theme.RED), (72, Theme.YELLOW)),
+    TEMPS = {"cpu": ((95, Theme.DARKRED), (88, Theme.RED), (75, Theme.YELLOW)),
+             "gpu": ((87, Theme.DARKRED), (81, Theme.RED), (72, Theme.YELLOW)),
              "hot": ((105, Theme.DARKRED), (95, Theme.RED), (85, Theme.YELLOW)),
              "drive": ((75, Theme.DARKRED), (65, Theme.RED), (55, Theme.YELLOW)),
              "board": ((95, Theme.DARKRED), (85, Theme.RED), (70, Theme.YELLOW))}
     TEMP = TEMPS["cpu"]
-    # How full or busy (1.43.0; before, 30 % was yellow and 70 % dark red). A graphics card has no limit here: in a game 99 % is
-    # what it is for. A processor at 95 % leaves nothing for the game; memory that runs full makes games stutter.
-    USES = {"cpu": ((95, Theme.RED), (85, Theme.YELLOW)),
-            "mem": ((98, Theme.DARKRED), (93, Theme.RED), (85, Theme.YELLOW))}
-    # the overlay's numbers -> their table
-    TONES = {"c_temp": TEMPS["cpu"], "g_temp": TEMPS["gpu"], "g_hot": TEMPS["hot"], "c_use": USES["cpu"],
-             "g_mem": USES["mem"], "r_use": USES["mem"], "r_amt": USES["mem"]}
-    STAY = 2                    # °C / %: a colour goes back only this far under its limit, so it does not flicker around it
+    USE = ((70, Theme.DARKRED), (50, Theme.RED), (30, Theme.YELLOW))
 
     @staticmethod
     def _pick(v, table):
@@ -360,19 +352,8 @@ class Thresholds:
         return cls._pick(v, cls.TEMPS.get(kind, cls.TEMPS["board"]))
 
     @classmethod
-    def tone(cls, key, text, was=""):
-        """The colour of a number on the Custom bar and the Dashboard, from the text that is drawn ("88°C", "7.6/8GB"); "" = white.
-        was: its colour until now."""
-        table, m = cls.TONES.get(key), re.match(r"~?(\d+(?:\.\d+)?)(?:/(\d+(?:\.\d+)?))?", str(text))
-        if not table or not m:
-            return ""
-        v = float(m.group(1))
-        if m.group(2):
-            v = 100.0 * v / float(m.group(2)) if float(m.group(2)) else 0.0
-        for limit, color in table:
-            if v >= limit - (cls.STAY if color == was else 0):
-                return color
-        return ""
+    def use(cls, v):
+        return cls._pick(v, cls.USE)
 
 
 # =============================================================== Logger

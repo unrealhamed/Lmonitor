@@ -115,7 +115,7 @@ QtObject {
     readonly property color tempWarm: light ? "#A87900" : "#FFD400"
     readonly property color tempHot: light ? "#D92D20" : "#FF3B30"
     readonly property color tempMax: light ? "#8E0F1F" : "#C8102E"
-    readonly property var tempLimits: ({cpu: [95, 85, 75], gpu: [87, 80, 72], hot: [105, 95, 85],
+    readonly property var tempLimits: ({cpu: [95, 88, 75], gpu: [87, 81, 72], hot: [105, 95, 85],
                                         drive: [75, 65, 55], board: [95, 85, 70]})
     function ypTemp(v, kind) {           // temperature -> color; kind: cpu (default), gpu, hot, drive, board
         if (v === null || v === undefined || isNaN(v)) return ypText

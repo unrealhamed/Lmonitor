@@ -118,21 +118,19 @@ c, g = Theme.brand("amd", "amd", 0); chk("both from AMD: still two colours", c a
 chk("not known: no colour of a maker", tuple(Theme.brand("", "", 1)) == ("", ""))
 chk("the maker from the name", (Backend.vendor("AMD Ryzen 7 7800X3D", True), Backend.vendor("Intel(R) Core(TM) i5-12450H", True), Backend.vendor("something", True)) == ("amd", "intel", ""))
 
-# ================================================================ 5. the colours of the overlay's numbers (Custom, Dashboard)
-W, Y, D, X = "", Theme.YELLOW, Theme.RED, Theme.DARKRED
-chk("processor: 70 / 78 / 88 / 96 °C", [Th.tone("c_temp", "%d°C" % v) for v in (70, 78, 88, 96)] == [W, Y, D, X])
-chk("graphics card: 65 / 74 / 82 / 88 °C", [Th.tone("g_temp", "%d°C" % v) for v in (65, 74, 82, 88)] == [W, Y, D, X])
-chk("a busy graphics card is no problem", Th.tone("g_use", "99%") == W)
-chk("a full processor and full memory are", (Th.tone("c_use", "60%"), Th.tone("c_use", "97%"), Th.tone("r_use", "70%"), Th.tone("g_mem", "7.9/8GB")) == (W, D, W, X))
-chk("no flicker around a limit", Th.tone("c_temp", "84°C", D) == D and Th.tone("c_temp", "84°C", Y) == Y and Th.tone("c_temp", "82°C", D) == Y)
-chk("nothing read: white", Th.tone("c_temp", "--") == W == Th.tone("c_temp", "—"))
+# ================================================================ 5. the colours of the overlay's numbers (Custom, Dashboard): the rule of 1.42.0
+W, Y, D, X = Theme.WHITE, Theme.YELLOW, Theme.RED, Theme.DARKRED
+chk("the same colours", (W, Y, D, X) == ("#ffffff", "#ffd400", "#ff3b30", "#b00020"))
+chk("processor: 74 / 75 / 88 / 95 °C", [Th.temp(v) for v in (74, 75, 88, 95)] == [W, Y, D, X])
+chk("graphics card: 71 / 72 / 81 / 87 °C", [Th.temp(v, "gpu") for v in (71, 72, 81, 87)] == [W, Y, D, X])
+chk("load: 29 / 30 / 50 / 70 %", [Th.use(v) for v in (29, 30, 50, 70)] == [W, Y, D, X])
 from types import SimpleNamespace as NS
-b = Backend.__new__(Backend); b.settings = NS(show={"c_temp": True, "g_temp": True}); b.fps = NS(alive=True); b.group_colors = lambda: {}
+b = Backend.__new__(Backend); b.fps = NS(alive=True); b.group_colors = lambda: {}
 class St(dict): show = {"c_temp": True, "g_temp": True}
 b.settings, b.overlay_model = St(order=E.Metrics.default_order()), NS(simple=False, show={"c_temp": True})
-tx = {"c_temp": ("90°C", None), "g_temp": ("60°C", None), "fps": ("60", None)}
+tx = {"c_temp": ("90°C", Th.temp(90)), "g_temp": ("60°C", Th.temp(60, "gpu")), "fps": ("60", None)}
 v = b.overlay_view(tx); it = {x["key"]: x["tone"] for g in v["groups"] for x in g["items"]}
-chk("Custom and Dashboard get them", it == {"c_temp": D, "g_temp": W} and v["tones"] == {"c_temp": D})
+chk("Custom and Dashboard get them", it == {"c_temp": D, "g_temp": ""} and v["tones"] == {"c_temp": D})
 chk("the Simple bar keeps its orange", b.overlay_view(tx, simple=True)["tones"] == {})
 
 print("%d passed, %d failed" % (ok, bad)); sys.exit(1 if bad else 0)

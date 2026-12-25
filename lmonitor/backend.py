@@ -25,7 +25,7 @@ from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, G
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, OverlayPresets, NetUsage, NetMeter, WhatsNew,
                              Alerts, SessionReport, SessionSmart, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
-                             DriveTemps, OverlaySample, OverlayWatch, Thresholds)
+                             DriveTemps, OverlaySample, OverlayWatch)
 
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
            ("Storage", "rows_storage"), ("Network", "rows_network"),
@@ -1738,15 +1738,11 @@ class Backend:
         items that are switched on. Plain data (no colors resolved by the UI).
         show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's.
         1.43.0: the Simple bar is white; what is off (watch_tick) says so with "off": the bar opens, orange, for it. The numbers of
-        Custom and Dashboard have the colour of their temperature or load, "tone" (Thresholds.tone; user, 2026-12-25)."""
+        Custom and Dashboard have the colour of their temperature or load, "tone" (engine.Thresholds, as in 1.42.0; user, 2026-12-25)."""
         om = self.overlay_model
         simple = om.simple if simple is None else simple
-        real = off is None                      # not a fixed preview: its colours are remembered (Thresholds.STAY)
-        was = getattr(self, "_tones", {}) if real else {}
         off = self.off_now if off is None else off
-        tones = {} if simple else {k: c for k, c in ((k, Thresholds.tone(k, v[0], was.get(k, ""))) for k, v in texts.items() if k in Thresholds.TONES) if c}
-        if real and not simple:
-            self._tones = tones
+        tones = {} if simple else {k: v[1] for k, v in texts.items() if not k.startswith("__") and v[1] and v[1] != Theme.WHITE}
         show, gc = (show if show is not None else om.show if simple else self.settings.show), self.group_colors()
         bad = {"r_amt": "r_use"}
         groups = []

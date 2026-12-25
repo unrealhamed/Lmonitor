@@ -10,7 +10,7 @@ import "."                      // components/Text.qml: upright text in Persian
 //                          temperature, until it is normal again. "Always open" (bar_open): its four numbers stay on show.
 //   Custom                 the same capsule with the numbers the user picked; layout "v": one glass strip, a row for each
 //                          group with its colour on the left and the names in one column. Its temperatures and
-//                          loads are white, yellow, red or dark red (Thresholds.tone): no glow, nothing is added (user, 2026-12-25).
+//                          loads are white, yellow, red or dark red (engine.Thresholds): no glow, nothing is added (user, 2026-12-25).
 // All letters and numbers have one size (user: small units and labels were hard to read). Cheap: one text for a group's numbers; a reading only changes the
 // texts whose numbers changed.
 Item {

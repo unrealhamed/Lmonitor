@@ -6,7 +6,7 @@ import "."                      // components/Text.qml: upright text inside the 
 // The Dashboard overlay (1.43.0: nested rings). Three rings in one circle - GPU outside, CPU in the middle, RAM inside - with
 // the FPS and the names beside them; under them the frame time of the last seconds with a dashed line at 16.7 ms (60 FPS:
 // under it a game looks smooth). No game open: it says so, and the card is only as tall as the rings, without a graph
-// (user, 2026-12-25). A number is white, yellow, red or dark red by its temperature or load (Thresholds.tone) - no glow,
+// (user, 2026-12-25). A number is white, yellow, red or dark red by its temperature or load (engine.Thresholds) - no glow,
 // the rings keep their colours (user, 2026-12-25). Its words are English in both languages.
 // Data: backend.overlay.card (OverlayModel.CARD_KEYS + game, reads), .graph, .tones. A missing reading is a "—" and an
 // empty ring. Cheap: a reading only changes texts and arc angles, all rings together, in step with the line.

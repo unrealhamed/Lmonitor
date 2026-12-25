@@ -30,7 +30,7 @@ chk("drive: 50 white, 60 yellow, 70 red, 78 dark red",
 chk("a normal 41 / 60 °C is no longer yellow / red", Th.temp(41) == T.WHITE and Th.temp(60, "gpu") == T.WHITE)
 chk("no reading: no color", Th.temp(None, "gpu") is None or Th.temp(None, "gpu") == T.WHITE)
 tk = read(*Q, "Lmonitor", "Tokens.qml")
-chk("QML uses the same limits", "cpu: [95, 85, 75], gpu: [87, 80, 72], hot: [105, 95, 85]" in tk
+chk("QML uses the same limits", "cpu: [95, 88, 75], gpu: [87, 81, 72], hot: [105, 95, 85]" in tk
     and "drive: [75, 65, 55], board: [95, 85, 70]" in tk)
 chk("QML: white (text) / yellow / red / dark red", "tempWarm" in tk and "tempHot" in tk and "tempMax" in tk
     and ": ypText" in tk.split("function ypTemp")[1].split("}")[0])
