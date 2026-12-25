@@ -14,12 +14,13 @@ Item {
     property var at: box                    // the box, grown to whole dots of the screen
     property size dots: Qt.size(0, 0)
     readonly property bool kept: fx && still && dots.width > 0
-    // kept: this item is as many units large as the picture has dots and is made smaller again by `unit`; the picture itself lies at
+    // kept: this item is as many units large as the picture has dots and is made smaller again by `ux` / `uy` (two: a lifted map is seen at an angle); the picture itself lies at
     // 0,0 in it. Qt makes a picture that starts at a fraction (14.67) one unit larger: the right end of the map lay 1-2 dots too far
     // out, so the fans looked uneven beside the case.
-    readonly property real unit: kept ? at[2] / dots.width : 1
+    readonly property real ux: kept ? at[2] / dots.width : 1
+    readonly property real uy: kept ? at[3] / dots.height : 1
     x: at[0]; y: at[1]; width: kept ? dots.width : at[2]; height: kept ? dots.height : at[3]
-    scale: unit; transformOrigin: Item.TopLeft
+    transform: Scale { xScale: st.ux; yScale: st.uy }
     function align() {
         var p = st.parent, k = Screen.devicePixelRatio
         if (!p || !still || !fx) return
@@ -42,6 +43,6 @@ Item {
         layer.enabled: st.kept
         layer.textureSize: st.dots
         layer.smooth: true
-        Item { id: inner; x: -st.at[0] / st.unit; y: -st.at[1] / st.unit; scale: 1 / st.unit; transformOrigin: Item.TopLeft }
+        Item { id: inner; x: -st.at[0] / st.ux; y: -st.at[1] / st.uy; transform: Scale { xScale: 1 / st.ux; yScale: 1 / st.uy } }
     }
 }
