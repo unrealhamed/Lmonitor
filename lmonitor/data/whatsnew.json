@@ -13,7 +13,10 @@
     "text": ["FPS and play time are now only of real play.", "FPS و زمان بازی حالا فقط مال وقتی است که واقعاً بازی کرده‌ای."]},
    {"page": "Settings", "spot": ["key.mark", "key"], "icon": "star",
     "title": ["Mark a moment", "یک لحظه را علامت بزن"],
-    "text": ["Press {mark} in a game. It shows on the session's graph.", "وسط بازی {mark} را بزن. روی نمودار جلسه می‌بینی‌اش."]}
+    "text": ["Press {mark} in a game. It shows on the session's graph.", "وسط بازی {mark} را بزن. روی نمودار جلسه می‌بینی‌اش."]},
+   {"page": "Home", "spot": ["home"], "icon": "fan",
+    "title": ["Click a fan", "روی فن بزن"],
+    "text": ["On known laptops it opens up.", "در لپ‌تاپ‌های شناخته‌شده باز می‌شود."]}
   ]},
   {"version": "1.42.0", "items": [
    {"page": "Home", "spot": ["nav"], "icon": "layers",
