@@ -1,7 +1,7 @@
 import QtQuick
 import Lmonitor
 
-// A line that slides (1.43.0): the graph overlay's capsules and the dashboard while no game is open. A new reading is painted
+// A line that slides (1.43.0): the graph overlay's capsules. A new reading is painted
 // outside the plot, on the right, and slides in at the real speed of time; where the line stands depends on the clock alone,
 // so the next picture takes over without a jump. Whoever uses it gives the clock (nowMs): one for all the lines of an overlay.
 Item {

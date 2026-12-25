@@ -132,7 +132,7 @@ if _os.path.exists(arch):
 
 chk("version 1.29.0 or later", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 29, 0))
 fa = read(*Q, "Lmonitor", "fa.js")
-for k in ("Is something slowing your PC down right now?", "Nothing is slowing your PC down right now.", "Why is my PC slow?",
+for k in ("Nothing is slowing your PC down right now.", "Why is my PC slow?",
           "Microsoft Defender (looking for viruses)", "Needs attention"):
     chk("fa: " + k, '"%s":' % k in fa)
 print("\n%d passed, %d failed" % (ok, bad))

@@ -74,7 +74,6 @@ chk("Hardware: layout says family / reported / estimated", all(x in hw for x in 
 dash = read(*Q, "pages", "Dashboard.qml")
 chk("Classic: state from real readings, tiles open the part, every drive", "page.mood" in dash and "Window.window.openPart(tl.part)" in dash
     and "page.drives" in dash and '"—"' in dash)
-from lmonitor.backend import Backend
 chk("dashboard lists every drive", '"drives": [{"mount"' in read("lmonitor", "backend.py"))
 # ---- the TUF F15 map
 ch = json.loads(read("lmonitor", "data", "chassis.json"))["laptop"]["asus-tuf-f15"]

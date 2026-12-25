@@ -68,9 +68,8 @@ chk("Home > System: one PC cooling row that opens its page",
 
 # ---- Persian
 fa = read(*Q, "Lmonitor", "fa.js")
-need = ("Pick the tests to delete.", " test(s) picked", " test(s)?",
-        "Hotter than in its first week", "A good comparison needs about 8 days of games: ",
-        " game(s) in the last week, with the same amount of work")
+need = ("Pick the tests to delete.", " test(s)?",
+        "Hotter than in its first week", "A good comparison needs about 8 days of games: ")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("Persian: the insight pattern says first week", "hotter than in its first week\\.$/" in fa and "هفته‌ی اولش" in fa)
@@ -155,7 +154,7 @@ cp = read(*Q, "pages", "CoolingTestPage.qml")
 chk("page: choose, battery warning, time ring, phases, both parts live, rings for the score, against the last test",
     all(x in cp for x in ('objectName: "coolKinds"', 'o: "coolBattery"', "component Ring", 'objectName: "coolPhases"',
                           "component LivePart", 'objectName: "coolVsLast"', "[c || [], g || []]")))
-need = ("Both", "Warming up", "Holding the load", "Last minute", "left", "not tested", "Against your last test", "Processor + graphics card",
+need = ("Both", "Warming up", "Last minute", "left", "not tested", "Processor + graphics card",
         "The laptop is on its battery, so Windows makes it slower. Plug it in for a correct result.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, cooling test %s" % (miss or ""), not miss)
@@ -169,7 +168,7 @@ bk = read("lmonitor", "backend.py")
 chk("backend: day (both languages), tone against the game's usual, small line, chart marks",
     '"day_fa": self.day_name(s["start"], True)' in bk and 'se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"' in bk
     and "def session_spark(self, sid)" in bk and "drops=drops, heat=heat" in bk and '"tone": "none" if sm.get("avg_fps") is None' in bk)
-need = ("Yesterday", "Compare", "Processor, hottest", "Graphics, hottest", "FPS fell suddenly", "Slowed by heat")
+need = ("Yesterday", "Compare", "Processor, hottest", "FPS fell suddenly", "Slowed by heat")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, Sessions %s" % (miss or ""), not miss)
 

@@ -3,7 +3,7 @@
 - error.log: "unsupported format string passed to NoneType" in the bar's FPS texts - the graph
   overlay stored a missing frame time in the same "last good number" the bar used. Now each
   keeps its own, and a missing frame time shows "-- ms"."""
-import os as _os, sys, tempfile, time
+import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from srcread import engine_source

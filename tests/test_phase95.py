@@ -1,6 +1,6 @@
 """1.41.1, the Overlay page's previews are fixed pictures with sample numbers: nothing is read, timed or moved for them;
 they follow the user's settings; the overlay in a game is as before."""
-import hashlib, os as _os, sys, time
+import os as _os, sys, time
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import lmonitor.engine as E
 from lmonitor.backend import Backend

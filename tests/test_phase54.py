@@ -1,6 +1,6 @@
 """v1.23.1 - live usage panel, the three switches on Home, real ASUS fan speeds, and the
 "Save a file for an AI to read" file of a session."""
-import os as _os, sys, tempfile, json, getpass
+import os as _os, sys, tempfile, getpass
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))

@@ -1,7 +1,7 @@
 """1.41.1, fixes from the app reference: one kind of digits and dates, no shell programs as games, background programs
 only when they really pressed the PC, "All numbers" as cards, and the smart cooling test (ends on a plateau, tells
 heat from the power limit, scores against this PC's first test, compares only like with like)."""
-import json, math, os as _os, re, sys, tempfile, time
+import json, os as _os, re, sys, tempfile, time
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import lmonitor.engine as E
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -136,7 +136,7 @@ chk("one that still cools down is not", p.idle()["stable"] is False)
 p.scan({1: ("game.exe", 0), 2: ("idle.exe", 0)}, 0.0, 10); p.scan({1: ("game.exe", 4 * 10 ** 7 * 5), 2: ("idle.exe", 10 ** 5)}, 4.0, 10)
 chk("busy programs are named with their share", [(a["name"], a["cpu"]) for a in p.busy] == [("game.exe", 50.0)])
 m = E.power_mode()
-chk("Windows' power mode is read", set(m) == {"plan", "slider"} and isinstance(m["plan"], str))
+chk("Windows' power mode is read", set(m) == {"plan", "slider", "mode"} and isinstance(m["plan"], str))
 
 # settings and page
 d = E.Settings._clean(dict(E.deepcopy(E.Settings.DEFAULTS), cool_remind="x", cool_reminded=-4)) if hasattr(E, "deepcopy") else E.Settings._clean(dict(E.Settings.DEFAULTS, cool_remind="x", cool_reminded=-4))

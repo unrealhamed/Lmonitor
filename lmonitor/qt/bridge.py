@@ -649,7 +649,7 @@ class Bridge(QObject):
                     was = b.safe_active
                     if b.safe_tick() != was:            # anti-cheat safe mode switched
                         self._wake.set()
-                    b.ensure_fps(fps_in_bar or (hud and b.hud_wants_fps()))
+                    b.ensure_fps()
                     if self._ui_visible and not self._nu_first and now - self._born > 12:
                         self._nu_first = b.usage_first_read()
                     if b.game_tick():                   # a game started / ended

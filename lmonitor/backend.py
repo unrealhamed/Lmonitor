@@ -1580,7 +1580,6 @@ class Backend:
         cols = dict(Theme.OVERLAY_GROUPS)
         c, g = Theme.brand(*self.vendors(), 2)      # 1.43.0: the makers' own colours, light enough for small text on dark glass
         cols.update({k: v for k, v in (("CPU", c), ("GPU", g)) if v})
-        cols.update(Theme.palette(self.settings["palette"]) or {})
         return cols
 
     # ---- overlay
@@ -1619,7 +1618,7 @@ class Backend:
         """Settings changed: read the sensors again on the next round."""
         self._sys_t = 0.0
 
-    def ensure_fps(self, overlay_wants_fps):
+    def ensure_fps(self):
         """PresentMon runs all the time: every game is recorded (1.42.0: no switch for it any more).
         Retried at most every 10 seconds."""
         self._fps_watch(True)
@@ -1906,7 +1905,7 @@ class Backend:
                 use, temp, pw, clk, mem = self.gpu.read(self.HUD_FAST, nvml_only=True)
                 self._fast_more = {"g_clk": clk, "g_mem": list(mem) if mem else None}
                 if self.gpu.available:
-                    vals.update(g_use=use, g_temp=temp, g_pow=pw, g_hot=self.gpu.hot())
+                    vals.update(g_use=use, g_temp=temp, g_pow=pw)
                 # CPU usage from GetSystemTimes (own counters, one cheap call: CpuLoad), RAM from
                 # one call too: both really read 4 times a second
                 if self._hud_load is None:
@@ -1915,7 +1914,10 @@ class Backend:
                 self._hud_cpu.append(self._hud_load.read())
                 vals["c_use"] = sum(self._hud_cpu) / len(self._hud_cpu)
                 vals["r_use"] = psutil.virtual_memory().percent
-                vals["net_down"], vals["net_up"] = self._net_now()
+                if self.graph_fast:                 # only pages of the window show these two; with an overlay alone once a second is enough
+                    if self.gpu.available:
+                        vals["g_hot"] = self.gpu.hot()
+                    vals["net_down"], vals["net_up"] = self._net_now()
                 if self.yourpc_open:                # Home / Hardware: the rest of their numbers
                     self._fast_more.update(drives=self._disk_now(), ram_gb=psutil.virtual_memory().used / 1024 ** 3)
             except Exception:

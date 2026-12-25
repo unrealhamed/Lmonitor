@@ -166,7 +166,6 @@ chk("PC check: number labels and sentences in both languages", all(x[0] and x[1]
 
 # ---- PC check: one button, one check
 import threading
-import time
 import types
 from lmonitor.qt.tools import Tools
 seen = []

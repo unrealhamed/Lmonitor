@@ -64,10 +64,9 @@ def load_old(raw):
     json.dump(raw, open(p, "w", encoding="utf-8"))
     return S()
 s = load_old({"ui_theme": "day", "ui_accent": "teal", "ui_scale": 120, "ui_radius": "sharp", "ui_font": "Tahoma",
-              "ui_hue": 40, "look": "glass", "bg": "wine", "value_color": "amber", "weight": "normal", "language": "fa"})
+              "ui_hue": 40, "look": "glass", "bg": "wine", "value_color": "amber", "palette": "neon", "weight": "normal", "language": "fa"})
 chk("old light theme -> Light, teal -> Mint, 120 % -> 125 %", (s["ui_mode"], s["ui_accent"], s["ui_scale"]) == ("light", "mint", 125))
-chk("old overlay look -> the one look", (s["look"], s["bg"], s["value_color"], s["weight"], s["label_weight"])
-    == ("dark", "black", "white", "bold", "bold"))
+chk("old overlay looks are not carried on", not any(k in s.data for k in ("look", "bg", "palette", "value_color", "weight", "label_weight")))
 chk("other settings kept", s["language"] == "fa")
 chk("removed keys are not carried on", not any(k in s.data for k in ("ui_theme", "ui_radius", "ui_font", "ui_hue")))
 s = load_old({"ui_theme": "crimson", "ui_accent": "custom", "ui_scale": 90})
@@ -117,7 +116,7 @@ for old in ("HwCard", "Ring", "StatCard", "UsageBar", "PerfChart", "Dot", "Gauge
         chk("unused component removed: " + old, False)
 chk("unused old components removed", True)
 fa = qml("Lmonitor", "fa.js")
-need = ("This PC", "Up time", "Battery", "Power plan", "Light", "Dark", "Text and button size", "Usage history", "Since start-up")
+need = ("This PC", "Battery", "Light", "Dark", "Text and button size", "Since start-up")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 chk("version 1.19.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 19, 0))

@@ -9,7 +9,7 @@
   on stage): error.log 'Cannot assign to non-existent property "laterVersion"' and the bar stayed.
 - SessionsPage.qml: opening a game rebuilt the list and deleted the clicked row mid-click:
   error.log "page is not defined" / "Cannot read property 'pick' of undefined"."""
-import os as _os, sys, types, hashlib, json
+import os as _os, sys, types, hashlib
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from srcread import engine_source

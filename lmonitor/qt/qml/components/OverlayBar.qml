@@ -176,7 +176,6 @@ Item {
         visible: !bar.horizontal
         x: glass.x; y: glass.y
         readonly property real nameW: Math.round(34 * bar.k)
-        property real valW: 0
         move: bar.reorder ? glide : null
         Repeater {
             model: bar.horizontal ? null : lm

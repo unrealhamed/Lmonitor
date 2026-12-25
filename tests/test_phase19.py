@@ -1,9 +1,8 @@
 import os as _os
-import sys, io, contextlib, time, json
+import sys, time, json
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "stubs"))
 sys.modules["tkinter"] = None
-import lmonitor.engine as m
 ok = bad = 0
 def chk(name, cond):
     global ok, bad
@@ -87,7 +86,7 @@ started = []
 b.fps.start = lambda: started.append(1)
 b.fps.stop = lambda: started.append(0)
 b._fps_try = 0
-b.ensure_fps(True); b.ensure_fps(True)
+b.ensure_fps(); b.ensure_fps()
 chk("PresentMon start is retried at most every 10 s", started == [1])
 b.close()
 print(f"phase19: {ok} ok, {bad} failed")

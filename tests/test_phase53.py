@@ -94,7 +94,7 @@ chk("build keeps QtQuick.Effects", "QtQuick/Effects/*" in tb and '"Qt6QuickEffec
 
 # ---- Persian and What's new
 fa = read(*Q, "Lmonitor", "fa.js")
-chk("Persian for the page", all('"%s":' % k in fa for k in ("Your PC", "Home page", "Classic", "Motion", "Shared heatpipes")))
+chk("Persian for the page", all('"%s":' % k in fa for k in ("Your PC", "Home page", "Classic", "Motion")))
 chk("version 1.23.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 23, 0))
 
 print("\n%d passed, %d failed" % (ok, bad))

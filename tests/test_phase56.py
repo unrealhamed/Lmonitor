@@ -1,6 +1,6 @@
 """v1.24.0 (3D parts removed in 1.28.0) - shaped like the model family / motherboard size, design M
 cards, storage row, CPU <-> GPU inside the laptop picture."""
-import os as _os, sys, json
+import os as _os, sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))

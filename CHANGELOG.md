@@ -31,7 +31,11 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Sessions: everything a session can do (compare, share as a picture, note, name, pick several, delete) is in its right-click menu; "Compare", the picture button and "..." over the
   report are gone. The guided tour shows it
 - Sessions: the bar under "Why was it like this?" says what it shows, and is there only when more than one thing decided the FPS
-- Guided tour: also tells about the key that marks a moment
+- Guided tour and What's new: much shorter, one line each
+- Graphs: every line has a colour of its own again; the usage lines carry the makers' colours
+- Settings > Keyboard: a small + stands between the keys; "Num +" is shown as one key
+- Overlay: colours for the names that could no longer be changed since 1.42.0 are gone; the makers' colours are used
+- Graph overlay: a little lighter, it no longer reads the network it does not show
 - Sessions: small icons under the graph show sudden drops, slow-downs by heat, a game that was closed and your own marks; the mouse shows the time, the FPS and what happened.
   A dashed line shows what is usual for the game
 - Sessions: pauses, loading and menus are hatched on the graph and left out of every number

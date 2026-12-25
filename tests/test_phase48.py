@@ -50,7 +50,6 @@ b.name_program("x.exe", "y" * 100)
 chk("at most 60 letters", len(b.settings["game_names"]["x.exe"]) == 60)
 
 # ---- how Windows showed the game
-import threading
 E.WinApi.foreground_pid = staticmethod(lambda: 4242)
 class Out:
     def __iter__(self):
@@ -74,6 +73,7 @@ class G:
     def display_name(self): return "gpu"
 class Cpu:
     name = "cpu"
+c.update(fps=[145.0] * 40, fg=[True] * 40)               # really played (1.43.0: a session without play is not kept)
 rec = E.SessionRecorder(m, Cpu(), G(), st)
 sid = rec._save(fake_cur, time.time(), live=False)
 saved = next(x["summary"] for x in st.list() if x["id"] == sid)

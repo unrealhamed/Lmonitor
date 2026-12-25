@@ -150,7 +150,6 @@ s = NS(_ov_rev=0, got=[], host=NS(wanted=lambda: True), _last_texts={"g_use": ("
 Bridge._overlay_now(s)
 chk("the new look has every number at once, the newest ones first", s._ov_rev == 1 and s.got == [{"g_use": ("50%", None), "c_temp": ("60°C", None)}])
 from lmonitor.qt.overlay import _Slide
-from PySide6.QtCore import QRect
 mk = lambda x, on: NS(win=NS(isVisible=lambda: on, width=lambda: 100, height=lambda: 50), wanted=lambda: not on, _target=lambda: (x, 0))
 new, out, far = mk(0, False), mk(20, True), mk(500, True)
 new.bridge = NS(host=new, hud_hosts=[out]); a = _Slide._must_wait(new); new.bridge.hud_hosts = [far]

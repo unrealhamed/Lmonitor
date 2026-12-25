@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
 """1.41.1 fixes from the reference: one source for fans / today's traffic / "readable", the baseline's words in the PC
 check, two graph overlays in line, short suggestions."""
-import os, re, sys, time
+import os, sys, time
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import lmonitor.engine as E
 from lmonitor.engine import NetUsage, Missing, PartGrades, CoolingSmart, Insights
 from lmonitor.backend import Backend
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

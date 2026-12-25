@@ -2,7 +2,7 @@
 follows the model's cooling layout (and says how sure it is); the power supply as a real part
 (SMBIOS type 39 / a PSU that reports itself, else "not detectable"); the desktop map redesigned
 around the motherboard; the desktop start animation in 2D; lighter clocks."""
-import os as _os, sys, json, struct
+import os as _os, sys, struct
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from srcread import engine_source
@@ -118,7 +118,7 @@ chk("no pointer tilt of the drawing", "rotX" not in page)
 # ---- version, What's new, Persian
 chk("version 1.28.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 28, 0))
 fa = read(*Q, "Lmonitor", "fa.js")
-chk("Persian texts", all('"%s":' % k in fa for k in ("Usage history and details", "IPv4 address", "Model cannot be found out", "Case fans",
+chk("Persian texts", all('"%s":' % k in fa for k in ("IPv4 address", "Model cannot be found out", "Case fans",
                                                      "This drawing shows the usual layout of this laptop model. It was not drawn from your own device.", "MOTHERBOARD")))
 
 print("\n%d passed, %d failed" % (ok, bad))

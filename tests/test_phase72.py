@@ -42,7 +42,7 @@ from lmonitor.engine import Metrics, Theme
 s = St(order=Metrics.default_order(), ov_design="card")
 fake = types.SimpleNamespace(settings=s, value_hex=Backend.value_hex, overlay_parts=Backend.overlay_parts,
                              group_colors=lambda: {"FPS": Theme.WHITE, "GPU": "#76b900", "CPU": "#0071c5",
-                                                   "RAM": Theme.GRAY},
+                                                   "RAM": "#b0b0b0"},
                              overlay_model=types.SimpleNamespace(simple=False), fps=types.SimpleNamespace(alive=True), off_now=set())
 T = {"fps": ("120", None), "ft": ("8.3 ms", None), "c_use": ("88%", None), "c_temp": ("67°C", None),
      "g_use": ("69%", None), "g_temp": ("63°C", None), "r_use": ("27%", None), "r_amt": ("4.3/16GB", None),
@@ -55,7 +55,7 @@ chk("overlay_view: missing values are one dash", Backend.overlay_view(fake, {})[
 
 # ---- 2. the card renders like the picture
 _os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QUrl, QTimer, QObject, Property, Signal
+from PySide6.QtCore import QUrl, QObject, Property, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickView
 app = QGuiApplication.instance() or QGuiApplication(sys.argv)

@@ -1,6 +1,6 @@
 """v1.31.4 - the Card redrawn as design "B - Widget" (picked by the user from three
 mockups), and the Persian title of the required-update window kept inside its box."""
-import os as _os, sys, time
+import os as _os, sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))

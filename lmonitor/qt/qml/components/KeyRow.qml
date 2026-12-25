@@ -38,7 +38,10 @@ ListRow {
                 id: caps
                 anchors.verticalCenter: parent.verticalCenter; spacing: 4; layoutDirection: Tr.rtl ? Qt.RightToLeft : Qt.LeftToRight
                 Repeater {
-                    model: root.wait ? ["…"] : (root.ask ? root.pick.key : root.cur).split("+")
+                    model: root.wait ? ["…"] : (root.ask ? root.pick.key : root.cur).split(/\+(?=.)/)          // ("Num +" is one key)
+                    Row {
+                    spacing: 4; layoutDirection: caps.layoutDirection
+                    Text { visible: index > 0; anchors.verticalCenter: parent.verticalCenter; text: "+"; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
                     Rectangle {                  // one key cap
                         width: Math.max(34, capT.implicitWidth + 18); height: 30; radius: 8
                         color: Tokens.well; border.width: root.wait ? 1.5 : 1; border.color: root.wait ? Tokens.accent : Tokens.lineStrong
@@ -50,6 +53,7 @@ ListRow {
                             NumberAnimation { to: 0.55; duration: 600; easing.type: Easing.InOutSine }
                             NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutSine }
                         }
+                    }
                     }
                 }
             }

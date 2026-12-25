@@ -1,7 +1,7 @@
 """v1.28.2 - desktop map label sizes; fan speeds in both overlays; FPS that follows the newest
 frames (no 4.5 s lag / 5 s hold); charts without holes or steps (fresh values only, the overlay
 thread woken at once); a shared chart clock that steps only as often as a line moves."""
-import os as _os, sys, types, time
+import os as _os, sys, types
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from srcread import engine_source

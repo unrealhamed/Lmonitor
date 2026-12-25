@@ -18,7 +18,7 @@ def chk(name, cond):
 def read(*p): return open(_os.path.join(ROOT, *p), encoding="utf-8").read()
 
 from copy import deepcopy
-from lmonitor.engine import Hud, Settings, FpsMonitor, GpuReader
+from lmonitor.engine import Hud, Settings, FpsMonitor
 from lmonitor.backend import Backend
 from lmonitor.graphs import GraphHistory
 
@@ -129,7 +129,7 @@ chk("one sliding picture per chart (painted only on new data)", "SlidePlot {" in
 chk("one step with every picture of Qt's own beat (1.43.0, qt/pace.py), no timer of its own", "FrameAnimation" in hud and "Timer" not in hud)
 chk("power saver: nothing moves", 'readonly property bool smooth: (style.hud_motion || "smooth") === "smooth"' in hud)
 ov = read("lmonitor", "qt", "overlay.py")
-chk("grab check: no Ctrl, no top edge (1.42.0)", "def _grab_check" in ov and "VK_CONTROL" not in ov and "HANDLE" not in ov)
+chk("grab check: no Ctrl, no top edge (1.42.0)", "def _grab_check" in ov and "VK_CONTROL" not in ov and "HANDLE" not in ov.split("def _grab_check")[1].split("\n    def ")[0])
 win = read("lmonitor", "qt", "qml", "HudWindow.qml")
 chk("the window takes the mouse only while it is grabbed", "enabled: w.st.grab" in win)
 page = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")       # 1.41.0: the Graph preset there

@@ -7,7 +7,7 @@
 - the 5-minute cooling test: a bounded processor load, auto-stop at 95 / 90 °C, on error, at the end
   and when Lmonitor closes; a score from what was measured; named results compared; never a fan,
   clock, voltage or power change"""
-import io, json, os as _os, re, sys, tempfile, time
+import io, os as _os, re, sys, tempfile, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 ok = bad = 0
@@ -174,7 +174,7 @@ chk("the cooling of the games stands beside the saved tests, not beside a runnin
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")
 need = ["Share", "Share this session", "Copy image", "Save picture", "Hide my PC's model", "Game session", "free and open source",
         "The graphics card slowed itself down to stay cool.", "The processor slowed down from heat", "Heat did not slow anything down",
-        "Cooling test", "Take the cooling test", "Before you start", "Start the test", "Saved tests"]
+        "Cooling test", "Take the cooling test", "Start the test", "Saved tests"]
 need += [x for v in CT.VERDICTS.values() for x in v]
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)

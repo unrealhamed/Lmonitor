@@ -1,5 +1,5 @@
 """Visual review round (1.42.0): what the review found and a test can hold on to."""
-import json, os, sys, tempfile
+import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [ROOT, os.path.join(ROOT, "tests", "stubs")]
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 bad = 0

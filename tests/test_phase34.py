@@ -9,7 +9,7 @@
 2. Graphs page: after another page was open for a few seconds, the real-time charts came
    back with a hole (nothing filled the real-time history while no real-time chart or
    graph overlay was on). The once-a-second reading now fills it."""
-import os as _os, sys, time, threading
+import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))

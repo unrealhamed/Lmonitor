@@ -55,7 +55,7 @@ v = S.verdict({"main": "cap", "cap": {"fps": 60, "kind": "limit"}, "share": {"ca
 chk("one short verdict, one kind of digits", v[0] == "Mostly smooth, but the game slowed down once. The game was locked at 60 FPS."
     and v[1] == "بیشتر وقت روان بود، ولی بازی یک بار کند شد. بازی روی 60 FPS قفل بود.")
 chk("older saved sentences shown in today's words", "SessionSmart.today(s, sm.get(" in be)
-chk("list: start-end and length", '"end": time.strftime("%H:%M"' in be and '"dur": self.total_time(s["duration"])' in be)
+chk("list: start-end and length", '"end": time.strftime("%H:%M"' in be and '"dur": self.total_time(s["duration"] if sm.get("live") else self._real_secs(sm))' in be)
 chk("details: no rows repeating the top numbers", all(x["label"] not in ("Average FPS", "1% Low", "Stutter", "Hottest") for g in E.SessionView.measures(dict(low01=50.0, ft=[10.0, 14.0, 20.0], frames=9, c_use=[30, 60], c_temp=[50, 70]))["groups"] for x in g["items"]))
 sp = read(*Q, "pages", "SessionsPage.qml")
 chk("no duplicate tips", "(page.rep.tips || []).length ? page.rep.tips.map" in sp and ": (page.rep.whatif || [])" in sp)

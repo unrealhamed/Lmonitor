@@ -1,7 +1,7 @@
 """1.41.1, fixes from the second app reference: nice axis steps with their units, local 24-hour times, friendly monitor
 names, previews without "N/A", the share card's clipped frame time, the noise rule and verdict of the cooling
 comparison, honest endings of "Checking...", drive names, storage / battery bars of the PC check."""
-import json, os as _os, re, sys, tempfile, time
+import json, os as _os, re, sys, time
 _os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import lmonitor.engine as E

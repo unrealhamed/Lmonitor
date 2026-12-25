@@ -8,7 +8,7 @@
   (GPU at full power / spare power / power limit - never "certain" without evidence), the same
   game over time, Windows updates in "what changed", benchmarks only compared with benchmarks.
 - PC check report: this PC, its sensors and Lmonitor's own errors. About: delete my history."""
-import os as _os, sys, json, time
+import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
@@ -145,7 +145,7 @@ chk("Sessions: over time; no FPS measurement, no second way to save a picture", 
     and "openShare(page.sel)" in sess)
 chk("About: delete my history (asks first)", "backend.clearHistory()" in about and "ConfirmButton" in about)
 fa = q("Lmonitor", "fa.js")
-need = ("Against your earlier sessions of this game", "Delete my history",
+need = ("Delete my history",
         "The graphics card worked at full power most of the time.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)

@@ -2,13 +2,13 @@
 switched off stays off, damaged databases, updates with any Windows user name, no made-up zero,
 the graphics driver restarting, laptops without a known case type, honest drawings, no helper
 program left behind."""
-import os as _os, sys, json, tempfile, time, subprocess, hashlib, random, sqlite3
+import os as _os, sys, json, tempfile, time, subprocess, random
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
 from srcread import engine_source
 import lmonitor.engine as E
 from lmonitor import updater as U
-from lmonitor.hardware import hardware_layout as H, partitions as P
+from lmonitor.hardware import hardware_layout as H
 ok = bad = 0
 def chk(name, cond):
     global ok, bad

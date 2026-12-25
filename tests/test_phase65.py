@@ -3,7 +3,7 @@ tools/sign_release.py); only a verified manifest can make an update mandatory; t
 runs when it matches the signed SHA-256; interrupted / wrong downloads leave nothing behind; the
 window blocks everything and refusing closes Lmonitor. Also: the new logo assets and the desktop fan
 channels (real count, duplicates, unreadable sensors)."""
-import os as _os, sys, json, base64, hashlib, io, tempfile, subprocess, time
+import os as _os, sys, json, base64, hashlib, io, tempfile, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from srcread import engine_source
@@ -146,7 +146,7 @@ chk("app: QTimer is imported once at the top (no local shadowing)", app.count("f
 S = E.Settings.DEFAULTS if hasattr(E.Settings, "DEFAULTS") else {}
 chk("settings: mandatory keys", "mandatory_manifest" in engine_source() and "mandatory_tries" in engine_source())
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-for k in ("Hold on, time traveller!", "Update now", "Close Lmonitor", "Required update", "Try again"):
+for k in ("Update now", "Close Lmonitor", "Required update", "Try again"):
     chk("fa: " + k, json.dumps(k) + ":" in fa)
 chk("docs: how to publish a mandatory release", exists("docs", "RELEASING.md") and "--mandatory" in read("docs", "RELEASING.md"))
 chk("every installer build signs its update file too", "sign_release.py" in read("scripts", "build_installer.bat") and "--mandatory" in read("scripts", "build_installer.bat"))

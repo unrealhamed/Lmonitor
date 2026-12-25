@@ -16,7 +16,6 @@ Item {
     property real hi: 0
     property string unit: ""
     property int minutes: 0
-    property var labels: []                 // 1.41.0: a name for each point (months, days) instead of "minute N" in the tip
     property bool bare: false               // 1.41.0: a small trend - the line only, no scale (the values are in the tip)
     property real reveal: 1                 // 0..1 of the width that is shown
     // where each reading stands, 0..1 of the width (a running test: its real time on an axis that is longer still);
@@ -253,7 +252,7 @@ Item {
                 Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
                 Column { id: tip; x: 9; y: 6; spacing: 2
                          Text { text: root.span > 0 ? "\u2066" + root.clock((ma.icon >= 0 ? root.icons[ma.icon].all[0].at : root.pos(ma.at, ma.first.length)) * root.span) + "\u2069"
-                                      : (root.labels || []).length > ma.at ? Tr.t(root.labels[ma.at]) : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
+                                      : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
                          Repeater { model: (root.series || []).length
                                     Row { spacing: 6; visible: !ma.part || ((root.series || [])[index] || [])[ma.at] != null
                                           Rectangle { width: 8; height: 8; radius: 4; color: root.colors[index] || Tokens.blue; anchors.verticalCenter: parent.verticalCenter }

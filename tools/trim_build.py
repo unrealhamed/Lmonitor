@@ -6,6 +6,7 @@ PyInstaller copies every Qt module, including the web browser engine (about 200 
 The list below is what the program really loads while every page is open.
 """
 import fnmatch
+import glob
 import os
 import shutil
 import subprocess
@@ -59,6 +60,8 @@ def trim(folder):
         shutil.rmtree(os.path.join(qt, name), ignore_errors=True)
     prune(os.path.join(qt, "plugins"), KEEP_PLUGINS)
     prune(os.path.join(qt, "qml"), KEEP_QML)
+    for f in glob.glob(os.path.join(folder, "_internal", "pythonnet", "runtime", "*.xml")):      # help texts for programmers
+        os.remove(f)
     print("trimmed %d MB -> %d MB" % (before / 2**20, size(folder) / 2**20))
 
 

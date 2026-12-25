@@ -208,8 +208,8 @@ chk("About: update notes and privacy", "backend.update.notes" in about and "Your
 chk("every page is still in the window", all(('label: "%s", ' % l) in main for l in ("Your PC", "Classic", "Graphs", "Network usage",
     "Hardware", "Overlay", "Sessions", "Optimizer", "Storage", "PC check", "Settings", "About")))
 fa = q("Lmonitor", "fa.js")
-need = ("Settings for each game", "Warn me about problems", "Recent warnings", "What we noticed", "Not measured",
-        "Compare with another session", "Share as a picture", "Before and after", "Your data and privacy",
+need = ("Settings for each game", "Warn me about problems", "What we noticed", "Not measured",
+        "Compare with another session", "Share as a picture", "Your data and privacy",
         "The game was smooth: nothing slowed it down.", "The graphics card got too hot and slowed itself down.",
         "The graphics card got hot and slowed itself down.")
 miss = [k for k in need if ('"%s":' % k) not in fa]

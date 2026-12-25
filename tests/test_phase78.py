@@ -90,7 +90,6 @@ chk("every request of the updater uses it", "context=_context()" in read("lmonit
 chk("the build carries certifi and its license note", "--collect-data certifi" in read("scripts", "build_app.bat") and "certifi" in read("docs", "licenses", "NOTICES.txt") and "certifi" in read("tools", "collect_licenses.py"))
 ab = read("lmonitor", "qt", "qml", "pages", "About.qml")
 chk("no 'Could not check: Could not check:'", 'return str(e) or type(e).__name__' in read("lmonitor", "qt", "bridge.py") and '"Download failed: ") === 0' in ab)
-import json as _js
 T = H.load_chassis()
 lap = T["laptop"]
 fams = [m["layout"] for m in T["models"]["list"]]

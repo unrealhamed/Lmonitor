@@ -1,5 +1,5 @@
 import os as _os
-import sys, io, contextlib, time, subprocess, textwrap, json
+import sys, json
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 from srcread import engine_source
 sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "stubs"))
@@ -50,12 +50,11 @@ v = b.overlay_view(b.overlay_read())
 chk("hidden items vanish; a saved order is applied (missing groups appended)", [g["name"] for g in v["groups"]][:2] == ["NET", "CPU"] and "g_temp" not in [i["key"] for g in v["groups"] for i in g["items"]])
 chk("unknown metric key refused", b.set_show("nope", True) is False)
 texts = {"g_use": ("90%", "#ff0000"), "c_use": ("5%", None)}
-b.settings.reset(); every(); b.set_setting("value_color", "amber")      # 1.19: one look - white values
+b.settings.reset(); every()
 v = b.overlay_view(texts)
 v2 = b.overlay_view(texts, off=("g_use",))
 cols = {i["key"]: i["off"] for g in v2["groups"] for i in g["items"]}
-chk("only what is off is marked (1.43.0), normal values are white", cols["g_use"] and not cols["c_use"]
-    and b.settings["value_color"] == "white")
+chk("only what is off is marked (1.43.0), normal values are white", cols["g_use"] and not cols["c_use"])
 chk("missing reading shows one dash, never a number", {i["key"]: i["text"] for g in v["groups"] for i in g["items"]}["g_temp"] == "\u2014")
 b.settings.reset()
 chk("settings go through the engine's validation", b.set_setting("text", 99) and b.settings["text"] == 18 and b.set_setting("pos", "evil") and b.settings["pos"] == "left" and b.set_setting("bogus", 1) is False)

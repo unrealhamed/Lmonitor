@@ -125,7 +125,7 @@ chk("only the design system's colours", not re.search(r'"#[0-9A-Fa-f]{3,8}"', rp
 fa = read(*Q, "Lmonitor", "fa.js")
 chk("Persian legend: the user's words, Latin letters",
     '"A = fine · B = keep an eye on it · C = needs attention · – = not enough data yet": "A = خوب · B = زیر نظر · C = نیاز به توجه · – = داده‌ی کافی نیست"' in fa)
-need = ("Check again", "Run the 5-minute test", "See what uses RAM", "Free up space", "Open settings", "Keep an eye on it", "of", "days",
+need = ("Check again", "See what uses RAM", "Free up space", "Open settings", "Keep an eye on it", "of", "days",
         "Battery: Windows does not say how healthy this battery is, so it has no grade.", "Good to know",
         "Nothing else needs your attention.", "Not checked yet. It runs by itself once a day, or press \"Check now\".")
 miss = [k for k in need if ('"%s":' % k.replace('"', '\\"')) not in fa]

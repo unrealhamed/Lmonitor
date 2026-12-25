@@ -110,7 +110,7 @@ chk("HUD size depends on settings only", "info" not in size_part and "series" no
 chk("the graph overlay's clock runs only while it moves on screen (its rate: qt/pace.py)", "running: hud.smooth && hud.visible" in read("lmonitor", "qt", "qml", "components", "GraphHud.qml"))
 br = read("lmonitor", "qt", "bridge.py")
 chk("HUD data once per reading (not per loop)", "if b.hud_tick():" in br)
-chk("PresentMon starts when the HUD shows FPS", "hud and b.hud_wants_fps()" in br)
+chk("PresentMon runs all the time: every game is recorded (1.42.0)", "b.ensure_fps()" in br)
 app = read("lmonitor", "qt", "app.py")
 chk("app loads the graph overlay window", "HudWindow.qml" in app and "HudHost" in app)
 main = read("lmonitor", "qt", "qml", "Main.qml")

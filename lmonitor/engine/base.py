@@ -51,7 +51,6 @@ class Theme:
     YELLOW = "#ffd400"
     RED = "#ff3b30"
     DARKRED = "#b00020"
-    GRAY = "#b0b0b0"
     # 1.43.0: a graphics card or processor is drawn in its maker's colour everywhere (user). (dark mode, light mode: NVIDIA's green
     # is too pale on white, on the overlays' dark glass as small text: Intel's blue and AMD's red are too dark there)
     BRANDS = {"nvidia": ("#76B900", "#568700", "#76B900"), "amd": ("#ED1C24", "#D5141B", "#FF5C62"), "intel": ("#0071C5", "#0071C5", "#2A9DF4")}
@@ -66,40 +65,10 @@ class Theme:
 
     GRAPH_POINTS = 300      # frames shown in the frametime graph
 
-    # ---- overlay backgrounds: (key, menu name, color); None = from the accent
-    OVERLAY_BGS = (("black", "Black", "#101010"),
-                   ("graphite", "Graphite", "#1b1d23"),
-                   ("slate", "Slate", "#232a35"),
-                   ("midnight", "Midnight", "#0e1526"),
-                   ("ocean", "Ocean", "#0b2230"),
-                   ("forest", "Forest", "#0f1f17"),
-                   ("wine", "Wine", "#24101a"),
-                   ("violet", "Violet", "#1c1233"),
-                   ("ember", "Ember", "#2a160c"),
-                   ("accent", "Accent", None))
-
-    # ---- overlay label colors: (key, menu name, {group: color}); None = auto
-    VALUE_COLORS = (("white", "White", "#ffffff"), ("soft", "Soft", "#d9d9e0"),
-                    ("cyan", "Cyan", "#7fe3ff"), ("lime", "Lime", "#b6ff6a"),
-                    ("amber", "Amber", "#ffd166"), ("accent", "Accent", None))
+    # ---- the colours of the overlays' group names
     OVERLAY_GROUPS = {"FPS": "#ffffff", "GPU": "#7ee36a", "CPU": "#5fb0ff", "RAM": "#b0b0b0", "NET": "#5ac8fa",
                       "FAN": "#3fd0c2"}              # GPU and CPU: when the maker is unknown (BRANDS); none is yellow or orange, that is OVERLAY_OFF's place
     OVERLAY_OFF = "#ffb14a"                          # the one alarm colour: what is off right now
-    OVERLAY_PALETTES = (
-        ("auto", "Auto", None),
-        ("mono", "Mono", {"FPS": "#ffffff", "GPU": "#e4e4e4", "CPU": "#c8c8c8",
-                          "RAM": "#acacac", "NET": "#909090"}),
-        ("neon", "Neon", {"FPS": "#ffffff", "GPU": "#39ff88", "CPU": "#35d6ff",
-                          "RAM": "#ff5ce1", "NET": "#ffe14d"}),
-        ("sunset", "Sunset", {"FPS": "#fff1e0", "GPU": "#ff7a45",
-                              "CPU": "#ffb454", "RAM": "#ff5f8f",
-                              "NET": "#c792ea"}),
-        ("ocean", "Ocean", {"FPS": "#e8f7ff", "GPU": "#4cc9f0",
-                            "CPU": "#6ea8ff", "RAM": "#7ae7c7",
-                            "NET": "#b8c0ff"}),
-        ("candy", "Candy", {"FPS": "#ffffff", "GPU": "#ffadad",
-                            "CPU": "#ffd6a5", "RAM": "#caffbf",
-                            "NET": "#9bf6ff"}))
 
     # ---- main window (colors that do not depend on the GPU vendor)
     SUB = "#9a9aa8"
@@ -171,22 +140,6 @@ class Theme:
         d["accentHover"] = cls.mix(base, "#000000" if d["light"] else "#FFFFFF", 0.14)
         d["accentText"] = cls._on_color(base)
         return d
-
-    @classmethod
-    def palette(cls, key):
-        """{group: color} of an overlay label palette (None = automatic)."""
-        for k, _, cols in cls.OVERLAY_PALETTES:
-            if k == key:
-                return cols
-        return None
-
-    @classmethod
-    def overlay_bg(cls, key):
-        """#rrggbb of an overlay background name."""
-        for k, _, color in cls.OVERLAY_BGS:
-            if k == key:
-                return color
-        return cls.BG
 
     @staticmethod
     def mix(c1, c2, t):
@@ -279,7 +232,6 @@ class Hud:
     MAX_ITEMS = len(ORDER)       # 1.42.0: every chart can be on (it was 6; more of them make more columns)
     POS = ("tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br", "custom")
     SIZES = ("s", "m", "l")
-    STYLES = ("clean",)          # 1.41.0: the "gaming" look was removed; every graph overlay is clean
     WINDOWS = (0, 60)                       # time span of a chart: 0 = real time, or 1 minute
     REALTIME_SECONDS = 10                   # real time: the last 10 s, read 4 times a second
     CAPSULE_SECONDS = 6                     # 1.43.0: the graph overlay's small capsules: 10 s in 84 pixels crept
@@ -477,7 +429,6 @@ def db_open(path, schema):
 # =============================================================== Settings
 class Settings:
     POS = ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br", "custom"]    # the first three: the top edge
-    LOOKS = ["dark", "glass"]
     DESIGNS = ("bar", "card")      # 1.31.0: the overlay's design (see OverlayCard.qml)
     REFRESH = (1, 2, 5)    # seconds: how often the window's live data updates
     DEFAULTS = {"pos": "left", "x": None, "y": None, "monitor": "primary",
@@ -492,14 +443,12 @@ class Settings:
                 "ov_side": "",               # 1.43.0: the side a dragged bar holds on to (OverlayHost.side); "" = not known
                 "bar_open": False,          # 1.43.0: the Simple bar always open (it opens by itself when something is off)
                 "text": 11, "graph": 100, "alpha": 60, "on": True,
-                "look": "dark", "bg": "black",
-                "palette": "auto", "net_unit": "bytes",
+                "net_unit": "bytes",
                 "ui_mode": "light", "ui_accent": "blue",
                 "overlay_key": "F9",        # 1.42.0: the key that turns the overlay on and off (engine/hotkey.py)
                 "mark_key": "Ctrl+Shift+M",         # 1.43.0: the key that marks a moment on the graph of the running game's session
                 "language": "en",
-                "font": "Consolas", "weight": "bold", "label_weight": "bold",
-                "value_color": "white",
+                "font": "Consolas",
                 # graph overlay (HUD) - see class Hud
                 "hud_on": False, "hud_items": ["fps", "ft", "g_temp", "c_temp"],
                 "hud_pos": "tr", "hud_x": None, "hud_y": None, "hud_monitor": "primary",
@@ -710,10 +659,7 @@ class Settings:
         cfg = deepcopy(self.DEFAULTS)
         try:
             for k in ("pos", "x", "y", "ov_side", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha", "on",
-                      "look", "bg", "monitor", "refresh",
-                      "palette", "net_unit",
-                      "font", "weight",
-                      "label_weight", "value_color", "language", "hud_on", "hud_items",
+                      "monitor", "refresh", "net_unit", "font", "language", "hud_on", "hud_items",
                       "hud_pos", "hud_x", "hud_y", "hud_monitor", "hud_size",
                       "hud_theme", "hud_alpha", "hud_window", "hud_motion"):
                 if k in raw:
@@ -782,12 +728,6 @@ class Settings:
             cfg["monitor"] = "primary"
         if cfg["refresh"] not in cls.REFRESH:
             cfg["refresh"] = 1
-        if cfg["look"] not in cls.LOOKS:
-            cfg["look"] = "dark"
-        if cfg["bg"] not in [k for k, _, _ in Theme.OVERLAY_BGS]:
-            cfg["bg"] = "black"
-        if cfg["palette"] not in [k for k, _, _ in Theme.OVERLAY_PALETTES]:
-            cfg["palette"] = "auto"
         if cfg["language"] not in ("en", "fa"):
             cfg["language"] = "en"
         if cfg["net_unit"] not in ("bytes", "bits"):
@@ -799,11 +739,6 @@ class Settings:
         if not isinstance(cfg["font"], str) or not cfg["font"].strip() \
                 or len(cfg["font"]) > 64 or any(ord(c) < 32 for c in cfg["font"]):
             cfg["font"] = "Consolas"
-        for k in ("weight", "label_weight"):
-            if cfg[k] not in ("normal", "bold"):
-                cfg[k] = "bold"
-        if cfg["value_color"] not in [k for k, _, _ in Theme.VALUE_COLORS]:
-            cfg["value_color"] = "white"
         if not isinstance(cfg["show"], dict):
             cfg["show"] = {k: True for k in Metrics.KEYS}
         cfg["show"] = {k: bool(cfg["show"].get(k, True)) for k in Metrics.KEYS}
@@ -886,9 +821,6 @@ class Settings:
             cfg["safe_mode"] = "auto"
         if cfg["ui_scale"] not in Theme.UI_SCALES or isinstance(cfg["ui_scale"], bool):
             cfg["ui_scale"] = 100
-        # the overlay bar has one look since 1.19 (dark, see-through; only the opacity is set)
-        cfg["look"], cfg["bg"], cfg["value_color"] = "dark", "black", "white"
-        cfg["weight"] = cfg["label_weight"] = "bold"
         if not isinstance(cfg["seen_version"], str) or len(cfg["seen_version"]) > 20:
             cfg["seen_version"] = ""
         if not isinstance(cfg.get("scan_ver"), str) or len(cfg["scan_ver"]) > 20:
@@ -978,7 +910,7 @@ class Settings:
     def reset_overlay(self):
         """The overlays' look, place and numbers back to the start. Everything else stays -> the changed keys.
         1.42.0: the look that is picked (Simple / Custom / Dashboard / Graph) stays the picked one."""
-        keys = [k for k in self.profile_keys() + ("look", "bg", "palette", "font", "weight", "label_weight", "value_color", "ov_custom")
+        keys = [k for k in self.profile_keys() + ("font", "ov_custom")
                 if k not in self.OVERLAY_STAY]
         for k in keys:
             self.data[k] = deepcopy(self.DEFAULTS[k])

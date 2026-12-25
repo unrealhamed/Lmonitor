@@ -2215,7 +2215,7 @@ class SessionSmart:
         fgen = len(fg_i) >= max(5, 0.3 * len([x for x in shown if x]))
         fps = [rfps[i] if fgen and rfps[i] else shown[i] for i in range(n)]
         core = [k if k is not None else u for k, u in zip(col("core"), cu)]       # older sessions: the average
-        fg, ac, io, hitch = col("fg"), col("ac"), col("io"), col("hitch")
+        ac, io, hitch = col("ac"), col("io"), col("hitch")
         ftm, sync = col("ft_med"), col("sync")
         plim, therm = col("g_plim"), col("g_therm")
         ct, ck = col("c_temp"), col("c_clk")
@@ -2608,10 +2608,6 @@ class SessionSmart:
             "battery": ("Running on the battery made it slower", "کار با باتری سرعت را کم کرده بود"),
             "bg": ("Another program (%s) was slowing the game", "یک برنامه‌ی دیگر (%s) بازی را کند می‌کرد"),
             "other": ("", "")}
-
-    @staticmethod
-    def _range(h):
-        return "%d–%d" % (h["lo"], h["hi"])
 
     @classmethod
     def roomy(cls, s):

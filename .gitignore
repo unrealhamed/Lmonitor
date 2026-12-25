@@ -54,6 +54,7 @@ docs/design/
 docs/reference/
 docs/PROPOSALS.md
 docs/REVIEW_*.md
+docs/AUDIT_LOG.md
 tools/review/
 docs/history/MIGRATION_PLAN.md
 docs/**/QA_REPORT*.md

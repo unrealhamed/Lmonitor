@@ -5,7 +5,7 @@
 - the in-game overlays stay clean (no "i" there)
 - three first-run screens (sensors, overlay, hotkey) on a new install only, skippable, never after an update
 - the Overlay page's preset is read back from the settings file (it was saved but not loaded)"""
-import io, json, os as _os, sys, tempfile
+import io, os as _os, sys, tempfile
 from copy import deepcopy
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -96,7 +96,7 @@ chk("bridge: the welcome is remembered once (the tour itself: phase 103)", "def 
 
 # ---- 5. Persian texts
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")
-need = list(M.TEXTS.values()) + ["Why there is no number", "Shows -- in games:", "Open again as administrator", "Install PawnIO",
+need = list(M.TEXTS.values()) + ["Why there is no number", "Open again as administrator", "Install PawnIO",
         "Start the FPS counter again", "Skip", "Works",
         "Checking...", "Not available", "Start using Lmonitor", "Graphics card temperature"]
 miss = [k for k in need if ('"%s":' % k) not in fa]

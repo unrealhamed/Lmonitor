@@ -1,6 +1,6 @@
 """v1.21.1 - Sessions: your own name for a session, the saved picture says where it is,
 small grey texts are bigger."""
-import os as _os, sys, json, time
+import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))

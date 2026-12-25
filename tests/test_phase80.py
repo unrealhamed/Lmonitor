@@ -3,7 +3,7 @@
 - the tool pages stop polling while nobody sees the window
 - a ticking recording clock does not rebuild the Sessions list every second
 - the overlay bar's timer is quick only when F9 / a slide / a drag needs it"""
-import os as _os, sys, re
+import os as _os, sys
 from types import SimpleNamespace as NS
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)

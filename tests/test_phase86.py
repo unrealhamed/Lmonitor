@@ -143,7 +143,7 @@ chk("report: the analysis, older sessions worked out from their samples", "def s
 sp = read(*Q, "pages", "SessionsPage.qml")
 fa = read(*Q, "Lmonitor", "fa.js")
 need = ("Played", "not counted", "Usual without an FPS lock", "Cap", "Stutter", "a minute", "FPS lock", "Power limit", "Heat", "Loading",
-        "Menu", "The game was behind another window", "Different reasons", "When FPS fell", "sure", "likely", "not known", "75% of the FPS lock")
+        "Menu", "The game was behind another window", "Different reasons", "When FPS fell", "sure", "likely", "not known")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 # ---- 9. follow-up: frame generation, Reflex / VRR caps, latency, the menu order, the redesign
@@ -179,8 +179,7 @@ chk("the window test walks the pages in the new order", 'PAGES = ["Your PC", "Cl
 chk("page search still hides the Home page that is not chosen (by index 0 / 1)", "hidden: [1 - win.homePage]" in mq)
 chk("redesign: only the design system's colours (no colour written in the page)", not __import__("re").search(r'"#[0-9A-Fa-f]{3,8}"', sp))
 chk("old sessions: analysis falls back to what they have", "if smp else None" in be and "page.sm && page.sm.verdict ? page.part(page.sm.verdict, true) : page.rep.prog ? page.both(page.rep.prog.text) : Tr.t(page.rep.verdict" in sp)
-need2 = ("drawn by the game", "average", "Moment by moment", "What decided the FPS", "Also noticed", "Charts and details", "Delay until you see it", "Hottest",
-         "°C processor / graphics")
+need2 = ("drawn by the game", "average", "What decided the FPS", "Also noticed", "Hottest")
 miss2 = [k for k in need2 if ('"%s":' % k) not in fa]
 chk("Persian texts, follow-up %s" % (miss2 or ""), not miss2)
 

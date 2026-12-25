@@ -638,7 +638,7 @@ class Optimizer:
         it = GameSettings.ITEMS[sid]
         cur, _, text = GameSettings.read(sid)
         before = GameSettings.apply(sid, good)
-        cur2, is_good, text2 = GameSettings.read(sid)
+        _, is_good, text2 = GameSettings.read(sid)
         good2 = is_good == good
         if not good2:
             GameSettings.restore(before)

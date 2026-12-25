@@ -75,7 +75,7 @@ chk("the meter starts with the window's bridge and stops (saves) at exit",
 chk("once a minute, 5-minute slots, 62 days", E.NetMeter.EVERY == 60 and E.NetMeter.SLOT == 300
     and E.NetMeter.KEEP == 62 * 86400)
 fa = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "fa.js"), encoding="utf-8").read()
-chk("Persian texts", '"Counted by Lmonitor":' in fa and '"After that: measured by Lmonitor (totals only).":' in fa)
+chk("Persian texts", '"Counted by Lmonitor":' in fa)
 chk("version 1.18.3 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 18, 3))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

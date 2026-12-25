@@ -1,6 +1,6 @@
 """1.42.0: the guided tour, "What's new" after an update (components/Tour.qml, lmonitor/data/tour.json + whatsnew.json) and the
 small FPS picture of a session only in a big window. The tour runs here for real, without a screen."""
-import os, sys, re, glob, json
+import os, sys, re, glob
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ["QT_QPA_PLATFORM"] = "offscreen"; os.environ["QT_QUICK_BACKEND"] = "software"
@@ -27,7 +27,7 @@ for s in steps + [x for v in vers for x in v["items"]]:
     chk("'%s': English and Persian, short" % t, all(len(s[k]) == 2 and all(s[k]) and re.search("[\u0600-\u06ff]", s[k][1]) for k in ("title", "text"))
         and len(s["title"][0]) <= 34 and max(map(len, s["text"])) <= 135)
 shown = [s for s in steps if s.get("home") != "classic"]
-chk("8 to 12 steps", 8 <= len(shown) <= 12)
+chk("5 to 7 steps, one short line each", 5 <= len(shown) <= 7 and all(max(map(len, s["text"])) <= 75 for s in steps))
 chk("the last one says it is a beta", steps[-1]["spot"] == ["beta"])
 chk("the versions stand newest first", [v["version"] for v in vers] == sorted((v["version"] for v in vers), key=W.parse, reverse=True))
 chk("this version has its block, 3 to 6 items", W.latest(E.AppInfo.VERSION)["version"] == E.AppInfo.VERSION and all(3 <= len(v["items"]) <= 6 for v in vers))

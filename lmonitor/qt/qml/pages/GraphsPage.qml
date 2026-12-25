@@ -34,16 +34,18 @@ Item {
         fps: {name: "FPS", suffix: "", min: 0, step: 30},
         rpm: {name: "Fan speed", kind: "rpm", unit: "rpm", min: 0, step: 500}})
     readonly property var unitOrder: ["temp", "pct", "w", "fps", "rpm"]
-    // 1.43.0: a part keeps its maker's colour in every band; its name and number stand beside the line
+    // every reading has a colour of its own (user, 1.43.0: with one colour for all lines of a part nobody could tell them apart); the
+    // usage lines carry the makers' colours
+    readonly property bool redCard: (Tokens.brands.gpu || [])[0] === "#ED1C24"       // AMD: its red is the usage line
     readonly property var base: [
-        {key: "c_temp", title: "CPU temperature", unit: "temp", color: String(Tokens.cpu)},
-        {key: "g_temp", title: "GPU temperature", unit: "temp", color: String(Tokens.gpu)},
+        {key: "c_temp", title: "CPU temperature", unit: "temp", color: "#F28C38"},
+        {key: "g_temp", title: "GPU temperature", unit: "temp", color: redCard ? "#22A06B" : "#E5484D"},
         {key: "g_hot", title: "GPU hot spot", unit: "temp", color: "#C2417A"},
         {key: "c_use", title: "CPU usage", unit: "pct", color: String(Tokens.cpu)},
         {key: "g_use", title: "GPU usage", unit: "pct", color: String(Tokens.gpu)},
         {key: "r_use", title: "RAM usage", unit: "pct", color: "#8E6CEF"},
-        {key: "c_pow", title: "CPU power", unit: "w", color: String(Tokens.cpu)},
-        {key: "g_pow", title: "GPU power", unit: "w", color: String(Tokens.gpu)},
+        {key: "c_pow", title: "CPU power", unit: "w", color: "#D9A514"},
+        {key: "g_pow", title: "GPU power", unit: "w", color: "#14A3A0"},
         {key: "fps", title: "FPS", unit: "fps", color: "#4F86F7"}]          // 1.42.0: the network has a page of its own
     // the names change only when a fan appears / disappears: a text key keeps the lists from
     // being rebuilt on every new reading
@@ -309,7 +311,7 @@ Item {
                         slotMs: page.slotMs; slots: page.points; scrollEnd: page.d.end_ms || 0; extra: page.d.extra || 0
                         delayMs: (page.slowLine ? page.d.slow_ms : page.d.delay_ms) || 0
                     }
-                    Text { visible: bands.many; x: Tr.rtl ? parent.width - width : 0; y: -21; text: Tr.t(parent.u.name) + (parent.u.unit ? " · " + parent.u.unit : ""); color: Tokens.sub
+                    Text { visible: bands.many; x: Tr.rtl ? parent.width - width : 0; y: -21; text: Tr.line(Tr.t(parent.u.name) + (parent.u.unit ? " · " + parent.u.unit : "")); color: Tokens.sub
                            font.family: Tokens.font; font.pointSize: 8; font.weight: Font.DemiBold }
                     Text { visible: parent.empty; anchors.centerIn: parent; color: Tokens.dim
                            font.family: Tokens.font; font.pointSize: 9

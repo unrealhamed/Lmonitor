@@ -32,8 +32,8 @@ QtObject {
     // one piece (Unicode isolates), so "275.3 GB" never shows as "GB 275.3".
     readonly property var _persian: /[\u0600-\u06FF]/
     // (a range too: "110–120 FPS" was drawn as "120 FPS–110", 1.41.1)
-    // (letters with accents too: "God of War Ragnarök" was cut at the ö and turned around, 1.41.1)
-    readonly property var _ltrRun: /[+\u2212\u2248~]?[A-Za-z0-9\u00C0-\u024F][A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-\u2013]*(?:\s+[A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-][A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-]*)*/g
+    // (letters with accents too: "God of War Ragnarök" was cut at the ö and turned around, 1.41.1; a unit alone too: "دما · °C" was drawn as "C°", 1.43.0)
+    readonly property var _ltrRun: /(?:[+\u2212\u2248~]|°(?=[CF](?![A-Za-z])))?[A-Za-z0-9\u00C0-\u024F][A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-\u2013]*(?:\s+[A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-][A-Za-z0-9\u00C0-\u024F.,:\/+°%_\-]*)*/g
     function bidi(v) {
         if (!_persian.test(v) || v.charAt(0) === "\u200F") return v
         // (a full stop, comma or colon after the group belongs to the Persian sentence: "100." was drawn as ".100",

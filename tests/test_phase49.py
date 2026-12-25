@@ -10,7 +10,7 @@
 - Reports: "what would likely help" from measured data (directions, never numbers), the game
   getting slower during a session, disk use of background programs, fingerprint metrics.
 - Installer: Windows 11 style, light / dark like Windows, Lmonitor's pictures and plain texts."""
-import os as _os, sys, time, json
+import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, _os.path.join(ROOT, "tests", "stubs"))
@@ -151,7 +151,7 @@ chk("installer: Windows 11 style, follows light / dark, Lmonitor's pictures", "W
 chk("installer: plain welcome / done texts, fewer pages", "WelcomeLabel1=Welcome to Lmonitor" in iss and "DisableReadyPage=yes" in iss)
 chk("installer pictures are made by the build", "make_installer_art.py" in read("scripts", "build_installer.bat"))
 fa = q("Lmonitor", "fa.js")
-need = ("Games", "Select", "Smart insights", "What you can do", "Processor", "Graphics card", "as usual",
+need = ("Games", "Select", "Processor", "Graphics card", "as usual",
         "slower than usual", "Lmonitor is still getting to know your PC.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)

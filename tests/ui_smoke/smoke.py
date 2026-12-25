@@ -33,17 +33,15 @@ ALTS = {
     "profiles_on": [False], "ui_solid": [True],
     "pos": [p for p in _S.POS if p != "left" and p != "custom"], "monitor": ["primary"],
     "refresh": [2, 5], "layout": ["v"], "ov_design": ["card"], "card_size": [80, 160], "card_alpha": [0, 100],
-    "text": [8, 18], "graph": [50, 200], "alpha": [40, 100], "look": ["glass"], "bg": [k for k, _, _ in _T.OVERLAY_BGS if k != "black"],
+    "text": [8, 18], "graph": [50, 200], "alpha": [40, 100],
     "net_unit": ["bits"], "ui_mode": [m for m in _T.UI_MODES if m != "light"], "ui_accent": [a[0] for a in _T.UI_ACCENTS if a[0] != "blue"],
     "language": ["fa"], "font": ["Consolas"],
-    "weight": ["normal"], "label_weight": ["normal"], "value_color": [k for k, _, _ in _T.VALUE_COLORS if k != "white"],
     "hud_items": [["fps", "c_use"]], "hud_pos": ["bl", "br", "tl"], "hud_size": ["s", "l"], "bar_open": [True],
     "hud_theme": ["toxic"], "hud_alpha": [30, 100],
     "hud_motion": ["calm"],
     "safe_mode": ["on", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "saver"],
     "graph_lines": [["c_use", "g_use", "r_use"]], "graph_secs": [60], "intro": ["off"],
     "alerts_off": [["cpu", "fps"]], "alert_cpu": [80, 100], "alert_gpu": [75, 95],
-    "palette": [k for k, _, _ in _T.OVERLAY_PALETTES if k != "auto"],
 }
 SKIP = {"autostart_on": "writes the Windows sign-in list (tested by hand)"}
 # 1.41.1: values Lmonitor writes itself, not settings a person changes - the full scan's last version (the scan runs

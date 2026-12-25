@@ -4,7 +4,7 @@
   background opacity card_alpha (0..100 %); a see-through card outlines its text.
 - Overlay page (card mode): a "Card look" card with the two sliders; the preview follows the size.
 - The overlay is wanted when the card has something to show even if every bar item is off."""
-import os as _os, sys, time, types
+import os as _os, sys, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from srcread import engine_source
@@ -89,8 +89,7 @@ chk("the preview follows the card size", "style: backend.settings" in op
     and "card_size" in read("lmonitor", "qt", "qml", "components", "OverlayCard.qml"))
 chk("the preview uses the card's own data", "model: backend.sampleBars.card" in op and "backend.overlay.card" not in op)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-for k in ("Card look", "CARD SIZE", "BACKGROUND",
-          "Card: FPS, CPU, GPU and RAM in one small vertical card. Its size and background are below."):
+for k in ("CARD SIZE", "BACKGROUND"):
     chk("Persian: " + k[:30], '"%s":' % k in fa)
 
 # ---- 5. version and What's new

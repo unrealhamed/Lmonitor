@@ -1,5 +1,5 @@
 import os as _os
-import sys, io, contextlib, time, json
+import sys
 sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "stubs"))
 sys.modules["tkinter"] = None
@@ -11,7 +11,6 @@ def chk(name, cond):
     else: bad += 1; print("FAIL", name)
 sys.modules["tkinter"] = None
 from lmonitor.backend import Backend
-from lmonitor import engine as E
 b = Backend()
 # 1.19: one design ("Slate") in two modes
 d = b.ui_style("dark", "mint")

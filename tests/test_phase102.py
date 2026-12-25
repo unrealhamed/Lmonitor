@@ -1,6 +1,6 @@
 """1.42.0 - the design round: the overlay's key can be any key, games are always recorded, the four temperatures of a session,
 up to five sessions side by side, the network left the live graphs, and the new places of the buttons."""
-import glob, os, re, sys
+import os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 ok = bad = 0

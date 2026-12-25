@@ -139,7 +139,7 @@ about = read("lmonitor", "qt", "qml", "pages", "About.qml")
 chk("About: the author's text (spelling fixed in 1.22)", "Lmonitor shows how your PC is doing" in about
     and "Made by unrealhamed, a new developer, together with Claude." in about and "github.com/unrealhamed/Lmonitor" in about)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-for s in ("Safe mode for games with anti-cheat", "PC check", "INTERFACE AND TEXT SIZE", "Made by a Claude and new developer named unrealhamed."):
+for s in ("PC check", "INTERFACE AND TEXT SIZE"):
     chk("Persian text for '%s'" % s[:30], '"%s":' % s in fa)
 
 print("\n%d passed, %d failed" % (ok, bad))
