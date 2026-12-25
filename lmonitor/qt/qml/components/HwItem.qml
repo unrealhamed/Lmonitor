@@ -35,7 +35,8 @@ Item {
         FocusRing { gap: -3; radius: 14 }
         Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 14; color: ma.containsMouse ? Tokens.well : "transparent" }
         Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: 9; color: Tokens.well
-                    Icon { anchors.centerIn: parent; name: root.icon || "dots"; size: 19; stroke: 1.8 } }
+                    Icon { anchors.centerIn: parent; name: root.icon || "dots"; size: 19; stroke: 1.8
+                           color: root.part === "cpu" ? Tokens.cpu : root.part === "gpu" ? Tokens.gpu : Tokens.sub } }
         Text { id: ttl; x: 62; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 62 - mrow.width - 52
                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                text: root.title; color: Tokens.text; font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }

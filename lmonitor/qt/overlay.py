@@ -195,6 +195,7 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
         self.win = None
         self._f9 = False        # is the overlay's key held
         self._look_key = None
+        self._mark = False      # is the key for the player's mark held
         self.poll = QTimer(self)
         self.poll.setInterval(50)
         self.poll.timeout.connect(self._poll)
@@ -360,12 +361,17 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
             look = Hotkey.look(key)          # Ctrl + the key: the next look
             self.press_look() if look and Hotkey.down(look, WinApi.key_down) else self.press()
         self._f9 = d
+        if self.b.sessions.cur is not None:         # 1.43.0: a game is being recorded: the player's own mark on its graph
+            m = Hotkey.down(self.b.settings["mark_key"], WinApi.key_down)
+            if m and not self._mark and not (pick is not None and pick.listening):
+                self.b.sessions.mark()
+            self._mark = m
         self._grab_check()
         self._stay_on_top()
 
     def hold_key(self):
         """A new key was just picked with this very press: count it as held until it is let go."""
-        self._f9 = True
+        self._f9 = self._mark = True
 
     def press(self):
         """The key (F9 by default): every overlay of the current preset on or off - the same as the app's switch, so the

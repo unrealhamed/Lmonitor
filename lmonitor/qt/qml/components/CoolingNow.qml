@@ -44,7 +44,7 @@ Card {
                 readonly property var p: root.c ? root.c[modelData.k] || ({}) : ({})
                 width: partRows.width; height: 38
                 Rectangle { width: parent.width; height: 1; color: Tokens.line }
-                Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: modelData.k === "cpu" ? "chip" : "gpu"; size: 16; color: Tokens.sub }
+                Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: modelData.k === "cpu" ? "chip" : "gpu"; size: 16; color: modelData.k === "cpu" ? Tokens.cpu : Tokens.gpu }
                 Text { x: 52; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData.t); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
                 Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                        text: st.p.status === "learning" ? Tr.t("Learning") : st.p.status === "same" ? Tr.t("As before") : (st.p.diff > 0 ? "+" : "−") + Math.abs(Math.round(st.p.diff || 0)) + "°"

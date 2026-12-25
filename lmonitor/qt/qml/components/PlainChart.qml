@@ -36,19 +36,48 @@ Item {
     property var drops: []
     property color dropColor: Tokens.danger
     property int hot: -1                    // 1.42.0: the drop that is pointed out (its place in drops)
-    property var gaps: []                   // 1.43.0: [{at, text: [en, fa]}]: here the game was closed for a moment
+    property var gaps: []                   // 1.43.0: [{at}]: here the game was closed for a moment
+    // 1.43.0, the report of a session (docs/design/sessions): hatched parts that are not counted, small round icons on a strip under the
+    // lines, a named dashed line and exact words under the pointer. Texts are [en, fa].
+    property var parts: []                  // [{from, to, kind: "pause" / "wait", text}]
+    property var events: []                 // [{at, kind: drop / heat / gap / mark, n, text}]
+    property bool strip: false              // room for the icons, also when nothing happened
+    property real span: 0                   // s of the whole width: the pointer reads "3:07" instead of "minute 3"
+    property string levelText: ""           // the name of the dashed line
+    signal picked(int n)                    // the icon of drop n was clicked
+    onPartsChanged: cv.requestPaint()
+    function say(pair) { return Tr.lang === "fa" ? Tr.line(pair[1]) : pair[0] }
+    function clock(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + s % 60).slice(-2) }
+    component Mark: Rectangle {             // one icon of the strip; the legend under the chart shows the same one
+        property string kind: "drop"
+        readonly property var looks: ({drop: [Tokens.danger, "bang"], heat: [Tokens.hot, "flame"], gap: [Tokens.sub, "power"], mark: [Tokens.accent, "star"]})
+        width: 16; height: 16; radius: 8; color: looks[kind][0]
+        Icon { anchors.centerIn: parent; name: parent.looks[parent.kind][1]; size: 10; stroke: 3.2; color: Tokens.light ? "#FFFFFF" : "#101216" }
+    }
+    // icons that would cover each other: the same kind becomes one with all their words, another kind moves a little to the side
+    readonly property var icons: {
+        var out = []
+        ;(events || []).forEach(function (e) {
+            var x = e.at * plotW, last = out[out.length - 1]
+            if (last && e.kind === last.kind && x - last.x < 17) { last.all.push(e); return }
+            out.push({x: Math.max(8, last ? Math.max(x, last.x + 17) : x), kind: e.kind, n: e.n, all: [e]})
+        })
+        for (var i = out.length - 1, most = plotW - 8; i >= 0; --i, most -= 17) if (out[i].x > most) out[i].x = most; else break
+        return out
+    }
     property real level: -1                 // < 0: no dashed line
     property color levelColor: Tokens.text
     // up to this many readings missing in a row (a program drew nothing new for a moment) are joined by
     // a dashed line over a lighter fill; a longer pause stays open. No value is made up for them.
     readonly property int bridge: 3
-    readonly property real most: { var m = 0; (series || []).forEach(function (a) { (a || []).forEach(function (v) { if (v !== null && v > m) m = v }) }); return m }
+    function paused(a, b) { return (parts || []).some(function (p) { return p.kind === "pause" && p.from < b && p.to > a }) }
+    readonly property real most: { var m = 0; (series || []).forEach(function (a) { (a || []).forEach(function (v) { if (v !== null && v > m) m = v }) }); return levelText !== "" ? Math.max(m, level) : m }
     // round numbers on the scale: three to five steps of 5, 10, 20, 25, 50, 100 ...
     readonly property real stepV: { if (hi > 0) return hi > 200 ? hi / 4 : 20; var c = [5, 10, 20, 25, 50, 100, 200, 500, 1000]; for (var i = 0; i < c.length; ++i) if (most * 1.03 / c[i] <= 5) return c[i]; return 2000 }
     readonly property real peak: hi > 0 ? hi : Math.max(stepV * 2, Math.ceil(most * 1.03 / stepV) * stepV)
     readonly property int divs: Math.round((peak - lo) / stepV)
     readonly property real plotW: bare ? width : width - 34
-    readonly property real plotH: height - ((states || []).length ? 12 : 2)      // the lines stay above the states' edge
+    readonly property real plotH: height - (strip ? 26 : (states || []).length ? 12 : 2)      // the lines stay above the strip / the states' edge
     onSeriesChanged: cv.requestPaint()
     onColorsChanged: cv.requestPaint()
     onPeakChanged: cv.requestPaint()
@@ -89,6 +118,14 @@ Item {
                 onPaint: {
                     var c = getContext("2d"); c.reset()
                     var H = root.plotH
+                    ;(root.parts || []).forEach(function (p) {        // not counted: hatched
+                        var x0 = p.from * cv.width, x1 = Math.max(x0 + 2, p.to * cv.width), s = Tokens.text
+                        c.save(); c.beginPath(); c.rect(x0, 0, x1 - x0, H); c.clip()
+                        c.fillStyle = Qt.rgba(s.r, s.g, s.b, 0.04); c.fillRect(x0, 0, x1 - x0, H)
+                        c.strokeStyle = Qt.rgba(s.r, s.g, s.b, 0.13); c.lineWidth = 1.4; c.beginPath()
+                        for (var hx = Math.floor((x0 - H) / 8) * 8; hx < x1; hx += 8) { c.moveTo(hx, H); c.lineTo(hx + H, 0) }      // on one grid: two parts side by side meet
+                        c.stroke(); c.restore()
+                    })
                     ;(root.series || []).forEach(function (a, k) {
                         if (!a || a.length < 2) return
                         var X = function (i) { return root.pos(i, a.length) * cv.width }, col = root.colors[k] || Tokens.blue, open = false, x0 = 0, lastX = 0
@@ -106,7 +143,7 @@ Item {
                         for (var j = 1; j < a.length; ++j) {         // the short holes
                             if (a[j] !== null && a[j] !== undefined) continue
                             var b = j; while (b < a.length && (a[b] === null || a[b] === undefined)) ++b
-                            if (b < a.length && b - j <= root.bridge && a[j - 1] !== null && a[j - 1] !== undefined) {
+                            if (b < a.length && b - j <= root.bridge && !root.paused(root.pos(j - 1, a.length), root.pos(b, a.length)) && a[j - 1] !== null && a[j - 1] !== undefined) {
                                 var xa = X(j - 1), xb = X(b), ya = y(a[j - 1]), yb = y(a[b])
                                 if (root.fill) { c.beginPath(); c.moveTo(xa, ya); c.lineTo(xb, yb); c.lineTo(xb, H); c.lineTo(xa, H); c.closePath()
                                                  c.fillStyle = Qt.rgba(col.r, col.g, col.b, root.series.length > 1 ? 0.12 : 0.17); c.fill() }
@@ -126,7 +163,7 @@ Item {
                     })
                     if (root.level >= root.lo && root.level <= root.peak) {      // the dashed level line
                         var ly = Math.round(H - (root.level - root.lo) / Math.max(1, root.peak - root.lo) * H) + 0.5
-                        c.beginPath(); c.lineWidth = 1.3; c.strokeStyle = Qt.rgba(root.levelColor.r, root.levelColor.g, root.levelColor.b, 0.75)
+                        c.beginPath(); c.lineWidth = 1.3; c.strokeStyle = Qt.rgba(root.levelColor.r, root.levelColor.g, root.levelColor.b, root.levelText !== "" ? 0.42 : 0.75)
                         for (var dxl = 0; dxl < width; dxl += 9) { c.moveTo(dxl, ly); c.lineTo(Math.min(width, dxl + 5), ly) }
                         c.stroke()
                     }
@@ -151,6 +188,7 @@ Item {
             model: root.drops || []
             Item {
                 readonly property bool on: root.hot === index
+                visible: !root.strip || on                      // with the icons under the chart only the one that is pointed out
                 x: Math.round(modelData.at * root.plotW); width: 1; height: root.height; opacity: root.hot < 0 || on ? 1 : 0.35      // whole pixels: one colour for all
                 Rectangle { visible: parent.on; readonly property real w: (modelData.len || 0) * root.plotW; x: w > 15 ? 0 : -7; width: w > 15 ? Math.min(w, root.plotW - parent.x) : 15; height: root.plotH;      // as long as it was slow
                             color: root.dropColor; opacity: 0.20 }
@@ -158,40 +196,74 @@ Item {
                 Rectangle { x: -4; y: -4; width: 9; height: 9; radius: 4.5; color: root.dropColor; border.width: 2; border.color: Tokens.card }
             }
         }
-        Repeater {                              // closed and opened again: a dashed line with a few words
+        Repeater {                              // closed and opened again: a dashed line (the icon under it says for how long)
             model: root.gaps || []
-            Item {
-                x: Math.round(modelData.at * root.plotW); height: root.plotH
-                Column { y: 26; spacing: 4; Repeater { model: Math.ceil(Math.max(0, root.plotH - 26) / 8); Rectangle { width: 1; height: 4; color: Tokens.sub } } }
-                Rectangle {
-                    x: Math.max(-parent.x, Math.min(root.plotW - parent.x - width, -width / 2)); y: 4
-                    width: gapT.width + 14; height: 20; radius: 10; color: Tokens.card; border.width: 1; border.color: Tokens.lineStrong
-                    Text { id: gapT; anchors.centerIn: parent; text: Tr.lang === "fa" ? Tr.line(modelData.text[1]) : modelData.text[0]; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8 }
-                }
+            Column { x: Math.round(modelData.at * root.plotW); spacing: 4; Repeater { model: Math.ceil(Math.max(0, root.plotH) / 8); Rectangle { width: 1; height: 4; color: Tokens.sub } } }
+        }
+        Repeater {                              // "Paused" in a hatched part that has room for it
+            model: root.reveal < 1 ? [] : (root.parts || []).filter(function (p) { return p.kind === "pause" })
+            Text { readonly property real w: (modelData.to - modelData.from) * root.plotW
+                   visible: w > implicitWidth + 12; x: modelData.from * root.plotW + (w - width) / 2; y: root.plotH - 22; text: Tr.t("Paused"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 }
+        }
+        Rectangle {                             // the name of the dashed line, over its end
+            visible: root.levelText !== "" && root.level >= root.lo && root.level <= root.peak
+            x: root.plotW - width - 4; width: lvT.implicitWidth + 14; height: 19; radius: 9; color: Tokens.tint(Tokens.menu, 0.88)
+            y: { var ly = root.plotH - (root.level - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH; return ly > 24 ? ly - 23 : ly + 4 }
+            Text { id: lvT; anchors.centerIn: parent; text: root.levelText; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
+        }
+        Item {                                  // the strip: what happened, and when
+            visible: root.strip; y: root.height - 21; width: root.plotW; height: 20; opacity: root.reveal < 1 ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: Motion.ms(200) } }
+            Repeater {
+                model: root.icons
+                Mark { objectName: "chartEvent"; x: modelData.x - 8; y: 3; kind: modelData.kind
+                       scale: ma.icon === index || modelData.kind === "drop" && root.hot >= 0 && modelData.all.some(function (e) { return e.n === root.hot }) ? 1.25 : 1
+                       Behavior on scale { NumberAnimation { duration: Motion.ms(120) } } }
             }
         }
         MouseArea {
             id: ma
-            width: root.plotW; height: root.height; hoverEnabled: true; acceptedButtons: Qt.NoButton
+            width: root.plotW; height: root.height; hoverEnabled: true; acceptedButtons: root.strip ? Qt.LeftButton : Qt.NoButton
+            // the icon the pointer is at: on the strip the nearest one, over the lines only when it is right under it
+            readonly property int icon: {
+                if (!over || !root.strip) return -1
+                var best = -1, d = mouseY > root.plotH ? 13 : 7
+                for (var i = 0; i < root.icons.length; ++i) if (Math.abs(root.icons[i].x - mouseX) < d) { d = Math.abs(root.icons[i].x - mouseX); best = i }
+                return best
+            }
+            readonly property var part: { var f = mouseX / Math.max(1, width); return over ? (root.parts || []).filter(function (p) { return f >= p.from && f <= p.to })[0] || null : null }
+            readonly property var v0: first[at]
+            cursorShape: icon >= 0 && root.icons[icon].kind === "drop" ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: if (icon >= 0 && root.icons[icon].kind === "drop") root.picked(root.icons[icon].n)
             readonly property var first: (root.series || [])[0] || []
             readonly property int at: first.length > 1 ? Math.round(root.spot(mouseX / width, first.length)) : 0
             // only over what is drawn already: ahead of a running line there is nothing to read, and it jumped with every reading
             readonly property bool over: containsMouse && first.length > 1 && mouseX <= root.plotW * root.reveal
             readonly property real px: root.pos(at, first.length) * width
-            Rectangle { visible: ma.over; x: ma.px; width: 1; height: parent.height; color: Tokens.dim; opacity: 0.6 }
+            Rectangle { visible: ma.over; x: ma.px; width: 1; height: root.strip ? root.plotH : parent.height; color: Tokens.dim; opacity: 0.6 }
+            Rectangle {                         // the point on the line
+                visible: ma.over && root.strip && ma.v0 !== null && ma.v0 !== undefined
+                x: ma.px - 5; y: root.plotH - ((ma.v0 || 0) - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH - 5
+                width: 10; height: 10; radius: 5; color: root.colors[0] || Tokens.blue; border.width: 2; border.color: Tokens.light ? "#FFFFFF" : "#15181D"
+            }
             Rectangle {
                 visible: ma.over
-                x: Math.min(ma.width - width, ma.px + 10); y: 4; radius: 8
+                x: ma.px + 12 + width <= ma.width ? ma.px + 12 : Math.max(0, ma.px - width - 12); y: 4; radius: 8
                 width: tip.width + 18; height: tip.height + 12; color: "transparent"
                 Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
                 Column { id: tip; x: 9; y: 6; spacing: 2
-                         Text { text: (root.labels || []).length > ma.at ? Tr.t(root.labels[ma.at]) : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
+                         Text { text: root.span > 0 ? "\u2066" + root.clock((ma.icon >= 0 ? root.icons[ma.icon].all[0].at : root.pos(ma.at, ma.first.length)) * root.span) + "\u2069"
+                                      : (root.labels || []).length > ma.at ? Tr.t(root.labels[ma.at]) : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
                          Repeater { model: (root.series || []).length
-                                    Row { spacing: 6
+                                    Row { spacing: 6; visible: !ma.part || ((root.series || [])[index] || [])[ma.at] != null
                                           Rectangle { width: 8; height: 8; radius: 4; color: root.colors[index] || Tokens.blue; anchors.verticalCenter: parent.verticalCenter }
                                           Text { readonly property var v: ((root.series || [])[index] || [])[ma.at]
                                                  text: v === null || v === undefined ? (root.unit === " FPS" ? Tr.t("no new picture here") : "—") : Math.round(v) + root.unit; color: Tokens.text
-                                                 font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } } }
+                                                 font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } }
+                         Text { visible: !!ma.part; width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: ma.part ? root.say(ma.part.text) + " · " + Tr.t("not counted") : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
+                         Repeater { model: ma.icon >= 0 ? root.icons[ma.icon].all.slice(0, 4) : []       // what happened here
+                                    Text { width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: root.say(modelData.text); font.family: Tokens.font; font.pointSize: 8.4
+                                           color: modelData.kind === "drop" || modelData.kind === "heat" ? Tokens.warnText : Tokens.text } } }
             }
         }
     }

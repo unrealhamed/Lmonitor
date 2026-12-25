@@ -337,6 +337,13 @@ Window {
             }
         }
     }
+    Loader {                            // a small capsule beside the page's name (its `tag`, 1.43.0)
+        z: 4
+        readonly property Item nameNow: crumbs.turn ? c1 : c0
+        x: toolbar.x + crumbs.x + nameNow.width + 16; y: toolbar.y + (toolbar.height - height) / 2
+        visible: x + width < pageActs.x - 8
+        sourceComponent: content.item && content.item.tag ? content.item.tag : null
+    }
     Loader {                            // the page's own controls, on the title's line (its `acts`)
         id: pageActs
         z: 4

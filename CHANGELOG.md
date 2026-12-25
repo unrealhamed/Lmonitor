@@ -5,7 +5,7 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 
 ## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When a part gets very hot (processor from 85 °C, graphics card
-  from 80 °C) or is completely busy or full (95 %, RAM 90 %), the number turns orange (not on the graphs). The words on the overlays are English in both languages
+  from 80 °C) or is completely busy or full (95 %, RAM 90 %), the small bar opens with it in orange. The words on the overlays are English in both languages
 - Overlay, Simple: a small bar with FPS and 1% Low that opens when a part is off, with its load and temperature, and closes when all is normal again ("Always open" keeps it open)
 - Overlay, Custom: the same bar with your own numbers; vertical shows one row for each part
 - Overlay, Dashboard: rings for GPU, CPU and RAM with their load and temperature, and the frame time with a line at 16.7 ms. The graph is there only while a game is open; without one
@@ -25,6 +25,16 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Panels, menus and dialogs: glass with a soft light in the chosen colour; Lite mode keeps one solid colour
 - Changing light / dark or the colour: everything changes together, with a short fade
 - Sessions: a game that closes and opens again within 5 minutes goes on in the same session, with a mark on its chart; the same after a crash
+- Overlay, Custom and Dashboard: numbers are white, yellow, red or dark red again, by temperature (processor 75 / 85 / 95 °C, graphics card 72 / 80 / 87 °C)
+  and by how full the processor and the memory are. A busy graphics card stays white: that is what it is for
+- Sessions: small icons under the graph show sudden drops, slow-downs by heat, a game that was closed and your own marks; the mouse shows the time, the FPS and what happened.
+  A dashed line shows what is usual for the game
+- Sessions: pauses, loading and menus are hatched on the graph and left out of every number
+- Sessions: Ctrl + Shift + M in a game marks a moment on the graph (another key: Settings > Keyboard)
+- Sessions: under FPS, 1% Low and play time stands how they compare with this game's usual, and under "Why was it like this?" what changed since the session before
+- Sessions: says when a game runs hotter than some weeks ago with the same settings
+- Sessions: the list, the comparison and the picture show the same FPS as the report (they still counted menus and loading screens)
+- A processor and a graphics card are drawn in the colours of their makers
 - Lmonitor says that it is in beta, and its update check also finds releases marked as pre-release
 
 ## 1.42.0

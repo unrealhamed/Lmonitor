@@ -25,7 +25,7 @@ Item {
     Behavior on opacity { NumberAnimation { duration: Motion.ms(200) } }
 
     function both(p) { return !p ? "" : Tr.lang === "fa" ? Tr.line(keyed(p[1])) : keyed(p[0]) }
-    function keyed(t) { return t.replace("{key}", key).replace("{look}", function () { return "\u2066" + (backend.keyPicker.lookOf(key) || key) + "\u2069" }) }
+    function keyed(t) { return t.replace("{key}", key).replace("{mark}", "\u2066" + (backend.settings.mark_key || "Ctrl+Shift+M") + "\u2069").replace("{look}", function () { return "\u2066" + (backend.keyPicker.lookOf(key) || key) + "\u2069" }) }
     readonly property string key: backend.settings.overlay_key || "F9"
     function takeKeys() { Qt.callLater(function () { if (!tour.leaving) keys.forceActiveFocus() }) }
     Component.onCompleted: takeKeys()

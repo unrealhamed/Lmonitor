@@ -1,4 +1,5 @@
-"""The key that turns the overlay on and off (1.42.0: any key the user wants; F9 is the default).
+"""The key that turns the overlay on and off (1.42.0: any key the user wants; F9 is the default), and the one that leaves the
+player's own mark on a session's graph (1.43.0: Ctrl+Shift+M).
 
 A key is kept as plain text in settings.json ("F9", "Ctrl+O", "Mouse 4"). Keys are read with GetAsyncKeyState (WinApi.key_down),
 the same way while it is picked and while a game is open: what can be picked also works. Nothing is registered or hooked."""
@@ -66,6 +67,16 @@ class Hotkey:
         t = cls.text(*p) if p else ""
         return cls.DEFAULT if not t or t in cls.TAKEN else t
 
+    MARK = ("Ctrl+Shift+M", "Ctrl+Shift+J")     # the key for the player's own mark (1.43.0); the second one when M is the overlay's key
+
+    @classmethod
+    def clean_mark(cls, text, overlay):
+        """The same for the mark's key: never on the overlay's own key, with or without Ctrl beside it (one press would do both)."""
+        ov = (cls.parse(overlay) or (None, None))[1]
+        p = cls.parse(text)
+        t = cls.text(*p) if p else ""
+        return t if t and t not in cls.TAKEN and p[1] != ov else next(k for k in cls.MARK if cls.parse(k)[1] != ov)
+
     @classmethod
     def down(cls, text, key_down):
         """Is it held right now? Other keys held beside it (Shift while running) do not matter."""
@@ -102,8 +113,8 @@ class Hotkey:
             return False
 
     @classmethod
-    def check(cls, text, in_use=None):
-        """May this key be used? -> {key, level: "ok" / "warn" / "no", text: [en, fa]}. "warn" = the user decides."""
+    def check(cls, text, in_use=None, other=None, mark=False):
+        """other: Lmonitor's other key in games; mark: it is for the player's mark. May this key be used? -> {key, level: "ok" / "warn" / "no", text: [en, fa]}. "warn" = the user decides."""
         p = cls.parse(text)
         t = cls.text(*p) if p else ""
         out = lambda level, en, fa: {"key": t, "level": level, "text": [en, fa]}
@@ -116,6 +127,9 @@ class Hotkey:
                        "Lmonitor از این کلید برای کار دیگری استفاده می‌کند. یکی دیگر را بزن.")
         mods, vk = p
         name = cls.NAME[vk]
+        if other and vk == (cls.parse(other) or (None, None))[1]:
+            return out("no", "Lmonitor already uses \u2066%s\u2069 for something else in games. Press another key." % other,
+                       "Lmonitor در بازی از \u2066%s\u2069 برای کار دیگری استفاده می‌کند. یک کلید دیگر بزن." % other)
         if (in_use or cls.in_use)(mods, vk):
             return out("warn", "Another open program uses this key too. One press would do both things.",
                        "یک برنامه‌ی باز دیگر هم از این کلید استفاده می‌کند. با یک بار زدن، هر دو کار انجام می‌شود.")
@@ -124,6 +138,8 @@ class Hotkey:
                        "%s هم معمولاً در بازی از این کلید استفاده می‌کند. شاید با یک بار زدن، هر دو کار انجام شود." % cls.KNOWN[t])
         if not mods or mods == ("Shift",):
             if len(name) == 1 or name in cls.PLAY or name.startswith("Num ") and name not in cls.CALM:
-                return out("warn", "You also press this key while playing or writing. The overlay would turn on and off each time.",
-                           "این کلید را موقع بازی یا نوشتن هم می‌زنی. هر بار اورلی روشن و خاموش می‌شود.")
+                return out("warn", "You also press this key while playing. Each time would leave a mark on the graph.",
+                           "این کلید را موقع بازی هم می‌زنی. هر بار یک علامت روی نمودار می‌ماند.") if mark else \
+                    out("warn", "You also press this key while playing or writing. The overlay would turn on and off each time.",
+                        "این کلید را موقع بازی یا نوشتن هم می‌زنی. هر بار اورلی روشن و خاموش می‌شود.")
         return out("ok", "", "")

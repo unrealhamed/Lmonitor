@@ -16,7 +16,7 @@ try:
     import pynvml
 except Exception:
     pynvml = None
-from lmonitor.engine.base import Hud, Logger, OEM, Paths, Theme, sys32
+from lmonitor.engine.base import Hud, Logger, OEM, Paths, sys32
 from lmonitor.engine.winapi import HW_LOCK, WinApi
 
 
@@ -138,14 +138,6 @@ class CpuReader:
             self._load = CpuLoad()
         return self._load.read()
 
-    def brand_color(self):
-        n = self.name
-        if "intel" in n:
-            return Theme.INTEL_BLUE
-        if "amd" in n or "ryzen" in n:
-            return Theme.AMD_ORANGE
-        return Theme.WHITE
-
     def _update(self):
         with HW_LOCK:
             hw = self.host.cpu_hw
@@ -251,16 +243,6 @@ class GpuReader:
             return str(hw.Name).lower() if hw is not None else ""
         except Exception:
             return ""
-
-    def brand_color(self):
-        if self.available:
-            return Theme.NVIDIA_GREEN
-        t = self.host.gpu_type
-        if t.endswith("Intel"):
-            return Theme.INTEL_BLUE
-        if t.endswith("Amd"):
-            return Theme.AMD_ORANGE
-        return Theme.NVIDIA_GREEN
 
     # ---- readings: taken on a background thread (see BackgroundReader); read() and
     # fan() return the newest ones without waiting for the driver

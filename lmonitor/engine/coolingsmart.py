@@ -18,9 +18,9 @@ from lmonitor.engine.base import Logger
 
 
 def power_mode():
-    """-> {plan, slider}: the power plan's name (laptop makers add their own: "Silent", "Turbo") and Windows'
-    power-mode slider ("saver" / "" / "best"). Two small Windows calls, no program is started; "" = unknown."""
-    out = {"plan": "", "slider": ""}
+    """-> {plan, slider, mode}: the power plan's name (laptop makers add their own: "Silent", "Turbo") and Windows'
+    power-mode slider ("saver" / "" / "best"; mode: the same with "balanced" by name, "" = not known). Two small Windows calls, no program is started; "" = unknown."""
+    out = {"plan": "", "slider": "", "mode": ""}
     try:
         class GUID(ctypes.Structure):
             _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
@@ -40,6 +40,7 @@ def power_mode():
         ov = GUID()
         if pp.PowerGetEffectiveOverlayScheme(ctypes.byref(ov)) == 0:
             out["slider"] = {0x961CC777: "saver", 0xDED574B5: "best"}.get(ov.a, "")
+            out["mode"] = out["slider"] or ("balanced" if ov.a == 0 else "")
     except Exception:
         Logger.error("cooling test power mode")
     return out

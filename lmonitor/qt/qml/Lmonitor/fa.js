@@ -26,6 +26,15 @@ var strings = {
     "Do you want this key?": "همین کلید را می‌خواهی؟",
     "Change the key": "عوض کردن کلید",
     "Back to F9": "برگشت به F9",
+    "Mark a moment in a game": "علامت گذاشتن روی یک لحظه‌ی بازی",
+    "Press it when something odd happens. You find the mark on the session's graph, with what was measured then.": "وقتی اتفاق عجیبی افتاد این را بزن. علامتش را روی نمودار همان جلسه می‌بینی، با عددهای همان لحظه.",
+    "Back to the first key": "برگشت به کلید اول",
+    // ---- 1.43.0: the Sessions page (docs/design/sessions)
+    "New games are not recorded": "بازی‌های تازه ضبط نمی‌شوند", "Open as administrator": "باز کردن با دسترسی مدیر",
+    "This game's usual: ": "معمولِ این بازی: ", "Usually ": "معمولاً ", "Paused": "مکث",
+    "The game was closed": "بازی بسته بود", "Your own mark": "علامت خودت",
+    "Loading and menus (not counted)": "بارگذاری و منو (حساب نمی‌شود)", "Paused (not counted)": "مکث (حساب نمی‌شود)", "Loading, menus and pauses (not counted)": "بارگذاری، منو و مکث (حساب نمی‌شود)",
+    "Compared with the session before": "نسبت به جلسه‌ی قبل",
     "Change the overlay's look in games": "عوض کردن ظاهر اورلی در بازی",
     "Follows the key above: change that one and this one changes too.": "همراه کلید بالا است: آن را عوض کنی، این هم عوض می‌شود.",
     "Hold Ctrl and turn the mouse wheel. Ctrl 0 brings the normal size back.": "Ctrl را نگه دار و چرخ ماوس را بچرخان. با Ctrl 0 به اندازه‌ی عادی برمی‌گردد.",
@@ -1593,6 +1602,7 @@ var patterns = [
     [/^Text and button size: (\d+%)$/, "اندازه‌ی متن و دکمه‌ها: $1"],
     [/^(\d+) new things$/, "$1 چیز تازه"],
     [/^(\d+) h$/, "$1 ساعت"],
+    [/^(\d+) (more|less) than usual$/, function (tr, a, b) { return a + (b === "more" ? " بیشتر از معمول" : " کمتر از معمول") }],
     [/^compared with your last (\d+) sessions like this one$/, "در برابر $1 جلسه‌ی آخرِ شبیه این"],
     [/^Windows did not accept: (.+?)\. (The rest is done, and you can undo it under "Changes so far"|Everything is as it was before)\.$/, function (tr, a, b) {
         return "ویندوز این را قبول نکرد: " + a.split(" · ").map(function (x) { return tr(x) }).join("، ") + ". " + (b.charAt(0) === "T" ? "بقیه انجام شد و می‌توانی از «تغییرهای تا الان» برش گردانی." : "همه‌چیز مثل قبل است.") }],

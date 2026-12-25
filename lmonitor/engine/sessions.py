@@ -48,6 +48,25 @@ def file_texts(path):
     return vals
 
 
+def file_build(path):
+    """{"exe_ver", "exe_size"}: which build of the game this is. The version number of its file; many games keep 1.0.0.0 for
+    good, so the size of the file is kept too ({} when it cannot be read)."""
+    out = {}
+    try:
+        out["exe_size"] = os.path.getsize(path)
+        v = ctypes.windll.version
+        size = v.GetFileVersionInfoSizeW(path, None)
+        if size:
+            buf = ctypes.create_string_buffer(size)
+            ptr, n = ctypes.c_void_p(), wintypes.UINT()
+            if v.GetFileVersionInfoW(path, 0, size, buf) and v.VerQueryValueW(buf, "\\", ctypes.byref(ptr), ctypes.byref(n)) and n.value >= 16:
+                hi, lo = ctypes.cast(ptr, ctypes.POINTER(wintypes.DWORD))[2:4]      # VS_FIXEDFILEINFO: dwFileVersionMS, dwFileVersionLS
+                out["exe_ver"] = "%d.%d.%d.%d" % (hi >> 16, hi & 0xFFFF, lo >> 16, lo & 0xFFFF)
+    except Exception:
+        pass
+    return out
+
+
 def program_title(path):
     """The game's own name from its file (1.41.1): the file description ("God of War Ragnarök" for GoWR.exe),
     else the product name, else its folder ("Dying Light" for DyingLightGame.exe) - whichever is a real name and
@@ -814,7 +833,9 @@ class SessionRecorder:
                     "scans": 0, "approx": False, "hist": base[2],
                     "sid": None, "extra": self._extra(),
                     "ptime": self._ptime(pid), "paused": False,
-                    "acc": [0, 0.0, [0] * 4001, {}], "gaps": [], "shift": 0.0}
+                    "acc": [0, 0.0, [0] * 4001, {}], "gaps": [], "shift": 0.0,
+                    "marks": [], "hold": [], "own": None}
+        self.cur["extra"].update(self._build(pid))
         self.cur["opt"] = self._options(pid, self.cur["title"])
 
     # ---- closed and opened again: the same session goes on
@@ -831,7 +852,7 @@ class SessionRecorder:
         return [acc[0] + cur["last"][0] - b[0], acc[1] + cur["last"][1] - b[1],
                 [x + y - z for x, y, z in zip(acc[2], cur["hist"], b[2])], modes]
 
-    KEPT = ("name", "pid", "ptime", "start", "sid", "n", "scans", "approx", "apps", "normal", "pcount", "pms", "gaps", "shift", "extra")
+    KEPT = ("name", "pid", "ptime", "start", "sid", "n", "scans", "approx", "apps", "normal", "pcount", "pms", "gaps", "shift", "extra", "marks")
 
     def _keep(self, cur, end):
         """Remember what a session needs to go on, also over a crash of Lmonitor (its readings are in the store)."""
@@ -889,7 +910,7 @@ class SessionRecorder:
         same = old.get("ptime") is not None and old["pid"] == cur["pid"] and abs(old["ptime"] - (cur["ptime"] or 0)) < 1
         at = old["end"] - old["start"] - old["shift"]
         cur.update({k: old[k] for k in ("start", "sid", "n", "scans", "approx", "apps", "normal", "pcount", "pms", "phist", "extra")})
-        cur.update(c=c, acc=old["acc"], shift=old["shift"] + gap,
+        cur.update(c=c, acc=old["acc"], shift=old["shift"] + gap, marks=list(old.get("marks") or []),
                    # the same launch of the game: it was Lmonitor that was closed
                    gaps=list(old["gaps"]) + [{"at": round(max(0.0, at), 1), "secs": round(gap), "who": "app" if same else "game"}])
         if old.get("opt"):
@@ -902,7 +923,26 @@ class SessionRecorder:
         """[en, fa] of the small mark where a session was joined."""
         s = int(g["secs"])
         en, fa = ("%d s" % s, "\u2066%d\u2069 ثانیه" % s) if s < 90 else ("%d min" % round(s / 60), "\u2066%d\u2069 دقیقه" % round(s / 60))
-        return ["closed for " + en, fa + " بسته بود"] if g["who"] == "game" else ["not recorded for " + en, fa + " ضبط نشد"]
+        return (["The game was closed for %s and opened again" % en, "بازی %s بسته بود و دوباره باز شد" % fa] if g["who"] == "game"
+                else ["Lmonitor was closed for %s, the game went on" % en, "Lmonitor %s بسته بود و بازی ادامه داشت" % fa])
+
+    # ---- the player's own mark (1.43.0)
+    MARKS = 50                  # in one session: more could not be told apart on the chart
+
+    def mark(self, now=None):
+        """The player pressed the key: remember this moment of the running game. What was measured then is in the samples. -> done?"""
+        cur = self.cur
+        if cur is None or len(cur["marks"]) >= self.MARKS:
+            return False
+        cur["marks"].append(round(max(0.0, (time.time() if now is None else now) - cur["start"] - cur["shift"]), 1))
+        return True
+
+    @staticmethod
+    def _build(pid):
+        try:
+            return file_build(psutil.Process(pid).exe())
+        except Exception:
+            return {}
 
     PAUSE_MAX = 1800        # s a launch may draw no frames (minimized / alt-tab) and still be the same session
 
@@ -996,17 +1036,30 @@ class SessionRecorder:
             if s0 is not None and s1[1] - s0[1] > 0:
                 out["sync"] = round((s1[0] - s0[0]) / (s1[1] - s0[1]), 2)
             cur["sync0"] = s1
-            # the played frames only (no loading screen, menu or alt-tab): the session's played FPS and lows
-            nm = (cur.get("normal") or {}).get("fps")
-            out_play = (out["fg"] is not False and f is not None and f >= 5
-                        and not (out["io"] is not None and out["io"] >= SessionSmart.LOAD_IO and nm and f < 0.5 * nm)
-                        and not (nm and f > SessionSmart.MENU_X * nm and (gu is None or gu < 90)))
-            if out_play:
+            cur["ms"] = ms                       # counted later, when it is sure that this moment was played (_count)
+        return out
+
+    HOLD = 4       # samples a moment waits before its frames are counted
+    LOOK = 40                   # samples looked at to judge them
+
+    def _count(self, cur, every=False):
+        """The played frames only (no loading screen, menu or pause): the session's played FPS and lows. A pause menu is known
+        only after a few seconds (SessionSmart.left_out), so the newest moments wait; every: the session ends, count them too."""
+        hold, c, n = cur["hold"], cur["c"], len(cur["c"]["t"])
+        if not hold or not (every or hold[0][0] < n - self.HOLD):
+            return
+        nm = cur.get("normal") or {}
+        if cur["own"] is None or n % 15 == 0 or every:
+            cur["own"] = SessionSmart.own(c)
+        lo = max(0, min(hold[0][0], n - self.HOLD) - (self.LOOK - self.HOLD))
+        state = SessionSmart.left_out({k: c[k][lo:] for k in SessionSmart.LEFT_KEYS}, nm.get("fps") or cur["own"][0], max(nm.get("g") or 0, cur["own"][1] or 0))[0]
+        while hold and (every or hold[0][0] < n - self.HOLD):
+            i, ms = hold.pop(0)
+            if i < lo or state[i - lo] is None:
                 for m in ms:
                     cur["phist"][min(4000, int(m * 4))] += 1
                 cur["pcount"] += len(ms)
                 cur["pms"] += sum(ms)
-        return out
 
     @staticmethod
     def _ptime(pid):
@@ -1098,6 +1151,8 @@ class SessionRecorder:
         for k in self.KEYS:
             c[k].append(row[k])
         cur["n"] += 1
+        cur["hold"].append((len(c["t"]) - 1, cur.pop("ms", None) or []))
+        self._count(cur)
         if cur["n"] % self.SCAN_EVERY == 1 and not self.safe:
             top = self._scan_apps(cur)
             if top is not None:
@@ -1159,6 +1214,7 @@ class SessionRecorder:
         cur, self.cur = self.cur, None
         if cur is None:
             return None
+        self._count(cur, every=True)
         self.left = dict(cur, end=end, acc=self._fold(cur)) if self.RESUME else None
         if end - cur["start"] - cur["shift"] < self.MIN_SECONDS or cur["n"] < 5:
             if cur["sid"] is not None:           # saved once while it ran, but too short in the end: it stayed "running" in the list
@@ -1183,18 +1239,28 @@ class SessionRecorder:
                 "scans": cur["scans"], "cpu_name": getattr(self.cpu, "name", ""),
                 "gpu_name": self.gpu.display_name()}
         meta.update(cur.get("extra") or {})
-        summary = SessionAnalyzer.summarize(cur["c"], meta, frames)
+        c, state, smart = cur["c"], [], None
+        try:                                     # 1.41.0: what limited the game, moment by moment
+            smart = SessionSmart.analyze(c, cur.get("normal"), cur.get("hz"), "rtss.exe" in cur["apps"],
+                                         [cur["start"] + g["at"] for g in cur["gaps"]], state)
+        except Exception:
+            Logger.error("session smart")
+        # 1.43.0: a pause is in none of the numbers (heat, load and power are the played ones too)
+        if state.count("pause") and len(state) - state.count("pause") >= 5:
+            c = {k: [x for x, st in zip(v, state) if st != "pause"] for k, v in c.items()}
+        summary = SessionAnalyzer.summarize(c, meta, frames)
         summary["end"] = end
         if cur["gaps"]:
             summary["gaps"] = cur["gaps"]
+        if cur.get("marks"):
+            summary["marks"] = list(cur["marks"])
+        summary.update({k: meta[k] for k in ("mode", "exe_ver", "exe_size") if meta.get(k)})
         tot = sum(modes.values())
         # how Windows showed the game: a window above a full-screen game (an overlay) can take
         # it out of the fast "independent flip" path - this shows whether that happened
         summary["present_modes"] = {k: round(v / tot, 3) for k, v in modes.items()} if tot else {}
         summary["overlay"] = meta.get("overlay")
-        try:                                     # 1.41.0: what limited the game, moment by moment
-            smart = SessionSmart.analyze(cur["c"], cur.get("normal"), cur.get("hz"), "rtss.exe" in cur["apps"],
-                                         [cur["start"] + g["at"] for g in cur["gaps"]])
+        if smart is not None:
             pc = cur.get("pcount", 0)
             if pc:
                 lw = FpsMonitor.lows(cur["phist"], pc)
@@ -1202,8 +1268,10 @@ class SessionRecorder:
                 smart["play_low1"] = round(lw["low1"], 1) if lw["low1"] and pc >= SessionAnalyzer.MIN_FRAMES_LOW1 else None
                 smart["play_low01"] = round(lw["low01"], 1) if lw["low01"] and pc >= SessionAnalyzer.MIN_FRAMES_LOW01 else None
             summary["smart"] = smart
-        except Exception:
-            Logger.error("session smart")
+            away = sum(p["secs"] for p in smart.get("pauses") or [])
+            if away:
+                summary["paused"] = away
+            summary = SessionReport.played(summary)          # the list, the comparison and the picture show these numbers too
         try:
             opts = cur["opt"].session(cur["start"], end) if cur.get("opt") else None
             if opts:
@@ -1861,7 +1929,7 @@ class SessionSmart:
     """What limited a game, moment by moment (1.41.0) - worked out by itself from the samples (every 2 s).
 
     Each sample gets one state:
-      pause    - the game was not in front (alt-tab, minimized) or drew no frames;
+      pause    - the game was not in front (alt-tab, minimized), drew no frames, or its pause menu was open (left_out);
       loading  - a loading screen: almost no frames, or the game reading a lot from the disk while its
                  frame rate is far under its usual;
       menu     - a menu / lobby: a frame rate far over the game's usual;
@@ -1887,7 +1955,7 @@ class SessionSmart:
     ("120 FPS, 60 rendered"). A cap just under the screen's refresh rate (NVIDIA Reflex / VRR keep the frame rate
     there, e.g. 138 on a 144 Hz screen) is a cap ("vrr"), never a drop. The PC latency, where the game reports it
     (Reflex), is averaged over the played time."""
-    VERSION = 2                 # 2 (1.41.1): the cap's source, the readings at the cap, the limiter by name
+    VERSION = 3                 # 2 (1.41.1): the cap's source, the readings at the cap, the limiter by name; 3 (1.43.0): pauses
     STEP = 2.0
     MIN_PLAY = 15               # played samples (30 s) before anything is said
     CAP_SHARE = 0.25            # share of the played time on one level to call it a cap
@@ -1914,6 +1982,89 @@ class SessionSmart:
     BG_SHARE = 0.4              # a busy background app in this share of the app scans: it is the limiter
     FREE_SHARE = 0.3            # held at a cap for less than this share: a session that shows what the PC can do
     ROOM = 1.15                 # the PC could do this much more than the cap: worth saying
+
+    # ---- the pause menu of a game that goes on drawing (1.43.0). All of these together, for PAUSE_RUN samples in a row:
+    PAUSE_RUN = 3               # 6 s: a door that loads or one hard moment is over by then
+    PAUSE_FPS = 0.6             # at most 60 % of the usual FPS: games hold their menus at 30 of 60, or at 60 of 120 and more
+    PAUSE_GPU = 0.4             # the card at 40 % of its usual load or less. At half the FPS the same picture still costs about half;
+                                # less than that means the game draws much less than its world: a frozen or blurred picture
+    PAUSE_GPU_MAX = 35          # ... and not over 35 %, so a heavy cutscene locked at 30 FPS stays play
+    PAUSE_NEED = 40             # a game that never loads the card this much cannot be judged by it: then nothing is said
+    PAUSE_EVEN = 1.15           # and steady: highest / lowest FPS of the run. A game that struggles jumps up and down
+    PAUSE_SHOW = 4              # s: shorter ones are left out too, but are not worth a word
+    LEFT_KEYS = ("fps", "rfps", "gen", "fg", "io", "g_use", "c_use", "core", "g_therm")
+
+    @classmethod
+    def pace(cls, c):
+        """The FPS of every sample: the rendered ones where frame generation is on."""
+        return [r if r and (g or 0) >= cls.GEN_ON else f for f, r, g in zip(c["fps"], c["rfps"], c["gen"])]
+
+    @classmethod
+    def own(cls, c):
+        """(middle FPS, load of the graphics card in its busier moments) of the session itself: its usual while no earlier one is known."""
+        at = [i for i, f in enumerate(cls.pace(c)) if f is not None and f >= 5 and c["fg"][i] is not False]
+        g = sorted(c["g_use"][i] for i in at if c["g_use"][i] is not None)
+        fps = cls.pace(c)
+        return cls._med([fps[i] for i in at]), g[int(len(g) * 0.75)] if g else None
+
+    @classmethod
+    def left_out(cls, c, usual, g_usual):
+        """What is not play -> ([None = played / "pause" / "loading" / "menu"], [why a pause is one: "away" (another window was in
+        front), "still" (no new frames), "menu" (the pause menu)]). usual, g_usual: this game's FPS and load of the graphics card."""
+        fps, fg, io, gu = cls.pace(c), c["fg"], c["io"], c["g_use"]
+        n = len(fps)
+        state, why = [None] * n, [None] * n
+        for i in range(n):
+            f, disk = fps[i], io[i] is not None and io[i] >= cls.LOAD_IO
+            if fg[i] is False:
+                state[i], why[i] = "pause", "away"
+            elif f is None:
+                state[i], why[i] = ("loading", None) if disk else ("pause", "still")
+            elif f < 5 or (disk and usual and f < 0.5 * usual):
+                state[i] = "loading"
+            elif usual and f > cls.MENU_X * usual and (gu[i] is None or gu[i] < 90):
+                state[i] = "menu"
+        if usual and (g_usual or 0) >= cls.PAUSE_NEED:
+            top = min(cls.PAUSE_GPU_MAX, cls.PAUSE_GPU * g_usual)
+
+            def light(i):
+                return state[i] is None and fps[i] <= cls.PAUSE_FPS * usual and gu[i] is not None and gu[i] <= top and not c["g_therm"][i]
+
+            def held_back(i):       # a full core: the processor may be what holds the game back (one busy moment of another program is not)
+                k = c["core"][i] if c["core"][i] is not None else c["c_use"][i]
+                return k is not None and k >= cls.CORE_FULL
+            i = 0
+            while i < n:
+                j, lo, hi = i, None, None
+                while j < n and light(j) and max(hi or 0, fps[j]) <= cls.PAUSE_EVEN * min(lo or 1e9, fps[j]):
+                    lo, hi = min(lo or 1e9, fps[j]), max(hi or 0, fps[j])
+                    j += 1
+                if j - i >= cls.PAUSE_RUN and sum(held_back(x) for x in range(i, j)) * 2 < j - i:
+                    state[i:j], why[i:j] = ["pause"] * (j - i), ["menu"] * (j - i)
+                i = max(j, i + 1)
+        # the sample in which a pause began or ended is half a pause: its low FPS is no drop
+        for i in [i for i in range(n) if state[i] == "pause"]:
+            for k in (i - 1, i + 1):
+                if 0 <= k < n and state[k] != "pause" and fps[k] is not None and usual and fps[k] < cls.DROP * usual and (io[k] or 0) < cls.LOAD_IO:
+                    state[k], why[k] = "pause", why[i]
+        return state, why
+
+    @classmethod
+    def pauses(cls, state, why, t):
+        """[{at, secs, why}]: the pauses of PAUSE_SHOW s and more. A game that drew nothing for long was not recorded meanwhile: the
+        clock went on, so the hole between two samples counts."""
+        out, n, i = [], len(state), 0
+        while i < n:
+            j = i
+            while j < n and state[j] == "pause":
+                j += 1
+            if j > i:
+                end = t[j] if j < n else t[j - 1] + cls.STEP
+                if end - t[i] >= cls.PAUSE_SHOW:
+                    w = why[i:j]
+                    out.append({"at": round(t[i] - t[0], 1), "secs": round(end - t[i]), "why": max(sorted(set(w)), key=w.count)})
+            i = max(j, i + 1)
+        return out
 
     # ---- the texts (English, Persian): engine-made sentences carry both languages
     T = {                       # what happened at a drop (1.42.0: plain words)
@@ -1985,7 +2136,8 @@ class SessionSmart:
         # free: the same from the sessions that no cap held (1.41.1): the only fair normal for one without a cap
         free = cls.usual([(s.get("smart") or {}).get("play_rfps") or (s.get("smart") or {}).get("play_fps")
                           for s in summaries[-10:] if not s.get("live") and cls.held(s.get("smart")) is False])
-        return {"fps": round(m, 1), "ft": round(1000.0 / m, 2), "n": len(fps), "free": free["fps"] if free else None}
+        g = cls._med([(s.get("g_use") or [None])[0] for s in summaries[-10:] if not s.get("live")])
+        return {"fps": round(m, 1), "ft": round(1000.0 / m, 2), "n": len(fps), "free": free["fps"] if free else None, "g": g}
 
     @staticmethod
     def held(smart):
@@ -2038,10 +2190,10 @@ class SessionSmart:
 
     # ---- the whole session
     @classmethod
-    def analyze(cls, c, normal=None, hz=None, rtss=False, joints=()):
+    def analyze(cls, c, normal=None, hz=None, rtss=False, joints=(), states=None):
         """c: the session's samples ({key: [values]}); normal: learn() of this game's earlier sessions;
         hz: the screen's refresh rate; rtss: RivaTuner (a frame limiter) ran beside the game; joints: when the game was
-        closed and opened again in between (the same clock as c["t"]): what lies around them is no drop either. -> the smart summary (small: saved with the session)."""
+        closed and opened again in between (the same clock as c["t"]): what lies around them is no drop either; states: a list that gets the state of every sample. -> the smart summary (small: saved with the session)."""
         n = len(c.get("t") or [])
         col = lambda k: cls.col(c, k, n)
         t, shown, gu, cu = col("t"), col("fps"), col("g_use"), col("c_use")
@@ -2059,24 +2211,18 @@ class SessionSmart:
         out = {"v": cls.VERSION, "hz": hz, "normal": normal, "cap": None, "play_fps": None, "play_ft": None,
                "fgen": fgen, "play_rfps": None, "lat_ms": None,
                "play_secs": 0, "left_out_secs": 0, "ref": None, "ref_kind": None, "hitches_pm": None,
-               "share": {}, "drops": [], "timeline": [], "verdict": None, "main": None,
+               "share": {}, "drops": [], "timeline": [], "pauses": [], "verdict": None, "main": None,
                "cap_src": None, "cap_g": None, "cap_k": None, "lim": None,
                "by_core": any(k is not None for k in col("core"))}         # else only the average of all cores is known
         if n < 3:
             return out
         # 1. what is not play
-        cand = [i for i in range(n) if fps[i] is not None and fps[i] >= 5 and fg[i] is not False]
-        own = cls._med([fps[i] for i in cand])
+        look = {k: col(k) for k in cls.LEFT_KEYS}
+        look["fps"], look["rfps"] = fps, [None] * n                 # (the rendered ones are in it already)
+        own, g_own = cls.own(look)
         usual = (normal or {}).get("fps") or own
-        state = [None] * n
-        for i in range(n):
-            f = fps[i]
-            if fg[i] is False or f is None:
-                state[i] = "pause"
-            elif f < 5 or (io[i] is not None and io[i] >= cls.LOAD_IO and usual and f < 0.5 * usual):
-                state[i] = "loading"
-            elif usual and f > cls.MENU_X * usual and (gu[i] is None or gu[i] < 90):
-                state[i] = "menu"
+        state, why = cls.left_out(look, usual, max((normal or {}).get("g") or 0, g_own or 0))
+        out["pauses"] = cls.pauses(state, why, t)
         play = [i for i in range(n) if state[i] is None]
         # 2. the cap, then what limited each played moment
         cap = cls.find_cap(fps, play, gu, core, sync, hz)
@@ -2098,6 +2244,8 @@ class SessionSmart:
                 state[i] = "cpu"
             else:
                 state[i] = "other"
+        if states is not None:
+            states.extend(state)
         out["play_secs"] = round(len(play) * cls.STEP)
         out["left_out_secs"] = round((n - len(play)) * cls.STEP)
         out["timeline"] = cls.runs(state, t)
@@ -2854,6 +3002,144 @@ class SessionReport:
         if any(f["title"] == "VRAM" and f["sev"] == "notice" for f in s.get("findings", [])):
             out.append({"text": "Lower \"Texture quality\" would probably make it smoother: the VRAM was almost full.", "sure": True})
         return out
+
+    # ---- one number everywhere: the played one (1.43.0)
+    @staticmethod
+    def played(sm):
+        """The summary with the played FPS (no menus, loading or pauses) in place of the whole session's, where it is known. The report
+        always showed that one; the list, the comparison and the picture now show the same number."""
+        s = sm.get("smart") or {}
+        if not s.get("play_fps") or not s.get("play_avg"):
+            return sm
+        out = dict(sm, avg_fps=s["play_avg"], low1=s.get("play_low1") or sm.get("low1"), low01=s.get("play_low01") or sm.get("low01"))
+        out["ft"] = [1000.0 / v if v else None for v in (out["avg_fps"], out["low1"], out["low01"])]
+        return out
+
+    # ---- this game's usual (1.43.0): what the lines under the big numbers and the dashed line of the chart say
+    NEED_USUAL = 3              # earlier sessions: the middle of two is only one of the two
+
+    @staticmethod
+    def kin(a, b):
+        """Can b count for the usual of a? The same kind of session, graphics card, frame generation and FPS lock (or none).
+        Charger and settings may differ: that is what the user wants to see ("8 less than usual", and why under it)."""
+        sa, sb = a.get("smart") or {}, b.get("smart") or {}
+        ha, hb = SessionSmart.held(sa), SessionSmart.held(sb)
+        if ha is None or ha is not hb or bool(sa.get("fgen")) != bool(sb.get("fgen")) or bool(a.get("benchmark")) != bool(b.get("benchmark")):
+            return False
+        if ha:
+            ca, cb = [(s.get("cap") or {}).get("fps") or 0 for s in (sa, sb)]
+            if abs(ca - cb) > 0.05 * max(ca, cb):
+                return False
+        return (a.get("gpu_name") or "") == (b.get("gpu_name") or "")
+
+    @classmethod
+    def versus(cls, s, kin, every):
+        """{fps, low1: {diff, usual} (diff 0 = as usual), secs: how long this game is usually played}; a part is None with too few
+        sessions. s, kin: played summaries, oldest first; every: all earlier sessions of the game."""
+        med = lambda xs: sorted(xs)[len(xs) // 2]
+        out = {"fps": None, "low1": None, "secs": None}
+        for key, k in (("fps", "avg_fps"), ("low1", "low1")):
+            vals = [round(x[k]) for x in kin if x.get(k)][-5:]
+            if s.get(k) and len(vals) >= cls.NEED_USUAL:
+                u, now = med(vals), round(s[k])
+                out[key] = {"usual": u, "diff": 0 if abs(now - u) < u * cls.SAME_FPS / 100 else now - u}
+        long = [v for v in ((x.get("smart") or {}).get("play_secs") or x.get("duration") for x in every if not x.get("benchmark")) if v][-5:]
+        if len(long) >= cls.NEED_USUAL and not s.get("benchmark"):
+            out["secs"] = med(long)
+        return out
+
+    # ---- against the session before this one (1.43.0): only what was read both times, never a guess
+    MODES = {"saver": ("Best power efficiency", "کم‌مصرف"), "balanced": ("Balanced", "متعادل"), "best": ("Best performance", "بیشترین کارایی")}
+
+    @classmethod
+    def since_last(cls, a, s):
+        """What is different from a, the session of this game before s (played summaries) -> up to 3 of {text: [en, fa], likely}. The
+        most likely cause comes first; likely: it goes the same way as the FPS did."""
+        sa, sb = a.get("smart") or {}, s.get("smart") or {}
+        iso = lambda v: "\u2066%s\u2069" % v
+        found = []                      # (weight, which way it moves the FPS: -1 / 0 = not known / 1, en, fa)
+        pa, pb = sa.get("batt"), sb.get("batt")
+        if None not in (pa, pb) and pa != pb:
+            found.append((100, -1, "The charger was not plugged in. On the battery, Windows slows the graphics card down.",
+                          "شارژر وصل نبود. ویندوز با باتری سرعت کارت گرافیک را کم می‌کند.") if pb else
+                         (100, 1, "This time the charger was plugged in. Last time the laptop ran on its battery.",
+                          "این بار شارژر وصل بود. دفعه‌ی قبل لپ‌تاپ با باتری کار می‌کرد."))
+        ga, gb = a.get("gpu_name"), s.get("gpu_name")
+        if ga and gb and ga != gb:
+            found.append((95, 0, "The game ran on another graphics card.", "بازی روی یک کارت گرافیک دیگر اجرا شد."))
+        ha, hb = SessionSmart.held(sa), SessionSmart.held(sb)
+        ca, cb = [((x.get("cap") or {}).get("shown") or (x.get("cap") or {}).get("fps")) if h else None for x, h in ((sa, ha), (sb, hb))]
+        if None not in (ha, hb):
+            if ca and cb and abs(ca - cb) > 0.05 * max(ca, cb):
+                found.append((90, 1 if cb > ca else -1, "The FPS lock changed from %d to %d." % (ca, cb), "قفل FPS از %s به %s رسید." % (iso(ca), iso(cb))))
+            elif cb and not ha:
+                found.append((90, -1, "This time the game was held at an FPS lock (%d)." % cb, "این بار بازی روی قفل FPS مانده بود (%s)." % iso(cb)))
+            elif ca and not hb:
+                found.append((90, 1, "This time no FPS lock held the game.", "این بار بازی روی قفل FPS نمانده بود."))
+        opts = GameOptions.changes(a.get("opts"), s.get("opts"))
+        fg = "fg" in (a.get("opts") or {}) and "fg" in (s.get("opts") or {})        # then its line is among the settings
+        if not fg and sa.get("play_fps") and sb.get("play_fps") and bool(sa.get("fgen")) != bool(sb.get("fgen")):
+            on = bool(sb.get("fgen"))
+            found.append((85, 1 if on else -1, "Frame generation was turned %s." % ("on" if on else "off"), "ساخت فریم اضافه %s شد." % ("روشن" if on else "خاموش")))
+        found += [(80, 0, "In the game: " + x[0], "در بازی: " + x[1]) for x in opts]
+        order = list(cls.MODES)
+        ma, mb = a.get("mode"), s.get("mode")
+        if ma in order and mb in order and ma != mb:
+            found.append((75, 1 if order.index(mb) > order.index(ma) else -1, "The power mode changed from \"%s\" to \"%s\"." % (cls.MODES[ma][0], cls.MODES[mb][0]),
+                          "حالت برق از «%s» به «%s» تغییر کرد." % (cls.MODES[ma][1], cls.MODES[mb][1])))
+        elif a.get("plan") and s.get("plan") and a["plan"] != s["plan"]:
+            found.append((75, 0, "The power mode changed from \"%s\" to \"%s\"." % (a["plan"], s["plan"]),
+                          "حالت برق از «%s» به «%s» تغییر کرد." % (iso(a["plan"]), iso(s["plan"]))))
+        if a.get("driver") and s.get("driver") and a["driver"] != s["driver"]:
+            found.append((50, 0, "The graphics card's driver changed from %s to %s." % (a["driver"], s["driver"]),
+                          "درایور کارت گرافیک از %s به %s رسید." % (iso(a["driver"]), iso(s["driver"]))))
+        va, vb, za, zb = a.get("exe_ver"), s.get("exe_ver"), a.get("exe_size"), s.get("exe_size")
+        if va and vb and va != vb:
+            found.append((45, 0, "The game was updated (%s to %s)." % (va, vb), "بازی به‌روز شد (از %s به %s)." % (iso(va), iso(vb))))
+        elif za and zb and za != zb:
+            found.append((45, 0, "The game was updated: its main file is a different one now.", "بازی به‌روز شد: فایل اصلی‌اش عوض شده است."))
+        if a.get("windows") and s.get("windows") and a["windows"] != s["windows"]:
+            found.append((30, 0, "Windows was updated (%s to %s)." % (a["windows"], s["windows"]), "ویندوز به‌روز شد (از %s به %s)." % (iso(a["windows"]), iso(s["windows"]))))
+        fa, fb = a.get("avg_fps"), s.get("avg_fps")
+        way = 0 if not fa or not fb or abs(fb - fa) / fa * 100 < cls.SAME_FPS else 1 if fb > fa else -1
+        found.sort(key=lambda x: (-(way != 0 and x[1] == way), -x[0]))
+        return [{"text": [x[2], x[3]], "likely": bool(way and x[1] == way)} for x in found[:3]]
+
+    # ---- the same game, the same settings, hotter than some time ago (1.43.0)
+    OLD_DAYS, NEAR_DAYS = 21, 14        # "earlier" is three weeks and more ago (dust needs weeks); "now" is the last two weeks
+    HOTTER = 5.0                        # degrees: a warmer room alone makes about 3
+
+    @classmethod
+    def hotter(cls, s, earlier):
+        """Does this game now run hotter than it did? At the same power and load (CoolingTrend._twin), with the same settings, and seen
+        in one more session of the last two weeks, so one hot day says nothing. -> {part, deg, ago: [en, fa]} or None."""
+        me, day = CoolingTrend.point(s), 86400.0
+        same = [p for p in (CoolingTrend.point(e) for e in earlier if cls.alike(s, e)) if p]
+        if me is None:
+            return None
+        best = None
+        for part, k in (("gpu", "g"), ("cpu", "c")):
+            old = [p for p in same if p[k] and p[k][2] and p["t"] <= me["t"] - cls.OLD_DAYS * day]
+            near = [p for p in same if p[k] and p[k][2] and p["t"] >= me["t"] - cls.NEAR_DAYS * day]
+
+            def over(p):
+                twins = [o for o in old if p[k] and p[k][2] and CoolingTrend._twin(p[k], o[k])]
+                return (p[k][0] - CoolingTrend._med([o[k][0] for o in twins]), twins) if len(twins) >= CoolingTrend.MIN_TWINS else (None, [])
+            d, twins = over(me)
+            if d is None or d < cls.HOTTER or not any((over(p)[0] or 0) >= CoolingTrend.SAME for p in near):
+                continue
+            if best is None or d > best["deg"]:
+                days = (me["t"] - CoolingTrend._med([o["t"] for o in twins])) / day
+                n, en, fa = (round(days / 30), "month", "ماه") if days >= 45 else (round(days / 7), "week", "هفته")
+                best = {"part": part, "deg": round(d), "ago": ["%d %s%s ago" % (n, en, "" if n == 1 else "s"), "\u2066%d\u2069 %s پیش" % (n, fa)]}
+        if best is None:
+            return None
+        en, fa = {"gpu": ("graphics card", "کارت گرافیک"), "cpu": ("processor", "پردازنده")}[best["part"]]
+        deg = best["deg"]
+        best["short"] = ["%d° hotter than %s" % (deg, best["ago"][0]), "\u2066%d°\u2069 داغ‌تر از %s" % (deg, best["ago"][1])]
+        best["text"] = ["With the same settings and the same work, your %s now gets %d° hotter than %s. This is often dust in the fans. A warmer room plays a part too." % (en, deg, best["ago"][0]),
+                        "با همین تنظیمات و همین فشار کار، %s حالا \u2066%d°\u2069 داغ‌تر از %s می‌شود. دلیلش بیشتر وقت‌ها گرد و خاک فن‌هاست. هوای گرم‌تر اتاق هم اثر دارد." % (fa, deg, best["ago"][1])]
+        return best
 
     # ---- the same game over time
     @staticmethod

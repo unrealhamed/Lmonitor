@@ -39,6 +39,7 @@ class Bridge(QObject):
     sampleBarsChanged = Signal()       # the Overlay page's fixed previews look different now (a setting changed)
     sampleHudsChanged = Signal()
     overlayHintsChanged = Signal()
+    brandsChanged = Signal()
     _sampled = Signal(dict)            # worker thread -> UI thread
     _overlay_sampled = Signal(object)
     _hud_sampled = Signal(object)
@@ -715,6 +716,7 @@ class Bridge(QObject):
         self._d = data
         self.dashboardChanged.emit()
         self._update_hints()
+        self._update_brands()
         if self._hw_tab >= 0 and self._hw_open:
             self._load_hw()
 
@@ -1152,6 +1154,20 @@ class Bridge(QObject):
     @Property("QVariantMap", notify=overlayHintsChanged)
     def overlayHints(self):
         return self._ov_hints
+
+    # the makers' colours of the processor and the graphics card (1.43.0), known a moment after the start
+    _brands = {"cpu": ["", ""], "gpu": ["", ""]}
+
+    def _update_brands(self):
+        new = self._b.brands()
+        if new != self._brands:
+            self._brands = new
+            self.brandsChanged.emit()
+            self.refreshSamples()
+
+    @Property("QVariantMap", notify=brandsChanged)
+    def brands(self):
+        return self._brands
 
     @Property("QVariantList", constant=True)
     def groups(self):

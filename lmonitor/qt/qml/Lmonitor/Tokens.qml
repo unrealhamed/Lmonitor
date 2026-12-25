@@ -47,8 +47,11 @@ QtObject {
     readonly property color violet: light ? "#8459E0" : "#AE8CF4"
     readonly property color green: light ? "#23A27C" : "#3FC79C"
     readonly property color orange: light ? "#D0821F" : "#EDA74C"
-    readonly property color cpu: blue
-    readonly property color gpu: green
+    // 1.43.0: a processor and a graphics card are drawn in their maker's colour (backend.brands: [dark, light]); not known = the data colour
+    property var brands: ({})
+    function brand(pair, plain) { var c = (pair || [])[light ? 1 : 0]; return c ? c : plain }
+    readonly property color cpu: brand(brands.cpu, blue)
+    readonly property color gpu: brand(brands.gpu, green)
     readonly property color ram: violet
     readonly property color disk: orange
     readonly property color track: lineStrong          // empty part of a bar or ring
@@ -112,7 +115,7 @@ QtObject {
     readonly property color tempWarm: light ? "#A87900" : "#FFD400"
     readonly property color tempHot: light ? "#D92D20" : "#FF3B30"
     readonly property color tempMax: light ? "#8E0F1F" : "#C8102E"
-    readonly property var tempLimits: ({cpu: [95, 88, 75], gpu: [87, 81, 72], hot: [105, 95, 85],
+    readonly property var tempLimits: ({cpu: [95, 85, 75], gpu: [87, 80, 72], hot: [105, 95, 85],
                                         drive: [75, 65, 55], board: [95, 85, 70]})
     function ypTemp(v, kind) {           // temperature -> color; kind: cpu (default), gpu, hot, drive, board
         if (v === null || v === undefined || isNaN(v)) return ypText

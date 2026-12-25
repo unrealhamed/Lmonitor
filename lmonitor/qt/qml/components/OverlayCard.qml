@@ -6,9 +6,9 @@ import "."                      // components/Text.qml: upright text inside the 
 // The Dashboard overlay (1.43.0: nested rings). Three rings in one circle - GPU outside, CPU in the middle, RAM inside - with
 // the FPS and the names beside them; under them the frame time of the last seconds with a dashed line at 16.7 ms (60 FPS:
 // under it a game looks smooth). No game open: it says so, and the card is only as tall as the rings, without a graph
-// (user, 2026-12-25). A part that is very hot or completely busy: only that number turns orange - no glow, the rings
-// keep their colours (user, 2026-12-25). Its words are English in both languages.
-// Data: backend.overlay.card (OverlayModel.CARD_KEYS + game, reads), .graph, .off. A missing reading is a "—" and an
+// (user, 2026-12-25). A number is white, yellow, red or dark red by its temperature or load (Thresholds.tone) - no glow,
+// the rings keep their colours (user, 2026-12-25). Its words are English in both languages.
+// Data: backend.overlay.card (OverlayModel.CARD_KEYS + game, reads), .graph, .tones. A missing reading is a "—" and an
 // empty ring. Cheap: a reading only changes texts and arc angles, all rings together, in step with the line.
 Item {
     id: card
@@ -24,10 +24,8 @@ Item {
     property bool still: false                     // a fixed picture (the Overlay page): no timer, nothing moves
     readonly property var d: (model && model.card) ? model.card : ({})
     readonly property var graph: model ? model.graph : null
-    readonly property var off: (model && model.off) || []
+    readonly property var tones: (model && model.tones) || ({})
     readonly property bool game: d.game === true
-    readonly property color warm: "#ffb14a"
-    function isOff(keys) { return keys.some(function (x) { return card.off.indexOf(x) >= 0 }) }
 
     readonly property real k: Math.max(0.8, Math.min(1.6, ((style && style.card_size) || 100) / 100))
     readonly property real a: Math.max(0, Math.min(1, (style && style.card_alpha !== undefined ? style.card_alpha : 75) / 100))
@@ -42,9 +40,9 @@ Item {
     function num(t) { var m = /^~?(-?[0-9.]+)/.exec(String(t === undefined || t === null ? "" : t)); return m ? parseFloat(m[1]) : null }
     function whole(t, u) { var v = num(t); return v === null ? "\u2014" : Math.round(v) + u }
     readonly property var parts: [
-        {name: "GPU", use: "g_use", temp: "g_temp", hot: ["g_temp", "g_hot"], tint: "#7ee36a", r: 36},
-        {name: "CPU", use: "c_use", temp: "c_temp", hot: ["c_temp"], tint: "#5fb0ff", r: 27},
-        {name: "RAM", use: "r_use", temp: "", hot: [], tint: "#c49bff", r: 18}]
+        {name: "GPU", use: "g_use", temp: "g_temp", tint: "#7ee36a", r: 36},
+        {name: "CPU", use: "c_use", temp: "c_temp", tint: "#5fb0ff", r: 27},
+        {name: "RAM", use: "r_use", temp: "", tint: "#c49bff", r: 18}]
     component Label: OverlayText { glass: card.a }
 
     OverlayGlass { x: card.margin; y: card.margin; width: card.glassW; height: card.glassH; radius: card.px(20); k: card.k; alpha: card.a; still: card.still }
@@ -77,9 +75,9 @@ Item {
                         // two columns, so each number keeps its place: the load, and the temperature (RAM has none)
                         Label { anchors.right: parent.right; anchors.rightMargin: card.px(38); anchors.verticalCenter: parent.verticalCenter
                                 font.pixelSize: card.px(13); font.weight: Font.DemiBold
-                                text: card.whole(card.d[modelData.use], "%"); color: card.isOff([modelData.use]) ? card.warm : "white" }
+                                text: card.whole(card.d[modelData.use], "%"); color: card.tones[modelData.use] || "white" }
                         Label { visible: modelData.temp !== ""; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: card.px(13)
-                                text: card.whole(card.d[modelData.temp], "°C"); color: card.isOff(modelData.hot) ? card.warm : Qt.rgba(1, 1, 1, 0.8) }
+                                text: card.whole(card.d[modelData.temp], "°C"); color: card.tones[modelData.temp] || Qt.rgba(1, 1, 1, 0.8) }
                     }
                 }
             }

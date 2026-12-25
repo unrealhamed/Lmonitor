@@ -17,6 +17,7 @@ import psutil
 from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
+from lmonitor.hardware.hw_ident import gpu_vendor
 from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
@@ -24,7 +25,7 @@ from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, G
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, OverlayPresets, NetUsage, NetMeter, WhatsNew,
                              Alerts, SessionReport, SessionSmart, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
-                             DriveTemps, OverlaySample, OverlayWatch)
+                             DriveTemps, OverlaySample, OverlayWatch, Thresholds)
 
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
            ("Storage", "rows_storage"), ("Network", "rows_network"),
@@ -1090,7 +1091,8 @@ class Backend:
         inf = self.telemetry.info
         drv = inf.nvidia_driver or (inf.gpu_drivers[0][1] if inf.gpu_drivers else "")
         st = self.settings
-        return {"plan": self._plan or "", "driver": drv or "", "windows": windows_build(),
+        p = power_mode()                    # read now: self._plan can be minutes old
+        return {"plan": p["plan"] or self._plan or "", "mode": p["mode"], "driver": drv or "", "windows": windows_build(),
                 "overlay": bool(st["on"] or st["hud_on"])}
 
     # ---- every game keeps its own overlay settings (see Settings.begin_game)
@@ -1556,8 +1558,28 @@ class Backend:
     def value_hex():
         return Theme.WHITE
 
+    @staticmethod
+    def vendor(name, cpu=False):
+        """The maker of a part from its name, when it has a colour of its own (Theme.BRANDS), else ""."""
+        low = (name or "").lower()
+        v = ("amd" if "ryzen" in low or "amd" in low else "intel" if "intel" in low else "") if cpu else gpu_vendor(name)
+        return v if v in Theme.BRANDS else ""
+
+    def vendors(self):
+        """(processor, graphics card) of this PC."""
+        g = self.gpu.vendor()
+        return (self.vendor(self.host.cpu_name_raw or self.telemetry.info.cpu_registry or "", True),
+                g if g in Theme.BRANDS else self.vendor(self.gpu.display_name()))
+
+    def brands(self):
+        """{cpu, gpu: [dark, light]}: the colours the window draws them in; ["", ""] = not known, the usual data colours."""
+        two = [Theme.brand(*self.vendors(), i) for i in (0, 1)]
+        return {"cpu": [x[0] for x in two], "gpu": [x[1] for x in two]}
+
     def group_colors(self):
         cols = dict(Theme.OVERLAY_GROUPS)
+        c, g = Theme.brand(*self.vendors(), 2)      # 1.43.0: the makers' own colours, light enough for small text on dark glass
+        cols.update({k: v for k, v in (("CPU", c), ("GPU", g)) if v})
         cols.update(Theme.palette(self.settings["palette"]) or {})
         return cols
 
@@ -1715,11 +1737,16 @@ class Backend:
         """Compose what the bar draws: groups in the user's order, only the
         items that are switched on. Plain data (no colors resolved by the UI).
         show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's.
-        1.43.0: every number is white; what is off (watch_tick) says so with "off" and is drawn orange. Only the Simple bar
-        opens for it and glows (user, 2026-12-25)."""
+        1.43.0: the Simple bar is white; what is off (watch_tick) says so with "off": the bar opens, orange, for it. The numbers of
+        Custom and Dashboard have the colour of their temperature or load, "tone" (Thresholds.tone; user, 2026-12-25)."""
         om = self.overlay_model
         simple = om.simple if simple is None else simple
+        real = off is None                      # not a fixed preview: its colours are remembered (Thresholds.STAY)
+        was = getattr(self, "_tones", {}) if real else {}
         off = self.off_now if off is None else off
+        tones = {} if simple else {k: c for k, c in ((k, Thresholds.tone(k, v[0], was.get(k, ""))) for k, v in texts.items() if k in Thresholds.TONES) if c}
+        if real and not simple:
+            self._tones = tones
         show, gc = (show if show is not None else om.show if simple else self.settings.show), self.group_colors()
         bad = {"r_amt": "r_use"}
         groups = []
@@ -1745,7 +1772,7 @@ class Backend:
                 tag, value, unit = self.overlay_parts(key, text)
                 rows.append({"key": key, "label": label, "text": text,
                              "tag": tag, "value": value, "unit": unit,
-                             "off": bad.get(key, key) in off})
+                             "tone": tones.get(key, ""), "off": bad.get(key, key) in off})
             if not rows and not any(it[0] == "graph" for it in vis):
                 continue
             groups.append({"name": gname, "color": gc.get(gname, Theme.WHITE),
@@ -1755,7 +1782,7 @@ class Backend:
         card = {k: Backend.overlay_dash(texts.get(k, ("--", None))[0]) for k in OverlayModel.CARD_KEYS if k != "graph"}
         game = not re.search(r"N/A|--|—", texts.get("fps", ("--", None))[0])
         card.update(game=game, reads=bool(self.fps.alive))
-        return {"groups": groups, "graph": texts.get("__graph"), "card": card, "simple": simple, "off": sorted(off),
+        return {"groups": groups, "graph": texts.get("__graph"), "card": card, "simple": simple, "off": sorted(off), "tones": tones,
                 "graph_gap": texts.get("__graph_gap", 0.0), "graph_ms": texts.get("__graph_ms", 0.0)}
 
     # ---- the Overlay page's fixed previews (1.41.1): sample numbers in the user's own choice, order and colours
@@ -2442,10 +2469,18 @@ class Backend:
         s = sm.get("smart") if isinstance(sm.get("smart"), dict) else None
         return s if s and s.get("v") == SessionSmart.VERSION else self._smart.get(sid) or s
 
+    def _played(self, sid, sm):
+        """The summary with its analysis and the played numbers (SessionReport.played)."""
+        return SessionReport.played(dict(sm, smart=self._smart_known(sid, sm)))
+
+    def _real_secs(self, sm):
+        """How long a session was, without its pauses (1.43.0)."""
+        return max(0, (sm.get("duration") or 0) - (sm.get("paused") or 0))
+
     def _uncapped_usual(self, pairs, sid, sm):
         """The middle frame rate of this game's OTHER sessions that no cap held, on the same graphics card:
         SessionSmart.usual. pairs: [(id, summary)] of the game."""
-        return SessionSmart.usual([o.get("avg_fps") for i, o in pairs if i != sid
+        return SessionSmart.usual([self._played(i, o).get("avg_fps") for i, o in pairs if i != sid
                                    and (o.get("gpu_name") or "") == (sm.get("gpu_name") or "")
                                    and SessionSmart.held(self._smart_known(i, o)) is False
                                    and bool(self._smart_known(i, o).get("fgen")) == bool((self._smart_known(sid, sm) or {}).get("fgen"))])      # 1.42.0
@@ -2496,21 +2531,21 @@ class Backend:
                 g = groups[key] = {"exe": s["game"], "name": self.game_name(s["game"]), "sessions": [],
                                    "total": 0.0, "last_start": 0.0, "summaries": []}
                 order.append(key)
-            sm = s["summary"]
+            sm = self._played(s["id"], s["summary"])
             g["sessions"].append({"id": s["id"], "when": self._when(s["start"]),
                                   "day": self.day_name(s["start"]), "day_fa": self.day_name(s["start"], True), "time": time.strftime("%H:%M", time.localtime(s["start"])),
                                   # 1.41.1: start - end and the length ("22:54 - 23:20 · 26 min")
                                   "end": time.strftime("%H:%M", time.localtime((s.get("summary") or {}).get("end") or s["start"] + (s["duration"] or 0))),
-                                  "dur": self.total_time(s["duration"]),
-                                  "duration": SessionView.clock(s["duration"]),
+                                  "dur": self.total_time(self._real_secs(sm)),
+                                  "duration": SessionView.clock(self._real_secs(sm)),
                                   "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                                   "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")), "note": sm.get("note") or "",
                                   # a watched program without an FPS of its own: how busy it kept the processor
                                   "use": ProgramReport.pct(sm["prog"]["cpu"][0]) if self._only_program(sm) else "",
                                   "spark": [] if sm.get("live") else self._sparks.get(s["id"]) or []})      # (smart_warm reads them)
-            g["total"] += s["duration"] or 0
+            g["total"] += self._real_secs(sm)
             g["last_start"] = max(g["last_start"], s["start"])
-            g["summaries"].append(sm)
+            g["summaries"].append(s["summary"])
         out = []
         for key in order:
             g = groups[key]
@@ -2628,7 +2663,7 @@ class Backend:
             return {}
         self._smart_kind()
         noticed = SessionReport.noticed(sm)
-        tiles = SessionReport.tiles(sm)
+        tiles = SessionReport.tiles(self._played(sid, sm))
         for t in tiles:
             v = t["value"]
             t["text"] = (None if v is None else SessionView.clock(v) if t["unit"] == "time"
@@ -2646,7 +2681,10 @@ class Backend:
         # like with like (1.42.0: also frame generation, battery and graphics card; not known = not compared)
         ids = {id(x["summary"]): x["id"] for x in rows}
         me = dict(sm, smart=smart)
-        same = [e for e in earlier if SessionReport.alike(me, dict(e, smart=self._smart_known(ids[id(e)], e)))]
+        past = [self._played(ids[id(e)], e) for e in earlier]
+        mine = SessionReport.played(me)
+        same = [e for e in past if SessionReport.kin(me, e)]
+        last = next((e for e in reversed(past) if not e.get("watch") and bool(e.get("benchmark")) == bool(sm.get("benchmark"))), None)
         held = SessionSmart.held(smart)
         if held is not None:
             pairs = [(x["id"], x["summary"]) for x in self.session_store.list() if x["game"] == sm["game"]]
@@ -2688,7 +2726,10 @@ class Backend:
                 "opts": GameOptions.line(sm.get("opts")), "opts_rows": GameOptions.rows(sm.get("opts")),
                 "c_pow": SessionReport._m(sm.get("c_pow"), 0), "g_pow": SessionReport._m(sm.get("g_pow"), 0),
                 "title": own, "game_name": self.file_name(sm["game"]),
-                "bench": bool(sm.get("benchmark")), "watch": bool(sm.get("watch")), "trend": SessionReport.trend(sm, same),
+                "bench": bool(sm.get("benchmark")), "watch": bool(sm.get("watch")), "trend": SessionReport.trend(mine, same),
+                # 1.43.0: against this game's usual, against the session before, and is it hotter than it once was
+                "versus": self._versus(mine, same, past), "since": SessionReport.since_last(last, mine) if last and not sm.get("live") else [],
+                "hotter": SessionReport.hotter(mine, past), "brands": self._session_brands(sm),
                 "whatif": SessionReport.what_if(sm),
                 "when": self._when(sm["start"]), "live": bool(sm.get("live")),
                 "verdict": SessionReport.verdict(sm, noticed), "noticed": noticed, "tiles": tiles,
@@ -2700,6 +2741,16 @@ class Backend:
                 "g_max": SessionReport._m(sm.get("g_temp"), 1),
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
                 "details": self.session_detail(sid), "chart": self.session_chart(sid)}
+
+    def _versus(self, mine, same, past):
+        v = SessionReport.versus(mine, same, past)
+        return dict(v, time=self.total_time(v["secs"]) if v["secs"] else "")
+
+    def _session_brands(self, sm):
+        """The makers' colours of the parts THIS session ran on (the card may have been another one)."""
+        c, g = self.vendor(sm.get("cpu_name"), True), self.vendor(sm.get("gpu_name"))
+        two = [Theme.brand(c, g, i) for i in (0, 1)]
+        return {"cpu": [x[0] for x in two], "gpu": [x[1] for x in two]}
 
     @staticmethod
     def _only_program(sm):
@@ -2739,7 +2790,7 @@ class Backend:
                 n = s.get("normal")
                 if n and "free" not in n:           # its normal, from the sessions without a cap (1.41.1)
                     n = dict(n, free=(SessionSmart.learn(earlier) or {}).get("free"))
-                out = SessionSmart.analyze(smp, n, s.get("hz"))
+                out = SessionSmart.analyze(smp, n, s.get("hz"), joints=[(smp["t"][0] or 0) + g["at"] for g in sm.get("gaps") or []] if smp.get("t") else ())
                 out.update({k: s[k] for k in ("play_avg", "play_low1", "play_low01") if k in s})
             else:
                 out = SessionSmart.analyze(smp, SessionSmart.learn(earlier)) if smp else None
@@ -2793,6 +2844,14 @@ class Backend:
                 c = [x for x in v[i:i + step] if x is not None]
                 out.append(None if not c else round(min(c) if low else sum(c) / len(c), 1))
             return out
+        span = max(1.0, t[-1] - t[0])
+        sm = self._summary(sid) or {}
+        smart = self._smart.get(sid) or (SessionSmart.today(sm["smart"], sm.get("duration")) if isinstance(sm.get("smart"), dict) else None)
+        parts = self._chart_parts(smart or {}, span)
+        # 1.43.0: no line runs through a pause; its low FPS is taken out before the thinning, else the point beside it would show it
+        off = [(p["from"] - 1e-4, p["to"] - 1e-4) for p in parts if p["kind"] == "pause"]
+        if off:
+            smp = dict(smp, fps=[None if any(x <= (at - t[0]) / span < y for x, y in off) else v for at, v in zip(t, smp.get("fps") or [])])
         lines = {"fps": thin("fps", True), "c_temp": thin("c_temp"), "g_temp": thin("g_temp")}
         if smp.get("p_use"):                    # a watched program: how busy it kept the processor
             lines["p_use"] = thin("p_use")
@@ -2802,11 +2861,8 @@ class Backend:
         med = thin("ft_med")
         lines["ft_med"] = med if len([x for x in med if x is not None]) >= 2 else []
         top = {k: max([x for x in smp.get(k) or [] if x is not None], default=None) for k in ("c_temp", "g_temp")}
-        span = max(1.0, t[-1] - t[0])
         # where the frame rate fell sharply (the report's own drops) and where the graphics driver
         # said "slowed by heat" (NVIDIA only; nothing is drawn where it said nothing) - 0..1 of the width
-        sm = self._summary(sid) or {}
-        smart = self._smart.get(sid) or (SessionSmart.today(sm["smart"], sm.get("duration")) if isinstance(sm.get("smart"), dict) else None)
         if smart and smart.get("play_fps") is not None:          # 1.41.0: drops under the cap / this game's normal
             drops = [{"at": min(1.0, max(0.0, (d.get("at") or 0) / span)), "before": d.get("ref"), "low": d.get("low"),
                       "len": min(1.0, (d.get("secs") or 0) / span)}          # how long it was slow: the band of the drop that is pointed out
@@ -2825,8 +2881,76 @@ class Backend:
                 i = j + 1
             else:
                 i += 1
-        return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), end="%d:%02d" % divmod(int(t[-1] - t[0]), 60), c_max=top["c_temp"], g_max=top["g_temp"],
-                    drops=drops, heat=heat, gaps=[{"at": min(1.0, g["at"] / span), "text": SessionRecorder.gap_text(g)} for g in sm.get("gaps") or []], timeline=(smart or {}).get("timeline") or [])
+        xs = [round((t[i] - t[0]) / span, 5) for i in range(0, n, step)]
+        return dict(lines, xs=xs, span=span, mins=max(1, round((t[-1] - t[0]) / 60)), end=self._clock(t[-1] - t[0]), c_max=top["c_temp"], g_max=top["g_temp"],
+                    drops=drops, heat=heat, gaps=[{"at": min(1.0, g["at"] / span)} for g in sm.get("gaps") or []], parts=parts,
+                    events=self._chart_events(sm, smart or {}, smp, drops, span), timeline=(smart or {}).get("timeline") or [])
+
+    @staticmethod
+    def _clock(secs):
+        h, r = divmod(int(secs), 3600)
+        return "%d:%02d:%02d" % ((h,) + divmod(r, 60)) if h else "%d:%02d" % divmod(r, 60)
+
+    PAUSED = {"away": ("Paused: another window was in front", "مکث: پنجره‌ی دیگری جلوی بازی بود"),
+              "still": ("Paused: the game drew no new picture", "مکث: بازی تصویر تازه‌ای نساخت"),
+              "menu": ("Paused: the game drew much less than usual, as with a menu open", "مکث: بازی خیلی کمتر از همیشه کار می‌کشید، مثل وقتی منو باز است"),
+              "": ("Paused", "مکث")}
+
+    def _chart_parts(self, smart, span):
+        """The parts that are in none of the numbers, hatched on the chart: [{from, to, kind: "pause" / "wait", text}]."""
+        out, why = [], [(p["at"] / span, (p["at"] + p["secs"]) / span, p["why"]) for p in smart.get("pauses") or []]
+        for st, a, b in smart.get("timeline") or []:
+            if st not in ("pause", "loading", "menu") or b <= a:
+                continue
+            if st == "pause":
+                w = next((x[2] for x in why if a < x[1] and b > x[0]), "")
+                out.append({"from": a, "to": b, "kind": "pause", "text": list(self.PAUSED[w])})
+            else:
+                out.append({"from": a, "to": b, "kind": "wait", "text": ["Loading", "بارگذاری"] if st == "loading" else ["Menu", "منو"]})
+        return out
+
+    HEAT_JOIN, HEAT_MOST = 30, 6        # s between two slow-downs that count as one, and how many get an icon
+
+    def _chart_events(self, sm, smart, smp, drops, span):
+        """The small icons under the chart, in the order of time: [{at, kind: drop / heat / gap / mark, n, text: [en, fa]}] - only
+        what was measured at that moment."""
+        t, out = smp["t"], []
+        near = lambda at: min(range(len(t)), key=lambda i: abs(t[i] - t[0] - at))
+        num = lambda key, i: (smp.get(key) or [None] * len(t))[i]
+        iso = lambda v: "\u2066%s\u2069" % v
+        for k, d in enumerate(drops):
+            g = num("g_use", near(d["at"] * span))
+            en, fa = "Sudden drop: FPS fell to %.0f" % d["low"], "افت ناگهانی: FPS به %s رسید" % iso("%.0f" % d["low"])
+            if g is not None:
+                en, fa = en + " · graphics card %.0f%%" % g, fa + " · کارت گرافیک " + iso("%.0f%%" % g)
+            out.append({"at": d["at"], "kind": "drop", "n": k, "text": [en, fa]})
+        hot = []
+        for st, a, b in smart.get("timeline") or []:
+            if st == "thermal":
+                if hot and (a - hot[-1][1]) * span <= self.HEAT_JOIN:
+                    hot[-1][1] = b
+                else:
+                    hot.append([a, b])
+        for a, b in sorted(sorted(hot, key=lambda x: x[0] - x[1])[:self.HEAT_MOST]):
+            at = range(near(a * span), near(b * span) + 1)
+            gpu = any(num("g_therm", i) for i in at)
+            top = max([v for v in (num("g_temp" if gpu else "c_temp", i) for i in at) if v is not None], default=None)
+            if top is None:
+                en, fa = ("The graphics card" if gpu else "The processor") + " got hot and slowed down", ("کارت گرافیک" if gpu else "پردازنده") + " داغ شد و کمی کند شد"
+            else:
+                en, fa = ("The graphics card" if gpu else "The processor") + " reached %.0f° and slowed down" % top, ("کارت گرافیک" if gpu else "پردازنده") + " به %s رسید و کمی کند شد" % iso("%.0f°" % top)
+            out.append({"at": a, "kind": "heat", "n": -1, "text": [en, fa]})
+        for g in sm.get("gaps") or []:
+            out.append({"at": min(1.0, g["at"] / span), "kind": "gap", "n": -1, "text": SessionRecorder.gap_text(g)})
+        for m in sm.get("marks") or []:
+            i, en, fa = near(m), ["Your own mark"], ["علامت خودت"]
+            for a, b, u, h in (("graphics card", "کارت گرافیک", "g_use", "g_temp"), ("processor", "پردازنده", "c_use", "c_temp")):
+                vals = " ".join(x for x in ("%.0f%%" % num(u, i) if num(u, i) is not None else "", "%.0f°" % num(h, i) if num(h, i) is not None else "") if x)
+                if vals:
+                    en.append(a + " " + vals)
+                    fa.append(b + " " + iso(vals))
+            out.append({"at": min(1.0, max(0.0, m / span)), "kind": "mark", "n": -1, "text": [" · ".join(en), " · ".join(fa)]})
+        return sorted(out, key=lambda e: e["at"])
 
     # ---- the share card of one session (1.41.0, share/ShareCard.qml): only measured numbers
     SHARE_LINK = "github.com/unrealhamed/Lmonitor"
@@ -2839,6 +2963,7 @@ class Backend:
         sm = self._summary(sid)
         if sm is None:
             return {}
+        sm = self._played(sid, sm)
         r1, r2 = (lambda v: None if v is None else round(v)), (lambda v: None if v is None else round(v, 1))
         smp = self.session_store.samples(sid) or {}
         fps = smp.get("fps") or []
@@ -2871,7 +2996,7 @@ class Backend:
                 "ft_top": r2(ft_top), "ft_max": r2(ft_max), "ft_typ": r2(ft_typ),
                 "cpu": self.clean_cpu(sm.get("cpu_name") or ""), "gpu": self.clean_gpu(sm.get("gpu_name") or ""), "pc": pc,
                 "c_max": r1(m(sm.get("c_temp"), 1)), "g_max": r1(m(sm.get("g_temp"), 1)),
-                "duration": self.total_time(sm.get("duration") or 0),       # "14 min": 14:10 looked like a time of day
+                "duration": self.total_time(self._real_secs(sm)),       # "14 min": 14:10 looked like a time of day
                 "when": time.strftime("%d %b %Y", time.localtime(sm["start"])).lstrip("0"),     # the card's own language
                 "when_fa": "%d %s %d" % (time.localtime(sm["start"]).tm_mday, self.FA_MONTHS[time.localtime(sm["start"]).tm_mon - 1],
                                          time.localtime(sm["start"]).tm_year),
@@ -3009,7 +3134,7 @@ class Backend:
         sm = self._summary(sid)
         if sm is None:
             return -1
-        with_smart = lambda i, s: dict(s, smart=self._smart_known(i, s))
+        with_smart = self._played
         got = SessionReport.suggest(with_smart(sid, sm), [(x["id"], with_smart(x["id"], x["summary"])) for x in self.session_store.list()
                                                           if x["game"] == sm["game"] and x["id"] != sid])
         return -1 if got is None else got
@@ -3018,7 +3143,7 @@ class Backend:
         sa, sb = self._summary(a), self._summary(b)
         if sa is None or sb is None:
             return {"ok": False, "note": "One of the sessions no longer exists.", "rows": [], "changed": []}
-        sa, sb = dict(sa, smart=self._smart_known(a, sa)), dict(sb, smart=self._smart_known(b, sb))
+        sa, sb = self._played(a, sa), self._played(b, sb)
         r = SessionReport.compare(sa, sb, self.change_log.load())
         old, new = (sa, sb) if sa["start"] <= sb["start"] else (sb, sa)
         r["before"], r["after"] = self._when(old["start"]), self._when(new["start"])
@@ -3035,8 +3160,8 @@ class Backend:
         sums = [self._summary(i) for i in ids]
         if None in sums:
             return {"ok": False, "note": "One of the sessions no longer exists.", "rows": [], "cols": []}
-        r = SessionReport.compare_many(dict(sums[0], smart=self._smart_known(base, sums[0])),
-                                       [dict(s, smart=self._smart_known(i, s)) for i, s in zip(ids[1:], sums[1:])])
+        sums = [self._played(i, s) for i, s in zip(ids, sums)]
+        r = SessionReport.compare_many(sums[0], sums[1:])
         r["cols"] = [{"id": ids[i], "base": i == 0, "when": self._when(sums[i]["start"]), "dur": self.total_time(sums[i].get("duration")),
                       "note": sums[i].get("note") or "", "fair": r["fair"][n], "why": r["why"][n]} for n, i in enumerate(r["order"])]
         return r

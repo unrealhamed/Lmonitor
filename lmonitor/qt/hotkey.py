@@ -1,4 +1,4 @@
-"""Picking the overlay's key (1.42.0; components/KeyRow.qml): the next key pressed is read the same way the overlay reads it while a
+"""Picking a key that works in games: the overlay's, or the one for the player's mark (1.42.0; components/KeyRow.qml): the next key pressed is read the same way the overlay reads it while a
 game is open (engine/hotkey.py), so whatever is picked here also works there. Nothing is saved before it was checked."""
 from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QGuiApplication
@@ -10,12 +10,14 @@ from lmonitor.engine.hotkey import MODS, Hotkey
 class KeyPicker(QObject):
     """state: "" (nothing), "wait" (listening), "ask" (a key others use too: the user decides)."""
     changed = Signal()
+    KEYS = {"overlay_key": Hotkey.DEFAULT, "mark_key": Hotkey.MARK[0]}       # setting: its first key
     MAX_WAIT = 600              # polls (25 ms): nobody pressed anything for 15 s -> stop listening
 
     def __init__(self, bridge, backend):
         super().__init__(bridge)
         self.bridge, self.b = bridge, backend
         self._state, self._key, self._text, self._free, self._n = "", "", ["", ""], False, 0
+        self._what = "overlay_key"              # which setting the next press is for
         self._timer = QTimer(self)
         self._timer.setInterval(25)
         self._timer.timeout.connect(self._poll)
@@ -45,7 +47,8 @@ class KeyPicker(QObject):
             if not vk:
                 self._n += 1
                 return self._set("") if self._n > self.MAX_WAIT else None
-            r = Hotkey.check(Hotkey.text(mods, vk))
+            other = "mark_key" if self._what == "overlay_key" else "overlay_key"
+            r = Hotkey.check(Hotkey.text(mods, vk), other=self.b.settings.get(other), mark=self._what == "mark_key")
             if r["level"] == "ok":
                 self._save(r["key"])
             elif r["level"] == "warn":
@@ -60,7 +63,7 @@ class KeyPicker(QObject):
         host = getattr(self.bridge, "host", None)
         if host is not None:
             host.hold_key()                 # the press that picked it does not switch the overlay too
-        self.b.set_setting("overlay_key", key)
+        self.b.set_setting(self._what, key)
         self._set("")
         self.bridge.settingsTouched()
 
@@ -80,9 +83,14 @@ class KeyPicker(QObject):
     def text(self):
         return self._text
 
-    @Property(str, constant=True)
-    def normal(self):
-        return Hotkey.DEFAULT
+    @Property(str, notify=changed)
+    def what(self):
+        return self._what
+
+    @Slot(str, result=str)
+    def normalOf(self, what):
+        """The key a setting starts with (the mark's first one may be the overlay's: then its second)."""
+        return Hotkey.clean_mark("", self.b.settings.get("overlay_key")) if what == "mark_key" else self.KEYS[what]
 
     @Slot(str, result=str)
     def lookOf(self, key):
@@ -90,8 +98,11 @@ class KeyPicker(QObject):
         return Hotkey.look(key)
 
     @Slot()
-    def start(self):
-        self._set("wait")
+    @Slot(str)
+    def start(self, what="overlay_key"):
+        if what in self.KEYS:
+            self._what = what
+            self._set("wait")
 
     @Slot()
     def cancel(self):
@@ -105,5 +116,8 @@ class KeyPicker(QObject):
             self._save(self._key)
 
     @Slot()
-    def reset(self):
-        self._save(Hotkey.DEFAULT)
+    @Slot(str)
+    def reset(self, what="overlay_key"):
+        if what in self.KEYS:
+            self._what = what
+            self._save(self.normalOf(what))

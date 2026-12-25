@@ -4,6 +4,7 @@ Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in beha
 No window code lives here."""
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -49,12 +50,21 @@ class Theme:
     BG = "#101010"
     WHITE = "#ffffff"
     YELLOW = "#ffd400"
-    RED = "#ff3b30"
-    DARKRED = "#b00020"
+    RED = "#ff6a5a"
+    DARKRED = "#f01030"             # (1.43.0: #b00020 could not be read on the dark overlays)
     GRAY = "#b0b0b0"
-    NVIDIA_GREEN = "#76b900"
-    AMD_ORANGE = "#f26a21"
-    INTEL_BLUE = "#2a9df4"
+    # 1.43.0: a graphics card or processor is drawn in its maker's colour everywhere (user). (dark mode, light mode: NVIDIA's green
+    # is too pale on white, on the overlays' dark glass as small text: Intel's blue and AMD's red are too dark there)
+    BRANDS = {"nvidia": ("#76B900", "#568700", "#76B900"), "amd": ("#ED1C24", "#D5141B", "#FF5C62"), "intel": ("#0071C5", "#0071C5", "#4AA8EE")}
+    # the processor's shade when both parts are of one maker: two lines of one colour could not be told apart
+    BRANDS_2 = {"nvidia": ("#B6E45E", "#33520A", "#B6E45E"), "amd": ("#FF8F93", "#8A0C11", "#FFA3A6"), "intel": ("#6DB9F2", "#003E6E", "#9BD0F8")}
+
+    @classmethod
+    def brand(cls, cpu, gpu, i):
+        """(processor, graphics card) in their makers' colours, "" = not known: the usual data colour. i: 0 dark, 1 light, 2 overlay."""
+        c, g = cls.BRANDS.get(cpu), cls.BRANDS.get(gpu)
+        return (cls.BRANDS_2[cpu] if c and cpu == gpu else c or ("",) * 3)[i], (g or ("",) * 3)[i]
+
     GRAPH_POINTS = 300      # frames shown in the frametime graph
 
     # ---- overlay backgrounds: (key, menu name, color); None = from the accent
@@ -74,7 +84,7 @@ class Theme:
                     ("cyan", "Cyan", "#7fe3ff"), ("lime", "Lime", "#b6ff6a"),
                     ("amber", "Amber", "#ffd166"), ("accent", "Accent", None))
     OVERLAY_GROUPS = {"FPS": "#ffffff", "GPU": "#7ee36a", "CPU": "#5fb0ff", "RAM": "#c49bff", "NET": "#5ac8fa",
-                      "FAN": "#3fd0c2"}              # 1.43.0: the same on every PC; none is yellow or orange, that is OVERLAY_OFF's place
+                      "FAN": "#3fd0c2"}              # GPU and CPU: when the maker is unknown (BRANDS); none is yellow or orange, that is OVERLAY_OFF's place
     OVERLAY_OFF = "#ffb14a"                          # the one alarm colour: what is off right now
     OVERLAY_PALETTES = (
         ("auto", "Auto", None),
@@ -321,13 +331,20 @@ class Thresholds:
       hot   the GPU's hot spot, normally 10 - 20 °C above the core; AMD's limit is 110 °C
       drive NVMe / SSDs slow down at about 70 - 80 °C
       board motherboard / VRM / other sensors"""
-    TEMPS = {"cpu": ((95, Theme.DARKRED), (88, Theme.RED), (75, Theme.YELLOW)),
-             "gpu": ((87, Theme.DARKRED), (81, Theme.RED), (72, Theme.YELLOW)),
+    TEMPS = {"cpu": ((95, Theme.DARKRED), (85, Theme.RED), (75, Theme.YELLOW)),
+             "gpu": ((87, Theme.DARKRED), (80, Theme.RED), (72, Theme.YELLOW)),
              "hot": ((105, Theme.DARKRED), (95, Theme.RED), (85, Theme.YELLOW)),
              "drive": ((75, Theme.DARKRED), (65, Theme.RED), (55, Theme.YELLOW)),
              "board": ((95, Theme.DARKRED), (85, Theme.RED), (70, Theme.YELLOW))}
     TEMP = TEMPS["cpu"]
-    USE = ((70, Theme.DARKRED), (50, Theme.RED), (30, Theme.YELLOW))
+    # How full or busy (1.43.0; before, 30 % was yellow and 70 % dark red). A graphics card has no limit here: in a game 99 % is
+    # what it is for. A processor at 95 % leaves nothing for the game; memory that runs full makes games stutter.
+    USES = {"cpu": ((95, Theme.RED), (85, Theme.YELLOW)),
+            "mem": ((98, Theme.DARKRED), (93, Theme.RED), (85, Theme.YELLOW))}
+    # the overlay's numbers -> their table
+    TONES = {"c_temp": TEMPS["cpu"], "g_temp": TEMPS["gpu"], "g_hot": TEMPS["hot"], "c_use": USES["cpu"],
+             "g_mem": USES["mem"], "r_use": USES["mem"], "r_amt": USES["mem"]}
+    STAY = 2                    # °C / %: a colour goes back only this far under its limit, so it does not flicker around it
 
     @staticmethod
     def _pick(v, table):
@@ -343,8 +360,19 @@ class Thresholds:
         return cls._pick(v, cls.TEMPS.get(kind, cls.TEMPS["board"]))
 
     @classmethod
-    def use(cls, v):
-        return cls._pick(v, cls.USE)
+    def tone(cls, key, text, was=""):
+        """The colour of a number on the Custom bar and the Dashboard, from the text that is drawn ("88°C", "7.6/8GB"); "" = white.
+        was: its colour until now."""
+        table, m = cls.TONES.get(key), re.match(r"~?(\d+(?:\.\d+)?)(?:/(\d+(?:\.\d+)?))?", str(text))
+        if not table or not m:
+            return ""
+        v = float(m.group(1))
+        if m.group(2):
+            v = 100.0 * v / float(m.group(2)) if float(m.group(2)) else 0.0
+        for limit, color in table:
+            if v >= limit - (cls.STAY if color == was else 0):
+                return color
+        return ""
 
 
 # =============================================================== Logger
@@ -480,6 +508,7 @@ class Settings:
                 "palette": "auto", "net_unit": "bytes",
                 "ui_mode": "light", "ui_accent": "blue",
                 "overlay_key": "F9",        # 1.42.0: the key that turns the overlay on and off (engine/hotkey.py)
+                "mark_key": "Ctrl+Shift+M",         # 1.43.0: the key that marks a moment on the graph of the running game's session
                 "language": "en",
                 "font": "Consolas", "weight": "bold", "label_weight": "bold",
                 "value_color": "white",
@@ -540,7 +569,7 @@ class Settings:
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
                   "alerts_off", "alert_cpu", "alert_gpu", "alert_v", "ov_preset", "ov_custom", "ov_last", "onboard",
-                  "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key")
+                  "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key", "mark_key")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "ov_side", "monitor", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha",
                     "show", "order")
@@ -813,6 +842,7 @@ class Settings:
             cfg.pop(k, None)
         from lmonitor.engine.hotkey import Hotkey       # a later part: imported when used
         cfg["overlay_key"] = Hotkey.clean(cfg.get("overlay_key"))
+        cfg["mark_key"] = Hotkey.clean_mark(cfg.get("mark_key"), cfg["overlay_key"])
         if cfg.get("home_style") not in ("yourpc", "classic"):
             cfg["home_style"] = "yourpc"
         for k, most in (("graph_lines", 8), ("graph_off", 8)):

@@ -63,7 +63,7 @@ smp = s.store.samples(rows[0]["id"])
 chk("... and its readings run on without a hole", all(1.5 <= b - a <= 10 for a, b in zip(smp["t"], smp["t"][1:])) and len({len(v) for v in smp.values()}) == 1)
 chk("closing and opening is not a drop", not (one.get("smart") or {}).get("drops"))
 g = E.SessionRecorder.gap_text({"secs": 10, "who": "game"})
-chk("the mark's words", g[0] == "closed for 10 s" and g[1].replace("\u2066", "").replace("\u2069", "") == "10 ثانیه بسته بود")
+chk("the mark's words", g[0] == "The game was closed for 10 s and opened again" and g[1].replace("\u2066", "").replace("\u2069", "") == "بازی 10 ثانیه بسته بود و دوباره باز شد")
 
 s = Scene(); s.play(100); s.closed(E.SessionRecorder.RESUME + 20); s.play(100)
 chk("closed for longer than the limit: two sessions", len(s.end()) == 2)
@@ -79,7 +79,7 @@ chk("closed twice: two marks", len(rows) == 1 and len(rows[0]["summary"]["gaps"]
 s = Scene(); s.play(200); s.store.clear_live(); s.new(); s.t += 40; s.play(200); rows = s.end()      # Lmonitor crashed, the game ran on
 one = rows[0]["summary"]
 chk("Lmonitor itself was closed for a moment: the same session goes on", len(rows) == 1 and one["gaps"][0]["who"] == "app" and one["frames"] > 20000)
-chk("... with other words", "ضبط نشد" in E.SessionRecorder.gap_text(one["gaps"][0])[1])
+chk("... with other words", "Lmonitor" in E.SessionRecorder.gap_text(one["gaps"][0])[1])
 s = Scene(); s.play(200); s.closed(4); s.store.delete([s.rec.last_id]); s.play(100); rows = s.end()
 chk("a session that was deleted does not come back", len(rows) == 1 and not rows[0]["summary"].get("gaps"))
 
@@ -202,7 +202,7 @@ two = walk(3, on=True, hud_on=True, ov_preset="minimal", ov_design="bar")
 chk("a graph beside it stays %s" % two, [x[0] for x in two] == ["custom", "card", "minimal"] and all(x[2] for x in two))
 from lmonitor.qt import overlay as OV
 class _H(OV.OverlayHost):
-    def __init__(self): self.b = type("B", (), {"settings": {"overlay_key": "F9"}})(); self.bridge = None; self._f9 = False; self.did = []
+    def __init__(self): self.b = type("B", (), {"settings": {"overlay_key": "F9", "mark_key": "Ctrl+Shift+M"}, "sessions": NS(cur={}, mark=lambda s=self: s.did.append("mark"))})(); self.bridge = None; self._f9 = False; self.did = []
     def press(self): self.did.append("on/off")
     def press_look(self): self.did.append("look")
     def _grab_check(self): pass
@@ -210,10 +210,10 @@ class _H(OV.OverlayHost):
 _down, _real = set(), OV.WinApi.key_down
 OV.WinApi.key_down = staticmethod(lambda vk: vk in _down)
 h = _H()
-for held in ({0x78}, set(), {0x11}, {0x11, 0x78}, {0x78}, set(), {0x10, 0x78}):
+for held in ({0x78}, set(), {0x11}, {0x11, 0x78}, {0x78}, set(), {0x10, 0x78}, {0x11, 0x10, 0x4D}, {0x11, 0x10, 0x4D}):
     _down.clear(); _down.update(held); h._poll()
 OV.WinApi.key_down = _real
-chk("F9 / Ctrl+F9 / Shift held while running %s" % h.did, h.did == ["on/off", "look", "on/off"])
+chk("F9 / Ctrl+F9 / Shift held while running %s" % h.did, h.did == ["on/off", "look", "on/off", "mark"])
 _main = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Main.qml"), encoding="utf-8").read()
 chk("Page Up / Page Down as the overlay's key do not scroll too", 'win.free("Page Down")' in _main and 'win.free("Page Up")' in _main)
 print("%d passed, %d failed" % (ok, bad))

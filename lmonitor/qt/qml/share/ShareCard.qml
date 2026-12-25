@@ -116,7 +116,7 @@ Item {
                     c.strokeStyle = card.edge; c.lineWidth = 2 * card.u
                     c.beginPath(); c.moveTo(0, py(0)); c.lineTo(width, py(0)); c.moveTo(0, py(hi)); c.lineTo(width, py(hi)); c.stroke()
                     if (typ > 0) {                                                     // the typical frame, dashed
-                        c.strokeStyle = Tokens.gpu; c.lineWidth = 3 * card.u; c.beginPath()
+                        c.strokeStyle = Tokens.green; c.lineWidth = 3 * card.u; c.beginPath()
                         for (var q = 0; q < width; q += 22 * card.u) { c.moveTo(q, py(typ)); c.lineTo(Math.min(width, q + 12 * card.u), py(typ)) }
                         c.stroke()
                     }
@@ -140,7 +140,7 @@ Item {
             }
             Repeater {                            // its scale: 0, the typical frame, the top
                 model: card.d.ft && card.d.ft.length > 1 ? [[0, "0"], [spark.hi, spark.hi + " ms"]].concat(card.d.ft_typ ? [[card.d.ft_typ, card.tr("Usual frame") + " \u2066" + Number(card.d.ft_typ).toFixed(1) + " ms\u2069"]] : []) : []
-                Text { x: spark.x + 4 * card.u; text: modelData[1]; color: index === 2 ? Tokens.gpu : card.faint; font.family: card.fnt; font.pixelSize: 20 * card.u
+                Text { x: spark.x + 4 * card.u; text: modelData[1]; color: index === 2 ? Tokens.green : card.faint; font.family: card.fnt; font.pixelSize: 20 * card.u
                        y: spark.y + spark.height - 4 - modelData[0] / spark.hi * (spark.height - 4 - spark.head) + (index === 2 ? 6 * card.u : -height - 2 * card.u) }
             }
             Text { visible: !(card.d.ft && card.d.ft.length > 1); anchors.centerIn: spark

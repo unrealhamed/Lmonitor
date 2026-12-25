@@ -130,10 +130,11 @@ Item {
                     }
                     ListGroup {
                         width: parent.width; title: "Keyboard"
-                        KeyRow {}                               // the only one that can be changed, so it stands first
+                        KeyRow {}                               // the two that can be changed stand first, with what belongs to them
                         ListRow { icon: "layers"; title: "Change the overlay's look in games"; note: "Follows the key above: change that one and this one changes too."
                                   readonly property string k: backend.keyPicker.lookOf(page.s.overlay_key || "F9")
                                   visible: k !== ""; value: "\u2066" + k.split("+").join(" ") + "\u2069" }
+                        KeyRow { what: "mark_key" }             // 1.43.0: the player's own mark on the graph of a session
                         ListRow { icon: "text"; title: "Text and button size"; note: "Hold Ctrl and turn the mouse wheel. Ctrl 0 brings the normal size back."; value: "\u2066Ctrl + −\u2069" }
                         ListRow { icon: "monitor"; title: "Full screen"; value: "F11" }
                         ListRow { icon: "search"; title: "Search pages"; value: "Ctrl K" }

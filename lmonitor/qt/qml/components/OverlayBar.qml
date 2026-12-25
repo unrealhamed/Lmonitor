@@ -9,9 +9,9 @@ import "."                      // components/Text.qml: upright text in Persian
 //   Simple (model.simple)  a small capsule: FPS and 1% Low. A part that is off joins it with its load and its
 //                          temperature, until it is normal again. "Always open" (bar_open): its four numbers stay on show.
 //   Custom                 the same capsule with the numbers the user picked; layout "v": one glass strip, a row for each
-//                          group with its colour on the left and the names in one column. A number that is off only
-//                          turns orange: no glow, and nothing is added (user, 2026-12-25).
-// All letters and numbers have one size (user: small units and labels were hard to read). Everything is white; only what is off turns orange. Cheap: one text for a group's numbers; a reading only changes the
+//                          group with its colour on the left and the names in one column. Its temperatures and
+//                          loads are white, yellow, red or dark red (Thresholds.tone): no glow, nothing is added (user, 2026-12-25).
+// All letters and numbers have one size (user: small units and labels were hard to read). Cheap: one text for a group's numbers; a reading only changes the
 // texts whose numbers changed.
 Item {
     id: bar
@@ -69,9 +69,9 @@ Item {
     function markup(g) {
         var s = ""
         for (var i = 0; i < g.items.length; ++i) {
-            var it = g.items[i], c = it.off ? bar.warm : "#ffffff"
+            var it = g.items[i], c = bar.simple ? (it.off ? bar.warm : "#ffffff") : it.tone || "#ffffff"
             if (i > 0) s += "&nbsp;"
-            if (it.tag) s += "<font color='" + hex(c, 0.72) + "'>" + esc(it.tag) + "</font>&nbsp;"
+            if (it.tag) s += "<font color='" + hex(bar.simple ? c : "#ffffff", 0.72) + "'>" + esc(it.tag) + "</font>&nbsp;"
             s += "<font color='" + hex(c, 1) + "'><b>" + esc(it.value) + esc(it.unit || "") + "</b></font>"
         }
         return s

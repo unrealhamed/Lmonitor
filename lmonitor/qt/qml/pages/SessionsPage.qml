@@ -21,20 +21,20 @@ Item {
     function keep() { return {sel: sel, rows: rows} }
     function restore(k) {
         if (!items.some(function (s) { return s.id === k.sel })) return
-        sel = k.sel; rows = k.rows || ({})
+        sel = k.sel; rows = k.rows || {why: true}
     }
     readonly property bool big: page.Window.visibility === Window.Maximized || page.Window.visibility === Window.FullScreen
     property bool stale: false              // the list changed while nobody saw the page
     // the page stays between visits (Main.qml): each one starts like a new page, with the session that was open
     function enter() {
-        endSelect(); comparing = false; others = []; rows = ({}); flick.contentY = 0
+        endSelect(); comparing = false; others = []; rows = {why: true}; flick.contentY = 0
         var s = tools.sessionStart(items.map(function (x) { return x.id }))
         if (s !== sel) sel = s; else { if (stale) reload(); playIn() }
         stale = false
         seeSel.restart()
     }
     property var rep: ({})
-    property var rows: ({})                // the lines that are open: they stay open from session to session
+    property var rows: ({why: true})       // the lines that are open (1.43.0: "Why" from the start): they stay so from session to session
     function setRow(k, on) { if (!!rows[k] === on) return; var o = Object.assign({}, rows); o[k] = on; rows = o }
     property bool moreTips: false
     property bool moreDrops: false
@@ -115,9 +115,11 @@ Item {
         return Tr.lang === "fa" && t !== "" ? Tr.line(t) : t
     }
     // 1.42.0: on this page green = good / faster and yellow = slower, so the reasons and the parts have colours of their own
-    readonly property color cpuTone: Tokens.cyan
-    readonly property color gpuTone: Tokens.violet
-    readonly property var stateColors: ({cap: Tokens.accent, gpu: gpuTone, cpu: cpuTone, power: Tokens.hot, thermal: Tokens.danger,
+    // 1.43.0: the parts this session ran on, in their makers' colours; heat steps aside for AMD's red
+    readonly property color cpuTone: Tokens.brand((rep.brands || {}).cpu, Tokens.cyan)
+    readonly property color gpuTone: Tokens.brand((rep.brands || {}).gpu, Tokens.violet)
+    readonly property bool redPart: [cpuTone, gpuTone].some(function (c) { return c.hslSaturation > 0.5 && (c.hslHue < 0.04 || c.hslHue > 0.96) })
+    readonly property var stateColors: ({cap: Tokens.accent, gpu: gpuTone, cpu: cpuTone, power: redPart ? Tokens.warn : Tokens.hot, thermal: redPart ? Tokens.hot : Tokens.danger,
                                          loading: Tokens.dim, menu: Tokens.dim, pause: Tokens.dim, other: Tokens.lineStrong})
     readonly property var stateNames: ({cap: "FPS lock", gpu: "Graphics card", cpu: "Processor", power: "Power limit", thermal: "Heat",
                                         loading: "Loading", menu: "Menu", pause: "The game was behind another window", other: "Different reasons"})
@@ -148,12 +150,32 @@ Item {
         picked = o
     }
 
+    // beside the page's name (Main.qml): the frame counter does not run (1.43.0: a small capsule, it was a box over the whole page)
+    readonly property string off: page.d.off || ""
+    property Component tag: off === "" ? null : offTag
+    Component {
+        id: offTag
+        Rectangle {
+            objectName: "fpsOff"
+            width: offR.width + 18; height: 32; radius: 16; color: Tokens.tint(Tokens.warn, 0.08); border.width: 1; border.color: Tokens.tint(Tokens.warn, 0.28)
+            HintArea { cursorShape: Qt.ArrowCursor; acceptedButtons: Qt.NoButton
+                       text: ({admin: "To count FPS, Lmonitor must be opened as administrator. Without FPS it cannot record your games.",
+                               presentmon: "The part that counts FPS (PresentMon) is not running. Without it, Lmonitor cannot record your games.",
+                               presentmon_file: "The part that counts FPS (PresentMon) is missing. Install Lmonitor again to put it back."})[page.off] || "" }
+            Row { id: offR; x: 12; height: parent.height; spacing: 8
+                  Icon { name: "alert"; size: 14; color: Tokens.warn; anchors.verticalCenter: parent.verticalCenter }
+                  Text { text: Tr.t("New games are not recorded"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9; anchors.verticalCenter: parent.verticalCenter }
+                  Pill { small: true; primary: true; height: 24; radius: 12; anchors.verticalCenter: parent.verticalCenter
+                         label: ({admin: "Open as administrator", presentmon: "Start the FPS counter again"})[page.off] || "Open the download page"
+                         onClicked: page.off === "presentmon_file" ? backend.openUpdatePage() : backend.fixMissing(page.off) } }
+        }
+    }
     property Component acts: Component {
         Row { spacing: 8
               Pill { visible: page.selecting; label: "Cancel"; onClicked: page.endSelect() } }
     }
 
-    Column {                                                 // ---- over the list: how the frame counter is
+    Column {                                                 // ---- over the list
         id: notice
         width: parent.width; spacing: 14
         Card {                                               // a program is being watched: which one, since when, and how to end it
@@ -168,23 +190,6 @@ Item {
                        text: page.w.ending ? Tr.t("Saving…") : Tr.line(Tr.t("Since ") + "\u2066" + (page.w.since || "") + "\u2069. " + Tr.t("It also ends by itself when you close the program.")) } }
             Pill { id: watchStop; objectName: "watchStop"; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; small: true; primary: true; enabled: !page.w.ending
                    label: "Stop and see the report"; onClicked: { page.waitWatch = true; tools.watchStop() } }
-        }
-        Card {                                               // 1.42.0: the frame counter does not run: what, why, what to do
-            id: offCard
-            objectName: "fpsOff"
-            readonly property string why: page.d.off || ""
-            visible: why !== ""
-            width: parent.width; height: visible ? Math.max(66, offCol.height + 28) : 0
-            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "alert"; color: Tokens.warn; size: 20 }
-            Column { id: offCol; x: 52; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 52 - offFix.width - 36; spacing: 3
-                     Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t("New games are not recorded right now"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                     Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
-                            text: Tr.t(({admin: "To count FPS, Lmonitor must be opened as administrator. Without FPS it cannot record your games.",
-                                         presentmon: "The part that counts FPS (PresentMon) is not running. Without it, Lmonitor cannot record your games.",
-                                         presentmon_file: "The part that counts FPS (PresentMon) is missing. Install Lmonitor again to put it back."})[offCard.why] || "") } }
-            Pill { id: offFix; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; primary: true; small: true
-                   label: Tr.t(({admin: "Open again as administrator", presentmon: "Start the FPS counter again"})[offCard.why] || "Open the download page")
-                   onClicked: offCard.why === "presentmon_file" ? backend.openUpdatePage() : backend.fixMissing(offCard.why) }
         }
     }
     readonly property real listY: notice.height > 0 ? notice.height + 14 : 0
@@ -398,8 +403,6 @@ Item {
         function place() { var p = dotsBtn.mapToItem(page, dotsBtn.width, dotsBtn.height); x = p.x - width; y = p.y + 8; room = page.height - y - 12 }
         function pick(f) { close(Motion.keys); f() }
         PopRow { icon: "edit"; text: page.rep.note ? "Change the note" : "Add a note"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startNote) }
-        PopRow { objectName: "shareSession"; icon: "export"; text: "Share as a picture"; visible: !page.rep.live && !page.rep.prog; height: visible ? 36 : 0
-                 onClicked: sesMenu.pick(function () { page.Window.window.openShare(page.sel) }) }
         PopRow { icon: "tag"; text: page.rep.watch ? "Change the program's name" : "Change the game's name"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startName) }
         PopRow { icon: "file"; text: "Save a file for an AI to read"; visible: !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(function () { var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 }) }
@@ -473,6 +476,8 @@ Item {
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                             Pill { height: 32; icon: "compare"; visible: page.comparing || (!!page.cur && page.cur.sessions.length > 1 && !page.rep.prog); label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
                                    onClicked: page.toggleCompare() }
+                            Pill { objectName: "shareSession"; height: 32; icon: "image"; hint: "Share as a picture"; visible: !page.comparing && !page.rep.live && !page.rep.prog      // 1.43.0: out of the three dots, one click
+                                   onClicked: page.Window.window.openShare(page.sel) }
                             Pill { id: dotsBtn; objectName: "sessionDots"; strong: true; icon: "dots"; label: ""; Accessible.name: Tr.t("More"); onClicked: { sesMenu.place(); sesMenu.show() } }
                         }
                         Column {
@@ -691,19 +696,26 @@ Item {
                                     objectName: "keyNumbers"
                                     width: top.mainW; spacing: 14; topPadding: 16; bottomPadding: 6
                                     readonly property bool fgen: !!(page.sm && page.sm.fgen && page.sm.play_rfps)
+                                    // 1.43.0: under each number, how it stands to this game's usual (nothing with fewer than three earlier sessions)
+                                    readonly property var vs: page.rep.versus || ({})
+                                    readonly property bool said: !page.rep.prog && !!(vs.fps || vs.low1 || vs.time)
+                                    function words(v) { return !v ? "" : v.diff === 0 ? Tr.t("As usual") : Tr.line(page.fpsMark(v.diff > 0 ? "good" : "low") + Tr.t(Math.abs(v.diff) + (v.diff > 0 ? " more than usual" : " less than usual"))) }
                                     function up(t) { return t === null || page.k >= 1 || isNaN(t) ? t : Math.round(Number(t) * page.k) }
                                     Repeater {
                                         model: page.rep.prog ? [[Tr.line("\u2066" + page.rep.prog.cpu + "\u2069"), Tr.t("Processor, average"), ""], [Tr.line("\u2066" + page.rep.prog.ram_max + "\u2069"), Tr.t("RAM, at most"), ""],
                                                                  [Tr.line(Tr.t(page.rep.played)), Tr.t("Watched"), ""]]
-                                             : [[page.tile("avg_fps"), keyNums.fgen ? Tr.line("FPS · " + Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : "FPS", "fps"],
-                                                [page.tile("low1"), "1% Low", "low1"],
-                                                [page.rep.played ? Tr.line(Tr.t(page.rep.played)) : null, Tr.t("Played"), ""]]
+                                             : [[page.tile("avg_fps"), keyNums.fgen ? Tr.line("FPS · " + Math.round(page.sm.play_rfps) + " " + Tr.t("drawn by the game")) : "FPS", "fps", keyNums.words(keyNums.vs.fps), keyNums.vs.fps],
+                                                [page.tile("low1"), "1% Low", "low1", keyNums.words(keyNums.vs.low1), keyNums.vs.low1],
+                                                [page.rep.played ? Tr.line(Tr.t(page.rep.played)) : null, Tr.t("Played"), "", keyNums.vs.time ? Tr.line(Tr.t("Usually ") + Tr.t(keyNums.vs.time)) : "", null]]
                                         Item {
-                                            width: (keyNums.width - 28) / 3; height: 60
+                                            width: (keyNums.width - 28) / 3; height: keyNums.said ? 82 : 60
                                             Text { width: parent.width; elide: Text.ElideRight; readonly property bool has: modelData[0] !== null; text: has ? keyNums.up(modelData[0]) : "—"; color: has ? Tokens.text : Tokens.dim
                                                    font.family: Tokens.fontDisplay; font.pixelSize: index === 2 ? 24 : 32; font.weight: Font.Bold; height: 38; verticalAlignment: Text.AlignBottom }
                                             Txt { id: kL; y: 40; width: Math.min(implicitWidth, parent.width - 24); elide: Text.ElideRight; color: Tokens.sub; text: modelData[0] === null ? Tr.line(modelData[1] + " · " + Tr.t("not measured")) : modelData[1] }
                                             InfoDot { term: modelData[2]; x: kL.width + 7; y: 41 }
+                                            Txt { objectName: "versusUsual"; visible: !!modelData[3]; y: 62; width: parent.width; elide: Text.ElideRight; font.pointSize: 8.8; text: modelData[3] || ""
+                                                  readonly property int d: modelData[4] ? modelData[4].diff : 0
+                                                  color: d > 0 ? Tokens.goodText : d < 0 ? Tokens.warnText : Tokens.sub }
                                         }
                                     }
                                 }
@@ -747,12 +759,37 @@ Item {
                                     readonly property var line: page.rep.prog ? ch.p_use || [] : ch.fps || []
                                     visible: line.some(function (v) { return v !== null }); y: top.two ? keyNums.height + 10 : heatBox.y + heatBox.height + 16; width: top.mainW; spacing: 4
                                     Txt { visible: !!page.rep.prog; text: Tr.t("How much of the processor the program used"); color: Tokens.sub; bottomPadding: 6 }
-                                    PlainChart { width: parent.width; height: top.two ? 250 : 190; hot: page.hot; series: [chartBox.line]; colors: [page.rep.prog ? page.cpuTone : Tokens.blue]; unit: page.rep.prog ? "%" : " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k; drops: page.k >= 1 ? chartBox.ch.drops || [] : []; gaps: page.k >= 1 ? chartBox.ch.gaps || [] : [] }
+                                    PlainChart {
+                                        width: parent.width; height: (top.two ? 250 : 190) + (page.rep.prog ? 0 : 24)
+                                        hot: page.hot; series: [chartBox.line]; colors: [page.rep.prog ? page.cpuTone : Tokens.blue]; unit: page.rep.prog ? "%" : " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k
+                                        xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; strip: !page.rep.prog
+                                        parts: page.rep.prog ? [] : chartBox.ch.parts || []; events: page.rep.prog ? [] : chartBox.ch.events || []
+                                        readonly property var usual: (page.rep.versus || {}).fps || null
+                                        level: usual && !page.rep.prog ? usual.usual : -1; levelText: usual && !page.rep.prog ? Tr.line(Tr.t("This game's usual: ") + "\u2066" + usual.usual + "\u2069") : ""
+                                        drops: page.k >= 1 ? chartBox.ch.drops || [] : []; gaps: page.k >= 1 ? chartBox.ch.gaps || [] : []
+                                        onPicked: function (n) { page.hot = page.hot === n ? -1 : n }
+                                    }
                                     Item {
                                         x: Tr.rtl ? 34 : 0; width: parent.width - 34; height: 20
                                         Txt { x: Tr.rtl ? parent.width - width : 0; text: "0:00"; color: Tokens.dim }
-                                        Dot { visible: (chartBox.ch.drops || []).length > 0; anchors.horizontalCenter: parent.horizontalCenter; tone: Tokens.danger; label: Tr.t("FPS fell suddenly") }
+                                        Txt { visible: (chartBox.ch.span || 0) >= 60; anchors.horizontalCenter: parent.horizontalCenter; text: "\u2066" + page.mmss((chartBox.ch.span || 0) / 2) + "\u2069"; color: Tokens.dim }
                                         Txt { x: Tr.rtl ? 0 : parent.width - width; text: chartBox.ch.end || ""; color: Tokens.dim }
+                                    }
+                                    Flow {                       // what the icons and the hatched parts mean: only the kinds there are
+                                        id: legend
+                                        objectName: "chartLegend"
+                                        readonly property var ev: chartBox.ch.events || []
+                                        readonly property var pt: chartBox.ch.parts || []
+                                        visible: !page.rep.prog && ev.length + pt.length > 0; width: parent.width; spacing: 16; topPadding: 4
+                                        Repeater { model: [["drop", "FPS fell suddenly"], ["heat", "Slowed by heat"], ["gap", "The game was closed"], ["mark", "Your own mark"]].filter(function (x) { return legend.ev.some(function (e) { return e.kind === x[0] }) })
+                                                   Row { spacing: 6; PlainChart.Mark { kind: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
+                                                         Txt { text: Tr.t(modelData[1]); color: Tokens.sub; font.pointSize: 8.8 } } }
+                                        Repeater { model: { var has = function (k) { return legend.pt.some(function (p) { return p.kind === k }) }, w = has("wait"), z = has("pause")
+                                                            return w && z ? ["Loading, menus and pauses (not counted)"] : w ? ["Loading and menus (not counted)"] : z ? ["Paused (not counted)"] : [] }
+                                                   Row { spacing: 6
+                                                         Rectangle { width: 16; height: 12; radius: 3; clip: true; color: Tokens.tint(Tokens.text, 0.04); border.width: 1; border.color: Tokens.lineStrong; anchors.verticalCenter: parent.verticalCenter
+                                                                     Repeater { model: 3; Rectangle { x: 2 + index * 5; y: -3; width: 1; height: 18; rotation: 45; color: Tokens.dim } } }
+                                                         Txt { text: Tr.t(modelData); color: Tokens.sub; font.pointSize: 8.8 } } }
                                     }
                                 }
                                 Column {                         // every slow moment: when, how far, how long, and why; a click shows it on the chart
@@ -833,7 +870,7 @@ Item {
                                                                  .sort(function (a, b) { return page.sm.share[b] - page.sm.share[a] })
                                 readonly property var ft: chartBox.ch.ft || []
                                 visible: !page.rep.prog && (kinds.length > 0 || (page.rep.noticed || []).length > 0 || ft.length > 1)
-                                title: "Why was it like this?"
+                                icon: "ask"; title: "Why was it like this?"
                                 side: kinds.length ? Tr.t(page.stateNames[kinds[0]] || "") : ""; sideColor: kinds[0] === "thermal" || kinds[0] === "power" ? Tokens.warnText : Tokens.sub
                                 open: !!page.rows.why; onOpenChanged: page.setRow("why", open)
                                 Column {
@@ -853,6 +890,16 @@ Item {
                                                Repeater { model: whyRow.kinds
                                                           Dot { tone: page.stateColors[modelData] || Tokens.sub; label: Tr.line(Tr.t(page.stateNames[modelData] || "") + " " + Math.round(page.sm.share[modelData] * 100) + "%") } } }
                                     }
+                                    Column {                 // 1.43.0: what is different from the session before, only what was read both times
+                                        objectName: "sinceLast"
+                                        visible: (page.rep.since || []).length > 0
+                                        width: parent.width; spacing: 6
+                                        Txt { text: Tr.t("Compared with the session before"); font.weight: Font.DemiBold }
+                                        Repeater { model: page.rep.since || []
+                                            Item { width: parent.width; height: siT.height
+                                                   Rectangle { x: 2; y: 7; width: 7; height: 7; radius: 3.5; color: modelData.likely ? Tokens.warn : Tokens.dim }
+                                                   Txt { id: siT; x: 18; width: parent.width - 18; wrapMode: Text.WordWrap; text: page.both(modelData.text) } } }
+                                    }
                                     Column {                 // what else was noticed
                                         objectName: "noticed"
                                         visible: (page.rep.noticed || []).length > 0
@@ -869,7 +916,7 @@ Item {
                                         Fact { visible: !!(page.sm && page.known(page.sm.hitches_pm)); height: visible ? 26 : 0; name: "Stutter"; term: "stutter"; value: visible ? Tr.line(page.sm.hitches_pm.toFixed(1) + " " + Tr.t("a minute")) : "" }
                                         Fact { visible: page.known((page.rep.ft || [])[0]); height: visible ? 26 : 0; name: "Frame time"; term: "ft"; value: visible ? Tr.line(page.rep.ft[0] + " ms") : "" }
                                         Item { width: 1; height: 8 }
-                                        PlainChart { width: parent.width; height: 84; fill: false; series: whyRow.built ? [whyRow.ft] : []; colors: [Tokens.blue]; unit: " ms"; minutes: chartBox.ch.mins || 0 }
+                                        PlainChart { width: parent.width; height: 84; fill: false; series: whyRow.built ? [whyRow.ft] : []; colors: [Tokens.blue]; unit: " ms"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; parts: chartBox.ch.parts || [] }
                                         Txt { topPadding: 4; text: Tr.t("The lower and flatter the line, the smoother the game."); color: Tokens.dim }
                                     }
                                 }
@@ -877,20 +924,25 @@ Item {
                             FoldRow {                        // ---- against the last sessions played the same way
                                 id: trendRow
                                 objectName: "trendLine"
-                                readonly property var it: !page.sm || !(page.sm.main === "cap" || !page.sm.usual) ? (page.rep.trend || [])[0] || null
+                                readonly property var worse: (page.rep.trend || []).filter(function (x) { return x.better === false })[0] || null
+                                readonly property var it: worse ? worse : !page.sm || !(page.sm.main === "cap" || !page.sm.usual) ? (page.rep.trend || [])[0] || null
                                                           : (page.rep.trend || []).filter(function (x) { return x.label === (page.sm.main === "cap" ? "1% Low" : "Average FPS") })[0] || (page.rep.trend || [])[0] || null
-                                visible: it !== null
+                                visible: it !== null || hot !== null
                                 strong: true
-                                title: "Compared with usual"
-                                side: !it ? "" : it.better === null ? Tr.t("As usual") : Tr.line((it.label === "Average FPS" ? "FPS" : it.label) + ": " + Tr.t(it.text))
-                                sideColor: !it || it.better === null ? Tokens.sub : it.better ? Tokens.goodText : Tokens.warnText
+                                readonly property var hot: page.rep.hotter || null       // 1.43.0: the same game and settings, hotter than it once was: that first
+                                icon: "trend"; title: "Compared with usual"
+                                side: hot ? page.both(hot.short) : !it ? "" : it.better === null ? Tr.t("As usual") : Tr.line((it.label === "Average FPS" ? "FPS" : it.label) + ": " + Tr.t(it.text))
+                                sideColor: hot ? Tokens.warnText : !it || it.better === null ? Tokens.sub : it.better ? Tokens.goodText : Tokens.warnText
                                 open: !!page.rows.trend; onOpenChanged: page.setRow("trend", open)
                                 Column {
                                     width: parent.width; spacing: 4
-                                    Txt { width: parent.width; wrapMode: Text.WordWrap; bottomPadding: 4; text: Tr.line(Tr.t("compared with your last " + page.rep.trend_n + " sessions like this one")) }
+                                    Column { objectName: "hotterNow"; visible: trendRow.hot !== null; width: parent.width; spacing: 6; bottomPadding: 10
+                                             Txt { width: parent.width; wrapMode: Text.WordWrap; text: trendRow.hot ? page.both(trendRow.hot.text) : "" }
+                                             Pill { small: true; icon: "thermo"; label: "Cooling test"; onClicked: page.Window.window.goTo("Cooling test") } }
+                                    Txt { visible: trendRow.it !== null; height: visible ? implicitHeight : 0; width: parent.width; wrapMode: Text.WordWrap; bottomPadding: 4; text: Tr.line(Tr.t("compared with your last " + page.rep.trend_n + " sessions like this one")) }
                                     Repeater { model: page.rep.trend || []
                                                Fact { name: modelData.label; value: Tr.t(modelData.text) } }
-                                    Txt { width: parent.width; wrapMode: Text.WordWrap; topPadding: 4; color: Tokens.sub; text: Tr.t("You may have been in another part of the game.") }
+                                    Txt { width: parent.width; wrapMode: Text.WordWrap; topPadding: 4; visible: trendRow.it !== null; color: Tokens.sub; text: Tr.t("You may have been in another part of the game.") }
                                 }
                             }
                             FoldRow {                        // ---- temperatures and power
@@ -900,12 +952,12 @@ Item {
                                 readonly property var gt: chartBox.ch.g_temp || []
                                 visible: page.known(page.rep.c_max) || page.known(page.rep.g_max)
                                 strong: true; first: !!page.rep.prog
-                                title: "Heat and power"
+                                icon: "thermo"; title: "Heat and power"
                                 side: "\u2066" + [page.known(page.rep.c_pow) ? "CPU " + Math.round(page.rep.c_pow) + " W" : "", page.known(page.rep.g_pow) ? "GPU " + Math.round(page.rep.g_pow) + " W" : ""].filter(function (x) { return x !== "" }).join("  ·  ") + "\u2069"
                                 open: !!page.rows.heat; onOpenChanged: page.setRow("heat", open)
                                 Column {
                                     width: parent.width; spacing: 8
-                                    PlainChart { visible: heatRow.c.length + heatRow.gt.length > 2; width: parent.width; height: 116; series: heatRow.built ? [heatRow.c, heatRow.gt] : []; colors: [page.cpuTone, page.gpuTone]; lo: 40; hi: 100; unit: "°"; minutes: chartBox.ch.mins || 0; bands: chartBox.ch.heat || [] }
+                                    PlainChart { visible: heatRow.c.length + heatRow.gt.length > 2; width: parent.width; height: 116; series: heatRow.built ? [heatRow.c, heatRow.gt] : []; colors: [page.cpuTone, page.gpuTone]; lo: 40; hi: 100; unit: "°"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; bands: chartBox.ch.heat || [] }
                                     Flow { width: parent.width; spacing: 18
                                            Dot { tone: page.cpuTone; label: "CPU" }
                                            Dot { tone: page.gpuTone; label: "GPU" }
@@ -920,7 +972,7 @@ Item {
                                 readonly property var its: page.rep.opts_rows || []
                                 visible: its.length > 0
                                 strong: true
-                                title: "Game settings"
+                                icon: "sliders"; title: "Game settings"
                                 side: { var p = its.filter(function (r) { return r[0][0] === "Graphics quality" })[0] || its[0]; return p ? Tr.line(p[1][Tr.lang === "fa" ? 1 : 0]) : "" }
                                 open: !!page.rows.set; onOpenChanged: page.setRow("set", open)
                                 Column {
@@ -936,7 +988,7 @@ Item {
                                 id: allRow
                                 objectName: "sessionDetails"
                                 strong: true
-                                title: "All numbers"
+                                icon: "list"; title: "All numbers"
                                 open: !!page.rows.all; onOpenChanged: page.setRow("all", open)
                                 Row {
                                     id: nums

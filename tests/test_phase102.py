@@ -41,7 +41,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 app = QGuiApplication.instance() or QGuiApplication([])
 import lmonitor.qt.hotkey as HK
 saved, now = [], set()
-class Bk: set_setting = lambda self, k, v: saved.append((k, v))
+class Bk: settings = {}; set_setting = lambda self, k, v: saved.append((k, v))
 from PySide6.QtCore import QObject
 class Br(QObject):
     host = None
@@ -71,7 +71,7 @@ chk("the chart's axis grows smoothly", "Math.max(300, span + 5)" in ctq and "/ 6
 mq = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor/qt/qml/Main.qml"), encoding="utf-8").read()
 chk("Back leaves the result first, then the page", "if (innerOpen) { content.item.innerBack(); return true }" in mq and "function innerBack()" in ctq)
 pq = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lmonitor/qt/qml/components/PlainChart.qml"), encoding="utf-8").read()
-chk("the pointer's line stays on what is drawn", "mouseX <= root.plotW * root.reveal" in pq and "root.part" not in pq)
+chk("the pointer's line stays on what is drawn", "mouseX <= root.plotW * root.reveal" in pq and not __import__("re").search(r"root\.part\b", pq))
 
 cq = open("lmonitor/qt/qml/pages/CoolingTestPage.qml", encoding="utf-8").read()
 chk("a saved test opens again with a click", "page.openSaved(w)" in cq and "tools.coolingOpen(w)" in cq)
