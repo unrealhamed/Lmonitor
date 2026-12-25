@@ -4,7 +4,7 @@ What changed and why:
 - 10 app themes, 17 accents + an own hue, 4 sizes, 3 corner styles and 6 fonts -> Light or Dark,
   6 accents, 3 sizes. Old settings move over safely (light themes -> Light, the rest -> Dark;
   accents to the nearest new one; 90 % -> 100 %, 120 % -> 125 %).
-- The overlay bar has one look: dark and see-through, only the opacity is set. Liquid glass
+- The overlay bar has one look: dark and see-through, only the opacity is set.
   (Windows blur behind a game window), 10 background colors, 6 value colors and the
   regular / bold choices were removed.
 - Home was redesigned: four cards, the chart, Right now, Network (adapter, since start-up)

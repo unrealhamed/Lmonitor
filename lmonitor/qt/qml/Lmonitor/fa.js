@@ -205,7 +205,7 @@ var strings = {
     "Bar": "نوار", "Card": "کارت",
     "CARD SIZE": "اندازه‌ی کارت",
     "BACKGROUND": "پس‌زمینه",  "VALUES": "مقدارها",  "OPACITY": "شفافیت", "TEXT SIZE": "اندازه‌ی متن",
-    "STAY ON SCREEN AFTER F9": "ماندن روی صفحه بعد از F9", "Bold": "ضخیم", "Dark transparent": "تیره و شفاف",   "Drive ": "درایو ", "Run as administrator for CPU temperature": "برای دمای CPU با دسترسی مدیر اجرا کن", "CPU temperature cannot be read": "دمای CPU خوانده نمی‌شود", "CPU sensor not available": "دمای CPU خوانده نمی‌شود",  "Liquid glass": "شیشه‌ای", "Center": "وسط",
+    "STAY ON SCREEN AFTER F9": "ماندن روی صفحه بعد از F9", "Bold": "ضخیم", "Dark transparent": "تیره و شفاف",   "Drive ": "درایو ", "Run as administrator for CPU temperature": "برای دمای CPU با دسترسی مدیر اجرا کن", "CPU temperature cannot be read": "دمای CPU خوانده نمی‌شود", "CPU sensor not available": "دمای CPU خوانده نمی‌شود", "Center": "وسط",
     "Left": "چپ", "Right": "راست", "Top": "بالا", "Bottom": "پایین", "Horizontal": "افقی", "Vertical": "عمودی", "Main screen": "صفحه‌ی اصلی",
     "Always": "همیشه",
     "Put the overlay settings back": "برگرداندن تنظیمات اورلی به حالت اول",
