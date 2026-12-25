@@ -53,8 +53,9 @@ chk("a cool PC: its full load after a few seconds, a good result", not cool.resu
 ct = CT(path=_os.path.join(tmp, "stay.json"), load=Load(), gpu_load=Load()); ct.start("", "both", now=0, smart=True, cond=Precheck().state())
 for s in range(40, 50): ct.tick({"c_temp": 96, "g_temp": 60}, now=s)
 chk("95 °C that stays although the load gave way: stopped after 3 s", ct.reason == "cpu_hot" and ct.rows[-1][0] == 43 and not ct.load.on and not ct.gpu_load.on)
-ct.start("", "both", now=0); ct.tick({"c_temp": 100, "g_temp": 60}, now=1)
-chk("100 °C: at once", ct.reason == "cpu_hot" and not ct.load.on)
+ct.start("", "both", now=0); ct.tick({"c_temp": 100, "g_temp": 60}, now=1); one = ct.state
+ct.tick({"c_temp": 100, "g_temp": 60}, now=2)
+chk("100 °C: one reading is a spike, the second one stops it", one == "running" and ct.reason == "cpu_hot" and not ct.load.on)
 
 def stopped(at):
     ct = CT(path=_os.path.join(tmp, "s%d.json" % at), load=Load(), gpu_load=Load()); ct.start("", "both", now=0, smart=True, cond=Precheck().state())

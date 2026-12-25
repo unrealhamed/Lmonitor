@@ -171,7 +171,7 @@ class CpuLoad5:
                 keep, addr = FmaKernel.data()        # each thread its own numbers (it writes to them)
                 while not stop.is_set() and time.monotonic() < end:
                     t = time.perf_counter()
-                    fn(self.LOOPS if self.ease >= 1 else self.LOOPS // 8, addr)       # short pieces: an even warmth
+                    fn(self.LOOPS if self.ease >= 1 else self.LOOPS // 40, addr)      # pieces of 1 ms: an even warmth
                     rest(t)
                 del keep
         else:
@@ -184,7 +184,7 @@ class CpuLoad5:
                 self._yield_to_all()
                 while not stop.is_set() and time.monotonic() < end:
                     t = time.perf_counter()
-                    crc(0, buf, self.BUF if self.ease >= 1 else self.BUF // 8)
+                    crc(0, buf, self.BUF if self.ease >= 1 else self.BUF // 40)
                     rest(t)
         self._threads = [threading.Thread(target=work, name="cooling test load", daemon=True)
                          for _ in range(os.cpu_count() or 4)]
@@ -260,8 +260,9 @@ class CoolingTest:
     CPU_STOP, GPU_STOP = 95, 90     # °C: stop at once
     # A laptop in its fastest mode takes 115 W at once and was at 96 °C after 3 s; with the fans up it still held itself at 95 °C
     # with 80 - 90 W (measured 2026-12-25). So the load grows bit by bit and is held at TARGET: how many watts the cooling carries there is the result
-    TARGET, START = 92, 0.1         # °C, the first part of the full load
-    HOT_FOR, CPU_MAX = 3, 100       # s at CPU_STOP although the load gave way: it ends; at CPU_MAX at once
+    TARGET, START = 89, 0.1         # °C on average, the first part of the full load
+    HELD_SCORE = 45                 # at most, when it had to be held: with its full load it would have been hotter
+    HOT_FOR, CPU_MAX = 3, 100       # s at CPU_STOP although the load gave way: it ends; at CPU_MAX with the second reading in a row
     BURST = 30                      # s: 95 °C before this says little about the cooling: no score
     SPOT_STOP = 105                 # °C: the graphics card's hottest point
     SPOT_GAP = 20                   # ° above the card's temperature: more of it lowers the score (weak contact / old paste)
@@ -393,7 +394,7 @@ class CoolingTest:
                 self._ease(ct)
             hot = ct is not None and ct >= self.CPU_STOP
             self._hot_at = None if not hot else s if self._hot_at is None else self._hot_at
-            if hot and (self.kind == "gpu" or ct >= self.CPU_MAX or s - self._hot_at >= self.HOT_FOR):
+            if hot and (self.kind == "gpu" or (ct >= self.CPU_MAX and s > self._hot_at) or s - self._hot_at >= self.HOT_FOR):
                 self._end("cpu_hot")
             elif gt is not None and gt >= self.GPU_STOP:
                 self._end("gpu_hot")
@@ -414,11 +415,14 @@ class CoolingTest:
             self._end("error")
 
     def _ease(self, ct):
-        """Fits the processor's load to its heat, the whole test long: a little more every second while it is under TARGET, less over it."""
-        e, gap = getattr(self.load, "ease", 1.0), None if ct is None else self.TARGET - ct
-        e += 0.05 if gap is None else min(0.05, gap * 0.004) if gap >= 0 else max(-0.3, gap * 0.04)
-        if self._hot_at is not None and ct is not None and ct >= self.CPU_STOP:            # still at CPU_STOP a second later: nearly nothing, at once
-            e = CpuLoad5.LEAST
+        """Fits the processor's load to its heat, the whole test long: a little more every second while the last readings
+        are under TARGET on average, less over it. In small steps: with big ones the temperature swung between 75 and 100 °C
+        around 60 W on a real laptop, while a load that stands still moved it by 4 °C only (measured 2026-12-25)."""
+        last = [r[1] for r in self.rows[-4:] if r[1] is not None]
+        e = getattr(self.load, "ease", 1.0)
+        e += max(-0.06, min(0.03, (self.TARGET - sum(last) / len(last)) * 0.002)) if last else 0.03
+        if ct is not None and ct >= self.CPU_STOP:
+            e = e * 0.8 if self._hot_at is None else CpuLoad5.LEAST         # still there a second later: nearly nothing, at once
         self.load.ease = round(max(CpuLoad5.LEAST, min(1.0, e)), 3)
 
     @staticmethod
@@ -549,7 +553,7 @@ class CoolingTest:
         cpu, gpu = kind in ("cpu", "both"), kind in ("gpu", "both")
         out["held"] = cpu and CoolingSmart.held(rows)
         if out["held"] and c["score"] is not None:      # it would have been hotter with its full load: never a better score than at TARGET
-            c["score"] = min(c["score"], round(100 - (cls.TARGET - 70) * 2.5))
+            c["score"] = min(c["score"], cls.HELD_SCORE)
         if not rows or reason in ("user", "closed", "error"):          # ended before it could say anything
             out["verdict"] = "error" if reason == "error" else "stopped"
             return out

@@ -799,7 +799,7 @@ var strings = {
     "The fans show 0 rpm": "فن‌ها 0 rpm نشان می‌دهند",
     "This PC does not tell how fast its fans turn": "این کامپیوتر سرعت فن‌هایش را نمی‌گوید",
     "Fans at the end": "فن‌ها در آخر",
-    "Fans reached full speed after": "رسیدن فن‌ها به بیشترین سرعت، بعد از",
+    "Fans reached full speed after": "اوج سرعت فن بعد از",
     "After 2 minutes of rest": "بعد از 2 دقیقه استراحت",
     "Cooled down by": "خنک شدن",
     "Before the test": "قبل از آزمون",
