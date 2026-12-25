@@ -592,7 +592,7 @@ class PartGrades:
         # 0-100 score; a test from before the baseline has none)
         mine = [t for t in tests if t.get("kind", "cpu") in (k, "both")]
         vs = next(((t["rel"] or {}).get("vs") for t in reversed(mine) if t.get("rel")), None)
-        too_hot = bool(mine) and mine[-1].get("reason") in (("cpu_hot",) if k == "cpu" else ("gpu_hot", "spot_hot"))
+        too_hot = bool(mine) and mine[-1].get("verdict") != "burst" and mine[-1].get("reason") in (("cpu_hot",) if k == "cpu" else ("gpu_hot", "spot_hot"))
         if f.get("driver_old"):                 # said below in its own words
             found = [i for i in found if not (str(i.get("id") or "").startswith("gpu_") and i.get("sev") == "notice")]
         rules, fig = cls.scan_rules(found), None

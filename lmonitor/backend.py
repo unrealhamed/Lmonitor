@@ -476,8 +476,10 @@ class Backend:
                                        getattr(self.gpu, "thermal", None))
             except Exception:
                 Logger.error("cooling test reading")
-        elif self.cooling_open:                           # 1.41.1: is the PC ready for a fair test?
-            self._cooling_watch()
+        elif not self.idle:             # is the PC ready for a fair test? The last minute is kept while something is on screen,
+            self.precheck.feed(self.telemetry.snap or {}, time.monotonic())        # so the page knows at once (1.43.0)
+            if self.cooling_open:
+                self._cooling_watch()
         # Reading the CPU sensors makes the sensor library visit every CPU core, which a game
         # can feel; while a game runs it is done every 2 s instead of every second. With nothing
         # on screen (idle, 1.29.0) it follows this reading's own pace (every 3.5 s): with
@@ -672,7 +674,7 @@ class Backend:
 
     cooling_open = False            # the Cooling test page is on screen (tools.setPage)
     _precheck = None
-    _watch_t = 0.0
+    _pre_t = 0.0                    # (its own clock: 1.43.0 shared the overlay's, and with an overlay on the power was never read)
 
     @property
     def precheck(self):
@@ -681,12 +683,11 @@ class Backend:
         return self._precheck
 
     def _cooling_watch(self):
-        """Worker thread: the idle temperatures with every reading; busy programs and the power mode every 4 s."""
+        """Worker thread, while the page is open: busy programs and the power mode every 4 s."""
         try:
             p, now = self.precheck, time.monotonic()
-            p.feed(self.telemetry.snap or {}, now)
-            if now - self._watch_t >= 4:
-                self._watch_t = now
+            if now - self._pre_t >= 4:
+                self._pre_t = now
                 p.mode = power_mode()
                 bat = on_battery()
                 p.ac = None if bat is None else not bat

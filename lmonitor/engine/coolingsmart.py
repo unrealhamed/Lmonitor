@@ -50,7 +50,7 @@ class Precheck:
     """The PC before a test, watched while the Cooling test page is open: is it ready for a fair one?
     feed() with every reading, apps() with the busy programs, state() for the page and the saved conditions."""
     WINDOW = 60                 # s of idle temperatures looked at
-    NEED = 15                   # readings before "stable" can be said
+    NEED = 6                    # readings before "stable" can be said
     STEADY = 3.0                # °C between the average of the older and the newer half
     IDLE_USE = 15.0             # % processor use: more is not idle
     APP_CPU = 5.0               # % of the whole processor: a program that would disturb the test
@@ -431,6 +431,8 @@ class CoolingSmart:
     @classmethod
     def tips(cls, r):
         """At most four [English, Persian] lines; only what this test's own readings point to."""
+        if r.get("verdict") == "burst":         # too short to say anything
+            return []
         out, lim = [], r.get("limits") or []
         heat = [x for x in lim if x["cause"] == "heat"] or r.get("throttled")
         rec = (r.get("recovery") or {}).get("pct")

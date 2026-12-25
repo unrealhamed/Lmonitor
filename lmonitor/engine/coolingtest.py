@@ -126,6 +126,7 @@ class CpuLoad5:
     """The processor load: start() / stop(); never runs longer than `limit` seconds."""
     BUF = 1 << 24
     LOOPS = 800_000                 # one call of the heavy loop: about 40 ms
+    ease = 1.0                      # the part of the time it works; under 1 while the fans still speed up (CoolingTest._ease)
 
     def __init__(self):
         self._stop = threading.Event()
@@ -151,18 +152,24 @@ class CpuLoad5:
 
     def start(self, limit):
         self.stop()
-        self._stop = threading.Event()
+        self._stop, self.ease = threading.Event(), 1.0
         end = time.monotonic() + limit
         stop = self._stop
         fn = FmaKernel.get()
         self.heavy = fn is not None
+
+        def rest(t):                # ease 0.5: as long a rest as the work since t took
+            if self.ease < 1:
+                stop.wait((time.monotonic() - t) * (1 / max(0.1, self.ease) - 1))
         if fn is not None:
 
             def work():
                 self._yield_to_all()
                 keep, addr = FmaKernel.data()        # each thread its own numbers (it writes to them)
                 while not stop.is_set() and time.monotonic() < end:
-                    fn(self.LOOPS, addr)
+                    t = time.monotonic()
+                    fn(self.LOOPS if self.ease >= 1 else self.LOOPS // 8, addr)       # short pieces: an even warmth
+                    rest(t)
                 del keep
         else:
             crc = ctypes.WinDLL("ntdll").RtlComputeCrc32
@@ -173,7 +180,9 @@ class CpuLoad5:
             def work():
                 self._yield_to_all()
                 while not stop.is_set() and time.monotonic() < end:
-                    crc(0, buf, self.BUF)
+                    t = time.monotonic()
+                    crc(0, buf, self.BUF if self.ease >= 1 else self.BUF // 8)
+                    rest(t)
         self._threads = [threading.Thread(target=work, name="cooling test load", daemon=True)
                          for _ in range(os.cpu_count() or 4)]
         for t in self._threads:
@@ -246,6 +255,9 @@ class CoolingTest:
     DURATION = 300                  # s
     ENDLESS = 24 * 3600             # s: "no time limit" (1.41.1) still ends after a day, should it be forgotten
     CPU_STOP, GPU_STOP = 95, 90     # °C: stop at once
+    WARM = 60                       # s: the fans need them to speed up. A fast laptop processor takes 116 W at first and was at 95 °C
+    EASE_AT, EASE_OK = 90, 85       # after 5 s (measured 2026-12-25): in that time the load gives way at 90 °C and comes back under 85
+    BURST = 30                      # s: 95 °C before this says little about the cooling: no score
     SPOT_STOP = 105                 # °C: the graphics card's hottest point
     SPOT_GAP = 20                   # ° above the card's temperature: more of it lowers the score (weak contact / old paste)
     LOST = 10                       # s without the temperature of a part under load: stop, the heat limits above see nothing then
@@ -369,6 +381,8 @@ class CoolingTest:
                 if t is not None:
                     self._seen[k] = s
             lost = any(self.kind in (k, "both") and s - self._seen.get(k, 0.0) >= self.LOST for k in ("cpu", "gpu"))
+            if self.kind != "gpu":
+                self._ease(s, ct)
             if ct is not None and ct >= self.CPU_STOP:
                 self._end("cpu_hot")
             elif gt is not None and gt >= self.GPU_STOP:
@@ -388,6 +402,15 @@ class CoolingTest:
         except Exception:
             Logger.error("cooling test tick")
             self._end("error")
+
+    def _ease(self, s, ct):
+        """Fits the processor's load to its heat in the first minute; afterwards it goes back to the full load in any case."""
+        e = getattr(self.load, "ease", 1.0)
+        if s < self.WARM and ct is not None and ct >= self.EASE_AT:
+            e = max(0.2, e - 0.25)
+        elif s >= self.WARM or ct is None or ct < self.EASE_OK:
+            e = min(1.0, e + 0.05)
+        self.load.ease = round(e, 2)
 
     def _settled(self, s):
         """Follows the phase; True when a smart test's temperature stood still for a minute."""
@@ -523,6 +546,9 @@ class CoolingTest:
         if gpu and not cpu and g["max"] is None:
             out["verdict"] = "g_no_temp"
             return out
+        if reason == "cpu_hot" and secs < cls.BURST:
+            out["verdict"] = "burst"
+            return out
         if reason == "cpu_hot":
             out["score"], out["cpu_score"], out["verdict"], out["throttled"] = 0, 0, "too_hot", True
             return out
@@ -559,6 +585,7 @@ class CoolingTest:
         "hot": ("Your PC gets hot when it is fully busy.", "Clean the fans and air vents. Put a laptop on a hard surface or a cooling pad."),
         "attention": ("The cooling needs attention.", "The processor got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help. If you are not sure, ask a service shop."),
         "too_hot": ("Stopped: the processor reached 95 °C.", "That is too hot. Clean the fans and air vents before a long game. A service shop can also renew the thermal paste."),
+        "burst": ("Stopped: the processor reached 95 °C in the first seconds.", "The fans had no time to speed up, so there is no result yet. Let the PC cool down for a few minutes and try again. If it happens again, clean the fans and air vents."),
         "stopped": ("The test was stopped before the end.", "There is no result. A test gives one when it ends by itself, or after five minutes without a time limit."),
         "error": ("The test could not go on.", "Something stopped the work it was doing. Close other heavy programs and try again."),
         "no_temp": ("The processor's temperature cannot be read.", "This test needs the processor's temperature. Open Lmonitor as administrator, with PawnIO installed."),
@@ -584,7 +611,11 @@ class CoolingTest:
             v = json.load(f)
         if not isinstance(v, list):
             raise ValueError("cooling_tests.json is not a list")
-        return [x for x in v if isinstance(x, dict) and "name" in x]
+        v = [x for x in v if isinstance(x, dict) and "name" in x]
+        for x in v:                     # 1.43.0: a stop in the first seconds had the score 0, and the PC check blamed the cooling for it
+            if x.get("reason") == "cpu_hot" and (x.get("secs") or 0) < self.BURST:
+                x.update(score=None, cpu_score=None, throttled=None, verdict="burst")
+        return v
 
     def load_all(self):
         try:

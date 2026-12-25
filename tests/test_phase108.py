@@ -124,7 +124,7 @@ W, Y, D, X = Theme.WHITE, Theme.YELLOW, Theme.RED, Theme.DARKRED
 chk("the four colours", (W, Y, D, X) == ("#ffffff", "#ffd400", "#ff3b30", "#b00020"))
 chk("processor: 74 / 75 / 88 / 95 °C", [Th.temp(v) for v in (74, 75, 88, 95)] == [W, Y, D, X])
 chk("graphics card: 71 / 72 / 81 / 87 °C", [Th.temp(v, "gpu") for v in (71, 72, 81, 87)] == [W, Y, D, X])
-chk("a load: 29 / 30 / 50 / 100 %, never dark red", [Th.use(v) for v in (29, 30, 50, 100)] == [W, Y, D, D])
+chk("a load: 49 / 50 / 84 / 85 / 100 %, never dark red", [Th.use(v) for v in (49, 50, 84, 85, 100)] == [W, Y, Y, D, D])
 chk("memory: 84 / 85 / 93 / 100 %, never dark red", [Th.mem(v) for v in (84, 85, 93, 100)] == [W, Y, D, D])
 from lmonitor.qt.overlay import keep_inside
 two = (0, 0, 1920, 1080), (-2560, -200, 0, 1240)          # a second, bigger monitor on the left

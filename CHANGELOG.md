@@ -35,6 +35,10 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Graphs: every line has a colour of its own again; the usage lines carry the makers' colours
 - Settings > Keyboard: a small + stands between the keys; "Num +" is shown as one key
 - Overlay: colours for the names that could no longer be changed since 1.42.0 are gone; the makers' colours are used
+- Cooling test: the processor's load starts gently when it gets close to 95 °C in the first minute, so the fans have time to speed up; a stop in the first seconds gives no score any more
+- Overlay, Custom and Dashboard: the load of the processor and the graphics card turns yellow at 50 % and red at 85 %
+- Cooling test: the temperature before the test is known at once when the page opens
+- Cooling test: with an overlay on, the charger, the power mode and busy programs were shown as unknown
 - Graph overlay: a little lighter, it no longer reads the network it does not show
 - Sessions: small icons under the graph show sudden drops, slow-downs by heat, a game that was closed and your own marks; the mouse shows the time, the FPS and what happened.
   A dashed line shows what is usual for the game

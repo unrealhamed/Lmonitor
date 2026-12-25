@@ -290,7 +290,7 @@ class Thresholds:
     TEMP = TEMPS["cpu"]
     # Load (1.43.0, user): red at most, dark red is only for temperatures. mem (RAM, VRAM, swap): half full is normal, so it
     # speaks up only when little is left
-    USE = ((50, Theme.RED), (30, Theme.YELLOW))
+    USE = ((85, Theme.RED), (50, Theme.YELLOW))
     MEM = ((93, Theme.RED), (85, Theme.YELLOW))
 
     @staticmethod

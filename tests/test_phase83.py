@@ -92,7 +92,8 @@ chk("result: hottest, last minute, clocks, fans", r["cpu_max"] == 80 and abs(r["
 chk("saved under its name", [x["name"] for x in ct.load_all()] == ["Before cleaning"])
 
 ct = test(); ct.start("hot", now=0)
-ct.tick({"c_temp": 96, "g_temp": 60}, now=5)
+ct.tick({"c_temp": 60, "g_temp": 50}, now=20)
+ct.tick({"c_temp": 96, "g_temp": 60}, now=40)          # (in the first 30 s: test 110)
 chk("stops at 95 °C (processor)", ct.state == "stopped" and ct.reason == "cpu_hot" and not ct.load.on
     and ct.result["verdict"] == "too_hot")
 ct = test(); ct.start("gpu", now=0)
