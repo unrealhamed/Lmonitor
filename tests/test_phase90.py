@@ -77,7 +77,7 @@ hw = read("lmonitor", "qt", "qml", "pages", "HardwarePage.qml")
 chk("Hardware: this computer under the parts", hw.index("---- the parts") < hw.index("---- this PC") < hw.index("---- the warnings"))
 chk("names with accented letters stay in one piece in Persian lines (Ragnarok with o-umlaut)",
     read("lmonitor", "qt", "qml", "Lmonitor", "Tr.qml").count("\\u00C0-\\u024F") >= 4)
-chk("a slower but cool processor is not said to have kept its speed", "The processor stayed cool enough while fully busy." in be and "The processor stayed cool enough while fully busy." in fa)
+chk("a slower but cool processor is not said to have kept its clock", "The processor stayed cool enough while fully busy." in be and "The processor stayed cool enough while fully busy." in fa)
 chk("graphics load: the picture's numbers cannot run away (it went black)", "clamp(m * v + add" in read("lmonitor", "qt", "qml", "gpuload.frag"))
 # ---- no time limit, hot spot, gliding bars
 def endless(secs, stop=True, **snap):

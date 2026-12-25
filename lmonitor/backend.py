@@ -799,7 +799,7 @@ class Backend:
         if (words and res.get("cpu_score") is not None and (res.get("clk_drop") or 0) >= 10 and res.get("pow_avg")
                 and (res.get("cpu_end") or 99) < 80):       # slower although cool: the PC's own power limit
             first = words[1]
-            if res["verdict"] == "good":                    # (its usual words say "kept its speed" - here it did not)
+            if res["verdict"] == "good":                    # (its usual words say "kept its clock" - here it did not)
                 first = "The processor stayed cool enough while fully busy."
             # the lines under it say the power limit and what may help: said once, there
             if not any(x["cause"] == "power" for x in res.get("limits") or []):

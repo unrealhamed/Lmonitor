@@ -610,7 +610,7 @@ class CoolingTest:
         return out
 
     VERDICTS = {
-        "good": ("Your PC cools very well.", "The processor stayed cool and kept its speed, even when fully busy."),
+        "good": ("Your PC cools very well.", "The processor stayed cool and kept its clock, even when fully busy."),
         "ok": ("Your PC cools well enough.", "It gets warm when fully busy. That is common in laptops. Keep the air vents free."),
         "hot": ("Your PC gets hot when it is fully busy.", "Clean the fans and air vents. Put a laptop on a hard surface or a cooling pad."),
         "attention": ("The cooling needs attention.", "The processor got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help. If you are not sure, ask a service shop."),
@@ -621,7 +621,7 @@ class CoolingTest:
         "no_temp": ("The processor's temperature cannot be read.", "This test needs the processor's temperature. Open Lmonitor as administrator, with PawnIO installed."),
         "temp_lost": ("Stopped: the processor's temperature could no longer be read.", "Without it, Lmonitor cannot see if the PC gets too hot. So it ended the test, and there is no result. You can try again. If it happens again, close Lmonitor and open it again."),
         "g_temp_lost": ("Stopped: the graphics card's temperature could no longer be read.", "Without it, Lmonitor cannot see if the PC gets too hot. So it ended the test, and there is no result. You can try again. If it happens again, close Lmonitor and open it again."),
-        "g_good": ("The graphics card cools very well.", "It stayed cool and kept its speed, even when fully busy."),
+        "g_good": ("The graphics card cools very well.", "It stayed cool and kept its clock, even when fully busy."),
         "g_ok": ("The graphics card cools well enough.", "It gets warm when fully busy. That is common in gaming laptops. Keep the air vents free."),
         "g_hot": ("The graphics card gets hot when it is fully busy.", "Clean the fans and air vents. Put a laptop on a hard surface or a cooling pad."),
         "g_attention": ("The graphics card's cooling needs attention.", "It got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help. If you are not sure, ask a service shop."),

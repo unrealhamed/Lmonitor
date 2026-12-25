@@ -614,8 +614,8 @@ Item {
                         TagPicker { width: parent.width; on: page.res ? (page.res.tags || []) : []; onFlipped: function (t) { tools.coolingTag(page.res.when, t) } } }
                     Text { visible: !!(page.res && page.known(page.res.score)); width: parent.width; wrapMode: Text.WordWrap
                            color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2
-                           text: page.res && page.res.rel ? Tr.t("The result comes from: the temperature in the last minute, how much speed was kept, the fans, and how fast it cooled down. A number this PC does not give is left out.")
-                                 : Tr.t("The result comes from the temperature in the last minute and how much speed was lost. 100 means: the processor stayed under 70 °C (the graphics card under 75 °C) and kept its speed.") }
+                           text: page.res && page.res.rel ? Tr.t("The result comes from: the temperature in the last minute, how much of its clock it kept, the fans, and how fast it cooled down. A number this PC does not give is left out.")
+                                 : Tr.t("The result comes from the temperature in the last minute and how much of its clock it lost. 100 means: the processor stayed under 70 °C (the graphics card under 75 °C) and kept its clock.") }
                 }
             }
 
@@ -738,7 +738,7 @@ Item {
                                             page.cmpRow("Hot spot, hottest", "spot_max", " °C", -1),
                                             page.cmpRow("Processor clock at the end", "clk_end", " MHz", 1), page.cmpRow("Graphics clock at the end", "gclk_end", " MHz", 1),
                                             ["Fans at the end", cmpRows.a.fan ? page.fanText(cmpRows.a.fan) : "", cmpRows.b.fan ? page.fanText(cmpRows.b.fan) : "", "", 0],
-                                            ["Cooled down after 2 minutes", page.pct(cmpRows.a.recovery), page.pct(cmpRows.b.recovery), "", 0]]
+                                            ["Cooled after 2 minutes", page.pct(cmpRows.a.recovery), page.pct(cmpRows.b.recovery), "", 0]]
                                            .filter(function (x) { return x[1] !== "" || x[2] !== "" })
                                     Item { width: cmpRows.width; height: 32
                                         Rectangle { visible: index > 0; width: parent.width; height: 1; color: Tokens.line }
