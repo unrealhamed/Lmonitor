@@ -56,6 +56,50 @@ function dots(x, y, w, h, step, r) {
     return out
 }
 
+// ---- a fan taken apart (details/FanOpen.qml), drawn around (0, 0)
+function polar(r, a) { return f(r * Math.cos(a)) + "," + f(r * Math.sin(a)) }
+// three curved openings around the motor
+function eyes() {
+    for (var i = 0, s = ""; i < 3; ++i) { var a = i * 2 * Math.PI / 3 - 0.5
+        s += "M" + polar(73, a) + " A73,73 0 0 1 " + polar(73, a + 1.62) + " L" + polar(42, a + 1.38) + " A42,42 0 0 0 " + polar(42, a - 0.12) + " Z " }
+    return s
+}
+// rows of rounded slots in a round field: the air intake most laptops share
+function slots() {
+    for (var y = -64, s = ""; y <= 64; y += 16) { var w = Math.sqrt(76 * 76 - y * y)
+        ;[[-w, -27], [-21, 21], [27, w]].forEach(function (q) { var l = q[1] - q[0] - 8.4; if (l > 0.6)
+            s += "M" + f(q[0] + 4.2) + "," + f(y - 4.2) + " h" + f(l) + " a4.2,4.2 0 0 1 0,8.4 h" + f(-l) + " a4.2,4.2 0 0 1 0,-8.4 Z " }) }
+    return s
+}
+// n boxes with cut corners (c) around the middle; the thin lines of the copper wire on them
+function spokes(n, x, y, w, h, c) {
+    var p = [[x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c]]
+    for (var i = 0, s = ""; i < n; ++i) s += poly(p.map(turn(i * 2 * Math.PI / n))) + " "
+    return s
+}
+function turn(a) { return function (q) { return [f(q[0] * Math.cos(a) - q[1] * Math.sin(a)), f(q[0] * Math.sin(a) + q[1] * Math.cos(a))] } }
+function windings(n) {
+    for (var i = 0, s = ""; i < n; ++i) for (var y = -31, t = turn(i * 2 * Math.PI / n); y < -19; y += 3.4) s += "M" + t([-7, y]) + " L" + t([7, y]) + " "
+    return s
+}
+// an arc of `len` degrees from `from` (0 = to the right, clockwise)
+function arc(r, from, len) {
+    if (len < 0.5) return ""
+    var k = Math.PI / 180, b = from + Math.min(359.9, len)
+    return "M" + polar(r, from * k) + " A" + r + "," + r + " 0 " + (len > 180 ? 1 : 0) + " 1 " + polar(r, b * k)
+}
+// slanted lines (x + y = constant) every `step`, cut to a convex polygon
+function hatch(p, step) {
+    var sums = p.map(function (q) { return q[0] + q[1] }), out = ""
+    for (var d = Math.ceil(Math.min.apply(null, sums) / step) * step; d < Math.max.apply(null, sums); d += step) {
+        var hit = []
+        for (var i = 0; i < p.length; ++i) { var a = p[i], b = p[(i + 1) % p.length], u = a[0] + a[1] - d, v = b[0] + b[1] - d
+            if ((u < 0) !== (v < 0)) hit.push([f(a[0] + (b[0] - a[0]) * u / (u - v)), f(a[1] + (b[1] - a[1]) * u / (u - v))]) }
+        if (hit.length === 2) out += "M" + hit[0] + " L" + hit[1] + " "
+    }
+    return out
+}
+
 // cooling fins: thin bars every `step` (vertical bars when vertical, else horizontal)
 function fins(x, y, w, h, step, t, vertical) {
     var out = ""

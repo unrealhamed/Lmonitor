@@ -65,6 +65,9 @@ Item {
                                    battery: [batR[0] - 10, batR[1] + 84, batR[2] + 20, batR[3] + 16],
                                    pipes: [coolBox[0], coolBox[1] + 84, coolBox[2], coolBox[3] + 12],
                                    fans: [56, 170, 490, 120]})
+    // which fan a click on "fans" means (the first one for its words), and what the picture zooms to for it
+    function fanAt(x, y) { for (var i = 0; i < fanList.length; ++i) if (Math.hypot(x - fanList[i][0], y - 90 - fanList[i][1]) < fanList[i][2] + 12) return i; return 0 }
+    function fanBox(i) { var q = fanList[i], r = q[2] + 14; return [q[0] - r, q[1] + 90 - r, 2 * r, 2 * r] }
     // light mode: the same strong colors on every part (the dark mode keeps its own)
     readonly property color partFace: Tokens.light ? Tokens.ypBody : Tokens.ypPart
     readonly property color partInner: Tokens.light ? Tokens.ypDie : Tokens.ypChip
@@ -127,9 +130,8 @@ Item {
     }
     function driveLive(d) { return d && lv.drives ? lv.drives[d.id] || ({}) : ({}) }
 
-    // fan speed: the sensor's RPM -> 0.5 .. 2 turns a second; not reported: a slow even turn
-    // undefined = speed not reported: an even, slow turn; 0 = the fan really stands still
-    function fanRps(rpm) { return rpm === undefined || rpm === null ? 0.55 : rpm <= 0 ? 0 : Math.min(2, 0.5 + rpm / 6000 * 1.5) }
+    // fan speed: the sensor's RPM -> turns a second (fmt.js); 0 = the fan really stands still
+    function fanRps(rpm) { return F.fanRps(rpm) }
     // the i-th drawn fan's reading (as many as reported; fewer readings: the first again)
     function fanReading(i) { return sc.fansL.length > i ? sc.fansL[i] : sc.fansL.length ? sc.fansL[0] : undefined }
     readonly property real fanAvg: F.avg(fansL) || 0

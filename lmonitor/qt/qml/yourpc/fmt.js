@@ -76,6 +76,23 @@ function heatsink(cpuT, cpuW, gpuT, gpuW) {
     var v = a === null ? b : b === null ? a : Math.max(a, b)
     return v === null ? null : Math.round(v)
 }
+// fan speed -> turns a second on the drawing: 0.5 .. 2; not reported: a slow even turn; 0 = the fan really stands still
+function fanRps(rpm) { return !known(rpm) ? 0.55 : rpm <= 0 ? 0 : Math.min(2, 0.5 + rpm / 6000 * 1.5) }
+// where the air of the i-th fan leaves, from the laptop's map (chassis.json: fins = at the back, side_fins = at a side);
+// right: the drawing is the mirror image (its closed side is on the left)
+function fanExits(lay, i) {
+    var l = lay || {}, fan = (l.fans || [])[i], fins = l.fins || [], sides = l.side_fins || []
+    if (!fan) return {back: true, side: false, right: i > 0}
+    var mid = l["case"] ? l["case"][0] + l["case"][2] / 2 : 300, x = fan[0]
+    var back = fins.some(function (r) { return x > r[0] - 20 && x < r[0] + r[2] + 20 })
+    var own = sides.filter(function (r) { return (r[0] + r[2] / 2 > mid) === (x > mid) })[0] || (back ? null : sides[0])
+    return {back: back || !own, side: !!own, right: own ? own[0] + own[2] / 2 > mid : x > mid}
+}
+// ASUS TUF of the 507 generation (FX507 / FA507): its bottom and its fan are drawn as they are
+function tuf507(hw) {
+    var s = (hw || {}).system || {}
+    return ((hw || {}).chassis || {}).key === "asus-tuf-f15" && /F[AX]507/i.test([s.model, s.label, s.board, s.version, s.sku].join(" "))
+}
 // the memory modules as they are: "2 × 8 GB", or "8 + 16 GB" when they differ; "" when a size is not reported
 function sticks(list) {
     var g = (list || []).map(function (s) { return s.gb })

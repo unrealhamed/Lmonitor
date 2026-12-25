@@ -94,6 +94,12 @@ QtObject {
     readonly property color ypBody: light ? "#A3AFBF" : ypPartHi
     readonly property color ypEdge: light ? "#66748A" : ypLineHi
     readonly property color ypDie: light ? "#46536A" : "#1A1F28"
+    // 1.43.0: a fan taken apart (details/FanOpen.qml)
+    readonly property color ypUnder: light ? "#A9B3C0" : "#0C0F13"      // the edge under a plate
+    readonly property color ypDeep: light ? "#46536A" : "#05070A"       // looking into an opening
+    readonly property color ypFloor: light ? "#DDE2E9" : "#232932"
+    readonly property color ypWall: light ? "#8F9CAE" : "#4B5563"
+    readonly property color ypFoot: light ? "#8B97A7" : "#12161C"       // rubber
     readonly property color ypAluA: light ? "#C6CFDA" : "#323A46"
     readonly property color ypAluB: light ? "#95A2B4" : "#1E242D"
     readonly property color ypFinL: light ? "#56647A" : "#56606E"

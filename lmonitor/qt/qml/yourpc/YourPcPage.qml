@@ -27,17 +27,25 @@ Item {
     property string openPart: ""
     property bool busy: false
     readonly property var details: laptop ? ({cpu: "LaptopChips", gpu: "LaptopChips", pipes: "LaptopChips", ram: "RamSticks", nvme: "NvmeBoard",
-                                              m2sata: "NvmeBoard", ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox", battery: "BatteryCells"})
+                                              m2sata: "NvmeBoard", ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox", battery: "BatteryCells", fans: "FanOpen"})
                                           : ({gpu: "GpuExploded", cpu: "CpuCores", ram: "RamSticks", nvme: "NvmeBoard", m2sata: "NvmeBoard",
                                               ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox"})
     // another part while one is open: the open one closes, then the new one opens (any view)
     property string pendingPart: ""
+    // the laptop fan that is open, the speeds every fan text shows (the panel, the picture), a fan's name
+    property int openFan: 0
+    readonly property var fanSpeeds: d && d.fans && d.fans.length ? d.fans : yp && yp.fans ? yp.fans : []
+    function fanName(i) {
+        var nm = ((yp || {}).fan_names || [])[i]
+        return nm ? Tr.line(Tr.rtl ? Tr.t("fan") + " " + Tr.t(nm) : nm + " " + Tr.t("fan")) : Tr.line(Tr.t("Fan") + " " + (i + 1))
+    }
     function open(part, sx, sy) {
         var it = sceneLoader.item
         if (it && openPart !== "" && part !== openPart && !busy) { pendingPart = part; close(); return }
         if (!it || openPart !== "" || busy) return
         if (!it.boxes[part]) return
         var b = it.boxes[part]
+        if (part === "fans" && it.fanAt) { openFan = sx < 0 ? 0 : it.fanAt(sx, sy); b = it.fanBox(openFan) }
         if (sx < 0) { sx = b[0] + b[2] / 2; sy = b[1] + b[3] / 2 }
         openPart = part
         it.openPart = part

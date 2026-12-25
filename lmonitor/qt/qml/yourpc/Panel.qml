@@ -53,7 +53,7 @@ Item {
     }
 
     function content(p) {
-        var cpu = yp.cpu || {}, gpu = yp.gpu || {}, ram = yp.ram, bat = yp.battery, fans = backend.dashboard && backend.dashboard.fans && backend.dashboard.fans.length ? backend.dashboard.fans : yp.fans || []
+        var cpu = yp.cpu || {}, gpu = yp.gpu || {}, ram = yp.ram, bat = yp.battery, fans = page ? page.fanSpeeds : []
         var hist = yp.hist || {cpu: [], gpu: []}
         var G = hw.gpu || {}, C = hw.cpu || {}
         if (p === "pipes") {                                // the laptop's cooler (nothing measures it: worked out)
@@ -177,13 +177,15 @@ Item {
         }
         if (p === "fans") {
             var fi = yp.fan_info || {}
+            var sinkT = F.heatsink(cpu.temp, cpu.power, G.discrete ? gpu.temp : null, G.discrete ? gpu.power : null)
+            var outs = F.fanExits((hw.chassis || {}).laptop, page.openFan)
             var n = fans.length || (F.known(fi.count) ? fi.count : 0)   // the count can be known without the speeds
             return {kicker: Tr.t("Cooling"), kc: Tokens.ypRead,
                     title: n ? Tr.line(n + Tr.t(n === 1 ? " fan" : " fans") + (fans.length ? " · " + F.fans(fans) : "")) : Tr.t("Fans"),
-                    context: laptop ? Tr.t("Air comes in from below and goes out at the back") : Tr.t("Air comes in at the front and goes out at the back and top"),
-                    stats: fans.slice(0, 6).map(function (v, i) { var nm = (yp.fan_names || [])[i]
-                        return stat(nm ? Tr.line(Tr.rtl ? Tr.t("fan") + " " + Tr.t(nm) : nm + " " + Tr.t("fan"))
-                                      : Tr.line(Tr.t("Fan") + " " + (i + 1)), F.rpm(v)) }),
+                    context: laptop ? Tr.t(outs.back && outs.side ? "Air comes in from below and goes out at the back and the side"
+                                          : outs.side ? "Air comes in from below and goes out at the side" : "Air comes in from below and goes out at the back") : Tr.t("Air comes in at the front and goes out at the back and top"),
+                    stats: fans.slice(0, 6).map(function (v, i) { return stat(page.fanName(i), F.rpm(v)) })
+                           .concat(laptop && F.known(sinkT) ? [stat(Tr.t("Heatsink, a guess"), "≈ " + sinkT + " °C")] : []),
                     tip: laptop && (hw.chassis || {}).level === "estimate" && !fans.length
                          ? Tr.t("This laptop says nothing about its fans, and Lmonitor does not know this model. The fans in the drawing are a guess.")
                          : !fans.length ? Tr.t("This PC does not tell how fast its fans turn, so in the drawing they turn at one steady speed.")

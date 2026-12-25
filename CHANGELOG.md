@@ -43,6 +43,8 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Cooling test: comparing a test of one part with a test of both says that the result may not be right
 - The MHz number is called "Clock" everywhere (it was "Speed")
 - Home's drawing: only the warm air going out is shown, and none while the fans stand still
+- Home, on laptops Lmonitor has a drawing of: click a fan to see it taken apart - the air intake, the blades with their speed, the motor and the frame, with one or two
+  ways out for the air as on that laptop's drawing. The bottom and the frame of the ASUS TUF FX507 / FA507 are drawn after the real ones
 - Power saver and Lite: nothing moves by itself any more and charts take a step with every new number, so they really save work
 - Live graphs: each line's name and numbers stand in one list over the chart, once; the network row is gone (it has its own page)
 - RAM is grey everywhere, as on the overlays

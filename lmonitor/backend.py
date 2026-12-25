@@ -352,7 +352,7 @@ class Backend:
                     "vram": list(mem) if mem else None, "fan_pct": s.get("g_fan"), "fans": gfans,
                     "limit": limit},
             "ram": {"used": s["vm"].used / 1024 ** 3, "total": s["vm"].total / 1024 ** 3} if s.get("vm") else None,
-            "fans": fans, "fan_names": fan_names, "fan_info": fan_info, "drives": drives, "battery": battery, "cores": cores,
+            "fans": fans, "fan_names": fan_names, "fan_full": self.fan_full(), "fan_info": fan_info, "drives": drives, "battery": battery, "cores": cores,
             "psu": psu,
             "fan_channels": fan_ch,
             "network": network, "system_drive": sysd,

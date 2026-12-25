@@ -37,7 +37,7 @@ be = read("lmonitor", "backend.py")
 chk("live data takes the fans from fan_list (1.41.1), which uses ASUS fans when the sensor library has none", "self.fan_list()" in be and '"fan_names": fan_names' in be)
 chk("the fan chart (Graphs) too", 'out = [(n + " fan", int(r)) for n, r in AsusFans.read()]' in be)
 lap = read(*Q, "yourpc", "LaptopScene.qml")
-chk("a fan reported at 0 stands still; unknown turns evenly", "rpm <= 0 ? 0" in lap and "rpm === undefined || rpm === null ? 0.55" in lap)
+chk("a fan reported at 0 stands still; unknown turns evenly", "F.fanRps(rpm)" in lap and "!known(rpm) ? 0.55 : rpm <= 0 ? 0" in read(*Q, "yourpc", "fmt.js"))
 
 # ---- live panel data
 chk("network: adapter kind + today's total (1.41.1: one number for every page)", '"today": self.net_today()[2]' in be)
