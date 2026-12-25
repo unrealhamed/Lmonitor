@@ -236,9 +236,8 @@ from types import SimpleNamespace as NS
 L = H.build({"chassis": [10], "ram": [{"Capacity": 2 << 30, "SMBIOSMemoryType": 35, "FormFactor": 0}] * 4, "sys": {"Manufacturer": "Acme", "Model": "Book"}}, NS(disks=[], letter_disk={}, gpu_adapters=[{"name": "Intel(R) Iris(R) Xe Graphics", "pnp": "PCI\\VEN_8086"}], battery_wmi=(50000, 51000)), battery=True)
 chk("LPDDR memory is called soldered, not a module", L["ram"]["sticks"][0]["form"] == "soldered" and L["kind"] == "laptop")
 chk("battery health is never over 100 %", L["battery"]["health"] == 100)
-ls, ds, lc = read(*Q, "yourpc", "LaptopScene.qml"), read(*Q, "yourpc", "DesktopScene.qml"), read(*Q, "yourpc", "details", "LaptopChips.qml")
+ls, ds = read(*Q, "yourpc", "LaptopScene.qml"), read(*Q, "yourpc", "DesktopScene.qml")
 chk("an estimated laptop shows dashed places, not fans", "visible: sc.fansSure" in ls and "model: sc.fansSure || sc.neutral ? [] : sc.fanList" in ls and 'level !== "estimate" || fansL.length > 0' in ls)
-chk("the inside view has as many fans as the layout", "dv.fanN === 1 ? [125] : [-125, 125]" in lc and "dv.fanN >= 3" in lc)
 chk("the desktop drawing says its places are not measured", "in their usual places" in ds)
 chk("modules of different sizes are not shown as equal", "F.sticks(" in ls and "F.sticks(" in ds and "sticks[0].gb" not in ls + ds)
 

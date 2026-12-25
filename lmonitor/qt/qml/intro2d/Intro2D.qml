@@ -100,8 +100,8 @@ Item {
     readonly property real s: Math.min(width / 1600, height / 900)
     readonly property real ox: (width - 1600 * s) / 2
     readonly property real oy: (height - 900 * s) / 2
-    readonly property real bw: laptop ? 560 : 640
-    readonly property real bh: laptop ? 380 : 604
+    readonly property real bw: laptop ? 560 : 540
+    readonly property real bh: laptop ? 380 : 580
     // desktop clocks (clamped as above)
     readonly property real dOnT: E.clamp(t, 3.5, 4.6)
     readonly property real dDoorT: E.clamp(t, 2.85, 6.4)
@@ -333,7 +333,7 @@ Item {
     }
 
     // ================================================================ the desktop PC
-    // (case coordinates 0..640 x 0..604 = the Home drawing's case; its inside IS that drawing)
+    // (case coordinates 0..540 x 0..580 = the Home drawing's case; its inside IS that drawing)
     Item {
         id: desk
         visible: !root.laptop && root.t >= 2.35 && !root.gone
@@ -361,7 +361,7 @@ Item {
                 active: !root.laptop && root.started
                 asynchronous: true             // made while the logo plays, not when it is needed
                 source: "../yourpc/DesktopScene.qml"
-                x: -40; y: -18
+                x: -20; y: -14
                 enabled: false
                 onLoaded: { item.labelReveal = 0; item.flowReveal = 0 }
             }

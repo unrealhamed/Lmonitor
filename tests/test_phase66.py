@@ -17,14 +17,11 @@ import lmonitor.engine as E
 
 # ---- 1. desktop map: one set of sizes, kept about the same on screen at any window size
 ds = read(*Q, "yourpc", "DesktopScene.qml")
-chk("map: sizes follow the overview scale (not the zoom), clamped", "parent.fit" in ds and "Math.max(0.8, Math.min(1.3, 1 / fit))" in ds)
-chk("map: every tag uses the same three sizes", "font.pixelSize: sc.fsCaps" in ds and "font.pixelSize: sc.fsValue" in ds and "font.pixelSize: sc.fsSub" in ds
-    and "font.pixelSize: 15;" not in ds and "font.pixelSize: 9;" not in ds)
-chk("map: digits of one width (values do not jump)", '"tnum": 1' in ds)
-chk("map: no letter spacing in Persian (it pulls the letters apart)", 'Tr.lang === "fa" ? 0 : 0.8' in ds)
-chk("map: drives / PSU have a main value too (temperature / watts, or a dash)", ds.count("value: F.known(dl.temp) ? F.temp(dl.temp) : F.DASH") == 3)
-lap = read(*Q, "yourpc", "LaptopScene.qml")
-chk("laptop drawing untouched (no new sizing there)", "fsValue" not in lap and "capsSpacing" not in lap)
+lb = read(*Q, "yourpc", "parts", "LeaderLabel.qml")
+chk("map: the words follow the overview scale (not the zoom), clamped", "p.fit" in lb and "Math.max(1, Math.min(1.18" in lb)
+chk("map: both drawings use the same readings (1.43.0)", "LeaderLabel {" in ds and "LeaderLabel {" in read(*Q, "yourpc", "LaptopScene.qml"))
+chk("map: no letter spacing in Persian (it pulls the letters apart)", "font.letterSpacing: l.latin ? 1.2 : 0" in lb)
+chk("map: drives / PSU have a main value too (temperature / watts, or a dash)", ds.count("DriveReading {") == 4 and "value: F.deg(dl.temp)" in ds and '+ " W" : F.DASH' in ds)
 
 # ---- 2. fans in the overlays
 chk("bar: a FAN group with the fan speeds", ("FAN", [("fans", "Fan speeds", 22)]) in E.Metrics.GROUPS)

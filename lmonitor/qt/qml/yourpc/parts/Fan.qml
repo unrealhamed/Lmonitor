@@ -17,12 +17,15 @@ Item {
     property bool close: false              // drawn like the opened fan (FanOpen.qml): blades with depth, a rim, the motor's cap
     property color shade: Tokens.ypDie      // the lower edge of those blades
     property real rps: 0.8
+    property real rise: 0                   // the map leans back: how much of its edge is seen (parts/Lift.qml)
+    property real high: 3                   // ... of an edge this high
     property real hover: 0                  // 0..1 lit when the part is pointed at
     readonly property real fr: frame ? r * 1.12 : r
     width: 2 * fr; height: 2 * fr
     property real angle: Math.random() * 360
     property real cur: 0                    // the speed now (follows rps smoothly)
 
+    Rectangle { visible: f.rise > 0.001 && f.frame; width: 2 * f.fr; height: width + f.high * f.rise; radius: f.fr * 0.22; color: Tokens.ypUnder }
     Rectangle {
         visible: f.frame; anchors.fill: parent; radius: f.fr * 0.22
         color: Tokens.light ? "#E8ECF1" : "#13171D"; border.width: 1; border.color: Tokens.ypLine
@@ -33,6 +36,7 @@ Item {
                         color: Tokens.ypHole; border.width: 1; border.color: Tokens.ypLine }
         }
     }
+    Rectangle { visible: f.rise > 0.001 && !f.frame; x: f.fr - f.r; y: x; width: 2 * f.r; height: width + f.high * f.rise; radius: f.r; color: Tokens.ypUnder }
     Rectangle {
         anchors.centerIn: parent; width: 2 * f.r; height: width; radius: f.r
         color: f.disc; border.width: 1.2; border.color: f.edge

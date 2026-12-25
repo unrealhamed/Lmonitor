@@ -37,7 +37,7 @@ def hs(ct, cw, gt, gw):
     v = a if b is None else b if a is None else max(a, b)
     return None if v is None else round(v)
 chk("heatsink: warmer chip wins, power lowers it", hs(80, 45, 75, 100) == 66 and hs(None, None, 60, 50) == 53 and hs(None, None, None, None) is None)
-chk("shown as an estimate in the pictures", "estimated" in read(*Q, "details", "LaptopChips.qml") and "estimated" in read(*Q, "details", "GpuExploded.qml"))
+chk("shown as an estimate in the pictures", 'Tr.t("estimated")' in read(*Q, "LaptopScene.qml") and all('"≈ " + lf.scene.sinkT' in read(*Q, "details", f) for f in ("LaptopLift.qml",)))
 
 page = read(*Q, "YourPcPage.qml")
 chk("click anywhere goes back from an opened part", 'enabled: page.openPart !== "" && !page.busy' in page and "onClicked: page.close()" in page)
@@ -46,10 +46,8 @@ chk("bigger picture in a window: narrower panel, tighter frame",
 
 # ---- 1.23.3: storage row instead of video memory; switch CPU <-> GPU inside the laptop picture
 chk("drives are on the drawing only, not again in the panel (1.41.1)", 'title: "Disk"' not in lp and "VRAM" not in lp)
-ch = read(*Q, "details", "LaptopChips.qml")
-chk("laptop chips: the other chip can be clicked", "onClicked: dv.pick(modelData[0])" in ch and "signal pick(string part)" in ch)
-chk("the ring travels along an arc and a pulse marks the arrival", "Math.sin(Math.PI * dv.travel)" in ch and "pulseAnim.restart()" in ch)
-chk("page switches part without going out", "function switchPart(p)" in page and "detail.part = p" in page)
+chk("the lifted cooler: a chip under it can be clicked", all("function hit(x, y)" in read(*Q, "details", f) and "{part: " in read(*Q, "details", f) for f in ("LaptopLift.qml", "DesktopLift.qml")))
+chk("page switches part without going out", "function switchPart(p)" in page and "it.rig.go(p, 2)" in page)
 chk("the detail is above the 'go back' click area", "z: 16" in page)
 
 import lmonitor.engine as E

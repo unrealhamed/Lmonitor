@@ -10,6 +10,7 @@ QtObject {
     property bool reduced: false        // Lite mode, Power saver, animations off in Windows: nothing moves by itself
     property real t: 0                  // seconds, only grows while running
     property real sceneScale: 1         // screen pixels per drawing unit (sharp highlight layers)
+    signal sceneMoved()                 // the drawing may lie elsewhere on the window now (parts/Still.qml)
     // 1.42.0: the movements of the window itself (menus, accordions, the sidebar, page changes). still = none of them:
     // Lite mode, Animations > Power saver, or animations switched off in Windows (Main.qml)
     property bool still: false

@@ -19,8 +19,8 @@ Item {
     signal hiding()                      // the picture should come back now
 
     // the detail scenes that exist (others: the part is only zoomed)
-    readonly property var available: ["GpuExploded", "CpuCores", "RamSticks", "NvmeBoard", "SataBoard",
-                                      "HddPlatter", "DriveBox", "LaptopChips", "BatteryCells", "FanOpen"]
+    readonly property var available: ["RamSticks", "NvmeBoard", "SataBoard",
+                                      "HddPlatter", "DriveBox", "BatteryCells", "FanOpen"]
     readonly property bool fx: GraphicsInfo.api !== GraphicsInfo.Software
     property real ox: width / 2
     property real oy: height / 2
@@ -110,11 +110,6 @@ Item {
                 onLoaded: { item.page = host.page; item.part = host.part || openTimer.p }
             }
             Binding { target: loader.item; property: "part"; value: host.part; when: loader.item !== null && host.part !== "" }
-            Connections {
-                target: loader.item
-                ignoreUnknownSignals: true
-                function onPick(p) { host.page.switchPart(p) }
-            }
         }
     }
     Item {

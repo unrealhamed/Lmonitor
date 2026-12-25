@@ -138,6 +138,20 @@ function lines(d) {
     }
     return out
 }
+// n + 1 points at even distances along a path; reach > 0: only its last part, from `reach` units (as the crow flies) before its end
+function even(d, n, reach) {
+    var p = [], out = [], len = [0], i, j
+    lines(d).forEach(function (l) { p = p.concat(l.pts) })
+    if (p.length < 2) return []
+    for (i = 1; i < p.length; ++i) len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]))
+    function at(s) { for (j = 1; j < p.length - 1 && len[j] < s; ++j) ; var k = (s - len[j - 1]) / Math.max(1e-6, len[j] - len[j - 1])
+                     return [p[j - 1][0] + (p[j][0] - p[j - 1][0]) * k, p[j - 1][1] + (p[j][1] - p[j - 1][1]) * k] }
+    var all = len[len.length - 1], from = 0, e = p[p.length - 1]
+    if (reach > 0) for (from = all; from > 0; from -= all / 50) { var q = at(from); if (Math.hypot(q[0] - e[0], q[1] - e[1]) >= reach) break }
+    from = Math.max(0, from)
+    for (i = 0; i <= n; ++i) out.push(at(from + (all - from) * i / n))
+    return out
+}
 // is (x, y) closer than r to one of these lines?
 function near(ls, x, y, r) {
     for (var a = 0; a < ls.length; ++a) for (var b = 1, p = ls[a].pts; b < p.length; ++b) {
@@ -186,4 +200,39 @@ function spread(wanted, gap, top, bottom) {
     var out = []
     idx.forEach(function (i, n) { out[i] = y[n] })
     return out
+}
+
+// ---- a lifted part (parts/Lift.qml)
+// what of these lines (D.lines) lies inside a box, as paths again
+function clip(ls, x, y, w, h) {
+    var out = []
+    ls.forEach(function (l) {
+        var run = []
+        function done() { if (run.length > 3) out.push("M" + run.join(" L")); run = [] }
+        for (var i = 1, p = l.pts; i < p.length; ++i) {
+            var dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 2.5))
+            for (var j = 0; j < n; ++j) { var a = p[i - 1][0] + dx * j / n, b = p[i - 1][1] + dy * j / n
+                if (a > x && a < x + w && b > y && b < y + h) run.push(f(a) + "," + f(b)); else done() }
+        }
+        done()
+    })
+    return out
+}
+// the paste on a chip: an uneven rounded square, and the marks on it
+function blob(cx, cy, w, h) {
+    function soft(v) { return Math.pow(Math.abs(v), 0.42) * (v < 0 ? -1 : 1) }
+    for (var i = 0, s = "M"; i < 48; ++i) { var t = i / 24 * Math.PI, q = 1 + 0.03 * Math.sin(t * 5 + 1) + 0.025 * Math.sin(t * 9)
+        s += (i ? " L" : "") + f(cx + soft(Math.cos(t)) * w * q) + "," + f(cy + soft(Math.sin(t)) * h * q) }
+    return s + " Z"
+}
+function smears(cx, cy, w, h) {
+    for (var i = Math.ceil(-w / 5.4) + 1, s = ""; i < w / 5.4 - 1; ++i) { var x = cx + i * 5.4, k = h * 0.82
+        s += "M" + f(x - 3) + "," + f(cy - k) + " C" + f(x + 4) + "," + f(cy - k * 0.3) + " " + f(x - 6) + "," + f(cy + k * 0.3) + " " + f(x + 2) + "," + f(cy + k) + " " }
+    return s
+}
+// the contacts of a socket: small dots in rows, free in the middle when `hole`
+function pins(x, y, w, h, step, r, hole) {
+    for (var a = x + step, s = ""; a < x + w - step / 2; a += step) for (var b = y + step; b < y + h - step / 2; b += step)
+        if (!hole || Math.abs(a - x - w / 2) > hole || Math.abs(b - y - h / 2) > hole) s += circle(a, b, r)
+    return s
 }

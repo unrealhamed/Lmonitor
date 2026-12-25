@@ -4,6 +4,7 @@ import "../components"
 import "parts"
 import "draw.js" as D
 import "fmt.js" as F
+import "lift.js" as L
 
 // The laptop seen from below with the bottom cover off (HANDOFF section 4). Its inside follows
 // the layout chosen for this model (lmonitor/hardware/hardware_layout.py chassis(), data/chassis.json):
@@ -28,6 +29,20 @@ Item {
         return part === "pipes" ? !neutral : part === "fans" ? fanList.length > 0 : part === "gpu" ? hasGpu : part === "ram" ? slots > 0
              : driveParts.indexOf(part) >= 0 ? drives.some(function (d) { return F.drivePart(d) === part }) : part === "battery" ? bat !== null : part === "cpu"
     }
+    // these are not zoomed: the cooler itself is lifted off the board (parts/Lift.qml, details/LaptopLift.qml)
+    function lifts(part) { return part === "pipes" || part === "cpu" || part === "gpu" }
+    readonly property bool lifted: lifts(openPart)
+    readonly property bool aside: openPart !== "" && !lifted        // another part is open: the rest steps back
+    property alias rig: rig
+    Lift { id: rig; view: function (t) { return L.laptop(t, rig.part === "gpu" && sc.hasGpu ? sc.gpuR : sc.cpuR) } }
+    property bool whole: false                                       // the page shows the drawing as it is, not zoomed
+    readonly property bool still: whole && rig.t === rig.goal
+    readonly property real loose: 5 * L.io((rig.t - 0.15) / 0.3)      // the cooler's screws come out first
+    readonly property real chipK: 1 - L.io((rig.t - 0.04) / 0.3)      // on the map the chips are drawn over their cooler
+    readonly property real restK: 1 - L.io((rig.c.b - 0.1) / 0.5)     // what is not the chosen chip goes, close up
+    function hit(x, y) { return inside.item ? inside.item.hit(x, y - g.y) : ({}) }
+    readonly property var sinkT: F.heatsink(cpuL.temp, cpuL.power, hasGpu ? gpuL.temp : null, hasGpu ? gpuL.power : null)
+    readonly property var boardBox: board.bb
     signal picked(string part, real x, real y)
     signal hovered(string part)
 
@@ -93,11 +108,18 @@ Item {
         pipeLines.forEach(function (l) { l.pts.forEach(function (p) { add(p[0] - 5, p[1] - 5); add(p[0] + 5, p[1] + 5) }) })
         return [x0, y0, x1 - x0, y1 - y0]
     }
+    // around what stands still beside the cooler, with room for the light of a part that is pointed at
+    readonly property var sideBox: { var r = [[lay.ram[0], lay.ram[1], 110, 44], bayR, stickR, plainR, batR], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+        r.forEach(function (q) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0] + q[2]); y1 = Math.max(y1, q[1] + q[3]) })
+        return [x0 - 30, y0 - 30, x1 - x0 + 60, y1 - y0 + 60] }
+    readonly property var chipBox: { var c = cpuR, q = hasGpu ? gpuR : cpuR, x0 = Math.min(c[0], q[0]), y0 = Math.min(c[1], q[1] - 20), x1 = Math.max(c[0] + c[2], q[0] + q[2]), y1 = Math.max(c[1] + c[3], q[1] + q[3] + 20)
+        return [x0 - 30, y0 - 30, x1 - x0 + 60, y1 - y0 + 60] }
     function onCooler(x, y) {
         return stacks.concat(plates).some(function (r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3] })
                || D.near(pipeLines, x, y, 8)
     }
     readonly property var bounds: [14, 122, 750, 430]          // what is drawn (fit to the stage)
+    readonly property real tagRoom: 142                       // how wide the words beside the layers may be, also in a small window
     readonly property var boundsTight: [14, 122, 724, 430]     // a smaller window: the labels' real width (no spare)
 
     readonly property var lv: live || ({})
@@ -149,6 +171,7 @@ Item {
     property real labelReveal: 1
     // 1 while a part is open: the rest (labels, air, glow) steps back
     property real focusK: openPart !== "" ? 1 : 0
+    readonly property real homeK: (1 - focusK) * (1 - L.cl(rig.t * 4))      // the names come back once the parts lie in their places again
     Behavior on focusK { NumberAnimation { duration: Motion.ms(450); easing.type: Easing.InOutQuad } }
     property real flowReveal: 1
     function delayedLabels() {
@@ -182,7 +205,11 @@ Item {
         y: 90
         width: 820; height: 550
 
+        Level {
+        rig: rig; n: 3; show: sc.restK
         // ---- the case (bottom view) and the vents along the back
+        Still {
+        box: [sc.cs[0] - 8, sc.cs[1] - 4, sc.cs[2] + 16, sc.cs[3] + 10]; still: sc.still
         Part {
             id: caseOutline; order: 0; box: [sc.cs[0] - 2, sc.cs[1] - 2, sc.cs[2] + 4, sc.cs[3] + 4]
             Rectangle { x: sc.cs[0]; y: sc.cs[1]; width: sc.cs[2]; height: sc.cs[3]; radius: sc.cs[4] || 26; color: Tokens.ypCase
@@ -200,6 +227,7 @@ Item {
             Repeater { model: sc.lay.feet || []
                        Rectangle { x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; radius: 10; color: "transparent"
                                    border.width: 1; border.color: sc.outline } }
+            Outlets { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1] }
         }
 
         // ---- main board with its traces
@@ -213,9 +241,10 @@ Item {
             Sketch { d: D.poly(board.poly); fill: Tokens.light ? "#DCE2EA" : Tokens.ypBoard; stroke: sc.outline }
             Sketch { d: D.traces(board.bb[0], board.bb[1], board.bb[2], board.bb[3], 24, D.tileIn(board.poly)); stroke: Tokens.light ? "#BAC4D1" : Tokens.ypTrace; sw: 1 }
         }
+        }
 
         Column {                                        // the board's own name, on a free corner of it
-            x: 68; y: 216; opacity: sc.labelReveal * (1 - sc.focusK); visible: !!(sc.hw.system && sc.hw.system.board) && sc.lay.board[0][0] <= 60
+            x: 68; y: 216; opacity: sc.labelReveal * sc.homeK; visible: !!(sc.hw.system && sc.hw.system.board) && sc.lay.board[0][0] <= 60
             Text { text: Tr.t("Motherboard"); color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: 8; font.weight: Font.DemiBold }
             Text { text: sc.hw.system ? sc.hw.system.board || "" : ""; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 10 }
         }
@@ -228,70 +257,13 @@ Item {
                x: sc.gpuR[0] + sc.gpuR[2] / 2 - radius; y: sc.gpuR[1] + sc.gpuR[3] / 2 - 7 - radius; radius: 100; color: Tokens.ypWarm; period: 4200
                strength: F.known(sc.gpuL.temp) ? Math.max(0.2, Math.min(1, (sc.gpuL.temp - 30) / 55)) : 0.25 }
 
-        // ---- the fans
-        Part {
-            id: fans; order: 2; part: "fans"; box: sc.fansBox
-            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
-            Repeater {
-                model: sc.fanList
-                Fan { visible: sc.fansSure; x: modelData[0] - fr; y: modelData[1] - fr; r: modelData[2]; blades: modelData[2] >= 40 ? 13 : 9
-                      rps: sc.fanRps(sc.fanReading(index)) * (1 + index * 0.05); hover: fans.lift; close: true
-                      disc: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
-                      hub: Tokens.ypShroudTop }
-            }
-        }
-
-        Repeater {                                      // nothing says this laptop has fans here: dashed places, not fans
-            model: sc.fansSure || sc.neutral ? [] : sc.fanList
-            Item {
-                opacity: fans.opacity
-                Sketch { d: D.circle(modelData[0], modelData[1], modelData[2] - 2); stroke: sc.outline; dash: [4, 4] }
-                Text { x: modelData[0] - 20; y: modelData[1] - 10; width: 40; horizontalAlignment: Text.AlignHCenter; text: "?"
-                       color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 15; font.weight: Font.Bold }
-            }
-        }
-
-        // ---- the cooler: fin stacks, plates on the chips, pipes between them
-        Part {
-            id: pipes; order: 3; part: "pipes"; box: sc.coolBox; visible: !sc.neutral
-            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: ["pipes", "cpu", "gpu"].indexOf(sc.openPart) >= 0
-            Cooler { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1]
-                     plates: sc.hasGpu ? [sc.cpuR, sc.gpuR] : [sc.cpuR]
-                     pipes: sc.pipeD }
-        }
-
-        // ---- the processor die
-        Part {
-            id: cpuP; order: 4; part: "cpu"; box: [sc.cpuR[0] - 2, sc.cpuR[1] - 2, sc.cpuR[2] + 4, sc.cpuR[3] + 4]
-            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
-            Rectangle { x: sc.cpuR[0]; y: sc.cpuR[1]; width: sc.cpuR[2]; height: sc.cpuR[3]; radius: 6; color: sc.partFace; opacity: 0.95
-                        border.width: 1; border.color: Tokens.ypEdge }
-            Rectangle { x: sc.cpuR[0] + 12; y: sc.cpuR[1] + 14; width: sc.cpuR[2] - 24; height: sc.cpuR[3] - 28; radius: 3; color: sc.partInner }
-            Text { x: sc.cpuR[0] + 12; y: sc.cpuR[1] + sc.cpuR[3] / 2 - 7; width: sc.cpuR[2] - 24; horizontalAlignment: Text.AlignHCenter; text: "CPU"
-                   color: sc.partInk; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
-        }
-
-        // ---- the graphics die and its memory chips (laptops with a graphics chip of their own)
-        Part {
-            id: gpuP; order: 5; part: "gpu"; box: [sc.gpuR[0] - 2, sc.gpuR[1] - 22, sc.gpuR[2] + 4, sc.gpuR[3] + 44]; visible: sc.hasGpu
-            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
-            Rectangle { x: sc.gpuR[0]; y: sc.gpuR[1]; width: sc.gpuR[2]; height: sc.gpuR[3]; radius: 6; color: sc.partFace; opacity: 0.95
-                        border.width: 1; border.color: Tokens.ypEdge }
-            Rectangle { x: sc.gpuR[0] + 14; y: sc.gpuR[1] + 14; width: sc.gpuR[2] - 28; height: sc.gpuR[3] - 28; radius: 3; color: sc.partInner }
-            Text { x: sc.gpuR[0] + 14; y: sc.gpuR[1] + sc.gpuR[3] / 2 - 6; width: sc.gpuR[2] - 28; horizontalAlignment: Text.AlignHCenter; text: "GPU"
-                   color: sc.partInk; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
-            Repeater {
-                model: [[2, -20], [34, -20], [2, 74], [34, 74]]
-                Rectangle { x: sc.gpuR[0] + modelData[0] * sc.gpuR[2] / 66; y: modelData[1] < 0 ? sc.gpuR[1] - 20 : sc.gpuR[1] + sc.gpuR[3] + 4
-                            width: 26 * Math.min(1, sc.gpuR[2] / 66); height: 14; radius: 2
-                            color: Tokens.light ? Tokens.ypDie : "#20262F"; border.width: 1; border.color: Tokens.light ? Tokens.ypEdge : "#2F3743" }
-            }
-        }
-
+        // ---- what lies on the board beside the cooler
+        Still {
+        box: sc.sideBox; still: sc.still
         // ---- memory: one stick per detected module, an outline for an empty slot
         Part {
             id: ramP; order: 6; part: "ram"; box: [sc.lay.ram[0] - 2, sc.lay.ram[1] - 2, 114, 48]; visible: sc.slots > 0
-            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
+            hovered: sc.hoverPart === part; dimmed: sc.aside; selected: sc.openPart === part
             Repeater {
                 model: sc.slots
                 Item {
@@ -323,7 +295,7 @@ Item {
             id: stickP; order: 7; part: sc.m2Drives.length ? F.drivePart(sc.m2Drives[0]) : ""
             box: [sc.stickR[0] - 2, sc.stickR[1] - 2, sc.stickR[2] + 4, sc.stickR[3] + 4]; visible: sc.m2Drives.length > 0
             readonly property var parts: sc.m2Drives.map(F.drivePart)
-            hovered: parts.indexOf(sc.hoverPart) >= 0; dimmed: sc.openPart !== ""; selected: parts.indexOf(sc.openPart) >= 0
+            hovered: parts.indexOf(sc.hoverPart) >= 0; dimmed: sc.aside; selected: parts.indexOf(sc.openPart) >= 0
             Repeater {
                 model: sc.m2Drives
                 Item {
@@ -343,7 +315,7 @@ Item {
         Part {                                      // a flat metal case with its connector; the platter of a hard disk
             id: bayP; order: 7; part: sc.bayDrive ? F.drivePart(sc.bayDrive) : ""
             box: [sc.bayR[0] - 2, sc.bayR[1] - 2, sc.bayR[2] + 4, sc.bayR[3] + 4]; visible: !!sc.bayDrive
-            hovered: visible && sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: visible && sc.openPart === part
+            hovered: visible && sc.hoverPart === part; dimmed: sc.aside; selected: visible && sc.openPart === part
             readonly property var r: sc.bayR
             readonly property bool hdd: part === "hdd"
             readonly property real d: Math.min(r[2], r[3]) * 0.62
@@ -359,7 +331,7 @@ Item {
         }
         Part {
             id: plainP; order: 7; part: "drive"; box: [sc.plainR[0] - 2, sc.plainR[1] - 2, sc.plainR[2] + 4, sc.plainR[3] + 4]; visible: sc.plainFirst
-            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
+            hovered: sc.hoverPart === part; dimmed: sc.aside; selected: sc.openPart === part
             Rectangle { x: sc.plainR[0]; y: sc.plainR[1]; width: sc.plainR[2]; height: sc.plainR[3]; radius: 5; color: Tokens.ypBody
                         border.width: 1; border.color: Tokens.ypEdge }
             DriveLed { x: sc.plainR[0] + 88; y: sc.plainR[1] + sc.plainR[3] / 2 - 2; dl: sc.driveLive(sc.firstDrive) }
@@ -368,7 +340,7 @@ Item {
         // ---- the battery
         Part {
             id: batP; order: 8; part: "battery"; box: [sc.batR[0] - 2, sc.batR[1] - 2, sc.batR[2] + 4, sc.batR[3] + 4]; visible: sc.bat !== null
-            hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
+            hovered: sc.hoverPart === part; dimmed: sc.aside; selected: sc.openPart === part
             readonly property int n: sc.lay.cells || 4
             readonly property real cw: (sc.batR[2] - 24 - (n - 1) * 8) / n
             Rectangle { x: sc.batR[0]; y: sc.batR[1]; width: sc.batR[2]; height: sc.batR[3]; radius: 12; color: Tokens.light ? Tokens.ypBody : "#161B22"
@@ -381,11 +353,92 @@ Item {
                         width: sc.batL && F.known(sc.batL.pct) ? (sc.batR[2] - 24) * sc.batL.pct / 100 : 0
                         Behavior on width { NumberAnimation { duration: Motion.ms(900); easing.type: Easing.OutCubic } } }
         }
+        }
+        }
 
-        // ---- the warm air on its way out of the vents; fans that stand still move no air
-        Repeater {
-            model: sc.fansSure && !(sc.fansL.length && sc.fanAvg <= 0) ? sc.airOut : []
-            Airflow { d: modelData; reach: 78; count: 3; duration: 1.3; speed: sc.airSpeed; reveal: sc.flowReveal * (1 - 0.88 * sc.focusK) }
+        Item { id: under }                              // the chips on the board, seen once the cooler is up
+
+        Level {
+        rig: rig; n: 0; show: sc.restK
+        // ---- the fans
+        Part {
+            id: fans; order: 2; part: "fans"; box: sc.fansBox
+            hovered: sc.hoverPart === part; dimmed: sc.aside; selected: sc.openPart === part
+            Repeater {
+                model: sc.fanList
+                Fan { visible: sc.fansSure; x: modelData[0] - fr; y: modelData[1] - fr; r: modelData[2]; rise: rig.rise; blades: modelData[2] >= 40 ? 13 : 9
+                      rps: sc.fanRps(sc.fanReading(index)) * (1 + index * 0.05); hover: fans.lift; close: true
+                      disc: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
+                      hub: Tokens.ypShroudTop }
+            }
+        }
+
+        Repeater {                                      // nothing says this laptop has fans here: dashed places, not fans
+            model: sc.fansSure || sc.neutral ? [] : sc.fanList
+            Item {
+                opacity: fans.opacity
+                Sketch { d: D.circle(modelData[0], modelData[1], modelData[2] - 2); stroke: sc.outline; dash: [4, 4] }
+                Text { x: modelData[0] - 20; y: modelData[1] - 10; width: 40; horizontalAlignment: Text.AlignHCenter; text: "?"
+                       color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 15; font.weight: Font.Bold }
+            }
+        }
+
+        // ---- the cooler: fin stacks, plates on the chips, pipes between them
+        Part {
+            id: pipes; order: 3; part: "pipes"; box: sc.coolBox; visible: !sc.neutral
+            hovered: sc.hoverPart === part; dimmed: sc.aside; selected: false
+            Cooler { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; box: sc.coolBox; still: sc.still; rise: rig.rise; loose: sc.loose
+                     plates: sc.hasGpu ? [sc.cpuR, sc.gpuR] : [sc.cpuR]
+                     pipes: sc.pipeD }
+        }
+        // the chips lie under the cooler; on the map they are drawn over it, so they are seen
+        Still {
+        box: sc.chipBox; still: sc.still; opacity: sc.chipK; visible: opacity > 0.004
+        // ---- the processor die
+        Part {
+            id: cpuP; order: 4; part: "cpu"; box: [sc.cpuR[0] - 2, sc.cpuR[1] - 2, sc.cpuR[2] + 4, sc.cpuR[3] + 4]
+            hovered: sc.hoverPart === part; dimmed: sc.aside; selected: false
+            Rectangle { x: sc.cpuR[0]; y: sc.cpuR[1]; width: sc.cpuR[2]; height: sc.cpuR[3]; radius: 6; color: sc.partFace; opacity: 0.95
+                        border.width: 1; border.color: Tokens.ypEdge }
+            Rectangle { x: sc.cpuR[0] + 12; y: sc.cpuR[1] + 14; width: sc.cpuR[2] - 24; height: sc.cpuR[3] - 28; radius: 3; color: sc.partInner }
+            Text { x: sc.cpuR[0] + 12; y: sc.cpuR[1] + sc.cpuR[3] / 2 - 7; width: sc.cpuR[2] - 24; horizontalAlignment: Text.AlignHCenter; text: "CPU"
+                   color: sc.partInk; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
+        }
+
+        // ---- the graphics die and its memory chips (laptops with a graphics chip of their own)
+        Part {
+            id: gpuP; order: 5; part: "gpu"; box: [sc.gpuR[0] - 2, sc.gpuR[1] - 22, sc.gpuR[2] + 4, sc.gpuR[3] + 44]; visible: sc.hasGpu
+            hovered: sc.hoverPart === part; dimmed: sc.aside; selected: false
+            Rectangle { x: sc.gpuR[0]; y: sc.gpuR[1]; width: sc.gpuR[2]; height: sc.gpuR[3]; radius: 6; color: sc.partFace; opacity: 0.95
+                        border.width: 1; border.color: Tokens.ypEdge }
+            Rectangle { x: sc.gpuR[0] + 14; y: sc.gpuR[1] + 14; width: sc.gpuR[2] - 28; height: sc.gpuR[3] - 28; radius: 3; color: sc.partInner }
+            Text { x: sc.gpuR[0] + 14; y: sc.gpuR[1] + sc.gpuR[3] / 2 - 6; width: sc.gpuR[2] - 28; horizontalAlignment: Text.AlignHCenter; text: "GPU"
+                   color: sc.partInk; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
+            Repeater {
+                model: [[2, -20], [34, -20], [2, 74], [34, 74]]
+                Rectangle { x: sc.gpuR[0] + modelData[0] * sc.gpuR[2] / 66; y: modelData[1] < 0 ? sc.gpuR[1] - 20 : sc.gpuR[1] + sc.gpuR[3] + 4
+                            width: 26 * Math.min(1, sc.gpuR[2] / 66); height: 14; radius: 2
+                            color: Tokens.light ? Tokens.ypDie : "#20262F"; border.width: 1; border.color: Tokens.light ? Tokens.ypEdge : "#2F3743" }
+            }
+        }
+        }
+        }
+
+        Item { id: over }
+        Loader {
+            id: inside
+            asynchronous: true
+            readonly property bool wanted: sc.lifted || !rig.resting
+            onWantedChanged: if (wanted) setSource("details/LaptopLift.qml", {scene: sc, under: under, over: over}); else source = ""
+        }
+
+        // ---- the warm air on its way out of the vents; fans that stand still move no air. It lies on the case and leans back with it
+        Level {
+            rig: rig; n: 3; show: sc.restK
+            Repeater {
+                model: sc.fansSure && !(sc.fansL.length && sc.fanAvg <= 0) ? sc.airOut : []
+                Airflow { d: modelData; reach: 78; count: 3; duration: 1.3; speed: sc.airSpeed; reveal: sc.flowReveal * sc.homeK }
+            }
         }
 
         // ---- how sure this layout is (never shown as a measurement); 1.42.0: as readable as the parts' names
@@ -394,7 +447,7 @@ Item {
             objectName: "layoutNote"
             horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft
             x: sc.cs[0]; y: sc.cs[1] + sc.cs[3] + 10; width: sc.cs[2]
-            opacity: sc.labelReveal * (1 - sc.focusK)
+            opacity: sc.labelReveal * sc.homeK
             wrapMode: Text.WordWrap; maximumLineCount: 2
             elide: Text.ElideRight; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 13
             text: sc.neutral
@@ -411,7 +464,7 @@ Item {
         Row {
             x: sc.cs[0]; y: sureT.y + sureT.height + 6; spacing: 8
             visible: sc.neutral && !!sc.modelLabel
-            opacity: sc.labelReveal * (1 - sc.focusK)
+            opacity: sc.labelReveal * sc.homeK
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, sc.cs[2] - copyB.width - reqT.implicitWidth - 40); elide: Text.ElideRight
@@ -462,20 +515,19 @@ Item {
                                       o.sort(function (a, b) { return k[a] - k[b] || (a > 1 && b > 1 ? g.pys[a] - g.pys[b] : 0) || a - b })
                                       var r = []; for (var i = 0; i < 7; ++i) r[o[i]] = g.ly[i]; return r }
         readonly property var finR: sc.lay.fins && sc.lay.fins.length ? sc.lay.fins[sc.lay.fins.length - 1] : null
-        readonly property var sinkT: F.heatsink(sc.cpuL.temp, sc.cpuL.power, sc.hasGpu ? sc.gpuL.temp : null, sc.hasGpu ? sc.gpuL.power : null)
         // a label does what a click on its part does: the same signal, from the part's own point
         function pick(l) { sc.picked(l.key, l.px, l.py + g.y) }
         LeaderLabel {                                   // no sensor reads the cooler: worked out, and said so
-            key: "pipes"; tone: Tokens.ypCopperA; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
+            key: "pipes"; tone: Tokens.ypCopperA; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: g.finR !== null
             px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.slot[0]; name: "Heatsink"
             hover: pipes.lift
-            value: F.known(g.sinkT) ? "≈ " + g.sinkT + "°" : F.DASH
+            value: F.known(sc.sinkT) ? "≈ " + sc.sinkT + "°" : F.DASH
             sub: Tr.t("estimated")
         }
         LeaderLabel {
-            key: "fans"; tone: Tokens.ypIn; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
+            key: "fans"; tone: Tokens.ypIn; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             px: sc.neutral ? 540 : g.fanEdge[0]; py: sc.neutral ? 80 : g.fanEdge[1]; ly: g.slot[1]; name: sc.neutral ? "Cooling" : "Fans"
             hover: fans.lift
@@ -485,7 +537,7 @@ Item {
                                    + Tr.t("Speed not known")
         }
         LeaderLabel {
-            key: "cpu"; tone: Tokens.cpu; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
+            key: "cpu"; tone: Tokens.cpu; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.slot[2]; name: "CPU"
             hover: cpuP.lift; valueColor: Tokens.ypTemp(sc.cpuL.temp)
@@ -493,7 +545,7 @@ Item {
             sub: F.join([F.cpuModel(sc.cpuD), F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : ""])
         }
         LeaderLabel {
-            key: "gpu"; tone: Tokens.gpu; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
+            key: "gpu"; tone: Tokens.gpu; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.hasGpu
             px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.slot[3]; name: "GPU"
@@ -505,7 +557,7 @@ Item {
                          hotToo ? Tr.t("hot spot") + " " + Math.round(sc.gpuL.hot) + "°" : ""])
         }
         LeaderLabel {
-            key: sc.drivePart; tone: Tokens.ypWarm; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
+            key: sc.drivePart; tone: Tokens.ypWarm; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.drives.length > 0
             px: sc.driveR[0] + sc.driveR[2]; py: sc.driveR[1] + Math.min(8, sc.driveR[3] / 2); ly: g.slot[4]
@@ -517,7 +569,7 @@ Item {
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
         LeaderLabel {
-            key: "ram"; tone: Tokens.ram; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
+            key: "ram"; tone: Tokens.ram; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             // 1.29.0: also with no slots reported (memory built onto the board, common in thin laptops):
             // before, the memory had no label at all there
@@ -529,7 +581,7 @@ Item {
                  : sc.slots === 0 ? Tr.t("RAM slots not known") : ""
         }
         LeaderLabel {
-            key: "battery"; tone: Tokens.accent; lx: 606; ex: 588; reveal: sc.labelReveal * (1 - sc.focusK)
+            key: "battery"; tone: Tokens.accent; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.bat !== null
             px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.slot[6]; name: "Battery"

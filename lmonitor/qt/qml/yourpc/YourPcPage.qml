@@ -24,11 +24,12 @@ Item {
     // (HANDOFF section 6) a ripple where it was clicked, a light sweep over the part, the
     // other parts step back, the camera flies to the part (950 ms), and from 620 ms the
     // detail picture opens like an iris from the click; Back / Esc plays it all backwards.
+    // 1.43.0: the cooler, the processor and the graphics card are not zoomed: the drawing itself leans back and lifts them out (parts/Lift.qml).
     property string openPart: ""
     property bool busy: false
-    readonly property var details: laptop ? ({cpu: "LaptopChips", gpu: "LaptopChips", pipes: "LaptopChips", ram: "RamSticks", nvme: "NvmeBoard",
+    readonly property var details: laptop ? ({ram: "RamSticks", nvme: "NvmeBoard",
                                               m2sata: "NvmeBoard", ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox", battery: "BatteryCells", fans: "FanOpen"})
-                                          : ({gpu: "GpuExploded", cpu: "CpuCores", ram: "RamSticks", nvme: "NvmeBoard", m2sata: "NvmeBoard",
+                                          : ({ram: "RamSticks", nvme: "NvmeBoard", m2sata: "NvmeBoard",
                                               ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox"})
     // another part while one is open: the open one closes, then the new one opens (any view)
     property string pendingPart: ""
@@ -52,26 +53,29 @@ Item {
         it.hoverPart = ""
         panel.part = part
         ripple.start(sx, sy)
+        page.forceActiveFocus()
+        if (it.lifts(part)) { it.rig.go(part, part === "pipes" ? 1 : 2); backBtn.shown = true; return }
         scan.start(b)
         cam.fly(b, Motion.reduced ? 250 : 950)
         var name = details[part] || ""
         var o = sceneLoader.mapToItem(stage, sx, sy)
         detail.show(name, part, o.x, o.y, Motion.reduced ? 0 : 620)          // (its picture is loaded meanwhile)
-        page.forceActiveFocus()
     }
-    // inside an opened part, go to another one that the same picture shows (laptop: CPU <-> GPU)
+    // the lifted cooler shows its chips: one of them opens on from there
     function switchPart(p) {
         var it = sceneLoader.item
-        if (!it || openPart === "" || busy || p === openPart || details[p] !== details[openPart]) return
+        if (!it || !it.lifted || busy || p === openPart || !it.lifts(p) || it.rig.t < 1 || it.rig.goal !== 1) return
+        if (it.onCard !== undefined && p === "gpu") { pendingPart = p; close(); return }       // a desktop's card is lifted by itself: the cooler goes back first
         openPart = p
         it.openPart = p
         panel.part = p
-        detail.part = p
+        it.rig.go(p, 2)
     }
     function close() {
         var it = sceneLoader.item
         if (!it || openPart === "" || busy) return
         busy = true
+        if (it.lifted) { backBtn.shown = false; panel.part = ""; page.openPart = ""; it.openPart = ""; it.rig.go(it.rig.part, 0); return }
         var had = detail.shownName !== ""
         detail.hide()
         backBtn.shown = false
@@ -86,12 +90,16 @@ Item {
             var it = sceneLoader.item
             if (it) it.openPart = ""
             page.openPart = ""
-            page.busy = false
-            if (page.pendingPart !== "") { var p = page.pendingPart; page.pendingPart = ""; switchOpen.part = p; switchOpen.restart() }
+            page.closed()
         }
+    }
+    function closed() {
+        busy = false
+        if (page.pendingPart !== "") { var p = page.pendingPart; page.pendingPart = ""; switchOpen.part = p; switchOpen.restart() }
     }
     Timer { id: switchOpen; property string part: ""; interval: 60; onTriggered: page.open(part, -1, -1) }
     readonly property var d: backend.dashboard
+    onDChanged: Motion.sceneMoved()          // once a second: the kept pictures check that they still lie on the screen's own dots
     readonly property bool ready: d && d.ready === true
     readonly property bool sceneReady: sceneLoader.status === Loader.Ready && sceneLoader.item !== null && !!sceneLoader.item.boxes
     readonly property var hw: backend.hardwareLayout
@@ -126,7 +134,7 @@ Item {
         var it = sceneLoader.item
         if (!it) return null
         var c = it.caseRect ? [it.caseRect[0], it.caseRect[1], it.caseRect[0] + it.caseRect[2], it.caseRect[1] + it.caseRect[3]]
-                            : page.laptop ? [20, 130, 580, 510] : [40, 20, 510, 580]
+                            : page.laptop ? [20, 130, 580, 510] : [20, 14, 560, 594]
         var a = it.mapToItem(null, c[0], c[1]), b = it.mapToItem(null, c[2], c[3])
         return {x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y)}
     }
@@ -237,10 +245,6 @@ Item {
             id: holder
             anchors.fill: parent
             transform: Scale { origin.x: holder.width / 2; xScale: Tr.rtl ? -1 : 1 }
-            // zoomed in, some shapes would be drawn past the stage edge (they ignore clipping when
-            // scaled up): the picture is then drawn into one texture of exactly the stage's size
-            layer.enabled: cam.k > 0.001
-            layer.smooth: true
             Loader {
                 id: sceneLoader
                 active: page.known && !page.unsure
@@ -333,6 +337,7 @@ Item {
             }
             Binding { target: sceneLoader.item; property: "hw"; value: page.hw; when: sceneLoader.item !== null }
             Binding { target: Motion; property: "sceneScale"; value: sceneLoader.camS * Screen.devicePixelRatio }
+            Binding { target: sceneLoader.item; property: "whole"; value: cam.k <= 0.001; when: sceneLoader.item !== null }
             Binding { target: sceneLoader.item; property: "live"; value: page.yp; when: sceneLoader.item !== null }
             Binding { target: sceneLoader.item; property: "cards"; value: page.cards; when: sceneLoader.item !== null }
             Binding { target: sceneLoader.item; property: "hoverPart"; value: page.testHover; when: sceneLoader.item !== null && page.testHover !== "" }
@@ -342,6 +347,8 @@ Item {
                 function onHovered(part) { if (page.openPart === "") sceneLoader.item.hoverPart = part }
                 function onPicked(part, x, y) { page.open(part, x, y) }
             }
+            Connections { target: sceneLoader.item ? sceneLoader.item.rig : null
+                          function onArrived(at) { if (at === 0 && page.busy) page.closed() } }
         }
 
         DetailHost {
@@ -359,8 +366,19 @@ Item {
             z: 15
             enabled: page.openPart !== "" && !page.busy
             visible: enabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.close()
+            // the lifted drawing: a chip on it opens, a layer is shown by itself, anything else goes back
+            readonly property var it: enabled && sceneLoader.item && sceneLoader.item.lifted ? sceneLoader.item : null
+            property bool onLayer: false
+            function under(m) { var q = mapToItem(it, m.x, m.y); return it.hit(q.x, q.y) }
+            hoverEnabled: it !== null
+            cursorShape: onLayer ? Qt.ArrowCursor : Qt.PointingHandCursor
+            onItChanged: onLayer = false
+            onPositionChanged: function (m) { if (!it) return; var h = under(m); onLayer = h.layer !== undefined; it.rig.hot = onLayer ? h.layer : -1 }
+            onExited: if (it) { it.rig.hot = -1; onLayer = false }
+            onClicked: function (m) {
+                var h = it ? under(m) : ({})
+                if (h.part) page.switchPart(h.part); else if (h.layer !== undefined) it.rig.hot = h.layer; else page.close()
+            }
         }
 
         Rectangle {

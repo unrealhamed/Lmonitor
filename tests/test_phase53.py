@@ -39,17 +39,17 @@ chk("Personalize: motion choice", 'backend.setSetting("motion"' in pers)
 
 # ---- files of the page
 need = ["YourPcPage.qml", "LaptopScene.qml", "DesktopScene.qml", "Panel.qml", "DetailHost.qml", "draw.js", "fmt.js",
-        "parts/Fan.qml", "parts/Glow.qml", "parts/LeaderLabel.qml", "parts/Part.qml", "parts/Airflow.qml", "parts/Iso.qml",
+        "parts/Fan.qml", "parts/Glow.qml", "parts/LeaderLabel.qml", "parts/Part.qml", "parts/Airflow.qml", "parts/Lift.qml", "parts/Level.qml", "parts/Slab.qml", "parts/Still.qml",
         "parts/DLabel.qml", "parts/HeatDash.qml", "parts/Sketch.qml",
-        "details/GpuExploded.qml", "details/CpuCores.qml", "details/RamSticks.qml", "details/NvmeBoard.qml",
-        "details/SataBoard.qml", "details/HddPlatter.qml", "details/LaptopChips.qml", "details/BatteryCells.qml"]
+        "details/LaptopLift.qml", "details/DesktopLift.qml", "details/RamSticks.qml", "details/NvmeBoard.qml",
+        "details/SataBoard.qml", "details/HddPlatter.qml", "details/BatteryCells.qml"]
 chk("all page files exist", all(_os.path.exists(_os.path.join(ROOT, *Q, "yourpc", *f.split("/"))) for f in need))
 host = read(*Q, "yourpc", "DetailHost.qml")
 chk("every detail picture is listed", all('"%s"' % n in host for n in
-    ("GpuExploded", "CpuCores", "RamSticks", "NvmeBoard", "SataBoard", "HddPlatter", "LaptopChips", "BatteryCells")))
+    ("RamSticks", "NvmeBoard", "SataBoard", "HddPlatter", "BatteryCells")))
 page = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Esc closes a part", "Keys.onEscapePressed: close()" in page)
-chk("zoomed picture is drawn into one texture (no shapes past the stage edge)", "layer.enabled: cam.k > 0.001" in page)
+chk("the zoomed picture is not drawn twice (1.43.0: a live layer asks for every picture again)", "layer.enabled" not in page and page.count("clip: true") >= 2)
 chk("no pointer tilt (1.28.0: a perspective redraw on every mouse move)", "rotX" not in page and "tiltHover" not in page)
 
 # ---- cost: no per-frame animations, no endless animators inside the page

@@ -1,11 +1,9 @@
 import QtQuick
 import Lmonitor
-import "../draw.js" as D
 
-// Short bright dashes running along a line: heat moving through a pipe, air pushed by a fan, data on
-// a wire. Each dash is a small item that is only moved and turned, once per frame (1.40.0; before,
-// the whole dashed line was cut and drawn again for every step, so it moved ~30 times a second).
-// d may hold several lines ("M... M..."); they all move at the same speed.
+// Short bright dashes running along a line: heat moving through a pipe, air pushed by a fan. d may hold several lines.
+// 1.43.0: the dashed line is cut a few times ahead of time, each time a little further along; what moves is only which of these
+// still pictures is seen, one fading into the next. (Before, each of ~95 dashes was moved and turned by itself, step by step.)
 Item {
     id: h
     property string d: ""
@@ -14,31 +12,26 @@ Item {
     property real dashLen: 5
     property real gapLen: 15
     property real speed: 36                 // units a second
-    readonly property var lines: D.lines(d)
-    property real run: 0                    // how far everything has moved
+    readonly property real period: dashLen + gapLen
+    readonly property int cuts: Math.max(4, Math.round(period / Math.max(1.4, dashLen / 3)))
+    property real run: 0                    // how far everything has moved, 0 .. cuts
     readonly property bool on: !Motion.reduced && d !== ""      // off = the dashes are not even made
+    property int seen: -1
     visible: on
+    function put() {
+        var n = Math.floor(run) % cuts, k = run - Math.floor(run), a = still.itemAt(n), b = still.itemAt((n + 1) % cuts), i, s
+        if (!a || !b) return
+        if (n !== seen) { seen = n; for (i = 0; i < still.count; ++i) { s = still.itemAt(i); if (s && s !== a && s !== b) s.opacity = 0 } }
+        a.opacity = Math.min(1, 2 * (1 - k)); b.opacity = Math.min(1, 2 * k)
+    }
     Connections { target: Motion; enabled: h.visible
-                  function onStepped(dt) { h.run = (h.run + dt * h.speed) % 1e6 } }
+                  function onStepped(dt) { h.run = (h.run + dt * h.speed * h.cuts / h.period) % h.cuts; h.put() } }
+    onCutsChanged: seen = -1
     Repeater {
-        model: h.on ? h.lines : []
-        Item {
-            id: line
-            readonly property real len: modelData.len
-            readonly property int n: Math.max(1, Math.round(len / (h.dashLen + h.gapLen)))
-            readonly property real k: h.run / Math.max(1, len)
-            PathInterpolator { id: probe; path: Path { PathSvg { path: modelData.d } } }
-            Repeater {
-                model: line.n
-                Rectangle {
-                    readonly property real p: (line.k + index / line.n) % 1
-                    PathInterpolator { id: pi; path: probe.path; progress: p }
-                    x: pi.x - width / 2; y: pi.y - height / 2; rotation: pi.angle
-                    width: h.dashLen; height: h.sw; radius: height / 2; antialiasing: true
-                    color: h.color
-                    opacity: Math.min(1, p * line.len / 8, (1 - p) * line.len / 8)      // in and out at the ends
-                }
-            }
-        }
+        id: still
+        model: h.on ? h.cuts : 0
+        onItemAdded: h.seen = -1
+        Sketch { d: h.d; stroke: h.color; sw: h.sw; opacity: 0; visible: opacity > 0
+                 dash: [Math.max(0.01, (h.dashLen - h.sw) / h.sw), (h.gapLen + h.sw) / h.sw]; dashOffset: (h.period - index * h.period / h.cuts) / h.sw }
     }
 }

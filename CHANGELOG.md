@@ -65,6 +65,11 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - A processor and a graphics card are drawn in the colours of their makers
 - Lmonitor says that it is in beta, and its update check also finds releases marked as pre-release
 - Home: the fans on a laptop's map look like the opened fan, and on the ASUS TUF F15 they sit where a photo of its inside shows them
+- Home: a click on the heatsink lifts the cooler off the board; a click on the processor or the graphics card goes on into its layers: heatsink, thermal paste,
+  the chip with its cores at work, the board. It is the map itself that opens, on laptops and desktops; a model without its own drawing shows a general shape
+- Home on a desktop PC: a new drawing of the case in the style of the laptop's, with the readings beside it; a water cooler when a pump reports itself
+- Home is lighter: what stands still is drawn once, and the moving heat and air have no program for each dash any more
+- Home: the number beside an opened part no longer counts up from zero (for a moment it was not the real one)
 
 ## 1.42.0
 - Lighter: on a fast screen (over 90 Hz) the pages with moving charts were drawn with every frame of the screen, twice as often as they moved.

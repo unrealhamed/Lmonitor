@@ -212,9 +212,9 @@ ds, ls = read("lmonitor", "qt", "qml", "yourpc", "DesktopScene.qml"), read("lmon
 chk("desktop: every cooler channel (CPU / OPT / pump / AIO) is the cooler's, not a case fan",
     "function isCooler(n) { return /cpu|pump|aio|opt|liquid|water/i.test(n" in ds
     and "readonly property var caseChs: chs.filter(function (c) { return !sc.isCooler(c.name) })" in ds)
-chk("desktop: the second M.2 drive is named and can be clicked", "visible: sc.nvmes.length > 1; opacity: sc.tagK" in ds
-    and '[sc.m2Parts[1] || "nvme", 214 - 4, 400,' in ds)
-chk("desktop: the 'Case fans' click area is where the label really is", '["fans", caseTag.x, caseTag.y, caseTag.width, caseTag.height, true]' in ds)
+chk("desktop: the second M.2 drive is named and can be clicked", "visible: sc.nvmes.length > 1; dd: sc.nvmes[1]" in ds
+    and '[sc.m2Parts[1] || "nvme", sc.m2B[0] - 4,' in ds)
+chk("desktop: a label opens its own part", "can: key !== \"\"; onActivated: sc.pick(this)" in ds and "function pick(l) { sc.picked(l.key, l.px, l.py) }" in ds)
 chk("laptop: memory built onto the board still gets its label", "visible: sc.slots > 0 || !!lv.ram" in ls and "RAM slots not known" in ls)
 pn = read("lmonitor", "qt", "qml", "yourpc", "Panel.qml")
 chk("fans panel marks the cooler's channels", 'Tr.t(" (cooler)")' in pn)

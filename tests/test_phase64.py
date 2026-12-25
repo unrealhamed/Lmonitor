@@ -96,10 +96,10 @@ ds = read(*Q, "yourpc", "DesktopScene.qml")
 chk("desktop map: the PSU is a part with its own name / watts or 'not detectable'", 'name: "Power supply"' in ds and "Model cannot be found out" in ds and "lv.power" not in ds)
 
 # ---- 5. the desktop map
-chk("built around the motherboard (a part of its own, with its model)", 'part: "board"' in ds and '"MOTHERBOARD"' in ds and 'if (p === "board")' in pn)
-chk("values on the parts, no label column / leader lines", "component Tag" in ds and "LeaderLabel" not in ds)
+chk("built around the motherboard (a part of its own, with its model)", 'part: "board"' in ds and 'Tr.t("Motherboard")' in ds and 'if (p === "board")' in pn)
+chk("the readings stand beside the case, like on the laptop (1.43.0)", "component Reading: LeaderLabel" in ds and "lx: 606; ex: 588" in ds)
 chk("case fans only as reported (1.28.1: real fan channels, none drawn when none reported)", "caseFans" in ds and "the motherboard says nothing about them" in ds)
-chk("every part clickable, small ones on top", ds.index('["board", sc.boardB[0]') < ds.index('["cpu", sc.cpuB[0]') < ds.index('[sc.m2Parts[0] || "nvme", sc.m2B[0]'))
+chk("every part clickable, small ones on top", ds.index('["board", sc.boardB[0]') < ds.index('["pipes", sc.coolR[0]') < ds.index('[sc.m2Parts[0] || "nvme", sc.m2A[0]'))
 page = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Home lands the intro on the drawing's own case", "it.caseRect" in page)
 
@@ -108,7 +108,7 @@ i2 = read(*Q, "intro2d", "Intro2D.qml")
 chk("desktop intro: plain 2D items, no layers / effects / 3D", "id: desk" in i2 and "layer.enabled" not in i2 and "MultiEffect" not in i2 and "QtQuick3D" not in i2)
 chk("desktop intro: lands, powers on, glass door on its back hinge, scan, parts apart and back, onto Home",
     all(k in i2 for k in ("readonly property real doorA", "origin.x: root.bw", 'property: "apart"', "dScene.item", "../yourpc/DesktopScene.qml")))
-chk("the desktop drawing can move its parts apart", "property real apart: 0" in ds and "ox: -60 * sc.apart" in ds and "property real ox: 0" in read(*Q, "yourpc", "parts", "Part.qml"))
+chk("the desktop drawing can move its parts apart", "property real apart: 0" in ds and "* sc.apart" in ds and "property real ox: 0" in read(*Q, "yourpc", "parts", "Part.qml"))
 
 # ---- 7. lighter
 chk("Home and the charts share one beat (1.43.0: its speed is in qt/pace.py)", "moving: active && !reduced" in read(*Q, "Lmonitor", "Motion.qml")
@@ -119,7 +119,7 @@ chk("no pointer tilt of the drawing", "rotX" not in page)
 chk("version 1.28.0 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 28, 0))
 fa = read(*Q, "Lmonitor", "fa.js")
 chk("Persian texts", all('"%s":' % k in fa for k in ("IPv4 address", "Model cannot be found out", "Case fans",
-                                                     "This drawing shows the usual layout of this laptop model. It was not drawn from your own device.", "MOTHERBOARD")))
+                                                     "This drawing shows the usual layout of this laptop model. It was not drawn from your own device.", "Motherboard")))
 
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

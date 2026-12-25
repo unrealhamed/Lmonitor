@@ -56,6 +56,16 @@ Item {
         var cpu = yp.cpu || {}, gpu = yp.gpu || {}, ram = yp.ram, bat = yp.battery, fans = page ? page.fanSpeeds : []
         var hist = yp.hist || {cpu: [], gpu: []}
         var G = hw.gpu || {}, C = hw.cpu || {}
+        if (p === "pipes" && !laptop) {                     // a desktop's own cooler for the processor
+            var chs = (yp.fan_channels || []).filter(function (c) { return c.confirmed && !c.dup_of && /pump|aio|liquid|water/i.test(c.name || "") })
+            var hs = F.heatsink(cpu.temp, cpu.power, null, null)
+            return {kicker: Tr.t("CPU cooler"), kc: Tokens.ypWarm, title: Tr.t(chs.length ? "Water cooler" : "Air cooler"),
+                    context: Tr.t("A general shape: Windows does not say which model it is"),
+                    stats: [stat(Tr.t("CPU fan"), chipFan("CPU"))].concat(chs.length && F.known(chs[0].rpm) ? [stat(Tr.t("Water pump"), F.rpm(chs[0].rpm))] : []).concat([
+                            stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("Load"), F.pct(cpu.use)), stat(Tr.t("Power"), F.watts(cpu.power)),
+                            stat(Tr.t("Heatsink, a guess"), F.known(hs) ? "≈ " + hs + " °C" : F.DASH)]),
+                    tip: Tr.t("Click the CPU to see it in layers."), spark: ["c_temp"], sc: Tokens.ypWarm, sl: Tr.t("CPU temperature")}
+        }
         if (p === "pipes") {                                // the laptop's cooler (nothing measures it: worked out)
             var sink = F.heatsink(cpu.temp, cpu.power, G.discrete ? gpu.temp : null, G.discrete ? gpu.power : null)
             return {kicker: Tr.t("Heatsink"), kc: Tokens.ypWarm, title: Tr.t("Pipes that carry the heat"),

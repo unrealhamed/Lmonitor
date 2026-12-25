@@ -182,7 +182,7 @@ for n_f in (1, 3, 6):
     ch = hw_ident.fan_channels([S("Nuvoton", "Fan #%d" % k, 800 + 200 * k) for k in range(n_f)], {})
     chk("fans: %d channels -> %d confirmed (no fixed count)" % (n_f, n_f), len([c for c in ch if c["confirmed"]]) == n_f)
 ds = read("lmonitor", "qt", "qml", "yourpc", "DesktopScene.qml")
-chk("desktop map: fan hit boxes follow the drawn fan (72 px), no big box over the board", "72, 72" in ds or "72,72" in ds)
+chk("desktop map: fan hit boxes follow the drawn fan (76 px), no big box over the board", ds.count("- 38, 76, 76, sc.mountN >") == 4)
 
 # ---- 10. network usage: a "dirty" copy of Windows' records is recovered, not shown as "no data"
 nu = E.NetUsage()
