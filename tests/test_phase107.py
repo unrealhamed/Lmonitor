@@ -106,6 +106,8 @@ for k, v in (("c_temp", 85), ("g_temp", 80), ("g_hot", 95), ("c_use", 100), ("g_
     chk("... and quiet again after it", not run(10, **calm))
 chk("one short peak is not told", not run(2, **dict(calm, c_use=100)) and not run(4, **calm))
 chk("around the limit it does not blink", run(4, **dict(calm, c_temp=85)) and all(run(1, **dict(calm, c_temp=x)) for x in (83, 85, 83, 83, 83, 84)))
+w = E.OverlayWatch(); _full = run(4, **dict(calm, r_use=94)); _freed = run(.3, **dict(calm, r_use=60))
+chk("RAM that was freed is not orange any more", "r_use" in _full and "r_use" not in _freed)
 w = E.OverlayWatch(); run(4, **dict(calm, g_use=99))
 chk("a warning stays until all is normal again", all(run(5, **dict(calm, g_use=x)) == {"g_use"} for x in (99, 91, 97, 88, 99)) and not run(4, **dict(calm, g_use=80)))
 w = E.OverlayWatch()

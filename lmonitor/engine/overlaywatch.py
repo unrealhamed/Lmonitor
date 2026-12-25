@@ -17,6 +17,7 @@ class OverlayWatch:
     BACK = {"c_temp": 5, "g_temp": 5, "g_hot": 5, "c_use": 10, "g_use": 10, "r_use": 3, "g_mem": 3}
     # °C / % under the limit where it is normal again: the warning stays until then and does not come and go around the limit
     LINGER = 3.0                # s it stays lit after that
+    AT_ONCE = ("r_use", "g_mem")        # memory does not swing: once it was freed, a normal number is not orange for 3 s more
     GROUP = {"c_temp": "cpu", "c_use": "cpu", "g_temp": "gpu", "g_hot": "gpu", "g_use": "gpu", "g_mem": "gpu", "r_use": "ram"}
     # what the bar shows of a part while it is off: its load and its temperature side by side
     PAIR = {"CPU": ("c_use", "c_temp"), "GPU": ("g_use", "g_temp"), "RAM": ("r_use",)}
@@ -45,7 +46,7 @@ class OverlayWatch:
             lit = now < self.until.get(k, 0.0)
             if v is None or self.GROUP[k] in off or v < limit - (self.BACK[k] if lit else 0):
                 self.since.pop(k, None)
-                if self.GROUP[k] in off:
+                if self.GROUP[k] in off or (v is not None and k in self.AT_ONCE):
                     self.until.pop(k, None)
             elif lit or now - self.since.setdefault(k, now) >= self.HOLD:
                 self.until[k] = now + self.LINGER
