@@ -100,7 +100,7 @@ Item {
                     width: tile.width; height: (tile.height - 2 * hud.padY) / tile.rows.length; y: hud.padY + index * height
                     OverlayText {
                         x: hud.px(14); width: hud.px(84); anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
-                        text: line.it.title || ""; color: line.c; glass: hud.alpha
+                        text: line.it.title || ""; color: Qt.rgba(1, 1, 1, 0.62); glass: hud.alpha
                         font.family: Tokens.font; font.pixelSize: hud.px(12); font.weight: Font.Bold
                     }
                     SlidePlot {
@@ -121,7 +121,7 @@ Item {
                         id: unit
                         anchors.right: parent.right; anchors.rightMargin: hud.px(14); anchors.baseline: num.baseline
                         text: line.none ? "" : (line.it.unit === "%" || line.it.unit === "°C" || !line.it.unit ? "" : " ") + (line.it.unit || "")
-                        color: Qt.rgba(1, 1, 1, 0.66); glass: hud.alpha; font.family: hud.numFont; font.pixelSize: hud.px(12)
+                        color: line.c; glass: hud.alpha; font.family: hud.numFont; font.pixelSize: hud.px(12)
                     }
                 }
             }

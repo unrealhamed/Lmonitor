@@ -119,27 +119,25 @@ c, g = Theme.brand("amd", "amd", 0); chk("both from AMD: still two colours", c a
 chk("not known: no colour of a maker", tuple(Theme.brand("", "", 1)) == ("", ""))
 chk("the maker from the name", (Backend.vendor("AMD Ryzen 7 7800X3D", True), Backend.vendor("Intel(R) Core(TM) i5-12450H", True), Backend.vendor("something", True)) == ("amd", "intel", ""))
 
-# ================================================================ 5. the colours of the overlay's numbers (Custom, Dashboard)
+# ================================================================ 5. the colours of the overlay's numbers (Custom, Dashboard: the rules of 1.42.0)
 W, Y, D, X = Theme.WHITE, Theme.YELLOW, Theme.RED, Theme.DARKRED
-chk("the four colours", (W, Y, D, X) == ("#ffffff", "#ffd400", "#ff6a5a", "#f01030"))
+chk("the four colours", (W, Y, D, X) == ("#ffffff", "#ffd400", "#ff3b30", "#b00020"))
 chk("processor: 74 / 75 / 88 / 95 °C", [Th.temp(v) for v in (74, 75, 88, 95)] == [W, Y, D, X])
 chk("graphics card: 71 / 72 / 81 / 87 °C", [Th.temp(v, "gpu") for v in (71, 72, 81, 87)] == [W, Y, D, X])
-chk("processor load: 84 / 85 / 95 / 100 %, never dark red", [Th.use(v, "cpu") for v in (84, 85, 95, 100)] == [W, Y, D, D])
-chk("memory: 84 / 85 / 93 / 100 %, never dark red", [Th.use(v, "mem") for v in (84, 85, 93, 100)] == [W, Y, D, D])
-chk("a busy graphics card stays white", Th.use(100, "gpu") == W)
+chk("every load: 29 / 30 / 50 / 70 %", [Th.use(v) for v in (29, 30, 50, 70)] == [W, Y, D, X])
 from types import SimpleNamespace as NS
 b = Backend.__new__(Backend); b.fps = NS(alive=True); b.group_colors = lambda: {}
 class St(dict): show = {"c_temp": True, "g_temp": True}
 b.settings, b.overlay_model = St(order=E.Metrics.default_order()), NS(simple=False, show={"c_temp": True})
 tx = {"c_temp": ("90°C", Th.temp(90)), "g_temp": ("60°C", Th.temp(60, "gpu")), "fps": ("60", None)}
 v = b.overlay_view(tx); it = {x["key"]: x["tone"] for g in v["groups"] for x in g["items"]}
-chk("Custom and Dashboard get them", it == {"c_temp": D, "g_temp": ""} and v["tones"] == {"c_temp": D})
-chk("the Simple bar keeps its orange", b.overlay_view(tx, simple=True)["tones"] == {})
+chk("Custom gets them", it == {"c_temp": D, "g_temp": ""})
+chk("the Simple bar keeps its orange", all(x["tone"] == "" for g in b.overlay_view(tx, simple=True)["groups"] for x in g["items"]))
+card = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", "OverlayCard.qml"), encoding="utf-8").read()
+chk("the Dashboard's own rule of 1.42.0", "v >= 85 ? cRed : v >= 65 ? cOrange : v >= 50 ? cYellow : cGreen" in card and "v >= 80 ? cRed : cGreen" in card)
 
 # ================================================================ 6. seen on the user's PC, 2026-12-25
 chk("the window gets the makers' colours", 'target: Tokens; property: "brands"; value: backend.brands' in open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Main.qml"), encoding="utf-8").read())
-b.group_colors = lambda: {"GPU": "#76B900", "CPU": "#4AA8EE", "RAM": "#b0b0b0"}
-chk("the dashboard has the bar's colours", b.overlay_view(tx)["tints"] == {"GPU": "#76B900", "CPU": "#4AA8EE", "RAM": "#b0b0b0"})
 live = {"id": 1, "game": "g.exe", "start": 1000.0, "duration": 150.0,
         "summary": {"game": "g.exe", "start": 1000.0, "duration": 150.0, "paused": 150, "live": True, "avg_fps": 60.0,
                     "smart": {"v": E.SessionSmart.VERSION, "play_secs": 0, "pauses": [{"at": 0, "secs": 150, "why": "away"}]}}}

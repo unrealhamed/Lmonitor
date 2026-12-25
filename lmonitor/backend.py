@@ -1738,7 +1738,8 @@ class Backend:
         items that are switched on. Plain data (no colors resolved by the UI).
         show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's.
         1.43.0: the Simple bar is white; what is off (watch_tick) says so with "off": the bar opens, orange, for it. The numbers of
-        Custom and Dashboard have the colour of their temperature or load, "tone" (engine.Thresholds; user, 2026-12-25)."""
+        Custom has the colour of its temperature or load, "tone" (engine.Thresholds, as in 1.42.0; user, 2026-12-25); the Dashboard has its
+        own rule (OverlayCard.qml)."""
         om = self.overlay_model
         simple = om.simple if simple is None else simple
         off = self.off_now if off is None else off
@@ -1778,8 +1779,7 @@ class Backend:
         card = {k: Backend.overlay_dash(texts.get(k, ("--", None))[0]) for k in OverlayModel.CARD_KEYS if k != "graph"}
         game = not re.search(r"N/A|--|—", texts.get("fps", ("--", None))[0])
         card.update(game=game, reads=bool(self.fps.alive))
-        return {"groups": groups, "graph": texts.get("__graph"), "card": card, "simple": simple, "off": sorted(off), "tones": tones,
-                "tints": {k: gc[k] for k in ("GPU", "CPU", "RAM") if gc.get(k)},
+        return {"groups": groups, "graph": texts.get("__graph"), "card": card, "simple": simple, "off": sorted(off),
                 "graph_gap": texts.get("__graph_gap", 0.0), "graph_ms": texts.get("__graph_ms", 0.0)}
 
     # ---- the Overlay page's fixed previews (1.41.1): sample numbers in the user's own choice, order and colours
