@@ -160,27 +160,46 @@ def board_size(product):
     return "atx"
 
 
+def _axis(t):
+    """The middle line of a layout: the middle of its case. Both sides are measured from here."""
+    return t["case"][0] + t["case"][2] / 2
+
+
 def _mirror(t):
-    """A layout flipped left to right (the case spans x 20 .. 580, so x -> 600 - x)."""
+    """A layout flipped left to right around its middle line."""
     import copy
-    t = copy.deepcopy(t)
+    t, both = copy.deepcopy(t), 2 * _axis(t)
     for k in ("cpu", "gpu", "battery"):
         if k in t:
             x, y, w, h = t[k][:4]
-            t[k] = [600 - x - w, y] + t[k][2:]
+            t[k] = [both - x - w, y] + t[k][2:]
     for k in ("fins", "side_fins", "feet"):
-        t[k] = [[600 - r[0] - r[2], r[1], r[2], r[3]] for r in t.get(k, [])]
-    t["fans"] = [[600 - f[0], f[1], f[2]] for f in t.get("fans", [])]
-    t["board"] = [[600 - p[0], p[1]] for p in t.get("board", [])]
+        t[k] = [[both - r[0] - r[2], r[1], r[2], r[3]] for r in t.get(k, [])]
+    t["fans"] = [[both - f[0], f[1], f[2]] for f in t.get("fans", [])]
+    t["board"] = [[both - p[0], p[1]] for p in t.get("board", [])]
     if "vents" in t:
-        t["vents"] = [600 - t["vents"][1], 600 - t["vents"][0]]
+        t["vents"] = [both - t["vents"][1], both - t["vents"][0]]
     for k in ("ram", "m2"):                     # a 110 / 100 wide row of slots
         if k in t:
-            t[k] = [600 - t[k][0] - (110 if k == "ram" else 100), t[k][1]]
-    flip = lambda d: re.sub(r"(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)", lambda m: "%g,%s" % (600 - float(m.group(1)), m.group(2)), d)
+            t[k] = [both - t[k][0] - (110 if k == "ram" else 100), t[k][1]]
+    flip = lambda d: re.sub(r"(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)", lambda m: "%g,%s" % (both - float(m.group(1)), m.group(2)), d)
     for k in ("pipes", "pipes_igpu", "air"):
         t[k] = [flip(x) for x in t.get(k, [])]
     return t
+
+
+COOLING = ("fans", "fins", "side_fins", "pipes", "pipes_igpu", "air")
+
+
+def _even(t):
+    """The whole layout of one that is written as its left half: the cooling again on the right as its mirror image, and the
+    chips (they keep their own sizes) moved as one group onto the middle line."""
+    right = _mirror(t)
+    out = dict(t, **{k: t.get(k, []) + right[k] for k in COOLING})
+    c, g = t["cpu"], t["gpu"]
+    move = _axis(t) - (min(c[0], g[0]) + max(c[0] + c[2], g[0] + g[2])) / 2
+    out.update(cpu=[c[0] + move] + c[1:], gpu=[g[0] + move] + g[1:])
+    return out
 
 
 def _template(lap, key):
@@ -189,7 +208,7 @@ def _template(lap, key):
         base = _mirror(lap[t["mirror"]])
         base["name"] = t.get("name", base.get("name"))
         return base
-    return t
+    return _even(t) if t and t.get("even") else t
 
 
 def _ident(*parts):

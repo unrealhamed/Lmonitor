@@ -61,21 +61,13 @@ Item {
     signal picked(string part, real x, real y)
     signal hovered(string part)
 
-    // ---- the layout (the common two-fan one until the PC was looked at)
-    readonly property var two: ({case: [20, 40, 560, 380, 26], fans: [[118, 140, 52], [482, 140, 52]],
-        fins: [[66, 74, 104, 14], [430, 74, 104, 14]], side_fins: [], vents: [70, 550],
+    // ---- the layout: hardware_layout.py gives it whole (both sides from one middle line); until then only the case
+    readonly property var bare: ({case: [20, 40, 560, 380, 26], fans: [], fins: [], side_fins: [], pipes: [], pipes_igpu: [], air: [], vents: [70, 550],
         board: [[60, 70], [540, 70], [540, 250], [430, 250], [430, 300], [170, 300], [170, 250], [60, 250]],
-        cpu: [222, 122, 56, 62], gpu: [318, 118, 66, 70],
-        pipes: ["M168,120 C210,120 215,150 250,150 L350,150 C385,150 390,120 432,120",
-                "M168,138 C215,138 225,168 250,168 L350,168 C375,168 385,138 432,138",
-                "M168,156 C200,156 205,190 250,190 C300,190 300,205 350,195"],
-        pipes_igpu: ["M168,120 C210,120 215,150 250,150 C300,150 300,120 432,120",
-                     "M168,138 C215,138 225,168 250,168 C300,168 330,138 432,138"],
-        ram: [180, 212], m2: [320, 222], battery: [100, 312, 400, 84], cells: 4, feet: [[40, 320, 44, 70], [516, 320, 44, 70]],
-        air: ["M118,290 C118,240 118,200 118,150 L118,40", "M482,290 C482,240 482,200 482,150 L482,40",
-              "M300,300 C250,250 150,200 120,140 L110,40"]})
+        cpu: [219, 122, 56, 62], gpu: [315, 118, 66, 70], ram: [180, 212], m2: [320, 222], battery: [100, 312, 400, 84], cells: 4, feet: []})
     readonly property var ch: hw.chassis || ({})
-    readonly property var lay: ch.laptop && ch.laptop.fans ? ch.laptop : two
+    readonly property var lay: ch.laptop && ch.laptop.fans ? ch.laptop : bare
+    readonly property real axis: cs[0] + cs[2] / 2           // the middle line of the laptop
     readonly property var cs: lay.case
     readonly property var cpuR: lay.cpu
     readonly property var gpuR: lay.gpu
@@ -235,7 +227,7 @@ Item {
                         border.width: 1; border.color: Tokens.light ? "#C3CBD6" : Tokens.ypInner }
             // the vents along the back, between the exhausts
             Sketch { d: { var s = "", v = sc.lay.vents || [70, 550], f = sc.lay.fins || []
-                          for (var x = v[0]; x + 6 <= v[1]; x += 12) { var free = true
+                          for (var x = v[0] + D.evenly(v[1] - v[0], 12, 6); x + 6 <= v[1]; x += 12) { var free = true
                               for (var i = 0; i < f.length; ++i) if (x + 6 > f[i][0] - 10 && x < f[i][0] + f[i][2] + 10) free = false
                               if (free) s += D.rect(x, sc.cs[1] + 4, 6, 4) }
                           return s }
@@ -244,7 +236,7 @@ Item {
             Repeater { model: sc.lay.feet || []
                        Rectangle { x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; radius: 10; color: "transparent"
                                    border.width: 1; border.color: sc.outline } }
-            Outlets { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1] }
+            Outlets { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1]; axis: sc.axis }
         }
 
         // ---- main board with its traces
@@ -434,7 +426,7 @@ Item {
             Text { x: sc.gpuR[0] + 14; y: sc.gpuR[1] + sc.gpuR[3] / 2 - 6; width: sc.gpuR[2] - 28; horizontalAlignment: Text.AlignHCenter; text: "GPU"
                    color: sc.partInk; font.family: Tokens.font; font.pixelSize: 7; font.weight: Font.ExtraBold }
             Repeater {
-                model: [[2, -20], [34, -20], [2, 74], [34, 74]]
+                model: [[4, -20], [36, -20], [4, 74], [36, 74]]
                 Rectangle { x: sc.gpuR[0] + modelData[0] * sc.gpuR[2] / 66; y: modelData[1] < 0 ? sc.gpuR[1] - 20 : sc.gpuR[1] + sc.gpuR[3] + 4
                             width: 26 * Math.min(1, sc.gpuR[2] / 66); height: 14; radius: 2
                             color: Tokens.light ? Tokens.ypDie : "#20262F"; border.width: 1; border.color: Tokens.light ? Tokens.ypEdge : "#2F3743" }

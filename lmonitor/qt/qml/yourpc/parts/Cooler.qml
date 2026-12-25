@@ -15,6 +15,7 @@ Item {
     property real rise: 0                   // the map leans back: how much of the edges is seen (parts/Lift.qml)
     property real loose: 0                  // how far the screws stand out
     readonly property string allPipes: pipes.join(" ")
+    readonly property var tips: D.tips(pipes)
 
     Still {
         box: c.box; still: c.still
@@ -46,15 +47,15 @@ Item {
         Item {
             y: -2.6 * c.rise
             Sketch { fill: Tokens.ypFinL; opacity: 0.88
-                     d: { var s = "", i, f; for (i = 0; i < c.fins.length; ++i) { f = c.fins[i]; s += D.fins(f[0] + 3, f[1] + 1.5, f[2] - 6, f[3] - 3, 3, 1.05, true) }
+                     d: { var s = "", i, f, k; for (i = 0; i < c.fins.length; ++i) { f = c.fins[i]; k = D.evenly(f[2] - 6, 3, 1.05); s += D.fins(f[0] + 3 + k, f[1] + 1.5, f[2] - 6 - k, f[3] - 3, 3, 1.05, true) }
                           for (i = 0; i < c.sideFins.length; ++i) { f = c.sideFins[i]; s += D.fins(f[0] + 1.5, f[1] + 3, f[2] - 3, f[3] - 6, 3, 1.05, false) } return s } }
             Sketch { fill: Tokens.ypFinRail
                      d: { var s = "", i, f; for (i = 0; i < c.fins.length; ++i) { f = c.fins[i]; s += D.rect(f[0], f[1], f[2], 2) + D.rect(f[0], f[1] + f[3] - 2, f[2], 2) }
                           for (i = 0; i < c.sideFins.length; ++i) { f = c.sideFins[i]; s += D.rect(f[0], f[1], 2, f[3]) + D.rect(f[0] + f[2] - 2, f[1], 2, f[3]) } return s } }
         }
         Sketch { fill: Tokens.ypCopperB; stroke: Tokens.ypCuEdge; sw: 0.8        // the sealed pipe ends
-                 d: { var s = ""; for (var i = 0; i < c.pipes.length; ++i) { var e = D.ends(c.pipes[i]); for (var j = 0; j < e.length; ++j) s += D.circle(e[j][0], e[j][1], 3.4) } return s } }
+                 d: { var s = ""; c.tips.forEach(function (e) { s += D.circle(e[0], e[1], 3.4) }); return s } }
         Sketch { fill: Tokens.ypCuHi; opacity: 0.6
-                 d: { var s = ""; for (var i = 0; i < c.pipes.length; ++i) { var e = D.ends(c.pipes[i]); for (var j = 0; j < e.length; ++j) s += D.circle(e[j][0] - 0.6, e[j][1] - 0.8, 1.2) } return s } }
+                 d: { var s = ""; c.tips.forEach(function (e) { s += D.circle(e[0] - 0.6, e[1] - 0.8, 1.2) }); return s } }
     }
 }

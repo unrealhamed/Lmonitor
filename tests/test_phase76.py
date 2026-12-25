@@ -76,8 +76,9 @@ chk("Classic: state from real readings, tiles open the part, every drive", "page
     and "page.drives" in dash and '"—"' in dash)
 chk("dashboard lists every drive", '"drives": [{"mount"' in read("lmonitor", "backend.py"))
 # ---- the TUF F15 map
-ch = json.loads(read("lmonitor", "data", "chassis.json"))["laptop"]["asus-tuf-f15"]
-chk("TUF F15: six heat pipes (one loops under each fan), fins at the back corners", len(ch["pipes"]) == 6 and ch["pipes"][5].startswith("M572,100") and ch["fins"] == [[64, 60, 108, 28], [428, 60, 108, 28]])
+from lmonitor.hardware import hardware_layout as HL
+ch = HL._template(HL.load_chassis()["laptop"], "asus-tuf-f15")      # the right half is made from the left one
+chk("TUF F15: a pipe loops under each fan, the same fins at both back corners", sum("28,100" in p for p in ch["pipes"]) == 1 and sum("572,100" in p for p in ch["pipes"]) == 1 and sorted(ch["fins"]) == [[64, 60, 108, 28], [428, 60, 108, 28]])
 chk("TUF F15: pipes bend (curves)", all("Q" in p for p in ch["pipes"]))
 # ---- warnings the user can switch off (Hardware) and their limits
 a = E.Alerts()

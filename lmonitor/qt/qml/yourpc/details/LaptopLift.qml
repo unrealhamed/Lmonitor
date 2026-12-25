@@ -36,7 +36,7 @@ Item {
     readonly property int big: small ? cd.p_cores || 4 : cd.cores || loads.length || 4
     readonly property real vram: lvG.vram && lvG.vram[1] ? lvG.vram[0] / lvG.vram[1] : 0
     readonly property bool moves: !Motion.reduced
-    function memory(q) { return [[2, -20], [34, -20], [2, q[3] + 4], [34, q[3] + 4]].map(function (v) { return [q[0] + v[0] * q[2] / 66, q[1] + v[1], 26 * Math.min(1, q[2] / 66), 14] }) }
+    function memory(q) { return [[4, -20], [36, -20], [4, q[3] + 4], [36, q[3] + 4]].map(function (v) { return [q[0] + v[0] * q[2] / 66, q[1] + v[1], 26 * Math.min(1, q[2] / 66), 14] }) }
     function screws(q) { return [[q[0] - 13, q[1] - 2], [q[0] + q[2] + 13, q[1] - 2], [q[0] - 13, q[1] + q[3] + 2], [q[0] + q[2] + 13, q[1] + q[3] + 2]] }
 
     component Holes: Repeater {                              // where the cooler is screwed on

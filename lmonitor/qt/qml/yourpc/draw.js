@@ -108,6 +108,9 @@ function fins(x, y, w, h, step, t, vertical) {
     return out
 }
 
+// where bars that repeat every `step` start, so that they lie even in a length w (the same gap at both ends)
+function evenly(w, step, t) { return (w - Math.floor((w - t) / step + 1e-6) * step - t) / 2 }
+
 // a small circle (pipe ends): a closed path of two arcs
 function circle(cx, cy, r) {
     return "M" + f(cx - r) + "," + f(cy) + " a" + f(r) + "," + f(r) + " 0 1,0 " + f(2 * r) + ",0 a" + f(r) + "," + f(r) + " 0 1,0 " + f(-2 * r) + ",0 Z "
@@ -187,6 +190,12 @@ function near(ls, x, y, r) {
 function ends(d) {
     var n = String(d).match(/-?\d+(?:\.\d+)?/g) || []
     return n.length < 4 ? [] : [[+n[0], +n[1]], [+n[n.length - 2], +n[n.length - 1]]]
+}
+// where pipes really end (two halves that meet in the middle go on)
+function tips(ds) {
+    var all = []
+    ds.forEach(function (d) { all = all.concat(ends(d)) })
+    return all.filter(function (a, i) { return !all.some(function (b, j) { return i !== j && Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5 }) })
 }
 function rect(x, y, w, h) {
     return "M" + f(x) + "," + f(y) + " h" + f(w) + " v" + f(h) + " h" + f(-w) + " Z "

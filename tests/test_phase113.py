@@ -122,5 +122,27 @@ for m in maps(json.loads(rd("lmonitor", "data", "chassis.json"))):
 chk("corner fans are even %s" % skew, not skew)
 chk("the right fan is the left one's mirror image", "xScale: F.fanExits(sc.lay, index).right ? -1 : 1" in rd(*Q, "LaptopScene.qml"))
 
+
+# ================================================================ 7. "even" maps: one middle line, the right half is made from the left one
+from lmonitor.hardware import hardware_layout as HL
+LAP = HL.load_chassis()["laptop"]
+even = {k: HL._template(LAP, k) for k, t in LAP.items() if isinstance(t, dict) and t.get("even")}
+chk("the ASUS TUF and the general two-fan map are even", set(even) == {"two-fan", "asus-tuf-f15"})
+num = lambda v: [round(x, 2) for x in v]
+def same(t):
+    m = HL._mirror(t)
+    boxes = all(sorted(map(num, t[k])) == sorted(map(num, m[k])) for k in ("fans", "fins", "side_fins"))
+    path = lambda d: num(float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", d))
+    lines = all(sorted(map(path, t[k])) == sorted(map(path, m[k])) for k in ("pipes", "pipes_igpu", "air"))
+    c, g = t["cpu"], t["gpu"]
+    return boxes and lines and abs((c[0] + g[0] + g[2]) / 2 - HL._axis(t)) < 0.01
+chk("fans, fins, exhausts, pipes and air are the same after a flip; the chips stand in the middle", all(same(t) for t in even.values()))
+chk("only the left half is written down", all(len(LAP[k]["fans"]) == 1 and len(LAP[k]["fins"]) == 1 for k in even))
+t3 = json.loads(jd.evaluate("""(function (p) { function bars(w) { var k = evenly(w, 3, 1.05), n = 0, x; for (x = k; x + 1.05 <= w + 1e-6; x += 3) n = x + 1.05; return Math.abs(w - n - k) < 1e-6 }
+    return JSON.stringify([tips(p).map(function (q) { return q[0] }), bars(102), bars(57.3), evenly(480, 12, 6)]) })(%s)""" % json.dumps(even["asus-tuf-f15"]["pipes"])).toString())
+chk("no pipe end is drawn where two halves meet; bars lie even in their stack %s" % t3[1:], 300 not in t3[0] and len(t3[0]) == 12 and t3[1:] == [True, True, 3])
+still = rd(*Q, "parts", "Still.qml")
+chk("the kept picture lies at 0,0 of its own item (at a fraction Qt draws it one unit too wide)", "layer.enabled: st.kept" in still and "\n    layer." not in still)
+
 print("%d ok, %d bad" % (ok, bad))
 sys.exit(1 if bad else 0)

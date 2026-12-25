@@ -1,9 +1,10 @@
 {
  "_about": "Inside layouts for the Your PC drawing, by laptop family (from the model name Windows reports) or by motherboard size (desktops). Coordinates are the drawing's (laptop: case 560 x 380 at 20,40; seen from below with the cover off). These are the usual layouts of each family (public teardowns), not measurements of one machine; only parts that were detected are drawn.",
  "laptop": {
-  "_about": "2D drawing of the inside (laptop seen from below, cover off), in the drawing's units: case 560 x 380 at 20,40. These are typical layouts (public teardowns of each family), drawn as a guide, not measurements of one machine. 'mirror' = the same layout flipped left to right.",
+  "_about": "2D drawing of the inside (laptop seen from below, cover off), in the drawing's units: case 560 x 380 at 20,40. These are typical layouts (public teardowns of each family), drawn as a guide, not measurements of one machine. 'mirror' = the same layout flipped left to right. 'even' = only the left half is written (pipes start at the middle or at a chip and run outwards); the right half is its mirror image, made by hardware_layout._even().",
   "two-fan": {
    "name": "Two fans at the back corners",
+   "even": true,
    "case": [
     20,
     40,
@@ -16,22 +17,11 @@
      118,
      140,
      52
-    ],
-    [
-     482,
-     140,
-     52
     ]
    ],
    "fins": [
     [
      66,
-     74,
-     104,
-     14
-    ],
-    [
-     430,
      74,
      104,
      14
@@ -89,13 +79,13 @@
     70
    ],
    "pipes": [
-    "M168,120 C210,120 215,150 250,150 L350,150 C385,150 390,120 432,120",
-    "M168,138 C215,138 225,168 250,168 L350,168 C375,168 385,138 432,138",
-    "M168,156 C200,156 205,190 250,190 C300,190 300,205 350,195"
+    "M300,150 L250,150 C215,150 210,120 168,120",
+    "M300,168 L250,168 C225,168 215,138 168,138",
+    "M300,190 L250,190 C205,190 200,156 168,156"
    ],
    "pipes_igpu": [
-    "M168,120 C210,120 215,150 250,150 C300,150 300,120 432,120",
-    "M168,138 C215,138 225,168 250,168 C300,168 330,138 432,138"
+    "M300,150 L250,150 C215,150 210,120 168,120",
+    "M300,168 L250,168 C225,168 215,138 168,138"
    ],
    "ram": [
     180,
@@ -127,13 +117,12 @@
     ]
    ],
    "air": [
-    "M118,290 C118,240 118,200 118,150 L118,40",
-    "M482,290 C482,240 482,200 482,150 L482,40",
-    "M300,300 C250,250 150,200 120,140 L110,40"
+    "M118,290 C118,240 118,200 118,150 L118,40"
    ]
   },
   "asus-tuf-f15": {
    "name": "ASUS TUF Gaming F15 / F17 / A15 / A17",
+   "even": true,
    "case": [
     20,
     40,
@@ -146,11 +135,6 @@
      102,
      148,
      52
-    ],
-    [
-     498,
-     148,
-     52
     ]
    ],
    "fins": [
@@ -159,23 +143,11 @@
      60,
      108,
      28
-    ],
-    [
-     428,
-     60,
-     108,
-     28
     ]
    ],
    "side_fins": [
     [
      22,
-     96,
-     12,
-     84
-    ],
-    [
-     566,
      96,
      12,
      84
@@ -232,18 +204,17 @@
     70
    ],
    "pipes": [
-    "M64,66 L169.3,66.0 Q181.333,66 191.6,72.2 L194.4,73.8 Q204.667,80 216.7,80.0 L381.3,80.0 Q393.333,80 403.6,73.8 L406.4,72.2 Q416.667,66 428.7,66.0 L536,66",
-    "M64,73 L166.7,73.0 Q178.667,73 189.0,79.2 L210.0,91.8 Q220.333,98 232.3,98.0 L365.7,98.0 Q377.667,98 388.0,91.8 L409.0,79.2 Q419.333,73 431.3,73.0 L536,73",
-    "M64,80 L164.0,80.0 Q176,80 186.3,86.2 L222.4,107.8 Q232.667,114 244.7,114.0 L353.3,114.0 Q365.333,114 375.6,107.8 L411.7,86.2 Q422,80 434.0,80.0 L536,80",
-    "M64,87 L163.6,87.0 Q173.333,87 181.7,92.0 L181.7,92.0 Q190,97 190.0,106.7 L190.0,170.0 Q190,182 202.0,182.0 L262,182",
-    "M28,100 L28.0,194.0 Q28,208 42.0,208.0 L132.0,208.0 Q146,208 154.5,196.9 L195.5,143.1 Q204,132 218.0,132.0 L380,132",
-    "M572,100 L572.0,194.0 Q572,208 558.0,208.0 L446.0,208.0 Q432,208 423.2,197.1 L408.8,178.9 Q400,168 386.0,168.0 L336,168"
+    "M300,80 L216.7,80 Q204.667,80 194.4,73.8 L191.6,72.2 Q181.333,66 169.3,66 L64,66",
+    "M300,98 L232.3,98 Q220.333,98 210,91.8 L189,79.2 Q178.667,73 166.7,73 L64,73",
+    "M300,114 L244.7,114 Q232.667,114 222.4,107.8 L186.3,86.2 Q176,80 164,80 L64,80",
+    "M262,182 L202,182 Q190,182 190,170 L190,106.7 Q190,97 181.7,92 Q173.333,87 163.6,87 L64,87",
+    "M300,132 L218,132 Q204,132 195.5,143.1 L154.5,196.9 Q146,208 132,208 L42,208 Q28,208 28,194 L28,100"
    ],
    "pipes_igpu": [
-    "M64,66 L169.3,66.0 Q181.333,66 191.6,72.2 L194.4,73.8 Q204.667,80 216.7,80.0 L381.3,80.0 Q393.333,80 403.6,73.8 L406.4,72.2 Q416.667,66 428.7,66.0 L536,66",
-    "M64,73 L166.7,73.0 Q178.667,73 189.0,79.2 L210.0,91.8 Q220.333,98 232.3,98.0 L365.7,98.0 Q377.667,98 388.0,91.8 L409.0,79.2 Q419.333,73 431.3,73.0 L536,73",
-    "M64,87 L163.6,87.0 Q173.333,87 181.7,92.0 L181.7,92.0 Q190,97 190.0,106.7 L190.0,170.0 Q190,182 202.0,182.0 L262,182",
-    "M28,100 L28.0,194.0 Q28,208 42.0,208.0 L132.0,208.0 Q146,208 154.5,196.9 L195.5,143.1 Q204,132 218.0,132.0 L380,132"
+    "M300,80 L216.7,80 Q204.667,80 194.4,73.8 L191.6,72.2 Q181.333,66 169.3,66 L64,66",
+    "M300,98 L232.3,98 Q220.333,98 210,91.8 L189,79.2 Q178.667,73 166.7,73 L64,73",
+    "M262,182 L202,182 Q190,182 190,170 L190,106.7 Q190,97 181.7,92 Q173.333,87 163.6,87 L64,87",
+    "M300,132 L218,132 Q204,132 195.5,143.1 L154.5,196.9 Q146,208 132,208 L42,208 Q28,208 28,194 L28,100"
    ],
    "ram": [
     180,
@@ -276,12 +247,9 @@
    ],
    "air": [
     "M102,290 C102,240 102,200 102,150 L102,40",
-    "M498,290 C498,240 498,200 498,150 L498,40",
-    "M300,300 C250,250 150,200 120,140 L110,40",
-    "M118,190 C80,180 50,150 26,140",
-    "M482,190 C520,180 550,150 574,140"
+    "M118,190 C80,180 50,150 26,140"
    ],
-   "_pipes": "Heat pipes routed as in a teardown photo of an FX507 (2022): four pipes bundled between the two back fin stacks dip over both dies, the lowest hooks down beside the processor, one runs from the left side fins under the left fan to the dies, its mirror image from the right side fins under the right fan to the graphics chip. Both fans from the LaptopMedia photo of the FX507 (2023-04), set at the same distance from the middle (the photo is slightly tilted)."
+   "_pipes": "Heat pipes routed as in a teardown photo of an FX507 (2022): pipes bundled between the two back fin stacks dip over both dies, the lowest hooks down beside the die, one runs from the side fins under the fan to the dies. Fans from the LaptopMedia photo of the FX507 (2023-04). Drawn even on both sides on purpose (2026-12-26); on the real cooler the two sides differ a little."
   },
   "three-fan": {
    "name": "Three fans (two at the corners, a small one in the middle)",

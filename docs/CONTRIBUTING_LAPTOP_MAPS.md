@@ -45,6 +45,7 @@ drawing's: the case is always `[20, 40, 560, 380, radius]`, seen **from below wi
 | `battery` / `cells` | The battery and its cell count | `[x, y, w, h]` / `4` |
 | `feet` | Rubber feet | `[[x, y, w, h], ...]` |
 | `air` | The air flow lines | path strings |
+| `even` | Optional: only the **left** half of the cooling is written (fans, fins, pipes, air); the right half is made as its mirror image and the chips are centred. Pipes start in the middle (x = 300) or at a chip and run outwards | `true` |
 | `_pipes` | **Your source**, in one or two sentences | `"iFixit teardown of the SF314-43: ..."` |
 
 **3. Add a model rule** under `"models" > "list"`. Lmonitor joins the maker, product name, version,
