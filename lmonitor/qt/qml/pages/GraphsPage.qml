@@ -40,7 +40,7 @@ Item {
     readonly property var base: [
         {key: "c_temp", title: "CPU temperature", unit: "temp", color: "#F28C38"},
         {key: "g_temp", title: "GPU temperature", unit: "temp", color: redCard ? "#22A06B" : "#E5484D"},
-        {key: "g_hot", title: "GPU hot spot", unit: "temp", color: "#C2417A"},
+        {key: "g_hot", title: "GPU hot spot", unit: "temp", color: "#C453C4"},
         {key: "c_use", title: "CPU usage", unit: "pct", color: String(Tokens.cpu)},
         {key: "g_use", title: "GPU usage", unit: "pct", color: String(Tokens.gpu)},
         {key: "r_use", title: "RAM usage", unit: "pct", color: "#8E6CEF"},
@@ -51,7 +51,7 @@ Item {
     // being rebuilt on every new reading
     readonly property string fanKey: Object.keys(d.fans || {}).join("\u0001")
     readonly property var fanNames: fanKey === "" ? [] : fanKey.split("\u0001")
-    readonly property var fanColors: ["#8E8E93", "#5E9EA0", "#B08D57", "#7C83B0"]
+    readonly property var fanColors: ["#2FA8D8", "#E08A3C", "#9B7BEA", "#5FAE5A"]
     readonly property var all: base.concat(fanNames.map(function (n, i) {
         return {key: "fan:" + n, title: n, unit: "rpm", color: fanColors[i % fanColors.length]} }))
     function metric(key) {

@@ -20,7 +20,8 @@ def far(a, b): return sum((x - y) ** 2 for x, y in zip(rgb(a), rgb(b))) ** 0.5
 src = rd("pages", "GraphsPage.qml")
 fix = dict(re.findall(r'\{key: "(\w+)", title: "[^"]+", unit: "\w+", color: "(#\w{6})"\}', src))
 amd, other = re.search(r'key: "g_temp".*?redCard \? "(#\w{6})" : "(#\w{6})"', src).groups()
-worst = 999
+fans = re.findall(r"#\w{6}", re.search(r"fanColors: \[(.+?)\]", src).group(1))
+worst = min(far(a, b) for i, a in enumerate(fans) for b in fans[i + 1:])
 for cpu in ("amd", "intel", ""):
     for gpu in ("nvidia", "amd", "intel", ""):
         for light in (0, 1):
@@ -31,6 +32,7 @@ for cpu in ("amd", "intel", ""):
                 worst = min([worst] + [far(a, b) for i, a in enumerate(band) for b in band[i + 1:]])
             own = [(temp[0], use[0]), (fix["c_pow"], use[0]), (temp[1], use[1]), (fix["g_pow"], use[1]), (temp[0], fix["c_pow"]), (temp[1], fix["g_pow"])]
             worst = min([worst] + [far(a, b) for a, b in own])
+chk("Graphs: the hot spot is not close to the red of the temperature", far(other, fix["g_hot"]) > 100)
 chk("Graphs: lines of a band and of a part are far apart (nearest: %.0f)" % worst, worst > 50)
 
 # ================================================================ 2. QML: key names and the text of a Persian page
