@@ -9,7 +9,7 @@ simpler mark is used up to 32 px (no pins, no chip outline, a thicker stroke), s
 
 Writes:
   docs/brand/lmonitor-logo.svg, lmonitor-mark-small.svg   the sources
-  docs/brand/lmonitor-logo-<n>.png                         16 .. 1024
+  docs/brand/lmonitor-logo-<n>.png                         128, 256
   Lmonitor.ico                                             app, window, taskbar, tray, installer, shortcuts
   lmonitor/qt/qml/Lmonitor/logo.png, logo_small.png        the window's own mark (start animation / sidebar)
 """
@@ -79,7 +79,7 @@ def main():
     open(os.path.join(brand, "lmonitor-logo.svg"), "w", encoding="utf-8").write(LOGO)
     open(os.path.join(brand, "lmonitor-mark-small.svg"), "w", encoding="utf-8").write(SMALL)
     pick = lambda n: render(SMALL if n < 48 else LOGO, n)
-    for n in (16, 24, 32, 48, 64, 128, 256, 512, 1024):
+    for n in (128, 256):
         pick(n).save(os.path.join(brand, "lmonitor-logo-%d.png" % n), optimize=True)
     sizes = (16, 20, 24, 32, 40, 48, 64, 128, 256)
     frames = [pick(n) for n in sizes]

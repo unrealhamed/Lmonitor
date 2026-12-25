@@ -65,6 +65,6 @@ Upload both files to **GitHub Releases** (see `docs/RELEASING.md`), not to the r
 The installer keeps the same `AppId` as older versions, so it updates an existing installation. It never writes to `%APPDATA%\Lmonitor`; on uninstall it asks whether to delete your settings (default: keep).
 
 ## Status
-- The program and the installer of 1.42.0 were built with these scripts (Python 3.12, PySide6 6.12.0, PyInstaller 6.22.3).
+- The program and the installer of 1.43.0 were built with these scripts (Python 3.12, PySide6 6.12.0, PyInstaller 6.22.3).
 - They were built on one PC only; a build on another PC is not verified.
 - The build scripts do not run the tests. `python tools/dev.py release` runs the chosen tests first, then builds and signs.

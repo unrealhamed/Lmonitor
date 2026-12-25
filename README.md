@@ -24,10 +24,10 @@
 
 ## Why Lmonitor
 
-- **Your own PC, drawn.** Home draws your laptop's real cooling layout - fans, heat pipes, CPU, GPU, memory, drive, battery - with the live number on each part. Click a part to look inside.
+- **Your own PC, drawn.** Home draws your laptop's real cooling layout - fans, heat pipes, CPU, GPU, memory, drive, battery - with the live number on each part. Click the processor, graphics card, RAM, a drive, the battery or a fan and it opens in layers. On a desktop PC many graphics cards are drawn like the real one.
 - **An overlay in one click.** Pick Simple, Custom, Dashboard or Graph and see it before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game. F9, or any key you like, shows and hides it; the same key with Ctrl changes its look.
 - **Share a game as a picture.** A clean card with your real FPS, lows, frame-time line and temperatures - story or wide, dark or light, English or Persian. Nothing is uploaded.
-- **A cooling test that knows when it is done.** It ends by itself when the temperature stands still. Run it before and after cleaning your laptop and compare: temperature, speed held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
+- **A cooling test that knows when it is done.** It ends by itself when the temperature stands still. Run it before and after cleaning your laptop and compare: temperature, clock held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
 - **Know when it slowed down from heat.** The graphics driver's own "slowed down by heat" is recorded in every game and said in plain words, with what to do.
 - **"Why is my PC slow?"** A few seconds of watching, then plain words: which program, heat limit or Windows background job is slowing the PC right now.
 - **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures and what limited the frame rate: an FPS lock, the graphics card, the processor, power or heat. When an FPS lock holds the game, it says what your PC could reach without it, from your own sessions. Compare up to five sessions side by side.
@@ -37,10 +37,12 @@
 
 ## Screenshots
 
+<p align="center"><img src="docs/screenshots/look-inside.gif" width="900" alt="The graphics card, the RAM and the drive open in layers out of the laptop's drawing"><br><sub><b>Look inside</b> - click a part and it opens in layers</sub></p>
+
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/home-en.png" alt="Home: the laptop drawn with live numbers"><br><sub><b>Home</b> - your laptop drawn with live numbers on every part</sub></td>
-    <td width="50%"><img src="docs/screenshots/part-gpu-en.png" alt="A part opened"><br><sub><b>Click a part</b> - its details, a live chart and a plain tip</sub></td>
+    <td width="50%"><img src="docs/screenshots/part-gpu-en.png" alt="A part opened"><br><sub><b>Graphics card, opened</b> - its layers with live numbers and a plain tip</sub></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/overlay-settings-en.png" alt="The Overlay page with its four looks"><br><sub><b>Four overlays</b> - Simple, Custom, Dashboard and Graph (sample numbers)</sub></td>
@@ -64,9 +66,10 @@
 | ![Overlay card](docs/screenshots/overlay-card-game.png) <br><sub>Overlay <b>Dashboard</b></sub> | ![Graph overlay](docs/screenshots/overlay-hud-game.png) <br><sub><b>Graph overlay</b> - live charts over the game</sub> |
 | ![Network usage](docs/screenshots/network-usage-en.png) <br><sub><b>Network usage</b> per day, part of the day and program</sub> | ![Settings](docs/screenshots/settings-en.png) <br><sub><b>Settings</b> - language, look, animations (Full / Power saver), Lite mode for older PCs</sub> |
 | ![Custom overlay](docs/screenshots/overlay-custom-game.png) <br><sub>Overlay <b>Custom</b> - one line with the numbers you pick</sub> | ![PC cooling](docs/screenshots/pc-cooling-en.png) <br><sub><b>PC cooling</b> - the cooling test, and does the PC still cool as in its first week</sub> |
+| ![RAM opened](docs/screenshots/part-ram-en.png) <br><sub><b>RAM, opened</b> - which programs fill it</sub> | ![Desktop PC](docs/screenshots/home-desktop-en.png) <br><sub><b>Desktop PC</b> with an RX 580 (sample data)</sub> |
 | ![Compare](docs/screenshots/compare-en.png) <br><sub><b>Compare</b> sessions of a game side by side</sub> | ![Guided tour](docs/screenshots/tour-en.png) <br><sub>A short <b>guided tour</b> for the first start</sub> |
 
-Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page shows sample numbers. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.43.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page shows sample numbers, and the desktop PC is a sample. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install

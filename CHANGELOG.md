@@ -1,7 +1,6 @@
 # Changelog
 
 What changed in each version of Lmonitor, newest first, in short.
-The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
 ## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When a part gets very hot (processor from 85 °C, graphics card

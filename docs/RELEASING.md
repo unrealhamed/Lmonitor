@@ -3,7 +3,7 @@
 Short version: change the version number, run the tests, build the installer, tag it, upload the installer to **Releases**.
 
 ## 1. Prepare
-1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.42.0"` -> your new number (for example `1.42.1`). This one number is used by the program, the exe's version info, the installer and the *About* page.
+1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.43.0"` -> your new number (for example `1.43.1`). This one number is used by the program, the exe's version info, the installer and the *About* page.
 2. Add a `## X.Y.Z` part at the top of `CHANGELOG.md` and write the release text by [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md).
 3. Run the tests of the parts you changed: `python tools/dev.py test 83 85` (without numbers: all of them). Every line should say `ok`.
 
@@ -22,7 +22,7 @@ Short version: change the version number, run the tests, build the installer, ta
 
 ## 4. After publishing
 - Open the Releases page in a private/incognito window and download the file to check that it works for others.
-- Optionally add the SHA-256 of the installer to the release text: in a command prompt run `certutil -hashfile Lmonitor_Setup_1.42.1.exe SHA256`.
+- Optionally add the SHA-256 of the installer to the release text: in a command prompt run `certutil -hashfile Lmonitor_Setup_1.43.1.exe SHA256`.
 - Never upload the installer into the repository itself, only to Releases.
 
 ## 5. Signed updates and mandatory updates (from 1.28.1)

@@ -5,6 +5,9 @@
    {"page": "Overlay", "spot": ["looks"], "icon": "overlay",
     "title": ["New overlay looks", "ظاهر تازه‌ی اورلی"],
     "text": ["{look} changes the look, also in a game.", "{look} ظاهرش را عوض می‌کند، وسط بازی هم."]},
+   {"page": "Home", "spot": ["home"], "icon": "fan",
+    "title": ["Click a part", "روی یک قطعه بزن"],
+    "text": ["CPU, GPU, RAM, drives and battery open in layers.", "CPU، GPU، RAM، درایوها و باتری لایه‌لایه باز می‌شوند."]},
    {"page": "Sessions", "spot": ["ses.list", "sessions"], "icon": "game",
     "title": ["Right-click a session", "روی جلسه کلیک راست کن"],
     "text": ["Compare, share, notes and delete are there now.", "مقایسه، اشتراک‌گذاری، یادداشت و پاک کردن حالا آنجاست."]},
@@ -13,10 +16,7 @@
     "text": ["FPS and play time are now only of real play.", "FPS و زمان بازی حالا فقط مال وقتی است که واقعاً بازی کرده‌ای."]},
    {"page": "Settings", "spot": ["key.mark", "key"], "icon": "star",
     "title": ["Mark a moment", "یک لحظه را علامت بزن"],
-    "text": ["Press {mark} in a game. It shows on the session's graph.", "وسط بازی {mark} را بزن. روی نمودار جلسه می‌بینی‌اش."]},
-   {"page": "Home", "spot": ["home"], "icon": "fan",
-    "title": ["Click a part", "روی یک قطعه بزن"],
-    "text": ["CPU, GPU, RAM, drives and battery open in layers.", "CPU، GPU، RAM، درایوها و باتری لایه‌لایه باز می‌شوند."]}
+    "text": ["Press {mark} in a game. It shows on the session's graph.", "وسط بازی {mark} را بزن. روی نمودار جلسه می‌بینی‌اش."]}
   ]},
   {"version": "1.42.0", "items": [
    {"page": "Home", "spot": ["nav"], "icon": "layers",
