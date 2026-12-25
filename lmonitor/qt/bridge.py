@@ -62,7 +62,7 @@ class Bridge(QObject):
     layoutChanged = Signal()           # Your PC: the detected parts
 
     HUD_EMPTY = {"items": [], "accent": "#35d6ff", "window": 60}
-    FALLBACK_FONTS = ("Cascadia Mono", "Consolas", "Courier New")
+    FALLBACK_FONTS = ("Consolas", "Cascadia Mono", "Courier New")
 
     def __init__(self, backend: Backend, parent=None):
         super().__init__(parent)

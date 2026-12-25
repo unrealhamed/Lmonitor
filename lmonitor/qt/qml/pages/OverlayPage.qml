@@ -24,7 +24,7 @@ Item {
     Component.onCompleted: backend.refreshSamples()
     function say(t) { var w = page.Window.window; if (w && w.toast) w.toast(t) }
     readonly property var looks: [
-        {key: "minimal", title: "Simple", note: "A small FPS bar that opens when something goes wrong."},
+        {key: "minimal", title: "Simple", note: "A small FPS bar that opens when a part gets too hot or too busy."},
         {key: "custom", title: "Custom", note: "A bar with the numbers you choose."},
         {key: "card", title: "Dashboard", note: "Rings for GPU, CPU and RAM. In a game also a Frame time graph."},
         {key: "graph", title: "Graph", note: "Small live graphs of the numbers you choose."}]
@@ -183,7 +183,7 @@ Item {
                         visible: page.look === "minimal"; width: parent.width; height: visible ? sbRows.height : 0
                         Column { id: sbRows; width: parent.width
                             Head { icon: "spark"; title: "A bar that speaks up when it matters"
-                                   note: "Most of the time you only see FPS and 1% Low. When something is off, like heat or a big FPS drop, it opens for a few seconds, shows why, and closes again." }
+                                   note: "Most of the time you only see FPS and 1% Low. When a part gets very hot or is completely busy, it opens for a few seconds, shows that number, and closes again." }
                             ListRow { title: "Always open"; note: "All four numbers stay on the screen."
                                       ToggleSwitch { checked: page.s.bar_open === true; onToggled: function (v) { backend.setSetting("bar_open", v) } } }
                         }

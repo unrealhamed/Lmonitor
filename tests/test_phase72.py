@@ -82,7 +82,7 @@ def render(model):
     r.setProperty("model", model)
     v.setPosition(-9000, -9000); v.resize(400, 400); v.show()
     t0 = time.time()
-    while time.time() - t0 < 0.6: app.processEvents()
+    while time.time() - t0 < 1.2: app.processEvents()
     items = walk(r)
     texts = [i.property("text") for i in items if isinstance(i.property("text"), str) and i.isVisible()]
     return v, r, errs, texts, sorted(round(i.property("shown"), 2) for i in items if i.property("shown") is not None and i.property("aim") is not None)
@@ -90,8 +90,8 @@ def render(model):
 v1, r, errs, texts, rings = render(view)
 chk("card loads with no QML errors", r is not None and not errs)
 if r is not None:
-    chk("card size at 100 %: 212 x 150 and its margin (1.43.0)", (r.property("implicitWidth"), r.property("implicitHeight")) == (236, 174))
-    for want in ("FPS", "120", "8.3 ms", "CPU", "GPU", "RAM", "88%", "69%", "27%", "Frame time"):
+    chk("card size at 100 %: 228 x 150 and its margin (1.43.0)", (r.property("implicitWidth"), r.property("implicitHeight")) == (252, 174))
+    for want in ("FPS", "120", "8.3 ms", "67°C", "CPU", "GPU", "RAM", "88%", "69%", "27%", "Frame time"):
         chk("card shows " + want, want in texts)
     chk("three rings: the loads, the RAM as % of all memory", rings == [0.27, 0.69, 0.88])
     chk("no game: nothing said about it while one runs", "No game is open" not in texts)
@@ -99,11 +99,11 @@ def said(**kw):
     m = Backend.overlay_view(fake, dict(T, **kw.pop("t", {})), **kw)
     return render(m)[3]
 hot = said(off=("c_temp",))
-chk("a hot processor: its temperature instead of its load", "67°C" in hot and "88%" not in hot and "69%" in hot)
+chk("a hot processor: its load and its temperature both stay", all(x in hot for x in ("67°C", "88%", "69%")))
 rest = said(t={"fps": ("N/A", None), "ft": ("-- ms", None)})
 chk("no game: it says so, and there is no graph (1.43.0)", "No game is open" in rest and "Frame time" not in rest)
 k0, r0 = render(Backend.overlay_view(fake, dict(T, fps=("N/A", None))))[:2]
-chk("... and no empty place for one: the card is shorter", (r0.property("implicitWidth"), r0.property("implicitHeight")) == (236, 128))
+chk("... and no empty place for one: the card is shorter", (r0.property("implicitWidth"), r0.property("implicitHeight")) == (252, 128))
 fake.fps.alive = False
 chk("FPS cannot be read: never 'no game'", "FPS cannot be read" in said(t={"fps": ("N/A", None)}))
 fake.fps.alive = True

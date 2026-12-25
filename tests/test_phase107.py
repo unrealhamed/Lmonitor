@@ -91,24 +91,32 @@ chk("Power saver and Lite: 30 a second", all(pace.step_ms(hz, True) == 33 for hz
 
 # ================================================================ 3. what is "off"
 w = E.OverlayWatch()
-def run(secs, **v):
+def run(secs, cpu=90, gpu=85, off=(), **v):
     out = set()
-    for i in range(secs * 2):
-        run.t += 0.5
-        out = w.look(v, run.t, 95, 87)
+    for i in range(int(secs * 4)):
+        run.t += 0.25
+        out = w.look(v, run.t, cpu, gpu, off)
     return out
 run.t = 1000.0
-calm = dict(c_temp=60, g_temp=60, g_hot=70, r_use=40, g_mem=(4.0, 8.0), fps=100.0)
-chk("nothing is off in a calm game", not run(30, **calm))
-chk("a processor over the user's limit", run(5, **dict(calm, c_temp=96)) == {"c_temp"})
-chk("... and quiet again after it", not run(10, **calm))
-chk("a big fall of the FPS", "fps" in run(4, **dict(calm, fps=30.0)))
-chk("no game, nothing measured: nothing is off", not run(10, c_temp=None, g_temp=None, g_hot=None, r_use=None, g_mem=None, fps=None))
-w = E.OverlayWatch(); run.t += 1
-for i in range(20):
-    w.frames(5, [8.0] * 60 + [40.0], run.t); run(1, **calm)
-chk("short pauses again and again are a Stutter", "ft" in run(1, **calm))
-chk("every part has a label and a plain word", all(len(v) == 2 and v[1] for v in E.OverlayWatch.WORDS.values()))
+calm = dict(c_temp=78, g_temp=74, g_hot=88, c_use=60, g_use=80, r_use=70, g_mem=(4.0, 8.0))
+chk("nothing is off in a normal game on a laptop", not run(30, **calm))
+for k, v in (("c_temp", 85), ("g_temp", 80), ("g_hot", 95), ("c_use", 100), ("g_use", 99), ("r_use", 91), ("g_mem", (7.8, 8.0))):
+    w = E.OverlayWatch(); run.t += 1
+    chk("%s at %s is off, that one only" % (k, v), run(4, **dict(calm, **{k: v})) == {k} and w.cause == k)
+    chk("... and quiet again after it", not run(10, **calm) and w.cause is None)
+chk("one short peak is not told", not run(2, **dict(calm, c_use=100)) and not run(4, **calm))
+chk("around the limit it does not blink", run(4, **dict(calm, c_temp=85)) and all(run(1, **dict(calm, c_temp=x)) for x in (83, 85, 83, 83, 83, 84)))
+w = E.OverlayWatch(); run(4, **dict(calm, c_use=100))
+run(4, **dict(calm, c_use=100, c_temp=95))
+chk("heat does not wait behind a busy part", w.cause == "c_temp")
+w = E.OverlayWatch()
+chk("a lower limit of the user's own wins", run(4, cpu=80, **dict(calm, c_temp=81)) == {"c_temp"})
+chk("a warning that was switched off is not shown", not run(5, off=("cpu",), **dict(calm, c_temp=99, c_use=100)))
+w = E.OverlayWatch()
+chk("the FPS is no alarm, and no sensor is no alarm", not run(10, fps=1.0) and "fps" not in w.LABELS and "ft" not in w.LABELS)
+mv = lambda **raw: (lambda d: (d["alert_cpu"], d["alert_gpu"]))(E.Settings.__new__(E.Settings)._from_raw(raw))
+chk("the old late limits move, a chosen one stays", mv(alert_cpu=96, alert_gpu=88) == (90, 85) and mv(alert_cpu=93, alert_gpu=78) == (93, 78)
+    and mv(alert_cpu=96, alert_gpu=88, alert_v=2) == (96, 88))
 
 # ================================================================ 4. old settings are carried over
 def clean(**raw):
@@ -124,7 +132,8 @@ rd = lambda *p: open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", 
 chk("no timer beside Qt's own beat moves a line (33 ms against 21: uneven steps)", all("Timer {" not in rd(f) and "FrameAnimation {" in rd(f)
     for f in ("FrameGraph.qml", "GraphHud.qml", "OverlayCard.qml")))
 card, win = rd("OverlayCard.qml"), rd("..", "OverlayWindow.qml")
-chk("dashboard without a game: nothing moves, the rings step", "!card.game || Motion.still" in card and "visible: card.game" in card)
+chk("dashboard: the rings glide with and without a game, the graph only in one", "card.still || Motion.still" in card and "!card.game || Motion" not in card and "visible: card.game" in card)
+chk("no Persian words on the overlays themselves", all("Tr.t(" not in rd(f) for f in ("OverlayBar.qml", "OverlayCard.qml", "GraphHud.qml")))
 chk("... and its window gets smaller at once", "if (w.card) w.fit()" in win)
 glass = rd("Glass.qml")
 chk("glass: colours of the program only, none of it in Lite mode", "#" not in glass and "active: root.lit" in glass and glass.count("visible: root.lit") == 2)

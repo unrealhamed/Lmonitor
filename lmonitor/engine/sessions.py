@@ -1431,7 +1431,7 @@ class Alerts:
         "fps_drop": ("FPS خیلی پایین آمد.",
                      "چیزی بازی را کند کرد. بعد از بازی، «جلسه‌ها» را باز کن تا ببینی چه بود."),
     }
-    CPU_HOT, GPU_HOT = 96, 88           # °C, held for the rule's time
+    CPU_HOT, GPU_HOT = 90, 85           # °C, held for the rule's time (1.43.0: they were 96 and 88)
     JUMP, JUMP_SECS, JUMP_LOAD = 25, 20, 15   # +25 °C within 20 s while the load rose < 15 points ...
     # ... and ending this hot. A laptop processor jumps 20 °C in seconds from a short burst on one
     # core (hardly visible in the total load) - that is normal and gave a false "fan stopped?".

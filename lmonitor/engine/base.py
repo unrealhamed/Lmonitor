@@ -481,7 +481,7 @@ class Settings:
                 "ui_mode": "light", "ui_accent": "blue",
                 "overlay_key": "F9",        # 1.42.0: the key that turns the overlay on and off (engine/hotkey.py)
                 "language": "en",
-                "font": "Cascadia Mono", "weight": "bold", "label_weight": "bold",
+                "font": "Consolas", "weight": "bold", "label_weight": "bold",
                 "value_color": "white",
                 # graph overlay (HUD) - see class Hud
                 "hud_on": False, "hud_items": ["fps", "ft", "g_temp", "c_temp"],
@@ -506,7 +506,7 @@ class Settings:
                 # overlay settings (see Settings.begin_game)
                 "alerts_on": True, "profiles_on": True, "game_profiles": {},
                 # 1.40.0: kinds of warnings switched off (Alerts.GROUPS) and the "very hot" temperatures
-                "alerts_off": [], "alert_cpu": 96, "alert_gpu": 88,
+                "alerts_off": [], "alert_cpu": 90, "alert_gpu": 85, "alert_v": 2,     # alert_v 2: the limits of 1.43.0
                 # "Start with Windows" as the user chose it (None = not known yet). Windows'
                 # task can get lost (an uninstall removes it); Lmonitor makes it again.
                 "autostart_on": None,
@@ -539,7 +539,7 @@ class Settings:
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "scan_ver", "alerts_on", "profiles_on",
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
-                  "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "ov_last", "onboard",
+                  "alerts_off", "alert_cpu", "alert_gpu", "alert_v", "ov_preset", "ov_custom", "ov_last", "onboard",
                   "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "ov_side", "monitor", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha",
@@ -704,6 +704,11 @@ class Settings:
             for k in self.EXTRA_KEYS:
                 if k in raw:
                     cfg[k] = raw[k]
+            if raw and raw.get("alert_v") != 2:     # 1.43.0: 96 / 88 °C came too late; a limit the user chose stays
+                for k, old in (("alert_cpu", 96), ("alert_gpu", 88)):
+                    if cfg[k] == old:
+                        cfg[k] = self.DEFAULTS[k]
+                cfg["alert_v"] = 2
             if raw:                                 # a number an older file does not know was shown
                 cfg["show"] = {k: True for k in Metrics.KEYS}
             for k in raw:                           # the second graph overlay of 1.41 and older: _clean puts it into the first
@@ -776,7 +781,7 @@ class Settings:
             cfg["ui_accent"] = "blue"
         if not isinstance(cfg["font"], str) or not cfg["font"].strip() \
                 or len(cfg["font"]) > 64 or any(ord(c) < 32 for c in cfg["font"]):
-            cfg["font"] = "Cascadia Mono"
+            cfg["font"] = "Consolas"
         for k in ("weight", "label_weight"):
             if cfg[k] not in ("normal", "bold"):
                 cfg[k] = "bold"
@@ -799,8 +804,8 @@ class Settings:
         cfg["bar_open"] = cfg.get("bar_open") is True
         if cfg.get("ov_side") not in ("left", "center", "right"):
             cfg["ov_side"] = ""
-        if cfg["font"] == "Consolas":                    # 1.43.0: the overlays' one font (there was no choice of it any more)
-            cfg["font"] = "Cascadia Mono"
+        if cfg["font"] == "Cascadia Mono":               # the first builds of 1.43.0; the bar has its own font again
+            cfg["font"] = "Consolas"
         cfg["on"] = bool(cfg["on"])
         # settings of older versions that nothing reads any more (1.42.0: games are always recorded, the overlay is on or off)
         for k in ("sessions_on", "driver_asked", "show_mode", "hotkey_secs", "hud_style", "hud_mode",
@@ -823,7 +828,7 @@ class Settings:
         ao = cfg.get("alerts_off")
         from lmonitor.engine.sessions import Alerts  # a later part: imported when used
         cfg["alerts_off"] = sorted({g for g in ao if g in Alerts.GROUPS}) if isinstance(ao, list) else []
-        for k, lo, hi, dv in (("alert_cpu", 80, 100, 96), ("alert_gpu", 75, 95, 88)):
+        for k, lo, hi, dv in (("alert_cpu", 80, 100, 90), ("alert_gpu", 75, 95, 85)):
             v = cfg.get(k)
             cfg[k] = int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else dv
         cfg["ui_solid"] = cfg.get("ui_solid") is True

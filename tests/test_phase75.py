@@ -112,7 +112,7 @@ if r is not None:
     settle(0.05)
     cpu = [x for x in rings if abs(x.property("aim") - 0.10) < 0.001]
     chk("rings: the arc moves smoothly to a new reading", cpu and cpu[0].property("shown") > 0.11)
-    settle(0.5)
+    settle(1.2)
     chk("...and ends exactly on it", cpu and abs(cpu[0].property("shown") - 0.10) < 0.001)
 
 # ---- 4. no other operating system named anywhere

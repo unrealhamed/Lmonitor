@@ -88,7 +88,7 @@ a.configure(["nope"], 500, 10)
 chk("Alerts.configure: unknown groups dropped, limits kept in range",
     "nope" not in a.off and E.Alerts.CPU_RANGE[0] <= a.cpu_hot <= E.Alerts.CPU_RANGE[1] and E.Alerts.GPU_RANGE[0] <= a.gpu_hot <= E.Alerts.GPU_RANGE[1])
 d = E.Settings.DEFAULTS
-chk("settings: alerts_off / alert_cpu / alert_gpu", d.get("alerts_off") == [] and d.get("alert_cpu") == 96 and d.get("alert_gpu") == 88)
+chk("settings: alerts_off / alert_cpu / alert_gpu", d.get("alerts_off") == [] and d.get("alert_cpu") == 90 and d.get("alert_gpu") == 85)
 chk("Hardware: a switch per warning and the two limits", all(x in hw for x in ('"alerts_off"', '"alert_cpu"', '"alert_gpu"')))
 # ---- Home: the tiles' three numbers stay on one line at fixed places; the laptop parts are strong in light mode
 lpq, lsq = read(*Q, "yourpc", "LivePanel.qml"), read(*Q, "yourpc", "LaptopScene.qml")

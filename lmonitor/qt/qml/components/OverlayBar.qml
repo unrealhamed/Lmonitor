@@ -30,6 +30,8 @@ Item {
     readonly property real k: (style.text || 11) / 11
     readonly property real a: (style.alpha === undefined ? 60 : style.alpha) / 100
     readonly property color warm: "#ffb14a"
+    readonly property string fontName: style.font_resolved || "Consolas"
+    component Tx: OverlayText { font.family: bar.fontName; glass: bar.a }
     readonly property int px: Math.round(12 * k)
     readonly property int bigPx: Math.round(16 * k)
     readonly property int labelPx: Math.max(8, Math.round(10 * k))
@@ -37,7 +39,8 @@ Item {
     readonly property int padX: Math.round((horizontal ? 13 : 0) * k)
     readonly property int padY: Math.round((horizontal ? 5 : 0) * k)
     readonly property var cause: simple && model.cause ? model.cause : null
-    readonly property bool alarm: simple && (cause !== null || (model.off || []).length > 0)
+    // a closed bar glows on only for heat: a busy part is no danger, and nothing on the closed bar would say why it glows
+    readonly property bool alarm: simple && (cause !== null || (model.off || []).some(function (x) { return bar.open || /temp|hot/.test(x) }))
     readonly property bool graphOn: !simple && !!model.graph && model.graph.length > 1
 
     // ---- the glass, and its place in the window
@@ -130,11 +133,11 @@ Item {
                         Row {
                             id: inner
                             x: cell.lead; spacing: Math.round(6 * bar.k); anchors.verticalCenter: parent.verticalCenter
-                            OverlayText { text: model.name; color: model.name === "FPS" ? Qt.rgba(1, 1, 1, 0.78) : model.tint; glass: bar.a
+                            Tx { text: model.name; color: model.name === "FPS" ? Qt.rgba(1, 1, 1, 0.78) : model.tint
                                           font.pixelSize: bar.labelPx; font.weight: Font.Bold; anchors.baseline: vals.baseline }
                             // as wide as its widest text of the last seconds: the bar does not step sideways each time a
                             // number gets or loses a digit (98% <-> 100%)
-                            OverlayText { id: vals; text: model.html; textFormat: Text.StyledText; glass: bar.a
+                            Tx { id: vals; text: model.html; textFormat: Text.StyledText
                                    property real held: 0
                                    function hold() {
                                        if (bar.still || implicitWidth >= held || held - implicitWidth > bar.px * 1.3) { held = implicitWidth; shrink.stop() }
@@ -157,10 +160,10 @@ Item {
                 FrameGraph {
                     still: bar.still; x: Math.round(17 * bar.k); width: Math.round(78 * bar.k); height: parent.height
                     values: bar.horizontal && bar.graphOn ? bar.model.graph : []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
-                    color: (bar.model.off || []).indexOf("ft") >= 0 ? bar.warm : "white"; lineWidth: 1.3 * bar.k
+                    color: "white"; lineWidth: 1.3 * bar.k
                 }
             }
-            Item {                               // why it opened: the name of the part and one plain word
+            Item {                               // why it opened: the part and its number
                 id: why
                 property var c: null             // stays while the bar closes over it
                 Connections { target: bar; function onCauseChanged() { if (bar.cause) why.c = bar.cause } }
@@ -168,9 +171,8 @@ Item {
                 visible: bar.cause !== null; width: visible ? whyRow.width + 17 * bar.k : 0; height: parent.height
                 Split { x: Math.round(8 * bar.k); anchors.verticalCenter: parent.verticalCenter }
                 Row { id: whyRow; x: Math.round(17 * bar.k); anchors.verticalCenter: parent.verticalCenter; spacing: Math.round(6 * bar.k)
-                      OverlayText { visible: text !== ""; text: why.c ? why.c.label : ""; color: why.c ? why.c.color : "white"; glass: bar.a; font.pixelSize: bar.labelPx; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
-                      OverlayText { visible: text !== ""; text: why.c ? why.c.value : ""; color: bar.warm; glass: bar.a; font.pixelSize: bar.px; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
-                      OverlayText { text: why.c ? Tr.t(why.c.word) : ""; color: bar.warm; glass: bar.a; font.family: Tr.lang === "fa" ? Tokens.font : "Cascadia Mono"; font.pixelSize: bar.px; anchors.verticalCenter: parent.verticalCenter } }
+                      Tx { visible: text !== ""; text: why.c ? why.c.label : ""; color: why.c ? why.c.color : "white"; font.pixelSize: bar.labelPx; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
+                      Tx { visible: text !== ""; text: why.c ? why.c.value : ""; color: bar.warm; font.pixelSize: bar.px; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter } }
             }
         }
     }
@@ -196,9 +198,9 @@ Item {
                     x: 1; y: first ? Math.round(6 * bar.k) : 1; width: 2; height: parent.height - y - (last ? Math.round(6 * bar.k) : 0)
                     color: model.off ? bar.warm : model.tint; opacity: 0.9
                 }
-                OverlayText { x: Math.round(10 * bar.k); text: model.name; color: model.tint; glass: bar.a; font.pixelSize: Math.max(8, Math.round(9 * bar.k)); font.weight: Font.Bold; font.letterSpacing: 0.6
+                Tx { x: Math.round(10 * bar.k); text: model.name; color: model.tint; font.pixelSize: Math.max(8, Math.round(9 * bar.k)); font.weight: Font.Bold; font.letterSpacing: 0.6
                               anchors.baseline: vv.baseline }
-                OverlayText { id: vv; x: Math.round(18 * bar.k) + col.nameW; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: index === 0 ? Math.round(bar.k) : 0; text: model.html; textFormat: Text.StyledText; glass: bar.a
+                Tx { id: vv; x: Math.round(18 * bar.k) + col.nameW; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: index === 0 ? Math.round(bar.k) : 0; text: model.html; textFormat: Text.StyledText
                               font.pixelSize: model.name === "FPS" ? Math.round(18 * bar.k) : Math.round(13 * bar.k) }
             }
         }
@@ -209,7 +211,7 @@ Item {
             FrameGraph {
                 still: bar.still; x: Math.round(10 * bar.k); y: Math.round(4 * bar.k); width: glass.width - 20 * bar.k; height: Math.round(20 * bar.k)
                 values: stripGraph.visible ? bar.model.graph : []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
-                color: (bar.model.off || []).indexOf("ft") >= 0 ? bar.warm : "white"; lineWidth: 1.3 * bar.k
+                color: "white"; lineWidth: 1.3 * bar.k
             }
         }
     }

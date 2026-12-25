@@ -35,7 +35,7 @@ ALTS = {
     "refresh": [2, 5], "layout": ["v"], "ov_design": ["card"], "card_size": [80, 160], "card_alpha": [0, 100],
     "text": [8, 18], "graph": [50, 200], "alpha": [40, 100], "look": ["glass"], "bg": [k for k, _, _ in _T.OVERLAY_BGS if k != "black"],
     "net_unit": ["bits"], "ui_mode": [m for m in _T.UI_MODES if m != "light"], "ui_accent": [a[0] for a in _T.UI_ACCENTS if a[0] != "blue"],
-    "language": ["fa"], "font": ["Cascadia Mono"],
+    "language": ["fa"], "font": ["Consolas"],
     "weight": ["normal"], "label_weight": ["normal"], "value_color": [k for k, _, _ in _T.VALUE_COLORS if k != "white"],
     "hud_items": [["fps", "c_use"]], "hud_pos": ["bl", "br", "tl"], "hud_size": ["s", "l"], "bar_open": [True],
     "hud_theme": ["toxic"], "hud_alpha": [30, 100],

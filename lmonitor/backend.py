@@ -1613,30 +1613,23 @@ class Backend:
         if self._watch is None:
             self._watch = OverlayWatch()
         w, snap, live, S = self._watch, self.telemetry.snap or {}, self._hud_live or {}, self.settings
-        vals = {k: snap.get(k) for k in ("c_temp", "g_temp", "g_hot", "r_use", "g_mem")}
-        vals.update({k: live[k] for k in ("g_temp", "g_hot", "r_use") if live.get(k) is not None})
-        cur = self.fps.current() if self.fps.alive else None
-        f = self.fps.frame_window(cur[0], w.frames_at) if cur else None
-        w.frames(cur[0] if cur else None, f["ms"] if f else (), now)
-        w.frames_at = f["last"] if f else time.time()
-        shown = self.overlay_model.shown_frames
-        vals["fps"] = None if not cur else shown[1] if shown and time.monotonic() - shown[0] < 1.0 else live.get("fps")
+        vals = {k: snap.get(k) for k in w.LABELS}
+        vals.update({k: live[k] for k in ("g_temp", "g_hot", "r_use", "c_use", "g_use") if live.get(k) is not None})
         self.off_now = frozenset(w.look(vals, now, S["alert_cpu"], S["alert_gpu"], S["alerts_off"]))
         self.off_vals = vals
 
     off_vals = {}
 
     def overlay_cause(self):
-        """What the smart bar says while it is open by itself: {"label", "color", "value", "word"} or None."""
+        """What the smart bar says while it is open by itself: {"key", "label", "value", "color"} or None."""
         w = self._watch
         return self.cause_of(w.cause, self.off_vals) if w is not None and w.cause else None
 
     def cause_of(self, key, vals):
-        label, word = OverlayWatch.WORDS[key]
-        gc = self.group_colors()
-        v = vals.get(key)
-        value = "%.0f°C" % v if key in ("c_temp", "g_temp", "g_hot") and v is not None else "%.0f%%" % v if key == "r_use" and v is not None else ""
-        return {"key": key, "label": label, "value": value, "word": word, "color": gc.get("GPU" if key == "g_mem" else label, Theme.WHITE)}
+        """The part and its number, nothing more: the colour says that it is off."""
+        label, v = OverlayWatch.LABELS[key], OverlayWatch.reading(key, vals)
+        value = "" if v is None else "%.0f%s" % (v, "°C" if key in OverlayWatch.HEAT else "%")
+        return {"key": key, "label": label, "value": value, "color": self.group_colors().get("GPU" if key == "g_mem" else label, Theme.WHITE)}
 
     OVERLAY_TAGS = {"avg": "avg", "low": "1% Low", "g_hot": "hot", "r_swap": "swap"}
     OVERLAY_PREFIX = ("Avg ", "1%Low ", "Swap ")
@@ -1726,12 +1719,14 @@ class Backend:
         simple = om.simple if simple is None else simple
         off = self.off_now if off is None else off
         show, gc = (show if show is not None else om.show if simple else self.settings.show), self.group_colors()
-        bad = {"r_amt": "r_use", "low": "ft" if simple else ""}
+        bad = {"r_amt": "r_use"}
         groups = []
         for gname, items in Metrics.ordered(self.settings["order"]):
             vis = [it for it in items if show.get(it[0])]
             if not vis:
                 continue
+            if not simple:                  # a very hot part whose temperature the user did not pick: shown while it lasts
+                vis += [it for it in items if it[0] in ("c_temp", "g_temp") and it[0] in off and not show.get(it[0])]
             rows = []
             for key, label, _w in vis:
                 if key == "graph":
@@ -1775,7 +1770,7 @@ class Backend:
         rest_view["card"]["reads"] = True
         simple = dict(OverlayPresets.simple_show(), low=True)
         # the Simple bar at the moment something is off: a hot processor
-        warm = self.overlay_view(t, simple, off=("c_temp",), simple=True, cause=self.cause_of("c_temp", {"c_temp": s["alert_cpu"]}))
+        warm = self.overlay_view(t, simple, off=("c_temp",), simple=True, cause=self.cause_of("c_temp", {"c_temp": OverlayWatch.CPU_HOT + 3}))
         return {"minimal": view(simple, True), "alert": warm,
                 "custom": view(own), "card": view(OverlayModel.CARD_SHOW),
                 "idle": rest_view}
@@ -1794,8 +1789,8 @@ class Backend:
             c = colors[i % len(colors)]
             it = {"key": key, "title": title, "unit": unit, "color": c, "late_ms": 0.0, "off": False}
             if key == "fans":
-                lines = [{"name": f, "series": OverlaySample.series(f, n), "color": colors[(i + j) % len(colors)]}
-                         for j, (f, _) in enumerate(OverlaySample.FANS)]
+                lines = [{"name": f, "series": OverlaySample.series(f, n), "color": colors[(i + j) % len(colors)], "text": "%d" % rpm}
+                         for j, (f, rpm) in enumerate(OverlaySample.FANS)]
                 it["text"] = "%d" % max(v for _, v in OverlaySample.FANS)
             else:
                 lines = [{"series": OverlaySample.series(key, n)}]
@@ -2044,7 +2039,9 @@ class Backend:
         for j, n in enumerate(names):
             ser = list(series.get(n) or [None] * slots)
             seen += [v for v in ser if v is not None]
-            lines.append({"name": OverlayModel.fan_label(n), "series": ser, "color": colors[(i + j) % len(colors)]})
+            v = dict(now_list).get(n)
+            lines.append({"name": OverlayModel.fan_label(n), "series": ser, "color": colors[(i + j) % len(colors)],
+                          "text": "--" if v is None else "%d" % round(v)})
         cur = dict(now_list)
         turning = [cur[n] for n in names if cur.get(n) is not None]
         text = "%d" % round(max(turning)) if turning else "--"          # 1.43.0: one number, the fastest fan's

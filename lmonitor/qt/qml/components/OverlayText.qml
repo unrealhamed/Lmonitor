@@ -2,13 +2,13 @@ import QtQuick
 import QtQuick as Q
 import "."                      // components/Text.qml: upright text in Persian
 
-// A text on an overlay (1.43.0): one typeface with digits of one width. The clearer the glass behind it, the stronger
+// A text on an overlay (1.43.0): digits of one width; the typeface is the look's own. The clearer the glass behind it, the stronger
 // its soft dark shadow, so a number stays readable over a bright game with no background at all.
 Text {
     id: ot
     property real glass: 1                       // how solid the background is, 0..1
     readonly property real help: Math.max(0, 1 - glass / 0.5)
-    font.family: "Cascadia Mono"
+    font.family: "Segoe UI Variable"             // the Dashboard's; the bar and the graphs set theirs
     font.features: ({"tnum": 1})
     color: "white"
     style: help > 0 ? Text.Outline : Text.Normal

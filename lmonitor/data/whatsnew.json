@@ -4,8 +4,8 @@
   {"version": "1.43.0", "items": [
    {"page": "Overlay", "spot": ["looks"], "icon": "overlay",
     "title": ["New overlays in one style", "اورلی‌های تازه، همه یک‌شکل"],
-    "text": ["Four new looks in dark glass. They stay quiet: when something is off, only that number turns orange.",
-             "چهار ظاهر تازه با شیشه‌ی تیره. آرام می‌مانند و وقتی چیزی عادی نیست، فقط همان عدد نارنجی می‌شود."]},
+    "text": ["Four new looks in dark glass. They stay quiet: when a part gets too hot or too busy, only that number turns orange.",
+             "چهار ظاهر تازه با شیشه‌ی تیره. آرام می‌مانند و وقتی قطعه‌ای خیلی داغ یا پرکار شود، فقط همان عدد نارنجی می‌شود."]},
    {"page": "Home", "spot": ["nav"], "icon": "spark",
     "title": ["Livelier glass", "شیشه‌ی زنده‌تر"],
     "text": ["The panels now carry a soft light in the colour you chose. You can change it in Settings.",
