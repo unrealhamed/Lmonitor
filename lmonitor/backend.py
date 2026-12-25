@@ -1612,24 +1612,18 @@ class Backend:
         self._watch_t = now
         if self._watch is None:
             self._watch = OverlayWatch()
-        w, snap, live, S = self._watch, self.telemetry.snap or {}, self._hud_live or {}, self.settings
-        vals = {k: snap.get(k) for k in w.LABELS}
-        vals.update({k: live[k] for k in ("g_temp", "g_hot", "r_use", "c_use", "g_use") if live.get(k) is not None})
+        w, S = self._watch, self.settings
+        vals = {k: (self.telemetry.snap or {}).get(k) for k in w.GROUP}
+        # the graph overlay's own readings (4 a second), only while they are being read: they stand still when it is off
+        if 0 <= time.time() - self._hud_t < 2.0:
+            vals.update({k: v for k, v in (self._hud_live or {}).items() if k in w.GROUP and v is not None})
+        # and the numbers the bar shows: the one that turns orange is the one that is compared
+        if 0 <= now - self._sys_ok < 3.0:
+            for k in ("c_use", "c_temp", "g_use", "g_temp", "g_hot", "r_use"):
+                m = re.match(r"(\d+)", self._sys_cache.get(k, ("",))[0])
+                if m:
+                    vals[k] = float(m.group(1))
         self.off_now = frozenset(w.look(vals, now, S["alert_cpu"], S["alert_gpu"], S["alerts_off"]))
-        self.off_vals = vals
-
-    off_vals = {}
-
-    def overlay_cause(self):
-        """What the smart bar says while it is open by itself: {"key", "label", "value", "color"} or None."""
-        w = self._watch
-        return self.cause_of(w.cause, self.off_vals) if w is not None and w.cause else None
-
-    def cause_of(self, key, vals):
-        """The part and its number, nothing more: the colour says that it is off."""
-        label, v = OverlayWatch.LABELS[key], OverlayWatch.reading(key, vals)
-        value = "" if v is None else "%.0f%s" % (v, "°C" if key in OverlayWatch.HEAT else "%")
-        return {"key": key, "label": label, "value": value, "color": self.group_colors().get("GPU" if key == "g_mem" else label, Theme.WHITE)}
 
     OVERLAY_TAGS = {"avg": "avg", "low": "1% Low", "g_hot": "hot", "r_swap": "swap"}
     OVERLAY_PREFIX = ("Avg ", "1%Low ", "Swap ")
@@ -1710,7 +1704,7 @@ class Backend:
             out["__graph"] = good["__graph"]
         return out, last
 
-    def overlay_view(self, texts, show=None, off=None, cause=None, simple=None):
+    def overlay_view(self, texts, show=None, off=None, simple=None):
         """Compose what the bar draws: groups in the user's order, only the
         items that are switched on. Plain data (no colors resolved by the UI).
         show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's.
@@ -1725,8 +1719,13 @@ class Backend:
             vis = [it for it in items if show.get(it[0])]
             if not vis:
                 continue
-            if not simple:                  # a very hot part whose temperature the user did not pick: shown while it lasts
-                vis += [it for it in items if it[0] in ("c_temp", "g_temp") and it[0] in off and not show.get(it[0])]
+            hot = {k for k in off if OverlayWatch.GROUP[k] == gname.lower()}
+            if hot:                         # while a part is off: its load and temperature side by side, also when not picked
+                extra = {k for k in hot.union(OverlayWatch.PAIR[gname]) if not show.get(k)}
+                if extra - set(texts):      # not read for the bar: from the window's own readings
+                    texts = dict(self.overlay_model.from_snap(self.telemetry.snap or {}), **texts)
+                extra = {k for k in extra if k in texts and texts[k][0] != "--"}
+                vis = [it for it in items if show.get(it[0]) or it[0] in extra]
             rows = []
             for key, label, _w in vis:
                 if key == "graph":
@@ -1748,7 +1747,7 @@ class Backend:
         card = {k: Backend.overlay_dash(texts.get(k, ("--", None))[0]) for k in OverlayModel.CARD_KEYS if k != "graph"}
         game = not re.search(r"N/A|--|—", texts.get("fps", ("--", None))[0])
         card.update(game=game, reads=bool(self.fps.alive))
-        return {"groups": groups, "graph": texts.get("__graph"), "card": card, "simple": simple, "off": sorted(off), "cause": cause,
+        return {"groups": groups, "graph": texts.get("__graph"), "card": card, "simple": simple, "off": sorted(off),
                 "graph_gap": texts.get("__graph_gap", 0.0), "graph_ms": texts.get("__graph_ms", 0.0)}
 
     # ---- the Overlay page's fixed previews (1.41.1): sample numbers in the user's own choice, order and colours
@@ -1770,7 +1769,7 @@ class Backend:
         rest_view["card"]["reads"] = True
         simple = dict(OverlayPresets.simple_show(), low=True)
         # the Simple bar at the moment something is off: a hot processor
-        warm = self.overlay_view(t, simple, off=("c_temp",), simple=True, cause=self.cause_of("c_temp", {"c_temp": OverlayWatch.CPU_HOT + 3}))
+        warm = self.overlay_view(dict(t, c_use=("92%", None), c_temp=("%d°C" % (OverlayWatch.CPU_HOT + 3), None)), simple, off=("c_temp",), simple=True)
         return {"minimal": view(simple, True), "alert": warm,
                 "custom": view(own), "card": view(OverlayModel.CARD_SHOW),
                 "idle": rest_view}

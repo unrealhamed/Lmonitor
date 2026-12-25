@@ -241,6 +241,23 @@ class WinApi:
         cls.user32.SetWindowPos(h, -1, 0, 0, 0, 0, 0x13)
 
     @classmethod
+    def front_hides(cls, h):
+        """Is the program in front "always on top" too, and does it lie over the whole window h? (full-screen benchmarks such as
+        FurMark put themselves above every overlay when they start). Cheap: two windows are looked at."""
+        try:
+            u = cls.user32
+            u.GetForegroundWindow.restype = wintypes.HWND
+            u.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+            f = u.GetForegroundWindow()
+            if not f or f == h or not u.GetWindowLongW(f, -20) & 0x8:          # GWL_EXSTYLE, WS_EX_TOPMOST
+                return False
+            a, b = wintypes.RECT(), wintypes.RECT()
+            return bool(u.GetWindowRect(f, ctypes.byref(a)) and u.GetWindowRect(h, ctypes.byref(b))
+                        and a.left <= b.left and a.top <= b.top and a.right >= b.right and a.bottom >= b.bottom)
+        except Exception:
+            return False
+
+    @classmethod
     def covered(cls, h):
         """Is a visible window of another program above this one and over it? Then (and only
         then) the overlay is put on top again - changing the order of windows every 5 s

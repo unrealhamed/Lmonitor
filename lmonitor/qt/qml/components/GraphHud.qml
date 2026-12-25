@@ -2,10 +2,11 @@ import QtQuick
 import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
-// The graph overlay (1.43.0: capsules). One capsule for each chart - its name, its line, its number - under each other, with
-// nothing behind them; they are one window, so they move together. What is off: a soft orange glow behind that capsule only,
-// and its line and number turn orange. Fans: a taller capsule with a row for each fan, so two fans are always
-// two lines (their speeds are nearly the same: in one plot they lay on each other). Its words are English in both languages. Used by the real overlay window AND the settings preview (sample lines, animate: false).
+// The graph overlay (1.43.0: capsules). One capsule for each part of the PC - FPS, graphics card, processor, RAM, fans - with
+// a row for each of its charts: name, line, number (user, 2026-12-25: what belongs together stands together). The parts stand
+// in the order the user picked them, with nothing behind them; they are one window, so they move together. What is off: a soft
+// orange glow behind that capsule, and only the line and number of that row turn orange. Its words are English in both
+// languages. Used by the real overlay window AND the settings preview (sample lines, animate: false).
 // info:  {items: [{key, title, unit, text, series, lines, max, color, off}], accent}
 // style: backend.settings (hud_* keys)
 // Motion "smooth": a new reading is drawn outside the plot and slides in at a constant speed (SlidePlot), one step with every picture of
@@ -44,72 +45,85 @@ Item {
     readonly property string numFont: "Bahnschrift"      // Windows' condensed "DIN" face
     readonly property int margin: px(12)                 // room for the shadow and the glow
     readonly property int gap: px(5)
-    readonly property int capH: px(34)
-    readonly property int fansH: px(50)
-    function heightOf(i) { return keys[i] === "fans" ? fansH : capH }
+    readonly property int rowH: px(25)
+    readonly property int padY: px(6)
+    // the parts, each with its charts: [["fps", "ft"], ["g_temp", "g_use"], ...]
+    readonly property var parts: {
+        var out = [], at = {}
+        for (var i = 0; i < keys.length; ++i) {
+            var q = keys[i] === "fps" || keys[i] === "ft" ? "fps" : keys[i] === "fans" ? "fans" : keys[i].charAt(0)
+            if (at[q] === undefined) { at[q] = out.length; out.push([]) }
+            out[at[q]].push(keys[i])
+        }
+        return out
+    }
+    // fans always have room for two rows: the size comes from the settings only, never from the readings
+    function heightOf(i) { return (parts[i][0] === "fans" ? 2 : parts[i].length) * rowH + 2 * padY }
     function topOf(i) { var y = margin; for (var j = 0; j < i; ++j) y += heightOf(j) + gap; return y }
     readonly property real glassX: margin
-    readonly property real glassW: px(280)
-    readonly property real glassH: topOf(keys.length) - gap - margin
+    readonly property real glassW: px(290)
+    readonly property real glassH: topOf(parts.length) - gap - margin
     implicitWidth: glassW + 2 * margin
     implicitHeight: glassH + 2 * margin
     width: implicitWidth; height: implicitHeight
 
-    // one entry per chosen chart, even before the first numbers arrive
-    function itemFor(i) {
-        var list = info && info.items ? info.items : []
-        for (var j = 0; j < list.length; ++j) if (list[j].key === keys[i]) return list[j]
-        return {key: keys[i], title: "", unit: "", text: "--", series: [], max: 100, color: accent, off: false}
+    // the rows of a part: one entry per chosen chart, even before the first numbers arrive; one per fan
+    function rowsOf(i) {
+        var list = info && info.items ? info.items : [], out = []
+        for (var n = 0; n < parts[i].length; ++n) {
+            var it = {key: parts[i][n], title: "", unit: "", text: "--", series: [], max: 100, color: accent, off: false}
+            for (var j = 0; j < list.length; ++j) if (list[j].key === parts[i][n]) it = list[j]
+            var fans = it.key === "fans" && it.lines ? it.lines : []
+            if (fans.length > 1 && fans.length < 4)
+                for (var f = 0; f < fans.length; ++f)
+                    out.push({title: "Fan " + fans[f].name, unit: it.unit, text: fans[f].text, series: fans[f].series, max: it.max, color: fans[f].color, late_ms: it.late_ms})
+            else out.push(it)
+        }
+        return out
     }
 
     Repeater {
-        model: hud.keys.length
+        model: hud.parts.length
         Item {
             id: tile
-            readonly property var it: hud.itemFor(index)
-            readonly property bool off: it.off === true
-            readonly property color c: off ? hud.warm : it.color || hud.accent
+            readonly property int nr: index
+            readonly property var rows: hud.rowsOf(index)
+            readonly property bool off: rows.some(function (x) { return x.off === true })
             x: hud.margin; y: hud.topOf(index); z: off ? -1 : 0       // its glow stays behind the others
             width: hud.glassW; height: hud.heightOf(index)
-            readonly property int nr: index
-            // the rows in this capsule: one, or one for each fan (more than three: one row, all lines in it)
-            readonly property int fans: it.key === "fans" && it.lines ? it.lines.length : 0
-            readonly property int rows: fans > 1 && fans < 4 ? fans : 1
-            OverlayGlass { anchors.fill: parent; radius: Math.min(height / 2, hud.capH / 2); k: hud.k; alpha: hud.alpha; alarm: tile.off; still: !hud.animate }
+            OverlayGlass { anchors.fill: parent; radius: Math.min(height / 2, hud.px(18)); k: hud.k; alpha: hud.alpha; alarm: tile.off; still: !hud.animate }
             Repeater {
-                model: tile.rows
+                model: tile.rows.length
                 Item {
                     id: line
-                    readonly property var fan: tile.rows > 1 ? tile.it.lines[index] : null
-                    readonly property color c: tile.off ? hud.warm : fan ? fan.color : tile.c
-                    readonly property string value: String(fan ? fan.text : tile.it.text)
-                    readonly property bool none: value === "--"
-                    readonly property real pad: tile.rows > 1 ? hud.px(5) : 0
-                    width: tile.width; height: (tile.height - 2 * pad) / tile.rows; y: pad + index * height
+                    readonly property var it: tile.rows[index] || ({})
+                    readonly property color c: it.off === true ? hud.warm : it.color || hud.accent
+                    readonly property bool none: String(it.text) === "--"
+                    width: tile.width; height: (tile.height - 2 * hud.padY) / tile.rows.length; y: hud.padY + index * height
                     OverlayText {
                         x: hud.px(14); width: hud.px(84); anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
-                        text: line.fan ? "Fan " + line.fan.name : tile.it.title || ""; color: line.c; glass: hud.alpha
+                        text: line.it.title || ""; color: line.c; glass: hud.alpha
                         font.family: Tokens.font; font.pixelSize: hud.px(12); font.weight: Font.Bold
                     }
                     SlidePlot {
-                        objectName: "hudPlot" + (tile.nr + index * 100)        // read by the smoothness test
-                        x: hud.px(102); width: hud.px(98); height: Math.min(hud.px(21), line.height - hud.px(3)); anchors.verticalCenter: parent.verticalCenter
-                        series: line.fan ? line.fan.series : tile.it.series || []; lines: line.fan ? null : tile.it.lines || null
-                        max: tile.it.max || 100; ink: line.c; plain: tile.off; lineWidth: 1.6 * hud.k
-                        points: hud.points; extra: hud.extra; slotMs: hud.slotMs; endMs: hud.endMs; delayMs: hud.delayMs + (tile.it.late_ms || 0)
+                        objectName: "hudPlot" + (tile.nr * 10 + index)        // read by the smoothness test
+                        x: hud.px(102); width: hud.px(94); height: Math.min(hud.px(20), line.height - hud.px(4)); anchors.verticalCenter: parent.verticalCenter
+                        series: line.it.series || []; lines: line.it.lines || null
+                        max: line.it.max || 100; ink: line.c; plain: line.it.off === true; lineWidth: 1.6 * hud.k
+                        points: hud.points; extra: hud.extra; slotMs: hud.slotMs; endMs: hud.endMs; delayMs: hud.delayMs + (line.it.late_ms || 0)
                         nowMs: hud.nowMs; moving: hud.smooth
                     }
                     OverlayText {                            // no reading: one quiet dash
                         id: num
                         anchors.right: unit.left; anchors.verticalCenter: parent.verticalCenter
-                        text: line.none ? "\u2014" : line.value; color: tile.off ? hud.warm : line.none ? Qt.rgba(1, 1, 1, 0.5) : "white"; glass: hud.alpha
-                        font.family: hud.numFont; font.pixelSize: hud.px(line.fan ? 14 : 16); font.weight: Font.DemiBold
+                        text: line.none ? "\u2014" : line.it.text; color: line.it.off === true ? hud.warm : line.none ? Qt.rgba(1, 1, 1, 0.5) : "white"; glass: hud.alpha
+                        font.family: hud.numFont; font.pixelSize: hud.px(19); font.weight: Font.Bold
                     }
                     OverlayText {
                         id: unit
                         anchors.right: parent.right; anchors.rightMargin: hud.px(14); anchors.baseline: num.baseline
-                        text: line.none ? "" : (tile.it.unit === "%" || tile.it.unit === "°C" || !tile.it.unit ? "" : " ") + (tile.it.unit || "")
-                        color: tile.off ? hud.warm : Qt.rgba(1, 1, 1, 0.66); glass: hud.alpha; font.family: hud.numFont; font.pixelSize: hud.px(11)
+                        text: line.none ? "" : (line.it.unit === "%" || line.it.unit === "°C" || !line.it.unit ? "" : " ") + (line.it.unit || "")
+                        color: line.it.off === true ? hud.warm : Qt.rgba(1, 1, 1, 0.66); glass: hud.alpha; font.family: hud.numFont; font.pixelSize: hud.px(12)
                     }
                 }
             }

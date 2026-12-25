@@ -58,7 +58,7 @@ chk("recording stopping is a change", T.Tools._signature(t, "sessions") != s1)
 # ---- 4. overlay bar timer: 40 ms only when needed
 sp = ov[ov.index("    def _sync_poll(self):"):ov.index("    # ---- monitor / geometry")]
 chk("bar timer: F9 is always watched, 20 times a second (1.42.0)", "setInterval(50)" in sp and "f9_on" not in ov)
-chk("stay-on-top check by time (every 5 s), not by tick count", "now - getattr(self, \"_top_t\", 0.0) >= 5.0" in ov)
+chk("stay-on-top check by time (every 5 s), not by tick count", "TOP_EVERY, FRONT_EVERY = 5.0, 0.25" in ov and "_ticks" not in ov)
 
 # ---- 5. dev control (source runs only) answers with Main.qml's ids; the guard stays
 chk("dev control uses the window's own QML context", "QQmlEngine.contextForObject(win)" in app)

@@ -664,7 +664,7 @@ class Bridge(QObject):
                     # 1.30.1: while a game draws, the sensors of the bar are read every 0.5 s too
                     texts = b.overlay_read(game=bool(fps_in_bar and self._bar_game))
                     self._last_texts = texts
-                    self._overlay_sampled.emit(b.overlay_view(texts, cause=b.overlay_cause()))
+                    self._overlay_sampled.emit(b.overlay_view(texts))
                     # FPS in the bar: 5 times a second while a game draws frames, so the number and
                     # its graph move steadily (the reading itself is cheap - frames are already in
                     # memory). No game (FPS "N/A"): at the normal pace (1.29.0: it was 5 times a

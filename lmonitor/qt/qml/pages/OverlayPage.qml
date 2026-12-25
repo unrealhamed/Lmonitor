@@ -183,7 +183,7 @@ Item {
                         visible: page.look === "minimal"; width: parent.width; height: visible ? sbRows.height : 0
                         Column { id: sbRows; width: parent.width
                             Head { icon: "spark"; title: "A bar that speaks up when it matters"
-                                   note: "Most of the time you only see FPS and 1% Low. When a part gets very hot or is completely busy, it opens for a few seconds, shows that number, and closes again." }
+                                   note: "Most of the time you only see FPS and 1% Low. When a part gets very hot or is completely busy, it opens, shows that part's load and temperature, and closes when all is normal again." }
                             ListRow { title: "Always open"; note: "All four numbers stay on the screen."
                                       ToggleSwitch { checked: page.s.bar_open === true; onToggled: function (v) { backend.setSetting("bar_open", v) } } }
                         }
@@ -422,6 +422,8 @@ Item {
                                                      : "While such a game is open, the CPU's temperature, power and speed show \"—\". FPS, GPU, RAM and the overlay keep working.") } }
                         }
                     }
+                    Note { x: 4; width: parent.width - 8       // exclusive full screen (FurMark, some games): nothing outside the game can draw there
+                           text: Tr.t("The overlay does not show over a game? Choose \"Borderless\" or \"Windowed\" in the game's display settings. A few programs take the whole screen for themselves, and then no window can stand over them.") }
                 }
             }
             ConfirmButton { objectName: "overlayReset"; anchors.horizontalCenter: parent.horizontalCenter; small: true; danger: true

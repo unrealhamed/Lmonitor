@@ -59,8 +59,8 @@ Item {
             id: side
             x: card.px(106); y: card.px(11); width: card.glassW - x - card.px(12); height: card.px(82)
             Label { id: fps; visible: card.game; text: card.whole(card.d.fps, ""); color: "white"
-                    font.pixelSize: card.px(24); font.weight: Font.DemiBold; y: -card.px(3) }
-            Label { visible: card.game; x: fps.width + card.px(5); anchors.baseline: fps.baseline; text: "FPS"; color: Qt.rgba(1, 1, 1, 0.65); font.pixelSize: card.px(10); font.weight: Font.Bold }
+                    font.pixelSize: card.px(26); font.weight: Font.DemiBold; y: -card.px(3) }
+            Label { visible: card.game; x: fps.width + card.px(5); anchors.baseline: fps.baseline; text: "FPS"; color: Qt.rgba(1, 1, 1, 0.65); font.pixelSize: card.px(11); font.weight: Font.Bold }
             // never "no game" when the FPS just cannot be read
             Label { visible: !card.game; width: parent.width; height: card.px(26); verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap; lineHeight: 0.95
                     text: card.d.reads === false ? "FPS cannot be read" : "No game is open"; color: Qt.rgba(1, 1, 1, 0.72)
@@ -76,10 +76,10 @@ Item {
                         Rectangle { width: card.px(7); height: width; radius: width / 2; color: leg.alarm ? card.warm : modelData.tint; anchors.verticalCenter: parent.verticalCenter }
                         Label { x: card.px(13); text: modelData.name; color: Qt.rgba(1, 1, 1, 0.72); font.pixelSize: card.px(10); font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
                         // two columns, so each number keeps its place: the load, and the temperature (RAM has none)
-                        Label { anchors.right: parent.right; anchors.rightMargin: card.px(36); anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: card.px(12); font.weight: Font.DemiBold
+                        Label { anchors.right: parent.right; anchors.rightMargin: card.px(38); anchors.verticalCenter: parent.verticalCenter
+                                font.pixelSize: card.px(13); font.weight: Font.DemiBold
                                 text: card.whole(card.d[modelData.use], "%"); color: card.isOff([modelData.use]) ? card.warm : "white" }
-                        Label { visible: modelData.temp !== ""; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: card.px(12)
+                        Label { visible: modelData.temp !== ""; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: card.px(13)
                                 text: card.whole(card.d[modelData.temp], "°C"); color: card.isOff(modelData.hot) ? card.warm : Qt.rgba(1, 1, 1, 0.8) }
                     }
                 }

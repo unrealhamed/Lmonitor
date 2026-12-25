@@ -98,6 +98,29 @@ class _Slide:
             Logger.error("qt overlay slide")
 
 
+class _Top:
+    """Staying above a game. Changing the order of windows costs a game frames, so it is only done when something really lies
+    over the overlay: looked at every 5 s, and 4 times a second whether a full-screen program that is "always on top" itself
+    just came in front (1.43.0: FurMark hid the overlay for up to 5 s)."""
+    TOP_EVERY, FRONT_EVERY = 5.0, 0.25
+    _top_t = _front_t = 0.0
+
+    def _stay_on_top(self):
+        now = time.monotonic()
+        if self.win is None or now - self._front_t < self.FRONT_EVERY or not self.win.isVisible():
+            return
+        self._front_t = now
+        try:
+            h = int(self.win.winId())
+            if now - self._top_t < self.TOP_EVERY and not WinApi.front_hides(h):
+                return
+            self._top_t = now
+            if WinApi.covered(h):
+                WinApi.keep_on_top_hwnd(h)
+        except Exception:
+            pass
+
+
 class _Drag:
     """Moving an overlay with the mouse (1.42.0: the same for the bar, the dashboard and the graphs). Only while Lmonitor's own
     window is in front: put the mouse on the overlay and drag it. In a game, or with any other program in front, the mouse
@@ -151,7 +174,7 @@ class _Drag:
             self._grab_changed()
 
 
-class OverlayHost(QObject, _Slide, _Drag):
+class OverlayHost(QObject, _Slide, _Drag, _Top):
     def __init__(self, bridge, backend, parent=None):
         super().__init__(parent)
         self.bridge, self.b = bridge, backend
@@ -320,15 +343,7 @@ class OverlayHost(QObject, _Slide, _Drag):
             self.press()
         self._f9 = d
         self._grab_check()
-        now = time.monotonic()
-        if now - getattr(self, "_top_t", 0.0) >= 5.0 and self.win is not None and self.win.isVisible():
-            self._top_t = now
-            try:                                   # every 5 s: stay above a game window
-                h = int(self.win.winId())
-                if WinApi.covered(h):
-                    WinApi.keep_on_top_hwnd(h)
-            except Exception:
-                pass
+        self._stay_on_top()
 
     def hold_key(self):
         """A new key was just picked with this very press: count it as held until it is let go."""
@@ -360,7 +375,7 @@ def hud_place(x, y, w, h, area):
     return int(max(l, min(r - w, x))), int(max(t, min(b - h, y)))
 
 
-class HudHost(QObject, _Slide, _Drag):
+class HudHost(QObject, _Slide, _Drag, _Top):
     """The graph overlay's window: placement, click-through, a slide in and out
     (1.41.0; F9 is read by OverlayHost), and dragging (_Drag).
 
@@ -373,7 +388,6 @@ class HudHost(QObject, _Slide, _Drag):
         self.p = Settings.HUD_PREFIXES[index]    # "hud_"
         self.win = None
         self._drag_setup()
-        self._ticks = 0
         self.poll = QTimer(self)
         self.poll.setInterval(40)
         self.poll.timeout.connect(self._poll)
@@ -448,14 +462,7 @@ class HudHost(QObject, _Slide, _Drag):
 
     def _poll(self):
         self._grab_check()
-        self._ticks += 1
-        if self._ticks % 125 == 0 and self.win is not None and self.win.isVisible():
-            try:                                   # every 5 s: stay above a game window
-                h = int(self.win.winId())
-                if WinApi.covered(h):
-                    WinApi.keep_on_top_hwnd(h)
-            except Exception:
-                pass
+        self._stay_on_top()
 
     def _grab_changed(self):
         self.bridge.hudShownChanged()

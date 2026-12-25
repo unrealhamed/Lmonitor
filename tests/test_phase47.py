@@ -48,7 +48,8 @@ chk("Windows' own memory processes are skipped", "memory compression" in E.Sessi
 chk("CPU sensors every 2 s while a game runs", E.CpuReader.GAME_PERIOD == 2.0
     and "self.cpu._bg.period = (CpuReader.GAME_PERIOD if game_fps is not None" in read("lmonitor", "backend.py"))
 ov = read("lmonitor", "qt", "overlay.py")
-chk("overlays put on top again only when covered", ov.count("if WinApi.covered(h):") == 2)
+chk("overlays put on top again only when covered", ov.count("if WinApi.covered(h):") == 1 and ov.count("self._stay_on_top()") == 2)
+chk("... and at once when a full-screen program put itself above it (1.43.0)", "WinApi.front_hides(h)" in ov and E.WinApi.front_hides(0) is False)
 chk("covered() answers without error", E.WinApi.covered(0) in (True, False))
 chk("version 1.21.3 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 21, 3))
 print("\n%d passed, %d failed" % (ok, bad))

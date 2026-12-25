@@ -14,19 +14,15 @@ class OverlayWatch:
     CPU_HOT, GPU_HOT, SPOT_HOT = 85, 80, 95     # °C
     BUSY, RAM_FULL, VRAM_FULL = 95, 90, 95      # %
     HOLD = 3.0                  # s it must last: no orange for one short peak
-    BACK = 3                    # °C / % it must fall under the limit to be over: no blinking around the limit
-    LINGER = 3.0                # s it stays lit after it is over: long enough to be seen
-    OPEN = 6.0                  # s the smart bar stays open to say it
-    AGAIN = 60.0                # s before the same thing opens the bar again
-    # key -> the label before its number, the most important first: the first one that is off is named
-    LABELS = {"c_temp": "CPU", "g_temp": "GPU", "g_hot": "GPU", "g_mem": "VRAM", "r_use": "RAM", "c_use": "CPU", "g_use": "GPU"}
-    HEAT = ("c_temp", "g_temp", "g_hot")
+    BACK = {"c_temp": 5, "g_temp": 5, "g_hot": 5, "c_use": 10, "g_use": 10, "r_use": 3, "g_mem": 3}
+    # °C / % under the limit where it is normal again: the warning stays until then and does not come and go around the limit
+    LINGER = 3.0                # s it stays lit after that
     GROUP = {"c_temp": "cpu", "c_use": "cpu", "g_temp": "gpu", "g_hot": "gpu", "g_use": "gpu", "g_mem": "gpu", "r_use": "ram"}
+    # what the bar shows of a part while it is off: its load and its temperature side by side
+    PAIR = {"CPU": ("c_use", "c_temp"), "GPU": ("g_use", "g_temp"), "RAM": ("r_use",)}
 
     def __init__(self):
         self.since, self.until = {}, {}         # key -> when it began / until when it is lit
-        self.told = {}                          # key -> when the bar last opened for it
-        self.open_until, self.cause = 0.0, None
 
     @classmethod
     def limits(cls, cpu_hot=100, gpu_hot=100):
@@ -47,28 +43,11 @@ class OverlayWatch:
         for k, limit in self.limits(cpu_hot, gpu_hot).items():
             v = self.reading(k, vals)
             lit = now < self.until.get(k, 0.0)
-            if v is None or self.GROUP[k] in off or v < limit - (self.BACK if lit else 0):
+            if v is None or self.GROUP[k] in off or v < limit - (self.BACK[k] if lit else 0):
                 self.since.pop(k, None)
                 if self.GROUP[k] in off:
                     self.until.pop(k, None)
             elif lit or now - self.since.setdefault(k, now) >= self.HOLD:
                 self.until[k] = now + self.LINGER
         self.until = {k: t for k, t in self.until.items() if now < t}
-        lit = set(self.until)
-        self._tell(lit, now)
-        return lit
-
-    def _tell(self, lit, now):
-        """The smart bar opens for a new cause, a few seconds, and closes again. Heat does not wait for the end of a
-        message about a busy part."""
-        if now < self.open_until and (self.cause in self.HEAT or not lit & set(self.HEAT)):
-            return
-        for k in self.LABELS:
-            if k in lit and now - self.told.get(k, -1e9) >= self.AGAIN:
-                self.cause, self.open_until = k, now + self.OPEN
-                self.told[k] = now
-                return
-            if k in lit:
-                self.told[k] = now              # still going on: it is not said again and again
-        if now >= self.open_until:
-            self.cause = None
+        return set(self.until)

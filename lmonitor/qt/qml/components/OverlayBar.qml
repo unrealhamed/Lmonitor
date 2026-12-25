@@ -4,13 +4,13 @@ import "."                      // components/Text.qml: upright text in Persian
 
 // The overlay bar (1.43.0: the "smart bar"). Used by the real overlay window AND the previews, so what you see in the
 // settings is what the game shows (there with sample numbers and `still`).
-// model: Backend.overlay_view - {groups: [{name, color, items: [{key, tag, value, unit, off}]}], graph, simple, off, cause}
+// model: Backend.overlay_view - {groups: [{name, color, items: [{key, tag, value, unit, off}]}], graph, simple, off}
 // style: backend.settings
-//   Simple (model.simple)  a small capsule: FPS and 1% Low. When something is off it opens for a few seconds and says
-//                          what (model.cause), then closes. "Always open" (bar_open): its four numbers stay on show.
+//   Simple (model.simple)  a small capsule: FPS and 1% Low. A part that is off joins it with its load and its
+//                          temperature, until it is normal again. "Always open" (bar_open): its four numbers stay on show.
 //   Custom                 the same capsule with the numbers the user picked; layout "v": one glass strip, a row for each
 //                          group with its colour on the left and the names in one column.
-// Everything is white; only what is off turns orange. Cheap: one text for a group's numbers; a reading only changes the
+// All letters and numbers have one size (user: small units and labels were hard to read). Everything is white; only what is off turns orange. Cheap: one text for a group's numbers; a reading only changes the
 // texts whose numbers changed.
 Item {
     id: bar
@@ -32,15 +32,12 @@ Item {
     readonly property color warm: "#ffb14a"
     readonly property string fontName: style.font_resolved || "Consolas"
     component Tx: OverlayText { font.family: bar.fontName; glass: bar.a }
-    readonly property int px: Math.round(12 * k)
-    readonly property int bigPx: Math.round(16 * k)
-    readonly property int labelPx: Math.max(8, Math.round(10 * k))
+    readonly property int px: Math.round((style.text || 11) * 1.4)
     readonly property int margin: Math.round(12 * k)      // room for the shadow and the glow
     readonly property int padX: Math.round((horizontal ? 13 : 0) * k)
     readonly property int padY: Math.round((horizontal ? 5 : 0) * k)
-    readonly property var cause: simple && model.cause ? model.cause : null
-    // a closed bar glows on only for heat: a busy part is no danger, and nothing on the closed bar would say why it glows
-    readonly property bool alarm: simple && (cause !== null || (model.off || []).some(function (x) { return bar.open || /temp|hot/.test(x) }))
+    readonly property bool alarm: simple && (model.groups || []).some(function (g) { return bar.isOff(g) })
+    function isOff(g) { return g.items.some(function (x) { return x.off === true }) }
     readonly property bool graphOn: !simple && !!model.graph && model.graph.length > 1
 
     // ---- the glass, and its place in the window
@@ -48,11 +45,14 @@ Item {
     property real glassW: wantW
     Behavior on glassW { enabled: bar.simple && !bar.still && bar.ready; NumberAnimation { duration: Motion.ms(320); easing.type: Easing.OutCubic } }
     property bool ready: false
-    readonly property real glassH: (horizontal ? Math.round(bigPx * 1.35) : col.implicitHeight) + 2 * padY
-    // The window of a smart bar is as wide as the bar with its message from the start: a window that changes its size over a
-    // game costs the game frames.
+    readonly property real glassH: (horizontal ? Math.round(px * 1.35) : col.implicitHeight) + 2 * padY
+    // The window of a smart bar has room for two parts from the start: a window that changes its size over a game costs the
+    // game frames. restW: the bar when nothing is off.
     readonly property real spare: simple && !still ? 17 * px : 0
-    implicitWidth: Math.ceil((still ? wantW : row0W + spare) + 2 * margin)
+    property real restW: 0
+    onRow0WChanged: if (!alarm || !restW) restW = row0W
+    onAlarmChanged: if (!alarm) restW = row0W
+    implicitWidth: Math.ceil((still ? wantW : Math.max(row0W, restW + spare)) + 2 * margin)
     implicitHeight: Math.ceil(glassH + 2 * margin)
     readonly property real row0W: horizontal ? groupsRow.implicitWidth + graphCell.width + 2 * padX : wantW
     width: implicitWidth; height: implicitHeight
@@ -64,17 +64,14 @@ Item {
         return "#" + h(c.a * f) + h(c.r) + h(c.g) + h(c.b)
     }
     function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
-    // one group's numbers: the value bold, its unit small and quieter; the FPS leads (its text is drawn larger, the rest of
-    // its line smaller)
+    // one group's numbers: the value and its unit bold, the names between them a little quieter
     function markup(g) {
-        var s = "", fps = g.name === "FPS"
+        var s = ""
         for (var i = 0; i < g.items.length; ++i) {
-            var it = g.items[i], lead = fps && it.key === "fps"
-            var c = it.off ? bar.warm : "#ffffff", rest = fps ? 1 : 2, tag = it.tag === "1% Low" ? "1%" : it.tag
-            if (i > 0) s += fps ? "&nbsp;" : "&nbsp;&nbsp;"
-            if (tag) s += "<font size='" + rest + "' color='" + hex(c, 0.68) + "'>" + esc(tag) + "&nbsp;</font>"
-            s += (lead || !fps ? "<b>" : "<font size='" + rest + "'>") + "<font color='" + hex(c, lead || !fps || it.off ? 1 : 0.75) + "'>" + esc(it.value) + "</font>" + (lead || !fps ? "</b>" : "</font>")
-            if (it.unit) s += "<font size='" + rest + "' color='" + hex(c, it.off ? 1 : 0.66) + "'>" + esc(it.unit) + "</font>"
+            var it = g.items[i], c = it.off ? bar.warm : "#ffffff"
+            if (i > 0) s += "&nbsp;"
+            if (it.tag) s += "<font color='" + hex(c, 0.72) + "'>" + esc(it.tag) + "</font>&nbsp;"
+            s += "<font color='" + hex(c, 1) + "'><b>" + esc(it.value) + esc(it.unit || "") + "</b></font>"
         }
         return s
     }
@@ -82,12 +79,12 @@ Item {
     property bool reorder: false
     function sync() {
         var gs = (model && model.groups) ? model.groups : []
-        if (simple && !open) gs = gs.filter(function (g) { return g.name === "FPS" })
+        if (simple && !open) gs = gs.filter(function (g) { return g.name === "FPS" || bar.isOff(g) })
         var keep = {}
         for (var i = 0; i < gs.length; ++i) keep[gs[i].name] = true
         for (var r = lm.count - 1; r >= 0; --r) if (!keep[lm.get(r).name]) lm.remove(r)
         for (var n = 0; n < gs.length; ++n) {
-            var idx = -1, d = {name: gs[n].name, tint: String(gs[n].color), html: markup(gs[n]), off: gs[n].items.some(function (x) { return x.off === true })}
+            var idx = -1, d = {name: gs[n].name, tint: String(gs[n].color), html: markup(gs[n]), off: isOff(gs[n])}
             for (var j = n; j < lm.count; ++j) if (lm.get(j).name === d.name) { idx = j; break }
             if (idx < 0) { lm.insert(n, d); continue }
             if (idx !== n) { if (!bar.still) { bar.reorder = true; settle.restart() } lm.move(idx, n, 1) }
@@ -129,12 +126,12 @@ Item {
                         readonly property int lead: index > 0 ? Math.round(17 * bar.k) : 0
                         width: lead + inner.width; height: bar.glassH - 2 * bar.padY
                         Split { visible: index > 0; x: Math.round(8 * bar.k); anchors.verticalCenter: parent.verticalCenter }
-                        Glow { visible: !bar.simple && model.off; x: cell.lead - 6 * bar.k; width: inner.width + 12 * bar.k; height: parent.height + 2 * bar.k; y: -bar.k }
+                        Glow { visible: model.off && (!bar.simple || bar.open); x: cell.lead - 6 * bar.k; width: inner.width + 12 * bar.k; height: parent.height + 2 * bar.k; y: -bar.k }
                         Row {
                             id: inner
                             x: cell.lead; spacing: Math.round(6 * bar.k); anchors.verticalCenter: parent.verticalCenter
                             Tx { text: model.name; color: model.name === "FPS" ? Qt.rgba(1, 1, 1, 0.78) : model.tint
-                                          font.pixelSize: bar.labelPx; font.weight: Font.Bold; anchors.baseline: vals.baseline }
+                                          font.pixelSize: bar.px; font.weight: Font.Bold; anchors.baseline: vals.baseline }
                             // as wide as its widest text of the last seconds: the bar does not step sideways each time a
                             // number gets or loses a digit (98% <-> 100%)
                             Tx { id: vals; text: model.html; textFormat: Text.StyledText
@@ -147,7 +144,7 @@ Item {
                                    Component.onCompleted: hold()
                                    property Timer _t: Timer { id: shrink; interval: 10000; onTriggered: vals.held = vals.implicitWidth }
                                    width: Math.max(held, implicitWidth)
-                                   font.pixelSize: model.name === "FPS" ? bar.bigPx : bar.px }
+                                   font.pixelSize: bar.px }
                         }
                     }
                 }
@@ -162,17 +159,6 @@ Item {
                     values: bar.horizontal && bar.graphOn ? bar.model.graph : []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
                     color: "white"; lineWidth: 1.3 * bar.k
                 }
-            }
-            Item {                               // why it opened: the part and its number
-                id: why
-                property var c: null             // stays while the bar closes over it
-                Connections { target: bar; function onCauseChanged() { if (bar.cause) why.c = bar.cause } }
-                Component.onCompleted: c = bar.cause
-                visible: bar.cause !== null; width: visible ? whyRow.width + 17 * bar.k : 0; height: parent.height
-                Split { x: Math.round(8 * bar.k); anchors.verticalCenter: parent.verticalCenter }
-                Row { id: whyRow; x: Math.round(17 * bar.k); anchors.verticalCenter: parent.verticalCenter; spacing: Math.round(6 * bar.k)
-                      Tx { visible: text !== ""; text: why.c ? why.c.label : ""; color: why.c ? why.c.color : "white"; font.pixelSize: bar.labelPx; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
-                      Tx { visible: text !== ""; text: why.c ? why.c.value : ""; color: bar.warm; font.pixelSize: bar.px; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter } }
             }
         }
     }
@@ -189,7 +175,7 @@ Item {
             Item {
                 id: line
                 implicitWidth: Math.round(10 * bar.k) + col.nameW + Math.round(8 * bar.k) + vv.implicitWidth + Math.round(12 * bar.k)
-                width: implicitWidth; height: Math.round((model.name === "FPS" ? 30 : 27) * bar.k)
+                width: implicitWidth; height: Math.round(27 * bar.k)
                 Rectangle { visible: index > 0; x: 1; width: glass.width - 2; height: 1; color: Qt.rgba(1, 1, 1, 0.09 * Math.min(1, bar.a / 0.2)) }
                 Glow { visible: model.off; x: 4 * bar.k; y: 3 * bar.k; width: glass.width - 8 * bar.k; height: parent.height - 6 * bar.k }
                 Rectangle {                      // its colour
@@ -198,10 +184,10 @@ Item {
                     x: 1; y: first ? Math.round(6 * bar.k) : 1; width: 2; height: parent.height - y - (last ? Math.round(6 * bar.k) : 0)
                     color: model.off ? bar.warm : model.tint; opacity: 0.9
                 }
-                Tx { x: Math.round(10 * bar.k); text: model.name; color: model.tint; font.pixelSize: Math.max(8, Math.round(9 * bar.k)); font.weight: Font.Bold; font.letterSpacing: 0.6
+                Tx { x: Math.round(10 * bar.k); text: model.name; color: model.tint; font.pixelSize: bar.px; font.weight: Font.Bold
                               anchors.baseline: vv.baseline }
                 Tx { id: vv; x: Math.round(18 * bar.k) + col.nameW; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: index === 0 ? Math.round(bar.k) : 0; text: model.html; textFormat: Text.StyledText
-                              font.pixelSize: model.name === "FPS" ? Math.round(18 * bar.k) : Math.round(13 * bar.k) }
+                              font.pixelSize: bar.px }
             }
         }
         Item {

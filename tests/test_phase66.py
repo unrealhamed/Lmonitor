@@ -50,7 +50,7 @@ chk("graph overlay: holes stay holes (no made-up values)", item["lines"][0]["ser
 item0 = BK.Backend._hud_fans_item(b, {"fans": {}}, [], {"fans": []}, 3, ["#111111"], 0)
 chk("graph overlay: no fans -> '--' and no line", item0["text"] == "--" and item0["lines"] == [])
 hud = read(*Q, "components", "GraphHud.qml")
-chk("graph overlay draws every fan line", "tile.it.lines[index]" in hud and [x["text"] for x in item["lines"]] == ["2100", "--"])
+chk("graph overlay draws every fan line", "fans[f].series" in hud and [x["text"] for x in item["lines"]] == ["2100", "--"])
 sr = engine_source()
 chk("sensors: read every second while a fan display is on screen, with their read time", "def read(self, fast=False):" in sr
     and "self.t = time.time()" in sr)

@@ -102,18 +102,37 @@ calm = dict(c_temp=78, g_temp=74, g_hot=88, c_use=60, g_use=80, r_use=70, g_mem=
 chk("nothing is off in a normal game on a laptop", not run(30, **calm))
 for k, v in (("c_temp", 85), ("g_temp", 80), ("g_hot", 95), ("c_use", 100), ("g_use", 99), ("r_use", 91), ("g_mem", (7.8, 8.0))):
     w = E.OverlayWatch(); run.t += 1
-    chk("%s at %s is off, that one only" % (k, v), run(4, **dict(calm, **{k: v})) == {k} and w.cause == k)
-    chk("... and quiet again after it", not run(10, **calm) and w.cause is None)
+    chk("%s at %s is off, that one only" % (k, v), run(4, **dict(calm, **{k: v})) == {k})
+    chk("... and quiet again after it", not run(10, **calm))
 chk("one short peak is not told", not run(2, **dict(calm, c_use=100)) and not run(4, **calm))
 chk("around the limit it does not blink", run(4, **dict(calm, c_temp=85)) and all(run(1, **dict(calm, c_temp=x)) for x in (83, 85, 83, 83, 83, 84)))
-w = E.OverlayWatch(); run(4, **dict(calm, c_use=100))
-run(4, **dict(calm, c_use=100, c_temp=95))
-chk("heat does not wait behind a busy part", w.cause == "c_temp")
+w = E.OverlayWatch(); run(4, **dict(calm, g_use=99))
+chk("a warning stays until all is normal again", all(run(5, **dict(calm, g_use=x)) == {"g_use"} for x in (99, 91, 97, 88, 99)) and not run(4, **dict(calm, g_use=80)))
 w = E.OverlayWatch()
 chk("a lower limit of the user's own wins", run(4, cpu=80, **dict(calm, c_temp=81)) == {"c_temp"})
 chk("a warning that was switched off is not shown", not run(5, off=("cpu",), **dict(calm, c_temp=99, c_use=100)))
 w = E.OverlayWatch()
-chk("the FPS is no alarm, and no sensor is no alarm", not run(10, fps=1.0) and "fps" not in w.LABELS and "ft" not in w.LABELS)
+chk("the FPS is no alarm, and no sensor is no alarm", not run(10, fps=1.0) and "fps" not in w.GROUP and "ft" not in w.GROUP)
+# the numbers that are compared are the ones on the bar, not old readings of a graph overlay that is switched off
+from types import SimpleNamespace as NS
+import time as _t
+from lmonitor.backend import Backend
+b = Backend.__new__(Backend)
+class St(dict):
+    show = E.OverlayPresets.simple_show()
+    data = property(lambda s: dict(E.Settings.DEFAULTS, **dict(s)))
+b.settings = St(E.Settings.DEFAULTS, order=E.Metrics.default_order()); b.fps = NS(alive=True); b.group_colors = lambda: {}
+b.telemetry = NS(snap={"g_use": 97.0, "g_temp": 71.0, "c_use": 20.0, "c_temp": 60.0, "r_use": 50.0, "g_mem": (4.0, 8.0)})
+b.overlay_model = E.OverlayModel.__new__(E.OverlayModel); b.overlay_model.settings = b.settings
+b._hud_t, b._hud_live = _t.time() - 60, {"g_use": 3.0}
+b._sys_ok, b._sys_cache = _t.monotonic(), {"g_use": ("98%", None), "c_use": ("20%", None), "r_use": ("50%", None)}
+b.watch_tick(); b._watch.since["g_use"] -= 4; b._watch_t = 0; b.watch_tick()
+chk("a busy graphics card is seen although old readings say 3 %", b.off_now == {"g_use"})
+tx = dict(b._sys_cache, fps=("60 FPS", None), low=("1%Low 50", None))
+v = {g["name"]: [(i["key"], i["value"] + i["unit"], i["off"]) for i in g["items"]] for g in b.overlay_view(tx, simple=True)["groups"]}
+chk("... the bar shows its load and its temperature side by side: %s" % v["GPU"], v["GPU"] == [("g_use", "98%", True), ("g_temp", "71°C", False)] and [x[0] for x in v["CPU"]] == ["c_use"])
+b.telemetry.snap["g_temp"] = None
+chk("... no temperature: only the load", [x["key"] for g in b.overlay_view(tx, simple=True)["groups"] if g["name"] == "GPU" for x in g["items"]] == ["g_use"])
 mv = lambda **raw: (lambda d: (d["alert_cpu"], d["alert_gpu"]))(E.Settings.__new__(E.Settings)._from_raw(raw))
 chk("the old late limits move, a chosen one stays", mv(alert_cpu=96, alert_gpu=88) == (90, 85) and mv(alert_cpu=93, alert_gpu=78) == (93, 78)
     and mv(alert_cpu=96, alert_gpu=88, alert_v=2) == (96, 88))
