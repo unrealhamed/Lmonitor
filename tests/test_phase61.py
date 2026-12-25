@@ -56,7 +56,7 @@ lp = read(*Q, "yourpc", "LivePanel.qml")
 chk("panel numbers and bars glide on the page's clock (no animation of their own)",
     "function onStepped(dt)" in lp and "Behavior on v" not in lp and "component Glide" in lp and "Glide { id: ug;" not in lp and "Behavior on width" not in lp)
 chk("heat glow in 5 % steps", "Math.round(strength * 20) / 20" in read(*Q, "yourpc", "parts", "Glow.qml"))
-chk("the page clock: every frame, 30 a second on a weak PC", "interval: clk.lowEnd ? 33 : 14" in read(*Q, "Lmonitor", "Clock.qml") and "def lowEnd(self)" in br)
+chk("the page clock: Qt's own beat, 30 a second on a weak PC (qt/pace.py)", "pace.step_ms(hz, self.lowEnd)" in br and "def lowEnd(self)" in br)
 
 # ---- hardware: the new sources are collected
 eng = engine_source()

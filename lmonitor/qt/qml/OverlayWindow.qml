@@ -35,7 +35,7 @@ Window {
     Connections {
         target: w.bar
         function onImplicitWidthChanged() { w.grow() }
-        function onImplicitHeightChanged() { w.grow() }
+        function onImplicitHeightChanged() { if (w.card) w.fit(); else w.grow() }      // the dashboard: smaller at once when the game closes
     }
     Connections {
         target: backend
@@ -61,7 +61,7 @@ Window {
     }
     Component {
         id: cardDesign
-        OverlayCard { objectName: "ovCard"; model: backend.overlay; line: backend.idleLine; style: backend.settings }
+        OverlayCard { objectName: "ovCard"; model: backend.overlay; style: backend.settings }
     }
     Rectangle {                         // outline while the mouse can drag it
         visible: backend.moving

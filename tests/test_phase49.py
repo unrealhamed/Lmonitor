@@ -28,7 +28,7 @@ q = lambda *p: read("lmonitor", "qt", "qml", *p)
 
 # ================================================================ overlay
 bar, win, ov = q("components", "OverlayBar.qml"), q("OverlayWindow.qml"), read("lmonitor", "qt", "overlay.py")
-chk("the glass stands at the chosen side of the window (1.42.0)", "OverlayGlass {" in bar and "side" in win and "glassX" in bar)
+chk("the glass stands at the chosen side of the window (1.43.0)", "OverlayGlass {" in bar and "side" in win and "glassX" in bar)
 chk("window gets smaller again when the content stayed smaller", "w.keepW > w.bar.implicitWidth + 24" in win)
 chk("left / right flush with the screen edge (no margin)", "g.x() + (g.width() - ww) * fx, g.y() + (g.height() - wh) * fy" in ov
     and "Theme.MARGIN" not in ov)

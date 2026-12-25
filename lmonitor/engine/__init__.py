@@ -19,7 +19,7 @@ Dependency rule: the engine never imports a UI module.
   reports.py Report building and the saved reports.
   telemetry.py Telemetry (the sampler), CPU load, card status, calm numbers and the overlay model.
   coolingtest.py The cooling test (1.41.0): a bounded load on the processor / graphics card and its result.
-  overlaywatch.py What is off right now, for the overlays' one orange alarm (1.42.0).
+  overlaywatch.py What is off right now, for the overlays' one orange alarm (1.43.0).
   overlaysample.py The fixed sample numbers and lines of the Overlay page's previews (1.41.1).
   coolingsmart.py What a cooling test means (1.41.1): the check before it, plateau, heat or power limit, score, like with like.
 """

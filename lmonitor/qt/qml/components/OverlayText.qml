@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick as Q
 import "."                      // components/Text.qml: upright text in Persian
 
-// A text on an overlay (1.42.0): one typeface with digits of one width. The clearer the glass behind it, the stronger
+// A text on an overlay (1.43.0): one typeface with digits of one width. The clearer the glass behind it, the stronger
 // its soft dark shadow, so a number stays readable over a bright game with no background at all.
 Text {
     id: ot

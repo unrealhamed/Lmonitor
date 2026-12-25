@@ -3,13 +3,13 @@ import QtQuick.Shapes
 import Lmonitor
 import "."                      // components/Text.qml: upright text inside the mirrored (Persian) window
 
-// The Dashboard overlay (1.42.0: nested rings). Three rings in one circle - GPU outside, CPU in the middle, RAM inside - with
+// The Dashboard overlay (1.43.0: nested rings). Three rings in one circle - GPU outside, CPU in the middle, RAM inside - with
 // the FPS and the names beside them; under them the frame time of the last seconds with a dashed line at 16.7 ms (60 FPS:
-// under it a game looks smooth). No game open: it says so, and the graph shows the CPU, the GPU or the RAM over the last
-// 10 seconds in real time (card_idle). The line above the graph always says what it shows.
+// under it a game looks smooth). No game open: it says so, and the card is only as tall as the rings - nothing moves
+// then, so a dashboard that stays on the desktop costs next to nothing (user, 2026-12-25).
 // Something is off: the card gets a soft orange glow and only that ring (or the FPS, or the graph) turns orange; a hot part
 // then shows its temperature, the reason for the orange, in place of its load.
-// Data: backend.overlay.card (OverlayModel.CARD_KEYS + game, reads, idle), .graph, .off. A missing reading is a "—" and an
+// Data: backend.overlay.card (OverlayModel.CARD_KEYS + game, reads), .graph, .off. A missing reading is a "—" and an
 // empty ring. Cheap: a reading only changes texts and arc angles, all rings together, in step with the line.
 Item {
     id: card
@@ -27,8 +27,6 @@ Item {
     readonly property var graph: model ? model.graph : null
     readonly property var off: (model && model.off) || []
     readonly property bool game: d.game === true
-    readonly property var idle: !game && d.idle ? d.idle : null
-    property var line: idle                        // the points of that graph (Backend.idle_line; the real overlay: backend.idleLine)
     readonly property color warm: "#ffb14a"
     function isOff(keys) { return keys.some(function (x) { return card.off.indexOf(x) >= 0 }) }
 
@@ -38,7 +36,7 @@ Item {
     readonly property int margin: px(12)           // room for the shadow and the glow
     readonly property real glassX: margin
     readonly property real glassW: px(212)
-    readonly property real glassH: px(150)
+    readonly property real glassH: px(game ? 150 : 104)      // no game: no graph and no empty place for one
     implicitWidth: glassW + 2 * margin
     implicitHeight: glassH + 2 * margin
 
@@ -91,12 +89,11 @@ Item {
         Item {
             id: gr
             x: card.px(13); y: card.px(98); width: card.glassW - 2 * x; height: card.px(42)
-            readonly property bool alarm: card.game ? card.isOff(["ft"]) : false
-            readonly property string idleName: card.idle ? card.idle.key.toUpperCase() : ""
-            Label { text: card.idle ? Tr.line(gr.idleName + " · " + Tr.t("last 10 seconds")) : Tr.t("Frame time"); color: Qt.rgba(1, 1, 1, 0.65)
-                    font.family: Tr.lang === "fa" && card.idle ? Tokens.font : "Cascadia Mono"; font.pixelSize: card.px(10); height: card.px(13); verticalAlignment: Text.AlignVCenter }
+            visible: card.game
+            readonly property bool alarm: card.isOff(["ft"])
+            Label { text: Tr.t("Frame time"); color: Qt.rgba(1, 1, 1, 0.65); font.pixelSize: card.px(10); height: card.px(13); verticalAlignment: Text.AlignVCenter }
             Label { anchors.right: parent.right; height: card.px(13); verticalAlignment: Text.AlignVCenter; font.pixelSize: card.px(10); font.weight: Font.DemiBold
-                    text: card.idle ? card.whole(card.d[card.idle.key.charAt(0) + "_use"], "%") : card.num(card.d.ft) === null ? "\u2014" : card.num(card.d.ft).toFixed(1) + " ms"
+                    text: card.num(card.d.ft) === null ? "\u2014" : card.num(card.d.ft).toFixed(1) + " ms"
                     color: gr.alarm ? card.warm : "white" }
             FrameGraph {
                 visible: card.game && !!card.graph && card.graph.length > 1
@@ -104,17 +101,6 @@ Item {
                 values: visible ? card.graph : []; gap: (card.model && card.model.graph_gap) || 0; atMs: (card.model && card.model.graph_ms) || 0
                 mark: 16.7; fill: true; lineWidth: 1.3 * card.k; color: gr.alarm ? card.warm : "white"
             }
-            SlidePlot {
-                id: idlePlot
-                visible: card.idle !== null
-                y: card.px(16); width: parent.width; height: card.px(26); lineWidth: 1.3 * card.k
-                readonly property var ln: visible && card.line ? card.line : ({})
-                series: ln.series || []; points: ln.points || 60; extra: ln.extra || 0
-                slotMs: ln.slot_ms || 1000; endMs: ln.end_ms || 0; delayMs: ln.delay_ms || 0
-                ink: !card.idle ? "white" : card.idle.key === "gpu" ? card.parts[0].tint : card.idle.key === "ram" ? card.parts[2].tint : card.parts[1].tint
-                moving: !card.still && ln.moving === true
-            }
-            FrameAnimation { running: idlePlot.visible && idlePlot.moving && card.visible; onTriggered: idlePlot.nowMs = Date.now() }
         }
     }
 
@@ -131,7 +117,7 @@ Item {
         readonly property real aim: v === null ? 0 : Math.max(0, Math.min(1, v / 100))
         property real shown: 0
         Component.onCompleted: shown = aim
-        onAimChanged: if (card.still || Motion.still || Motion.reduced) shown = aim; else glide.start()
+        onAimChanged: if (card.still || !card.game || Motion.still || Motion.reduced) shown = aim; else glide.start()
         Connections {
             target: glide
             function onTriggered() {

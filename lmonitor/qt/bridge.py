@@ -42,7 +42,6 @@ class Bridge(QObject):
     _sampled = Signal(dict)            # worker thread -> UI thread
     _overlay_sampled = Signal(dict)
     _hud_sampled = Signal(object)
-    idleChanged = Signal()
     _covered_seen = Signal(bool)
     _saver_seen = Signal(bool)
     updateChanged = Signal()
@@ -632,11 +631,6 @@ class Bridge(QObject):
     _nu_first, _born = False, time.monotonic()      # Windows' network records: read once by themselves
     BAR_FPS_PERIOD = 0.1         # s; the bar's FPS 10 times a second (1.40.0: was 0.2)
 
-    def _calm(self):
-        """Nothing slides: Power saver, Lite mode, or animations switched off in Windows (Main.qml: calm)."""
-        S = self._b.settings
-        return S.get("motion") == "saver" or S.get("ui_solid") is True or not self._b.windows_animations()
-
     def _overlay_loop(self):
         """The bar's numbers (only while the bar is on screen) and, every 2 s,
         PresentMon / game-session housekeeping."""
@@ -670,12 +664,7 @@ class Bridge(QObject):
                     # 1.30.1: while a game draws, the sensors of the bar are read every 0.5 s too
                     texts = b.overlay_read(game=bool(fps_in_bar and self._bar_game))
                     self._last_texts = texts
-                    card = b.settings.get("ov_design") == "card"
-                    idle = {"key": b.settings["card_idle"]} if card and (texts.get("fps") or ("N/A",))[0] == "N/A" else None
-                    b.card_moving = idle is not None and not self._calm()
-                    if idle and not b.card_moving:
-                        self._hud_sampled.emit({"views": None, "live": None, "idle": b.idle_line()})
-                    self._overlay_sampled.emit(b.overlay_view(texts, cause=b.overlay_cause(), idle=idle))
+                    self._overlay_sampled.emit(b.overlay_view(texts, cause=b.overlay_cause()))
                     # FPS in the bar: 5 times a second while a game draws frames, so the number and
                     # its graph move steadily (the reading itself is cheap - frames are already in
                     # memory). No game (FPS "N/A"): at the normal pace (1.29.0: it was 5 times a
@@ -685,18 +674,15 @@ class Bridge(QObject):
                     next_bar = now + (self.BAR_FPS_PERIOD if game else max(0.5, float(b.settings["refresh"])))
                 if shown:
                     wait = min(wait, max(0.01, next_bar - time.monotonic()))
-                if not shown:
-                    b.card_moving = False
                 b.graph_fast = self._graph_fast and self._ui_visible and not self._covered
                 if shown or hud or b.graph_fast:
                     b.fps._show_t = time.time()         # somebody sees the frames: they are asked for quickly
-                if hud or b.graph_fast or b.card_moving:
+                if hud or b.graph_fast:
                     # the graph overlay: new data once per reading -
                     # once a second, or 4x a second in real time
                     if b.hud_tick():
                         live = b.live_view() if b.graph_fast else None
-                        self._hud_sampled.emit({"views": b.hud_views() if hud else None, "live": live,
-                                                "idle": b.idle_line() if b.card_moving else None})
+                        self._hud_sampled.emit({"views": b.hud_views() if hud else None, "live": live})
                     wait = min(wait, max(0.01, b._hud_t + b.hud_period() - time.time()))     # when the next one is due
             except Exception:
                 Logger.error("qt overlay sampler")
@@ -743,9 +729,6 @@ class Bridge(QObject):
             if data["live"] is not None:
                 self._live = data["live"]
                 self.liveChanged.emit()
-            if data.get("idle") is not None:
-                self._idle = data["idle"]
-                self.idleChanged.emit()
             data = data["views"]
         if data is not None:
             self._hud = data
@@ -756,13 +739,6 @@ class Bridge(QObject):
         """The lines of the window's small live charts and the newest readings (4 times a second
         while such a page is on screen, see Backend.live_view)."""
         return self._live
-
-    _idle = {}
-
-    @Property("QVariantMap", notify=idleChanged)
-    def idleLine(self):
-        """The dashboard's line while no game is open (Backend.idle_line)."""
-        return self._idle
 
     @Property("QVariantList", notify=hudChanged)
     def huds(self):

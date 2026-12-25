@@ -28,7 +28,7 @@ bad_cfg.update(hud_items=["fps", "nope", "fps", "g_temp", "c_temp", "g_use", "c_
 c = Settings._clean(bad_cfg)
 chk("unknown / repeated charts dropped, all others kept (1.42.0: no limit)", c["hud_items"][:6] == ["fps", "g_temp", "c_temp", "g_use", "c_use", "r_use"] and len(set(c["hud_items"])) == len(c["hud_items"]))
 chk("bad position -> top right", c["hud_pos"] == "tr")
-chk("bad size / theme -> defaults, the old layout goes quietly (1.42.0: always one column)",
+chk("bad size / theme -> defaults, the old layout goes quietly (1.43.0: always one column)",
     (c["hud_size"], c["hud_theme"]) == ("m", "neon") and "hud_layout" not in Settings.DEFAULTS)
 chk("opacity kept between 0 and 100", c["hud_alpha"] == 100)
 chk("bad time span -> real time", c["hud_window"] == 0)

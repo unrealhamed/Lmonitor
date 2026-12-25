@@ -523,7 +523,7 @@ class OverlayModel:
         """What is read: the user's items for the bar; the fixed set for the card."""
         if self.settings.get("ov_design") == "card":
             return self.CARD_SHOW
-        # 1.42.0: the Simple bar has its 1% Low beside the FPS
+        # 1.43.0: the Simple bar has its 1% Low beside the FPS
         return dict(self.settings.show, low=True) if self.simple else self.settings.show
 
     @property

@@ -80,10 +80,10 @@ chk("Home rows are not rebuilt every second", "model: page.drives.length" in das
 chk("Graphs chips are not rebuilt 4x a second", "fanKey" in graphs)
 
 # ---- 7. lighter animation
-chk("graph overlay: moves with Qt's own beat (1.42.0)", "FrameAnimation" in qml("components", "GraphHud.qml"))
+chk("graph overlay: moves with Qt's own beat (1.43.0)", "FrameAnimation" in qml("components", "GraphHud.qml"))
 chk("hidden graph overlay: clock stops", "animate: w.visible" in qml("HudWindow.qml"))
 # 1.23.0: a 16 ms timer (a per-frame animation drew the window at the screen's full rate)
-chk("window: one beat for everything that moves, no timer of its own (1.42.0: qt/pace.py sets its speed)", "FrameAnimation" in qml("Lmonitor", "Clock.qml") and "interval: 14" not in qml("Lmonitor", "Clock.qml"))
+chk("window: one beat for everything that moves, no timer of its own (1.43.0: qt/pace.py sets its speed)", "FrameAnimation" in qml("Lmonitor", "Clock.qml") and "interval: 14" not in qml("Lmonitor", "Clock.qml"))
 
 # ---- 8. dead code
 for name in ("Diagnostics", "Recorder", "Monitor"):

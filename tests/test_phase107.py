@@ -1,4 +1,4 @@
-"""1.42.0 - the new overlay looks (what is "off"), the frame-rate cap, old settings carried over, and a game that is closed
+"""1.43.0 - the new overlay looks (what is "off"), the frame-rate cap, old settings carried over, and a game that is closed
 and opened again: one session."""
 import os as _os, sys, tempfile
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -114,28 +114,18 @@ chk("every part has a label and a plain word", all(len(v) == 2 and v[1] for v in
 def clean(**raw):
     s = E.Settings.__new__(E.Settings)
     return s._from_raw(raw)
-got = clean(hud_layout="grid", alpha=0, ov_side="left", card_idle="gpu")
+got = clean(hud_layout="grid", alpha=0, ov_side="left")
 chk("the graph's old layout goes quietly", "hud_layout" not in got)
 chk("the background may be 0 %", got.get("alpha") == 0)
-chk("the new settings are kept", got.get("card_idle") == "gpu")
+chk("the new settings are kept", got.get("ov_side") == "left")
 
 # ================================================================ 5. the lines of the overlays move evenly
 rd = lambda *p: open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", *p), encoding="utf-8").read()
 chk("no timer beside Qt's own beat moves a line (33 ms against 21: uneven steps)", all("Timer {" not in rd(f) and "FrameAnimation {" in rd(f)
     for f in ("FrameGraph.qml", "GraphHud.qml", "OverlayCard.qml")))
-import time
-from lmonitor.backend import Backend
-b = Backend.__new__(Backend); b.settings = E.Settings(); b.telemetry = type("T", (), {"interval": 1.0})()
-from lmonitor.graphs import GraphHistory
-b.hud_hist = GraphHistory(E.Hud.HIST_KEYS if hasattr(E.Hud, "HIST_KEYS") else ("c_use", "g_use", "r_use"), 60)
-now = time.time()
-for i in range(48):
-    b.hud_hist.add({"c_use": float(i)}, None, now - 12 + i * 0.25)
-b.card_moving = True; b._fps_charted = lambda: False
-l = b.idle_line()
-chk("dashboard without a game: 10 s, 4 readings a second, sliding", l["moving"] and l["points"] == 80 and l["extra"] > 0 and len(l["series"]) == 80 + l["extra"]
-    and None not in l["series"][-60:] and b.hud_realtime())
-b.card_moving = False
-l = b.idle_line()
-chk("... Lite mode / Power saver: it stands between two readings", not l["moving"] and l["extra"] == 0 and len(l["series"]) == 80)
+card, win = rd("OverlayCard.qml"), rd("..", "OverlayWindow.qml")
+chk("dashboard without a game: nothing moves, the rings step", "!card.game || Motion.still" in card and "visible: card.game" in card)
+chk("... and its window gets smaller at once", "if (w.card) w.fit()" in win)
+glass = rd("Glass.qml")
+chk("glass: colours of the program only, none of it in Lite mode", "#" not in glass and "active: root.lit" in glass and glass.count("visible: root.lit") == 2)
 print("%d passed, %d failed" % (ok, bad))

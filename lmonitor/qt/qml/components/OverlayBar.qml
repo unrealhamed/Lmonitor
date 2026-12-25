@@ -2,7 +2,7 @@ import QtQuick
 import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
-// The overlay bar (1.42.0: the "smart bar"). Used by the real overlay window AND the previews, so what you see in the
+// The overlay bar (1.43.0: the "smart bar"). Used by the real overlay window AND the previews, so what you see in the
 // settings is what the game shows (there with sample numbers and `still`).
 // model: Backend.overlay_view - {groups: [{name, color, items: [{key, tag, value, unit, off}]}], graph, simple, off, cause}
 // style: backend.settings

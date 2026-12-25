@@ -2,7 +2,7 @@ import QtQuick
 import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
-// "Beta" beside the app's name (1.42.0): the place where people look to see what program this is. Quiet on purpose: it is a fact, not a
+// "Beta" beside the app's name (1.43.0): the place where people look to see what program this is. Quiet on purpose: it is a fact, not a
 // warning. What it means shows while the mouse rests on it.
 Rectangle {
     id: badge

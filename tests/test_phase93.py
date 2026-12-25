@@ -74,10 +74,13 @@ out, _ = b.preview_texts({"g_use": ("30%", None), "g_pow": ("--", None), "__fans
 chk("tiles: power / clock / fans filled, the newer bar reading kept: %s" % out, out["g_pow"][0] == "9W" and out["g_clk"][0] == "345MHz" and out["c_pow"][0] == "13W"
     and out["g_use"][0] == "30%" and out["fans"][0] == "0 rpm" and not any("--" in v[0] for k, v in out.items() if k[:2] != "__"))
 # the overlay over a game: one dash for a missing reading, never "N/A" / "--"
-class St(dict): show = dict.fromkeys(E.Metrics.KEYS, True)
+class St(dict):
+    show = dict.fromkeys(E.Metrics.KEYS, True)
+    data = property(lambda s: dict(E.Settings.DEFAULTS, **dict(s)))
+b.fps, b.off_now = type("F", (), {"alive": True})(), set()
 b.settings = St(order=E.Metrics.default_order()); b.value_hex = lambda: "#ffffff"; b.group_colors = lambda: {}
 v = b.overlay_view({"fps": ("N/A", None), "avg": ("Avg N/A", None), "low": ("1%Low --", None), "ft": ("-- ms", None), "c_temp": ("49°C", None),
-                    "fans": ("CPU -- · GPU 2700 rpm", None)})
+                    "fans": ("CPU -- · GPU 2700 rpm", None)}, simple=False)
 it = {i["key"]: i for g in v["groups"] for i in g["items"]}
 chk("bar: no N/A and no -- anywhere", not re.search("N/A|--", json.dumps(v, ensure_ascii=False)))
 chk("bar: FPS / average / 1% Low / frame time are one dash without a unit", all((it[k]["value"], it[k]["unit"]) == ("—", "") for k in ("fps", "avg", "low", "ft"))

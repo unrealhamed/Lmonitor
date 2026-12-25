@@ -3,18 +3,19 @@
 What changed in each version of Lmonitor, newest first, in short.
 The full notes of older versions are in [docs/history/release-notes](docs/history/release-notes/).
 
-## Not released yet
+## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When something is off (heat, a big fall of FPS, Stutter, RAM or VRAM
   almost full) only that number turns orange
 - Overlay, Simple: a small bar with FPS and 1% Low that opens for a few seconds to say what is off ("Always open" keeps it open)
 - Overlay, Custom: the same bar with your own numbers; vertical shows one row for each part
-- Overlay, Dashboard: rings for GPU, CPU and RAM, and the frame time with a line at 16.7 ms. Without a game: the last 10 seconds of CPU, GPU or RAM,
-  in real time
+- Overlay, Dashboard: rings for GPU, CPU and RAM, and the frame time with a line at 16.7 ms. The graph is there only while a game is open; without one
+  the card is smaller and nothing on it moves
 - Overlay, Graph: a capsule for each chart, one under the other, with the last 6 seconds or the last minute. The Layout setting is gone
 - Overlay: the lines move in even steps with the rest of the drawing (a timer of their own made them uneven); Lite, Power saver and
   "animations off" in Windows stop them
 - Overlay: the background goes down to 0 %; the numbers get a soft shadow then
 - The window and the overlays draw at most 60 pictures a second, 30 with Power saver or Lite, also on a 144 or 240 Hz screen
+- Panels, menus and dialogs: glass with a soft light in the chosen colour; Lite mode keeps one solid colour
 - Changing light / dark or the colour: everything changes together, with a short fade
 - Sessions: a game that closes and opens again within 5 minutes goes on in the same session, with a mark on its chart; the same after a crash
 - Lmonitor says that it is in beta, and its update check also finds releases marked as pre-release

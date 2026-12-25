@@ -1,4 +1,4 @@
-"""Lmonitor engine - what the overlays point at (1.42.0): is something off right now?
+"""Lmonitor engine - what the overlays point at (1.43.0): is something off right now?
 
 Part of lmonitor.engine. No window code lives here.
 

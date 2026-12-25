@@ -20,7 +20,7 @@ QtObject {
     readonly property bool running: active && _n > 0
     // The one beat of the window: the chart lines and what moves on Home (Motion.qml) step together with every other
     // animation, so they share a picture. How often: qt/pace.py - at most 60 a second whatever the screen, an even share
-    // of its refreshes, 30 with Lite mode / Power saver (1.42.0; before, a 144 Hz screen drew 78 a second).
+    // of its refreshes, 30 with Lite mode / Power saver (1.43.0; before, a 144 Hz screen drew 78 a second).
     readonly property bool beating: running || Motion.moving
     // New readings come in between two steps: they wait for the next one, or they cost a picture of their own.
     property var _next: null

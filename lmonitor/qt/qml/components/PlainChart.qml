@@ -36,7 +36,7 @@ Item {
     property var drops: []
     property color dropColor: Tokens.danger
     property int hot: -1                    // 1.42.0: the drop that is pointed out (its place in drops)
-    property var gaps: []                   // 1.42.0: [{at, text: [en, fa]}]: here the game was closed for a moment
+    property var gaps: []                   // 1.43.0: [{at, text: [en, fa]}]: here the game was closed for a moment
     property real level: -1                 // < 0: no dashed line
     property color levelColor: Tokens.text
     // up to this many readings missing in a row (a program drew nothing new for a moment) are joined by

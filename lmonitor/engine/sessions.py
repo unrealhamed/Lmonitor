@@ -672,7 +672,7 @@ class SessionRecorder:
     """Watches for a game (a program that draws frames in front, seen by
     PresentMon), records it every 2 s and saves a session when it ends.
 
-    1.42.0: a game that closes and opens again within RESUME (it crashed, it was started again for a setting, or Lmonitor
+    1.43.0: a game that closes and opens again within RESUME (it crashed, it was started again for a setting, or Lmonitor
     itself was) goes on in the same session, with a mark where it was closed. The time it was closed is not part of the
     session's clock. RESUME is 5 minutes: a big game needs 1 - 3 minutes from a crash through its launcher and loading
     screens back to a moving picture, and that soon the PC is still warm and the game's settings are the same, so the

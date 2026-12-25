@@ -1,15 +1,29 @@
 {
  "_": "What each version added. After an update the window shows the titles of every version the person has not seen, and \"Show me\" walks through them. For a new version add ONE block at the top of \"versions\" - nothing else. Every item: icon (a name of icons.js), title and one plain line ([English, Persian]), page (its label in Main.qml) and spot (a name given to a part of that page with components/Spot.qml; several = the first one on screen). 3 to 6 items, only what people can see. An item whose spot is not there is left out quietly. A version without a block shows nothing.",
  "versions": [
+  {"version": "1.43.0", "items": [
+   {"page": "Overlay", "spot": ["looks"], "icon": "overlay",
+    "title": ["New overlays in one style", "اورلی‌های تازه، همه یک‌شکل"],
+    "text": ["Four new looks in dark glass. They stay quiet: when something is off, only that number turns orange.",
+             "چهار ظاهر تازه با شیشه‌ی تیره. آرام می‌مانند و وقتی چیزی عادی نیست، فقط همان عدد نارنجی می‌شود."]},
+   {"page": "Home", "spot": ["nav"], "icon": "spark",
+    "title": ["Livelier glass", "شیشه‌ی زنده‌تر"],
+    "text": ["The panels now carry a soft light in the colour you chose. You can change it in Settings.",
+             "پنل‌ها حالا نور ملایمی با رنگی دارند که خودت انتخاب کرده‌ای. رنگ را از تنظیمات عوض کن."]},
+   {"page": "Sessions", "spot": ["tips", "sessions"], "icon": "game",
+    "title": ["A game that comes back", "بازی‌ای که دوباره باز می‌شود"],
+    "text": ["If a game closes or crashes and is back within 5 minutes, it stays one session, with a mark on its graph.",
+             "اگر بازی بسته شود یا کرش کند و تا ۵ دقیقه برگردد، همان یک جلسه می‌ماند، با نشانی روی نمودارش."]}
+  ]},
   {"version": "1.42.0", "items": [
    {"page": "Home", "spot": ["nav"], "icon": "layers",
     "title": ["A tidier menu", "منوی مرتب‌تر"],
     "text": ["Every page is in one place now. Click a name and its pages open under it.",
              "همه‌ی صفحه‌ها حالا یک جا هستند. روی هر اسم بزن تا صفحه‌هایش زیر آن باز شود."]},
    {"page": "Overlay", "spot": ["looks"], "icon": "overlay",
-    "title": ["New overlays, all on one page", "اورلی‌های تازه، همه در یک صفحه"],
-    "text": ["Four new looks in dark glass. They stay quiet: when something is off, only that number turns orange.",
-             "چهار ظاهر تازه با شیشه‌ی تیره. آرام می‌مانند و وقتی چیزی عادی نیست، فقط همان عدد نارنجی می‌شود."]},
+    "title": ["The overlay has one page", "همه‌ی اورلی در یک صفحه"],
+    "text": ["Pick a look and change it right there. It moves with the mouse only while this window is open, never in a game.",
+             "یک ظاهر انتخاب کن و همان‌جا تنظیمش کن. فقط تا این پنجره باز است با ماوس جابه‌جا می‌شود، نه وسط بازی."]},
    {"page": "Settings", "spot": ["key"], "icon": "key",
     "title": ["Your own overlay key", "کلید دلخواه برای اورلی"],
     "text": ["Does your game already use {key}? Choose another key here.",

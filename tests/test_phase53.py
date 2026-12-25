@@ -55,7 +55,7 @@ chk("no pointer tilt (1.28.0: a perspective redraw on every mouse move)", "rotX"
 # ---- cost: no per-frame animations, no endless animators inside the page
 mo = read(*Q, "Lmonitor", "Motion.qml")
 chk("motion clock: every frame while the page is open, 30/s on a weak PC (1.40.0)", "readonly property bool moving: active && !reduced" in mo and "Motion.step(" in read(*Q, "Lmonitor", "Clock.qml"))
-chk("chart clock is a timer too", "property Timer ticker" in read(*Q, "Lmonitor", "Clock.qml"))
+chk("one beat for the charts and Home (1.43.0)", "property FrameAnimation frames" in read(*Q, "Lmonitor", "Clock.qml"))
 loops = []
 for f in glob.glob(_os.path.join(ROOT, *Q, "yourpc", "**", "*.qml"), recursive=True):
     s = open(f, encoding="utf-8").read()

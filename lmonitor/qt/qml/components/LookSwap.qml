@@ -1,7 +1,7 @@
 import QtQuick
 import Lmonitor
 
-// Light / dark and the accent colour change in one go (1.42.0). The colours of the window are some seventy values used in
+// Light / dark and the accent colour change in one go (1.43.0). The colours of the window are some seventy values used in
 // hundreds of places; drawings (Canvas) follow a picture later and fading buttons slower still, so the window was half old,
 // half new for a moment. Now a still picture of the old window lies on top while everything under it takes the new colours
 // at once, then it fades away in 160 ms - with Lite mode, Power saver or Windows' animations off it is just taken away.

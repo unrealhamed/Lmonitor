@@ -1,34 +1,37 @@
 import QtQuick
+import QtQuick.Shapes
 import Lmonitor
 
-// The glass itself (1.42.0): the face of every panel, menu and dialog - a soft fall of light from the top, a fine edge
-// that is brighter where the light comes from, and nothing blurred or drawn again, so it costs no more than a plain
-// rectangle. Lite mode (Tokens.solid): one solid colour and a plain edge.
+// The glass itself: the face of every panel, menu and dialog (1.43.0: "coloured light", chosen by the user). The light behind the glass has a colour. The accent glows in from one upper corner and a second, quiet
+// colour from the opposite lower one, so every panel follows the chosen colour. The edge takes the same two colours. Nothing
+// is blurred or drawn again. Lite mode (Tokens.solid): one solid colour and a plain edge.
 Item {
     id: root
     property color fill: Tokens.card
     property color line: Tokens.light ? Qt.rgba(0.08, 0.12, 0.2, 0.07) : Tokens.line
     property real radius: Tokens.radiusCard
-    property real warmth: 1                      // how much of the accent the light carries
+    property real warmth: 1                      // how much colour the light carries
     readonly property bool lit: !Tokens.solid
-    Rectangle {
-        anchors.fill: parent; radius: root.radius; color: root.fill
-        border.width: 1; border.color: root.line
-        gradient: root.lit ? light : null
-        Gradient { id: light
-            GradientStop { position: 0; color: Qt.tint(Qt.tint(root.fill, Tokens.sheenTop), Tokens.accentA((Tokens.light ? 0.030 : 0.045) * root.warmth)) }
-            GradientStop { position: 0.38; color: Qt.tint(root.fill, Tokens.sheen) }
-            GradientStop { position: 1; color: Qt.tint(root.fill, Tokens.shade) } }
+    readonly property real far: Math.min(Math.max(width * 0.7, 160), 620)
+    readonly property color second: Tokens.violet
+    Rectangle { anchors.fill: parent; radius: root.radius; color: root.fill; border.width: 1; border.color: root.line }
+    Loader {
+        anchors.fill: parent; active: root.lit
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer            // smooth round corners
+            ShapePath { strokeWidth: -1; PathRectangle { width: root.width; height: root.height; radius: root.radius }
+                fillGradient: RadialGradient { centerX: 0; centerY: 0; focalX: 0; focalY: 0; centerRadius: root.far
+                    GradientStop { position: 0; color: Tokens.accentA((Tokens.light ? 0.26 : 0.34) * root.warmth) }
+                    GradientStop { position: 0.5; color: Tokens.accentA((Tokens.light ? 0.08 : 0.10) * root.warmth) }
+                    GradientStop { position: 1; color: Tokens.accentA(0) } } }
+            ShapePath { strokeWidth: -1; PathRectangle { width: root.width; height: root.height; radius: root.radius }
+                fillGradient: RadialGradient { centerX: root.width; centerY: root.height; focalX: root.width; focalY: root.height; centerRadius: root.far * 0.8
+                    GradientStop { position: 0; color: Tokens.tint(root.second, (Tokens.light ? 0.16 : 0.20) * root.warmth) }
+                    GradientStop { position: 1; color: Tokens.tint(root.second, 0) } } }
+        }
     }
-    Item {                                        // the lit edge: the top and its corners ...
-        visible: root.lit; x: 0; y: 0; width: root.width; height: Math.min(root.radius, root.height / 2); clip: true
-        Rectangle { x: 1; y: 1; width: root.width - 2; height: root.height - 2; radius: Math.max(0, root.radius - 1); color: "transparent"
-                    border.width: 1; border.color: Tokens.glassEdge }
-    }
-    Repeater {                                    // ... fading out down both sides
-        model: root.lit && root.height > root.radius * 2 ? 2 : 0
-        Rectangle { x: index ? root.width - 2 : 1; y: root.radius; width: 1; height: Math.min(140, (root.height - root.radius) * 0.6)
-                    gradient: Gradient { GradientStop { position: 0; color: Tokens.glassEdge }
-                                         GradientStop { position: 1; color: Tokens.tint(Tokens.glassEdge, 0) } } }
-    }
+    Rectangle { visible: root.lit; x: root.radius; width: (root.width - 2 * root.radius) * 0.7; height: 1
+                gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Tokens.accentA(0) } GradientStop { position: 0.12; color: Qt.lighter(Tokens.accentA(0.9), 1.3) } GradientStop { position: 1; color: Tokens.accentA(0) } } }
+    Rectangle { visible: root.lit; x: root.radius + (root.width - 2 * root.radius) * 0.4; y: root.height - 1; width: (root.width - 2 * root.radius) * 0.6; height: 1
+                gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Tokens.tint(root.second, 0) } GradientStop { position: 0.86; color: Tokens.tint(root.second, 0.7) } GradientStop { position: 1; color: Tokens.tint(root.second, 0) } } }
 }

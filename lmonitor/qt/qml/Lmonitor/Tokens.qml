@@ -25,15 +25,10 @@ QtObject {
     property color info: "#60A5FA"
     property bool light: false
     // 1.40.0 glass design: the sunk "well" of a segmented control / search box, the faint top
-    // highlight of a panel, a soft sheen at the top of cards, state colors
+    // highlight of a panel, state colors
     readonly property color well: light ? "#0E141E32" : "#0EFFFFFF"
     readonly property color glassHi: light ? "#E6FFFFFF" : "#17FFFFFF"
-    readonly property color sheen: light ? "#40FFFFFF" : "#09FFFFFF"
-    // 1.42.0 (components/Glass.qml): the light at the top of a panel, its bright edge, the shade at its foot
     property bool solid: false                           // Lite mode: no light, no shade, no shadow
-    readonly property color sheenTop: light ? "#8CFFFFFF" : "#15FFFFFF"
-    readonly property color glassEdge: light ? "#E6FFFFFF" : "#24FFFFFF"
-    readonly property color shade: light ? "#08142850" : "#1A000000"
     readonly property color glassStrong: light ? "#C2F8F9FB" : "#BD1E1F24"
     readonly property color menu: light ? "#F6F7FA" : "#26272C"      // menus and tips: solid, over anything
     readonly property color good: light ? "#2FB05A" : "#3CC46C"

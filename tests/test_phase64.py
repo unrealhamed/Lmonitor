@@ -111,8 +111,8 @@ chk("desktop intro: lands, powers on, glass door on its back hinge, scan, parts 
 chk("the desktop drawing can move its parts apart", "property real apart: 0" in ds and "ox: -60 * sc.apart" in ds and "property real ox: 0" in read(*Q, "yourpc", "parts", "Part.qml"))
 
 # ---- 7. lighter
-chk("Home clock every frame (30 / s on a weak PC); charts 30 / s on a weak PC", "moving: active && !reduced" in read(*Q, "Lmonitor", "Motion.qml")
-    and "interval: clk.lowEnd ? 33 : 14" in read(*Q, "Lmonitor", "Clock.qml"))
+chk("Home and the charts share one beat (1.43.0: its speed is in qt/pace.py)", "moving: active && !reduced" in read(*Q, "Lmonitor", "Motion.qml")
+    and "FrameAnimation" in read(*Q, "Lmonitor", "Clock.qml"))
 chk("no pointer tilt of the drawing", "rotX" not in page)
 
 # ---- version, What's new, Persian

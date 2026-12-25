@@ -63,7 +63,7 @@ chk("a saved order without it: the hot spot right after the GPU temperature, not
 chk("bar: units and tags at the numbers' size (no small font)", "size='2'" not in read(*Q, "components", "OverlayBar.qml"))
 be = read("lmonitor", "backend.py")
 chk("Your PC and the dashboard get the hot spot", '"hot": s.get("g_hot")' in be and be.count('"hot": s.get("g_hot")') >= 2)
-chk("graph overlay: one line and one number for the graphics card's temperature (1.42.0)", "_hud_gpu_temp_item" not in be)
+chk("graph overlay: one line and one number for the graphics card's temperature (1.43.0)", "_hud_gpu_temp_item" not in be)
 gp = read(*Q, "pages", "GraphsPage.qml")
 # 1.40.0: the hot spot is a line of its own you can add (and part of the Temperatures preset)
 chk("Graphs page: the hot spot as a line", 'key: "g_hot"' in gp and '"c_temp", "g_temp", "g_hot"' in gp)

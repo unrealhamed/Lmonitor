@@ -100,6 +100,7 @@ settings = types.SimpleNamespace(show={k: True for k in E.Metrics.KEYS}, data={}
 
 class S(dict):
     show = {k: True for k in E.Metrics.KEYS}
+    data = property(lambda s: dict(E.Settings.DEFAULTS, **dict(s)))
 
 
 st = S(net_unit="bytes")

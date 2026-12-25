@@ -26,7 +26,7 @@ Item {
     readonly property var looks: [
         {key: "minimal", title: "Simple", note: "A small FPS bar that opens when something goes wrong."},
         {key: "custom", title: "Custom", note: "A bar with the numbers you choose."},
-        {key: "card", title: "Dashboard", note: "Rings for GPU, CPU and RAM, with a Frame time graph."},
+        {key: "card", title: "Dashboard", note: "Rings for GPU, CPU and RAM. In a game also a Frame time graph."},
         {key: "graph", title: "Graph", note: "Small live graphs of the numbers you choose."}]
     readonly property string lookName: Tr.t((looks.filter(function (x) { return x.key === look })[0] || looks[0]).title)
     // one line per group of numbers: its icon and its name
@@ -293,9 +293,6 @@ Item {
                             SliderItem { label: Tr.t("Background"); unit: "%"; from: 0; to: 100; step: 5; value: page.s.card_alpha; onMoved: function (v) { backend.setSetting("card_alpha", v) } }
                             Item { width: parent.width; height: dNote.height + 12
                                    Note { id: dNote; x: 16; width: parent.width - 32; text: Tr.t("At 0% only the numbers show, with a soft shadow so you can still read them.") } }
-                            ListRow { objectName: "idleRow"; icon: "graph"; title: "Graph when no game is open"; note: "In a game it always shows Frame time."
-                                      Segmented { model: ["CPU", "GPU", "RAM"]; index: ["cpu", "gpu", "ram"].indexOf(page.s.card_idle)
-                                                  onPicked: function (i) { backend.setSetting("card_idle", ["cpu", "gpu", "ram"][i]) } } }
                             ScreenRow {}
                         }
                     }

@@ -69,16 +69,11 @@ chk("smoke test exists", _os.path.exists(_os.path.join(ROOT, "tests", "ui_smoke"
 
 # ---- 6. the shared motion clocks: about 60 steps a second whatever the screen (user's choice, 2026-12-17)
 ck, mo = read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml"), read("lmonitor", "qt", "qml", "Lmonitor", "Motion.qml")
-step = "Math.max(1, Math.round(0.0166 / Math.max(0.001, smoothFrameTime)))"
-chk("live-line clock steps every N frames (~60 a second)", step in ck and "if (++clk._skip < every) return" in ck)
-chk("motion clock too, the skipped frames' time is added", "clk._dt += Math.min(smoothFrameTime, 0.05)" in ck
-    and "Motion.step(" in ck and "FrameAnimation" not in mo)
-chk("a fast screen: a timer gives the beat, not every frame of the screen (1.42.0)", "interval: clk.lowEnd ? 33 : 14" in ck
-    and "running: clk.beating && !clk.lowEnd && !clk.fast" in ck)
+from lmonitor.qt import pace
+chk("one beat for the charts and Home, no counting of frames (1.43.0)", "property FrameAnimation frames" in ck and "Motion.step(" in ck and "FrameAnimation" not in mo)
 for n_hz in (60, 75, 120, 144, 165, 240):
-    every = max(1, round(0.0166 / (1.0 / n_hz)))
-    chk("%d Hz screen: %d steps a second" % (n_hz, round(n_hz / every)), 48 <= n_hz / every <= 83)
-chk("weak PCs keep their 30 steps a second", "running: clk.beating && (clk.lowEnd || clk.fast)" in ck)
+    chk("%d Hz screen: %d steps a second" % (n_hz, round(1000 / pace.step_ms(n_hz))), 45 <= 1000 / pace.step_ms(n_hz) <= 63)
+chk("weak PCs keep their 30 steps a second", pace.step_ms(144, True) == 33)
 
 # ---- 7. Animations > Power saver (1.40.4): everything moves, 30 steps a second
 import copy

@@ -37,10 +37,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         st, path = STATE, self.path
-        if path.startswith("/repos/") and path.endswith("/releases/latest"):
+        if path.startswith("/repos/") and path.split("?")[0].endswith("/releases"):       # 1.43.0: the whole list, pre-releases too
             if st.get("api_status", 200) != 200:
                 self.send_response(st["api_status"]); self.end_headers(); return
-            body = json.dumps(st["release"]).encode()
+            body = json.dumps([st["release"]]).encode()
             self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         name = path.rsplit("/", 1)[-1]
         files = st.get("files", {})

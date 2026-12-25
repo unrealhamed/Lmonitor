@@ -83,7 +83,7 @@ chk("card loads", r is not None and not v.errors())
 if r is not None:
     v.setPosition(-9000, -9000); v.resize(400, 300); v.show()
     card = {"fps": "120", "ft": "8.3 ms", "c_temp": "67°C", "c_use": "88%", "g_temp": "63°C", "g_use": "69%",
-            "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True, "idle": None}
+            "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True}
     r.setProperty("model", {"groups": [], "graph": [8.3] * 240, "graph_gap": 0.1, "card": card})
     settle(0.5)
     fg = [i for i in walk(r) if i.property("pps") is not None]

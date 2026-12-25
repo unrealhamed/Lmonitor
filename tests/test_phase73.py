@@ -51,7 +51,7 @@ def walk(it):
     return out
 model = {"groups": [], "graph": [8.0, 8.2, 16.0, 8.1],
          "card": {"fps": "120", "ft": "8.3 ms", "c_temp": "67°C", "c_use": "88%", "g_temp": "63°C",
-                  "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True, "idle": None}}
+                  "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True}}
 v = QQuickView(); v.engine().addImportPath(Q); v.rootContext().setContextProperty("backend", Fake())
 v.setSource(QUrl.fromLocalFile(_os.path.join(Q, "components", "OverlayCard.qml")))
 r = v.rootObject()

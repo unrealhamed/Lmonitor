@@ -1,4 +1,4 @@
-"""How often Lmonitor draws (1.42.0): at most 60 pictures a second, whatever the screen.
+"""How often Lmonitor draws (1.43.0): at most 60 pictures a second, whatever the screen.
 
 Qt's usual way draws a picture for every refresh of the screen while anything moves: 144 a second on a 144 Hz screen,
 2.4 times the work of a 60 Hz one for the same movement. Here Qt draws on its simple loop (prepare), where every

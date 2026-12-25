@@ -2,7 +2,7 @@ import QtQuick
 import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
-// The graph overlay (1.42.0: capsules). One capsule for each chart - its name, its line, its number - under each other, with
+// The graph overlay (1.43.0: capsules). One capsule for each chart - its name, its line, its number - under each other, with
 // nothing behind them; they are one window, so they move together. What is off: a soft orange glow behind that capsule only,
 // and its line and number turn orange. Used by the real overlay window AND the settings preview (sample lines, animate: false).
 // info:  {items: [{key, title, unit, text, series, lines, max, color, off}], accent}

@@ -77,7 +77,7 @@ chk("GPU in real time: NVML only (never the slow sensor library)", FakeGpu.calls
 chk("real time GPU values are fresh (not the 1 s reading)", b._hud_live["g_use"] == 77.0)
 chk("CPU temperature stays the 1 s sensor reading", b._hud_live["c_temp"] == 70.0)
 v = b.hud_view()
-chk("real time shows the last 6 s in 48 points (1.42.0: small capsules)", v["window"] == 6 and v["points"] == 48 and v["realtime"])
+chk("real time shows the last 6 s in 48 points (1.43.0: small capsules)", v["window"] == 6 and v["points"] == 48 and v["realtime"])
 chk("scroll data present", all(k in v for k in ("end_ms", "slot_ms", "delay_ms", "extra")))
 chk("slot = 125 ms", abs(v["slot_ms"] - 125.0) < 1e-6)
 chk("the newest slot holds the newest reading", v["items"][2]["series"][-1] == 77.0)
@@ -126,7 +126,7 @@ WinApi.foreground_pid = real_fg
 hud = read("lmonitor", "qt", "qml", "components", "GraphHud.qml")
 chk("one sliding picture per chart (painted only on new data)", "SlidePlot {" in hud and all(
     x in read("lmonitor", "qt", "qml", "components", "SlidePlot.qml") for x in ("renderStrategy: Canvas.Immediate", "plot.drawnEnd = plot.endMs")))
-chk("one step with every picture of Qt's own beat (1.42.0, qt/pace.py), no timer of its own", "FrameAnimation" in hud and "Timer" not in hud)
+chk("one step with every picture of Qt's own beat (1.43.0, qt/pace.py), no timer of its own", "FrameAnimation" in hud and "Timer" not in hud)
 chk("power saver: nothing moves", 'readonly property bool smooth: (style.hud_motion || "smooth") === "smooth"' in hud)
 ov = read("lmonitor", "qt", "overlay.py")
 chk("grab check: no Ctrl, no top edge (1.42.0)", "def _grab_check" in ov and "VK_CONTROL" not in ov and "HANDLE" not in ov)

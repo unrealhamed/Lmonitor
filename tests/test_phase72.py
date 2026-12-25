@@ -50,7 +50,7 @@ T = {"fps": ("120", None), "ft": ("8.3 ms", None), "c_use": ("88%", None), "c_te
 view = Backend.overlay_view(fake, T)
 chk("overlay_view: a card dict with the picture's values",
     view.get("card") == {"fps": "120", "ft": "8.3 ms", "c_temp": "67°C", "c_use": "88%", "g_temp": "63°C",
-                         "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True, "idle": None})
+                         "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True})
 chk("overlay_view: missing values are one dash", Backend.overlay_view(fake, {})["card"]["g_temp"] == "\u2014")
 
 # ---- 2. the card renders like the picture
@@ -90,7 +90,7 @@ def render(model):
 v1, r, errs, texts, rings = render(view)
 chk("card loads with no QML errors", r is not None and not errs)
 if r is not None:
-    chk("card size at 100 %: 212 x 150 and its margin (1.42.0)", (r.property("implicitWidth"), r.property("implicitHeight")) == (236, 174))
+    chk("card size at 100 %: 212 x 150 and its margin (1.43.0)", (r.property("implicitWidth"), r.property("implicitHeight")) == (236, 174))
     for want in ("FPS", "120", "8.3 ms", "CPU", "GPU", "RAM", "88%", "69%", "27%", "Frame time"):
         chk("card shows " + want, want in texts)
     chk("three rings: the loads, the RAM as % of all memory", rings == [0.27, 0.69, 0.88])
@@ -100,8 +100,10 @@ def said(**kw):
     return render(m)[3]
 hot = said(off=("c_temp",))
 chk("a hot processor: its temperature instead of its load", "67°C" in hot and "88%" not in hot and "69%" in hot)
-rest = said(t={"fps": ("N/A", None), "ft": ("-- ms", None)}, idle={"key": "ram", "series": [20.0] * 60})
-chk("no game: it says so, and the graph names what it shows", "No game is open" in rest and any("RAM" in x and "last 10 seconds" in x for x in rest) and "Frame time" not in rest)
+rest = said(t={"fps": ("N/A", None), "ft": ("-- ms", None)})
+chk("no game: it says so, and there is no graph (1.43.0)", "No game is open" in rest and "Frame time" not in rest)
+k0, r0 = render(Backend.overlay_view(fake, dict(T, fps=("N/A", None))))[:2]
+chk("... and no empty place for one: the card is shorter", (r0.property("implicitWidth"), r0.property("implicitHeight")) == (236, 128))
 fake.fps.alive = False
 chk("FPS cannot be read: never 'no game'", "FPS cannot be read" in said(t={"fps": ("N/A", None)}))
 fake.fps.alive = True

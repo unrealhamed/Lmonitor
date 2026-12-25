@@ -74,7 +74,7 @@ class Theme:
                     ("cyan", "Cyan", "#7fe3ff"), ("lime", "Lime", "#b6ff6a"),
                     ("amber", "Amber", "#ffd166"), ("accent", "Accent", None))
     OVERLAY_GROUPS = {"FPS": "#ffffff", "GPU": "#7ee36a", "CPU": "#5fb0ff", "RAM": "#c49bff", "NET": "#6fe0d0",
-                      "FAN": "#ffd166"}              # 1.42.0: the overlays' own colours, the same on every PC
+                      "FAN": "#ffd166"}              # 1.43.0: the overlays' own colours, the same on every PC
     OVERLAY_OFF = "#ffb14a"                          # the one alarm colour: what is off right now
     OVERLAY_PALETTES = (
         ("auto", "Auto", None),
@@ -273,7 +273,7 @@ class Hud:
     STYLES = ("clean",)          # 1.41.0: the "gaming" look was removed; every graph overlay is clean
     WINDOWS = (0, 60)                       # time span of a chart: 0 = real time, or 1 minute
     REALTIME_SECONDS = 10                   # real time: the last 10 s, read 4 times a second
-    CAPSULE_SECONDS = 6                     # 1.42.0: the graph overlay's small capsules: 10 s in 84 pixels crept
+    CAPSULE_SECONDS = 6                     # 1.43.0: the graph overlay's small capsules: 10 s in 84 pixels crept
     REALTIME_PERIOD = 0.25
     FPS_PERIOD = 0.125                      # 1.40.0: while a chart shows a game's FPS / frame time
     REALTIME_SLOT = 0.125                   # s each point of a real-time chart stands for
@@ -473,9 +473,8 @@ class Settings:
                 "ov_last": [],              # 1.42.0: what was on ("on", "hud_on") when the overlay was switched off: that comes back
                 # 1.31.3: the card's size (% of its small base size) and its background (% opacity)
                 "card_size": 100, "card_alpha": 75,
-                "ov_side": "",               # 1.42.0: the side a dragged bar holds on to (OverlayHost.side); "" = not known
-                "card_idle": "cpu",         # 1.42.0: the dashboard's graph while no game is open: cpu / gpu / ram
-                "bar_open": False,          # 1.42.0: the Simple bar always open (it opens by itself when something is off)
+                "ov_side": "",               # 1.43.0: the side a dragged bar holds on to (OverlayHost.side); "" = not known
+                "bar_open": False,          # 1.43.0: the Simple bar always open (it opens by itself when something is off)
                 "text": 11, "graph": 100, "alpha": 60, "on": True,
                 "look": "dark", "bg": "black",
                 "palette": "auto", "net_unit": "bytes",
@@ -543,7 +542,7 @@ class Settings:
                   "alerts_off", "alert_cpu", "alert_gpu", "ov_preset", "ov_custom", "ov_last", "onboard",
                   "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key")
     # what a game's own settings may hold: how the overlays look and what they show
-    PROFILE_KEYS = ("on", "pos", "x", "y", "ov_side", "monitor", "layout", "ov_design", "card_size", "card_alpha", "card_idle", "bar_open", "text", "graph", "alpha",
+    PROFILE_KEYS = ("on", "pos", "x", "y", "ov_side", "monitor", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha",
                     "show", "order")
     MAX_PROFILES = 50
     _save_lock = threading.Lock()
@@ -693,7 +692,7 @@ class Settings:
     def _from_raw(self, raw):
         cfg = deepcopy(self.DEFAULTS)
         try:
-            for k in ("pos", "x", "y", "ov_side", "layout", "ov_design", "card_size", "card_alpha", "card_idle", "bar_open", "text", "graph", "alpha", "on",
+            for k in ("pos", "x", "y", "ov_side", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha", "on",
                       "look", "bg", "monitor", "refresh",
                       "palette", "net_unit",
                       "font", "weight",
@@ -794,20 +793,18 @@ class Settings:
             cfg["pos"] = "left"
         cfg["text"] = cls._num(cfg["text"], 8, 18, 11)
         cfg["graph"] = cls._num(cfg["graph"], 50, 200, 100, 10)
-        cfg["alpha"] = cls._num(cfg["alpha"], 0, 100, 60, 5)          # 1.42.0: down to 0 (it was 40)
+        cfg["alpha"] = cls._num(cfg["alpha"], 0, 100, 60, 5)          # 1.43.0: down to 0 (it was 40)
         cfg["card_size"] = cls._num(cfg["card_size"], 80, 160, 100, 5)
         cfg["card_alpha"] = cls._num(cfg["card_alpha"], 0, 100, 75, 5)
-        if cfg.get("card_idle") not in ("cpu", "gpu", "ram"):
-            cfg["card_idle"] = "cpu"
         cfg["bar_open"] = cfg.get("bar_open") is True
         if cfg.get("ov_side") not in ("left", "center", "right"):
             cfg["ov_side"] = ""
-        if cfg["font"] == "Consolas":                    # 1.42.0: the overlays' one font (there was no choice of it any more)
+        if cfg["font"] == "Consolas":                    # 1.43.0: the overlays' one font (there was no choice of it any more)
             cfg["font"] = "Cascadia Mono"
         cfg["on"] = bool(cfg["on"])
         # settings of older versions that nothing reads any more (1.42.0: games are always recorded, the overlay is on or off)
         for k in ("sessions_on", "driver_asked", "show_mode", "hotkey_secs", "hud_style", "hud_mode",
-                  "hud_layout"):              # the charts stand in one column (1.42.0); place and size stay
+                  "hud_layout"):              # the charts stand in one column (1.43.0); place and size stay
             cfg.pop(k, None)
         from lmonitor.engine.hotkey import Hotkey       # a later part: imported when used
         cfg["overlay_key"] = Hotkey.clean(cfg.get("overlay_key"))
