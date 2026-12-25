@@ -38,7 +38,9 @@ may = re.search(r"tourMay: (.*?)\n(.*?)\n", main); may = may.group(1) + may.grou
 chk("never in the tray, under the intro, or in a game", all(x in may for x in ("shown", "!introHolding", "!gaming", "!backend.covered")))
 chk("a game that starts closes it, and it is not counted as seen", 'end("wait")' in main and 'if (how !== "wait")' in main)
 chk("What's new goes before the welcome", 'openTour(win.tourNews.items ? "news" : "welcome"' in main)
-chk("search does not open over it", main.count("enabled: !win.blocked; onActivated") == 2)
+keys = [x for x in main.split("\n") if x.strip().startswith("Shortcut {") and "goBack" not in x]
+chk("no key opens the search or changes the window over it", len(keys) >= 8 and all(any(w in x for w in ("!win.blocked", "win.free(", "!win.covered")) for x in keys)
+    and "function free(key) { return !blocked && " in main and "covered: blocked ||" in main)
 pp = rd(Q, "pages", "PersonalizePage.qml")
 chk("Settings: the tour and What's new again", "showTour()" in pp and "showWhatsNew()" in pp)
 chk("the old boxes are gone", not any(os.path.exists(os.path.join(Q, "components", n + ".qml")) for n in ("Onboarding", "WhatsNew", "WhatsNewArt")))
