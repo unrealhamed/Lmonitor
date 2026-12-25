@@ -143,6 +143,7 @@ t3 = json.loads(jd.evaluate("""(function (p) { function bars(w) { var k = evenly
 chk("no pipe end is drawn where two halves meet; bars lie even in their stack %s" % t3[1:], 300 not in t3[0] and len(t3[0]) == 12 and t3[1:] == [True, True, 3])
 still = rd(*Q, "parts", "Still.qml")
 chk("the kept picture lies at 0,0 of its own item (at a fraction Qt draws it one unit too wide)", "layer.enabled: st.kept" in still and "\n    layer." not in still)
+chk("nothing in the maps counts its way up through a kept picture (the power cables vanished that way)", "parent.parent.parent.d" not in rd(*Q, "DesktopScene.qml"))
 
 print("%d ok, %d bad" % (ok, bad))
 sys.exit(1 if bad else 0)

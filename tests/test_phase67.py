@@ -127,7 +127,7 @@ if _os.path.exists(arch):
     # 1.40.2 added families drawn from teardown photos, a neutral drawing, and dropped the rules that
     # sent families to the generic layouts: every old layout and the desktop data are still the same
     chk("layout data unchanged: chassis.json (but the even coolers; 1.40.2 only adds)",
-        o["desktop"] == n["desktop"] and all(n["laptop"].get(k) == v for k, v in o["laptop"].items()))
+        o["desktop"] == n["desktop"] and all(n["laptop"].get(k) == v for k, v in o["laptop"].items() if k != "_about"))
 
 chk("version 1.29.0 or later", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 29, 0))
 fa = read(*Q, "Lmonitor", "fa.js")

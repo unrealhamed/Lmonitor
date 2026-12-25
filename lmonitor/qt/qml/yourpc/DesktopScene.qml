@@ -417,15 +417,15 @@ Item {
     }
     Level {                                                 // the cables of the power supply: to the board, and to the card when it needs one
         rig: sc.rig; n: 4; show: sc.restK * (sc.onCard || sc.rig.part === "psu" ? 1 - L.cl(sc.rig.t * 2) : 1) * psuP.enter * (sc.aside ? 0.12 : 1); visible: opacity > 0.004
-        Flat { z0: 15
+        Flat { id: wires; z0: 15
             readonly property string d: { var s = "", i, x = sc.cardR[0] + sc.cardW * 0.78 + 16
                 for (i = 0; i < 5; ++i) s += "M" + (458 + i * 3.6) + ",455 C" + (458 + i * 3.6) + ",410 " + (462 + i * 3.6) + ",200 " + (458 + i * 2.5) + ",150 Q" + (456 + i * 2.5) + "," + (112 + i * 4) + " 433," + (106 + i * 5) + " "
                 if (sc.cabled) for (i = -1; i < 2; ++i) s += "M" + (x + i * 4) + ",344 C" + (x + i * 4) + ",383 " + (446 + i * 4) + ",372 " + (446 + i * 4) + ",414 L" + (446 + i * 4) + ",455 "
                 return s }
             Still {
                 box: [Math.min(sc.cardR[0] + sc.cardW * 0.78, 420), 96, 480 - Math.min(sc.cardR[0] + sc.cardW * 0.78, 420), 364]; still: sc.still
-                Sketch { d: parent.parent.parent.d; stroke: sc.wireC; sw: 3.8 }
-                Sketch { d: parent.parent.parent.d; stroke: sc.wireHi; sw: 1.9 }
+                Sketch { d: wires.d; stroke: sc.wireC; sw: 3.8 }
+                Sketch { d: wires.d; stroke: sc.wireHi; sw: 1.9 }
             } }
     }
 
