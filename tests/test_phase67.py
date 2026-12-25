@@ -123,11 +123,11 @@ if _os.path.exists(arch):
     o, n = _j.loads(old), _j.loads(new)
     for d in (o, n):
         t = d["laptop"]["asus-tuf-f15"]
-        for k in ("pipes", "pipes_igpu", "fins", "_pipes"):
+        for k in ("pipes", "pipes_igpu", "fins", "_pipes", "fans", "air"):      # 1.43.0: the fans moved to where the photo has them
             t.pop(k, None)
     # 1.40.2 added families drawn from teardown photos, a neutral drawing, and dropped the rules that
     # sent families to the generic layouts: every old layout and the desktop data are still the same
-    chk("layout data unchanged: chassis.json (but the TUF F15 pipes; 1.40.2 only adds)",
+    chk("layout data unchanged: chassis.json (but the TUF F15 cooler; 1.40.2 only adds)",
         o["desktop"] == n["desktop"] and all(n["laptop"].get(k) == v for k, v in o["laptop"].items()))
 
 chk("version 1.29.0 or later", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 29, 0))

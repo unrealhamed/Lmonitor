@@ -65,6 +65,11 @@ Item {
                                    battery: [batR[0] - 10, batR[1] + 84, batR[2] + 20, batR[3] + 16],
                                    pipes: [coolBox[0], coolBox[1] + 84, coolBox[2], coolBox[3] + 12],
                                    fans: [56, 170, 490, 120]})
+    readonly property var fansBox: {                           // around the fans of this layout (they are not in the same place on every laptop)
+        var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+        fanList.forEach(function (q) { x0 = Math.min(x0, q[0] - q[2]); y0 = Math.min(y0, q[1] - q[2]); x1 = Math.max(x1, q[0] + q[2]); y1 = Math.max(y1, q[1] + q[2]) })
+        return fanList.length ? [x0 - 6, y0 - 6, x1 - x0 + 12, y1 - y0 + 12] : [60, 72, 480, 124]
+    }
     // which fan a click on "fans" means (the first one for its words), and what the picture zooms to for it
     function fanAt(x, y) { for (var i = 0; i < fanList.length; ++i) if (Math.hypot(x - fanList[i][0], y - 90 - fanList[i][1]) < fanList[i][2] + 12) return i; return 0 }
     function fanBox(i) { var q = fanList[i], r = q[2] + 14; return [q[0] - r, q[1] + 90 - r, 2 * r, 2 * r] }
@@ -225,14 +230,14 @@ Item {
 
         // ---- the fans
         Part {
-            id: fans; order: 2; part: "fans"; box: [60, 72, 480, 124]
+            id: fans; order: 2; part: "fans"; box: sc.fansBox
             hovered: sc.hoverPart === part; dimmed: sc.openPart !== ""; selected: sc.openPart === part
             Repeater {
                 model: sc.fanList
                 Fan { visible: sc.fansSure; x: modelData[0] - fr; y: modelData[1] - fr; r: modelData[2]; blades: modelData[2] >= 40 ? 13 : 9
-                      rps: sc.fanRps(sc.fanReading(index)) * (1 + index * 0.05); hover: fans.lift
-                      disc: Tokens.light ? Tokens.ypBody : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
-                      hub: Tokens.light ? "#7C8A9F" : Tokens.ypHub; bladeColor: Tokens.light ? Tokens.ypDie : Tokens.ypBlade }
+                      rps: sc.fanRps(sc.fanReading(index)) * (1 + index * 0.05); hover: fans.lift; close: true
+                      disc: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
+                      hub: Tokens.ypShroudTop }
             }
         }
 

@@ -143,14 +143,14 @@
    ],
    "fans": [
     [
-     118,
-     140,
-     52
+     104,
+     142,
+     54
     ],
     [
-     482,
-     140,
-     52
+     502,
+     142,
+     54
     ]
    ],
    "fins": [
@@ -275,13 +275,13 @@
     ]
    ],
    "air": [
-    "M118,290 C118,240 118,200 118,150 L118,40",
-    "M482,290 C482,240 482,200 482,150 L482,40",
+    "M104,290 C104,240 104,200 104,150 L104,40",
+    "M502,290 C502,240 502,200 502,150 L502,40",
     "M300,300 C250,250 150,200 120,140 L110,40",
     "M118,190 C80,180 50,150 26,140",
     "M482,190 C520,180 550,150 574,140"
    ],
-   "_pipes": "Heat pipes routed as in a teardown photo of an FX507 (2022): four pipes bundled between the two back fin stacks dip over both dies, the lowest hooks down beside the processor, one runs from the left side fins under the left fan to the dies, its mirror image from the right side fins under the right fan to the graphics chip."
+   "_pipes": "Heat pipes routed as in a teardown photo of an FX507 (2022): four pipes bundled between the two back fin stacks dip over both dies, the lowest hooks down beside the processor, one runs from the left side fins under the left fan to the dies, its mirror image from the right side fins under the right fan to the graphics chip. Both fans measured on the LaptopMedia photo of the FX507 (2023-04): close to the case sides."
   },
   "three-fan": {
    "name": "Three fans (two at the corners, a small one in the middle)",

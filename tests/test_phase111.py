@@ -28,6 +28,9 @@ exits = {k: [call("fanExits(%s, %d)" % (json.dumps(m), i)) for i in range(len(m.
 kind = lambda e: ("back " if e["back"] else "") + ("side" if e["side"] else "")
 chk("ASUS TUF: both fans blow out at the back and at the side", [kind(e) for e in exits["asus-tuf-f15"]] == ["back side"] * 2)
 chk("... the right fan is the mirror image of the left one", [e["right"] for e in exits["asus-tuf-f15"]] == [False, True])
+chk("ASUS TUF: both fans sit close to the side of the case, as on the photo", all(min(x - r - 34, 566 - x - r) < 20 for x, y, r in maps["asus-tuf-f15"]["fans"]))
+ls = rd("yourpc", "LaptopScene.qml")
+chk("the map's fans look like the opened one, and light up inside a box of their own", "close: true" in ls and "box: sc.fansBox" in ls)
 chk("Victus 15: only at the back", [kind(e) for e in exits["hp-victus-15-fb0"]] == ["back "] * 2)
 chk("VivoBook X515 and Aspire E1: only at the side", kind(exits["asus-vivobook-15-x515"][0]) == kind(exits["acer-aspire-e1-572"][0]) == "side")
 chk("every drawn fan has a way out, and never one its map does not have",

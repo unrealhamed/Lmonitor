@@ -64,6 +64,7 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Sessions: the list, the comparison and the picture show the same FPS as the report (they still counted menus and loading screens)
 - A processor and a graphics card are drawn in the colours of their makers
 - Lmonitor says that it is in beta, and its update check also finds releases marked as pre-release
+- Home: the fans on a laptop's map look like the opened fan, and on the ASUS TUF F15 they sit where a photo of its inside shows them
 
 ## 1.42.0
 - Lighter: on a fast screen (over 90 Hz) the pages with moving charts were drawn with every frame of the screen, twice as often as they moved.

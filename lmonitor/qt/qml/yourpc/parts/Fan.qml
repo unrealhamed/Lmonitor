@@ -14,6 +14,8 @@ Item {
     property color edge: Tokens.ypLine
     property color hub: Tokens.ypHub
     property bool frame: false              // square case fan frame with screw holes
+    property bool close: false              // drawn like the opened fan (FanOpen.qml): blades with depth, a rim, the motor's cap
+    property color shade: Tokens.ypDie      // the lower edge of those blades
     property real rps: 0.8
     property real hover: 0                  // 0..1 lit when the part is pointed at
     readonly property real fr: frame ? r * 1.12 : r
@@ -35,18 +37,36 @@ Item {
         anchors.centerIn: parent; width: 2 * f.r; height: width; radius: f.r
         color: f.disc; border.width: 1.2; border.color: f.edge
     }
+    readonly property real br: close ? r * 0.93 : r         // the blades end at their rim
+    Sketch {
+        visible: f.close
+        x: f.fr - f.br; y: f.fr - f.br + f.r * 0.05; width: 2 * f.br; height: 2 * f.br
+        d: f.close ? D.blades(f.br, f.br, f.br, f.blades) : ""
+        fill: f.shade; transformOrigin: Item.Center; rotation: f.angle
+    }
     Sketch {
         id: rotor
-        x: f.fr - f.r; y: f.fr - f.r; width: 2 * f.r; height: 2 * f.r
-        d: D.blades(f.r, f.r, f.r, f.blades)
+        x: f.fr - f.br; y: f.fr - f.br; width: 2 * f.br; height: 2 * f.br
+        d: D.blades(f.br, f.br, f.br, f.blades)
         fill: Qt.lighter(f.bladeColor, 1 + 0.35 * f.hover)
         transformOrigin: Item.Center
         rotation: f.angle
     }
-    Rectangle { anchors.centerIn: parent; width: f.r * 0.58; height: width; radius: width / 2
-                color: f.hub; border.width: 1; border.color: f.edge }
-    Rectangle { anchors.centerIn: parent; width: f.r * 0.24; height: width; radius: width / 2
+    Rectangle { visible: f.close; anchors.centerIn: parent; width: 2 * f.br + 1; height: width; radius: width / 2
+                color: "transparent"; border.width: 1.2; border.color: Tokens.ypCaps }
+    Rectangle { anchors.centerIn: parent; width: f.r * (f.close ? 0.66 : 0.58); height: width; radius: width / 2
+                color: f.hub; border.width: 1; border.color: f.close ? Tokens.ypCaps : f.edge }
+    Rectangle { anchors.centerIn: parent; width: f.r * (f.close ? 0.42 : 0.24); height: width; radius: width / 2
                 color: "transparent"; border.width: 1; border.color: Tokens.ypLineHi }
+    Item {                                  // the cap's three holes turn with it, its axle stands still
+        visible: f.close; anchors.centerIn: parent; rotation: f.angle
+        Repeater {
+            model: f.close ? 3 : 0
+            Rectangle { width: f.r * 0.055; height: width; radius: width / 2; color: Tokens.ypHole
+                        x: f.r * 0.145 * Math.sin(index * 2.0944) - width / 2; y: -f.r * 0.145 * Math.cos(index * 2.0944) - width / 2 }
+        }
+    }
+    Rectangle { visible: f.close; anchors.centerIn: parent; width: f.r * 0.09; height: width; radius: width / 2; color: Tokens.ypCaps }
 
     Connections {
         target: Motion
