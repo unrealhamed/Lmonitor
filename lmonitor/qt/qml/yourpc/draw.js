@@ -138,6 +138,28 @@ function lines(d) {
     }
     return out
 }
+// the dashes of these lines (D.lines), each one short line or, in a bend, one curve: `on` long, one every `period`, the first `from`
+// units along. (Qt cuts a dashed line by itself too, but a cut on the end of a bend can leave a crumb that lies across the line.)
+function dashes(ls, on, period, from) {
+    var out = ""
+    ls.forEach(function (l) {
+        var p = l.pts, len = [0], i, j = 1
+        for (i = 1; i < p.length; ++i) len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]))
+        function at(s) { while (j > 1 && len[j - 1] > s) --j; while (j < p.length - 1 && len[j] < s) ++j
+                         var k = (s - len[j - 1]) / Math.max(1e-6, len[j] - len[j - 1])
+                         return [p[j - 1][0] + (p[j][0] - p[j - 1][0]) * k, p[j - 1][1] + (p[j][1] - p[j - 1][1]) * k] }
+        var all = len[len.length - 1]
+        for (var s = from % period - period; s < all && p.length > 1; s += period) {
+            var t = Math.max(0, s), e = Math.min(all, s + on)
+            if (e <= t) continue
+            var a = at(t), m = at((t + e) / 2), b = at(e), cx = 2 * m[0] - (a[0] + b[0]) / 2, cy = 2 * m[1] - (a[1] + b[1]) / 2
+            out += "M" + a[0].toFixed(2) + "," + a[1].toFixed(2)
+                 + (Math.hypot(m[0] - (a[0] + b[0]) / 2, m[1] - (a[1] + b[1]) / 2) > 0.04 ? "Q" + cx.toFixed(2) + "," + cy.toFixed(2) + " " : "L")
+                 + b[0].toFixed(2) + "," + b[1].toFixed(2)
+        }
+    })
+    return out
+}
 // n + 1 points at even distances along a path; reach > 0: only its last part, from `reach` units (as the crow flies) before its end
 function even(d, n, reach) {
     var p = [], out = [], len = [0], i, j

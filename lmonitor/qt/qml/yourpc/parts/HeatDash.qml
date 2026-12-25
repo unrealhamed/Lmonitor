@@ -1,5 +1,6 @@
 import QtQuick
 import Lmonitor
+import "../draw.js" as D
 
 // Short bright dashes running along a line: heat moving through a pipe, air pushed by a fan. d may hold several lines.
 // 1.43.0: the dashed line is cut a few times ahead of time, each time a little further along; what moves is only which of these
@@ -16,6 +17,7 @@ Item {
     readonly property int cuts: Math.max(4, Math.round(period / Math.max(1.4, dashLen / 3)))
     property real run: 0                    // how far everything has moved, 0 .. cuts
     readonly property bool on: !Motion.reduced && d !== ""      // off = the dashes are not even made
+    readonly property var ways: on ? D.lines(d) : []           // cut by our own D.dashes: Qt's dashes left a white crumb beside a bend
     property int seen: -1
     visible: on
     function put() {
@@ -31,7 +33,6 @@ Item {
         id: still
         model: h.on ? h.cuts : 0
         onItemAdded: h.seen = -1
-        Sketch { d: h.d; stroke: h.color; sw: h.sw; opacity: 0; visible: opacity > 0
-                 dash: [Math.max(0.01, (h.dashLen - h.sw) / h.sw), (h.gapLen + h.sw) / h.sw]; dashOffset: (h.period - index * h.period / h.cuts) / h.sw }
+        Sketch { d: D.dashes(h.ways, Math.max(0.05, h.dashLen - h.sw), h.period, index * h.period / h.cuts); stroke: h.color; sw: h.sw; opacity: 0; visible: opacity > 0 }
     }
 }

@@ -62,6 +62,8 @@ chk("... and does not overwrite the saved one", len(json.load(open(p))["layout"]
 d = json.load(open(p)); d["app"] = "1.0.0"; json.dump(d, open(p, "w"))
 answer.update(ok=True, ram=1); n = len(calls); wait(FB())
 chk("after an update it is read again", len(calls) == n + 1)
+d = json.load(open(p)); d["maps"] = 1; json.dump(d, open(p, "w")); n = len(calls); wait(FB())
+chk("a drawing was corrected: read again, not the old one from the disk", len(calls) == n + 1)
 d = json.load(open(p)); d["layout"]["ram"]["total_gb"] = GB + 8; json.dump(d, open(p, "w")); n = len(calls); wait(FB())
 chk("memory size changed: read again", len(calls) == n + 1)
 d = json.load(open(p)); d["saved"] = time.time() - 8 * 86400; json.dump(d, open(p, "w")); n = len(calls); b5 = FB(); L5 = b5.hardware_layout()

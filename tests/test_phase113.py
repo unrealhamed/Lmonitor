@@ -88,5 +88,39 @@ for f in ("RamLift", "DriveLift", "BatteryLift", "PsuLift", "DesktopLift"):
     miss |= {w for w in texts if re.search("[a-z]{3}", w) and '"%s":' % w not in fa and not re.search(r"^(ssd|hdd|drive|general|maker|gpu)$", w)}
 chk("Persian for every text %s" % sorted(miss), not miss)
 
+# ================================================================ 5. the moving dashes on the pipes: none ever leaves its pipe
+jd = QJSEngine(); jd.evaluate(rd(*Q, "draw.js").replace(".pragma library", ""))
+def pipes(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in ("pipes", "pipes_igpu") and v: yield " ".join(v)
+            else: yield from pipes(v)
+    elif isinstance(o, list):
+        for v in o: yield from pipes(v)
+allp = sorted(set(pipes(json.loads(rd("lmonitor", "data", "chassis.json"))))) + ["M-100 -129H104", "M-120 -98V30"]
+r = json.loads(jd.evaluate("""(function (all) {
+    var off = 0, long = 0, n = 0
+    all.forEach(function (d) { var ls = lines(d)
+        for (var c = 0; c < 14; ++c) (dashes(ls, 4.2, 28, c * 2).match(/M[^M]+/g) || []).forEach(function (one) {
+            var l = lines(one)[0]; ++n; if (l.len > 4.6) ++long
+            l.pts.forEach(function (q) { if (!near(ls, q[0], q[1], 0.35)) ++off }) }) })
+    return JSON.stringify([n, off, long]) })(%s)""" % json.dumps(allp)).toString())
+chk("every dash lies on its pipe %s" % r, r[0] > 5000 and r[1] == 0 and r[2] == 0)
+chk("Qt does not cut the moving dashes", "D.dashes(" in rd(*Q, "parts", "HeatDash.qml") and "dash:" not in rd(*Q, "parts", "HeatDash.qml"))
+
+# ================================================================ 6. two fans in the back corners stand the same way on both sides
+def maps(o):
+    if isinstance(o, dict):
+        if "fans" in o and "pipes" in o: yield o
+        for v in o.values(): yield from maps(v)
+    elif isinstance(o, list):
+        for v in o: yield from maps(v)
+skew = []
+for m in maps(json.loads(rd("lmonitor", "data", "chassis.json"))):
+    f, mid = m["fans"], m["case"][0] + m["case"][2] / 2
+    if len(f) >= 2 and f[0][0] < 200 and f[-1][0] > 400 and (abs(f[0][0] + f[-1][0] - 2 * mid) > 0.3 or f[0][1:] != f[-1][1:]): skew.append(m["name"])
+chk("corner fans are even %s" % skew, not skew)
+chk("the right fan is the left one's mirror image", "xScale: F.fanExits(sc.lay, index).right ? -1 : 1" in rd(*Q, "LaptopScene.qml"))
+
 print("%d ok, %d bad" % (ok, bad))
 sys.exit(1 if bad else 0)

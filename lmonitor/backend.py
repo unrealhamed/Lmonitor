@@ -13,6 +13,7 @@ import platform
 import re
 import threading
 import time
+import zlib
 import psutil
 from copy import deepcopy
 
@@ -123,6 +124,12 @@ class Backend:
                            [(d.get("model"), d.get("size_gb")) for d in lay.get("drives") or []],
                            (lay.get("system") or {}).get("board"), bool(lay.get("battery"))], sort_keys=True, default=str)
 
+    @staticmethod
+    def _maps():
+        """Tells one edition of the drawings from another: a saved reading carries its laptop's drawing with it."""
+        from lmonitor.hardware import hardware_layout as hl
+        return zlib.crc32(json.dumps(hl.load_chassis(), sort_keys=True).encode("utf-8"))
+
     def _layout_path(self):
         return os.path.join(Paths.CFG_DIR, self.LAYOUT_FILE)
 
@@ -132,7 +139,7 @@ class Backend:
             with open(self._layout_path(), encoding="utf-8") as f:
                 d = json.load(f)
             lay = d.get("layout")
-            if (d.get("app") != AppInfo.VERSION or not isinstance(lay, dict) or lay.get("kind") not in ("laptop", "desktop")
+            if (d.get("app") != AppInfo.VERSION or d.get("maps") != self._maps() or not isinstance(lay, dict) or lay.get("kind") not in ("laptop", "desktop")
                     or lay.get("failed") or not lay.get("complete")):
                 return None
             if (lay.get("ram") or {}).get("total_gb") != round(psutil.virtual_memory().total / 1024 ** 3):
@@ -150,7 +157,7 @@ class Backend:
             os.makedirs(os.path.dirname(p), exist_ok=True)
             keep = {k: v for k, v in lay.items() if k not in ("again", "refreshing", "cached", "changed")}
             with open(p + ".tmp", "w", encoding="utf-8") as f:
-                json.dump({"app": AppInfo.VERSION, "saved": lay.get("saved"), "layout": keep}, f)
+                json.dump({"app": AppInfo.VERSION, "maps": self._maps(), "saved": lay.get("saved"), "layout": keep}, f)
             os.replace(p + ".tmp", p)
         except Exception:
             Logger.error("your pc: save")
