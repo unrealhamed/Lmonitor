@@ -28,7 +28,7 @@ var order = ["fps", "frame", "low1", "low01", "ft", "stutter", "hottest", "cpu",
 // a label of a page -> its term ("" = the label is plain enough)
 var labels = {"FPS": "fps", "Frame rate": "fps", "Average": "fps", "1% Low": "low1", "0.1% Low": "low01", "Frame time": "ft", "Frametime": "ft", "Average Frame time": "ft",
               "Frame count": "frame", "Stutter": "stutter", "Hottest": "hottest",
-              "VRAM": "vram", "VRAM in use": "vram", "Memory (RAM)": "ram", "Clock": "mhz", "Processor speed": "mhz", "Graphics card speed": "mhz",
+              "VRAM": "vram", "VRAM in use": "vram", "Memory (RAM)": "ram", "Clock": "mhz", "Processor clock": "mhz", "Graphics card clock": "mhz",
               "Power": "w", "Processor power use": "w", "Graphics card power use": "w", "Hot spot": "hotspot", "Driver": "driver", "Graphics driver": "driver",
               "Lmonitor overlay": "overlay", "Fan speeds": "rpm"}
 function of(label) { return labels[label] || "" }

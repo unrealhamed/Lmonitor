@@ -1435,10 +1435,10 @@ class SessionView:
         vp, vt = s.get("vram_peak"), s.get("vram_total")
         group("How busy your PC was", use("Processor", "c_use"), use("Graphics card", "g_use"), use("Memory (RAM)", "ram"),
               item("VRAM", "%.1f GB" % vp, "at the fullest moment, of %.0f GB" % vt, min(1.0, vp / vt)) if vp is not None and vt else None)
-        group("Temperature, power use and speed",
+        group("Temperature, power and clock",
               temp("Processor temperature", "c_temp"), temp("Graphics card temperature", "g_temp"), temp("Hot spot", "g_hot"),
               num("Processor power use", "c_pow", "W"), num("Graphics card power use", "g_pow", "W"),
-              num("Processor speed", "c_clk", "MHz"), num("Graphics card speed", "g_clk", "MHz"))
+              num("Processor clock", "c_clk", "MHz"), num("Graphics card clock", "g_clk", "MHz"))
         group("Settings during the game",
               item("Power mode", s["plan"]) if s.get("plan") else None,
               item("Graphics driver", str(s["driver"])) if s.get("driver") else None,
@@ -2604,7 +2604,7 @@ class SessionSmart:
             "gpu": ("The graphics card was working at full power", "کارت گرافیک با تمام توان کار می‌کرد"),
             "cpu": ("The processor was the slowest part", "پردازنده کندترین بخش بود"),
             "power": ("The graphics card could not use more power", "کارت گرافیک اجازه نداشت برق بیشتری مصرف کند"),
-            "thermal": ("Heat slowed your PC down", "گرما سرعت را کم کرده بود"),
+            "thermal": ("Heat slowed your PC down", "گرما کلاک را کم کرده بود"),
             "battery": ("Running on the battery made it slower", "کار با باتری سرعت را کم کرده بود"),
             "bg": ("Another program (%s) was slowing the game", "یک برنامه‌ی دیگر (%s) بازی را کند می‌کرد"),
             "other": ("", "")}
@@ -3069,7 +3069,7 @@ class SessionReport:
         pa, pb = sa.get("batt"), sb.get("batt")
         if None not in (pa, pb) and pa != pb:
             found.append((100, -1, "The charger was not plugged in. On the battery, Windows slows the graphics card down.",
-                          "شارژر وصل نبود. ویندوز با باتری سرعت کارت گرافیک را کم می‌کند.") if pb else
+                          "شارژر وصل نبود. ویندوز با باتری کلاک کارت گرافیک را کم می‌کند.") if pb else
                          (100, 1, "This time the charger was plugged in. Last time the laptop ran on its battery.",
                           "این بار شارژر وصل بود. دفعه‌ی قبل لپ‌تاپ با باتری کار می‌کرد."))
         ga, gb = a.get("gpu_name"), s.get("gpu_name")

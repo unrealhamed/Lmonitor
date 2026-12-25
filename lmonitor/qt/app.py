@@ -335,6 +335,10 @@ def _dev_control(app, engine, win, path):
                                 "contentItem.grabToImage(function (r) { r.saveToFile(%s) })" % repr(target).replace("'", '"'))
             ex.evaluate()
             return ("error " + ex.error().toString()) if ex.hasError() else "ok"
+        if cmd == "move":                           # the pointer over a chart
+            pos = QPointF(*(float(v) for v in arg.split()[:2]))
+            app.sendEvent(win, QMouseEvent(QEvent.Type.MouseMove, pos, pos, _Qt.MouseButton.NoButton, _Qt.MouseButton.NoButton, _Qt.KeyboardModifier.NoModifier))
+            return "ok"
         if cmd == "click":
             x, y = (float(v) for v in arg.split()[:2])
             for t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):

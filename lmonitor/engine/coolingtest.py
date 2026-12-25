@@ -710,8 +710,8 @@ class CoolingTest:
 
     @staticmethod
     def overlay(a, b, points=180):
-        """Two saved tests over each other, both from their start: {secs, kinds: {temp / clk / pow / fan: {cpu / gpu / any: [a, b]}}}.
-        Only what both measured. Between two readings of a test the line is straight; where it has none (or had ended) there is None."""
+        """Two saved tests over each other, both from their start: {secs, parts, charts: [{kind: temp / clk / pow / fan,
+        part: cpu / gpu / any, lines: [a, b], none: which one did not save it (-1: both did)}]}. Between two readings of a test the line is straight; where it has none (or had ended) there is None."""
         lines = [x.get("line") if isinstance(x.get("line"), dict) else {} for x in (a, b)]
         ends = [(l.get("t") or [0])[-1] or l.get("span") or x.get("secs") or 0 for l, x in zip(lines, (a, b))]
         secs = max(ends)
@@ -734,21 +734,27 @@ class CoolingTest:
                 out.append(None if at > t[-1] + 1e-6 or p is None or q is None or gap <= 0 else round(p + (q - p) * max(0.0, min(1.0, (at - t[k]) / gap)), 1))
             return out
 
-        kinds = {}
-        for kind, keys in (("temp", {"cpu": "c", "gpu": "g"}), ("clk", {"cpu": "clk", "gpu": "gclk"}), ("pow", {"cpu": "pow", "gpu": "gpow"}),
-                           ("fan", {"cpu": "cfan", "gpu": "gfan"}), ("fan", {"any": "fan"})):
-            if kind in kinds:
-                continue                                        # the fans of both parts are known: no need for "the fastest"
-            pairs = {}
-            for part, key in keys.items():
-                if part != "any" and any((x.get("kind") or "cpu") not in (part, "both") for x in (a, b)):
-                    continue                                    # it was not under load in both
-                two = [even(0, key), even(1, key)]
-                if None not in two:
-                    pairs[part] = two
-            if pairs:
-                kinds[kind] = pairs
-        return {"secs": secs, "kinds": kinds} if kinds else None
+        both = [p for p in ("cpu", "gpu") if all((x.get("kind") or "cpu") in (p, "both") for x in (a, b))]    # under load in both tests
+        keys = {"temp": ("c", "g"), "clk": ("clk", "gclk"), "pow": ("pow", "gpow"), "fan": ("cfan", "gfan")}
+        charts = []
+
+        def add(kind, part, key):
+            lines_ = [even(0, key), even(1, key)]
+            if any(lines_):
+                charts.append({"kind": kind, "part": part, "lines": [x or [] for x in lines_], "none": -1 if all(lines_) else 0 if not lines_[0] else 1})
+
+        for i, part in ((0, "cpu"), (1, "gpu")):
+            if part in both:
+                for kind in ("temp", "clk", "pow"):
+                    add(kind, part, keys[kind][i])
+        by_name = all(any(v is not None for v in l.get(k) or []) for l in lines for k in keys["fan"])
+        if both and by_name:
+            for i, part in ((0, "cpu"), (1, "gpu")):
+                if part in both:
+                    add("fan", part, keys["fan"][i])
+        elif both:
+            add("fan", "any", "fan")                    # the fastest one: all an older test (or this PC) tells
+        return {"secs": secs, "parts": both, "charts": charts} if charts else None
 
     def previous(self, result):
         """The saved test before `result` of the same kind (old results without a kind are processor

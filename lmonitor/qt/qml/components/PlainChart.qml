@@ -15,6 +15,7 @@ Item {
     property real lo: 0
     property real hi: 0
     property string unit: ""
+    property var names: []                  // what each line is, said beside its number under the pointer
     property int minutes: 0
     property bool bare: false               // 1.41.0: a small trend - the line only, no scale (the values are in the tip)
     property real reveal: 1                 // 0..1 of the width that is shown
@@ -234,7 +235,7 @@ Item {
             readonly property var v0: first[at]
             cursorShape: icon >= 0 && root.icons[icon].kind === "drop" ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: if (icon >= 0 && root.icons[icon].kind === "drop") root.picked(root.icons[icon].n)
-            readonly property var first: (root.series || [])[0] || []
+            readonly property var first: (root.series || []).filter(function (a) { return a && a.length > 1 })[0] || []     // (an older test may have no line here)
             readonly property int at: first.length > 1 ? Math.round(root.spot(mouseX / width, first.length)) : 0
             // only over what is drawn already: ahead of a running line there is nothing to read, and it jumped with every reading
             readonly property bool over: containsMouse && first.length > 1 && mouseX <= root.plotW * root.reveal
@@ -256,6 +257,7 @@ Item {
                          Repeater { model: (root.series || []).length
                                     Row { spacing: 6; visible: !ma.part || ((root.series || [])[index] || [])[ma.at] != null
                                           Rectangle { width: 8; height: 8; radius: 4; color: root.colors[index] || Tokens.blue; anchors.verticalCenter: parent.verticalCenter }
+                                          Text { visible: text !== ""; text: (root.names || [])[index] || ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
                                           Text { readonly property var v: ((root.series || [])[index] || [])[ma.at]
                                                  text: v === null || v === undefined ? (root.unit === " FPS" ? Tr.t("no new picture here") : "—") : Math.round(v) + root.unit; color: Tokens.text
                                                  font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } }

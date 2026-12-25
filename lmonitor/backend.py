@@ -735,6 +735,7 @@ class Backend:
         base = None if rel.get("first") else next((i for i in items if i.get("when") == rel.get("base_when") and not i.get("reason")), None)
         if base is not None:
             rel = CoolingSmart.relative(x, base)
+        rel = dict(rel, kind=x.get("kind") or "cpu")
         return dict(rel, vs=CoolingSmart.standing(rel))
 
     def _cooling_item(self, x, items=None):

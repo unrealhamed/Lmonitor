@@ -38,7 +38,10 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Cooling test: works on laptops that go to 95 °C in seconds. The processor's load grows bit by bit; when the cooling cannot carry all of it, it is
   held at about 90 °C and the result says how many watts the cooling carries there. A stop in the first seconds gives no score any more
 - Cooling test: the fans of the processor and the graphics card are two lines in two colours
-- Cooling test: comparing two saved tests draws their charts over each other (temperature, speed, power, fans)
+- Cooling test: comparing two saved tests draws their charts over each other: temperature, clock, power and fan, each with its part's name; the pointer reads both tests
+- Cooling test: a test that started warmer is no longer called "worse", and the result says which first test it is compared with
+- Cooling test: comparing a test of one part with a test of both says that the result may not be right
+- The MHz number is called "Clock" everywhere (it was "Speed")
 - Cooling test: the line now ends where the time ends
 - Fan charts everywhere end at a usual full speed (more when your fans were faster), not just above the line: a slow fan no longer looks like full speed
 - Cooling test: compare, select and delete saved tests by right-click, as on Sessions

@@ -38,7 +38,7 @@ B = {"when": 1, "kind": "gpu", "gpu_end": 77.0, "gclk_end": 2000, "gpow_avg": 90
 st = lambda **k: CS.standing(CS.relative(dict(B, when=2, **k), B))
 chk("2 degrees cooler = the same as the baseline (it was 103%)", st(gpu_end=75.0)["tone"] == "same")
 x = st(gpu_end=73.0)
-chk("4 degrees cooler: 8%% better, good: %s" % x, (x["tone"], x["n"], x["text"][1]) == ("good", 8, "8% بهتر از اولین آزمونت"))
+chk("4 degrees cooler: 8%% better, good: %s" % x, (x["tone"], x["n"], x["text"][1]) == ("good", 8, "8% بهتر از اولین آزمون کارت گرافیک"))
 x = st(gpu_end=80.0)
 chk("3 degrees hotter: 6%% worse, warn: %s" % x, (x["tone"], x["n"]) == ("warn", 6))
 chk("the first test is the baseline; an old one has no answer", CS.standing({"first": True, "score": 100})["tone"] == "base" and CS.standing(None) is None)

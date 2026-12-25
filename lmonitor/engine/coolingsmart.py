@@ -266,7 +266,14 @@ class CoolingSmart:
         """What was different between two tests, as pairs of texts; [] = a fair comparison."""
         out = []
         if a.get("kind", "cpu") != b.get("kind", "cpu"):
-            out.append(["They tested different parts.", "بخش‌های متفاوتی آزمایش شدند."])
+            if "both" in (a.get("kind"), b.get("kind")):
+                one = b if a.get("kind") == "both" else a
+                n = ("graphics card", "کارت گرافیک") if one.get("kind") == "gpu" else ("processor", "پردازنده")
+                out.append(["One test ran only the %s, the other ran the processor and the graphics card together. Both together make more heat, so this result may not be right." % n[0],
+                            "یک آزمون فقط %s را سنجید و دیگری پردازنده و کارت گرافیک را با هم. هر دو با هم گرمای بیشتری می‌سازند؛ پس ممکن است این نتیجه درست نباشد." % n[1]])
+            else:
+                out.append(["One test ran the processor, the other the graphics card. They cannot be compared.",
+                            "یک آزمون پردازنده را سنجید و دیگری کارت گرافیک را. این دو قابل مقایسه نیستند."])
         if bool(a.get("endless")) != bool(b.get("endless")) or bool(a.get("smart")) != bool(b.get("smart")):
             out.append(["They ended in different ways (by themselves, after five minutes, or by hand).",
                         "یک جور تمام نشدند (خودکار، بعد از 5 دقیقه، یا با دست)."])
@@ -310,7 +317,7 @@ class CoolingSmart:
         tests measured it: the temperature in the last minute (2 points a degree, at most 40), the speed and power it
         kept (1 a percent, at most 25), the fans (at most 15) and the cooling down (1 for 2 %, at most 20)."""
         if base is None or base.get("when") == r.get("when"):
-            return {"score": 100, "first": True, "base_when": r.get("when"), "parts": []}
+            return {"score": 100, "first": True, "kind": r.get("kind") or "cpu", "base_when": r.get("when"), "parts": []}
         clamp = lambda v, m: int(round(max(-m, min(m, v))))
         parts = []
 
@@ -332,8 +339,8 @@ class CoolingSmart:
         if keep:
             d = sum(keep) / len(keep)
             n = 0 if abs(d) < cls.SAME_PCT else abs(round(d))
-            add("keep", clamp(d, 25) if n else 0, "%d%% %s speed and power kept" % (n, "more" if d > 0 else "less") if n else "About the same speed and power kept",
-                "%d%% سرعت و مصرف برق %s" % (n, "بیشتر" if d > 0 else "کمتر") if n else "تقریباً همان سرعت و مصرف برق")
+            add("keep", clamp(d, 25) if n else 0, "%d%% %s clock and power kept" % (n, "more" if d > 0 else "less") if n else "About the same clock and power kept",
+                "%d%% کلاک و مصرف برق %s" % (n, "بیشتر" if d > 0 else "کمتر") if n else "تقریباً همان کلاک و مصرف برق")
         fa_, fb = r.get("fan") or {}, base.get("fan") or {}
         if fa_.get("state") == "ok" and fb.get("state") == "ok" and fa_.get("end") and fb.get("end"):
             d = (fa_["end"] / fb["end"] - 1) * 100
@@ -345,7 +352,7 @@ class CoolingSmart:
         if ra is not None and rb is not None:
             d = ra - rb
             add("cool", clamp(d / 2, 20), "Cooled down by %d%% in 2 minutes (before: %d%%)" % (ra, rb), "در 2 دقیقه %d%% خنک شد (قبلاً %d%%)" % (ra, rb))
-        return {"score": max(0, 100 + sum(p["points"] for p in parts)), "first": False, "base_when": base.get("when"), "parts": parts}
+        return {"score": max(0, 100 + sum(p["points"] for p in parts)), "first": False, "kind": r.get("kind") or "cpu", "start": cls.start(r, base), "base_when": base.get("when"), "parts": parts}
 
     @classmethod
     def standing(cls, rel):
@@ -354,16 +361,38 @@ class CoolingSmart:
         it is the same as the baseline."""
         if not rel:
             return None
+        en, fa = cls.FIRST.get(rel.get("kind"), cls.FIRST[None])       # which first test: one of the same kind, said so
         if rel.get("first"):
-            return {"tone": "base", "n": 0, "text": ["Your first test. Later ones are compared with it", "اولین آزمونت؛ بعدی‌ها با این مقایسه می‌شوند"], "short": ["First test", "اولین آزمون"]}
+            return {"tone": "base", "n": 0, "text": ["Your first %s. Later ones are compared with it" % en, "اولین آزمون%s؛ بعدی‌ها با این مقایسه می‌شوند" % fa], "short": ["First test", "اولین آزمون"]}
         d = rel["score"] - 100
         main = [p["points"] for p in rel.get("parts") or [] if p.get("k") in ("temp", "keep")]
         if abs(d) < cls.SAME_PCT or (main and not any(main)):
-            return {"tone": "same", "n": 0, "text": ["Same as your first test", "مثل اولین آزمونت"], "short": ["Same", "یکسان"]}
+            return {"tone": "same", "n": 0, "text": ["Same as your first %s" % en, "مثل اولین آزمون%s" % fa], "short": ["Same", "یکسان"]}
         n = abs(d)
+        if rel.get("start") == (1 if d < 0 else -1):                    # not the cooling: no "worse" and no "better"
+            return {"tone": "same", "n": 0, "text": ["Not a fair comparison: the PC started warmer", "مقایسه‌ی منصفانه‌ای نیست: کامپیوتر از اول گرم‌تر بود"] if d < 0 else
+                    ["Not a fair comparison: the PC started cooler", "مقایسه‌ی منصفانه‌ای نیست: کامپیوتر از اول خنک‌تر بود"],
+                    "short": ["Started warmer", "شروع گرم‌تر"] if d < 0 else ["Started cooler", "شروع خنک‌تر"]}
         if d > 0:
-            return {"tone": "good", "n": n, "text": ["%d%% better than your first test" % n, "%d%% بهتر از اولین آزمونت" % n], "short": ["%d%% better" % n, "%d%% بهتر" % n]}
-        return {"tone": "warn", "n": n, "text": ["%d%% worse than your first test" % n, "%d%% بدتر از اولین آزمونت" % n], "short": ["%d%% worse" % n, "%d%% بدتر" % n]}
+            return {"tone": "good", "n": n, "text": ["%d%% better than your first %s" % (n, en), "%d%% بهتر از اولین آزمون%s" % (n, fa)], "short": ["%d%% better" % n, "%d%% بهتر" % n]}
+        return {"tone": "warn", "n": n, "text": ["%d%% worse than your first %s" % (n, en), "%d%% بدتر از اولین آزمون%s" % (n, fa)], "short": ["%d%% worse" % n, "%d%% بدتر" % n]}
+
+    FIRST = {None: ("test", "ت"), "cpu": ("processor test", " پردازنده"), "gpu": ("graphics card test", " کارت گرافیک"), "both": ("test of both parts", " «هر دو»")}
+
+    @classmethod
+    def start(cls, r, base):
+        """Does the temperature before the test explain the difference? 1: it started warmer and got hotter, -1: it started
+        cooler and stayed cooler, 0: no (or not known). A room or a game just before is not the cooling."""
+        for k, i in (("gpu_end", "g"), ("cpu_end", "c")):
+            if (k == "gpu_end") == ((r.get("kind") or "cpu") == "cpu") or (k == "cpu_end" and r.get("kind") == "gpu"):
+                continue                                                # not under load
+            a, b = (((x.get("cond") or {}).get("idle") or {}).get(i) for x in (r, base))
+            if None in (a, b, r.get(k), base.get(k)):
+                continue
+            d, warm = r[k] - base[k], a - b
+            if abs(warm) >= 3 and d * warm > 0 and abs(warm) >= 0.6 * abs(d):
+                return 1 if warm > 0 else -1
+        return 0
 
     @classmethod
     def verdict(cls, a, b, fair=True):
@@ -383,6 +412,10 @@ class CoolingSmart:
                 ("%d° %s" % (n, "hotter" if warm else "cooler"), "%d درجه %s" % (n, "داغ‌تر" if warm else "خنک‌تر"))
             return {"tone": "same", "text": ["The newer test was %s, but the two tests were not done the same way. So it says little about the cooling." % how[0],
                                              "آزمون تازه‌تر %s بود، ولی این دو آزمون در شرایط یکسان نبودند. پس چیز زیادی درباره‌ی خنک‌کننده نمی‌گوید." % how[1]]}
+        started = cls.start(b, a)
+        if started and (warm or cool) and (started > 0) == warm:
+            return {"tone": "same", "text": ["The newer test was %d° %s, but the PC was already %s at the start. So it says little about the cooling." % ((n, "hotter", "warmer") if warm else (n, "cooler", "cooler")),
+                                             "آزمون تازه‌تر %d درجه %s بود، ولی کامپیوتر از اول هم %s بود. پس چیز زیادی درباره‌ی خنک‌کننده نمی‌گوید." % ((n, "داغ‌تر", "گرم‌تر") if warm else (n, "خنک‌تر", "خنک‌تر"))]}
         if warm and fast:
             return {"tone": "same", "text": ["%d° hotter, but also %d%% faster. More work makes more heat, so this is normal." % (n, m),
                                              "%d درجه داغ‌تر، ولی %d%% هم سریع‌تر. کار بیشتر گرمای بیشتری می‌سازد؛ پس عادی است." % (n, m)]}
@@ -434,14 +467,16 @@ class CoolingSmart:
             return {"tone": "same", "text": ["About as cool as %s, in the same mode." % en, "تقریباً به خنکیِ %s، در همان حالت." % fa]}
         warm = None if idle is None or idle0 is None else idle - idle0
         if d > 0:
+            tone = "warn"
             if warm is not None and warm >= 0.6 * d:
+                tone = "same"
                 why = ("But the PC was already %d° warmer at the start, so a warmer room or earlier use explains it." % round(warm),
                        "ولی کامپیوتر از اول هم %d درجه گرم‌تر بود؛ پس دلیلش گرمای اتاق یا کار قبل از آزمون است." % round(warm))
             elif gap >= 30 * 86400:
                 why = ("The reason is probably dust in the fans and vents.", "احتمالاً دلیلش گرد و خاک در فن‌ها و دریچه‌هاست.")
             else:
                 why = ("Check that nothing blocks the air vents, then test again.", "ببین چیزی جلوی دریچه‌های هوا را نگرفته باشد و دوباره آزمون بگیر.")
-            return {"tone": "warn", "text": ["%s%d° hotter than %s, in the same mode. %s" % (we, d, en, why[0]), "%s%d درجه داغ‌تر از %s%s، در همان حالت. %s" % (wf, d, fa, " بود" if who else "", why[1])]}
+            return {"tone": tone, "text": ["%s%d° hotter than %s, in the same mode. %s" % (we, d, en, why[0]), "%s%d درجه داغ‌تر از %s%s، در همان حالت. %s" % (wf, d, fa, " بود" if who else "", why[1])]}
         why = ("", "")
         if warm is not None and -warm >= 0.6 * -d:
             why = (" The PC also started %d° cooler." % round(-warm), " کامپیوتر از اول هم %d درجه خنک‌تر بود." % round(-warm))

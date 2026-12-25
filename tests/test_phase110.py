@@ -117,8 +117,19 @@ chk("a saved line reaches the last reading", long.result["line"]["t"][-1] == rou
 t1 = {"kind": "both", "secs": 100, "line": {"t": [0, 50, 100], "c": [40, 80, 90], "g": [30, 60, 70], "cfan": [2000, None, None], "gfan": [], "fan": [2000, 3000, 4000]}}
 t2 = {"kind": "cpu", "secs": 200, "line": {"t": [0, 100, 200], "c": [40, 60, 50], "g": [], "fan": [2000, 2000, 2000]}}
 o = CT.overlay(t1, t2, points=5)
-chk("two tests over each other: on one time line, nothing made up after the end", o["secs"] == 200 and o["kinds"]["temp"] == {"cpu": [[40, 80, 90, None, None], [40, 50, 60, 55, 50]]})
-chk("... the fans by name only when both tests have them", list(o["kinds"]["fan"]) == ["any"] and "clk" not in o["kinds"])
+by = {(c["kind"], c["part"]): c for c in o["charts"]}
+chk("two tests over each other: on one time line, nothing made up after the end", o["secs"] == 200 and o["parts"] == ["cpu"] and by["temp", "cpu"]["lines"] == [[40, 80, 90, None, None], [40, 50, 60, 55, 50]])
+chk("... the fans by name only when both tests have them", ("fan", "any") in by and ("fan", "cpu") not in by and ("clk", "cpu") not in by)
+t3 = dict(t1, line=dict(t1["line"], clk=[4000, 3900, 3800]))
+c3 = next(c for c in CT.overlay(t2, t3, points=5)["charts"] if c["kind"] == "clk")
+chk("... what only one test saved is shown, and said", c3["none"] == 0 and c3["lines"][0] == [] and c3["lines"][1][0] == 4000)
+z = lambda g0, g1, when: {"kind": "both", "when": when, "score": 45, "cpu_end": 89.0, "gpu_end": g1, "gpow_avg": 95.0, "cond": {"ac": True, "idle": {"c": 40.0, "g": g0}}}
+s = lambda x: CoolingSmart.standing(CoolingSmart.relative(x, z(33.0, 75.0, 1)))
+chk("a warmer start is not called worse, a cooler one not better", s(z(37.0, 79.0, 2))["tone"] == "same" and "warmer" in s(z(37.0, 79.0, 2))["text"][0] and "cooler" in s(dict(z(29.0, 71.0, 2), cpu_end=85.0))["text"][0])
+chk("... the same start: worse, and than which first test", s(z(33.0, 79.0, 2))["tone"] == "warn" and s(z(33.0, 79.0, 2))["text"][0].endswith("your first test of both parts"))
+chk("... nor in the comparison", CoolingSmart.verdict(z(33.0, 75.0, 1), z(37.0, 79.0, 2))["tone"] == "same" and CoolingSmart.verdict(z(33.0, 75.0, 1), z(33.0, 79.0, 2))["tone"] == "warn")
+d = CoolingSmart.differs({"kind": "cpu", "smart": True}, {"kind": "both", "smart": True})
+chk("one part against both: the result may not be right", "may not be right" in d[0][0] and "ممکن است" in d[0][1])
 chk("... a test without a chart: none", CT.overlay(t1, {"kind": "cpu", "secs": 0}) is None)
 class Fan:
     _fan_top, _fan_laptop, _layout = 0.0, None, {"kind": "laptop"}

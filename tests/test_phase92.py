@@ -68,7 +68,7 @@ chk("no temperature, no verdict", CS.verdict({}, {}) is None)
 ss = read("lmonitor", "engine", "sessions.py")
 chk("the same rule as Sessions", "SAME_FPS, SAME_TEMP, SAME_POW = 3.0, 2.0, 3.0" in ss and (CS.SAME_TEMP, CS.SAME_PCT) == (2.0, 3.0))
 ct = read(*Q, "pages", "CoolingTestPage.qml")
-chk("page: % of the baseline, dash for old tests, progress and end of the watching", 'page.vsText(modelData.rel); color: hot ? Tokens.danger : page.vsColor(modelData.rel)' in ct
+chk("page: % of the baseline, dash for old tests, progress and end of the watching", 'page.vsText(modelData.rel, savedCard.width < 900); color: hot ? Tokens.danger : page.vsColor(modelData.rel)' in ct
     and "coolIdleBar" in ct and "idleWait >= 45" in ct and "coolVerdict" in ct)
 
 # ---- PC check

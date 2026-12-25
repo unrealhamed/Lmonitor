@@ -10,7 +10,7 @@ usage (from the project folder):
                                                    on a fresh copy of the user's settings and sessions
                                                    (%TEMP%\\lmonitor_dev; --keep: as it was left)
   python tools/dev.py ui "page Hardware" "shot C:/x/hw.png"
-                                                   drive that window: page / shot / click x y / wheel x y n /
+                                                   drive that window: page / shot / click x y / move x y / wheel x y n /
                                                    key Escape / size w h / js <expr> / quit
   python tools/dev.py shot laptop OUT.png [--fa] [--model "HP Victus 15-fa0xxx"] [--hdd]
                                                    picture of the laptop drawing for a model (no window)
