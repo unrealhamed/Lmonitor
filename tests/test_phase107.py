@@ -155,6 +155,9 @@ new.bridge = NS(host=new, hud_hosts=[out]); a = _Slide._must_wait(new); new.brid
 chk("an overlay waits until the one before it has left its place", a and not _Slide._must_wait(new))
 _e = dict(_os.environ); _os.environ.pop(pace.WAIT, None); pace.prepare()
 chk("Qt never waits a second for the graphics card", _os.environ[pace.WAIT] == "0"); _os.environ.clear(); _os.environ.update(_e)
+import colorsys as _cs
+hue = lambda h: _cs.rgb_to_hsv(*(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+chk("no part's name looks like a warning (yellow / orange)", all(hue(c)[1] < .1 or not 15 < hue(c)[0] * 360 < 65 for c in E.Theme.OVERLAY_GROUPS.values()))
 mv = lambda **raw: (lambda d: (d["alert_cpu"], d["alert_gpu"]))(E.Settings.__new__(E.Settings)._from_raw(raw))
 chk("the old late limits move, a chosen one stays", mv(alert_cpu=96, alert_gpu=88) == (90, 85) and mv(alert_cpu=93, alert_gpu=78) == (93, 78)
     and mv(alert_cpu=96, alert_gpu=88, alert_v=2) == (96, 88))
