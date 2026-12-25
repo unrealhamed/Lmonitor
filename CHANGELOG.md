@@ -37,6 +37,7 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Overlay: colours for the names that could no longer be changed since 1.42.0 are gone; the makers' colours are used
 - Cooling test: works on laptops that go to 95 °C in seconds. The processor's load grows bit by bit; when the cooling cannot carry all of it, it is
   held at about 90 °C and the result says how many watts the cooling carries there. A stop in the first seconds gives no score any more
+- Cooling test: the fans of the processor and the graphics card are two lines in two colours
 - Cooling test: compare, select and delete saved tests by right-click, as on Sessions
 - Overlay, Custom and Dashboard: the load of the processor and the graphics card turns yellow at 50 % and red at 85 %
 - Cooling test: the temperature before the test is known at once when the page opens

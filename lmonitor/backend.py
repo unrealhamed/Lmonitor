@@ -472,7 +472,7 @@ class Backend:
         if self.cooling_test.state == "running":          # 1.41.0: the cooling test records every reading
             try:
                 # (a fan that reads 0 is passed on: the result says so honestly)
-                self.cooling_test.tick(self.telemetry.snap, [float(r) for _, r in self.fan_list() if r is not None],
+                self.cooling_test.tick(self.telemetry.snap, [(n, float(r)) for n, r in self.fan_list() if r is not None],
                                        getattr(self.gpu, "thermal", None))
             except Exception:
                 Logger.error("cooling test reading")
@@ -804,6 +804,7 @@ class Backend:
                 "against": CoolingSmart.against(x, prev) if x.get("cond") else None,
                 "times": line.get("t") or [], "line": line.get("c") or [], "gline": line.get("g") or [], "clk": line.get("clk") or [],
                 "gclk": line.get("gclk") or [], "pow": line.get("pow") or [], "gpow": line.get("gpow") or [], "fans": line.get("fan") or [],
+                "cfan": line.get("cfan") or [], "gfan": line.get("gfan") or [],
                 "span": line.get("span") or 0, "load_secs": line.get("load") or 0, "steady": line.get("steady")}
 
     def tools_cooling(self):
@@ -838,13 +839,13 @@ class Backend:
                 "cpu_name": self._cpu_name(), "gpu_name": self._gpu_name(), "heavy": FmaKernel.get() is not None,
                 "battery": on_battery() is True,
                 "live": None if last is None else {"c_temp": last[1], "c_clk": last[2], "c_pow": last[3],
-                                                   "c_use": last[4], "g_temp": last[5], "fan": last[6],
+                                                   "c_use": last[4], "g_temp": last[5], "fan": last[6], "cfan": last[13], "gfan": last[14],
                                                    "g_clk": last[8], "g_pow": last[9], "g_use": last[10], "g_spot": last[11] if len(last) > 11 else None,
                                                    "c_hot": max([r[1] for r in rows if r[1] is not None], default=None),
                                                    "g_hot": max([r[5] for r in rows if r[5] is not None], default=None),
                                                    "c_held": bool(ct.kind != "gpu" and not ct.cool and last[0] >= 40 and last[12] < CoolingSmart.FULL),
                                                    "c_fall": fall(2), "g_fall": fall(8)},
-                "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6),
+                "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6), "cfan": cut(13), "gfan": cut(14),
                 "span": rows[-1][0] if rows else 0,
                 "result": self._cooling_item(res) if res else None,
                 "against": CoolingSmart.against(res, prev) if res and res.get("cond") else None, "title": words[0] if words else "", "text": words[1] if words else "",

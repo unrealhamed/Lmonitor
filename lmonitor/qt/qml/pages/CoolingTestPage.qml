@@ -118,9 +118,11 @@ Item {
         return k === "temp" || (k === "fan" ? seen.fans : k === "clk" ? (cpuOn ? seen.clk : seen.gclk) : (cpuOn ? seen.pow : seen.gpow)).length > 0 })
     // the phases a test really kept: without the steady moment only "under load" and "cooling down" are known
     readonly property bool phasesKnown: running || known(src.steady)
+    // a fan for each part, told apart by its name (most laptops): two lines in the parts' colours; else only the fastest
+    readonly property bool twoFans: [src.cfan, src.gfan].every(function (v) { return (v || []).some(function (x) { return known(x) }) })
     readonly property var chartSeries: {
         var k = chartKind, c = k === "clk" ? src.clk : k === "pow" ? src.pow : src.line, g = k === "clk" ? src.gclk : k === "pow" ? src.gpow : src.gline
-        if (k === "fan") return [src.fans || []]
+        if (k === "fan") return twoFans ? [src.cfan, src.gfan] : [src.fans || []]
         return cpuOn && gpuOn ? [c || [], g || []] : cpuOn ? [c || []] : [g || []]
     }
     // the phases as a band behind the chart
@@ -200,7 +202,7 @@ Item {
             Segmented { id: coolSeg; objectName: "coolChart"; model: page.chartKinds.map(function (k) { return ({temp: "Temperature", clk: "Speed", pow: "Power", fan: "Fans"})[k] }); index: page.chartKinds.indexOf(page.chartKind)
                         onPicked: function (i) { page.chartKind = page.chartKinds[i] } }
             Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 14
-                  Repeater { model: page.chartKind === "fan" ? [[true, Tokens.accent, "Fastest fan speed"]] : [[page.cpuOn, Tokens.cpu, "Processor"], [page.gpuOn, Tokens.gpu, "Graphics card"]]
+                  Repeater { model: page.chartKind === "fan" ? (page.twoFans ? [[true, Tokens.cpu, "CPU fan"], [true, Tokens.gpu, "GPU fan"]] : [[true, Tokens.accent, "Fastest fan speed"]]) : [[page.cpuOn, Tokens.cpu, "Processor"], [page.gpuOn, Tokens.gpu, "Graphics card"]]
                              Row { visible: modelData[0]; spacing: 6
                                    Rectangle { width: 10; height: 3; radius: 1.5; color: modelData[1]; anchors.verticalCenter: parent.verticalCenter }
                                    Text { text: Tr.t(modelData[2]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } } } }
@@ -208,8 +210,8 @@ Item {
         PlainChart { width: parent.width; height: 184; reveal: page.running ? Math.min(1, page.shown / page.axis) : 1; xs: page.chartXs
                      lo: page.chartKind === "temp" ? 20 : 0; hi: page.chartKind === "temp" ? 100 : 0
                      unit: page.chartKind === "temp" ? "°" : page.chartKind === "clk" ? " MHz" : page.chartKind === "pow" ? " W" : " rpm"; minutes: page.chartMins
-                     series: page.chartSeries; states: page.phaseBand
-                     colors: page.chartKind === "fan" ? [Tokens.accent] : page.cpuOn ? [Tokens.cpu, Tokens.gpu] : [Tokens.gpu] }
+                     series: page.chartSeries; states: page.phaseBand; fill: page.chartKind !== "fan" || !page.twoFans       // two fans turn nearly alike: a fill would tint the other line
+                     colors: page.chartKind === "fan" ? (page.twoFans ? [Tokens.cpu, Tokens.gpu] : [Tokens.accent]) : page.cpuOn ? [Tokens.cpu, Tokens.gpu] : [Tokens.gpu] }
         Row { spacing: 14
               Repeater { model: page.phasesKnown ? [[Tokens.orange, "Warming up"], [Tokens.accent, "Steady"], [Tokens.good, "Cooling down"]] : [[Tokens.orange, "Working hard"], [Tokens.good, "Cooling down"]]
                          Row { spacing: 6

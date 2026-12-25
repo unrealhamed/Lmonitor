@@ -293,7 +293,8 @@ class CoolingTest:
         self._hot_at = None         # since when the processor is at CPU_STOP (s)
         self._steady = None         # when the temperature came to a stand
         self.endless = False        # runs until the person stops it; from five minutes on that is a full result
-        # [secs, c_temp, c_clk, c_pow, c_use, g_temp, fan, g_heat, g_clk, g_pow, g_use, g_hot (hot spot), the part of the processor's full load]
+        # [secs, c_temp, c_clk, c_pow, c_use, g_temp, fan, g_heat, g_clk, g_pow, g_use, g_hot (hot spot), the part of the processor's full load,
+        #  the processor's fan, the graphics card's fan]
         self.rows = []
         self.reason = ""            # why it stopped early
         self.result = None
@@ -359,6 +360,13 @@ class CoolingTest:
 
     GAP = 30.0              # s without a reading: the test can not be trusted any more
 
+    @staticmethod
+    def _fans(fans):
+        """fans: speeds, or (name, speed) pairs -> (the fastest, the processor's fan, the graphics card's fan); None = not told."""
+        named = [f if isinstance(f, (tuple, list)) else ("", f) for f in fans]
+        top = lambda v: max(v) if v else None
+        return top([r for _, r in named]), top([r for n, r in named if n.startswith("CPU")]), top([r for n, r in named if n.startswith("GPU")])
+
     def tick(self, snap, fans=(), g_heat=None, now=None):
         """One reading while the test runs. snap: the telemetry reading (c_temp, c_clk, c_pow, c_use,
         g_temp, g_clk, g_pow, g_use)."""
@@ -376,16 +384,16 @@ class CoolingTest:
                     self._end("error")
                 return
             ct, gt = snap.get("c_temp"), snap.get("g_temp")
-            fan = max(fans) if fans else None
+            fan, cfan, gfan = self._fans(fans)
             if self.phase == "cool":
                 self.cool.append([round(s, 1), ct, snap.get("c_clk"), snap.get("c_pow"), snap.get("c_use"), gt, fan, g_heat,
-                                  snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use"), snap.get("g_hot")])
+                                  snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use"), snap.get("g_hot"), 0.0, cfan, gfan])
                 if s - self.rows[-1][0] >= CoolingSmart.COOL:
                     self._finish("")
                 return
             self.rows.append([round(s, 1), ct, snap.get("c_clk"), snap.get("c_pow"), snap.get("c_use"), gt, fan, g_heat,
                               snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use"), snap.get("g_hot"),
-                              1.0 if self.kind == "gpu" else getattr(self.load, "ease", 1.0)])
+                              1.0 if self.kind == "gpu" else getattr(self.load, "ease", 1.0), cfan, gfan])
             for k, t in (("cpu", ct), ("gpu", gt)):
                 if t is not None:
                     self._seen[k] = s
@@ -486,7 +494,7 @@ class CoolingTest:
         cut = lambda k: [None if x[k] is None else round(x[k], 1) for x in full[::step]]
         r["line"] = {"c": cut(1) if self.kind != "gpu" else [], "g": cut(5) if self.kind != "cpu" else [],
                      # 1.42.0: a saved test opens again with its whole chart
-                     "t": cut(0), "clk": cut(2), "pow": cut(3), "gclk": cut(8), "gpow": cut(9), "fan": cut(6), "steady": self._steady,
+                     "t": cut(0), "clk": cut(2), "pow": cut(3), "gclk": cut(8), "gpow": cut(9), "fan": cut(6), "cfan": cut(13), "gfan": cut(14), "steady": self._steady,
                      "span": full[-1][0] if full else 0, "load": self.rows[-1][0] if self.rows else 0}
         if r["reason"] == "" and r["score"] is not None:
             r["rel"] = CoolingSmart.relative(r, self.first(r))
