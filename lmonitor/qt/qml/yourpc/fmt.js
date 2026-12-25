@@ -50,6 +50,8 @@ function duration(secs) { if (!known(secs)) return ""
                           var all = Math.round(secs / 60), h = Math.floor(all / 60), m = all % 60
                           return h ? h + " h " + m + " min" : m + " min" }
 function shortGpu(n) { return (n || "").replace(/^(NVIDIA|AMD|Intel\(R\)|Intel)\s+/i, "").replace(/^GeForce\s+/i, "").replace(/\s+GPU$/i, "") }
+// as written on the card itself: "RX 580"
+function cardName(n) { return shortGpu(n).replace(/^Radeon\s+(\(TM\)\s+)?/i, "").replace(/\s+Series$/i, "") }
 function cpuModel(c) { return c && c.model ? (c.brand === "RYZEN" ? "Ryzen " : /^ultra/i.test(c.model) ? "Core " : "Core ") + c.model : (c ? c.name : "") }
 
 // "1 640 rpm" at c = 0.5 -> "820 rpm": the first number of a text counts up (0..1)

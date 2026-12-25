@@ -236,3 +236,34 @@ function pins(x, y, w, h, step, r, hole) {
         if (!hole || Math.abs(a - x - w / 2) > hole || Math.abs(b - y - h / 2) > hole) s += circle(a, b, r)
     return s
 }
+
+// ---- a graphics card (parts/CardCover.qml): k = its box, n = its fans [[x, y, r], ...]
+function between(n) { for (var i = 1, a = []; i < n.length; ++i) a.push((n[i][0] + n[i - 1][0]) / 2); return a }
+// a cover cut open between the fans
+function cutCover(k, n) {
+    var x = k[0], y = k[1], w = k[2], h = k[3], m = between(n), q = [[x + 13, y]]
+    m.forEach(function (c) { q.push([c - 21, y], [c - 9, y + 13], [c + 9, y + 13], [c + 21, y]) })
+    q.push([x + w - 9, y], [x + w, y + 9], [x + w, y + h - 9], [x + w - 9, y + h])
+    m.reverse().forEach(function (c) { q.push([c + 21, y + h], [c + 9, y + h - 13], [c - 9, y + h - 13], [c - 21, y + h]) })
+    q.push([x + 13, y + h], [x, y + h - 15], [x, y + 15])
+    return poly(q)
+}
+// the light in those cuts
+function cutLight(k, n) {
+    var y = k[1], b = k[1] + k[3]
+    return between(n).map(function (c) { return "M" + (c - 20) + "," + (y + 1.5) + " L" + (c - 8.4) + "," + (y + 14.4) + " L" + (c + 8.4) + "," + (y + 14.4) + " L" + (c + 20) + "," + (y + 1.5)
+        + " M" + (c - 20) + "," + (b - 1.5) + " L" + (c - 8.4) + "," + (b - 14.4) + " L" + (c + 8.4) + "," + (b - 14.4) + " L" + (c + 20) + "," + (b - 1.5) }).join(" ")
+}
+// its edges around each fan
+function facets(k, n) {
+    var y = k[1], h = k[3], s = ""
+    n.forEach(function (f0) { [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
+        var x2 = Math.max(k[0] + 2, Math.min(k[0] + k[2] - 2, f0[0] + d[0] * (f0[2] + 9)))
+        s += "M" + f(f0[0] + d[0] * f0[2] * 0.62) + "," + (d[1] < 0 ? y + 1 : y + h - 1) + " L" + f(x2) + "," + f(y + h / 2 + d[1] * f0[2] * 0.42) + " " }) })
+    return s
+}
+// contacts in a row or a column: n of them every `step`, without number `gap`
+function row(x, y, w, h, n, step, down, gap) {
+    for (var i = 0, s = ""; i < n; ++i) if (i !== gap) s += rect(x + (down ? 0 : i * step), y + (down ? i * step : 0), w, h)
+    return s
+}

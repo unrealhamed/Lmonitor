@@ -22,7 +22,7 @@ Item {
     readonly property var r: scene.cpuR
     readonly property var m: L.mid(r)
     readonly property var k: scene.cardR
-    readonly property var chipR: [k[0] + k[2] / 2 - 23, k[1] + 15, 46, 46]        // the graphics chip on its board
+    readonly property var chipR: [k[0] + k[2] / 2 - 23, k[1] + 24, 46, 46]        // the graphics chip on its board
     readonly property var cd: scene.cpuD
     readonly property var lvC: scene.cpuL
     readonly property var lvG: scene.gpuL
@@ -123,9 +123,12 @@ Item {
         // ---- the back plate
         Level {
             rig: lf.rig; n: 3
-            Slab { rig: lf.rig; box: [440, 248, 9, 88]; high: 10; r: 2; fill: Tokens.ypPartHi; line: Tokens.ypEdge }
-            Slab { rig: lf.rig; box: lf.k; high: 2.6; r: 8; fill: lf.scene.face; line: Tokens.ypEdge; lw: 1.1
-                   Sketch { fill: lf.scene.inner; d: { var s = ""; for (var i = 0; i < 9; ++i) s += D.rect(lf.k[0] + 16 + i * 7, lf.k[1] + 16, 3, lf.k[3] - 32); return s } }
+            CardCover.Ports { rig: lf.rig; card: lf.k }
+            Slab { rig: lf.rig; box: lf.k; high: 3; r: 8; fill: Tokens.light ? "#D5DCE5" : "#20262F"; line: Tokens.light ? "#7C899C" : "#59636F"; lw: 1.1
+                   Sketch { fill: Tokens.light ? "#8492A5" : "#0B0E12"; d: D.fins(lf.k[0] + 12, lf.k[1] + 14, 68, lf.k[3] - 28, 5.4, 2.8, true) }       // the open end: air goes straight through
+                   Sketch { stroke: lf.scene.cardC; d: "M" + (lf.k[0] + lf.k[2] * 0.36) + "," + (lf.k[1] + lf.k[3] - 10) + " L" + (lf.k[0] + lf.k[2] * 0.42) + "," + (lf.k[1] + 10) + " h4 L" + (lf.k[0] + lf.k[2] * 0.38) + "," + (lf.k[1] + lf.k[3] - 10) + " Z" }
+                   Text { x: lf.k[0] + lf.k[2] * 0.45; y: lf.k[1] + lf.k[3] - 25; width: lf.k[2] * 0.55 - 14; horizontalAlignment: Text.AlignRight; text: F.cardName(lf.scene.gpuD.name); color: Tokens.light ? "#3A4350" : "#C7CDD8"
+                          font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.ExtraBold; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 6 }
                    Repeater { model: [[-6, -6], [52, -6], [-6, 52], [52, 52]]
                               Rectangle { x: lf.chipR[0] + modelData[0] - 3; y: lf.chipR[1] + modelData[1] - 3; width: 6; height: 6; radius: 3; color: Tokens.ypPartHi; border.width: 1; border.color: Tokens.ypEdge
                                           Rectangle { anchors.centerIn: parent; width: 2.4; height: 2.4; radius: 1.2; color: Tokens.ypHole } } } }
@@ -134,10 +137,11 @@ Item {
         Level {
             rig: lf.rig; n: 2
             Pcb { box: [lf.k[0] + 4, lf.k[1] + 2, lf.k[2] - 6, lf.k[3] - 4]; z0: 2.6; high: 2.4; r: 5; gx: lf.k[0]; gy: lf.k[1] - 6
-                  Sketch { fill: Tokens.ypCopperA; d: { var s = ""; for (var i = 0; i < 26; ++i) s += D.rect(lf.k[0] + lf.k[2] - 150 + i * 4.6, lf.k[1] + 2, 2.8, 5); return s } } }
+            }
+            CardCover.Edge { rig: lf.rig; card: lf.k; z0: 3 }
             Repeater { model: 6
                        Slab { readonly property real xx: lf.k[0] + 14 + index * 11; visible: xx + 9 < lf.chipR[0] - 34; rig: lf.rig; box: [xx, lf.k[1] + 14, 8, 20]; z0: 5; high: 3; r: 1.5; fill: lf.scene.face; line: Tokens.ypEdge; lw: 0.8 } }
-            Slab { rig: lf.rig; box: [lf.k[0] + lf.k[2] * 0.78, lf.k[1] + lf.k[3] - 15, 34, 11]; z0: 5; high: 5; r: 2; fill: lf.scene.inner; line: Tokens.ypEdge; lw: 0.8 }
+            CardCover.Plug { visible: lf.scene.cabled; rig: lf.rig; card: lf.k; z0: 5.4 }
             Slab { rig: lf.rig; box: lf.chipR; z0: 5; high: 2.2; r: 4; fill: lf.scene.face; line: Tokens.ypEdge }
             Slab { rig: lf.rig; box: [lf.chipR[0] + 7, lf.chipR[1] + 7, 32, 32]; z0: 7.2; high: 1.4; r: 2; fill: lf.scene.inner; line: Tokens.tint(Tokens.gpu, 0.9); lw: 0.8
                    Cores { x: lf.chipR[0] + 8.2; y: lf.chipR[1] + 8.2; width: 29.6; height: 29.6; big: 16; cols: 4; tone: Tokens.gpu; loads: { var a = []; for (var i = 0; i < 16; ++i) a.push(lf.lvG.use); return a } } }
@@ -178,8 +182,11 @@ Item {
     readonly property bool up2: rig.goal === 2 && rig.t > 1.74
     readonly property bool hasG: scene.hasGpu
     readonly property string cpuName: "CPU" + (cd.model ? " · " + cd.model : "")
-    readonly property string gpuName: "GPU · " + F.shortGpu(scene.gpuD.name)
+    readonly property string gpuName: "GPU · " + F.cardName(scene.gpuD.name)
     readonly property string gpuRpm: lvG.fans && lvG.fans.length ? F.rpm(lvG.fans[0]) : F.known(lvG.fan_pct) ? F.pct(lvG.fan_pct) : F.DASH
+    // whose look it has: the very card, its maker's usual one, or nobody knows
+    readonly property var lk: scene.look
+    readonly property string lookText: lk.sure === "general" || !lk.maker ? Tr.t("A general shape; its maker is not known") : Tr.line((lk.maker + " " + lk.name).trim() + (lk.sure === "maker" ? Tr.t(", its usual look") : ""))
     readonly property string shapeText: Tr.t(scene.water ? "Water pump; a general shape" : "A general shape")
     function work(q) { return F.known(q.use) ? Tr.line(Tr.t("Load") + " " + F.pct(q.use)) : "" }
     Item {
@@ -195,7 +202,7 @@ Item {
         }
         Tag { step: 1; i: 0; dot: [lf.scene.water ? 262 : 278, 126, 24]; ly: 110; name: "CPU cooler"; value: lf.scene.coolerRpm; sub: lf.shapeText }
         Tag { step: 1; i: 1; from: 4; dot: [252, 138, 6]; ly: 300; name: lf.cpuName; valueColor: Tokens.ypTemp(lf.lvC.temp); value: F.temp(lf.lvC.temp); sub: lf.work(lf.lvC) }
-        Tag { step: 1; i: 2; from: 4; mine: lf.hasG; dot: [435, 321, 20]; ly: 396; name: lf.gpuName; valueColor: Tokens.ypTemp(lf.lvG.temp, "gpu"); value: F.temp(lf.lvG.temp); sub: lf.work(lf.lvG) }
+        Tag { step: 1; i: 2; from: 4; mine: lf.hasG; dot: [434, 331, 26]; ly: 396; name: lf.gpuName; valueColor: Tokens.ypTemp(lf.lvG.temp, "gpu"); value: F.temp(lf.lvG.temp); sub: lf.work(lf.lvG) }
 
         Tag { mine: !lf.gpu; i: 0; dot: [lf.scene.water ? 264 : 278, 162, 24]; ly: 104; name: "CPU cooler"; value: lf.scene.coolerRpm; sub: lf.shapeText }
         Tag { mine: !lf.gpu; i: 1; dot: [244, 146, 8]; ly: 216; name: "Thermal paste"; value: Tr.t("Passes the heat on"); sub: Tr.t("Between the lid and the copper") }
@@ -205,7 +212,7 @@ Item {
         Tag { mine: !lf.gpu; i: 4; dot: [280, 156, 3]; ly: 512; name: "Motherboard"; value: Tr.t("Power and data"); sub: Tr.t("reach the chip through these dots") }
 
         readonly property real edge: lf.k[0] + lf.k[2]
-        Tag { mine: lf.gpu; i: 0; dot: [tags.edge - 6, 304, 23]; ly: 126; name: "Cover and fans"; value: lf.gpuRpm; sub: Tr.t(lf.scene.gpuFanRps > 0 ? "Blow air on the fins" : "The card is cool; its fans rest") }
+        Tag { mine: lf.gpu; i: 0; dot: [tags.edge - 6, 301, 27]; ly: 126; name: "Cover and fans"; value: lf.gpuRpm; sub: lf.lookText }
         Tag { mine: lf.gpu; i: 1; dot: [tags.edge - 14, 298, 15]; ly: 252; name: "The card's heatsink"; value: Tr.t("Spreads the heat"); sub: Tr.t("Copper pipes and fins") }
         Tag { mine: lf.gpu; i: 2; dot: [mem.at[7][0] + 9, mem.at[7][1] + 12, 7]; ly: 382; name: lf.gpuName; valueColor: Tokens.ypTemp(lf.lvG.temp, "gpu"); value: F.temp(lf.lvG.temp)
               sub: F.join([lf.work(lf.lvG), lf.lvG.vram ? Tr.line("VRAM " + lf.lvG.vram[0].toFixed(1) + " / " + Math.round(lf.lvG.vram[1]) + " GB") : ""]) }

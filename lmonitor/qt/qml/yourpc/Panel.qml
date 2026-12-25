@@ -97,7 +97,7 @@ Item {
                     tip: tip, spark: ["c_temp"], sc: Tokens.ypHeat, sl: Tr.t("CPU temperature")}
         }
         if (p === "gpu") {
-            var vr = gpu.vram
+            var vr = gpu.vram, look = G.look || {}        // 1.43.0: the maker of the card; the size of the chip maker's own card is not this card's
             var lim = gpu.limit === "power" ? Tr.t("It uses all the electricity it may use. That is normal in a heavy game.")
                     : gpu.limit === "thermal" ? Tr.t("Slower because of heat. Check the fans and the air vents.")
                     : F.known(gpu.use) && gpu.use < 30 && page.game ? Tr.t("The graphics card could do more. Something else holds the game back, often the CPU or an FPS lock.")
@@ -105,7 +105,7 @@ Item {
                     : Tr.t("This graphics card does not say what slows it down.")
             return {kicker: Tr.t(laptop ? "Graphics" : "Graphics card"), kc: laptop ? Tokens.ypWarm : Tokens.ypHot,
                     title: F.shortGpu(G.name) || Tr.t("Graphics"),
-                    context: F.join([vr ? Math.round(vr[1]) + " GB" : "", G.spec && G.spec.known ? G.spec.slots + Tr.t(" slots") + " · " + G.spec.length + " mm" : ""]),
+                    context: F.join([vr ? Math.round(vr[1]) + " GB" : "", look.sure && look.sure !== "general" ? (look.maker + " " + look.name).trim() : ""]),
                     stats: [stat(Tr.t("Temperature"), F.temp(gpu.temp), Tokens.ypTemp(gpu.temp, "gpu"))].concat(
                             F.known(gpu.hot) ? [stat(Tr.t("Hot spot"), F.temp(gpu.hot), Tokens.ypTemp(gpu.hot, "hot"))] : []).concat([
                             stat(Tr.t("Load"), F.pct(gpu.use)),

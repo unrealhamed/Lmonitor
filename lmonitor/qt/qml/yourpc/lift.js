@@ -1,6 +1,6 @@
 .pragma library
 // Where the picture is looked at from while a part is lifted out of the map (parts/Lift.qml). t: 0 = the map, 1 = the cooler or
-// the graphics card is lifted, 2 = one part in its layers. The map only leans back (heights x FLAT), it is never turned: what
+// the graphics card is lifted, 2 = one part in its layers (RAM, a drive, the battery and the power supply go there in one movement). The map only leans back (heights x FLAT), it is never turned: what
 // opens still looks like the map.
 var FLAT = 0.74, UP = 0.67
 function cl(v, a, b) { return Math.max(a === undefined ? 0 : a, Math.min(b === undefined ? 1 : b, v)) }
@@ -42,7 +42,23 @@ function processor(t, r) {
 function card(t, r) {
     var c = look(t, [290, 304], 0.9, 404, mid(r), Math.min(1.6, 460 / r[2]), 330), u, i
     c.lift = io((cl(t) - 0.32) / 0.68); u = -262 * c.lift
-    c.dy = [[-196, 0.05], [-78, 0.12], [56, 0.2], [190, 0.28]].map(function (q) { return mix(u, q[0], io((c.b - q[1]) / 0.6)) })
+    c.dy = [[-206, 0.05], [-74, 0.12], [58, 0.2], [190, 0.28]].map(function (q) { return mix(u, q[0], io((c.b - q[1]) / 0.6)) })
     c.dy.push(mix(0, 240, c.z)); c.sway = [c.lift, c.lift, c.lift, c.lift, 0]
     return c
+}
+
+// RAM, a drive, the battery, the power supply: the map leans back, goes close and the part comes out of its place, in one
+// movement (0..2). 0 = its cover, 1 = the part itself, 4 = its place in the PC
+var PARTS = {
+    desktop: {home: [290, 304], s: 0.9, y: 360, to: 322, zoom: {ram: 1.78, psu: 1.5, m2: 4.1, box: 288},
+              dy: {ram: [-250, -112, 128], psu: [-184, 2, 182], m2: [-168, -10, 150], box: [-184, -4, 172]}},
+    laptop: {home: [300, 230], s: 0.94, y: 245, to: 247, zoom: {ram: 4.15, battery: 456, m2: 4.2, box: 293},
+             dy: {ram: [-92, -92, 112], battery: [-150, -2, 150], m2: [-150, -12, 140], box: [-150, -5, 138]}}}
+function kindOf(p) { return p === "nvme" || p === "m2sata" ? "m2" : p === "ssd" || p === "hdd" || p === "drive" ? "box" : p }
+function part(t, pc, p, r) {
+    var q = PARTS[pc], n = kindOf(p), A = cl(t / 2), k = io(A / 0.42), z = io((A - 0.08) / 0.6), o = stick((A - 0.42) / 0.58), c = mid(r), d = q.dy[n]
+    var zoom = q.zoom[n] > 9 ? q.zoom[n] / r[2] : q.zoom[n]
+    return {t: t, k: k, z: z, b: 0, f: mix(1, FLAT, k), s: mix(mix(1, q.s, k), zoom, z), fx: mix(q.home[0], c[0], z), fy: mix(q.home[1], c[1], z),
+            X: mix(q.home[0], 290, k), Y: mix(mix(q.home[1], q.y, k), q.to, z), up: UP * k, lift: o, sway: [o, o, 0, 0, 0],
+            dy: [d[0] * o, d[1] * o, 0, 0, d[2] * o], far: 1 - io((z - 0.2) / 0.55)}
 }

@@ -30,7 +30,7 @@ for f in ("laptop", "processor", "card"):
 
 # ================================================================ 2. light: only there while it is needed, nothing moves by itself
 lap, des, page, lift = rd("yourpc", "LaptopScene.qml"), rd("yourpc", "DesktopScene.qml"), rd("yourpc", "YourPcPage.qml"), rd("yourpc", "parts", "Lift.qml")
-chk("the layers are only made while something is lifted", all('setSource("details/%s.qml"' % n in s and 'else source = ""' in s for n, s in (("LaptopLift", lap), ("DesktopLift", des))))
+chk("the layers are only made while something is lifted", all('setSource("details/" + f + ".qml"' in s and '"%s"' % n in s and 'if (!wanted) { source = ""; return }' in s for n, s in (("LaptopLift", lap), ("DesktopLift", des))))
 chk("with animations off it is there at once", "if (Motion.reduced || t === to) { t = to; arrived(to); return }" in lift)
 chk("no moving dash has a program of its own", all("PathInterpolator" not in rd("yourpc", "parts", f) for f in ("HeatDash.qml", "Airflow.qml")))
 chk("the warm air lies on the case and leans back with it", all(re.search(r"Level \{[^{}]*show: sc\.restK\s+Repeater \{[^{}]*(\{[^{}]*\}[^{}]*)*Airflow", s) for s in (lap, des)))

@@ -41,12 +41,11 @@ chk("Personalize: motion choice", 'backend.setSetting("motion"' in pers)
 need = ["YourPcPage.qml", "LaptopScene.qml", "DesktopScene.qml", "Panel.qml", "DetailHost.qml", "draw.js", "fmt.js",
         "parts/Fan.qml", "parts/Glow.qml", "parts/LeaderLabel.qml", "parts/Part.qml", "parts/Airflow.qml", "parts/Lift.qml", "parts/Level.qml", "parts/Slab.qml", "parts/Still.qml",
         "parts/DLabel.qml", "parts/HeatDash.qml", "parts/Sketch.qml",
-        "details/LaptopLift.qml", "details/DesktopLift.qml", "details/RamSticks.qml", "details/NvmeBoard.qml",
-        "details/SataBoard.qml", "details/HddPlatter.qml", "details/BatteryCells.qml"]
+        "details/LaptopLift.qml", "details/DesktopLift.qml", "details/RamLift.qml", "details/DriveLift.qml",
+        "details/BatteryLift.qml", "details/PsuLift.qml", "details/Opened.qml", "details/LiftTag.qml", "details/FanOpen.qml"]
 chk("all page files exist", all(_os.path.exists(_os.path.join(ROOT, *Q, "yourpc", *f.split("/"))) for f in need))
 host = read(*Q, "yourpc", "DetailHost.qml")
-chk("every detail picture is listed", all('"%s"' % n in host for n in
-    ("RamSticks", "NvmeBoard", "SataBoard", "HddPlatter", "BatteryCells")))
+chk("every detail picture is listed", '["FanOpen"]' in host and 'fans: "FanOpen"' in read(*Q, "yourpc", "YourPcPage.qml"))
 page = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Esc closes a part", "Keys.onEscapePressed: close()" in page)
 chk("the zoomed picture is not drawn twice (1.43.0: a live layer asks for every picture again)", "layer.enabled" not in page and page.count("clip: true") >= 2)
@@ -65,8 +64,8 @@ chk("no endless animation on the page (the loading text pulses on the page clock
 chk("reduced motion stops the clock", "moving: active && !reduced" in mo and "beating: running || Motion.moving" in read(*Q, "Lmonitor", "Clock.qml"))
 
 # ---- honesty
-bat = read(*Q, "yourpc", "details", "BatteryCells.qml")
-chk("charging only with a reported charge rate", "b.plugged === true && F.known(b.rate_w) && b.rate_w > 0" in bat)
+bat = read(*Q, "yourpc", "details", "BatteryLift.qml")
+chk("charging only with a reported charge rate", "into: rate !== null && rate > 0.05" in bat and "F.known(b.rate_w) ? b.rate_w : null" in bat)
 fmt = read(*Q, "yourpc", "fmt.js")
 chk("unknown shows a dash", 'var DASH = "—"' in fmt and "function known(v)" in fmt)
 chk("CPU + GPU power is labelled as such, never as the power supply", "CPU + GPU power" in read(*Q, "yourpc", "Panel.qml")

@@ -29,17 +29,32 @@ Item {
         return part === "pipes" ? !neutral : part === "fans" ? fanList.length > 0 : part === "gpu" ? hasGpu : part === "ram" ? slots > 0
              : driveParts.indexOf(part) >= 0 ? drives.some(function (d) { return F.drivePart(d) === part }) : part === "battery" ? bat !== null : part === "cpu"
     }
-    // these are not zoomed: the cooler itself is lifted off the board (parts/Lift.qml, details/LaptopLift.qml)
-    function lifts(part) { return part === "pipes" || part === "cpu" || part === "gpu" }
+    // these are not zoomed: the part itself is lifted out of the drawing (parts/Lift.qml, details/*Lift.qml)
+    readonly property var liftFile: ({pipes: "LaptopLift", cpu: "LaptopLift", gpu: "LaptopLift", ram: "RamLift", nvme: "DriveLift", m2sata: "DriveLift", ssd: "DriveLift", hdd: "DriveLift", drive: "DriveLift", battery: "BatteryLift"})
+    function lifts(part) { return liftFile[part] !== undefined }
+    // where a part lies that comes out in one movement, the drive that is meant, and whether its small drawing has made room for it
+    readonly property bool laptopMap: true
+    function stickOf(p) { for (var i = 0; i < m2Drives.length; ++i) if (F.drivePart(m2Drives[i]) === p) return i; return -1 }
+    function partR(p) {
+        var i = stickOf(p)
+        return p === "ram" ? [lay.ram[0], lay.ram[1], 110, 20 + 24 * Math.max(0, slots - 1)] : p === "battery" ? batR : i >= 0 ? [stickR[0], stickR[1] + i * 28, 100, 16] : p === "drive" ? plainR : bayR
+    }
+    function liftDrive(p) { var i = stickOf(p); return i >= 0 ? m2Drives[i] : p === "drive" ? firstDrive : bayDrive }
+    readonly property string gone: inside.item && !rig.resting && rig.c.z > 0.42 ? rig.part : ""
+    readonly property var traceO: [boardBox[0], boardBox[1]]
+    readonly property color boardC: Tokens.light ? "#DCE2EA" : Tokens.ypBoard
+    readonly property color traceC: Tokens.light ? "#BAC4D1" : Tokens.ypTrace
+    readonly property bool onCool: rig.part === "pipes" || rig.part === "cpu" || rig.part === "gpu" || rig.part === ""
     readonly property bool lifted: lifts(openPart)
     readonly property bool aside: openPart !== "" && !lifted        // another part is open: the rest steps back
     property alias rig: rig
-    Lift { id: rig; view: function (t) { return L.laptop(t, rig.part === "gpu" && sc.hasGpu ? sc.gpuR : sc.cpuR) } }
+    Lift { id: rig; brisk: !sc.onCool
+           view: function (t) { return brisk ? L.part(t, "laptop", part, sc.partR(part)) : L.laptop(t, part === "gpu" && sc.hasGpu ? sc.gpuR : sc.cpuR) } }
     property bool whole: false                                       // the page shows the drawing as it is, not zoomed
     readonly property bool still: whole && rig.t === rig.goal
-    readonly property real loose: 5 * L.io((rig.t - 0.15) / 0.3)      // the cooler's screws come out first
-    readonly property real chipK: 1 - L.io((rig.t - 0.04) / 0.3)      // on the map the chips are drawn over their cooler
-    readonly property real restK: 1 - L.io((rig.c.b - 0.1) / 0.5)     // what is not the chosen chip goes, close up
+    readonly property real loose: !onCool ? 0 : 5 * L.io((rig.t - 0.15) / 0.3)      // the cooler's screws come out first
+    readonly property real chipK: !onCool ? restK : 1 - L.io((rig.t - 0.04) / 0.3)      // on the map the chips are drawn over their cooler
+    readonly property real restK: rig.brisk ? (rig.c.far === undefined ? 1 : rig.c.far) : 1 - L.io((rig.c.b - 0.1) / 0.5)     // what is not the chosen chip goes, close up
     function hit(x, y) { return inside.item ? inside.item.hit(x, y - g.y) : ({}) }
     readonly property var sinkT: F.heatsink(cpuL.temp, cpuL.power, hasGpu ? gpuL.temp : null, hasGpu ? gpuL.power : null)
     readonly property var boardBox: board.bb
@@ -205,8 +220,10 @@ Item {
         y: 90
         width: 820; height: 550
 
+        Item { id: below }                              // the piece of the laptop under an opened part
+
         Level {
-        rig: rig; n: 3; show: sc.restK
+        rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
         // ---- the case (bottom view) and the vents along the back
         Still {
         box: [sc.cs[0] - 8, sc.cs[1] - 4, sc.cs[2] + 16, sc.cs[3] + 10]; still: sc.still
@@ -238,8 +255,8 @@ Item {
                                         for (var i = 0; i < poly.length; ++i) { x0 = Math.min(x0, poly[i][0]); y0 = Math.min(y0, poly[i][1])
                                                                                 x1 = Math.max(x1, poly[i][0]); y1 = Math.max(y1, poly[i][1]) }
                                         return [x0, y0, x1 - x0, y1 - y0] }
-            Sketch { d: D.poly(board.poly); fill: Tokens.light ? "#DCE2EA" : Tokens.ypBoard; stroke: sc.outline }
-            Sketch { d: D.traces(board.bb[0], board.bb[1], board.bb[2], board.bb[3], 24, D.tileIn(board.poly)); stroke: Tokens.light ? "#BAC4D1" : Tokens.ypTrace; sw: 1 }
+            Sketch { d: D.poly(board.poly); fill: sc.boardC; stroke: sc.outline }
+            Sketch { d: D.traces(board.bb[0], board.bb[1], board.bb[2], board.bb[3], 24, D.tileIn(board.poly)); stroke: sc.traceC; sw: 1 }
         }
         }
 
@@ -262,7 +279,7 @@ Item {
         box: sc.sideBox; still: sc.still
         // ---- memory: one stick per detected module, an outline for an empty slot
         Part {
-            id: ramP; order: 6; part: "ram"; box: [sc.lay.ram[0] - 2, sc.lay.ram[1] - 2, 114, 48]; visible: sc.slots > 0
+            id: ramP; order: 6; part: "ram"; box: [sc.lay.ram[0] - 2, sc.lay.ram[1] - 2, 114, 48]; visible: sc.slots > 0 && sc.gone !== part
             hovered: sc.hoverPart === part; dimmed: sc.aside; selected: sc.openPart === part
             Repeater {
                 model: sc.slots
@@ -300,6 +317,7 @@ Item {
                 model: sc.m2Drives
                 Item {
                     id: stick
+                    visible: !(sc.gone !== "" && sc.stickOf(sc.gone) === index)
                     readonly property real xx: sc.lay.m2[0]
                     readonly property real yy: sc.lay.m2[1] + index * 28
                     readonly property bool sata: modelData.kind === "sata_m2"
@@ -314,7 +332,7 @@ Item {
         }
         Part {                                      // a flat metal case with its connector; the platter of a hard disk
             id: bayP; order: 7; part: sc.bayDrive ? F.drivePart(sc.bayDrive) : ""
-            box: [sc.bayR[0] - 2, sc.bayR[1] - 2, sc.bayR[2] + 4, sc.bayR[3] + 4]; visible: !!sc.bayDrive
+            box: [sc.bayR[0] - 2, sc.bayR[1] - 2, sc.bayR[2] + 4, sc.bayR[3] + 4]; visible: !!sc.bayDrive && sc.gone !== part
             hovered: visible && sc.hoverPart === part; dimmed: sc.aside; selected: visible && sc.openPart === part
             readonly property var r: sc.bayR
             readonly property bool hdd: part === "hdd"
@@ -330,7 +348,7 @@ Item {
             DriveLed { x: bayP.r[0] + 8; y: bayP.r[1] + bayP.r[3] - 10; dl: sc.driveLive(sc.bayDrive) }
         }
         Part {
-            id: plainP; order: 7; part: "drive"; box: [sc.plainR[0] - 2, sc.plainR[1] - 2, sc.plainR[2] + 4, sc.plainR[3] + 4]; visible: sc.plainFirst
+            id: plainP; order: 7; part: "drive"; box: [sc.plainR[0] - 2, sc.plainR[1] - 2, sc.plainR[2] + 4, sc.plainR[3] + 4]; visible: sc.plainFirst && sc.gone !== part
             hovered: sc.hoverPart === part; dimmed: sc.aside; selected: sc.openPart === part
             Rectangle { x: sc.plainR[0]; y: sc.plainR[1]; width: sc.plainR[2]; height: sc.plainR[3]; radius: 5; color: Tokens.ypBody
                         border.width: 1; border.color: Tokens.ypEdge }
@@ -339,7 +357,7 @@ Item {
 
         // ---- the battery
         Part {
-            id: batP; order: 8; part: "battery"; box: [sc.batR[0] - 2, sc.batR[1] - 2, sc.batR[2] + 4, sc.batR[3] + 4]; visible: sc.bat !== null
+            id: batP; order: 8; part: "battery"; box: [sc.batR[0] - 2, sc.batR[1] - 2, sc.batR[2] + 4, sc.batR[3] + 4]; visible: sc.bat !== null && sc.gone !== part
             hovered: sc.hoverPart === part; dimmed: sc.aside; selected: sc.openPart === part
             readonly property int n: sc.lay.cells || 4
             readonly property real cw: (sc.batR[2] - 24 - (n - 1) * 8) / n
@@ -359,7 +377,7 @@ Item {
         Item { id: under }                              // the chips on the board, seen once the cooler is up
 
         Level {
-        rig: rig; n: 0; show: sc.restK
+        rig: rig; n: sc.onCool ? 0 : 4; show: sc.restK
         // ---- the fans
         Part {
             id: fans; order: 2; part: "fans"; box: sc.fansBox
@@ -424,17 +442,20 @@ Item {
         }
         }
 
+        Item { id: front }                              // an opened part
         Item { id: over }
         Loader {
             id: inside
             asynchronous: true
             readonly property bool wanted: sc.lifted || !rig.resting
-            onWantedChanged: if (wanted) setSource("details/LaptopLift.qml", {scene: sc, under: under, over: over}); else source = ""
+            onWantedChanged: { if (!wanted) { source = ""; return }
+                               var f = sc.liftFile[sc.openPart]
+                               setSource("details/" + f + ".qml", f === "LaptopLift" ? {scene: sc, under: under, over: over} : {scene: sc, under: below, front: front, over: over}) }
         }
 
         // ---- the warm air on its way out of the vents; fans that stand still move no air. It lies on the case and leans back with it
         Level {
-            rig: rig; n: 3; show: sc.restK
+            rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
             Repeater {
                 model: sc.fansSure && !(sc.fansL.length && sc.fanAvg <= 0) ? sc.airOut : []
                 Airflow { d: modelData; reach: 78; count: 3; duration: 1.3; speed: sc.airSpeed; reveal: sc.flowReveal * sc.homeK }

@@ -1,0 +1,92 @@
+"""1.43.0: a graphics card is drawn the way the real one looks (data/gpu_looks.json); RAM, drives, the battery and the power
+supply lift out of the map too (lift.js part(), details/*Lift.qml); who holds the RAM is only counted while the RAM is open."""
+import json, os as _os, re, sys
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+ok = bad = 0
+def chk(name, cond):
+    global ok, bad
+    if cond: ok += 1; print("PASS", name)
+    else: bad += 1; print("FAIL", name)
+rd = lambda *p: open(_os.path.join(ROOT, *p), encoding="utf-8").read()
+Q = ("lmonitor", "qt", "qml", "yourpc")
+_os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+# ================================================================ 1. the look of a card
+from lmonitor.hardware import hardware_layout as hl
+def look(name, sub, spec=None, reported=None):
+    return hl.gpu_look(name, "PCI\\VEN_1002&DEV_67DF&SUBSYS_%s&REV_E7" % sub, spec, reported)
+two = {"fans": 2, "length": 241}
+n = look("AMD Radeon RX 580 Series", "E3661DA2", two)
+chk("RX 580 Nitro+: this very card", (n["maker"], n["name"], n["sure"], n["style"], n["fans"]) == ("Sapphire", "Nitro+", "model", "frame", 2))
+a = look("Radeon RX 580 Series", "34181462", two)
+chk("RX 580 Armor is white", (a["maker"], a["name"], a["tone"]) == ("MSI", "Armor", "white"))
+r = look("AMD Radeon RX 480", "0B371002", two)
+chk("AMD's own RX 480 is closed with one fan", r["style"] == "blower" and r["fans"] == 1)
+g = look("Some Card", "00000000", two)
+chk("nothing known: the general shape, and it says so", g["sure"] == "general" and g["maker"] == "" and g["fans"] == 2)
+chk("no id at all is fine", hl.gpu_look(None)["sure"] == "general" and hl.gpu_look("x", None, None)["fans"] == 2)
+chk("a driver that counts fewer fans takes none away, more adds", look("RX 580", "E3661DA2", two, 1)["fans"] == 2 and look("x", "00000000", two, 3)["fans"] == 3 and look("x", "00000000", two, 9)["fans"] == 3)
+data = hl.load_looks(); rows = data["looks"]
+chk("every look can be drawn", all(w.get("style") in (None, "gaming", "frame", "blower", "flow") and w.get("tone") in (None, "black", "dark", "white", "silver") and w.get("fans") in (None, 1, 2, 3)
+    and re.fullmatch(r"#[0-9A-F]{6}|", w.get("accent", "")) for w in rows))
+ids = [i for w in rows for i in w.get("ids", [])]
+chk("no card twice, every maker has a name", len(ids) == len(set(ids)) and all(i[:4] in data["makers"] and re.fullmatch("[0-9A-F]{8}", i) for i in ids))
+chk("a maker's row comes after the exact cards", [("ids" in w) for w in rows] == sorted((("ids" in w) for w in rows), reverse=True))
+de, pn = rd(*Q, "DesktopScene.qml"), rd(*Q, "Panel.qml")
+chk("the map draws that look", "gpuD.look" in de and "CardCover {" in de and "look.style" in de)
+chk("the size of the chip maker's own card is not told as this card's", '" mm"' not in pn)
+
+# ================================================================ 2. the parts that come out in one movement
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QJSEngine
+app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+js = QJSEngine(); chk("lift.js runs", not js.evaluate(rd(*Q, "lift.js").replace(".pragma library", "")).isError())
+call = lambda x: json.loads(js.evaluate("JSON.stringify(%s)" % x).toString())
+SC = {"desktop": (de, ("ram", "nvme", "m2sata", "ssd", "hdd", "drive", "psu")), "laptop": (rd(*Q, "LaptopScene.qml"), ("ram", "nvme", "m2sata", "ssd", "hdd", "drive", "battery"))}
+for pc, (src, parts) in SC.items():
+    chk(pc + ": every part has a picture", all(re.search(r'\b%s: "(\w+)"' % p, src) and _os.path.exists(_os.path.join(ROOT, *Q, "details", re.search(r'\b%s: "(\w+)"' % p, src).group(1) + ".qml")) for p in parts))
+    good = True
+    for p in parts:
+        w = [call("part(%s, '%s', '%s', [200,300,110,60])" % (i / 50, pc, p)) for i in range(101)]
+        good = good and w[0]["s"] == 1 and w[0]["f"] == 1 and not any(w[0]["dy"]) and w[0]["far"] == 1 and w[-1]["far"] == 0 and abs(w[-1]["f"] - 0.74) < 1e-6
+        good = good and max(abs(a["dy"][0] - b["dy"][0]) for a, b in zip(w, w[1:])) < 40
+    chk(pc + ": from the map itself to the leaned view without a jump", good)
+chk("their layers are only made while one is open", all('if (!wanted) { source = ""; return }' in s for s, _ in SC.values()))
+op, idle = rd(*Q, "details", "Opened.qml"), rd(*Q, "parts", "IdleDots.qml")
+chk("nothing moves with animations off", "Motion.reduced" in idle and "enabled: q.visible" in idle)
+dr = rd(*Q, "details", "DriveLift.qml")
+chk("a drive of an unknown kind stays closed", 'readonly property bool shut: kind === "drive"' in dr and "Windows does not say what kind of drive this is" in dr)
+chk("the inside of a power supply is not told as the user's own", "The usual inside; not of your model" in rd(*Q, "details", "PsuLift.qml"))
+
+# ================================================================ 3. who holds the RAM
+ram, br, be = rd(*Q, "details", "RamLift.qml"), rd("lmonitor", "qt", "bridge.py"), rd("lmonitor", "backend.py")
+chk("counted only while the RAM is open", "Component.onCompleted: backend.setRamOpen(true)" in ram and "Component.onDestruction: backend.setRamOpen(false)" in ram and "def setRamOpen" in br)
+from lmonitor import backend as BK
+B = BK.Backend.__new__(BK.Backend); gb = 1024 ** 3
+B.ram_open, B._ram_by, B._ram_t, B._ram_names, B.game = False, None, 0, {"a.exe": "A", "b.exe": "B", "c.exe": "C"}, None
+type(B).safe_active = property(lambda s: getattr(s, "_safe", False))
+BK.process_usage = lambda full=False: {10: ("a.exe", 0, 0, 0, gb), 11: ("a.exe", 0, 0, 0, gb), 12: ("b.exe", 0, 0, 0, 1.5 * gb), 13: ("c.exe", 0, 0, 0, gb), 14: ("g.exe", 0, 0, 0, 5 * gb)}
+chk("closed: nothing is read", B._ram_share() is None)
+B.ram_open, B.game = True, (14, "g.exe"); B.game_name = lambda n: "Game"
+s = B._ram_share()
+chk("the game first, then the biggest other program, its processes together", [(x["name"], round(x["gb"], 1), x["game"]) for x in s] == [("Game", 5, True), ("A", 2, False)])
+B._safe = True
+chk("beside anti-cheat nothing is read", B._ram_share() is None)
+
+N = None
+o = {"c_use": [5, 6, N, N, N, N, 7, N, 9], "r_use": [1, 1, N, N, N, N, 1, N, 3], "g_use": [2, 2, N, N, N, N, N, N, 4]}
+BK.Backend._since_pause(o, ("c_use", "r_use", "g_use"), 2)
+chk("Home's small charts: a long pause starts the line again, a short one is joined, no reading is made up",
+    o == {"c_use": [N] * 6 + [7, 8, 9], "r_use": [N] * 6 + [1, 2, 3], "g_use": [N] * 8 + [4]})
+
+# ================================================================ 4. every text in both languages
+fa = rd("lmonitor", "qt", "qml", "Lmonitor", "fa.js"); miss = set()
+for f in ("RamLift", "DriveLift", "BatteryLift", "PsuLift", "DesktopLift"):
+    s = rd(*Q, "details", f + ".qml")
+    texts = re.findall(r'"((?:[^"\\]|\\.)*)"', " ".join(re.findall(r"Tr\.t\(([^\n]*)", s) + re.findall(r"\bname: ([^;\n]*)", s)))
+    miss |= {w for w in texts if re.search("[a-z]{3}", w) and '"%s":' % w not in fa and not re.search(r"^(ssd|hdd|drive|general|maker|gpu)$", w)}
+chk("Persian for every text %s" % sorted(miss), not miss)
+
+print("%d ok, %d bad" % (ok, bad))
+sys.exit(1 if bad else 0)

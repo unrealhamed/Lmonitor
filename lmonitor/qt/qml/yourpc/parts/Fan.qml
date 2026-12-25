@@ -13,6 +13,7 @@ Item {
     property color disc: Tokens.ypHole
     property color edge: Tokens.ypLine
     property color hub: Tokens.ypHub
+    property color ring: Tokens.ypLineHi    // on the motor's cap: a graphics card's own colour
     property bool frame: false              // square case fan frame with screw holes
     property bool close: false              // drawn like the opened fan (FanOpen.qml): blades with depth, a rim, the motor's cap
     property color shade: Tokens.ypDie      // the lower edge of those blades
@@ -61,7 +62,7 @@ Item {
     Rectangle { anchors.centerIn: parent; width: f.r * (f.close ? 0.66 : 0.58); height: width; radius: width / 2
                 color: f.hub; border.width: 1; border.color: f.close ? Tokens.ypCaps : f.edge }
     Rectangle { anchors.centerIn: parent; width: f.r * (f.close ? 0.42 : 0.24); height: width; radius: width / 2
-                color: "transparent"; border.width: 1; border.color: Tokens.ypLineHi }
+                color: "transparent"; border.width: f.close ? 1.3 : 1; border.color: f.ring }
     Item {                                  // the cap's three holes turn with it, its axle stands still
         visible: f.close; anchors.centerIn: parent; rotation: f.angle
         Repeater {

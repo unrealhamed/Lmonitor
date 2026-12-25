@@ -218,6 +218,47 @@ class Backend:
         return PartGrades.fan_scale([self._fan_top], kind == "laptop" if kind in ("laptop", "desktop") else self._fan_laptop)
     _fan_laptop = None      # asked once, until the parts are known
 
+    ram_open = False        # the RAM is open on Home: only then the programs are looked at
+    _ram_by, _ram_t, _ram_names = None, 0.0, {}
+
+    def _ram_share(self):
+        """Who holds the memory: [{name, gb, game}], the running game first, then the biggest other programs (two at most; every
+        process of a program counted together). None = not looked at: the RAM is not open, or a game with anti-cheat runs."""
+        if not self.ram_open or self.safe_active:
+            self._ram_by = None
+            return None
+        now = time.time()
+        if self._ram_by is not None and now - self._ram_t < 3:
+            return self._ram_by
+        from lmonitor.engine.watch import program_name
+        self._ram_t = now
+        use = process_usage(True)
+        play = use[self.game[0]][0] if self.game and self.game[0] in use else ""
+        by = {}
+        for pid, (name, _cpu, _ws, _io, own) in use.items():
+            if pid > 4 and name:
+                e = by.setdefault(name.lower(), [0, 0, pid, name])
+                e[0] += own
+                if own > e[1]:
+                    e[1], e[2] = own, pid
+        out = []
+        if play:
+            out.append({"name": self.game_name(play), "gb": by[play.lower()][0] / 1024 ** 3, "game": True})
+        skip = SessionRecorder.SKIP_APPS | {play.lower(), "memory compression", "registry", "svchost.exe"}
+        for low, e in sorted(by.items(), key=lambda q: -q[1][0]):
+            if len(out) == 2 or e[0] < 100 * 1024 ** 2:
+                break
+            if low in skip:
+                continue
+            if low not in self._ram_names:
+                try:
+                    self._ram_names[low] = program_name(psutil.Process(e[2]).exe())
+                except Exception:               # a protected program: its file's name
+                    self._ram_names[low] = os.path.splitext(e[3])[0]
+            out.append({"name": self._ram_names[low], "gb": e[0] / 1024 ** 3, "game": False})
+        self._ram_by = out
+        return out
+
     def yourpc_live(self):
         """The numbers the Your PC page puts on the parts - real readings or None, never a guess.
         Runs on the sampler thread (the sensor library may be loaded here the first time)."""
@@ -352,7 +393,7 @@ class Backend:
                     "vram": list(mem) if mem else None, "fan_pct": s.get("g_fan"), "fans": gfans,
                     "limit": limit},
             "ram": {"used": s["vm"].used / 1024 ** 3, "total": s["vm"].total / 1024 ** 3} if s.get("vm") else None,
-            "fans": fans, "fan_names": fan_names, "fan_full": self.fan_full(), "fan_info": fan_info, "drives": drives, "battery": battery, "cores": cores,
+            "ram_by": self._ram_share(), "fans": fans, "fan_names": fan_names, "fan_full": self.fan_full(), "fan_info": fan_info, "drives": drives, "battery": battery, "cores": cores,
             "psu": psu,
             "fan_channels": fan_ch,
             "network": network, "system_drive": sysd,
@@ -2024,6 +2065,24 @@ class Backend:
             last = i
         return out
 
+    @staticmethod
+    def _since_pause(out, keys, short):
+        """1.43.0: nothing is read while the window is covered or shows another page, and that left pieces of line behind.
+        A pause (neither the processor nor the RAM was read) up to `short` slots is joined; after a longer one the lines
+        start again, so what is seen is one line of real readings."""
+        read = [i for i, (a, b) in enumerate(zip(out["c_use"], out["r_use"])) if a is not None or b is not None]
+        start = 0
+        for a, b in zip(read, read[1:]):
+            if b - a - 1 > short:
+                start = b
+            elif b - a > 1:
+                for k in keys:
+                    v, w = out[k][a], out[k][b]
+                    if v is not None and w is not None:
+                        out[k][a + 1:b] = [round(v + (w - v) * (i - a) / (b - a), 1) for i in range(a + 1, b)]
+        for k in keys:
+            out[k] = [None] * start + out[k][start:]
+
     def live_view(self):
         """Their lines on fixed time slots (as the real-time charts) and the newest readings."""
         w = Hud.REALTIME_PERIOD
@@ -2035,6 +2094,7 @@ class Backend:
         s = self.hud_hist.series(w * (n + extra), n + extra, latest, max(2.5, self.telemetry.interval * 2.2))
         live = self._hud_live or {}
         out = {k: [None if v is None else round(v, 1) for v in s.get(k) or []] for k in self.LIVE_KEYS}
+        self._since_pause(out, self.LIVE_KEYS, int(self.NET_BRIDGE / w))
         for k in ("net_down", "net_up"):                    # 1.41.1: one line without holes
             out[k] = self._no_holes(out[k], int(self.NET_BRIDGE / w))
         out.update(points=n, extra=extra, end_ms=s["end_ms"], slot_ms=w * 1000.0, delay_ms=delay * 1000.0,

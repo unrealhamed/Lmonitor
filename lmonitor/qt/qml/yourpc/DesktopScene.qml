@@ -10,8 +10,9 @@ import "lift.js" as L
 // close enough to know them, every reading in the column beside it. The motherboard carries the processor under its cooler, the
 // memory slots, the M.2 drives and the graphics card in its slot; the front (left) has the fans, the back (right) the
 // connectors; the chamber below holds the power supply and the drives. Only detected parts are drawn; case fans as many as the
-// motherboard reports (their places are the usual ones, and the drawing says so). A click on the cooler, the processor or the
-// graphics card lifts it off (parts/Lift.qml, details/DesktopLift.qml). Scene: 820 x 640.
+// motherboard reports (their places are the usual ones, and the drawing says so). The graphics card looks like the real one as far
+// as its id tells (hardware_layout.gpu_look). A click on a part lifts it out (parts/Lift.qml, details/*Lift.qml); only the board
+// and the case fans are just zoomed. Scene: 820 x 640.
 Item {
     id: sc
     width: 820; height: 640
@@ -32,16 +33,16 @@ Item {
     readonly property var cpuR: [196, 116, 60, 60]
     readonly property var coolR: [170, 90, 112, 112]
     readonly property var bolts: [[176, 96], [276, 96], [176, 196], [276, 196]]
-    readonly property var m2A: [158, 222, 112, 16]
-    readonly property var m2B: [158, 358, 112, 16]
+    readonly property var m2A: [164, 222, 100, 16]
+    readonly property var m2B: [164, 358, 100, 16]
     readonly property var psuR: [300, 452, 236, 122]
-    readonly property var ssdR: [36, 430, 196, 54]
-    readonly property var hddR: [36, 496, 196, 78]
+    readonly property var ssdR: [38, 466, 96, 67]            // a 2.5" and a 3.5" drive in their real sizes to each other
+    readonly property var hddR: [146, 449, 142, 101]
     readonly property var mounts: [[74, 104], [74, 200], [74, 296], [500, 122]]        // three at the front, one at the back
     readonly property real ramX: 304
     // the card hangs from its slot at the back; a longer one reaches further to the front
-    readonly property real cardW: Math.max(210, Math.min(304, (spec.length || 300) * 0.95))
-    readonly property var cardR: [440 - cardW, 254, cardW, 76]
+    readonly property real cardW: Math.max(160, Math.min(304, (look.length || spec.length || 300) * 0.95))
+    readonly property var cardR: [440 - cardW, 247, cardW, 94]
     readonly property var bounds: [14, 8, 750, 630]
     readonly property real tagRoom: 142                       // how wide the words beside the layers may be, also in a small window
     readonly property var boundsTight: [14, 8, 724, 630]
@@ -54,16 +55,25 @@ Item {
     function m2Box(p) { var r = m2Parts.length > 1 && m2Parts[0] !== p && m2Parts[1] === p ? m2B : m2A; return [r[0] - 10, r[1] - 16, r[2] + 20, r[3] + 32] }
 
     // these are not zoomed: they are lifted out of the drawing
-    function lifts(part) { return part === "pipes" || part === "cpu" || part === "gpu" }
+    readonly property var liftFile: ({pipes: "DesktopLift", cpu: "DesktopLift", gpu: "DesktopLift", ram: "RamLift", nvme: "DriveLift", m2sata: "DriveLift", ssd: "DriveLift", hdd: "DriveLift", drive: "DriveLift", psu: "PsuLift"})
+    function lifts(part) { return liftFile[part] !== undefined }
+    // where a part lies that comes out in one movement, the drive that is meant, and whether its small drawing has made room for it
+    function partR(p) { return p === "ram" ? [300, 72, 84, 146] : p === "psu" ? psuR : p === "hdd" ? hddR : p === "ssd" || p === "drive" ? ssdR : m2Parts[0] !== p && m2Parts[1] === p ? m2B : m2A }
+    function liftDrive(p) { return p === "hdd" ? hdds[0] : p === "ssd" || p === "drive" ? ssds[0] : m2Parts[0] !== p && m2Parts[1] === p ? nvmes[1] : nvmes[0] }
+    readonly property string gone: inside.item && !rig.resting && rig.c.z > 0.42 ? rig.part : ""
+    readonly property var traceO: [136, 92]
+    function slotX(i) { return ramX + 20 * (slots === 2 ? i + 1 : i) }
     readonly property bool lifted: lifts(openPart)
     readonly property bool aside: openPart !== "" && !lifted        // another part is open: the rest steps back
     readonly property bool onCard: rig.part === "gpu"
+    readonly property bool onCool: rig.part === "pipes" || rig.part === "cpu"
     property alias rig: rig
-    Lift { id: rig; view: function (t) { return sc.onCard ? L.card(t, sc.cardR) : L.processor(t, sc.cpuR) } }
+    Lift { id: rig; brisk: !sc.onCard && !sc.onCool && part !== ""
+           view: function (t) { return sc.onCard ? L.card(t, sc.cardR) : brisk ? L.part(t, "desktop", part, sc.partR(part)) : L.processor(t, sc.cpuR) } }
     property bool whole: false                                       // the page shows the drawing as it is, not zoomed
     readonly property bool still: whole && rig.t === rig.goal
-    readonly property real restK: 1 - L.io((rig.c.b - 0.05) / 0.45)   // what is not the lifted part goes, close up
-    readonly property real loose: onCard ? 0 : 9 * L.out((rig.t - 0.18) / 0.26) * rig.c.k * (1 - 0.35 * rig.c.z)
+    readonly property real restK: rig.brisk ? (rig.c.far === undefined ? 1 : rig.c.far) : 1 - L.io((rig.c.b - 0.05) / 0.45)   // what is not the lifted part goes, close up
+    readonly property real loose: !onCool ? 0 : 9 * L.out((rig.t - 0.18) / 0.26) * rig.c.k * (1 - 0.35 * rig.c.z)
     function hit(x, y) { return inside.item ? inside.item.hit(x, y) : ({}) }
 
     readonly property var lv: live || ({})
@@ -75,7 +85,10 @@ Item {
     readonly property var sys: hw.system || ({})
     readonly property bool hasGpu: gpuD.discrete === true
     readonly property var spec: gpuD.spec || ({length: 300, slots: 2, fans: 2})
-    readonly property int gpuFans: Math.max(1, Math.min(3, spec.fans || 2))
+    readonly property var look: gpuD.look || ({style: "gaming", sure: "general", fans: spec.fans || 2, length: spec.length || 300})
+    readonly property int gpuFans: Math.max(1, Math.min(3, look.fans || 2))
+    readonly property color cardC: look.accent || Tokens.gpu        // its maker's colour; its numbers keep the chip's
+    readonly property bool cabled: hasGpu && spec.connector !== "none"
     readonly property var sticks: hw.ram ? hw.ram.sticks : []
     readonly property int slots: hw.ram ? (Math.max(hw.ram.slots, sticks.length) >= 3 ? 4 : 2) : 4
     // which slots hold a stick (the board manual's order: A2 + B2 first)
@@ -129,8 +142,10 @@ Item {
     // a pump that turns (or a sensor of the liquid): the processor is cooled with water. Otherwise a general air cooler
     readonly property bool water: coolerChs.some(function (c) { return c.confirmed && /pump|aio|liquid|water/i.test(c.name || "") })
     readonly property string coolerRpm: cpuCh && cpuCh.confirmed ? F.rpm(cpuCh.rpm) : F.DASH
-    readonly property var gpuFanR: { var s = (cardW - 20) / gpuFans, r = Math.min(33, s * 0.45), a = []
-                                     for (var i = 0; i < gpuFans; ++i) a.push([cardR[0] + 10 + s * (i + 0.5), cardR[1] + cardR[3] / 2, r]); return a }
+    readonly property var gpuFanR: { var n = gpuFans, r = Math.min(42, (cardW - 16) / n * 0.475), y = cardR[1] + 47, a = []
+                                     if (look.style === "blower") return [[cardR[0] + 47, y, 36]]
+                                     if (n === 1) return [[cardR[0] + cardW / 2, y, 42]]
+                                     for (var i = 0; i < n; ++i) a.push([cardR[0] + 8 + r + i * (cardW - 16 - 2 * r) / (n - 1), y, r]); return a }
     readonly property real psuRps: psuL && F.known(psuL.fan) ? fanRps(psuL.fan) : 0
     readonly property bool airOut: caseFans.length > 0 && F.avg(caseFans) > 0
 
@@ -146,6 +161,9 @@ Item {
     readonly property color ink: Tokens.light ? Tokens.ypDie : Tokens.ypCaps
     readonly property color discC: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole
     readonly property color rimC: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
+    readonly property color wireC: Tokens.light ? "#8E9BAD" : "#05070A"
+    readonly property color wireHi: Tokens.light ? "#C3CCD8" : "#2A313B"
+    readonly property real ramPart: lv.ram && lv.ram.total ? lv.ram.used / lv.ram.total : 0
 
     function introAll() {
         var k = [caseP, board, fansP, coolP, ramP, nvmeP, gpuP, psuP, ssdP, hddP]
@@ -179,6 +197,8 @@ Item {
     // the fans of a part, beside it: it lights up as one picture, and a fan turning inside that picture made the window draw everything twice
     component Beside: Item { property var of; opacity: of.opacity; transform: Translate { x: of.ox; y: 14 * (1 - of.enter) - 4 * of.lift + of.oy } }
     component Turning: Fan { close: true; blades: r >= 34 ? 13 : 9; disc: sc.discC; edge: sc.rimC; hub: Tokens.ypShroudTop }
+
+    Item { id: below }                                      // the piece of the case under an opened part
 
     // ================================================================ what stays in the case
     Level {
@@ -225,60 +245,58 @@ Item {
             }
             // ---- memory: a detected module, or its empty slot
             Piece {
-                id: ramP; order: 4; part: "ram"; ox: 70 * sc.apart; oy: -20 * sc.apart; box: [sc.ramX - 4, 70, 84, 150]
+                id: ramP; order: 4; part: "ram"; ox: 70 * sc.apart; oy: -20 * sc.apart; box: [sc.ramX - 4, 68, 84, 154]
                 Repeater {
                     model: sc.slots
                     Item {
                         id: slot
+                        readonly property real xx: sc.slotX(index)
                         readonly property bool on: sc.filled.indexOf(index) >= 0
-                        readonly property real xx: sc.ramX + 20 * (sc.slots === 2 ? index + 1 : index)
-                        Slab { rig: sc.rig; z0: 2.4; box: [slot.xx, 74, 12, 142]; high: slot.on ? 9 : 0; r: 2; fill: slot.on ? (Tokens.light ? Tokens.ypBody : Tokens.ypPartHi) : Tokens.ypSlot
-                               line: slot.on ? Tokens.ypEdge : sc.finC; lw: slot.on ? 1 : 0.8
-                               Rectangle { visible: slot.on; x: slot.xx + 2; y: 78; width: 8; height: 14; radius: 2; color: Tokens.accent }
-                               Sketch { visible: slot.on; fill: Tokens.ypDie; d: { var s = ""; for (var k = 0; k < 5; ++k) s += D.rect(slot.xx + 3, 98 + k * 23, 6, 16); return s } } }
+                        Flat {
+                            z0: 2.4
+                            Rectangle { x: slot.xx; y: 74; width: 12; height: 142; radius: 2; color: Tokens.ypSlot; border.width: 0.9; border.color: Tokens.light ? Tokens.ypEdge : Tokens.ypLineHi }
+                            Sketch { visible: !slot.on; fill: Tokens.ypCopperB; d: D.row(slot.xx + 4.6, 80, 2.8, 2.2, 33, 4, true, 17) }
+                            Sketch { fill: Tokens.light ? Tokens.ypPartHi : Tokens.ypLineHi; d: D.rect(slot.xx + 1.5, 70, 9, 6) + D.rect(slot.xx + 1.5, 214, 9, 6) }
+                        }
+                        RamEdge { rig: sc.rig; visible: slot.on && !(sc.rig.part === "ram" && !sc.rig.resting && inside.item); xx: slot.xx; part: sc.ramPart
+                                  tone: sc.ramPart >= 0.93 ? Tokens.ypRed : sc.ramPart >= 0.85 ? Tokens.ypWarm : Tokens.ram }
                     }
                 }
             }
             // ---- M.2 drives on the board: above and below the graphics card
             Part {
-                id: nvmeP; order: 5; part: sc.m2Parts[0] || "nvme"; ox: -30 * sc.apart; oy: -10 * sc.apart; box: [154, 218, 120, 160]; visible: sc.nvmes.length > 0
-                hovered: sc.m2Parts.indexOf(sc.hoverPart) >= 0; dimmed: sc.aside; selected: sc.m2Parts.indexOf(sc.openPart) >= 0
+                id: nvmeP; order: 5; part: sc.m2Parts[0] || "nvme"; ox: -30 * sc.apart; oy: -10 * sc.apart; box: [156, 218, 114, 160]; visible: sc.nvmes.length > 0
+                hovered: sc.m2Parts.indexOf(sc.hoverPart) >= 0; dimmed: sc.aside
                 Repeater {
                     model: Math.min(2, sc.nvmes.length)
-                    Slab { id: stick; rig: sc.rig; box: index ? sc.m2B : sc.m2A; z0: 2.4; high: 2.4; r: 3; fill: Tokens.ypBody; line: Tokens.ypEdge
-                           Rectangle { x: stick.box[0] + 5; y: stick.box[1] + 4; width: 40; height: 8; radius: 1; color: Tokens.ypDie }
-                           Rectangle { x: stick.box[0] + 50; y: stick.box[1] + 4; width: 24; height: 8; radius: 1; color: Tokens.ypDie }
-                           DriveLed { x: stick.box[0] + stick.box[2] - 10; y: stick.box[1] + 6; dl: sc.driveLive(sc.nvmes[index]) } }
+                    M2Stick { rig: sc.rig; box: index ? sc.m2B : sc.m2A; dl: sc.driveLive(sc.nvmes[index]); visible: !(sc.gone === sc.m2Parts[index] && (index === 0 || sc.m2Parts[0] !== sc.gone)) }
                 }
             }
             // ---- the power supply; its fan is drawn turning only when it reports it
             Piece {
                 id: psuP; order: 7; part: "psu"; ox: 34 * sc.apart; oy: 22 * sc.apart; box: [sc.psuR[0] - 2, sc.psuR[1] - 2, sc.psuR[2] + 4, sc.psuR[3] + 4]
-                Slab { rig: sc.rig; box: sc.psuR; high: 14; r: 10; fill: Tokens.light ? Tokens.ypBody : "#161B22"; line: Tokens.ypEdge; lw: 1.2
-                       Print { x: 440; y: 471; width: 78; horizontalAlignment: Text.AlignRight; text: Tr.t("Power supply"); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 7 }
-                       Rectangle { x: 522; y: 496; width: 8; height: 56; radius: 2; color: sc.inner }
-                       Sketch { fill: sc.finC; d: D.fins(430, 504, 82, 44, 6, 1.3, true) }
-                       Turning { visible: sc.psuRps <= 0; x: 364 - fr; y: 513 - fr; r: 50; rps: 0 }
-                       Sketch { d: D.circle(364, 513, 20) + D.circle(364, 513, 34) + D.circle(364, 513, 48); stroke: Tokens.tint(Tokens.ypEdge, 0.55) } }
+                visible: !(sc.rig.part === "psu" && !sc.rig.resting && inside.item)
+                PsuBox { rig: sc.rig; box: sc.psuR }
+                PsuBox.Front { visible: sc.psuRps <= 0; box: sc.psuR; transform: Translate { y: -14 * sc.rig.rise } }
             }
             // ---- the drives in their cage; an empty place is dashed
             Sketch { visible: !sc.ssds.length; d: D.rect(sc.ssdR[0], sc.ssdR[1], sc.ssdR[2], sc.ssdR[3]); stroke: sc.thin; dash: [5, 4] }
             Sketch { visible: !sc.hdds.length; d: D.rect(sc.hddR[0], sc.hddR[1], sc.hddR[2], sc.hddR[3]); stroke: sc.thin; dash: [5, 4] }
             Piece {
-                id: ssdP; order: 8; part: sc.flatPart; ox: -30 * sc.apart; oy: 18 * sc.apart; box: [sc.ssdR[0] - 2, sc.ssdR[1] - 2, sc.ssdR[2] + 4, sc.ssdR[3] + 4]; visible: sc.ssds.length > 0
-                Slab { rig: sc.rig; box: sc.ssdR; high: 5; r: 7; fill: sc.face; line: Tokens.ypEdge; lw: 1.1
-                       Sketch { visible: sc.flatPart === "ssd"; fill: Tokens.ypDie; d: { var s = ""; for (var i = 0; i < 4; ++i) s += D.rect(156 + i * 17, 446, 12, 22); return s } }
-                       DriveLed { x: 48; y: 470; dl: sc.driveLive(sc.ssds[0]) }
-                       Print { x: 48; y: 437; text: sc.ssds.length ? Tr.t(F.driveLabel(sc.ssds[0].kind)) : "" } }
+                id: ssdP; order: 8; part: sc.flatPart; ox: -30 * sc.apart; oy: 18 * sc.apart; box: [sc.ssdR[0] - 2, sc.ssdR[1] - 2, sc.ssdR[2] + 6, sc.ssdR[3] + 4]; visible: sc.ssds.length > 0 && sc.gone !== part
+                DriveBox { id: ssdB; rig: sc.rig; at: sc.ssdR; kind: sc.flatPart; label: sc.flatPart === "ssd" ? "SSD" : sc.ssds.length ? Tr.t(F.driveLabel(sc.ssds[0].kind)) : ""; sub: sc.flatPart === "ssd" ? "SATA" : "" }
+                DriveLed { x: sc.ssdR[0] + 82; y: sc.ssdR[1] + 7 - 6 * ssdB.scale * sc.rig.rise; dl: sc.driveLive(sc.ssds[0]) }
             }
             Piece {
-                id: hddP; order: 9; part: "hdd"; ox: -30 * sc.apart; oy: 30 * sc.apart; box: [sc.hddR[0] - 2, sc.hddR[1] - 2, sc.hddR[2] + 4, sc.hddR[3] + 4]; visible: sc.hdds.length > 0
-                Slab { rig: sc.rig; box: sc.hddR; high: 12; r: 7; fill: sc.face; line: Tokens.ypEdge; lw: 1.1
-                       Sketch { d: D.circle(190, 535, 29) + D.circle(190, 535, 21); stroke: Tokens.ypEdge; sw: 1.1 }
-                       Rectangle { x: 183; y: 528; width: 14; height: 14; radius: 7; color: sc.inner }
-                       Sketch { d: "M222,562 L198,541"; stroke: Tokens.ypCaps; sw: 2.4 }
-                       DriveLed { x: 48; y: 558; dl: sc.driveLive(sc.hdds[0]) }
-                       Print { x: 48; y: 503; text: "HDD" } }
+                id: hddP; order: 9; part: "hdd"; ox: -30 * sc.apart; oy: 30 * sc.apart; box: [sc.hddR[0] - 2, sc.hddR[1] - 2, sc.hddR[2] + 6, sc.hddR[3] + 4]; visible: sc.hdds.length > 0 && sc.gone !== part
+                DriveBox { rig: sc.rig; at: sc.hddR; kind: "hdd" }
+                DriveLed { x: sc.hddR[0] + 112; y: sc.hddR[1] + 68 - 14 * sc.rig.rise; dl: sc.driveLive(sc.hdds[0]) }
+            }
+            Flat {                                          // their thin cables go up behind the board
+                z0: 3; opacity: Math.min(ssdP.enter, hddP.enter) * (sc.aside ? 0.12 : 1)
+                readonly property string d: (sc.ssds.length ? "M135,496 C149,496 145,456 158,424 L158,398 " : "") + (sc.hdds.length ? "M289,489 C303,489 299,449 282,424 L282,398" : "")
+                Sketch { d: parent.d; stroke: sc.wireC; sw: 4.6 }
+                Sketch { d: parent.d; stroke: sc.wireHi; sw: 2.8 }
             }
             // a mount the motherboard knows, but nothing has turned there yet
             Repeater {
@@ -292,10 +310,10 @@ Item {
         }
         // heat over the processor and the graphics card (strength from their temperatures)
         Glow { reveal: coolP.enter * (1 - 0.88 * sc.focusK); x: 226 - radius; y: 146 - radius; radius: 110; color: Tokens.ypHeat; period: 3000
-               strength: F.known(sc.cpuL.temp) ? Math.max(0.25, Math.min(1, (sc.cpuL.temp - 30) / 55)) : 0.3 }
+               strength: 0.6 * (F.known(sc.cpuL.temp) ? Math.max(0.25, Math.min(1, (sc.cpuL.temp - 30) / 55)) : 0.3) }
         Glow { reveal: gpuP.enter * (1 - 0.88 * sc.focusK); visible: sc.hasGpu; x: sc.cardR[0] + sc.cardW / 2 - radius; y: 292 - radius; radius: 140; color: Tokens.ypHot; period: 4200
-               strength: F.known(sc.gpuL.temp) ? Math.max(0.2, Math.min(1, (sc.gpuL.temp - 30) / 55)) : 0.25 }
-        Turning { visible: sc.psuRps > 0; opacity: psuP.opacity; x: 364 - fr; y: 513 - fr - 14 * sc.rig.rise; r: 50; rps: sc.psuRps }
+               strength: 0.5 * (F.known(sc.gpuL.temp) ? Math.max(0.2, Math.min(1, (sc.gpuL.temp - 30) / 55)) : 0.25) }
+        PsuBox.Front { visible: sc.psuRps > 0 && psuP.visible; opacity: psuP.opacity; box: sc.psuR; rps: sc.psuRps; transform: Translate { y: -14 * sc.rig.rise } }
         Piece {
             id: fansP; order: 2; part: "fans"; ox: -26 * sc.apart; box: [30, 60, 512, 280]
             Repeater {
@@ -319,9 +337,9 @@ Item {
 
     // ================================================================ the processor's cooler: a general shape, Windows does not say which one it is
     Level {
-        rig: sc.rig; n: sc.onCard ? 4 : 0; show: sc.onCard ? sc.restK : 1
+        rig: sc.rig; n: sc.onCool ? 0 : 4; show: sc.onCool ? 1 : sc.restK
         Item {                                              // the hoses of a water cooler; where its radiator hangs is not known
-            visible: sc.water && opacity > 0; opacity: (sc.onCard ? 1 : 1 - L.cl(sc.rig.c.lift * 6)) * coolP.opacity
+            visible: sc.water && opacity > 0; opacity: (sc.onCool ? 1 - L.cl(sc.rig.c.lift * 6) : 1) * coolP.opacity
             Sketch { d: "M218,118 C214,70 240,60 250,42 M234,118 C232,80 262,66 276,42"; stroke: Tokens.ypUnder; sw: 10 }
             Sketch { d: "M218,118 C214,70 240,60 250,42 M234,118 C232,80 262,66 276,42"; stroke: sc.inner; sw: 8 }
             Rectangle { x: 168; y: 26; width: 240; height: 17; radius: 4; color: Tokens.tint(Tokens.ypCase, 0.9) }
@@ -332,7 +350,7 @@ Item {
             id: coolP; order: 3; part: "pipes"; ox: 40 * sc.apart; oy: -46 * sc.apart; box: [sc.coolR[0] - 4, sc.coolR[1] - 4, sc.coolR[2] + 8, sc.coolR[3] + 8]
             hovered: sc.hoverPart === "pipes" || sc.hoverPart === "cpu"
             Still {
-                box: [sc.coolR[0] - 6, sc.coolR[1] - 26, sc.coolR[2] + 12, sc.coolR[3] + 40]; still: sc.still
+                box: [sc.coolR[0] - 6, sc.coolR[1] - 32, sc.coolR[2] + 12, sc.coolR[3] + 46]; still: sc.still
                 Flat { z0: 1; visible: sc.rig.t > 0 || sc.water
                        Sketch { d: "M176,96 L276,196 M276,96 L176,196"; stroke: Tokens.ypCuEdge; sw: 8 }
                        Sketch { d: "M176,96 L276,196 M276,96 L176,196"; stroke: Tokens.ypPlateL; sw: 5.6 } }
@@ -373,40 +391,53 @@ Item {
     // ================================================================ the graphics card in its slot: its cover with the fans
     Level {
         id: cardL
-        readonly property real whole: sc.onCard && inside.item ? 15 : 0          // lifted, its other layers are drawn on their own
+        readonly property bool open: sc.onCard && !sc.rig.resting && !!inside.item          // lifted, its other layers are drawn on their own
+        readonly property real z0: open ? 18 : 10
         rig: sc.rig; n: sc.onCard ? 0 : 4; show: sc.onCard ? 1 : sc.restK; visible: sc.hasGpu && opacity > 0.004
         Piece {
-            id: gpuP; order: 6; part: "gpu"; ox: -60 * sc.apart; oy: 34 * sc.apart; box: [sc.cardR[0] - 2, 246, sc.cardW + 13, 92]
+            id: gpuP; order: 6; part: "gpu"; ox: -60 * sc.apart; oy: 34 * sc.apart; box: [sc.cardR[0] - 2, 238, sc.cardW + 18, 112]
             Still {
-                box: [sc.cardR[0] - 4, 238, sc.cardW + 18, 104]; still: sc.still
-                Slab { rig: sc.rig; opacity: sc.onCard ? 1 - L.cl(sc.rig.c.z * 6) : 1; visible: opacity > 0; box: [440, 248, 9, 88]; high: 18; r: 2; fill: Tokens.ypPartHi; line: Tokens.ypEdge }      // the bracket at the back
-                Slab { rig: sc.rig; box: sc.cardR; z0: cardL.whole; high: 23 - cardL.whole; r: 10; line: Tokens.ypLineHi; lw: 1.3
-                       shade: Gradient { GradientStop { position: 0; color: Tokens.ypShroudTop } GradientStop { position: 0.5; color: Tokens.light ? Tokens.ypBody : "#1D222A" } GradientStop { position: 1; color: Tokens.light ? Tokens.ypPartHi : Tokens.ypShroudBot } }
-                       Rectangle { x: sc.cardR[0] + 12; y: 258.2; width: sc.cardW - 24; height: 1.6; radius: 0.8; color: Tokens.tint(Tokens.gpu, 0.9) }
-                       Sketch { stroke: Tokens.ypEdge; sw: 1.4; d: { var s = "", f = sc.gpuFanR; for (var i = 0; i < f.length - 1; ++i) { var x = (f[i][0] + f[i + 1][0]) / 2
-                                    s += "M" + (x - 5) + ",322 L" + (x + 5) + ",310 M" + (x - 5) + ",274 L" + (x + 5) + ",264 " } return s } } }
+                box: [sc.cardR[0] - 4, 216, sc.cardW + 22, 138]; still: sc.still
+                Item {
+                    visible: !cardL.open
+                    CardCover.Ports { rig: sc.rig; card: sc.cardR }
+                    Slab { rig: sc.rig; box: sc.cardR; high: 18; r: 8; fill: Tokens.ypUnder; side: Tokens.light ? Tokens.ypDie : Tokens.ypUnder }
+                    CardCover.Edge { rig: sc.rig; card: sc.cardR; z0: 2.4 }
+                }
+                CardCover { rig: sc.rig; box: sc.cardR; fans: sc.gpuFanR; look: sc.look; accent: sc.cardC; name: F.cardName(sc.gpuD.name); z0: cardL.z0 }
+                CardCover.Plug { visible: !cardL.open && sc.cabled; rig: sc.rig; card: sc.cardR; z0: 14 }
             }
         }
         Beside {
             of: gpuP
             Repeater { model: sc.gpuFanR
-                       Turning { r: modelData[2]; x: modelData[0] - fr; y: modelData[1] - fr - 23 * sc.rig.rise; rps: sc.gpuFanRps * (1 + index * 0.05); hover: gpuP.lift } }
+                       Turning { r: modelData[2]; x: modelData[0] - fr; y: modelData[1] - fr - (cardL.z0 + 9) * sc.rig.rise; rps: sc.gpuFanRps * (1 + index * 0.05); hover: gpuP.lift
+                                 ring: sc.cardC; blades: sc.look.style === "gaming" ? 11 : sc.look.style === "blower" ? 17 : 9 } }
         }
     }
-    Level {                                                 // its power cable
-        rig: sc.rig; n: 4; show: sc.restK * (sc.onCard ? 1 - L.cl(sc.rig.c.lift * 5) : 1) * gpuP.opacity; visible: sc.hasGpu && opacity > 0.004
-        Flat { z0: 16
-            readonly property string d: { var x = sc.cardR[0] + sc.cardW * 0.78 + 16; return "M" + x + ",326 C" + x + ",370 486,352 486,410 L486,456" }
-            Sketch { d: parent.d; stroke: Tokens.light ? "#8E9BAD" : "#05070A"; sw: 7 }
-            Sketch { d: parent.d; stroke: Tokens.light ? "#B7C1CE" : "#1D232B"; sw: 4.6 } }
+    Level {                                                 // the cables of the power supply: to the board, and to the card when it needs one
+        rig: sc.rig; n: 4; show: sc.restK * (sc.onCard || sc.rig.part === "psu" ? 1 - L.cl(sc.rig.t * 2) : 1) * psuP.enter * (sc.aside ? 0.12 : 1); visible: opacity > 0.004
+        Flat { z0: 15
+            readonly property string d: { var s = "", i, x = sc.cardR[0] + sc.cardW * 0.78 + 16
+                for (i = 0; i < 5; ++i) s += "M" + (458 + i * 3.6) + ",455 C" + (458 + i * 3.6) + ",410 " + (462 + i * 3.6) + ",200 " + (458 + i * 2.5) + ",150 Q" + (456 + i * 2.5) + "," + (112 + i * 4) + " 433," + (106 + i * 5) + " "
+                if (sc.cabled) for (i = -1; i < 2; ++i) s += "M" + (x + i * 4) + ",344 C" + (x + i * 4) + ",383 " + (446 + i * 4) + ",372 " + (446 + i * 4) + ",414 L" + (446 + i * 4) + ",455 "
+                return s }
+            Still {
+                box: [Math.min(sc.cardR[0] + sc.cardW * 0.78, 420), 96, 480 - Math.min(sc.cardR[0] + sc.cardW * 0.78, 420), 364]; still: sc.still
+                Sketch { d: parent.parent.parent.d; stroke: sc.wireC; sw: 3.8 }
+                Sketch { d: parent.parent.parent.d; stroke: sc.wireHi; sw: 1.9 }
+            } }
     }
 
+    Item { id: front }                                      // an opened part
     Item { id: over }
     Loader {
         id: inside
         asynchronous: true
         readonly property bool wanted: sc.lifted || !sc.rig.resting
-        onWantedChanged: if (wanted) setSource("details/DesktopLift.qml", {scene: sc, underC: underC, underG: underG, over: over}); else source = ""
+        onWantedChanged: { if (!wanted) { source = ""; return }
+                           var f = sc.liftFile[sc.openPart]
+                           setSource("details/" + f + ".qml", f === "DesktopLift" ? {scene: sc, underC: underC, underG: underG, over: over} : {scene: sc, under: below, front: front, over: over}) }
     }
 
     // ---- how sure this drawing is (never shown as a measurement)
@@ -448,15 +479,15 @@ Item {
     Reading { key: "ram"; visible: sc.there[2]; tone: Tokens.ram; px: sc.ramX + 20 * (sc.slots === 2 ? 2 : 3) + 9; py: 186; ly: sc.ys[2]; name: "Memory"; can: sc.slots > 0
               value: sc.lv.ram ? sc.lv.ram.used.toFixed(1) + " / " + Math.round(sc.lv.ram.total) + " GB" : F.DASH
               sub: sc.sticks.length ? F.sticks(sc.sticks) : Tr.t("RAM slots not known") }
-    DriveReading { visible: sc.nvmes.length > 0; dd: sc.nvmes[0] || ({}); px: 266; py: 226; ly: sc.ys[3] }
-    Reading { key: "gpu"; visible: sc.hasGpu; tone: Tokens.gpu; px: 435; py: 321; ly: sc.ys[4]; name: "GPU"; valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
+    DriveReading { visible: sc.nvmes.length > 0; dd: sc.nvmes[0] || ({}); px: 260; py: 230; ly: sc.ys[3] }
+    Reading { key: "gpu"; visible: sc.hasGpu; tone: Tokens.gpu; px: 434; py: 331; ly: sc.ys[4]; name: "GPU"; valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
               readonly property bool hotToo: !Tr.rtl && F.known(sc.gpuL.hot)
               value: F.deg(sc.gpuL.temp); sub: F.join([hotToo ? "" : F.shortGpu(sc.gpuD.name), F.known(sc.gpuL.use) ? F.pct(sc.gpuL.use) : "", hotToo ? Tr.t("hot spot") + " " + Math.round(sc.gpuL.hot) + "°" : ""]) }
     DriveReading {                                          // the second M.2 drive, below the graphics card
-        visible: sc.nvmes.length > 1; dd: sc.nvmes[1] || ({}); px: 266; py: 366; ly: sc.ys[5]
+        visible: sc.nvmes.length > 1; dd: sc.nvmes[1] || ({}); px: 260; py: 366; ly: sc.ys[5]
         sub: (F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)) + (sc.nvmes.length > 2 ? "  (+" + (sc.nvmes.length - 2) + ")" : "") }
-    DriveReading { visible: sc.ssds.length > 0; dd: sc.ssds[0] || ({}); px: 228; py: 438; ly: sc.ys[6] }
-    DriveReading { visible: sc.hdds.length > 0; dd: sc.hdds[0] || ({}); px: 228; py: 502; ly: sc.ys[7] }
+    DriveReading { visible: sc.ssds.length > 0; dd: sc.ssds[0] || ({}); px: 128; py: 470; ly: sc.ys[6] }
+    DriveReading { visible: sc.hdds.length > 0; dd: sc.hdds[0] || ({}); px: 283; py: 546; ly: sc.ys[7] }
     Reading { key: "psu"; tone: Tokens.ypWarm; px: 532; py: 556; ly: sc.ys[8]; name: "Power supply"
               value: sc.psuL && F.known(sc.psuL.out_w) ? sc.psuL.out_w + " W" : sc.psuS && sc.psuS.watts ? sc.psuS.watts + " W" : F.DASH
               sub: sc.psuName !== "" ? sc.psuName : Tr.t("Model cannot be found out") }
@@ -471,7 +502,7 @@ Item {
                 [sc.m2Parts[1] || "nvme", sc.m2B[0] - 4, sc.m2B[1] - 6, sc.m2B[2] + 8, sc.m2B[3] + 12, sc.nvmes.length > 1],     // the second M.2 drive
                 ["psu", sc.psuR[0], sc.psuR[1], sc.psuR[2], sc.psuR[3], true],
                 [sc.flatPart, sc.ssdR[0], sc.ssdR[1], sc.ssdR[2], sc.ssdR[3], sc.ssds.length > 0], ["hdd", sc.hddR[0], sc.hddR[1], sc.hddR[2], sc.hddR[3], sc.hdds.length > 0],
-                ["gpu", sc.cardR[0], 252, sc.cardW + 9, 82, sc.hasGpu],
+                ["gpu", sc.cardR[0], 243, sc.cardW + 14, 100, sc.hasGpu],
                 ["pipes", sc.coolR[0], sc.coolR[1], sc.coolR[2], sc.coolR[3], true],
                 ["ram", sc.ramX - 6, 70, 84, 150, sc.slots > 0],
                 [sc.m2Parts[0] || "nvme", sc.m2A[0] - 4, sc.m2A[1] - 8, sc.m2A[2] + 8, sc.m2A[3] + 14, sc.nvmes.length > 0]]

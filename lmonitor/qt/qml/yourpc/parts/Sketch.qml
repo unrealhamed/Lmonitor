@@ -11,10 +11,11 @@ Shape {
     property real sw: 1
     property var dash: []                   // [] = solid; else dash pattern in line widths
     property real dashOffset: 0
-    property bool moving: false             // re-cut often (moving dashes): the faster renderer
-    preferredRendererType: moving ? Shape.GeometryRenderer : Shape.CurveRenderer
+    property ShapeGradient shade: null      // instead of the flat fill
+    preferredRendererType: Shape.CurveRenderer
     ShapePath {
         fillColor: s.fill
+        fillGradient: s.shade
         strokeColor: s.stroke
         strokeWidth: s.stroke.a > 0 ? s.sw : -1
         capStyle: ShapePath.RoundCap

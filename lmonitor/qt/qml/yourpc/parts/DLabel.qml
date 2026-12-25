@@ -52,14 +52,14 @@ Item {
     Item {
         opacity: l.k
         transform: Translate { x: -8 * (1 - l.k) }
-        Text { x: l.lx; y: l.ly - 17 * l.tk; width: l.room; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6
+        Text { x: l.lx; y: l.ly - 17 * l.tk; width: l.room; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6; elide: Text.ElideRight; horizontalAlignment: Text.AlignLeft
                text: l.latin ? F.caps(l.name) : Tr.t(l.name)
                color: Tokens.ypCaps; font.family: Tokens.font; font.pointSize: (l.latin ? 7.875 : 8.625) * l.tk
                font.weight: Font.Bold; font.letterSpacing: l.latin ? 1.2 : 0 }
         Text { x: l.lx; y: l.ly - 2 * l.tk; width: l.room; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9
                text: l.value
                color: l.valueColor; font.family: Tokens.font; font.pixelSize: 16 * l.tk; font.weight: Font.Bold }
-        Text { x: l.lx; y: l.ly + 18 * l.tk; width: Math.min(l.room, l.tk > 1 ? 208 : 230); elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6
+        Text { x: l.lx; y: l.ly + 18 * l.tk; width: Math.min(l.room, l.tk > 1 ? 208 : 230); wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; horizontalAlignment: Text.AlignLeft       // a long one goes on in a second line, never smaller
                text: Tr.line(l.sub); color: Tokens.ypDim; font.family: Tokens.font; font.pointSize: 7.875 * l.tk }
     }
 }

@@ -97,12 +97,7 @@ chk("Power saver stops every movement of the map and the beat of the charts (1.4
     and "_n > 0 && !calm" in ck and "if (calm) now = Date.now()" in ck and 'property: "calm"; value: win.calm' in read("lmonitor", "qt", "qml", "Main.qml")
     and "!Motion.reduced" in rd("parts", "HeatDash.qml") and "model: h.on ? h.cuts : 0" in rd("parts", "HeatDash.qml"))
 
-# ---- 8. drive pages: the read / write bars slide (a list built from live numbers was made again each reading)
-for f in ("NvmeBoard.qml", "SataBoard.qml", "HddPlatter.qml"):
-    q = read("lmonitor", "qt", "qml", "yourpc", "details", f)
-    chk(f + ": fixed list, live value per bar", "v: dv.rd," not in q and "readonly property real v: index === 0 ? dv.rd : dv.wr" in q
-        and "modelData.v" not in q and "Behavior on width" in q)
-    chk(f + ": read blue / write amber like the dashboard", '{n: "Read", c: Tokens.cyan,' in q and '{n: "Write", c: Tokens.orange,' in q)
+# ---- 8. drives: read / write have the dashboard's colors
 pn = read("lmonitor", "qt", "qml", "yourpc", "Panel.qml")
 chk("drive panel: read / write numbers in the dashboard's colors",
     'stat(Tr.t("Read"), F.mbs(dl.read), Tokens.cyan), stat(Tr.t("Write"), F.mbs(dl.write), Tokens.orange)' in pn)

@@ -16,7 +16,7 @@
     "text": ["Press {mark} in a game. It shows on the session's graph.", "وسط بازی {mark} را بزن. روی نمودار جلسه می‌بینی‌اش."]},
    {"page": "Home", "spot": ["home"], "icon": "fan",
     "title": ["Click a part", "روی یک قطعه بزن"],
-    "text": ["The CPU, GPU and heatsink open in layers.", "CPU، GPU و هیت‌سینک لایه‌لایه باز می‌شوند."]}
+    "text": ["CPU, GPU, RAM, drives and battery open in layers.", "CPU، GPU، RAM، درایوها و باتری لایه‌لایه باز می‌شوند."]}
   ]},
   {"version": "1.42.0", "items": [
    {"page": "Home", "spot": ["nav"], "icon": "layers",

@@ -68,6 +68,10 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Home: a click on the heatsink lifts the cooler off the board; a click on the processor or the graphics card goes on into its layers: heatsink, thermal paste,
   the chip with its cores at work, the board. It is the map itself that opens, on laptops and desktops; a model without its own drawing shows a general shape
 - Home on a desktop PC: a new drawing of the case in the style of the laptop's, with the readings beside it; a water cooler when a pump reports itself
+- Home: RAM, drives, the battery and a desktop's power supply lift out of the drawing too. The RAM shows how much the game and the biggest other program hold
+- Home on a desktop PC: the graphics card is drawn like the real one when its id tells which it is (for example the RX 580 cards); if not, a general shape, and it says so
+- Home: the length of a graphics card is not shown any more; it was the size of the chip maker's own card, not of yours
+- Home: the small charts of the processor and the graphics card are one line again; every time the window was covered left a hole in them
 - Home is lighter: what stands still is drawn once, and the moving heat and air have no program for each dash any more
 - Home: the number beside an opened part no longer counts up from zero (for a moment it was not the real one)
 

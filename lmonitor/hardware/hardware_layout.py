@@ -21,6 +21,7 @@ FORM = {8: "DIMM", 12: "SO-DIMM", 16: "CAMM"}          # Win32_PhysicalMemory.Fo
 MEMTYPE = {20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5", 35: "LPDDR5", 30: "LPDDR4", 29: "LPDDR3", 28: "LPDDR2"}
 
 SPECS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "gpu_specs.json")
+LOOKS_FILE = os.path.join(os.path.dirname(SPECS_FILE), "gpu_looks.json")
 CHASSIS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "chassis.json")
 
 
@@ -259,6 +260,47 @@ def gpu_spec(name, specs=None):
     return out
 
 
+def load_looks():
+    try:
+        with open(LOOKS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def gpu_look(name, pnp="", spec=None, reported=None, looks=None):
+    """How this desktop card is drawn. Its maker is written in the PCI id (SUBSYS_<card><maker>), sometimes the very model too.
+    reported: the fans the driver counts; one of its fans can stand for two real ones, so it only ever adds.
+    -> {style, tone, accent, fans, length, holes, maker, name, sure}: sure = "model" (this very card), "maker" (how this
+    maker's cards of the series usually look) or "general" (nothing says)."""
+    looks = load_looks() if looks is None else looks
+    spec, low = spec or {}, (name or "").lower()
+    out = {"style": "gaming", "tone": "dark", "accent": "", "fans": spec.get("fans") or 2, "length": spec.get("length") or 300,
+           "holes": False, "maker": "", "name": "", "sure": "general"}
+    m = re.search(r"SUBSYS_([0-9A-F]{4})([0-9A-F]{4})", (pnp or "").upper())
+    if m:
+        out["maker"] = looks.get("makers", {}).get(m.group(2), "")
+    big = re.search(looks.get("big") or "$^", low) is not None
+    for row in looks.get("looks", []):
+        if "ids" in row:
+            if not m or m.group(2) + m.group(1) not in row["ids"]:
+                continue
+        elif not out["maker"] or row.get("maker") != out["maker"] or not re.search(row.get("cards") or "", low):
+            continue
+        else:                                   # a maker's usual cards: three fans on the strong ones
+            out.update(fans=3 if big else min(2, out["fans"]), length=max(out["length"], 300) if big else min(out["length"], 250))
+        if row.get("fans") and "length" not in row:
+            out["length"] = spec.get("length") or 267       # the chip maker's own card: the size in gpu_specs.json
+        out.update({k: v for k, v in row.items() if k in out and k != "maker"})
+        out["sure"] = "model" if "ids" in row else "maker"
+        break
+    if reported and reported > out["fans"]:
+        out["fans"] = min(3, reported)
+        if out["style"] == "blower":            # more fans than a blower has: another cooler
+            out.update(style="gaming", name="", sure="general")
+    return out
+
+
 # ---------------------------------------------------------------- Windows inventory
 # 1.40.4: no Win32_Processor any more (it measures the load first: a second here, several on older
 # PCs); the CPU's name comes from the sensor library / the registry, the cores from psutil.
@@ -436,13 +478,12 @@ def build(inv, info=None, host=None, gpu=None, battery=None):
                      "cycles": int(cyc[0]) if cyc else None}       # 0 = not reported: hidden
 
     spec = gpu_spec(gname) if discrete and kind == "desktop" else None
-    if spec is not None and fans:
-        spec["fans"] = max(1, min(3, fans))
+    look = gpu_look(gname, main.get("pnp") if main else "", spec, fans) if spec is not None else None
     layout = {
         "ready": True, "kind": kind,
         "cpu": {"name": cname, "brand": brand, "model": model, "cores": cores, "threads": threads,
                 "p_cores": split[0] if split else None, "e_cores": split[1] if split else None},
-        "gpu": {"name": gname, "discrete": discrete, "fans": fans, "spec": spec,
+        "gpu": {"name": gname, "discrete": discrete, "fans": fans, "spec": spec, "look": look,
                 "vendor": main["vendor"] if main else hw_ident.gpu_vendor(gname),
                 "vram_mb": main.get("dedicated_mb") if main else None,
                 "integrated": [n for n in names if n and n.lower() != gname.lower()]},

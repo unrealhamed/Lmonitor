@@ -72,11 +72,10 @@ chk("callout titles", get("label") == ["HDD", "SATA SSD", "SATA M.2", "NVMe", "D
 chk("full names: solid but unknown bus = SSD, no more", get("type") == ["Hard drive", "SATA SSD", "M.2 SATA SSD", "NVMe SSD", "SSD"])
 chk("each detail picture gets its own drive", r["of"] == ["3", "2", "1", "0", "4"])
 
-yp, dh, ls, fa = read(*Q, "yourpc", "YourPcPage.qml"), read(*Q, "yourpc", "DetailHost.qml"), read(*Q, "yourpc", "LaptopScene.qml"), read(*Q, "Lmonitor", "fa.js")
-for part, f in (("nvme", "NvmeBoard"), ("m2sata", "NvmeBoard"), ("ssd", "SataBoard"), ("hdd", "HddPlatter"), ("drive", "DriveBox")):
-    chk("laptop and desktop open %s for %s" % (f, part), yp.count('%s: "%s"' % (part, f)) == 2 and '"%s"' % f in dh and _os.path.exists(_os.path.join(ROOT, *Q, "yourpc", "details", f + ".qml")))
+yp, ls, fa = read(*Q, "yourpc", "YourPcPage.qml"), read(*Q, "yourpc", "LaptopScene.qml"), read(*Q, "Lmonitor", "fa.js")
+chk("laptop and desktop lift every kind of drive out of the map", all(s.count('%s: "DriveLift"' % part) == 1 for part in ("nvme", "m2sata", "ssd", "hdd", "drive") for s in (ls, read(*Q, "yourpc", "DesktopScene.qml"))))
 chk("the laptop's drive label opens the drive's own part", "key: sc.drivePart; tone: Tokens.ypWarm;" in ls and '["nvme", sc.driveR' not in ls)
-chk("the platter turns only with the page's clock (still with reduced motion)", "function onStepped" in read(*Q, "yourpc", "details", "HddPlatter.qml"))
+chk("the platter turns only with the page's clock (still with reduced motion)", "function onStepped" in read(*Q, "yourpc", "details", "DriveLift.qml"))
 chk("Persian texts", all('"%s":' % t in fa for t in ("SATA M.2", "M.2 SATA SSD", "Other drives", "Windows does not say what kind of drive this is", "Drive", "SATA SSD", "Hard drive")))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

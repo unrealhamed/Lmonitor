@@ -19,8 +19,7 @@ Item {
     signal hiding()                      // the picture should come back now
 
     // the detail scenes that exist (others: the part is only zoomed)
-    readonly property var available: ["RamSticks", "NvmeBoard", "SataBoard",
-                                      "HddPlatter", "DriveBox", "BatteryCells", "FanOpen"]
+    readonly property var available: ["FanOpen"]
     readonly property bool fx: GraphicsInfo.api !== GraphicsInfo.Software
     property real ox: width / 2
     property real oy: height / 2

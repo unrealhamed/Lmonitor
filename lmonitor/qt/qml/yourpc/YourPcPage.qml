@@ -24,13 +24,11 @@ Item {
     // (HANDOFF section 6) a ripple where it was clicked, a light sweep over the part, the
     // other parts step back, the camera flies to the part (950 ms), and from 620 ms the
     // detail picture opens like an iris from the click; Back / Esc plays it all backwards.
-    // 1.43.0: the cooler, the processor and the graphics card are not zoomed: the drawing itself leans back and lifts them out (parts/Lift.qml).
+    // 1.43.0: only for a laptop's fan (and without a picture the board and the case fans of a desktop). Every other part is lifted out
+    // of the drawing itself, which leans back for it (parts/Lift.qml, details/*Lift.qml).
     property string openPart: ""
     property bool busy: false
-    readonly property var details: laptop ? ({ram: "RamSticks", nvme: "NvmeBoard",
-                                              m2sata: "NvmeBoard", ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox", battery: "BatteryCells", fans: "FanOpen"})
-                                          : ({ram: "RamSticks", nvme: "NvmeBoard", m2sata: "NvmeBoard",
-                                              ssd: "SataBoard", hdd: "HddPlatter", drive: "DriveBox"})
+    readonly property var details: laptop ? ({fans: "FanOpen"}) : ({})        // the rest is lifted out of the drawing, or only zoomed
     // another part while one is open: the open one closes, then the new one opens (any view)
     property string pendingPart: ""
     // the laptop fan that is open, the speeds every fan text shows (the panel, the picture), a fan's name

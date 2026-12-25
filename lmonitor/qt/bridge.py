@@ -915,6 +915,12 @@ class Bridge(QObject):
         if on:
             self._wake.set()
 
+    @Slot(bool)
+    def setRamOpen(self, on):
+        """The RAM is open on the Your PC page: who holds it is looked up only then."""
+        self._b.ram_open = bool(on)
+        if on:
+            self._wake.set()
 
     # ---- What's new: shown once after an update (components/Tour.qml)
     _wn = None
