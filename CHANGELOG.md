@@ -42,6 +42,10 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Cooling test: a test that started warmer is no longer called "worse", and the result says which first test it is compared with
 - Cooling test: comparing a test of one part with a test of both says that the result may not be right
 - The MHz number is called "Clock" everywhere (it was "Speed")
+- Home's drawing: only the warm air going out is shown, and none while the fans stand still
+- Power saver and Lite: nothing moves by itself any more and charts take a step with every new number, so they really save work
+- Live graphs: each line's name and numbers stand in one list over the chart, once; the network row is gone (it has its own page)
+- RAM is grey everywhere, as on the overlays
 - Cooling test: the line now ends where the time ends
 - Fan charts everywhere end at a usual full speed (more when your fans were faster), not just above the line: a slow fan no longer looks like full speed
 - Cooling test: compare, select and delete saved tests by right-click, as on Sessions

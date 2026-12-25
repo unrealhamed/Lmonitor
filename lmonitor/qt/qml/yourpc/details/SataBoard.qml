@@ -60,9 +60,9 @@ Item {
     Text { x: dv.laptop ? 464 : 492; y: 232; text: "SATA"; color: Tokens.ypCaps; font.family: Tokens.font; font.pointSize: 6.75; font.weight: Font.Bold; font.letterSpacing: 1 }
     Text { visible: !dv.laptop; x: 492; y: 342; text: Tr.rtl ? Tr.t("Power") : "POWER"; color: Tokens.ypDim; font.family: Tokens.font; font.pointSize: 6.75; font.weight: Font.Bold; font.letterSpacing: Tr.rtl ? 0 : 1 }
 
-    Airflow { d: dv.laptop ? "M390,280 L484,280" : "M440,290 C470,290 490,250 530,250 L575,250"; count: 5; duration: 1.2; cool: Tokens.cyan; warm: Tokens.cyan
+    Airflow { d: dv.laptop ? "M390,280 L484,280" : "M440,290 C470,290 490,250 530,250 L575,250"; count: 5; duration: 1.2; color: Tokens.cyan
               visible: !Motion.reduced && dv.rd > 0.5; reveal: dv.k; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.rd) / 3)) }
-    Airflow { d: dv.laptop ? "M484,296 L390,296" : "M575,262 L530,262 C490,262 475,304 440,304"; count: 3; duration: 1.4; cool: Tokens.orange; warm: Tokens.orange
+    Airflow { d: dv.laptop ? "M484,296 L390,296" : "M575,262 L530,262 C490,262 475,304 440,304"; count: 3; duration: 1.4; color: Tokens.orange
               visible: !Motion.reduced && dv.wr > 0.5; reveal: dv.k; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.wr) / 3)) }
 
     // ---- the aluminium cover with the detected name

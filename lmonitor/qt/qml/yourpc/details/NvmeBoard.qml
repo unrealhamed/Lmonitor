@@ -61,11 +61,11 @@ Item {
                              font.family: Tokens.font; font.pixelSize: 9 } } }
 
     // ---- data on the move (only while there is traffic)
-    Airflow { d: "M174,305 C260,330 380,330 455,305"; count: 6; duration: 1.6; cool: Tokens.cyan; warm: Tokens.cyan
+    Airflow { d: "M174,305 C260,330 380,330 455,305"; count: 6; duration: 1.6; color: Tokens.cyan
               visible: !Motion.reduced && dv.rd > 0.5; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.rd) / 3)); reveal: dv.k }
-    Airflow { d: "M455,305 L524,305"; count: 4; duration: 0.8; cool: Tokens.cyan; warm: Tokens.cyan
+    Airflow { d: "M455,305 L524,305"; count: 4; duration: 0.8; color: Tokens.cyan
               visible: !Motion.reduced && dv.rd > 0.5; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.rd) / 3)); reveal: dv.k }
-    Airflow { d: "M524,318 L455,318 C380,345 260,345 174,318"; count: 4; duration: 1.8; cool: Tokens.orange; warm: Tokens.orange
+    Airflow { d: "M524,318 L455,318 C380,345 260,345 174,318"; count: 4; duration: 1.8; color: Tokens.orange
               visible: !Motion.reduced && dv.wr > 0.5; speed: Math.max(0.6, Math.min(3, 0.6 + Math.log(1 + dv.wr) / 3)); reveal: dv.k }
 
     // ---- heatsink (desktop) or sticker (laptop), lifted away

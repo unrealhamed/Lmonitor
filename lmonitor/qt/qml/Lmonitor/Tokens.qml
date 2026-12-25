@@ -52,7 +52,7 @@ QtObject {
     function brand(pair, plain) { var c = (pair || [])[light ? 1 : 0]; return c ? c : plain }
     readonly property color cpu: brand(brands.cpu, blue)
     readonly property color gpu: brand(brands.gpu, green)
-    readonly property color ram: violet
+    readonly property color ram: light ? "#5E6B7C" : "#AEB8C6"      // grey, as on the overlays (user, 2026-12-25)
     readonly property color disk: orange
     readonly property color track: lineStrong          // empty part of a bar or ring
     // ---- "Your PC" drawing (docs/design/your-pc/HANDOFF.md section 1): the hardware is drawn

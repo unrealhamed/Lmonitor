@@ -76,13 +76,13 @@ Item {
     Sketch { d: "M300,300 l-14,26 h12 l-6,22 l22,-30 h-13 l7,-18 z"; fill: "#06120D"; opacity: dv.charging ? 0.525 + 0.225 * Motion.wave(2.4) : 0 }
 
     // ---- energy on the move
-    Airflow { d: "M40,190 C120,190 160,200 220,200 L300,200"; count: 6; duration: 1.4; cool: Tokens.accent; warm: Tokens.accent
+    Airflow { d: "M40,190 C120,190 160,200 220,200 L300,200"; count: 6; duration: 1.4; color: Tokens.accent
               visible: !Motion.reduced && dv.b.plugged === true; reveal: dv.fill }
-    Airflow { d: "M300,200 L300,252"; count: 3; duration: 0.8; cool: Tokens.accent; warm: Tokens.accent
+    Airflow { d: "M300,200 L300,252"; count: 3; duration: 0.8; color: Tokens.accent
               visible: !Motion.reduced && dv.charging; reveal: dv.fill }
-    Airflow { d: "M300,252 L300,200"; count: 3; duration: 0.8; cool: Tokens.ypWarm; warm: Tokens.ypWarm
+    Airflow { d: "M300,252 L300,200"; count: 3; duration: 0.8; color: Tokens.ypWarm
               visible: !Motion.reduced && dv.draining; reveal: dv.fill }
-    Airflow { d: "M300,200 C360,200 420,160 520,160"; count: 4; duration: 1.6; cool: Tokens.ypWarm; warm: Tokens.ypWarm
+    Airflow { d: "M300,200 C360,200 420,160 520,160"; count: 4; duration: 1.6; color: Tokens.ypWarm
               visible: !Motion.reduced && dv.b.plugged !== undefined; reveal: dv.fill }
 
     DLabel { id: lSys; ly: 150; px: 590; py: 160; lx: 630; delay: 1000; name: "Power source"; valueColor: Tokens.ypWarm

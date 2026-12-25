@@ -7,8 +7,7 @@ import QtQuick
 QtObject {
     id: m
     property bool active: false
-    property bool reduced: false        // "Reduced motion": no ambient movement at all
-    property bool saver: false          // Animations > Power saver: no air specks and no heat dashes (1.42.0)
+    property bool reduced: false        // Lite mode, Power saver, animations off in Windows: nothing moves by itself
     property real t: 0                  // seconds, only grows while running
     property real sceneScale: 1         // screen pixels per drawing unit (sharp highlight layers)
     // 1.42.0: the movements of the window itself (menus, accordions, the sidebar, page changes). still = none of them:

@@ -85,7 +85,7 @@ ct2.load_all = lambda: [old]; bk.__dict__["_cooling_test"] = ct2
 op = bk.cooling_saved(5.0)
 chk("an older saved test: its line and words, no invented charts", op["line"] == [40.0, 70.0, 50.0] and op["title"] and op["clk"] == [] and op["steady"] is None and op["result"]["name"] == "CPU TEST")
 chk("a deleted test: nothing to open", bk.cooling_saved(6.0) == {})
-chk("Home: a long value cannot cover the title of its row", 'vs.tone === "same" ? vs.text : vs.short' in open("lmonitor/qt/qml/yourpc/LivePanel.qml", encoding="utf-8").read()
+chk("Home: a long value cannot cover the title of its row", "vs ? vs.short : null" in open("lmonitor/qt/qml/yourpc/LivePanel.qml", encoding="utf-8").read()
     and "texts.width * 0.6" in open("lmonitor/qt/qml/components/ListRow.qml", encoding="utf-8").read())
 
 # ---- 3. the temperatures of a session
@@ -120,7 +120,7 @@ chk("Sessions is built ahead and stays; its data comes before the page", "asynch
 
 # ---- 5. the pages
 se, gr, pc, st, nu, co, hm = (rd("pages", x) for x in ("SessionsPage.qml", "GraphsPage.qml", "ReportsPage.qml", "StoragePage.qml", "NetUsagePage.qml", "CoolingTestPage.qml", "PersonalizePage.qml"))
-chk("graphs: no network line or set", '"net_down", title' not in gr and '"Network", ' not in gr and "graphNet" in gr)
+chk("graphs: no network line or set", '"net_down", title' not in gr and '"Network", ' not in gr and "graphNet" not in gr)
 sets = re.findall(r'\{name: "([^"]+)", icon', gr)
 chk("graphs: every set once, the game first", sets[0] == "Gaming" and len(sets) == len(set(sets)) == 7)
 chk("PC check: both questions before everything else", pc.index('"pcVerdict"') < pc.index('"slowCard"') < pc.index('"slowAnswer"') < pc.index('"pcParts"'))

@@ -403,14 +403,11 @@ Item {
     Text { visible: sc.ssds.length + sc.hdds.length === 0; x: 64; y: 530; width: 222; horizontalAlignment: Text.AlignHCenter
            text: Tr.t("No SATA drives"); color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: sc.fsSub; opacity: sc.tagK }
 
-    // ---- air: in at the front, out at the back and the top (only with confirmed case fans)
+    // ---- the warm air on its way out, at the back and the top (only with confirmed case fans that turn)
     Repeater {
-        model: Motion.saver ? [] : [{d: "M110,150 C250,150 420,160 600,150", c: 0}, {d: "M110,268 C230,262 360,230 452,30", c: 0},
-                {d: "M110,386 C250,380 300,340 360,30", c: 1}]
-        Airflow { d: modelData.d; count: 4; duration: 3.6 + index * 0.3; speed: 1
-                  visible: sc.caseFans.length > 0 && !Motion.reduced && (modelData.c === 0 || sc.hasGpu)
-                  reveal: sc.flowReveal * (1 - 0.9 * sc.focusK)
-                  cool: Tokens.ypIn; warm: Tokens.ypHot }
+        model: sc.caseFans.length > 0 && F.avg(sc.caseFans) > 0
+               ? ["M110,150 C250,150 420,160 600,150", "M110,268 C230,262 360,230 452,30"].concat(sc.hasGpu ? ["M110,386 C250,380 300,340 360,30"] : []) : []
+        Airflow { d: modelData; reach: 110; count: 3; duration: 1.6; reveal: sc.flowReveal * (1 - 0.9 * sc.focusK) }
     }
     // the case fans are drawn where case fans usually sit: said once, under the case
     Text {

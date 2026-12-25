@@ -160,7 +160,15 @@ Item {
         NumberAnimation { target: sc; property: "flowReveal"; to: 1; duration: 600; easing.type: Easing.OutCubic }
     }
     // air moves faster when the fans turn faster (not reported: an even pace)
-    readonly property real airSpeed: !fansL.length ? 1 : fanAvg <= 0 ? 0.35 : Math.min(1.8, 0.6 + fanAvg / 6000 * 1.2)
+    readonly property real airSpeed: !fansL.length ? 1 : Math.min(1.8, 0.6 + fanAvg / 6000 * 1.2)
+    // one line for each way out: two lines that end at the same vent would draw the same specks twice
+    readonly property var airOut: {
+        var ends = []
+        return (lay.air || []).filter(function (d) {
+            var n = d.match(/-?[\d.]+/g).slice(-2).map(Number)
+            if (ends.some(function (e) { return Math.hypot(e[0] - n[0], e[1] - n[1]) < 20 })) return false
+            ends.push(n); return true })
+    }
 
     Item {
         id: g
@@ -367,11 +375,10 @@ Item {
                         Behavior on width { NumberAnimation { duration: Motion.ms(900); easing.type: Easing.OutCubic } } }
         }
 
-        // ---- air: in from the bottom, through the fans, out of the vents
+        // ---- the warm air on its way out of the vents; fans that stand still move no air
         Repeater {
-            model: sc.fansSure && !Motion.saver ? sc.lay.air || [] : []
-            Airflow { d: modelData; count: 5; duration: 2.6; speed: sc.airSpeed; reveal: sc.flowReveal * (1 - 0.88 * sc.focusK)
-                      cool: Tokens.ypRead; warm: Tokens.ypHot }
+            model: sc.fansSure && !(sc.fansL.length && sc.fanAvg <= 0) ? sc.airOut : []
+            Airflow { d: modelData; reach: 78; count: 3; duration: 1.3; speed: sc.airSpeed; reveal: sc.flowReveal * (1 - 0.88 * sc.focusK) }
         }
 
         // ---- how sure this layout is (never shown as a measurement); 1.42.0: as readable as the parts' names

@@ -3,7 +3,6 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 import "../components/scale.js" as Scale
-import "../yourpc/fmt.js" as F
 
 // Graphs (1.40.0): one chart for any mix of readings. Each kind of unit gets its own band with
 // its own scale (temperature, usage, power, frame rate, fan speed), so different units
@@ -43,7 +42,7 @@ Item {
         {key: "g_hot", title: "GPU hot spot", unit: "temp", color: "#C453C4"},
         {key: "c_use", title: "CPU usage", unit: "pct", color: String(Tokens.cpu)},
         {key: "g_use", title: "GPU usage", unit: "pct", color: String(Tokens.gpu)},
-        {key: "r_use", title: "RAM usage", unit: "pct", color: "#8E6CEF"},
+        {key: "r_use", title: "RAM usage", unit: "pct", color: String(Tokens.ram)},
         {key: "c_pow", title: "CPU power", unit: "w", color: "#D9A514"},
         {key: "g_pow", title: "GPU power", unit: "w", color: "#14A3A0"},
         {key: "fps", title: "FPS", unit: "fps", color: "#4F86F7"}]          // 1.42.0: the network has a page of its own
@@ -139,7 +138,7 @@ Item {
     Flickable {
         id: flick
         anchors.fill: parent
-        contentHeight: Math.max(side.height, chartCard.height + 14 + netCard.height) + 32
+        contentHeight: Math.max(side.height, chartCard.height) + 32
         boundsBehavior: Flickable.StopAtBounds
     Column {                                   // the ready-made sets
         id: side
@@ -175,17 +174,8 @@ Item {
                                 Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; radius: 8; color: ps.on ? Tokens.accentA(0.2) : Tokens.well; opacity: ps.can ? 1 : 0.5
                                             Icon { anchors.centerIn: parent; name: modelData.icon; size: 16; color: ps.on ? Tokens.accent : Tokens.sub } }
                                 Column { x: 54; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 14; spacing: 1
-                                    Item { width: parent.width; height: psT.height
-                                        Text { id: psT; text: Tr.t(modelData.name); color: ps.on ? Tokens.accent : ps.can ? Tokens.text : Tokens.sub
-                                               font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                                        Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                               color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold
-                                               text: { var k = ps.keys      // the first of its lines that has a reading; the fans: all of them, as on every page
-                                                       if (modelData.name === "Fan speed") return ps.can ? F.fans(k.map(page.nowOf)) : ""
-                                                       if (modelData.name === "Gaming" && page.nowOf("fps") === null) return Tr.t("No game")
-                                                       for (var i = 0; i < k.length; ++i) { var m = page.metric(k[i]), v = m ? page.nowOf(k[i]) : null
-                                                                                            if (v !== null && v !== undefined) return page.fmt(m, v) + (k[i] === "fps" ? " FPS" : "") }
-                                                       return "—" } } }
+                                    Text { text: Tr.t(modelData.name); color: ps.on ? Tokens.accent : ps.can ? Tokens.text : Tokens.sub
+                                           font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
                                     Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(ps.can ? modelData.note : "This PC does not tell it"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } }
                                 MouseArea { id: pMa; anchors.fill: parent; hoverEnabled: true; enabled: ps.can; cursorShape: Qt.PointingHandCursor; onClicked: ps.pick() }
                             }
@@ -196,91 +186,85 @@ Item {
         }
     }
 
-    Card {                                     // the network has no line on the chart: its two numbers stand at the bottom of the page
-        id: netCard
-        objectName: "graphNet"
-        x: chartCard.x; y: chartCard.height + 14; width: chartCard.width; height: 50
-        function open() { page.Window.window.goTo("Network usage") }
-        readonly property var net: Clock.live.now || ({})
-        function speed(k) { var v = net[k]; return v === null || v === undefined ? "—" : Scale.net(v, backend.settings.net_unit) }
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button; Accessible.name: Tr.t("Network usage")
-        Keys.onSpacePressed: open()
-        Keys.onReturnPressed: open()
-        FocusRing {}
-        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 12; color: netMa.containsMouse ? Tokens.well : "transparent" }
-        Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "net"; color: Tokens.sub }
-        Row { x: 46; anchors.verticalCenter: parent.verticalCenter; spacing: 22
-              Repeater { model: [["Download", "net_down", Tokens.cyan], ["Upload", "net_up", Tokens.orange]]
-                         Row { spacing: 7
-                               Text { text: Tr.t(modelData[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
-                               Text { text: "\u2066" + netCard.speed(modelData[1]) + "\u2069"; color: modelData[2]; font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.Bold } } } }
-        Text { anchors.right: netCh.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Network usage"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
-        Icon { id: netCh; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 14; color: Tokens.dim }
-        MouseArea { id: netMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: netCard.open() }
-    }
     Card {                                     // the chart
         id: chartCard
         Spot { name: "graph" }
         x: page.sideW + 14; width: flick.width - x
-        height: foot.y + foot.height + 18
+        height: foot.y + foot.height + 16
         Text { id: cardTitle; x: 18; y: 21; text: Tr.t(page.presetName || "Your chart"); color: Tokens.text
                font.family: Tokens.fontDisplay; font.pixelSize: 15; font.weight: Font.DemiBold }
         Segmented { anchors.right: parent.right; anchors.rightMargin: 18; y: 16
                     model: page.ranges.map(function (r) { return r.n }); index: page.rangeIndex
                     onPicked: function (i) { backend.setSetting("graph_secs", page.ranges[i].s) } }
-        Flow {                                 // the lines on it: show / hide, remove, add
-            id: pills
-            x: 18; y: 58; width: parent.width - 36; spacing: 6
+        // the lines, once (1.43.0; before, the same names and numbers stood over the chart as buttons and under it as a table):
+        // colour, name, now / lowest / average / highest of what is shown; a click hides the line, the x takes it off
+        Column {
+            id: nums
+            objectName: "graphNumbers"
+            x: 18; y: 54; width: parent.width - 36
+            readonly property var cols: ["Now", "Lowest", "Average", "Highest"]
+            readonly property real xW: 30
+            readonly property real cw: Math.min(120, width * 0.15)
+            function colX(i) { return width - xW - (4 - i) * cw }
+            Item {
+                width: parent.width; height: 38
+                Rectangle {
+                    id: addBtn
+                    visible: page.lines.length < 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: addRow.width + 24; height: 28; radius: 14
+                    color: addMa.containsMouse ? Qt.tint(Tokens.cardHi, Tokens.fg(0.06)) : Tokens.cardHi; border.width: 1; border.color: Tokens.line
+                    Row { id: addRow; anchors.centerIn: parent; spacing: 6
+                          Icon { anchors.verticalCenter: parent.verticalCenter; name: "plus"; size: 14; color: Tokens.text }
+                          Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Add"); color: Tokens.text
+                                 font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } }
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button; Accessible.name: Tr.t("Add")
+                    Keys.onSpacePressed: addMenu.show()
+                    Keys.onReturnPressed: addMenu.show()
+                    FocusRing {}
+                    MouseArea { id: addMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: addMenu.show() }
+                }
+                Repeater { model: nums.cols
+                    Text { x: nums.colX(index); width: nums.cw; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData); color: Tokens.dim
+                           font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold } }
+            }
             Repeater {
                 model: page.lines
-                Rectangle {
-                    id: pl
+                Item {
+                    id: nr
+                    objectName: "graphLine_" + modelData
                     readonly property var m: page.metric(modelData)
                     readonly property bool hidden: page.off.indexOf(modelData) >= 0
-                    width: pillRow.width + (page.lines.length > 1 ? 40 : 22); height: 30; radius: 15
-                    color: Tokens.well; border.width: 1; border.color: Tokens.line
-                    opacity: hidden ? 0.55 : 1
-                    Row {
-                        id: pillRow; x: 11; anchors.verticalCenter: parent.verticalCenter; spacing: 7
-                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5
-                                    color: pl.hidden ? "transparent" : pl.m ? pl.m.color : Tokens.dim
-                                    border.width: pl.hidden ? 1.5 : 0; border.color: Tokens.dim }
-                        Text { anchors.verticalCenter: parent.verticalCenter; color: Tokens.text; font.strikeout: pl.hidden
-                               text: pl.m ? (pl.m.raw ? pl.m.title : Tr.t(pl.m.title)) : ""
-                               font.family: Tokens.font; font.pointSize: 8.9 }
-                        Text { anchors.verticalCenter: parent.verticalCenter; color: Tokens.sub
-                               text: pl.m ? page.fmt(pl.m, page.nowOf(modelData)) : ""
-                               font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
-                    }
-                    // a click hides the line for now, or shows it again
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.toggleOff(modelData) }
-                    Icon { visible: page.lines.length > 1; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                    readonly property var st: page.stats(modelData)
+                    readonly property string name: m ? (m.raw ? m.title : Tr.t(m.title)) : ""
+                    width: nums.width; height: 32
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.CheckBox; Accessible.checked: !hidden; Accessible.name: name
+                    Keys.onSpacePressed: page.toggleOff(modelData)
+                    Keys.onReturnPressed: page.toggleOff(modelData)
+                    Rectangle { width: parent.width; height: 1; color: Tokens.line }
+                    Rectangle { anchors.fill: parent; anchors.topMargin: 2; anchors.bottomMargin: 1; anchors.leftMargin: -6; anchors.rightMargin: -6; radius: 8; color: nrMa.containsMouse ? Tokens.well : "transparent" }
+                    FocusRing { gap: -2; radius: 8 }
+                    MouseArea { id: nrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.toggleOff(modelData) }
+                    Rectangle { x: 2; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: nr.hidden ? "transparent" : nr.m ? nr.m.color : Tokens.dim
+                                border.width: nr.hidden ? 1.5 : 0; border.color: Tokens.dim }
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; width: nums.colX(0) - 30; elide: Text.ElideRight; font.strikeout: nr.hidden
+                           text: nr.name; color: nr.hidden ? Tokens.dim : Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
+                    Repeater { model: 4
+                        Text { x: nums.colX(index); width: nums.cw; anchors.verticalCenter: parent.verticalCenter; opacity: nr.hidden ? 0.45 : 1
+                               text: nr.m ? page.fmt(nr.m, nr.st[index]) : "—"; color: index === 0 ? Tokens.text : Tokens.sub
+                               font.family: Tokens.font; font.pointSize: 9.4; font.weight: index === 0 ? Font.Bold : Font.Normal } }
+                    Icon { visible: page.lines.length > 1; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
                            name: "x"; size: 12; color: xMa.containsMouse ? Tokens.text : Tokens.dim
-                           MouseArea { id: xMa; anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                           MouseArea { id: xMa; anchors.fill: parent; anchors.margins: -9; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                        onClicked: page.remove(modelData) } }
                 }
-            }
-            Rectangle {
-                id: addBtn
-                visible: page.lines.length < 8
-                width: addRow.width + 24; height: 30; radius: 15
-                color: addMa.containsMouse ? Qt.tint(Tokens.cardHi, Tokens.fg(0.06)) : Tokens.cardHi; border.width: 1; border.color: Tokens.line
-                Row { id: addRow; anchors.centerIn: parent; spacing: 6
-                      Icon { anchors.verticalCenter: parent.verticalCenter; name: "plus"; size: 14; color: Tokens.text }
-                      Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Add"); color: Tokens.text
-                             font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } }
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button; Accessible.name: Tr.t("Add")
-                Keys.onSpacePressed: addMenu.show()
-                Keys.onReturnPressed: addMenu.show()
-                FocusRing {}
-                MouseArea { id: addMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: addMenu.show() }
             }
         }
         Item {                                 // the bands: taller with more kinds of units
             id: bands
-            x: 18; y: pills.y + pills.height + 16; width: parent.width - 36
+            x: 18; y: nums.y + nums.height + 18; width: parent.width - 36
             // 1.41.1: as tall as reads well - one band more, several bands less each - and the numbers of each
             // line under it (it filled the whole page before: a flat line in a huge empty frame)
             readonly property int count: Math.max(1, page.lanes.length)
@@ -329,43 +313,13 @@ Item {
             Text { x: Tr.rtl ? parent.width - width : 0; text: times.ago; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
             Text { x: Tr.rtl ? times.gap : parent.width - times.gap - width; text: Tr.t("now"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
         }
-        Column {                               // each line in numbers: now, lowest, average, highest of what is shown
-            id: nums
-            objectName: "graphNumbers"
-            x: 18; y: times.y + 30; width: parent.width - 36
-            readonly property var cols: ["Now", "Lowest", "Average", "Highest"]
-            readonly property real cw: Math.min(130, width * 0.16)
-            Item { width: parent.width; height: 26
-                Repeater { model: nums.cols
-                    Text { x: nums.width - (4 - index) * nums.cw; width: nums.cw; text: Tr.t(modelData); color: Tokens.dim
-                           font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold } } }
-            Repeater {
-                model: page.lines.filter(function (k) { return page.off.indexOf(k) < 0 })
-                Item {
-                    id: nr
-                    readonly property var m: page.metric(modelData)
-                    readonly property var st: page.stats(modelData)
-                    width: nums.width; height: 38
-                    Rectangle { width: parent.width; height: 1; color: Tokens.line }
-                    Rectangle { x: 2; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: nr.m ? nr.m.color : Tokens.dim }
-                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; width: nums.width - 4 * nums.cw - 30; elide: Text.ElideRight
-                           text: nr.m ? (nr.m.raw ? nr.m.title : Tr.t(nr.m.title)) : ""; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
-                    Repeater { model: 4
-                        Text { x: nums.width - (4 - index) * nums.cw; width: nums.cw; anchors.verticalCenter: parent.verticalCenter
-                               text: nr.m ? page.fmt(nr.m, nr.st[index]) : "—"; color: index === 0 ? Tokens.text : Tokens.sub
-                               font.family: Tokens.font; font.pointSize: 9.4; font.weight: index === 0 ? Font.Bold : Font.Normal } }
-                }
-            }
-        }
-        Text { id: foot; x: 18; y: nums.y + nums.height + 12; width: parent.width - 36; wrapMode: Text.WordWrap; color: Tokens.dim
-               font.family: Tokens.font; font.pointSize: 8.4
-               text: (page.lines.indexOf("fps") >= 0 ? Tr.t("FPS shows when a game is open.") + " " : "")
-                     + Tr.t("Click a name to hide its line.") }
+        Text { id: foot; x: 18; y: times.y + times.height + 10; width: parent.width - 36; wrapMode: Text.WordWrap; color: Tokens.dim
+               font.family: Tokens.font; font.pointSize: 8.4; text: Tr.t("Click a name to hide its line.") }
 
         PopMenu {                              // + Add: every reading, with a tick for the ones on the chart
             id: addMenu; objectName: "addMenu"
             owner: addBtn; width: 260
-            x: Math.min(parent.width - width - 12, pills.x + addBtn.x); y: pills.y + addBtn.y + addBtn.height + 6
+            x: nums.x; y: nums.y + addBtn.y + addBtn.height + 6
             // never below the page's end: a smaller window gets a shorter list that scrolls
             room: open || built ? Math.max(120, Math.min(420, page.height - addMenu.parent.mapToItem(page, 0, y).y - 12)) : 420
             Repeater {

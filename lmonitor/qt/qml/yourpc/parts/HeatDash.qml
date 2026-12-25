@@ -16,7 +16,7 @@ Item {
     property real speed: 36                 // units a second
     readonly property var lines: D.lines(d)
     property real run: 0                    // how far everything has moved
-    readonly property bool on: !Motion.reduced && !Motion.saver && d !== ""      // off = the dashes are not even made
+    readonly property bool on: !Motion.reduced && d !== ""      // off = the dashes are not even made
     visible: on
     Connections { target: Motion; enabled: h.visible
                   function onStepped(dt) { h.run = (h.run + dt * h.speed) % 1e6 } }

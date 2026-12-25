@@ -20,13 +20,14 @@ def far(a, b): return sum((x - y) ** 2 for x, y in zip(rgb(a), rgb(b))) ** 0.5
 src = rd("pages", "GraphsPage.qml")
 fix = dict(re.findall(r'\{key: "(\w+)", title: "[^"]+", unit: "\w+", color: "(#\w{6})"\}', src))
 amd, other = re.search(r'key: "g_temp".*?redCard \? "(#\w{6})" : "(#\w{6})"', src).groups()
+ram = re.search(r'color ram: light \? "(#\w{6})" : "(#\w{6})"', rd("Lmonitor", "Tokens.qml")).groups()          # light, dark: grey (1.43.0)
 fans = re.findall(r"#\w{6}", re.search(r"fanColors: \[(.+?)\]", src).group(1))
 worst = min(far(a, b) for i, a in enumerate(fans) for b in fans[i + 1:])
 for cpu in ("amd", "intel", ""):
     for gpu in ("nvidia", "amd", "intel", ""):
         for light in (0, 1):
             c, g = Theme.brand(cpu, gpu, light)
-            use = [c or ("#3B82F6"), g or ("#3DBE7B"), fix["r_use"]]
+            use = [c or ("#3B82F6"), g or ("#3DBE7B"), ram[1 - light]]
             temp = [fix["c_temp"], amd if gpu == "amd" else other, fix["g_hot"]]
             for band in (use, temp, [fix["c_pow"], fix["g_pow"]]):
                 worst = min([worst] + [far(a, b) for i, a in enumerate(band) for b in band[i + 1:]])

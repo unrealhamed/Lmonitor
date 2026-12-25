@@ -121,8 +121,8 @@ Item {
                         width: parent.width; title: "Motion"
                         ListRow { icon: "motion"; title: "Animations"
                                   note: page.s.ui_solid === true ? "Lite mode is on, so nothing moves by itself."
-                                        : page.s.motion === "saver" ? "Power saver: fans still turn, a little less smoothly. The moving air dots and the lines on the heat pipes are hidden. The processor has less work."
-                                        : "Full: fans turn and air moves, very smoothly."
+                                        : page.s.motion === "saver" ? "Power saver: nothing moves by itself, and charts take a step with every new number. The processor has much less work."
+                                        : "Full: fans turn and charts slide, very smoothly."
                                   Segmented { enabled: page.s.ui_solid !== true; opacity: enabled ? 1 : 0.4       // Lite mode decides by itself
                                               model: ["Full", "Power saver"]                   // 1.41.0: two choices
                                               index: page.s.motion === "saver" ? 1 : 0

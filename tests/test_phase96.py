@@ -69,7 +69,7 @@ o = c.create()
 r = o.property("r")
 r = r.toVariant() if hasattr(r, "toVariant") else r
 chk("fmt.js: fans / names with their own capitals", list(r) == ["2500 / 2800 rpm", "\u2014", "800 - 1400 rpm", "NVMe C:", "FANS", "2800 rpm"])
-for p in (("pages", "HardwarePage.qml"), ("pages", "GraphsPage.qml"), ("yourpc", "LaptopScene.qml"), ("yourpc", "Panel.qml")):
+for p in (("pages", "HardwarePage.qml"), ("yourpc", "LaptopScene.qml"), ("yourpc", "Panel.qml")):
     t = read(*Q, *p)
     chk(p[1] + ": F.fans", "F.fans(" in t and 'fmt.js" as F' in t)
 

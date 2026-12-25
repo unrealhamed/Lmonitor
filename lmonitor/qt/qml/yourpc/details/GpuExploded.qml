@@ -96,17 +96,6 @@ Item {
         }
     }
 
-    // ---- air pushed down through the fins
-    Repeater {
-        model: [[268, 215], [392, 287]]
-        Item {
-            opacity: lFans.k * 0.7
-            HeatDash { d: "M" + modelData[0] + "," + modelData[1] + " l0,70"; color: Tokens.ypRead; dashLen: 4; gapLen: 8; speed: 14 }
-            Sketch { d: "M" + (modelData[0] - 4) + "," + (modelData[1] + 66) + " L" + modelData[0] + "," + (modelData[1] + 74) + " L" + (modelData[0] + 4) + "," + (modelData[1] + 66) + " Z"
-                     fill: Tokens.ypRead }
-        }
-    }
-
     // ---- labels
     DLabel { id: lFans; ly: 190; px: 392; py: 218; delay: 850; name: "Fans"
              value: dv.g.fans && dv.g.fans.length ? F.rpm(dv.g.fans[0]) : F.known(dv.g.fan_pct) ? F.pct(dv.g.fan_pct) : F.DASH

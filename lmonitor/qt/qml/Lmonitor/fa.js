@@ -147,7 +147,7 @@ var strings = {
     "Details are in the file error.log.": "جزئیات در فایل error.log است.",
     "Anti-cheat safe mode": "حالت امن ضدتقلب",
     "RAM reserve": "ذخیره‌ی RAM",
-    "No game": "بازی باز نیست",
+    
     "core": "خود تراشه",
     "Mobile": "اینترنت همراه",
     "System (Windows)": "خود ویندوز (System)",
@@ -1172,8 +1172,8 @@ var strings = {
     "Bar overlay": "نوار", "Dashboard overlay": "داشبورد",
     "Overlay settings": "تنظیمات اورلی",
     "Lite mode for older PCs": "حالت سبک برای کامپیوترهای ضعیف",
-    "Full: fans turn and air moves, very smoothly.": "کامل: فن‌ها می‌چرخند و هوا حرکت می‌کند، خیلی روان.",
-    "Power saver: fans still turn, a little less smoothly. The moving air dots and the lines on the heat pipes are hidden. The processor has less work.": "کم‌مصرف: فن‌ها هنوز می‌چرخند، فقط کمی کمتر روان. نقطه‌های هوا و خط‌های روی لوله‌های گرما نشان داده نمی‌شوند. کار پردازنده کمتر می‌شود.",
+    "Full: fans turn and charts slide, very smoothly.": "کامل: فن‌ها می‌چرخند و نمودارها نرم و روان حرکت می‌کنند.",
+    "Power saver: nothing moves by itself, and charts take a step with every new number. The processor has much less work.": "کم‌مصرف: چیزی خودبه‌خود حرکت نمی‌کند و نمودارها با هر عدد تازه یک قدم جلو می‌روند. کار پردازنده خیلی کمتر می‌شود.",
     "Lite mode is on, so nothing moves by itself.": "حالت سبک روشن است؛ برای همین چیزی خودش حرکت نمی‌کند.",
     "Position": "مکان",
     "Reset": "برگرداندن به حالت اول",
@@ -1193,7 +1193,7 @@ var strings = {
     "All clear": "همه‌چیز خوب است",
     " GB free of ": " GB آزاد از ",
     "Every line is hidden. Click a name to show it.": "همه‌ی خط‌ها پنهان‌اند. روی یک نام بزن تا دیده شود.",
-    "FPS shows when a game is open.": "FPS وقتی بازی باز باشد دیده می‌شود.",
+    
     "Click a name to hide its line.": "روی هر نام بزن تا خطش پنهان شود.",
     "Click a part for its details.": "روی هر قطعه بزن تا جزئیاتش باز شود.",
     "est.": "تخمینی",

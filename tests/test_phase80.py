@@ -88,13 +88,14 @@ chk("the saver makes the window's motion low-end (30 a second)", 'self._b.settin
 chk("two choices on Settings (1.41.0), in the same order as the values",
     'model: ["Full", "Power saver"]' in pz and '["full", "saver"][i]' in pz and '"Like Windows", "Full"' not in pz)
 fa = read("lmonitor", "qt", "qml", "Lmonitor", "fa.js")
-chk("its note in Persian", '"Power saver: fans still turn, a little less smoothly. The moving air dots and the lines on the heat pipes are hidden. The processor has less work.":' in fa)
+chk("its note in Persian", '"Power saver: nothing moves by itself, and charts take a step with every new number. The processor has much less work.":' in fa)
 yp = _os.path.join(ROOT, "lmonitor", "qt", "qml", "yourpc")
 rd = lambda *p: open(_os.path.join(yp, *p), encoding="utf-8").read()
-chk("Power saver takes the air specks and the heat dashes off the map (1.42.0)",
-    'property: "saver"; value: page.cfg.motion === "saver"' in rd("YourPcPage.qml")
-    and "sc.fansSure && !Motion.saver ?" in rd("LaptopScene.qml") and "model: Motion.saver ? [] :" in rd("DesktopScene.qml")
-    and "!Motion.saver" in rd("parts", "HeatDash.qml") and "model: h.on ? h.lines : []" in rd("parts", "HeatDash.qml"))
+ck = read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml")
+chk("Power saver stops every movement of the map and the beat of the charts (1.43.0: it still drew 30 pictures a second)",
+    'page.cfg.sys_anim === false || page.cfg.motion === "saver" }' in rd("YourPcPage.qml")
+    and "_n > 0 && !calm" in ck and "if (calm) now = Date.now()" in ck and 'property: "calm"; value: win.calm' in read("lmonitor", "qt", "qml", "Main.qml")
+    and "!Motion.reduced" in rd("parts", "HeatDash.qml") and "model: h.on ? h.lines : []" in rd("parts", "HeatDash.qml"))
 
 # ---- 8. drive pages: the read / write bars slide (a list built from live numbers was made again each reading)
 for f in ("NvmeBoard.qml", "SataBoard.qml", "HddPlatter.qml"):
