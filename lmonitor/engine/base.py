@@ -1047,6 +1047,16 @@ class OverlayPresets:
         return out
 
     @classmethod
+    def after(cls, s):
+        """The look the key shows next (Ctrl + the overlay's key, 1.43.0), in the page's order. Every overlay off: the last look
+        first comes back. A graph that is on beside another overlay stays: only that other one changes."""
+        cur = cls.current(s)
+        if not cls.is_on(s):
+            return cur
+        keys = [k for k in cls.KEYS if not (k == "graph" and s.get("on") and s.get("hud_on"))]
+        return keys[(keys.index(cur) + 1) % len(keys)] if cur in keys else keys[0]
+
+    @classmethod
     def switch(cls, s, on):
         """The one switch (the sidebar's, F9, the tray): off = everything off, and what was on is remembered; on = that
         comes back (nothing remembered: the look the page shows)."""

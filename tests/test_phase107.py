@@ -183,4 +183,35 @@ chk("no Persian words on the overlays themselves", all("Tr.t(" not in rd(f) for 
 chk("... and its window gets smaller at once", "if (w.card) w.fit()" in win)
 glass = rd("Glass.qml")
 chk("glass: colours of the program only, none of it in Lite mode", "#" not in glass and "active: root.lit" in glass and glass.count("visible: root.lit") == 2)
+
+# ================================================================ 6. the key for the next look
+from lmonitor.engine.hotkey import Hotkey as HK
+for k, want in (("F9", "Ctrl+F9"), ("F8", "Ctrl+F8"), ("Ctrl+O", "Ctrl+Shift+O"), ("Shift+F9", "Ctrl+Shift+F9"), ("K", "Shift+K"), ("Num +", "Alt+Num +"), ("Mouse 4", "Ctrl+Mouse 4"),
+                ("Ctrl+Alt+Shift+P", ""), ("", ""), (None, "")):
+    chk("%s -> %s" % (k, want or "none"), HK.look(k) == want)
+chk("no usable key gets a look key that is taken", not [k for k in HK.VK if HK.look(k) in set(HK.TAKEN) | HK.APP or HK.look(k) == k])
+OP = E.OverlayPresets
+def walk(n, **s):
+    s = dict(E.Settings.DEFAULTS, **s); s["show"] = dict(OP.simple_show()); seen = []
+    for _ in range(n):
+        s.update(OP.values(OP.after(s), s)); seen.append((OP.current(s), bool(s["on"]), bool(s["hud_on"])))
+    return seen
+one = walk(4, on=True, hud_on=False, ov_preset="minimal", ov_design="bar")
+chk("the four looks, one after the other, one at a time %s" % one, one == [("custom", True, False), ("card", True, False), ("graph", False, True), ("minimal", True, False)])
+two = walk(3, on=True, hud_on=True, ov_preset="minimal", ov_design="bar")
+chk("a graph beside it stays %s" % two, [x[0] for x in two] == ["custom", "card", "minimal"] and all(x[2] for x in two))
+from lmonitor.qt import overlay as OV
+class _H(OV.OverlayHost):
+    def __init__(self): self.b = type("B", (), {"settings": {"overlay_key": "F9"}})(); self.bridge = None; self._f9 = False; self.did = []
+    def press(self): self.did.append("on/off")
+    def press_look(self): self.did.append("look")
+    def _grab_check(self): pass
+    def _stay_on_top(self): pass
+_down, _real = set(), OV.WinApi.key_down
+OV.WinApi.key_down = staticmethod(lambda vk: vk in _down)
+h = _H()
+for held in ({0x78}, set(), {0x11}, {0x11, 0x78}, {0x78}, set(), {0x10, 0x78}):
+    _down.clear(); _down.update(held); h._poll()
+OV.WinApi.key_down = _real
+chk("F9 / Ctrl+F9 / Shift held while running %s" % h.did, h.did == ["on/off", "look", "on/off"])
 print("%d passed, %d failed" % (ok, bad))

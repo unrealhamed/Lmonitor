@@ -13,7 +13,11 @@
    {"page": "Sessions", "spot": ["tips", "sessions"], "icon": "game",
     "title": ["A game that comes back", "بازی‌ای که دوباره باز می‌شود"],
     "text": ["If a game closes or crashes and is back within 5 minutes, it stays one session, with a mark on its graph.",
-             "اگر بازی بسته شود یا کرش کند و تا ۵ دقیقه برگردد، همان یک جلسه می‌ماند، با نشانی روی نمودارش."]}
+             "اگر بازی بسته شود یا کرش کند و تا ۵ دقیقه برگردد، همان یک جلسه می‌ماند، با نشانی روی نمودارش."]},
+   {"page": "Settings", "spot": ["key"], "icon": "key",
+    "title": ["Handy new keys", "کلیدهای تازه و دم‌دستی"],
+    "text": ["{look} changes the overlay's look, also in a game. Ctrl with the mouse wheel makes the text of this window bigger or smaller.",
+             "{look} ظاهر اورلی را عوض می‌کند، وسط بازی هم. با Ctrl و چرخ ماوس متن این پنجره بزرگ و کوچک می‌شود."]}
   ]},
   {"version": "1.42.0", "items": [
    {"page": "Home", "spot": ["nav"], "icon": "layers",

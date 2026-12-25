@@ -84,6 +84,11 @@ class KeyPicker(QObject):
     def normal(self):
         return Hotkey.DEFAULT
 
+    @Slot(str, result=str)
+    def lookOf(self, key):
+        """The key for the next look that belongs to this overlay key."""
+        return Hotkey.look(key)
+
     @Slot()
     def start(self):
         self._set("wait")

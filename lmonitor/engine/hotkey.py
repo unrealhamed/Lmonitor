@@ -33,6 +33,8 @@ class Hotkey:
     # Windows' own and Lmonitor's own keys: never taken
     TAKEN = {"Alt+Tab": "windows", "Alt+F4": "windows", "Alt+Space": "windows", "Ctrl+Alt+Delete": "windows",
              "Alt+Left": "lmonitor", "Alt+Right": "lmonitor", "Ctrl+K": "lmonitor"}
+    # Lmonitor's own keys that came later (Main.qml): never refused as an overlay key somebody already has, only not used for the look
+    APP = {"Ctrl+F", "Ctrl+0", "Ctrl+-", "Ctrl+=", "Ctrl+Num 0", "Ctrl+Num +", "Ctrl+Num -", "Ctrl+Shift+=", "F11"}
     # keys well-known programs use in games, as they come out of the box
     KNOWN = {"F12": "Steam", "Shift+Tab": "Steam", "Alt+Z": "NVIDIA / AMD", "Alt+R": "NVIDIA / AMD", "Alt+F1": "NVIDIA", "Alt+F9": "NVIDIA", "Alt+F10": "NVIDIA"}
     PLAY = {"Tab", "Space", "Enter", "Left", "Up", "Right", "Down", "Caps Lock", "Backspace"}      # and every letter, digit and sign
@@ -69,6 +71,19 @@ class Hotkey:
         """Is it held right now? Other keys held beside it (Shift while running) do not matter."""
         p = cls.parse(text)
         return bool(p) and key_down(p[1]) and all(key_down(vk) for m, vk in MODS if m in p[0])
+
+    @classmethod
+    def look(cls, text):
+        """The key that shows the next look (1.43.0): the overlay's key with Ctrl ("F9" -> "Ctrl+F9"), so it follows when that
+        one is changed. A key that has Ctrl already, or a pair that is taken, gets Shift, then Alt. "" = no key is left."""
+        p = cls.parse(text)
+        for m in ("Ctrl", "Shift", "Alt") if p else ():
+            if m in p[0] or m == "Shift" and cls.NAME[p[1]].startswith("Num "):        # Shift turns Num 1 into End
+                continue
+            t = cls.text(p[0] + (m,), p[1])
+            if t not in cls.TAKEN and t not in cls.APP and t not in cls.KNOWN:
+                return t
+        return ""
 
     @staticmethod
     def in_use(mods, vk):

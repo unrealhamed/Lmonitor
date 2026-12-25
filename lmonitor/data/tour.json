@@ -1,5 +1,5 @@
 {
- "_": "The guided tour, in order. page: a page's label in Main.qml (\"Home\" = the home page in use). spot: the names to look for, the first one that is on screen wins (components/Spot.qml); a step whose spot is missing is left out. home: only with this Home style. Texts: [English, Persian]; {key} = the overlay key.",
+ "_": "The guided tour, in order. page: a page's label in Main.qml (\"Home\" = the home page in use). spot: the names to look for, the first one that is on screen wins (components/Spot.qml); a step whose spot is missing is left out. home: only with this Home style. Texts: [English, Persian]; {key} = the overlay key, {look} = the key for the next look.",
  "steps": [
   {"page": "Home", "home": "yourpc", "spot": ["home"], "icon": "home",
    "title": ["Your PC at a glance", "کامپیوترت در یک نگاه"],
@@ -19,8 +19,8 @@
             "نوار کوچک، داشبورد یا نمودار انتخاب کن. تا این پنجره باز است، می‌توانی با ماوس هر جای صفحه ببری‌اش."]},
   {"page": "Overlay", "spot": ["nav.switches", "nav.ovl"], "icon": "key",
    "title": ["One key while you play", "وسط بازی، فقط یک کلید"],
-   "text": ["Turn them on or off here. In a game, {key} hides them and brings them back.",
-            "از اینجا روشن و خاموششان کن. وسط بازی، {key} آن‌ها را پنهان می‌کند و دوباره برمی‌گرداند."]},
+   "text": ["Turn them on or off here. In a game, {key} hides them and brings them back. {look} changes the look.",
+            "از اینجا روشن و خاموششان کن. وسط بازی، {key} آن‌ها را پنهان می‌کند و برمی‌گرداند. {look} ظاهرشان را عوض می‌کند."]},
   {"page": "Hardware", "spot": ["parts"], "icon": "chip",
    "title": ["Every part, up close", "هر قطعه از نزدیک"],
    "text": ["Heat, speed and power use. Under it, PC cooling shows if your PC still stays cool when it works hard.",

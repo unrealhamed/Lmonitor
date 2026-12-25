@@ -15,6 +15,9 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
   "animations off" in Windows stop them
 - Overlay: another look shows its own numbers at once and in full, and comes in after the one before has left; the app no longer stands still for a second now and then
 - Guided tour: a last step says that Lmonitor is in beta
+- Overlay: Ctrl with the overlay's key (Ctrl + F9) shows the next look, also in a game. It follows when you choose another key; a key that has Ctrl already gets Shift
+- Keys: Ctrl + mouse wheel, Ctrl + "+" / "-" and Ctrl + 0 for the size of the text, F11 for full screen, Page Up / Page Down to scroll. They are listed in Settings > Keyboard
+- Overlay, Simple: the temperature stands beside the load also when it was not read before; memory that was freed is not orange any more
 - Overlay: comes to the front at once when a full-screen program puts itself above it
 - Overlay: the background goes down to 0 %; the numbers get a soft shadow then
 - Warnings: "too hot" now starts at 90 °C for the processor and 85 °C for the graphics card (it was 96 and 88); a limit you chose yourself stays

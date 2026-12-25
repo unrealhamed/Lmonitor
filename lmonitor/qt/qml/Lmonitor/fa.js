@@ -26,6 +26,11 @@ var strings = {
     "Do you want this key?": "همین کلید را می‌خواهی؟",
     "Change the key": "عوض کردن کلید",
     "Back to F9": "برگشت به F9",
+    "Change the overlay's look in games": "عوض کردن ظاهر اورلی در بازی",
+    "Follows the key above: change that one and this one changes too.": "همراه کلید بالا است: آن را عوض کنی، این هم عوض می‌شود.",
+    "Hold Ctrl and turn the mouse wheel. Ctrl 0 brings the normal size back.": "Ctrl را نگه دار و چرخ ماوس را بچرخان. با Ctrl 0 به اندازه‌ی عادی برمی‌گردد.",
+    "Full screen": "تمام‌صفحه",
+    "Press F11 again to leave full screen.": "برای بیرون آمدن از تمام‌صفحه دوباره F11 را بزن.",
     "Pick another": "یکی دیگر",
     "Use it anyway": "همین خوب است",
     "You can compare up to 5 sessions at once.": "هر بار تا 5 جلسه را می‌توانی با هم مقایسه کنی.",
@@ -1585,6 +1590,7 @@ var strings = {
 // Texts with numbers made by the engine: [pattern, Persian]. The Persian is a text with
 // $1, $2... or a function (tr, $1, $2...) where tr translates a part (a name, a word).
 var patterns = [
+    [/^Text and button size: (\d+%)$/, "اندازه‌ی متن و دکمه‌ها: $1"],
     [/^(\d+) new things$/, "$1 چیز تازه"],
     [/^(\d+) h$/, "$1 ساعت"],
     [/^compared with your last (\d+) sessions like this one$/, "در برابر $1 جلسه‌ی آخرِ شبیه این"],

@@ -1515,6 +1515,13 @@ class Backend:
         vals = OverlayPresets.values(key, self.settings.data)
         return vals is not None and self.set_many(vals)
 
+    def next_overlay_look(self):
+        """Ctrl + the overlay's key: the next look; switched off, the last one comes back."""
+        s = self.settings.data
+        if not OverlayPresets.is_on(s):
+            return self.set_overlay_on(True)
+        return self.set_overlay_preset(OverlayPresets.after(s))
+
     def set_overlay_on(self, on):
         """The one switch of the overlay (the sidebar, F9, the tray)."""
         return self.set_many(OverlayPresets.switch(self.settings.data, on))

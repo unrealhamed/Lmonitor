@@ -25,7 +25,7 @@
 ## Why Lmonitor
 
 - **Your own PC, drawn.** Home draws your laptop's real cooling layout - fans, heat pipes, CPU, GPU, memory, drive, battery - with the live number on each part. Click a part to look inside.
-- **An overlay in one click.** Pick Simple, Custom, Dashboard or Graph and see it before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game. F9, or any key you like, shows and hides it.
+- **An overlay in one click.** Pick Simple, Custom, Dashboard or Graph and see it before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game. F9, or any key you like, shows and hides it; the same key with Ctrl changes its look.
 - **Share a game as a picture.** A clean card with your real FPS, lows, frame-time line and temperatures - story or wide, dark or light, English or Persian. Nothing is uploaded.
 - **A cooling test that knows when it is done.** It ends by itself when the temperature stands still. Run it before and after cleaning your laptop and compare: temperature, speed held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
 - **Know when it slowed down from heat.** The graphics driver's own "slowed down by heat" is recorded in every game and said in plain words, with what to do.

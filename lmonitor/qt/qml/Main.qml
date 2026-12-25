@@ -169,7 +169,38 @@ Window {
     Shortcut { sequence: "Back"; onActivated: win.goBack() }
     Shortcut { sequence: "Escape"; enabled: !win.blocked && (win.covered || win.partOpen); onActivated: win.closeTop() }
     Shortcut { sequence: "Ctrl+K"; enabled: !win.blocked; onActivated: palette.toggle() }
-    Shortcut { sequence: "Ctrl+F"; enabled: !win.blocked; onActivated: palette.toggle() }
+    Shortcut { sequence: "Ctrl+F"; enabled: win.free("Ctrl+F"); onActivated: palette.toggle() }
+    // 1.43.0: the few keys people know from the browser. Not when the user made one of them the overlay's key: that one wins.
+    readonly property string ovKey: backend.settings.overlay_key || "F9"
+    function free(key) { return !blocked && key !== ovKey }
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: win.free("Ctrl+=") && win.free("Ctrl+Num +"); onActivated: win.resizeText(1) }
+    Shortcut { sequence: "Ctrl+-"; enabled: win.free("Ctrl+-") && win.free("Ctrl+Num -"); onActivated: win.resizeText(-1) }
+    Shortcut { sequence: "Ctrl+0"; enabled: win.free("Ctrl+0") && win.free("Ctrl+Num 0"); onActivated: win.resizeText(0) }
+    Shortcut { sequence: "F11"; autoRepeat: false; enabled: win.free("F11"); onActivated: win.fullScreen() }
+    Shortcut { sequence: "PgDown"; enabled: !win.covered; onActivated: win.leaf(1) }
+    Shortcut { sequence: "PgUp"; enabled: !win.covered; onActivated: win.leaf(-1) }
+    // Settings > "Text and button size", one step at a time; 0 = back to 100 %. Written once the wheel rests: the window is laid out again.
+    property int textSize: 0
+    function resizeText(way) {
+        var l = backend.uiScales, i = l.indexOf(textSize || backend.settings.ui_scale)
+        textSize = way === 0 ? 100 : l[Math.max(0, Math.min(l.length - 1, i + way))]
+        toast("Text and button size: " + textSize + "%"); textSizeT.restart()
+    }
+    Timer { id: textSizeT; interval: 160; onTriggered: { if (win.textSize !== backend.settings.ui_scale) backend.setSetting("ui_scale", win.textSize); win.textSize = 0 } }
+    property int wasShown: Window.Windowed
+    function fullScreen() {
+        if (visibility === Window.FullScreen) { visibility = wasShown; return }
+        wasShown = visibility === Window.Maximized ? Window.Maximized : Window.Windowed
+        visibility = Window.FullScreen
+        toast("Press F11 again to leave full screen.")
+    }
+    function leaf(way) {                     // Page Up / Page Down
+        var f = content.item ? content.item.scroller : null
+        if (!f || f.contentHeight <= f.height) return
+        leafA.stop(); leafA.target = f
+        leafA.to = Math.max(0, Math.min(f.contentHeight - f.height, f.contentY + way * f.height * 0.85)); leafA.start()
+    }
+    NumberAnimation { id: leafA; property: "contentY"; duration: Motion.ms(180); easing.type: Easing.OutCubic }
     onPageChanged: {
         if (page !== 0) { partTimer.stop(); wantPart = ""; partDirect = false }
         why.close(); hint.owner = null                              // an open explanation belongs to the page that was left
@@ -423,6 +454,15 @@ Window {
     Item {                              // over everything, takes nothing: it only sees that the mouse was pressed
         anchors.fill: parent; z: 999
         PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: { win.pressedAt = Date.now(); if (active) Motion.keys = false } }
+        WheelHandler {                  // Ctrl + the wheel: text size, like in a browser; without Ctrl the page scrolls as always
+            acceptedModifiers: Qt.ControlModifier; enabled: !win.blocked; target: null
+            property real turned: 0     // a touchpad sends small pieces: one step for each notch (120)
+            onWheel: function (e) {
+                turned += e.angleDelta.y
+                if (Math.abs(turned) >= 120) { win.resizeText(turned > 0 ? 1 : -1); turned = 0 }
+                e.accepted = true
+            }
+        }
     }
     // 1.41.0: why a reading shows "--" (components/WhyDot.qml opens it), above every page
     function explainMissing(kind, item) {

@@ -353,10 +353,12 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
 
     # ---- the key (F9 by default): the overlay on / off (1.41.0)
     def _poll(self):
-        d = Hotkey.down(self.b.settings["overlay_key"], WinApi.key_down)
+        key = self.b.settings["overlay_key"]
+        d = Hotkey.down(key, WinApi.key_down)
         pick = getattr(self.bridge, "_key_picker", None)
         if d and not self._f9 and not (pick is not None and pick.listening):
-            self.press()
+            look = Hotkey.look(key)          # Ctrl + the key: the next look
+            self.press_look() if look and Hotkey.down(look, WinApi.key_down) else self.press()
         self._f9 = d
         self._grab_check()
         self._stay_on_top()
@@ -371,6 +373,13 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
         if getattr(self.bridge, "blocked", False) or self._drag:
             return False
         self.bridge.setOverlayOn(not OverlayPresets.is_on(self.b.settings.data))
+        return True
+
+    def press_look(self):
+        """Ctrl + the key (1.43.0): the next look, the same as picking it on the Overlay page."""
+        if getattr(self.bridge, "blocked", False) or self._drag:
+            return False
+        self.bridge.nextOverlayLook()
         return True
 
     @Slot()

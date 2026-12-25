@@ -1185,6 +1185,11 @@ class Bridge(QObject):
         if self._b.set_overlay_preset(key):
             self.settingsTouched()
 
+    def nextOverlayLook(self):
+        """The key for the next look (OverlayHost.press_look)."""
+        if self._b.next_overlay_look():
+            self.settingsTouched()
+
     @Property("QVariantMap", notify=settingsChanged)
     def overlayParts(self):
         """{"bar", "dash", "graph"}: which overlays are on (the sidebar's switches)."""
