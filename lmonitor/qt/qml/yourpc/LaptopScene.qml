@@ -129,7 +129,7 @@ Item {
 
     // fan speed: the sensor's RPM -> 0.5 .. 2 turns a second; not reported: a slow even turn
     // undefined = speed not reported: an even, slow turn; 0 = the fan really stands still
-    function fanRps(rpm) { return rpm === undefined || rpm === null ? 0.55 : rpm <= 0 ? 0 : Math.max(0.5, Math.min(2, rpm / 2400 * 1.6)) }
+    function fanRps(rpm) { return rpm === undefined || rpm === null ? 0.55 : rpm <= 0 ? 0 : Math.min(2, 0.5 + rpm / 6000 * 1.5) }
     // the i-th drawn fan's reading (as many as reported; fewer readings: the first again)
     function fanReading(i) { return sc.fansL.length > i ? sc.fansL[i] : sc.fansL.length ? sc.fansL[0] : undefined }
     readonly property real fanAvg: F.avg(fansL) || 0
@@ -160,7 +160,7 @@ Item {
         NumberAnimation { target: sc; property: "flowReveal"; to: 1; duration: 600; easing.type: Easing.OutCubic }
     }
     // air moves faster when the fans turn faster (not reported: an even pace)
-    readonly property real airSpeed: !fansL.length ? 1 : fanAvg <= 0 ? 0.35 : Math.max(0.6, Math.min(1.8, fanAvg / 2400))
+    readonly property real airSpeed: !fansL.length ? 1 : fanAvg <= 0 ? 0.35 : Math.min(1.8, 0.6 + fanAvg / 6000 * 1.2)
 
     Item {
         id: g

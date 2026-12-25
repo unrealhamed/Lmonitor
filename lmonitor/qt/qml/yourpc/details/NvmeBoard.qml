@@ -22,7 +22,7 @@ Item {
     readonly property var dl: lv.drives && drive.id !== undefined ? lv.drives[drive.id] || ({}) : ({})
     readonly property real rd: dl.read || 0
     readonly property real wr: dl.write || 0
-    function bar(v, full) { return v > 0.05 ? Math.max(6, full * Math.min(1, sata ? v / 550 : Math.sqrt(v / 3500))) : 0 }
+    function bar(v, full) { return v > 0.05 ? Math.max(6, full * Math.min(1, sata ? v / 550 : Math.sqrt(v / 14000))) : 0 }
 
     property real lid: 0
     property real k: 0

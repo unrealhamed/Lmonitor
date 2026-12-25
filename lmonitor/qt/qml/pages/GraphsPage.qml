@@ -107,7 +107,7 @@ Item {
         var none = lo > hi
         if (u.fixed) return Scale.nice(0, u.fixed, {parts: tall ? 4 : 2, suffix: u.suffix, fixed: true})
         if (u.fit) return Scale.nice(none ? 20 : Math.max(0, lo - 2), none ? 100 : Math.max(hi + 2, lo + 8), {parts: parts, least: 5, suffix: u.suffix})
-        return Scale.nice(0, Math.max(u.step || 10, none ? 0 : hi * 1.06), {parts: parts, least: 1, suffix: u.kind === "rpm" ? "" : u.suffix})
+        return Scale.nice(0, Math.max(u.kind === "rpm" ? shownD.fan_full || 3000 : u.step || 10, none ? 0 : u.kind === "rpm" ? hi : hi * 1.06), {parts: parts, least: 1, suffix: u.kind === "rpm" ? "" : u.suffix})
     }
     // lowest / average / highest of what the chart shows
     function stats(key) {

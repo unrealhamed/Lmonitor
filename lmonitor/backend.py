@@ -205,6 +205,19 @@ class Backend:
     _fan_max = {}           # sensor fan -> the highest RPM seen this run (a fan that turned once is real)
     _fan_memo = {}          # fan channels: highest speed seen, which channels agree (hw_ident.fan_channels)
 
+    def fan_full(self):
+        """The top of every fan chart: the usual full speed, or more when these fans were seen faster (PartGrades.fan_scale,
+        the rule of PC check). A scale that ended just over the line made a slow fan look like full speed."""
+        if self._fan_laptop is None:
+            try:                                    # once: the tests keep how fast the fans have been
+                self._fan_top = max([self._fan_top] + [x.get("fan_max") or 0 for x in self.cooling_test.load_all()])
+                self._fan_laptop = self.has_battery()
+            except Exception:
+                self._fan_laptop = False
+        kind = (self._layout or {}).get("kind")
+        return PartGrades.fan_scale([self._fan_top], kind == "laptop" if kind in ("laptop", "desktop") else self._fan_laptop)
+    _fan_laptop = None      # asked once, until the parts are known
+
     def yourpc_live(self):
         """The numbers the Your PC page puts on the parts - real readings or None, never a guess.
         Runs on the sampler thread (the sensor library may be loaded here the first time)."""
@@ -748,7 +761,7 @@ class Backend:
         # one scale for both scores: the newer against the older when they are alike, else none
         warn = CoolingSmart.differs(a, b)
         return {"a": self._cooling_item(a), "b": self._cooling_item(b), "diff": CoolingTest.compare(a, b), "warn": warn,
-                "verdict": CoolingSmart.verdict(a, b, fair=not warn)}
+                "chart": CoolingTest.overlay(a, b), "verdict": CoolingSmart.verdict(a, b, fair=not warn)}
 
     _cool_last_c = None
 
@@ -829,10 +842,11 @@ class Backend:
         # the chart: load and cool-down in one line, thinned to at most 600 points
         rows = rows + ct.cool
         step = max(1, -(-len(rows) // 600))
-        shown = rows[::step]
+        shown = rows[::step] + (rows[-1:] if (len(rows) - 1) % step else [])
         cut = lambda i: [r[i] for r in shown]
         left, most = ct.left()
         return {"state": ct.state, "kind": ct.kind, "secs": round(ct.secs()), "total": CoolingSmart.MAX, "name": ct.name, "endless": ct.endless,
+                "axis": rows[-1][0] + left if rows and left is not None and not most else None, "fan_full": self.fan_full(),
                 "phase": ct.phase, "left": left, "left_most": most, "steady": ct._steady, "load_secs": ct.rows[-1][0] if ct.rows else 0,
                 "pre": self.precheck.state(), "tags": list(CoolingSmart.TAGS), "remind": bool(self.settings.data.get("cool_remind")),
                 "has_temp": snap.get("c_temp") is not None, "has_gpu_temp": snap.get("g_temp") is not None,
@@ -1178,6 +1192,7 @@ class Backend:
         s["extra"], s["delay_ms"] = extra, (width + late) * 1000.0
         s["slow_ms"] = s["delay_ms"] + self.slow_late() * 1000.0
         s["points"], s["slot_ms"] = n, width * 1000.0
+        s["fan_full"] = self.fan_full()
         return s
 
     # ---- read side (cheap, no hardware access)
@@ -1830,7 +1845,7 @@ class Backend:
                 lines = [{"series": OverlaySample.series(key, n)}]
                 it["text"] = self._hud_text(key, OverlaySample.LINES[key][0])
             seen = [v for l in lines for v in l["series"]]
-            it.update(series=lines[0]["series"], max=fixed or self._nice_max(seen, 1000 if key == "fans" else self.HUD_FLOOR.get(key, 10)))
+            it.update(series=lines[0]["series"], max=fixed or (max(self.fan_full(), self._nice_max(seen, 0.1)) if key == "fans" else self._nice_max(seen, self.HUD_FLOOR.get(key, 10))))
             if len(lines) > 1:
                 it["lines"] = lines
             items.append(it)
@@ -2084,7 +2099,7 @@ class Backend:
         text = "%d" % round(max(turning)) if turning else "--"          # 1.43.0: one number, the fastest fan's
         return {"key": "fans", "title": "Fans", "unit": "rpm", "text": text,
                 "series": lines[0]["series"] if lines else [None] * slots, "lines": lines,
-                "max": self._nice_max(seen, 1000),
+                "max": max([self.fan_full()] + seen),
                 "color": colors[i % len(colors)]}
 
     @staticmethod

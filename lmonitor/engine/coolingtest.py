@@ -491,7 +491,8 @@ class CoolingTest:
             r["throttled"] = any(x["cause"] in ("heat", "held") for x in r["limits"])
         full = self.rows + self.cool
         step = max(1, -(-len(full) // self.LINE))
-        cut = lambda k: [None if x[k] is None else round(x[k], 1) for x in full[::step]]
+        kept = full[::step] + (full[-1:] if (len(full) - 1) % step else [])         # the last reading too: the line reaches the end
+        cut = lambda k: [None if x[k] is None else round(x[k], 1) for x in kept]
         r["line"] = {"c": cut(1) if self.kind != "gpu" else [], "g": cut(5) if self.kind != "cpu" else [],
                      # 1.42.0: a saved test opens again with its whole chart
                      "t": cut(0), "clk": cut(2), "pow": cut(3), "gclk": cut(8), "gpow": cut(9), "fan": cut(6), "cfan": cut(13), "gfan": cut(14), "steady": self._steady,
@@ -706,6 +707,48 @@ class CoolingTest:
         d = lambda k: None if a.get(k) is None or b.get(k) is None else b[k] - a[k]
         return {k: d(k) for k in ("cpu_end", "cpu_max", "clk_end", "clk_drop", "score", "fan_max",
                                   "gpu_end", "gpu_max", "gclk_end", "cpu_score", "gpu_score", "spot_max")}
+
+    @staticmethod
+    def overlay(a, b, points=180):
+        """Two saved tests over each other, both from their start: {secs, kinds: {temp / clk / pow / fan: {cpu / gpu / any: [a, b]}}}.
+        Only what both measured. Between two readings of a test the line is straight; where it has none (or had ended) there is None."""
+        lines = [x.get("line") if isinstance(x.get("line"), dict) else {} for x in (a, b)]
+        ends = [(l.get("t") or [0])[-1] or l.get("span") or x.get("secs") or 0 for l, x in zip(lines, (a, b))]
+        secs = max(ends)
+        if min(ends) <= 0:
+            return None
+
+        def even(i, key):
+            v = lines[i].get(key) or []
+            if len(v) < 2 or all(y is None for y in v):
+                return None
+            t = lines[i].get("t") or []
+            if len(t) != len(v):                                # saved before 1.42.0: without the times
+                t = [ends[i] * k / (len(v) - 1) for k in range(len(v))]
+            out, k = [], 0
+            for n in range(points):
+                at = secs * n / (points - 1)
+                while k < len(t) - 2 and t[k + 1] < at:
+                    k += 1
+                p, q, gap = v[k], v[k + 1], t[k + 1] - t[k]
+                out.append(None if at > t[-1] + 1e-6 or p is None or q is None or gap <= 0 else round(p + (q - p) * max(0.0, min(1.0, (at - t[k]) / gap)), 1))
+            return out
+
+        kinds = {}
+        for kind, keys in (("temp", {"cpu": "c", "gpu": "g"}), ("clk", {"cpu": "clk", "gpu": "gclk"}), ("pow", {"cpu": "pow", "gpu": "gpow"}),
+                           ("fan", {"cpu": "cfan", "gpu": "gfan"}), ("fan", {"any": "fan"})):
+            if kind in kinds:
+                continue                                        # the fans of both parts are known: no need for "the fastest"
+            pairs = {}
+            for part, key in keys.items():
+                if part != "any" and any((x.get("kind") or "cpu") not in (part, "both") for x in (a, b)):
+                    continue                                    # it was not under load in both
+                two = [even(0, key), even(1, key)]
+                if None not in two:
+                    pairs[part] = two
+            if pairs:
+                kinds[kind] = pairs
+        return {"secs": secs, "kinds": kinds} if kinds else None
 
     def previous(self, result):
         """The saved test before `result` of the same kind (old results without a kind are processor

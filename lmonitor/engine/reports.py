@@ -510,7 +510,7 @@ class PartGrades:
     @classmethod
     def fan_scale(cls, seen, laptop):
         """The speed at the end of the fan bars: the usual full speed, or more when these fans were seen faster."""
-        return max(cls.FULL_RPM[bool(laptop)], -(-int(max(seen, default=0)) // 500) * 500)
+        return max(cls.FULL_RPM[bool(laptop)], -(-int(max(seen, default=0)) // 1000) * 1000)
 
     # ---- the full scan's findings: into their part, or "Good to know"
     @staticmethod

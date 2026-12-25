@@ -109,6 +109,24 @@ f = CT(path=_os.path.join(tmp, "fan.json"), load=Load(), gpu_load=Load()); f.sta
 f.tick({"c_temp": 60, "g_temp": 50}, fans=[("CPU fan", 2500.0), ("GPU fan", 2700.0)], now=1); f.tick({"c_temp": 60, "g_temp": 50}, fans=[2400.0], now=2)
 chk("the two fans are kept apart, nameless ones only as the fastest", [(r[6], r[13], r[14]) for r in f.rows] == [(2700.0, 2500.0, 2700.0), (2400.0, None, None)])
 f._end("user"); chk("... and saved for the chart", f.result["line"]["cfan"] == [2500.0, None] and f.result["line"]["gfan"] == [2700.0, None])
+long = CT(path=_os.path.join(tmp, "long.json"), load=Load(), gpu_load=Load()); long.start("", "both", now=0, smart=True, cond=Precheck().state())
+for i in range(1, 208): long.tick({"c_temp": 60, "g_temp": 50}, now=i)
+if long.state == "running": long._end("user")
+last = (long.rows + long.cool)[-1][0]
+chk("a saved line reaches the last reading", long.result["line"]["t"][-1] == round(last, 1) and len(long.result["line"]["t"]) == len(long.result["line"]["c"]))
+t1 = {"kind": "both", "secs": 100, "line": {"t": [0, 50, 100], "c": [40, 80, 90], "g": [30, 60, 70], "cfan": [2000, None, None], "gfan": [], "fan": [2000, 3000, 4000]}}
+t2 = {"kind": "cpu", "secs": 200, "line": {"t": [0, 100, 200], "c": [40, 60, 50], "g": [], "fan": [2000, 2000, 2000]}}
+o = CT.overlay(t1, t2, points=5)
+chk("two tests over each other: on one time line, nothing made up after the end", o["secs"] == 200 and o["kinds"]["temp"] == {"cpu": [[40, 80, 90, None, None], [40, 50, 60, 55, 50]]})
+chk("... the fans by name only when both tests have them", list(o["kinds"]["fan"]) == ["any"] and "clk" not in o["kinds"])
+chk("... a test without a chart: none", CT.overlay(t1, {"kind": "cpu", "secs": 0}) is None)
+class Fan:
+    _fan_top, _fan_laptop, _layout = 0.0, None, {"kind": "laptop"}
+    cooling_test = type("T", (), {"load_all": staticmethod(lambda: [{"fan_max": 2800.0}, {}])})
+    has_battery = lambda self: True
+    full = B.Backend.fan_full
+x = Fan(); a = x.full(); x._fan_top = 6400.0; c = x.full(); x._layout, x._fan_top = {"kind": "desktop"}, 900.0
+chk("the top of a fan chart: a usual full speed, more only when it was seen", (a, c, x.full()) == (6000, 7000, 3000))
 ab = lambda a, b: any("battery" in x[0] for x in CoolingSmart.differs({"cond": {"ac": a}}, {"cond": {"ac": b}}))
 chk("compare: an unknown charger is not called the battery", ab(True, False) and not ab(None, True))
 fa = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "fa.js"), encoding="utf-8").read()

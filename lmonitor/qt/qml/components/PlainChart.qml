@@ -72,7 +72,7 @@ Item {
     function paused(a, b) { return (parts || []).some(function (p) { return p.kind === "pause" && p.from < b && p.to > a }) }
     readonly property real most: { var m = 0; (series || []).forEach(function (a) { (a || []).forEach(function (v) { if (v !== null && v > m) m = v }) }); return levelText !== "" ? Math.max(m, level) : m }
     // round numbers on the scale: three to five steps of 5, 10, 20, 25, 50, 100 ...
-    readonly property real stepV: { if (hi > 0) return hi > 200 ? hi / 4 : 20; var c = [5, 10, 20, 25, 50, 100, 200, 500, 1000]; for (var i = 0; i < c.length; ++i) if (most * 1.03 / c[i] <= 5) return c[i]; return 2000 }
+    readonly property real stepV: { if (hi > 0) return hi >= 3000 && hi % 1000 === 0 ? (hi > 5000 && hi % 2000 === 0 ? 2000 : 1000) : hi > 200 ? hi / 4 : 20; var c = [5, 10, 20, 25, 50, 100, 200, 500, 1000]; for (var i = 0; i < c.length; ++i) if (most * 1.03 / c[i] <= 5) return c[i]; return 2000 }
     readonly property real peak: hi > 0 ? hi : Math.max(stepV * 2, Math.ceil(most * 1.03 / stepV) * stepV)
     readonly property int divs: Math.round((peak - lo) / stepV)
     readonly property real plotW: bare ? width : width - 34

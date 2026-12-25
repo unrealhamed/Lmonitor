@@ -95,7 +95,7 @@ Item {
     readonly property var mountCh: caseConf.concat(caseOpen).slice(0, mounts.length)
     readonly property int mountN: mountCh.length        // (a number of its own: the click areas are not made anew with every reading)
     readonly property int extraFans: Math.max(0, caseConf.length + caseOpen.length - mounts.length)
-    function fanRps(v) { return v === undefined || v === null ? 0.55 : v <= 0 ? 0 : Math.max(0.5, Math.min(2, v / 1200)) }
+    function fanRps(v) { return v === undefined || v === null ? 0.55 : v <= 0 ? 0 : Math.min(2, 0.5 + v / 3000 * 1.5) }
     readonly property real gpuFanRps: {
         var r = gpuL.fans && gpuL.fans.length ? gpuL.fans[0] : 0
         if (r) return Math.max(0.3, Math.min(2, r / 1500))
