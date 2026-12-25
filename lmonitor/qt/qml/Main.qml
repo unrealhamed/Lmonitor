@@ -177,8 +177,8 @@ Window {
     Shortcut { sequence: "Ctrl+-"; enabled: win.free("Ctrl+-") && win.free("Ctrl+Num -"); onActivated: win.resizeText(-1) }
     Shortcut { sequence: "Ctrl+0"; enabled: win.free("Ctrl+0") && win.free("Ctrl+Num 0"); onActivated: win.resizeText(0) }
     Shortcut { sequence: "F11"; autoRepeat: false; enabled: win.free("F11"); onActivated: win.fullScreen() }
-    Shortcut { sequence: "PgDown"; enabled: !win.covered; onActivated: win.leaf(1) }
-    Shortcut { sequence: "PgUp"; enabled: !win.covered; onActivated: win.leaf(-1) }
+    Shortcut { sequence: "PgDown"; enabled: !win.covered && win.free("Page Down"); onActivated: win.leaf(1) }
+    Shortcut { sequence: "PgUp"; enabled: !win.covered && win.free("Page Up"); onActivated: win.leaf(-1) }
     // Settings > "Text and button size", one step at a time; 0 = back to 100 %. Written once the wheel rests: the window is laid out again.
     property int textSize: 0
     function resizeText(way) {

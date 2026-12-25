@@ -214,4 +214,6 @@ for held in ({0x78}, set(), {0x11}, {0x11, 0x78}, {0x78}, set(), {0x10, 0x78}):
     _down.clear(); _down.update(held); h._poll()
 OV.WinApi.key_down = _real
 chk("F9 / Ctrl+F9 / Shift held while running %s" % h.did, h.did == ["on/off", "look", "on/off"])
+_main = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Main.qml"), encoding="utf-8").read()
+chk("Page Up / Page Down as the overlay's key do not scroll too", 'win.free("Page Down")' in _main and 'win.free("Page Up")' in _main)
 print("%d passed, %d failed" % (ok, bad))
