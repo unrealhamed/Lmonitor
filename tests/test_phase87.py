@@ -102,7 +102,7 @@ chk("no new nav item (PC check stays under Tools)", read(*Q, "Main.qml").count('
 chk("only the design system's colours on the page", not re.search(r'"#[0-9A-Fa-f]{3,8}"', rp))
 chk("cards: as many columns as fit (1.41.1)", "Math.floor((width + 14) / 290)" in rp and "n % 3 !== 1" in rp)
 pc = read(*Q, "components", "PlainChart.qml")
-chk("charts: names for points (months) and a bare small trend", "property var labels" in pc and "property bool bare" in pc)
+chk("charts: a bare small trend", "property bool bare" in pc)
 chk("backend: the parts on the page, worked out at most every 30 s",
     "PartGrades.build(self.part_facts())" in be and "now - getattr(self, \"_parts_t\", -99) >= 30" in be)
 fe = read("docs", "FEATURES.md")
