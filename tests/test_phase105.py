@@ -72,7 +72,7 @@ def shown(series):
     cols.update(t=[2.0 * i for i in range(n)], fps=list(series), c_use=[5.0] * n, ram=[30.0] * n, avail=[8.0] * n)
     x.store = type("St", (), {"save": lambda self, s, c: got.update(s) or 7, "update": None})()
     cur = {"name": "a.exe", "start": 0.0, "base": (0, 0.0, [0] * 4001, {}), "last": (6000, 100000.0), "hist": [0] * 4001, "c": cols, "apps": {}, "scans": 0,
-           "approx": False, "sid": None, "n": n, "acc": [0, 0.0, [0] * 4001, {}]}
+           "approx": False, "sid": None, "n": n, "acc": [0, 0.0, [0] * 4001, {}], "gaps": [], "shift": 0.0, "phist": [0] * 4001}
     x._save(cur, 2.0 * n, False)
     return got["avg_fps"], cur["sid"]
 chk("a program that draws all the time has an FPS", shown([60.0] * 30)[0] == 60.0)

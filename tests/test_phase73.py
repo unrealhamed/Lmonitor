@@ -19,7 +19,7 @@ import lmonitor.engine as E
 S = E.Settings
 
 # ---- 1. settings
-chk("defaults: size 100 %, background 70 %", S.DEFAULTS["card_size"] == 100 and S.DEFAULTS["card_alpha"] == 70)
+chk("defaults: size 100 %, background 75 %", S.DEFAULTS["card_size"] == 100 and S.DEFAULTS["card_alpha"] == 75)
 def clean(**kw):
     cfg = dict(S.DEFAULTS, show=dict(S.DEFAULTS["show"])); cfg.update(kw); return S._clean(cfg)
 chk("size kept within 80..160, step 5", clean(card_size=10)["card_size"] == 80 and clean(card_size=999)["card_size"] == 160
@@ -51,7 +51,7 @@ def walk(it):
     return out
 model = {"groups": [], "graph": [8.0, 8.2, 16.0, 8.1],
          "card": {"fps": "120", "ft": "8.3 ms", "c_temp": "67°C", "c_use": "88%", "g_temp": "63°C",
-                  "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB"}}
+                  "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True, "idle": None}}
 v = QQuickView(); v.engine().addImportPath(Q); v.rootContext().setContextProperty("backend", Fake())
 v.setSource(QUrl.fromLocalFile(_os.path.join(Q, "components", "OverlayCard.qml")))
 r = v.rootObject()
@@ -64,25 +64,20 @@ if r is not None:
         while time.time() - t0 < 0.3: app.processEvents()
     def size(): return (r.property("implicitWidth"), r.property("implicitHeight"))
     r.setProperty("style", {"card_size": 100, "card_alpha": 70}); settle()
-    chk("100 %: 176 x 104 (1.31.4)", size() == (176, 104))
+    chk("100 %: 212 x 150 and its margin", size() == (236, 174))
     r.setProperty("style", {"card_size": 160, "card_alpha": 70}); settle()
-    chk("160 %: 282 x 166", size() == (282, 166))
+    chk("160 %", size() == (377, 278))
     r.setProperty("style", {"card_size": 80, "card_alpha": 70}); settle()
-    chk("80 %: 141 x 83", size() == (141, 83))
+    chk("80 %", size() == (190, 140))
     r.setProperty("style", {"card_size": 5, "card_alpha": 70}); settle()
-    chk("a size below 80 % is not drawn smaller", size() == (141, 83))
+    chk("a size below 80 % is not drawn smaller", size() == (190, 140))
     r.setProperty("style", {}); settle()
-    chk("no settings: the default size", size() == (176, 104))
-    bg = [i for i in walk(r) if i.objectName() == "cardBg"][0]
+    chk("no settings: the default size", size() == (236, 174))
     r.setProperty("style", {"card_size": 100, "card_alpha": 0}); settle()
-    texts = [i for i in walk(r) if isinstance(i.property("text"), str) and i.property("text")]
-    chk("no background: the card is clear", bg.property("color").alphaF() == 0)
-    chk("no background: the text gets an outline", r.property("tStyle") == 1 and "style: card.tStyle" in read("lmonitor", "qt", "qml", "components", "OverlayCard.qml"))
+    chk("no background: the glass is clear", r.property("a") == 0)
     r.setProperty("style", {"card_size": 100, "card_alpha": 100}); settle()
-    chk("full background: dark, text without outline",
-        abs(bg.property("color").alphaF() - 1.0) < 0.01 and r.property("tStyle") == 0)
-    shown = [t.property("text") for t in texts if t.isVisible()]
-    chk("the same readings at any size", all(x in shown for x in ("120", "8.3 ms", "67°", "88%", "63°", "69%", "4.3G")))
+    shown = [i.property("text") for i in walk(r) if isinstance(i.property("text"), str) and i.isVisible()]
+    chk("full background; the same readings", r.property("a") == 1 and all(x in shown for x in ("88%", "69%", "27%")))
 
 # ---- 4. settings page
 op = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")

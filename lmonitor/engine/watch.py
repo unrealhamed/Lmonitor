@@ -88,6 +88,7 @@ def open_programs(skip=()):
 
 class ProgramWatch(SessionRecorder):
     """Records the one program that was picked. Runs on the session recorder's thread, after it (SessionRecorder.after)."""
+    RESUME = 0                  # only this one time
     MIN_SECONDS = 10            # asked for by the person: a short look counts too
     KEYS = SessionRecorder.KEYS + ("p_use", "p_ram")
     DRAWS, DRAWS_SHARE = 20, 0.5        # FPS / share of the samples: below it the program draws only when something changes,

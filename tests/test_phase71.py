@@ -32,11 +32,9 @@ cfg = dict(S.DEFAULTS, ov_design="card", show=dict(S.DEFAULTS["show"]))
 chk("card is kept", S._clean(cfg)["ov_design"] == "card")
 chk("every game can keep its own design", "ov_design" in S.PROFILE_KEYS)
 src = engine_source()
-chk("the design is loaded from settings.json", 'for k in ("pos", "x", "y", "layout", "ov_design"' in src)
+chk("the design is loaded from settings.json", 'for k in ("pos", "x", "y", "ov_side", "layout", "ov_design"' in src)
 
-# ---- 2. the classic bar is unchanged
-chk("OverlayBar.qml unchanged (1.40.0: its frame graph is new, its groups keep their width for 10 s; 1.41.0: a late check skips a bar that is gone; 1.41.1: `still` for the fixed previews; 1.42.0: the graph under the lines too, the one not shown gets no data)",
-    sha("lmonitor", "qt", "qml", "components", "OverlayBar.qml") == "cf6d51ae7af3aabec8e56529fe12e7b90291c7b99fb878b3392bbf04d2d850bf")
+# ---- 2. one design at a time
 ow = read("lmonitor", "qt", "qml", "OverlayWindow.qml")
 chk("overlay window: one design at a time (Loader: bar or card)",
     'sourceComponent: w.card ? cardDesign : barDesign' in ow and 'backend.settings.ov_design === "card"' in ow)
@@ -53,6 +51,7 @@ gpu = types.SimpleNamespace(available=True, _lhm=False, _reader=lambda: gr,
                             read=lambda show, nvml_only=False: (50, 60, 100, 2000, (2.0, 8.0)), hot=lambda: 70)
 net = types.SimpleNamespace(_bg=nr, read=lambda: None, total=lambda: (1000.0, 500.0))
 class St(dict):
+    data = property(lambda s: dict(E.Settings.DEFAULTS, **s))
     show = {k: True for k in E.Metrics.KEYS}
 st = St(net_unit="bytes")
 cpu = types.SimpleNamespace(available=True, _bg=cr, usage=lambda: 10.0, read=lambda a, b, c: (50, 20, 3000, False))

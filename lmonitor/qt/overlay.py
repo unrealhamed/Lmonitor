@@ -9,7 +9,7 @@ to its display, exactly like the Tk bar does.
 """
 import time
 
-from PySide6.QtCore import QObject, Qt, QTimer, Slot
+from PySide6.QtCore import QObject, QPoint, Qt, QTimer, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
 
 from lmonitor.qt import displays
@@ -17,7 +17,7 @@ from lmonitor.engine import Logger, OverlayPresets, Settings, WinApi
 from lmonitor.engine.hotkey import Hotkey
 
 SLIDE = 0.35            # seconds for one slide
-FRAME_MS = 15
+FRAME_MS = 17           # at most 60 steps a second
 
 
 def ease(t):
@@ -209,9 +209,20 @@ class OverlayHost(QObject, _Slide, _Drag):
         else:                                         # one of nine places, flush with the edges
             fx, fy = self.place_of(S["pos"])
             x, y = g.x() + (g.width() - ww) * fx, g.y() + (g.height() - wh) * fy
-        x = max(g.x(), min(g.x() + g.width() - ww, x))      # stay on the display
+        x = max(g.x(), min(g.x() + g.width() - ww, x))      # stay on the display (a bar the older version kept at an edge too)
         y = max(g.y(), min(g.y() + g.height() - wh, y))
         return int(x), int(y)
+
+    def side(self):
+        """Which side of its window the bar holds on to: the smart bar's window is as wide as the open bar, so it opens away
+        from the edge it stands at (OverlayBar.side)."""
+        S, w = self.b.settings, self.win
+        if S["pos"] != "custom" or S["x"] is None:
+            return {0.0: "left", 0.5: "center", 1.0: "right"}[self.place_of(S["pos"])[0]]
+        if S["ov_side"]:
+            return S["ov_side"]
+        sc = self.screen()                            # moved there by an older version: past the edge now -> hold on to it
+        return "right" if S["x"] / sc.devicePixelRatio() + w.width() > sc.geometry().width() else "left"
 
     @staticmethod
     def place_of(pos):
@@ -247,6 +258,7 @@ class OverlayHost(QObject, _Slide, _Drag):
         try:
             w.setFlag(Qt.WindowTransparentForInput, not self.grab)
             if self.wanted():
+                w.setProperty("side", self.side())
                 if not w.isVisible() or self.state in ("out", "hidden"):
                     self._slide_in()               # 1.41.0: in from the nearest edge
                 elif self.state == "shown" and not self._drag:      # never pull it away from the mouse
@@ -277,14 +289,28 @@ class OverlayHost(QObject, _Slide, _Drag):
         self.bridge.movingChanged.emit()
 
     def saveMoved(self):
-        """After a drag: remember the position (physical px, relative)."""
+        """After a drag: remember the position (physical px, relative) and which side the bar holds on to there. What the
+        person sees stays where it was dropped."""
         w = self.win
-        sc = QGuiApplication.screenAt(w.position()) or self.screen()
+        num = lambda k: float(w.property(k) or 0)
+        gx, gw, m, ww = num("glassX"), num("glassW"), num("glassMargin"), w.width()
+        sc = QGuiApplication.screenAt(QPoint(int(w.x() + gx + gw / 2), int(w.y() + w.height() / 2))) or self.screen()
         g, dpr = sc.geometry(), sc.devicePixelRatio()
+        side, x = self.held_side(w.x() - g.x() + gx, gw, m, ww, g.width())
         self.b.set_many({"monitor": sc.name() if sc != QGuiApplication.primaryScreen() else "primary",
-                         "x": int((w.x() - g.x()) * dpr), "y": int((w.y() - g.y()) * dpr),
+                         "x": int(x * dpr), "y": int((w.y() - g.y()) * dpr), "ov_side": side,
                          "pos": "custom"})
         self.bridge.settingsTouched()
+
+    @staticmethod
+    def held_side(gx, gw, margin, ww, screen_w):
+        """The glass (gw wide) was dropped at gx -> (the side it holds on to, the window's x that keeps it there)."""
+        mid = (gx + gw / 2) / max(1, screen_w)
+        if mid < 1 / 3:
+            return "left", gx - margin
+        if mid > 2 / 3:
+            return "right", gx + gw + margin - ww
+        return "center", gx + gw / 2 - ww / 2
 
     # ---- the key (F9 by default): the overlay on / off (1.41.0)
     def _poll(self):
@@ -323,7 +349,7 @@ class OverlayHost(QObject, _Slide, _Drag):
 
 
 VK_LBUTTON, VK_RBUTTON = 0x01, 0x02
-HUD_MARGIN = 16          # px from the screen edge (logical)
+HUD_MARGIN = 4           # px from the screen edge (logical); the capsules stand 12 px inside their window (GraphHud.margin)
 
 
 def hud_place(x, y, w, h, area):

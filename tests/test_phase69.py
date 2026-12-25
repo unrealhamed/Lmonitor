@@ -63,7 +63,7 @@ chk("a saved order without it: the hot spot right after the GPU temperature, not
 chk("bar: units and tags at the numbers' size (no small font)", "size='2'" not in read(*Q, "components", "OverlayBar.qml"))
 be = read("lmonitor", "backend.py")
 chk("Your PC and the dashboard get the hot spot", '"hot": s.get("g_hot")' in be and be.count('"hot": s.get("g_hot")') >= 2)
-chk("graph overlay: GPU temperature as core + hot spot lines", "_hud_gpu_temp_item" in be and '"hot spot"' in be)
+chk("graph overlay: one line and one number for the graphics card's temperature (1.42.0)", "_hud_gpu_temp_item" not in be)
 gp = read(*Q, "pages", "GraphsPage.qml")
 # 1.40.0: the hot spot is a line of its own you can add (and part of the Temperatures preset)
 chk("Graphs page: the hot spot as a line", 'key: "g_hot"' in gp and '"c_temp", "g_temp", "g_hot"' in gp)
@@ -83,6 +83,7 @@ st = S(order=E.Metrics.default_order())
 b.settings = st
 b.value_hex = lambda: "#ffffff"
 b.group_colors = lambda: {}
+b.overlay_model, b.fps, b.off_now = types.SimpleNamespace(simple=False), types.SimpleNamespace(alive=True), set()
 view = b.overlay_view({"g_temp": ("62°C", None), "g_hot": ("--", None)})
 keys = [it["key"] for g in view["groups"] for it in g["items"]]
 chk("bar: no hot spot reported -> no '--' item", keys == ["g_temp"])
@@ -98,12 +99,7 @@ chk("parts: arrows become the tag", P("n_down", "↓ 1.2 MB/s") == ("↓", "1.2"
 chk("parts: N/A, --, fan list stay whole", P("fps", "N/A") == ("", "N/A", "") and P("ft", "-- ms") == ("", "--", "ms")
     and P("fans", "CPU 2400 · GPU 2700 rpm")[1] == "CPU 2400 · GPU 2700 rpm")
 ob = read(*Q, "components", "OverlayBar.qml")
-chk("bar: no '|' text separators, thin lines instead", 'text: "|"' not in ob and "a thin line between two groups" in ob)
-chk("bar: still one styled text per group (cheap)", ob.count("textFormat: Text.StyledText") == 2)
-chk("bar: the user's font really used (was Text.style inside the delegates)", "bar.fontName" in ob and "style.font_resolved ||" in ob
-    and "font.family: style.font_resolved" not in ob)
-chk("bar: group names as big as the numbers, one space between items (feedback: too small, too long)",
-    "readonly property int labelPx: px" in ob and 'if (i > 0) s += "&nbsp;"' in ob)
+chk("bar: no '|' text separators", 'text: "|"' not in ob)
 
 # ---- 4. FPS in real time
 chk("the trace session is flushed (ControlTraceW, FLUSH) every 0.02 s while FPS is shown",

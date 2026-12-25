@@ -11,7 +11,7 @@ Item {
     Behavior on k { NumberAnimation { duration: Motion.ms(520); easing.type: Easing.OutCubic } }
     width: parent ? parent.width : 400; height: Math.round((box.height + 4) * k)
     visible: k > 0; clip: k < 1
-    function go() { Qt.openUrlExternally("https://github.com/unrealhamed/Lmonitor/releases/latest") }
+    function go() { Qt.openUrlExternally("https://github.com/unrealhamed/Lmonitor/releases") }
     onOpenChanged: if (open && !Motion.still) hello.restart()
     Rectangle {
         id: box

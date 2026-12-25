@@ -64,7 +64,7 @@ gp = read("lmonitor", "qt", "qml", "pages", "GraphsPage.qml")
 chk("Graphs page: real time and 1 minute only", '[{s: 0, n: "Real time"}, {s: 60, n: "1 min"}]' in gp and "5 min" not in gp)
 chk("every page with live charts gets 4 readings a second", all(re.search(r'label: "%s"[^}]*live: true' % p, main) for p in ("Your PC", "Classic", "Graphs", "Network usage")))
 hp = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
-chk("Graph overlay page: two spans", 'model: ["10 s", "1 min"]' in hp and "5 min" not in hp)
+chk("Graph overlay page: two spans", 'model: ["6 s", "1 min"]' in hp and "5 min" not in hp)
 dash = read("lmonitor", "qt", "qml", "pages", "Dashboard.qml")
 chk("Home: no overlay settings in the box any more", "Liquid glass look" not in dash and "Show the overlay in games" not in dash
     and "Show only when I press F9" not in dash)

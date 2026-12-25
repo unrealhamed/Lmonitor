@@ -54,7 +54,7 @@ chk("no part numbers when nothing is known: %s" % lab, lab == ["Display 1", "Dis
 # ---- the overlay's previews
 from lmonitor.backend import Backend
 src = read("lmonitor", "backend.py") + read(*Q, "components", "OverlayCard.qml") + read(*Q, "components", "GraphHud.qml")
-chk("cards draw a dash, not two hyphens", "\\u2014" in read(*Q, "components", "OverlayCard.qml") and ".replace(/--/g" in read(*Q, "components", "GraphHud.qml"))
+chk("cards draw a dash, not two hyphens", "\\u2014" in read(*Q, "components", "OverlayCard.qml") and "\\u2014" in read(*Q, "components", "GraphHud.qml"))
 b = Backend.__new__(Backend)
 
 # ---- the cooling test's comparison

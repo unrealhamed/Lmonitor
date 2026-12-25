@@ -24,7 +24,7 @@ from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, G
                              ScanStore, SessionAnalyzer, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, OverlayPresets, NetUsage, NetMeter, WhatsNew,
                              Alerts, SessionReport, SessionSmart, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
-                             DriveTemps, OverlaySample)
+                             DriveTemps, OverlaySample, OverlayWatch)
 
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
            ("Storage", "rows_storage"), ("Network", "rows_network"),
@@ -531,7 +531,7 @@ class Backend:
 
     @property
     def _hud_cpu(self):
-        return self.__dict__.setdefault("_hud_cpu_", deque(maxlen=4))
+        return self.__dict__.setdefault("_hud_cpu_", deque(maxlen=2))
 
     @property
     def _hud_net(self):
@@ -1550,9 +1550,7 @@ class Backend:
         return Theme.WHITE
 
     def group_colors(self):
-        cols = {"FPS": Theme.WHITE, "GPU": self.gpu.brand_color(),
-                "CPU": self.cpu.brand_color(), "RAM": Theme.GRAY,
-                "NET": Theme.NET_COLOR, "FAN": Theme.FAN_COLOR}
+        cols = dict(Theme.OVERLAY_GROUPS)
         cols.update(Theme.palette(self.settings["palette"]) or {})
         return cols
 
@@ -1601,6 +1599,58 @@ class Backend:
             if now - self._fps_try >= 10:
                 self._fps_try = now
                 self.fps.start()
+
+    # ---- 1.42.0: what is off right now (engine/overlaywatch.py), the same for the three overlays
+    WATCH_EVERY = 0.25
+    _watch, _watch_t, off_now = None, 0.0, frozenset()
+
+    def watch_tick(self):
+        """Look again whether something is off (the overlay's thread, only while an overlay is on)."""
+        now = time.monotonic()
+        if now - self._watch_t < self.WATCH_EVERY:
+            return
+        self._watch_t = now
+        if self._watch is None:
+            self._watch = OverlayWatch()
+        w, snap, live, S = self._watch, self.telemetry.snap or {}, self._hud_live or {}, self.settings
+        vals = {k: snap.get(k) for k in ("c_temp", "g_temp", "g_hot", "r_use", "g_mem")}
+        vals.update({k: live[k] for k in ("g_temp", "g_hot", "r_use") if live.get(k) is not None})
+        cur = self.fps.current() if self.fps.alive else None
+        f = self.fps.frame_window(cur[0], w.frames_at) if cur else None
+        w.frames(cur[0] if cur else None, f["ms"] if f else (), now)
+        w.frames_at = f["last"] if f else time.time()
+        shown = self.overlay_model.shown_frames
+        vals["fps"] = None if not cur else shown[1] if shown and time.monotonic() - shown[0] < 1.0 else live.get("fps")
+        self.off_now = frozenset(w.look(vals, now, S["alert_cpu"], S["alert_gpu"], S["alerts_off"]))
+        self.off_vals = vals
+
+    off_vals = {}
+
+    def overlay_cause(self):
+        """What the smart bar says while it is open by itself: {"label", "color", "value", "word"} or None."""
+        w = self._watch
+        return self.cause_of(w.cause, self.off_vals) if w is not None and w.cause else None
+
+    def cause_of(self, key, vals):
+        label, word = OverlayWatch.WORDS[key]
+        gc = self.group_colors()
+        v = vals.get(key)
+        value = "%.0f°C" % v if key in ("c_temp", "g_temp", "g_hot") and v is not None else "%.0f%%" % v if key == "r_use" and v is not None else ""
+        return {"key": key, "label": label, "value": value, "word": word, "color": gc.get("GPU" if key == "g_mem" else label, Theme.WHITE)}
+
+    card_moving = False                 # the dashboard is on screen, no game is open and its line slides (bridge._overlay_loop)
+
+    def idle_line(self):
+        """The dashboard's graph while no game is open: the CPU, the GPU or the RAM over the last 10 s, in real time.
+        Lite mode, Power saver, animations off: one step a second."""
+        key = self.settings["card_idle"]
+        n, w = int(Hud.REALTIME_SECONDS / Hud.REALTIME_SLOT), Hud.REALTIME_SLOT
+        late = self.hud_period() * self.LATE
+        extra = math.ceil(late / w) + 2 if self.card_moving else 0
+        s = self.hud_hist.series(w * (n + extra), n + extra, self.hud_hist.latest() or time.time(), 2.5)
+        ser = s[{"cpu": "c_use", "gpu": "g_use", "ram": "r_use"}[key]]
+        return {"key": key, "series": [None if v is None else round(v, 1) for v in ser], "points": n, "extra": extra,
+                "slot_ms": w * 1000.0, "end_ms": s["end_ms"], "delay_ms": (w + late) * 1000.0, "moving": self.card_moving}
 
     OVERLAY_TAGS = {"avg": "avg", "low": "1% Low", "g_hot": "hot", "r_swap": "swap"}
     OVERLAY_PREFIX = ("Avg ", "1%Low ", "Swap ")
@@ -1681,11 +1731,16 @@ class Backend:
             out["__graph"] = good["__graph"]
         return out, last
 
-    def overlay_view(self, texts, show=None):
+    def overlay_view(self, texts, show=None, off=None, cause=None, simple=None, idle=None):
         """Compose what the bar draws: groups in the user's order, only the
         items that are switched on. Plain data (no colors resolved by the UI).
-        show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's."""
-        show, vh, gc = (show if show is not None else self.settings.show), self.value_hex(), self.group_colors()
+        show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's.
+        1.42.0: every number is white; what is off (watch_tick) says so with "off" and is drawn orange."""
+        om = self.overlay_model
+        simple = om.simple if simple is None else simple
+        off = self.off_now if off is None else off
+        show, gc = (show if show is not None else om.show if simple else self.settings.show), self.group_colors()
+        bad = {"r_amt": "r_use", "low": "ft" if simple else ""}
         groups = []
         for gname, items in Metrics.ordered(self.settings["order"]):
             vis = [it for it in items if show.get(it[0])]
@@ -1695,14 +1750,14 @@ class Backend:
             for key, label, _w in vis:
                 if key == "graph":
                     continue
-                text, color = texts.get(key, ("--", None))
+                text = texts.get(key, ("--", None))[0]
                 if key == "g_hot" and text == "--":
                     continue                    # a card without a hot spot: nothing to show
                 text = Backend.overlay_dash(text)
                 tag, value, unit = self.overlay_parts(key, text)
                 rows.append({"key": key, "label": label, "text": text,
                              "tag": tag, "value": value, "unit": unit,
-                             "color": color if color and color != Theme.WHITE else vh})
+                             "off": bad.get(key, key) in off})
             if not rows and not any(it[0] == "graph" for it in vis):
                 continue
             groups.append({"name": gname, "color": gc.get(gname, Theme.WHITE),
@@ -1710,25 +1765,36 @@ class Backend:
                            "graph": any(it[0] == "graph" for it in vis)})
         # 1.31.2: the Card design's fixed values (plain texts; the card draws them its own way)
         card = {k: Backend.overlay_dash(texts.get(k, ("--", None))[0]) for k in OverlayModel.CARD_KEYS if k != "graph"}
-        return {"groups": groups, "graph": texts.get("__graph"), "card": card,
+        game = not re.search(r"N/A|--|—", texts.get("fps", ("--", None))[0])
+        card.update(game=game, idle=idle, reads=bool(self.fps.alive))
+        return {"groups": groups, "graph": texts.get("__graph"), "card": card, "simple": simple, "off": sorted(off), "cause": cause,
                 "graph_gap": texts.get("__graph_gap", 0.0), "graph_ms": texts.get("__graph_ms", 0.0)}
 
     # ---- the Overlay page's fixed previews (1.41.1): sample numbers in the user's own choice, order and colours
     def sample_bars(self):
-        """{"minimal", "custom", "card", "bar"}: what overlay_view gives, made of OverlaySample only (nothing
-        is read). "bar": the numbers chosen now."""
+        """{"minimal", "alert", "custom", "card", "idle"}: what overlay_view gives, made of OverlaySample only (nothing
+        is read). "alert": the Simple bar when something is off; "idle": the dashboard with no game open."""
         t = dict(self.overlay_model.from_snap(OverlaySample.SNAP), **OverlaySample.FRAMES)
         t["fans"] = (OverlaySample.fans_text(), None)
         graph = OverlaySample.frames()
 
-        def view(show):
-            return self.overlay_view(dict(t, __graph=graph if show.get("graph") else None), show)
+        def view(show, simple=False):
+            return self.overlay_view(dict(t, __graph=graph if show.get("graph") else None), show, off=(), simple=simple)
         s = self.settings
         own = dict(s["show"])
         if OverlayPresets.current(s.data) != "custom" and s.get("ov_custom"):
             own.update(s["ov_custom"])
-        return {"minimal": view(OverlayPresets.simple_show()), 
-                "custom": view(own), "card": view(OverlayModel.CARD_SHOW), "bar": view(s.show)}
+        rest = dict(t, fps=("N/A", None), g_use=("4%", None), c_use=("12%", None), g_temp=("41°C", None), c_temp=("48°C", None))
+        key = s["card_idle"]
+        idle = {"key": key, "series": OverlaySample.series({"cpu": "c_use", "gpu": "g_use", "ram": "r_use"}[key], 60)}
+        rest_view = self.overlay_view(rest, OverlayModel.CARD_SHOW, off=(), simple=False, idle=idle)
+        rest_view["card"]["reads"] = True
+        simple = dict(OverlayPresets.simple_show(), low=True)
+        # the Simple bar at the moment something is off: a hot processor
+        warm = self.overlay_view(t, simple, off=("c_temp",), simple=True, cause=self.cause_of("c_temp", {"c_temp": s["alert_cpu"]}))
+        return {"minimal": view(simple, True), "alert": warm,
+                "custom": view(own), "card": view(OverlayModel.CARD_SHOW),
+                "idle": rest_view}
 
     def sample_huds(self):
         """The same for the graph overlay: hud_view's form, with fixed lines."""
@@ -1737,26 +1803,21 @@ class Backend:
     def _sample_hud(self, prefix):
         S, items = self.settings, []
         realtime = S[prefix + "window"] == 0
-        n = int(Hud.REALTIME_SECONDS / Hud.REALTIME_SLOT) if realtime else self.HUD_POINTS
+        n = int(Hud.CAPSULE_SECONDS / Hud.REALTIME_SLOT) if realtime else self.HUD_POINTS
         accent, colors = Hud.theme(S[prefix + "theme"])
         for i, key in enumerate(S[prefix + "items"]):
             title, unit, fixed = Hud.ITEMS[key]
             c = colors[i % len(colors)]
-            it = {"key": key, "title": title, "unit": unit, "color": c, "late_ms": 0.0}
+            it = {"key": key, "title": title, "unit": unit, "color": c, "late_ms": 0.0, "off": False}
             if key == "fans":
                 lines = [{"name": f, "series": OverlaySample.series(f, n), "color": colors[(i + j) % len(colors)]}
                          for j, (f, _) in enumerate(OverlaySample.FANS)]
-                it["text"] = " / ".join("%d" % v for _, v in OverlaySample.FANS)
-            elif key == "g_temp":
-                lines = [{"name": "core", "series": OverlaySample.series("g_temp", n), "color": c},
-                         {"name": "hot spot", "series": OverlaySample.series("g_hot", n), "color": self.HOT_COLOR}]
-                it["text"] = "%d / %d" % (OverlaySample.LINES["g_temp"][0], OverlaySample.LINES["g_hot"][0])
+                it["text"] = "%d" % max(v for _, v in OverlaySample.FANS)
             else:
                 lines = [{"series": OverlaySample.series(key, n)}]
                 it["text"] = self._hud_text(key, OverlaySample.LINES[key][0])
             seen = [v for l in lines for v in l["series"]]
-            it.update(series=lines[0]["series"], lo=self._hud_text(key, min(seen)), hi=self._hud_text(key, max(seen)),
-                      max=fixed or self._nice_max(seen, 1000 if key == "fans" else self.HUD_FLOOR.get(key, 10)))
+            it.update(series=lines[0]["series"], max=fixed or self._nice_max(seen, 1000 if key == "fans" else self.HUD_FLOOR.get(key, 10)))
             if len(lines) > 1:
                 it["lines"] = lines
             items.append(it)
@@ -1764,6 +1825,7 @@ class Backend:
                 "end_ms": 0.0, "slot_ms": 1000.0, "delay_ms": 0.0}
 
     # ================================================= graph overlay (HUD)
+    LATE = 1.5                            # a sliding line waits this many readings, so it never runs out of them
     HUD_POINTS = 60                       # points per chart (the frame-time chart: 2x)
     HUD_FLOOR = {"fps": 60, "ft": 20, "g_pow": 40, "c_pow": 30}   # smallest scale top
 
@@ -1783,7 +1845,7 @@ class Backend:
 
     def hud_realtime(self):
         """Are fast readings (4 a second) needed now?"""
-        return self.graph_fast or any(self.settings[p + "window"] == 0 for p in self._hud_active())
+        return self.graph_fast or self.card_moving or any(self.settings[p + "window"] == 0 for p in self._hud_active())
 
     def hud_period(self):
         """Seconds between two graph-overlay readings."""
@@ -1831,15 +1893,17 @@ class Backend:
         if self.hud_realtime() and rest:
             self._hud_rest = now
             try:
-                use, temp, pw, clk, mem = self.gpu.read(self.HUD_FAST, nvml_only=True)
-                self._fast_more = {"g_clk": clk, "g_mem": list(mem) if mem else None}
-                if self.gpu.available:
-                    vals.update(g_use=use, g_temp=temp, g_pow=pw, g_hot=self.gpu.hot())
+                # only the dashboard's line of the CPU or the RAM: the graphics card is not woken for it
+                if self.graph_fast or self._hud_active() or self.settings["card_idle"] == "gpu":
+                    use, temp, pw, clk, mem = self.gpu.read(self.HUD_FAST, nvml_only=True)
+                    self._fast_more = {"g_clk": clk, "g_mem": list(mem) if mem else None}
+                    if self.gpu.available:
+                        vals.update(g_use=use, g_temp=temp, g_pow=pw, g_hot=self.gpu.hot())
                 # CPU usage from GetSystemTimes (own counters, one cheap call: CpuLoad), RAM from
                 # one call too: both really read 4 times a second
                 if self._hud_load is None:
                     self._hud_load = CpuLoad()
-                # a load is always over a span: the newest second, worked out 4 times a second
+                # a load is always over a span: the newest half second (1.42.0; a whole one came late to the line)
                 self._hud_cpu.append(self._hud_load.read())
                 vals["c_use"] = sum(self._hud_cpu) / len(self._hud_cpu)
                 vals["r_use"] = psutil.virtual_memory().percent
@@ -1988,30 +2052,9 @@ class Backend:
     def hud_wants_fans(self):
         return self.graph_fast or any("fans" in self.settings[p + "items"] for p in self._hud_active())
 
-    HOT_COLOR = "#ff5a4e"
-
-    def _hud_gpu_temp_item(self, s, raw, live, slots, colors, i):
-        """GPU temperature (1.30.0): the core and the hot spot (the hottest point of the chip) as two
-        lines and two numbers, "57 / 68"; a card that reports no hot spot keeps one line."""
-        core = list(s.get("g_temp") or [None] * slots)
-        hot = list(s.get("g_hot") or [None] * slots)
-        seen = [v["g_temp"] for _, v in raw if v.get("g_temp") is not None]
-        seen_h = [v["g_hot"] for _, v in raw if v.get("g_hot") is not None]
-        c = colors[i % len(colors)]
-        item = {"key": "g_temp", "title": "GPU temp", "unit": "°C", "series": core, "max": 100, "color": c,
-                "text": self._hud_text("g_temp", live.get("g_temp")),
-                "lo": self._hud_text("g_temp", min(seen)) if seen else "--",
-                "hi": self._hud_text("g_temp", max(seen + seen_h)) if seen else "--"}
-        if seen_h or live.get("g_hot") is not None:
-            item["text"] = "%s / %s" % (self._hud_text("g_temp", live.get("g_temp")), self._hud_text("g_temp", live.get("g_hot")))
-            item["lines"] = [{"name": "core", "series": core, "color": c},
-                             {"name": "hot spot", "series": hot, "color": self.HOT_COLOR}]
-            item["max"] = 110 if max(seen_h or [0]) > 95 else 100
-        return item
-
     def _hud_fans_item(self, s, raw, live, slots, colors, i):
-        """The graph overlay's fan chart: one line per fan (its own color), the speeds of all of
-        them as the value; a fan without a reading now shows "--"; no fans: "--" and no line."""
+        """The graph overlay's fan chart: one line per fan (its own color) and the fastest one's speed as
+        the value; no fans: "--" and no line."""
         now_list = live.get("fans") or []
         series = s.get("fans") or {}
         names = [n for n, _ in now_list] or sorted(series)
@@ -2021,12 +2064,11 @@ class Backend:
             seen += [v for v in ser if v is not None]
             lines.append({"name": OverlayModel.fan_label(n), "series": ser, "color": colors[(i + j) % len(colors)]})
         cur = dict(now_list)
-        text = " / ".join("--" if cur.get(n) is None else "%d" % round(cur[n]) for n in names) if names else "--"
-        lo, hi = (min(seen), max(seen)) if seen else (None, None)
+        turning = [cur[n] for n in names if cur.get(n) is not None]
+        text = "%d" % round(max(turning)) if turning else "--"          # 1.42.0: one number, the fastest fan's
         return {"key": "fans", "title": "Fans", "unit": "rpm", "text": text,
                 "series": lines[0]["series"] if lines else [None] * slots, "lines": lines,
                 "max": self._nice_max(seen, 1000),
-                "lo": "--" if lo is None else "%d" % lo, "hi": "--" if hi is None else "%d" % hi,
                 "color": colors[i % len(colors)]}
 
     @staticmethod
@@ -2081,14 +2123,14 @@ class Backend:
         The charts sit on fixed time slots (like the Graphs page): `extra` slots are kept
         outside the plot so a new point is already drawn before it scrolls into view;
         end_ms / slot_ms / delay_ms let the overlay scroll smoothly between readings.
-        lo / hi are the real lowest / highest readings of the span (not slot averages)."""
+        off: this one is off right now (watch_tick)."""
         S = self.settings
         realtime = S[prefix + "window"] == 0
-        sec = Hud.REALTIME_SECONDS if realtime else S[prefix + "window"]
+        sec = Hud.CAPSULE_SECONDS if realtime else S[prefix + "window"]
         n = int(sec / Hud.REALTIME_SLOT) if realtime else self.HUD_POINTS
         w = sec / n
         period = self.hud_period()            # readings come at the fastest overlay's pace
-        late = period * 1.5                                  # a reading may come this late
+        late = period * self.LATE                            # a reading may come this late
         extra = math.ceil((late + (self.slow_late() if realtime else 0)) / w) + 2
         now = time.time()
         latest = self.hud_hist.latest() or now
@@ -2112,22 +2154,15 @@ class Backend:
             if key == "fans":
                 items.append(self._hud_fans_item(s, raw, held, n + extra, colors, i))
                 continue
-            if key == "g_temp":
-                items.append(self._hud_gpu_temp_item(s, raw, held, n + extra, colors, i))
-                continue
             series = list(s.get(key) or [None] * (n + extra))
             seen = [v[key] for _, v in raw if v.get(key) is not None]
-            # the chart shows the slowest frames; the lowest is the best average, so the number (an
-            # average) lies between the two
-            low = [1000.0 / v["fps"] for _, v in raw if v.get("fps")] if key == "ft" else []
             items.append({"key": key, "title": title, "unit": unit,
                           "text": self._hud_text(key, calm.get(key, held.get(key))),
                           "series": series,
                           "max": fixed or self._nice_max(seen, self.HUD_FLOOR.get(key, 10)),
-                          "lo": self._hud_text(key, min(seen + low)) if seen else "--",
-                          "hi": self._hud_text(key, max(seen)) if seen else "--",
                           "color": colors[i % len(colors)]})
         for it in items:
+            it["off"] = it["key"] in self.off_now or it["key"] == "g_temp" and "g_hot" in self.off_now
             it["late_ms"] = self.slow_late() * 1000.0 if realtime and it["key"] in self.SLOW_KEYS else 0.0
         return {"items": items, "accent": accent, "window": sec, "realtime": realtime,
                 "points": n, "extra": extra, "end_ms": s["end_ms"], "slot_ms": w * 1000.0,
@@ -2480,7 +2515,7 @@ class Backend:
             g["sessions"].append({"id": s["id"], "when": self._when(s["start"]),
                                   "day": self.day_name(s["start"]), "day_fa": self.day_name(s["start"], True), "time": time.strftime("%H:%M", time.localtime(s["start"])),
                                   # 1.41.1: start - end and the length ("22:54 - 23:20 · 26 min")
-                                  "end": time.strftime("%H:%M", time.localtime(s["start"] + (s["duration"] or 0))),
+                                  "end": time.strftime("%H:%M", time.localtime((s.get("summary") or {}).get("end") or s["start"] + (s["duration"] or 0))),
                                   "dur": self.total_time(s["duration"]),
                                   "duration": SessionView.clock(s["duration"]),
                                   "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
@@ -2806,7 +2841,7 @@ class Backend:
             else:
                 i += 1
         return dict(lines, mins=max(1, round((t[-1] - t[0]) / 60)), end="%d:%02d" % divmod(int(t[-1] - t[0]), 60), c_max=top["c_temp"], g_max=top["g_temp"],
-                    drops=drops, heat=heat, timeline=(smart or {}).get("timeline") or [])
+                    drops=drops, heat=heat, gaps=[{"at": min(1.0, g["at"] / span), "text": SessionRecorder.gap_text(g)} for g in sm.get("gaps") or []], timeline=(smart or {}).get("timeline") or [])
 
     # ---- the share card of one session (1.41.0, share/ShareCard.qml): only measured numbers
     SHARE_LINK = "github.com/unrealhamed/Lmonitor"

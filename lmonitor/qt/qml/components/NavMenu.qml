@@ -300,8 +300,9 @@ Item {
                 Image { id: logo; x: nav.narrow ? (parent.width - width) / 2 : 6; y: 3; width: 24; height: 24; source: "../Lmonitor/logo_small.png"; sourceSize.width: 48; sourceSize.height: 48
                         transform: Scale { origin.x: 12; xScale: Tr.rtl ? -1 : 1 }          // the sidebar is mirrored in Persian; the logo is not
                         smooth: true; mipmap: true }
-                Text { visible: !nav.narrow; x: 39; anchors.verticalCenter: logo.verticalCenter; text: "Lmonitor"; color: Tokens.text
+                Text { id: brand; visible: !nav.narrow; x: 39; anchors.verticalCenter: logo.verticalCenter; text: "Lmonitor"; color: Tokens.text
                        font.family: Tokens.fontDisplay; font.pixelSize: 16; font.weight: Font.DemiBold }
+                BetaBadge { visible: !nav.narrow; anchors.left: brand.right; anchors.leftMargin: 8; anchors.verticalCenter: logo.verticalCenter }
             }
             Rectangle {                          // search (Ctrl+K): every page by name
                 id: searchBtn

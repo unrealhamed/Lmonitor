@@ -69,7 +69,7 @@ chk("PresentMon's display mode counted per frame", cnt and cnt[3] == {"Hardware:
 m.proc = None
 fake_cur = {"base": (0, 0.0, [0] * 4001, {}), "last": (300, 2070.0), "hist": cnt[2], "modes": cnt[3],
             "name": "game.exe", "start": time.time() - 70, "approx": False, "apps": {}, "scans": 0,
-            "c": c, "sid": None, "extra": {"overlay": True}}
+            "c": c, "sid": None, "acc": [0, 0.0, [0] * 4001, {}], "gaps": [], "shift": 0.0, "phist": [0] * 4001, "extra": {"overlay": True}}
 class G:
     def display_name(self): return "gpu"
 class Cpu:

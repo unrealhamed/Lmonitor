@@ -37,7 +37,7 @@ ALTS = {
     "net_unit": ["bits"], "ui_mode": [m for m in _T.UI_MODES if m != "light"], "ui_accent": [a[0] for a in _T.UI_ACCENTS if a[0] != "blue"],
     "language": ["fa"], "font": ["Cascadia Mono"],
     "weight": ["normal"], "label_weight": ["normal"], "value_color": [k for k, _, _ in _T.VALUE_COLORS if k != "white"],
-    "hud_items": [["fps", "c_use"]], "hud_pos": ["bl", "br", "tl"], "hud_size": ["s", "l"], "hud_layout": ["h"],
+    "hud_items": [["fps", "c_use"]], "hud_pos": ["bl", "br", "tl"], "hud_size": ["s", "l"], "bar_open": [True], "card_idle": ["gpu", "ram"],
     "hud_theme": ["toxic"], "hud_alpha": [30, 100],
     "hud_motion": ["calm"],
     "safe_mode": ["on", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "saver"],

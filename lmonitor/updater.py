@@ -22,7 +22,9 @@ import urllib.request
 from urllib.parse import urlparse
 
 REPO = "unrealhamed/Lmonitor"
-API = "https://api.github.com/repos/%s/releases/latest" % REPO
+# the list, not /releases/latest: while Lmonitor is in beta its releases are marked as pre-release, and GitHub leaves those out there
+API = "https://api.github.com/repos/%s/releases?per_page=20" % REPO
+PAGE = "https://github.com/%s/releases" % REPO
 MANIFEST = "lmonitor-update.json"
 # the release key's public half (tools/sign_release.py --new-key); the secret half never ships
 PUBLIC_KEY = "fec67974128841883ae59dbc34b0ea61d49c0b458eb60ad9c56e4972a1d7e768"
@@ -130,21 +132,25 @@ def fetch_manifest(tag, opener=_urlopen):
         return None
 
 
+def _newest(rels):
+    """The highest version of the public releases (pre-releases too), or {}."""
+    rels = [r for r in rels if not r.get("draft") and parse_version(r.get("tag_name", ""))]
+    return max(rels, key=lambda r: parse_version(r["tag_name"]), default={})
+
+
 def latest(current, opener=_urlopen):
+    listed = True
     try:
         with _get(API, opener) as r:
-            rel = json.loads(r.read(4 << 20).decode("utf-8"))
+            rel = _newest(json.loads(r.read(8 << 20).decode("utf-8")))
     except urllib.error.HTTPError as e:
-        if e.code not in (403, 429):                 # API limit (60/hour per IP): use the web redirect
+        if e.code not in (403, 429):                 # API limit (60/hour per IP): the page's own feed
             raise
-        with _get("https://github.com/%s/releases/latest" % REPO, opener) as r:
-            url = r.geturl()
-        tag = url.rsplit("/", 1)[-1]
-        name = "Lmonitor_Setup_%s.exe" % ".".join(map(str, parse_version(tag) or ()))
-        rel = {"tag_name": tag, "html_url": url, "assets": [{"name": name, "size": None,
-               "browser_download_url": "https://github.com/%s/releases/download/%s/%s" % (REPO, tag, name)}]}
+        with _get(PAGE + ".atom", opener) as r:
+            tags = re.findall(r"/releases/tag/([^\"'<>\s]+)", r.read(8 << 20).decode("utf-8", "replace"))
+        rel, listed = _newest([{"tag_name": t, "html_url": PAGE + "/tag/" + t} for t in tags]), False
     new, old = parse_version(rel.get("tag_name", "")), parse_version(current)
-    if rel.get("draft") or rel.get("prerelease") or not new or not old or new <= old:
+    if not new or not old or new <= old:
         return None
     # the signed manifest, when the release has one: exact size / SHA-256, mandatory or not
     tag = rel.get("tag_name", "")
@@ -156,6 +162,8 @@ def latest(current, opener=_urlopen):
         info.update(page=rel.get("html_url", "") or info["page"], notes=clean_notes(rel.get("body") or ""),
                     mandatory=is_mandatory(m, current), manifest=doc, signed=True)
         return info
+    if not listed:                                   # the feed also names bare tags: only a signed manifest proves a release
+        return None
     # no signed manifest: an optional update, and only with the installer OF THIS VERSION. (1.29.0
     # fix: a release tagged 1.29.0 that carried Lmonitor_Setup_1.28.2.exe was offered to 1.28.2,
     # which installed 1.28.2 again and was offered the same update again - an endless loop.)

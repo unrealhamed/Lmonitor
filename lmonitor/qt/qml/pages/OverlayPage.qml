@@ -24,10 +24,10 @@ Item {
     Component.onCompleted: backend.refreshSamples()
     function say(t) { var w = page.Window.window; if (w && w.toast) w.toast(t) }
     readonly property var looks: [
-        {key: "minimal", title: "Simple", note: "A thin bar with FPS and how hard your PC is working."},
+        {key: "minimal", title: "Simple", note: "A small FPS bar that opens when something goes wrong."},
         {key: "custom", title: "Custom", note: "A bar with the numbers you choose."},
-        {key: "card", title: "Dashboard", note: "FPS, CPU, GPU and RAM in one small box."},
-        {key: "graph", title: "Graph", note: "Moving graphs of the numbers you choose."}]
+        {key: "card", title: "Dashboard", note: "Rings for GPU, CPU and RAM, with a Frame time graph."},
+        {key: "graph", title: "Graph", note: "Small live graphs of the numbers you choose."}]
     readonly property string lookName: Tr.t((looks.filter(function (x) { return x.key === look })[0] || looks[0]).title)
     // one line per group of numbers: its icon and its name
     readonly property var groupInfo: ({FPS: ["game", "Frame rate"], GPU: ["gpu", "Graphics card"], CPU: ["chip", "Processor"],
@@ -97,26 +97,14 @@ Item {
     }
 
     // ---- the four pictures
-    component TileBar: Column {                  // a long flat bar stands in two or three lines, so it can be read
-        id: tb
-        property var model: null
-        property bool lines: page.s.layout === "v"           // one line for each part, under each other
-        readonly property var parts: {
-            var g = model && model.groups ? model.groups : [], out = [], n = 0
-            if (tb.lines || !g.length) return [model]
-            for (var i = 0; i < g.length; ++i) {
-                if (!out.length || n + g[i].items.length > 7) { out.push([]); n = 0 }
-                out[out.length - 1].push(g[i]); n += g[i].items.length
-            }
-            return out.map(function (x, i) { return {groups: x, graph: i === 0 ? tb.model.graph : null, graph_gap: 0, graph_ms: 0} })
-        }
-        spacing: 3
-        Repeater { model: tb.parts; OverlayBar { still: true; model: modelData; style: tb.lines ? Object.assign({}, backend.settings, {layout: "v"}) : backend.settings } }
-    }
-    Component { id: tileMin; TileBar { model: backend.sampleBars.minimal } }
-    Component { id: tileCustom; TileBar { lines: true; model: backend.sampleBars.custom } }        // always under each other: a long line was cut in two and too small to read
+    // the Simple bar twice: as it is most of the time, and at the moment something is off
+    Component { id: tileMin; Column { spacing: 0
+        Repeater { model: page.s.bar_open ? ["alert"] : ["minimal", "alert"]
+                   OverlayBar { still: true; model: backend.sampleBars[modelData]; style: backend.settings } } } }
+    // always under each other: a long line was too small to read here
+    Component { id: tileCustom; OverlayBar { still: true; model: backend.sampleBars.custom; style: Object.assign({}, backend.settings, {layout: "v"}) } }
     Component { id: tileCard; OverlayCard { still: true; model: backend.sampleBars.card; style: backend.settings } }
-    Component { id: tileHud; GraphHud { info: backend.sampleHuds[0]; animate: false; style: page.h; maxW: Screen.width - 32; maxH: Screen.height - 32 } }
+    Component { id: tileHud; GraphHud { info: backend.sampleHuds[0]; animate: false; style: page.h } }
 
     Flickable {
         id: flick
@@ -190,12 +178,22 @@ Item {
                 Column {                             // ---- the first column
                     id: one
                     width: work.w; spacing: 14
+                    Card {                           // the smart bar: what it does, and always open or not
+                        objectName: "smartBar"
+                        visible: page.look === "minimal"; width: parent.width; height: visible ? sbRows.height : 0
+                        Column { id: sbRows; width: parent.width
+                            Head { icon: "spark"; title: "A bar that speaks up when it matters"
+                                   note: "Most of the time you only see FPS and 1% Low. When something is off, like heat or a big FPS drop, it opens for a few seconds, shows why, and closes again." }
+                            ListRow { title: "Always open"; note: "All four numbers stay on the screen."
+                                      ToggleSwitch { checked: page.s.bar_open === true; onToggled: function (v) { backend.setSetting("bar_open", v) } } }
+                        }
+                    }
                     Card {                           // the bar: what it shows and in which order
                         objectName: "barShows"
-                        visible: page.look === "minimal" || page.look === "custom"
+                        visible: page.look === "custom" || page.look === "minimal" && page.s.bar_open === true      // the order counts only while all four are shown
                         width: parent.width; height: visible ? showsHead.height + lines.height + 10 : 0
-                        Head { id: showsHead; icon: "layers"; title: page.look === "minimal" ? "Order on the bar" : "What the overlay shows"
-                               note: page.look === "minimal" ? "The Simple bar always shows these four numbers. You can only change their order."
+                        Head { id: showsHead; icon: "layers"; title: page.look === "minimal" ? "Order when it is open" : "What the overlay shows"
+                               note: page.look === "minimal" ? "The arrows change which number comes first."
                                                              : "Click a number to show or hide it. The arrows change the order on the overlay." }
                         Item {
                             id: lines
@@ -278,7 +276,7 @@ Item {
                             ListRow { icon: "clock"; title: "How many seconds each graph shows"; noteLines: 3
                                       note: page.h.hud_window === 0 ? "New numbers come 4 times a second. Frame time shows the slowest frame, so you can see each Stutter."
                                                                     : "The last minute. Good for seeing when a game got slower."
-                                      Segmented { model: ["10 s", "1 min"]; index: page.h.hud_window === 60 ? 1 : 0
+                                      Segmented { model: ["6 s", "1 min"]; index: page.h.hud_window === 60 ? 1 : 0
                                                   onPicked: function (i) { backend.setHudSetting(0, "hud_window", i ? 60 : 0) } } }
                             ListRow { icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
                                       PosGrid { columns: 3; cells: ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.h.hud_pos || ""; at: page.hudRel
@@ -294,7 +292,10 @@ Item {
                             SliderItem { label: Tr.t("Dashboard size"); unit: "%"; from: 80; to: 160; step: 5; value: page.s.card_size; onMoved: function (v) { backend.setSetting("card_size", v) } }
                             SliderItem { label: Tr.t("Background"); unit: "%"; from: 0; to: 100; step: 5; value: page.s.card_alpha; onMoved: function (v) { backend.setSetting("card_alpha", v) } }
                             Item { width: parent.width; height: dNote.height + 12
-                                   Note { id: dNote; x: 16; width: parent.width - 32; text: Tr.t("At 0% only the numbers show, with a soft edge.") } }
+                                   Note { id: dNote; x: 16; width: parent.width - 32; text: Tr.t("At 0% only the numbers show, with a soft shadow so you can still read them.") } }
+                            ListRow { objectName: "idleRow"; icon: "graph"; title: "Graph when no game is open"; note: "In a game it always shows Frame time."
+                                      Segmented { model: ["CPU", "GPU", "RAM"]; index: ["cpu", "gpu", "ram"].indexOf(page.s.card_idle)
+                                                  onPicked: function (i) { backend.setSetting("card_idle", ["cpu", "gpu", "ram"][i]) } } }
                             ScreenRow {}
                         }
                     }
@@ -342,12 +343,12 @@ Item {
                             ListRow { objectName: "posRow"; icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
                                       PosGrid { columns: 3; cells: ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.s.pos; at: page.place      // dragged: the nearest spot
                                                 onPicked: function (v) { backend.setSetting("pos", v) } } }
-                            ListRow { icon: "overlay"; title: "Direction"; note: "Side by side, or one under the other."
+                            ListRow { visible: page.look === "custom"; icon: "overlay"; title: "Direction"; note: "Side by side, or one under the other."
                                       Segmented { model: ["Horizontal", "Vertical"]; index: page.s.layout === "v" ? 1 : 0; onPicked: function (i) { backend.setSetting("layout", i === 1 ? "v" : "h") } } }
                             SliderItem { label: Tr.t("Text size"); unit: " pt"; from: 8; to: 18; step: 1; value: page.s.text; onMoved: function (v) { backend.setSetting("text", v) } }
-                            SliderItem { label: Tr.t("Background"); unit: "%"; from: 40; to: 100; step: 5; value: page.s.alpha; onMoved: function (v) { backend.setSetting("alpha", v) } }
+                            SliderItem { label: Tr.t("Background"); unit: "%"; from: 0; to: 100; step: 5; value: page.s.alpha; onMoved: function (v) { backend.setSetting("alpha", v) } }
                             Item { width: parent.width; height: bNote.height + 12
-                                   Note { id: bNote; x: 16; width: parent.width - 32; text: Tr.t("It never goes below 40%, so the numbers stay easy to read.") } }
+                                   Note { id: bNote; x: 16; width: parent.width - 32; text: Tr.t("At 0% only the numbers show, with a soft shadow so you can still read them.") } }
                             ScreenRow {}
                         }
                     }
@@ -377,8 +378,6 @@ Item {
                                                     FocusRing { gap: 6 }
                                                     MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: backend.setHudSetting(0, "hud_theme", modelData.key) }
                                                 } } } }
-                            ListRow { title: "Layout"; Segmented { model: ["Column", "Row", "Grid"]; index: ["v", "h", "grid"].indexOf(page.h.hud_layout)
-                                                                   onPicked: function (i) { backend.setHudSetting(0, "hud_layout", ["v", "h", "grid"][i]) } } }
                             ListRow { title: "Size"; Segmented { model: ["Small", "Medium", "Large"]; index: ["s", "m", "l"].indexOf(page.h.hud_size)
                                                                  onPicked: function (i) { backend.setHudSetting(0, "hud_size", ["s", "m", "l"][i]) } } }
                             SliderItem { label: Tr.t("How solid the background is"); unit: "%"; from: 0; to: 100; step: 5; value: page.h.hud_alpha || 0
@@ -389,24 +388,7 @@ Item {
                             ScreenRow { graph: true }
                         }
                     }
-                    Note { visible: page.isGraph; x: 4; width: parent.width - 8; text: Tr.t("The graph does not change its size by itself, and your clicks go to the game.") }
-                    Card {                           // games with anti-cheat
-                        id: safeCard
-                        readonly property var safe: backend.overlayHints.safe
-                        visible: !page.isGraph; width: parent.width; height: visible ? safeCol.height : 0
-                        Column { id: safeCol; width: parent.width
-                            Head { icon: "shield"; title: "Games with anti-cheat"; note: "Some games (Warzone, Valorant, Fortnite...) do not like programs that read sensors." }
-                            ListRow { first: true; title: "Safe mode"
-                                      note: safeCard.safe.active ? Tr.line(Tr.t("Active now") + (safeCard.safe.game ? "  ·  " + safeCard.safe.game : "")) : Tr.t("Not active now")
-                                      Segmented { model: ["Automatic", "Always on", "Off"]; index: ["auto", "always", "off"].indexOf(page.s.safe_mode)
-                                                  onPicked: function (i) { backend.setSetting("safe_mode", ["auto", "always", "off"][i]) } } }
-                            Item { width: parent.width; height: safeN.height + 16
-                                   Note { id: safeN; x: 16; y: 2; width: parent.width - 32
-                                          text: Tr.t(page.s.safe_mode === "off" ? "Every sensor is read in every game. No program can promise what an anti-cheat accepts."
-                                                     : page.s.safe_mode === "always" ? "The CPU's temperature, power and speed are never read in any game."
-                                                     : "While such a game is open, the CPU's temperature, power and speed show \"—\". FPS, GPU, RAM and the overlay keep working.") } }
-                        }
-                    }
+                    Note { visible: page.isGraph; x: 4; width: parent.width - 8; text: Tr.t("The graphs move together as one piece, and your clicks go to the game.") }
                     Card {                           // readings this PC does not give the overlay, each with its reason
                         id: gaps
                         objectName: "missingRow"
@@ -423,6 +405,24 @@ Item {
                                           Text { text: Tr.t(modelData.t); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                                           WhyDot { kind: modelData.k; missing: true; anchors.verticalCenter: parent.verticalCenter } }
                                 } }
+                        }
+                    }
+                    Card {                           // games with anti-cheat
+                        id: safeCard
+                        parent: page.look === "minimal" && page.s.bar_open !== true ? one : two      // beside the few settings of Simple: two columns of about one height
+                        readonly property var safe: backend.overlayHints.safe
+                        visible: !page.isGraph; width: parent.width; height: visible ? safeCol.height : 0
+                        Column { id: safeCol; width: parent.width
+                            Head { icon: "shield"; title: "Games with anti-cheat"; note: "Some games (Warzone, Valorant, Fortnite...) do not like programs that read sensors." }
+                            ListRow { first: true; title: "Safe mode"
+                                      note: safeCard.safe.active ? Tr.line(Tr.t("Active now") + (safeCard.safe.game ? "  ·  " + safeCard.safe.game : "")) : Tr.t("Not active now")
+                                      Segmented { model: ["Automatic", "Always on", "Off"]; index: ["auto", "always", "off"].indexOf(page.s.safe_mode)
+                                                  onPicked: function (i) { backend.setSetting("safe_mode", ["auto", "always", "off"][i]) } } }
+                            Item { width: parent.width; height: safeN.height + 16
+                                   Note { id: safeN; x: 16; y: 2; width: parent.width - 32
+                                          text: Tr.t(page.s.safe_mode === "off" ? "Every sensor is read in every game. No program can promise what an anti-cheat accepts."
+                                                     : page.s.safe_mode === "always" ? "The CPU's temperature, power and speed are never read in any game."
+                                                     : "While such a game is open, the CPU's temperature, power and speed show \"—\". FPS, GPU, RAM and the overlay keep working.") } }
                         }
                     }
                 }

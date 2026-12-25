@@ -26,11 +26,15 @@ Flickable {
             Column {
                 id: info
                 x: 118; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 142; spacing: 3
-                Text { text: "Lmonitor"; color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 20; font.weight: Font.DemiBold }
+                Row { spacing: 9
+                      Text { text: "Lmonitor"; color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 20; font.weight: Font.DemiBold }
+                      BetaBadge { anchors.verticalCenter: parent.verticalCenter } }
                 Text { text: Tr.line(Tr.t("Version ") + backend.version); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 10 }
                 Item { width: 1; height: 2 }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.2; lineHeight: 1.15
                        text: Tr.t("Lmonitor shows how your PC is doing: FPS, temperatures, RAM and internet. You can see them on top of your games, and it keeps a record of every game you play.") }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2; lineHeight: 1.15
+                       text: Tr.t("Lmonitor is in beta: updates may come often and without much notice.") }
                 Row { spacing: 8
                       Text { text: Tr.t("Made by unrealhamed, a new developer, together with Claude."); color: Tokens.dim
                              font.family: Tokens.font; font.pointSize: 8.4 }

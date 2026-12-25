@@ -36,6 +36,7 @@ Item {
     property var drops: []
     property color dropColor: Tokens.danger
     property int hot: -1                    // 1.42.0: the drop that is pointed out (its place in drops)
+    property var gaps: []                   // 1.42.0: [{at, text: [en, fa]}]: here the game was closed for a moment
     property real level: -1                 // < 0: no dashed line
     property color levelColor: Tokens.text
     // up to this many readings missing in a row (a program drew nothing new for a moment) are joined by
@@ -155,6 +156,18 @@ Item {
                             color: root.dropColor; opacity: 0.20 }
                 Rectangle { x: parent.on ? -1 : 0; width: parent.on ? 3 : 1; height: parent.height; color: root.dropColor; opacity: parent.on ? 1 : 0.6 }
                 Rectangle { x: -4; y: -4; width: 9; height: 9; radius: 4.5; color: root.dropColor; border.width: 2; border.color: Tokens.card }
+            }
+        }
+        Repeater {                              // closed and opened again: a dashed line with a few words
+            model: root.gaps || []
+            Item {
+                x: Math.round(modelData.at * root.plotW); height: root.plotH
+                Column { y: 26; spacing: 4; Repeater { model: Math.ceil(Math.max(0, root.plotH - 26) / 8); Rectangle { width: 1; height: 4; color: Tokens.sub } } }
+                Rectangle {
+                    x: Math.max(-parent.x, Math.min(root.plotW - parent.x - width, -width / 2)); y: 4
+                    width: gapT.width + 14; height: 20; radius: 10; color: Tokens.card; border.width: 1; border.color: Tokens.lineStrong
+                    Text { id: gapT; anchors.centerIn: parent; text: Tr.lang === "fa" ? Tr.line(modelData.text[1]) : modelData.text[0]; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8 }
+                }
             }
         }
         MouseArea {

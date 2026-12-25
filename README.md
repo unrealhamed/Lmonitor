@@ -9,7 +9,8 @@
 <p align="center"><b>See what is really happening inside your laptop or PC - drawn part by part, live, and over your games.</b></p>
 
 <p align="center">
-  <a href="https://github.com/unrealhamed/Lmonitor/releases/latest"><img src="https://img.shields.io/github/v/release/unrealhamed/Lmonitor?label=download&color=2f6fed" alt="Latest release"></a>
+  <a href="https://github.com/unrealhamed/Lmonitor/releases"><img src="https://img.shields.io/github/v/release/unrealhamed/Lmonitor?include_prereleases&label=download&color=2f6fed" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/status-beta-f0a030" alt="Beta">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 and 11">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/unrealhamed/Lmonitor" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/language-English%20%7C%20Persian-555" alt="English and Persian">
@@ -18,6 +19,8 @@
 <p align="center">
   <img src="docs/screenshots/hero-intro.gif" width="900" alt="Lmonitor starting: the logo, the laptop's brand, the laptop opens and its cooling is drawn with live numbers on the Home page">
 </p>
+
+> **Beta:** Lmonitor is in beta: updates may come often and without much notice.
 
 ## Why Lmonitor
 
@@ -68,7 +71,7 @@ Screenshots from Lmonitor 1.42.0 on the author's laptop (ASUS TUF Gaming F15, RT
 
 ## Download and install
 
-<p><a href="https://github.com/unrealhamed/Lmonitor/releases/latest"><b>⬇ Download the latest Lmonitor</b></a> - <code>Lmonitor_Setup_x.y.z.exe</code></p>
+<p><a href="https://github.com/unrealhamed/Lmonitor/releases"><b>⬇ Download the latest Lmonitor</b></a> - <code>Lmonitor_Setup_x.y.z.exe</code></p>
 
 1. Run the installer. Keep **Install the PawnIO driver** ticked (it is only offered when PawnIO is not installed yet).
 2. Start Lmonitor and choose **Yes** when Windows asks for administrator rights.

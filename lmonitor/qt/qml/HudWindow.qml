@@ -19,25 +19,15 @@ Window {
 
     GraphHud {
         id: hudView
-        animate: w.visible              // hidden (off / F9): its scroll clock stops
+        animate: w.visible && !Motion.still      // hidden (off / F9), Lite mode, Power saver: its scroll clock stops
         info: backend.huds[w.slot] || ({items: [], accent: "#35d6ff"})
         style: backend.hudStyles[w.slot] || ({})
-        maxW: Screen.width - 32; maxH: Screen.height - 32       // HUD_MARGIN of overlay.py on both sides
     }
-    Rectangle {                         // outline + grip while it can be dragged
-        anchors.fill: parent
+    Rectangle {                         // one outline around all the capsules while they can be dragged
+        x: hudView.margin - 4; y: hudView.margin - 4; width: hudView.glassW + 8; height: hudView.glassH + 8
         visible: w.st.grab
-        color: "transparent"
-        border.width: 2
-        border.color: hudView.accent
-        Rectangle {
-            width: parent.width; height: 6
-            color: hudView.accent
-            Row {
-                anchors.centerIn: parent; spacing: 4
-                Repeater { model: 5; Rectangle { width: 3; height: 3; radius: 2; color: "#101014" } }
-            }
-        }
+        color: "transparent"; radius: 19
+        border.width: 2; border.color: Tokens.cyan
     }
     MouseArea {
         anchors.fill: parent

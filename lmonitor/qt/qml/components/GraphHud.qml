@@ -2,14 +2,13 @@ import QtQuick
 import Lmonitor
 import "."                      // components/Text.qml: upright text in Persian
 
-// The graph overlay ("HUD"): small live charts for gaming. Used by the real overlay
-// window AND the settings preview, so the preview looks as in the game (there with sample lines, animate: false).
-// info:  {items: [{key, title, unit, text, series, max, lo, hi, color}], accent}
+// The graph overlay (1.42.0: capsules). One capsule for each chart - its name, its line, its number - under each other, with
+// nothing behind them; they are one window, so they move together. What is off: a soft orange glow behind that capsule only,
+// and its line and number turn orange. Used by the real overlay window AND the settings preview (sample lines, animate: false).
+// info:  {items: [{key, title, unit, text, series, lines, max, color, off}], accent}
 // style: backend.settings (hud_* keys)
-// Motion "smooth": a new reading is drawn outside the plot and slides in at a constant
-// speed (the picture is only moved per frame, it is painted again only when new numbers
-// arrive). Motion "saver": one step per reading, nothing moves in between.
-// Its size comes from the settings only (it never resizes itself over a game).
+// Motion "smooth": a new reading is drawn outside the plot and slides in at a constant speed (SlidePlot), one step with every picture of
+// Qt's own beat (qt/pace.py): a timer of 33 ms fell between two beats, and its steps were uneven. Motion "saver": one step per reading. Its size comes from the settings only.
 Item {
     id: hud
     // Persian: inside the mirrored main window this turns itself back, so time runs left to right
@@ -22,10 +21,9 @@ Item {
     property var info: ({items: [], accent: "#35d6ff"})
     property var style: ({})
     readonly property var keys: style.hud_items || []
-    readonly property int count: Math.max(1, keys.length)
     readonly property string size: style.hud_size || "m"
-    readonly property string layout: style.hud_layout || "v"
     readonly property color accent: info && info.accent ? info.accent : "#35d6ff"
+    readonly property color warm: "#ffb14a"
     readonly property real alpha: (style.hud_alpha === undefined ? 65 : style.hud_alpha) / 100
     property bool animate: true                          // false: never move (hidden page)
     readonly property bool smooth: (style.hud_motion || "smooth") === "smooth" && animate
@@ -35,197 +33,65 @@ Item {
     readonly property real endMs: info && info.end_ms ? info.end_ms : 0
     readonly property real delayMs: info && info.delay_ms ? info.delay_ms : 0
     property real nowMs: 0
-    // One clock for every chart of the overlay: about 60 steps a second, so the lines glide (1.40.0;
-    // before, a slow line moved in steps of 0.7 px). "Power saver" moves only with new readings.
-    // (a slow line - a long time span - needs fewer steps: never more than a third of a pixel at once, 1.42.0)
-    readonly property int tickMs: Clock.lowEnd ? 33 : Math.max(16, Math.min(40, 0.33 * slotMs * (points - 1) / Math.max(1, tileW)))
-    Timer {
-        interval: hud.tickMs; repeat: true
+    FrameAnimation {                                     // one clock for every chart of the overlay
         running: hud.smooth && hud.visible
         onTriggered: hud.nowMs = Date.now()
     }
 
-    readonly property real k: size === "s" ? 0.8 : size === "l" ? 1.3 : 1.0
-    readonly property real pad: Math.round(10 * k)
-    readonly property real gap: Math.round(8 * k)
-    readonly property real tileW: Math.round(220 * k)
-    readonly property real valuePx: Math.round(24 * k)
-    readonly property real titlePx: Math.max(9, Math.round(10 * k))
-    readonly property real chartH: Math.round(40 * k)
-    readonly property real headH: valuePx + titlePx + 6
-    readonly property real tileH: headH + chartH + 4
-    // 1.42.0: any number of charts: what does not fit on the screen goes into the next column (or row)
-    property real maxW: 100000
-    property real maxH: 100000
-    readonly property int fitC: Math.max(1, Math.floor((maxW - 2 * pad + gap) / (tileW + gap)))
-    readonly property int fitR: Math.max(1, Math.floor((maxH - 2 * pad + gap) / (tileH + gap)))
-    readonly property int cols: layout === "h" ? Math.min(fitC, count)
-                                : Math.min(fitC, Math.max(layout === "grid" ? Math.min(2, count) : 1, Math.ceil(count / fitR)))
-    readonly property int rows: Math.ceil(count / cols)
-    readonly property bool down: layout === "v"          // a column is filled from top to bottom
-    implicitWidth: cols * tileW + (cols - 1) * gap + 2 * pad
-    implicitHeight: rows * tileH + (rows - 1) * gap + 2 * pad
+    readonly property real k: size === "s" ? 0.85 : size === "l" ? 1.35 : 1.0
+    function px(v) { return Math.round(v * k) }
+    readonly property int margin: px(12)                 // room for the shadow and the glow
+    readonly property int gap: px(5)
+    readonly property int capH: px(30)
+    readonly property real glassX: margin
+    readonly property real glassW: px(248)
+    readonly property real glassH: Math.max(1, keys.length) * (capH + gap) - gap
+    implicitWidth: glassW + 2 * margin
+    implicitHeight: glassH + 2 * margin
     width: implicitWidth; height: implicitHeight
-
-    readonly property string numFont: "Bahnschrift"     // Windows' condensed "DIN" face
-    readonly property string labelFont: Tokens.font
 
     // one entry per chosen chart, even before the first numbers arrive
     function itemFor(i) {
         var list = info && info.items ? info.items : []
         for (var j = 0; j < list.length; ++j) if (list[j].key === keys[i]) return list[j]
-        return {key: keys[i], title: "", unit: "", text: "--", series: [], max: 100, lo: "--", hi: "--",
-                color: accent}
+        return {key: keys[i], title: "", unit: "", text: "--", series: [], max: 100, color: accent, off: false}
     }
 
-    // ---- panel
-    Rectangle {
-        anchors.fill: parent
-        radius: 12                               // 1.41.0: one clean look for every graph overlay
-        color: Qt.rgba(0.02, 0.025, 0.04, hud.alpha)
-        border.width: 1
-        border.color: Qt.rgba(hud.accent.r, hud.accent.g, hud.accent.b, 0.18)
-    }
-
-    // ---- tiles
     Repeater {
         model: hud.keys.length
         Item {
             id: tile
             readonly property var it: hud.itemFor(index)
-            readonly property int col: hud.down ? Math.floor(index / hud.rows) : index % hud.cols
-            readonly property int row: hud.down ? index % hud.rows : Math.floor(index / hud.cols)
-            readonly property color c: it.color || hud.accent
-            x: hud.pad + col * (hud.tileW + hud.gap)
-            y: hud.pad + row * (hud.tileH + hud.gap)
-            width: hud.tileW; height: hud.tileH
-
-            Rectangle {                          // separator between stacked tiles
-                visible: tile.row > 0
-                y: -hud.gap / 2; width: parent.width; height: 1
-                color: Qt.rgba(1, 1, 1, 0.08)
+            readonly property bool off: it.off === true
+            readonly property color c: off ? hud.warm : it.color || hud.accent
+            x: hud.margin; y: hud.margin + index * (hud.capH + hud.gap); z: off ? -1 : 0       // its glow stays behind the others
+            width: hud.glassW; height: hud.capH
+            OverlayGlass { anchors.fill: parent; radius: height / 2; k: hud.k; alpha: hud.alpha; alarm: tile.off; still: !hud.animate }
+            OverlayText {
+                x: hud.px(13); width: hud.px(74); anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
+                text: Tr.t(tile.it.title || ""); color: tile.c; glass: hud.alpha
+                font.family: Tr.lang === "fa" ? Tokens.font : "Cascadia Mono"; font.pixelSize: hud.px(11); font.weight: Font.Bold
             }
-            Text {
-                x: 0; y: 0
-                text: Tr.t(tile.it.title || "").toUpperCase()
-                color: Qt.rgba(1, 1, 1, 0.62)
-                font.family: hud.labelFont; font.pixelSize: hud.titlePx; font.bold: true
-                font.letterSpacing: Tr.lang === "fa" ? 0 : 1.2          // spacing pulls Persian letters apart
+            SlidePlot {
+                objectName: "hudPlot" + index        // read by the smoothness test
+                x: hud.px(92); width: hud.px(84); height: hud.px(18); anchors.verticalCenter: parent.verticalCenter
+                series: tile.it.series || []; lines: tile.it.lines || null     // fans: one line per fan
+                max: tile.it.max || 100; ink: tile.c; plain: tile.off; lineWidth: 1.5 * hud.k
+                points: hud.points; extra: hud.extra; slotMs: hud.slotMs; endMs: hud.endMs; delayMs: hud.delayMs + (tile.it.late_ms || 0)
+                nowMs: hud.nowMs; moving: hud.smooth
             }
-            Row {                                // fans: which line is which fan
-                visible: !!(tile.it.lines && tile.it.lines.length > 1)
-                anchors.right: parent.right; y: hud.titlePx + 3 + Math.round(hud.valuePx * 0.15); spacing: 6
-                Repeater {
-                    model: tile.it.lines || []
-                    Row { spacing: 3
-                          Rectangle { width: 6; height: 6; radius: 3; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                          Text { text: Tr.t(modelData.name); color: Qt.rgba(1, 1, 1, 0.62); font.family: hud.labelFont
-                                 font.pixelSize: hud.titlePx } }
-                }
+            OverlayText {                            // no reading: one quiet dash
+                id: num
+                readonly property bool none: String(tile.it.text) === "--"
+                anchors.right: unit.left; anchors.verticalCenter: parent.verticalCenter
+                text: none ? "\u2014" : tile.it.text; color: tile.off ? hud.warm : none ? Qt.rgba(1, 1, 1, 0.5) : "white"; glass: hud.alpha
+                font.pixelSize: hud.px(13); font.weight: Font.DemiBold
             }
-            Text {                               // min / max of what the chart shows
-                anchors.right: parent.right; y: 0
-                visible: tile.it.lo !== "--" && tile.it.hi !== "--"      // nothing measured: no empty "-- --"
-                text: "▼" + tile.it.lo + "  ▲" + tile.it.hi
-                color: Qt.rgba(1, 1, 1, 0.42)
-                font.family: hud.numFont; font.pixelSize: hud.titlePx
-            }
-            Row {
-                y: hud.titlePx + 3; spacing: 4
-                Text {
-                    text: String(tile.it.text).replace(/--/g, "\u2014")      // no reading: one quiet dash
-                    color: tile.it.text === "--" ? Qt.rgba(1, 1, 1, 0.4) : "white"
-                    font.family: hud.numFont; font.bold: true
-                    font.pixelSize: tile.it.lines && tile.it.lines.length > 1 ? Math.round(hud.valuePx * 0.78) : hud.valuePx
-                }
-                Text {
-                    anchors.baseline: parent.children[0].baseline
-                    text: tile.it.unit === "%" ? "%" : (tile.it.unit || "")
-                    color: tile.c
-                    font.family: hud.numFont; font.pixelSize: Math.round(hud.valuePx * 0.5); font.bold: true
-                }
-            }
-            Item {                                   // the plot: a still grid + a sliding line
-                id: plot
-                y: hud.headH + 2; width: parent.width; height: hud.chartH
-                clip: true
-                Repeater {
-                    model: 3
-                    Rectangle { width: plot.width; height: 1; color: Qt.rgba(1, 1, 1, 0.07)
-                                y: Math.round(index * (plot.height - 1) / 2) }
-                }
-                readonly property real step: hud.points > 1 ? width / (hud.points - 1) : width
-                property real drawnEnd: 0            // end_ms of the picture on screen
-                Canvas {
-                    id: cv
-                    objectName: "hudPlot" + index     // read by the smoothness test
-                    readonly property real smoothPos: plot.drawnEnd <= 0 ? 0 : x - plot.step * hud.extra - plot.step * (plot.drawnEnd % 1e7) / hud.slotMs
-                    readonly property real minX: plot.width - width
-                    readonly property real restX: -hud.extra * plot.step   // newest point at the right edge
-                    x: !hud.smooth || plot.drawnEnd <= 0 ? Math.max(minX, restX)
-                       : Math.min(0, Math.max(minX, -plot.step * ((hud.nowMs - hud.delayMs - (tile.it.late_ms || 0) - plot.drawnEnd) / hud.slotMs + hud.extra)))
-                    width: plot.width + (hud.extra + 1) * plot.step; height: plot.height
-                    renderStrategy: Canvas.Immediate   // picture and position change in the same frame
-                    readonly property var vals: tile.it.series || []
-                    readonly property var lines: tile.it.lines || null     // fans: one line per fan
-                    onValsChanged: requestPaint()
-                    onLinesChanged: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                    Connections { target: hud; function onAccentChanged() { cv.requestPaint() } }
-                    onPaint: {
-                        plot.drawnEnd = hud.endMs
-                        var ctx = getContext("2d")
-                        ctx.reset()
-                        var all = lines && lines.length ? lines : [{series: vals, color: tile.c}]
-                        for (var L = 0; L < all.length; ++L)
-                            drawLine(ctx, all[L].series || [], all[L].color, all.length === 1)
-                    }
-                    function drawLine(ctx, v, c, area) {
-                        if (typeof c === "string") c = Qt.lighter(c, 1.0)     // a "#rrggbb" from Python
-                        var H = height, n = v.length, st = plot.step
-                        var mx = tile.it.max > 0 ? tile.it.max : 100
-                        if (n < 2) return
-                        var pts = []
-                        for (var i = 0; i < n; ++i) {
-                            var x = v[i]
-                            pts.push(x === null || x === undefined ? null
-                                     : [i * st, H - 1.5 - Math.min(Math.max(x, 0), mx) / mx * (H - 3)])
-                        }
-                        var segs = [], seg = []
-                        for (var p = 0; p < pts.length; ++p) {
-                            if (pts[p] === null) { if (seg.length > 1) segs.push(seg); seg = [] }
-                            else seg.push(pts[p])
-                        }
-                        if (seg.length > 1) segs.push(seg)
-                        for (var s = 0; s < segs.length; ++s) {
-                            var sg = segs[s]
-                            if (area) {
-                            ctx.beginPath(); ctx.moveTo(sg[0][0], H)              // area
-                            for (var a = 0; a < sg.length; ++a) ctx.lineTo(sg[a][0], sg[a][1])
-                            ctx.lineTo(sg[sg.length - 1][0], H); ctx.closePath()
-                            var gr = ctx.createLinearGradient(0, 0, 0, H)
-                            gr.addColorStop(0, Qt.rgba(c.r, c.g, c.b, 0.22))
-                            gr.addColorStop(1, Qt.rgba(c.r, c.g, c.b, 0))
-                            ctx.fillStyle = gr; ctx.fill()
-                            }
-                            var passes = [[1.6, 1]]                                         // the line
-                            for (var q = 0; q < passes.length; ++q) {
-                                ctx.beginPath(); ctx.moveTo(sg[0][0], sg[0][1])
-                                for (var b = 1; b < sg.length; ++b) ctx.lineTo(sg[b][0], sg[b][1])
-                                ctx.strokeStyle = Qt.rgba(c.r, c.g, c.b, passes[q][1])
-                                ctx.lineWidth = passes[q][0]; ctx.lineJoin = "round"; ctx.lineCap = "round"
-                                ctx.stroke()
-                            }
-                        }
-                        var lastP = null                                         // the newest point
-                        for (var r = pts.length - 1; r >= 0 && lastP === null; --r) lastP = pts[r]
-                        if (lastP !== null) {
-                            ctx.fillStyle = "white"
-                            ctx.beginPath(); ctx.arc(lastP[0], lastP[1], 2.2, 0, 2 * Math.PI); ctx.fill()
-                        }
-                    }
-                }
+            OverlayText {
+                id: unit
+                anchors.right: parent.right; anchors.rightMargin: hud.px(13); anchors.baseline: num.baseline
+                text: num.none ? "" : (tile.it.unit === "%" || tile.it.unit === "°C" || !tile.it.unit ? "" : " ") + (tile.it.unit || "")
+                color: tile.off ? hud.warm : Qt.rgba(1, 1, 1, 0.66); glass: hud.alpha; font.pixelSize: hud.px(9.5)
             }
         }
     }

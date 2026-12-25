@@ -11,7 +11,8 @@
 <p align="center"><b>ببین داخل لپ‌تاپ یا رایانه‌ی گیمینگت واقعاً چه خبر است - قطعه به قطعه، زنده، و روی بازی‌هایت.</b></p>
 
 <p align="center">
-  <a href="https://github.com/unrealhamed/Lmonitor/releases/latest"><img src="https://img.shields.io/github/v/release/unrealhamed/Lmonitor?label=download&color=2f6fed" alt="آخرین نسخه"></a>
+  <a href="https://github.com/unrealhamed/Lmonitor/releases"><img src="https://img.shields.io/github/v/release/unrealhamed/Lmonitor?include_prereleases&label=download&color=2f6fed" alt="آخرین نسخه"></a>
+  <img src="https://img.shields.io/badge/status-beta-f0a030" alt="بتا">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="ویندوز ۱۰ و ۱۱">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/unrealhamed/Lmonitor" alt="مجوز MIT"></a>
   <img src="https://img.shields.io/badge/language-English%20%7C%20Persian-555" alt="انگلیسی و فارسی">
@@ -20,6 +21,8 @@
 <p align="center">
   <img src="docs/screenshots/hero-intro.gif" width="900" alt="شروع Lmonitor: لوگو، برند لپ‌تاپ، لپ‌تاپ باز می‌شود و خنک‌کننده‌اش با عددهای زنده در صفحه‌ی خانه کشیده می‌شود">
 </p>
+
+> **بتا:** Lmonitor فعلاً بتا است؛ ممکن است آپدیت‌های زیاد و ناگهانی برایش منتشر شود.
 
 ## چرا Lmonitor
 
@@ -71,7 +74,7 @@
 
 ## دانلود و نصب
 
-<p><a href="https://github.com/unrealhamed/Lmonitor/releases/latest"><b>⬇ دانلود آخرین نسخه‌ی Lmonitor</b></a> - فایل <code>Lmonitor_Setup_x.y.z.exe</code></p>
+<p><a href="https://github.com/unrealhamed/Lmonitor/releases"><b>⬇ دانلود آخرین نسخه‌ی Lmonitor</b></a> - فایل <code>Lmonitor_Setup_x.y.z.exe</code></p>
 
 1. نصب‌کننده را اجرا کن. تیک **Install the PawnIO driver** را نگه دار (فقط وقتی PawnIO نصب نیست نشان داده می‌شود).
 2. Lmonitor را باز کن و وقتی ویندوز دسترسی مدیر خواست، **Yes** را بزن.

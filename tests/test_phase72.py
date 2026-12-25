@@ -27,11 +27,12 @@ chk("card keys: exactly the picture's values",
 chk("card show: only those, all of them",
     all(OM.CARD_SHOW[k] == (k in OM.CARD_KEYS) for k in E.Metrics.KEYS))
 class St(dict):
+    data = property(lambda s: dict(E.Settings.DEFAULTS, **s))
     show = {k: (k == "n_down") for k in E.Metrics.KEYS}
 st = St(ov_design="card")
 om = OM(st, None, None, None, None)
 chk("card design: the bar's choice is ignored", om.show is OM.CARD_SHOW)
-st["ov_design"] = "bar"
+st["ov_design"] = "bar"; st["ov_preset"] = "custom"
 chk("bar design: the user's choice", om.show is st.show)
 src = engine_source()
 chk("need() and system() follow the design", "self.show" in src.split("def need")[1].split("def ")[0])
@@ -41,14 +42,15 @@ from lmonitor.engine import Metrics, Theme
 s = St(order=Metrics.default_order(), ov_design="card")
 fake = types.SimpleNamespace(settings=s, value_hex=Backend.value_hex, overlay_parts=Backend.overlay_parts,
                              group_colors=lambda: {"FPS": Theme.WHITE, "GPU": "#76b900", "CPU": "#0071c5",
-                                                   "RAM": Theme.GRAY, "NET": Theme.NET_COLOR, "FAN": Theme.FAN_COLOR})
+                                                   "RAM": Theme.GRAY},
+                             overlay_model=types.SimpleNamespace(simple=False), fps=types.SimpleNamespace(alive=True), off_now=set())
 T = {"fps": ("120", None), "ft": ("8.3 ms", None), "c_use": ("88%", None), "c_temp": ("67°C", None),
      "g_use": ("69%", None), "g_temp": ("63°C", None), "r_use": ("27%", None), "r_amt": ("4.3/16GB", None),
      "__graph": [8.3, 8.1, 17.0, 8.4, 8.2]}
 view = Backend.overlay_view(fake, T)
 chk("overlay_view: a card dict with the picture's values",
     view.get("card") == {"fps": "120", "ft": "8.3 ms", "c_temp": "67°C", "c_use": "88%", "g_temp": "63°C",
-                         "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB"})
+                         "g_use": "69%", "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True, "idle": None})
 chk("overlay_view: missing values are one dash", Backend.overlay_view(fake, {})["card"]["g_temp"] == "\u2014")
 
 # ---- 2. the card renders like the picture
@@ -83,27 +85,29 @@ def render(model):
     while time.time() - t0 < 0.6: app.processEvents()
     items = walk(r)
     texts = [i.property("text") for i in items if isinstance(i.property("text"), str) and i.isVisible()]
-    rings = [(i.property("frac"), i.property("tone").name(), i.property("missing")) for i in items
-             if i.property("frac") is not None and i.property("tone") is not None and i.isVisible()]
-    return v, r, errs, texts, rings
+    return v, r, errs, texts, sorted(round(i.property("shown"), 2) for i in items if i.property("shown") is not None and i.property("aim") is not None)
 
 v1, r, errs, texts, rings = render(view)
 chk("card loads with no QML errors", r is not None and not errs)
 if r is not None:
-    chk("card size: fixed (1.31.4: 176 x 104 at 100%)", (r.property("implicitWidth"), r.property("implicitHeight")) == (176, 104))
-    for want in ("FPS", "120", "8.3 ms", "CPU", "GPU", "RAM", "67°", "88%", "63°", "69%", "4.3G"):
+    chk("card size at 100 %: 212 x 150 and its margin (1.42.0)", (r.property("implicitWidth"), r.property("implicitHeight")) == (236, 174))
+    for want in ("FPS", "120", "8.3 ms", "CPU", "GPU", "RAM", "88%", "69%", "27%", "Frame time"):
         chk("card shows " + want, want in texts)
-    chk("only the picture's rows (no NET / FAN / clocks)", not any(t in texts for t in ("NET", "FAN", "VRAM", "MHz")))
-    chk("three rings (1.31.4: loads and RAM)", len(rings) == 3)
-    fr = sorted(round(f, 2) for f, _, _ in rings)
-    chk("ring fills: loads, RAM as % of all memory", fr == [0.27, 0.69, 0.88])
-    tones = {round(f, 2): c for f, c, _ in rings}
-    chk("colors: high load red, load green",
-        tones[0.88] == "#ff453a" and tones[0.69] == "#30d158" and tones[0.27] == "#30d158")
-    chk("English only", not any(any("؀" <= ch <= "ۿ" for ch in t) for t in texts))
+    chk("three rings: the loads, the RAM as % of all memory", rings == [0.27, 0.69, 0.88])
+    chk("no game: nothing said about it while one runs", "No game is open" not in texts)
+def said(**kw):
+    m = Backend.overlay_view(fake, dict(T, **kw.pop("t", {})), **kw)
+    return render(m)[3]
+hot = said(off=("c_temp",))
+chk("a hot processor: its temperature instead of its load", "67°C" in hot and "88%" not in hot and "69%" in hot)
+rest = said(t={"fps": ("N/A", None), "ft": ("-- ms", None)}, idle={"key": "ram", "series": [20.0] * 60})
+chk("no game: it says so, and the graph names what it shows", "No game is open" in rest and any("RAM" in x and "last 10 seconds" in x for x in rest) and "Frame time" not in rest)
+fake.fps.alive = False
+chk("FPS cannot be read: never 'no game'", "FPS cannot be read" in said(t={"fps": ("N/A", None)}))
+fake.fps.alive = True
 v2, r2, errs2, texts2, rings2 = render(Backend.overlay_view(fake, {}))
 chk("no readings: dashes and empty rings, no errors",
-    r2 is not None and not errs2 and "\u2014" in texts2 and not any("--" in t or "N/A" in t for t in texts2) and all(m for _, _, m in rings2))
+    r2 is not None and not errs2 and "\u2014" in texts2 and not any("--" in t or "N/A" in t for t in texts2) and rings2 == [0, 0, 0])
 
 # ---- 3. settings page: nothing to customize for the card
 op = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")

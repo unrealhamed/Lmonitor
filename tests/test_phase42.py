@@ -192,7 +192,7 @@ rel = {"tag_name": "v9.0.0", "html_url": "x", "prerelease": False, "draft": Fals
        "body": "## New\r\n- **Faster** [docs](http://x)\r\n![pic](a.png)\r\nDone",
        "assets": [{"name": "Lmonitor_Setup_9.0.0.exe", "size": 1,
                    "browser_download_url": "https://github.com/unrealhamed/Lmonitor/releases/download/v9.0.0/Lmonitor_Setup_9.0.0.exe"}]}
-info = U.latest("1.0.0", lambda req, timeout=None: io.BytesIO(json.dumps(rel).encode()))
+info = U.latest("1.0.0", lambda req, timeout=None: io.BytesIO(json.dumps([rel]).encode()))
 chk("update shows the release's own text, plain", info["notes"] == "New\n•  Faster docs\nDone")
 
 # ================================================================ the window

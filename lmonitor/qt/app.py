@@ -156,6 +156,8 @@ def _run():
             os.environ["QT_QUICK_BACKEND"] = "software"
     except Exception:
         pass
+    from lmonitor.qt import pace
+    pace.prepare()                     # at most 60 pictures a second, also on a 144 Hz screen
     app = QApplication(sys.argv)
     app.setApplicationName("Lmonitor")
     app.setQuitOnLastWindowClosed(False)   # closing the window keeps the overlay + tray

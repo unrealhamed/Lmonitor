@@ -67,13 +67,13 @@ chk("Lite mode: solid panels", "lit: !Tokens.solid" in rd("components", "Glass.q
 raw = [os.path.basename(f) for f in glob.glob(os.path.join(Q, "pages", "*.qml")) + [os.path.join(Q, "components", x + ".qml") for x in ("NavMenu", "Fold", "FoldRow", "PopMenu", "PopRow", "HwItem", "Disclose", "SearchPalette", "Tour", "Pill")]
        if re.search(r"Behavior on [^\n]*duration: \d", open(f, encoding="utf-8").read())]
 chk("movements stop with Motion.still %s" % raw, not raw)
-still = re.search(r'property: "still"; value: ([^\n]*)', mq).group(1)
+still = re.search(r'readonly property bool calm: ([^\n]*)', mq).group(1)
 chk("... in Lite mode, Power saver, and with animations off in Windows", all(x in still for x in ("ui_solid", '"saver"', "sys_anim")))
 
 # ---- 5. a download that stands still
 up, gh = rd("components", "UpdateProgress.qml"), rd("components", "GetFromGitHub.qml")
 chk("20 seconds without a new byte: the way by hand", "interval: 20000" in up and "GetFromGitHub { open: up.stuck }" in up and "if (d !== lastDone)" in up)
-chk("also after a failed download, with Try again", all("GetFromGitHub {" in t for t in (mq, rd("components", "MandatoryUpdate.qml"), rd("pages", "About.qml"))) and "releases/latest" in gh)
+chk("also after a failed download, with Try again", all("GetFromGitHub {" in t for t in (mq, rd("components", "MandatoryUpdate.qml"), rd("pages", "About.qml"))) and "Lmonitor/releases\"" in gh)
 
 # ---- 6. the logo's light has the logo's shape
 from PySide6.QtGui import QImage

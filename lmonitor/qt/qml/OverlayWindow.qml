@@ -44,7 +44,11 @@ Window {
     Component.onCompleted: fit()
     title: Tr.t("Lmonitor overlay")
 
-    readonly property string edge: ({left: "left", right: "right", center: "center", ml: "left", mc: "center", mr: "right", bl: "left", bc: "center", br: "right"})[backend.settings.pos] || ""
+    // where the glass stands inside the window (it is smaller than the window: the shadow, and the smart bar's message)
+    property string side: "left"             // set by OverlayHost
+    readonly property real glassX: bar ? bar.glassX : 0
+    readonly property real glassW: bar ? bar.glassW : 0
+    readonly property real glassMargin: bar ? bar.margin : 0
     Loader {
         id: ld
         anchors.fill: parent
@@ -53,17 +57,17 @@ Window {
     }
     Component {
         id: barDesign
-        OverlayBar { objectName: "ovBar"; model: backend.overlay; style: backend.settings; edge: w.edge }
+        OverlayBar { objectName: "ovBar"; model: backend.overlay; style: backend.settings; side: w.side; width: w.width }
     }
     Component {
         id: cardDesign
-        OverlayCard { objectName: "ovCard"; model: backend.overlay; style: backend.settings; edge: w.edge }
+        OverlayCard { objectName: "ovCard"; model: backend.overlay; line: backend.idleLine; style: backend.settings }
     }
     Rectangle {                         // outline while the mouse can drag it
         visible: backend.moving
-        x: w.bar ? w.bar.cx : 0; width: w.bar ? w.bar.implicitWidth : 0; height: w.bar ? w.bar.implicitHeight : 0
+        x: w.glassX - 3; y: w.glassMargin - 3; width: w.glassW + 6; height: (w.bar ? w.bar.glassH : 0) + 6
         color: "transparent"
-        radius: 10
+        radius: Math.min(height / 2, 20)
         border.width: 2
         border.color: Tokens.cyan
     }

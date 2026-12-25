@@ -56,6 +56,7 @@ def run(argv):
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQuick import QQuickView, QQuickWindow, QSGRendererInterface
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Direct3D11)
+    os.environ.pop("QSG_RENDER_LOOP", None)             # the load draws as often as it can (Lmonitor itself: qt/pace.py)
     app = QGuiApplication([sys.argv[0]])
     fa = False
     try:

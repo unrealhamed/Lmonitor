@@ -747,7 +747,7 @@ Item {
                                     readonly property var line: page.rep.prog ? ch.p_use || [] : ch.fps || []
                                     visible: line.some(function (v) { return v !== null }); y: top.two ? keyNums.height + 10 : heatBox.y + heatBox.height + 16; width: top.mainW; spacing: 4
                                     Txt { visible: !!page.rep.prog; text: Tr.t("How much of the processor the program used"); color: Tokens.sub; bottomPadding: 6 }
-                                    PlainChart { width: parent.width; height: top.two ? 250 : 190; hot: page.hot; series: [chartBox.line]; colors: [page.rep.prog ? page.cpuTone : Tokens.blue]; unit: page.rep.prog ? "%" : " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k; drops: page.k >= 1 ? chartBox.ch.drops || [] : [] }
+                                    PlainChart { width: parent.width; height: top.two ? 250 : 190; hot: page.hot; series: [chartBox.line]; colors: [page.rep.prog ? page.cpuTone : Tokens.blue]; unit: page.rep.prog ? "%" : " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k; drops: page.k >= 1 ? chartBox.ch.drops || [] : []; gaps: page.k >= 1 ? chartBox.ch.gaps || [] : [] }
                                     Item {
                                         x: Tr.rtl ? 34 : 0; width: parent.width - 34; height: 20
                                         Txt { x: Tr.rtl ? parent.width - width : 0; text: "0:00"; color: Tokens.dim }

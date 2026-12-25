@@ -117,8 +117,8 @@ names = set(re.findall(r"^function (\w+)", fmt, re.M))
 miss = {(os.path.basename(p), n) for p, s in allq.items() if 'fmt.js" as F' in s for n in re.findall(r"\bF\.(\w+)\(", s) if n not in names}
 chk("every F.name() of the drawing exists (F.ghz did not) %s" % (sorted(miss) or ""), not miss)
 chk("Dashboard rings: 30 steps, not every frame of the screen", "Behavior on shown" not in read(*Q, "components", "OverlayCard.qml"))
-bar = read(*Q, "components", "OverlayBar.qml")
-chk("the bar's hidden second chart gets no data", "bar.horizontal ? bar.model.graph || [] : []" in bar and "bar.horizontal ? [] : bar.model.graph || []" in bar)
+
+chk("the bar's hidden second chart gets no data", "values: bar.horizontal && bar.graphOn ? bar.model.graph : []" in read(*Q, "components", "OverlayBar.qml"))
 chk("read-again icon turns on every page", "Motion.active" not in read(*Q, "components", "RefreshIcon.qml"))
 chk("animations off in Windows: nothing moves by itself on Home either", "page.cfg.sys_anim === false" in read(*Q, "yourpc", "YourPcPage.qml"))
 import json, tempfile

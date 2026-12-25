@@ -83,7 +83,7 @@ chk("card loads", r is not None and not v.errors())
 if r is not None:
     v.setPosition(-9000, -9000); v.resize(400, 300); v.show()
     card = {"fps": "120", "ft": "8.3 ms", "c_temp": "67°C", "c_use": "88%", "g_temp": "63°C", "g_use": "69%",
-            "r_use": "27%", "r_amt": "4.3/16GB"}
+            "r_use": "27%", "r_amt": "4.3/16GB", "game": True, "reads": True, "idle": None}
     r.setProperty("model", {"groups": [], "graph": [8.3] * 240, "graph_gap": 0.1, "card": card})
     settle(0.5)
     fg = [i for i in walk(r) if i.property("pps") is not None]
@@ -91,7 +91,7 @@ if r is not None:
     if fg:
         fg = fg[0]
         chk("a 2 s window", fg.property("secs") == 2.0)
-        chk("height scale: a fixed step (8.3 ms -> 25 ms)", abs(fg.property("topMs") - 25) < 0.01)
+        chk("height scale: a fixed step (8.3 ms -> 25 ms, room for the 16.7 ms line)", abs(fg.property("topMs") - 25) < 0.01)
         r.setProperty("model", {"groups": [], "graph": [8.3] * 239 + [8.6], "graph_gap": 0.1, "card": card})
         settle(0.1)
         chk("a slightly different reading: the scale stays", abs(fg.property("topMs") - 25) < 0.01)
@@ -107,10 +107,10 @@ if r is not None:
         r.setProperty("model", {"groups": [], "graph": [16.6] * 120, "graph_gap": 0.1, "card": card})
         settle(0.1)
         chk("60 FPS: the scale moves one step up (50 ms)", abs(fg.property("topMs") - 50) < 0.01)
-    rings = [i for i in walk(r) if i.property("shown") is not None and i.property("frac") is not None]
+    rings = [i for i in walk(r) if i.property("shown") is not None and i.property("aim") is not None]
     r.setProperty("model", {"groups": [], "graph": None, "card": dict(card, c_use="10%")})
     settle(0.05)
-    cpu = [x for x in rings if abs(x.property("frac") - 0.10) < 0.001]
+    cpu = [x for x in rings if abs(x.property("aim") - 0.10) < 0.001]
     chk("rings: the arc moves smoothly to a new reading", cpu and cpu[0].property("shown") > 0.11)
     settle(0.5)
     chk("...and ends exactly on it", cpu and abs(cpu[0].property("shown") - 0.10) < 0.001)

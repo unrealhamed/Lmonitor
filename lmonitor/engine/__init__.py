@@ -19,6 +19,7 @@ Dependency rule: the engine never imports a UI module.
   reports.py Report building and the saved reports.
   telemetry.py Telemetry (the sampler), CPU load, card status, calm numbers and the overlay model.
   coolingtest.py The cooling test (1.41.0): a bounded load on the processor / graphics card and its result.
+  overlaywatch.py What is off right now, for the overlays' one orange alarm (1.42.0).
   overlaysample.py The fixed sample numbers and lines of the Overlay page's previews (1.41.1).
   coolingsmart.py What a cooling test means (1.41.1): the check before it, plateau, heat or power limit, score, like with like.
 """
@@ -81,13 +82,14 @@ from lmonitor.engine.reports import (
 from lmonitor.engine.telemetry import (
     CalmNumbers, CardStatus, CpuLoad, OverlayModel, Telemetry, pretty_name)
 from lmonitor.engine.overlaysample import OverlaySample
+from lmonitor.engine.overlaywatch import OverlayWatch
 from lmonitor.engine.coolingsmart import CoolingSmart, Precheck, power_mode
 from lmonitor.engine.coolingtest import (
     CoolingTest, CpuLoad5, FmaKernel, GpuLoad, on_battery)
 from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry,
-                             overlaysample, coolingsmart, coolingtest)
+                             overlaysample, overlaywatch, coolingsmart, coolingtest)
 
-_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry, overlaysample, coolingsmart, coolingtest,)
+_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry, overlaysample, overlaywatch, coolingsmart, coolingtest,)
 
 
 def _patch(name, value):

@@ -22,18 +22,19 @@ b.settings = E.Settings()
 b.overlay_model = E.OverlayModel.__new__(E.OverlayModel); b.overlay_model.settings = b.settings
 b.settings["show"] = dict.fromkeys(E.Metrics.KEYS, True); b.settings["ov_preset"] = "custom"
 b.group_colors = lambda: {"FPS": "#ffffff"}
+b.fps, b.off_now = type("F", (), {"alive": True})(), set()
 bars = b.sample_bars()
 txt = lambda v: {i["key"]: i["text"] for g in v["groups"] for i in g["items"]}
 full = txt(bars["custom"])
 chk("the sample moment: %s" % full, (full["fps"], full["low"], full["g_use"], full["g_temp"], full["c_use"], full["c_temp"]) ==
     ("144", "1%Low 118", "62%", "68°C", "35%", "71°C") and full["r_amt"].startswith("9.8/"))
-chk("no missing number", not any("—" in t or "--" in t or "N/A" in t for v in bars.values() for t in txt(v).values()))
+chk("no missing number", not any("—" in t or "--" in t or "N/A" in t for k, v in bars.items() if k != "idle" for t in txt(v).values()))
 chk("minimal shows less; no frame graph where it is not chosen", len(txt(bars["minimal"])) < len(full) and bars["minimal"]["graph"] is None and bars["custom"]["graph"])
 chk("the card has its line and values", bars["card"]["graph"] and bars["card"]["card"]["g_temp"] == "68°C")
 chk("always the same", b.sample_bars() == bars and b.sample_huds() == b.sample_huds())
 b.settings["show"] = dict.fromkeys(E.Metrics.KEYS, False); b.settings["show"].update(fps=True, c_pow=True)
 own = b.sample_bars()
-chk("the numbers the user picks", set(txt(own["bar"])) == {"fps", "c_pow"} and txt(own["custom"]) == {k: v for k, v in full.items() if k in ("fps", "c_pow")})
+chk("the numbers the user picks", txt(own["custom"]) == {k: v for k, v in full.items() if k in ("fps", "c_pow")})
 b.settings["hud_items"] = list(E.Hud.ORDER)
 for w in (0, 60):
     b.settings["hud_window"] = w
@@ -42,8 +43,8 @@ for w in (0, 60):
     for it in h["items"]:
         ls = it.get("lines") or [it]
         nums = [float(x) for x in it["text"].split(" / ")]
-        good = good and all(len(l["series"]) == h["points"] and abs(l["series"][-1] - n) < 0.06 and 0 < min(l["series"])
-                            and max(l["series"]) <= it["max"] for l, n in zip(ls, nums)) and float(it["lo"]) <= min(nums) <= float(it["hi"])
+        good = good and all(len(l["series"]) == h["points"] and 0 < min(l["series"]) and max(l["series"]) <= it["max"] for l in ls) \
+            and abs(max(l["series"][-1] for l in ls) - nums[0]) < 0.06
     chk("graph overlay, span %d: every line ends at its number and fits its scale" % w, good)
 
 # ---- 2. the page is told only when its picture changes
@@ -86,7 +87,7 @@ def load(name, props):
     v.setPosition(-9000, -9000); v.resize(900, 400); v.show()
     return v, r
 def timers(r):
-    return [t for t in r.findChildren(QObject) if t.metaObject().className().startswith("QQmlTimer")]
+    return [t for t in r.findChildren(QObject) if t.metaObject().className().startswith(("QQmlTimer", "QQuickFrameAnimation"))]
 def frames(v, secs):
     n = [0]; f = lambda: n.__setitem__(0, n[0] + 1)
     v.frameSwapped.connect(f); spin(secs); v.frameSwapped.disconnect(f); return n[0]
@@ -108,8 +109,8 @@ for _ in range(30):
 chk("in a game (still is off) the line still glides", ran)
 r.setProperty("model", dict(live, graph_ms=time.time() * 1000)); n = frames(v, 0.2)
 chk("... %d frames in 0.2 s (so the count above can see motion)" % n, n > 3)
-chk("every tile shows its whole overlay; a long bar line by line", "still: true; minScale: 0.15;" in op and "n + g[i].items.length > 7" in op and op.count("TileBar { model:") == 1
-    and "TileBar { lines: true; model: backend.sampleBars.custom }" in op)       # Custom always stands under each other (user, 2026-12-23)
+chk("every tile shows its whole overlay; a long bar line by line", "still: true; minScale: 0.15;" in op and "TileBar" not in op
+    and 'model: backend.sampleBars.custom; style: Object.assign({}, backend.settings, {layout: "v"})' in op)       # Custom always stands under each other (user, 2026-12-23)
 v.close()
 ow, hw = read(Q, "OverlayWindow.qml"), read(Q, "HudWindow.qml")
 chk("the real windows: live numbers, moving", "model: backend.overlay;" in ow and "still" not in ow and "sample" not in ow + hw and "animate: w.visible" in hw)

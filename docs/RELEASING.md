@@ -17,7 +17,8 @@ Short version: change the version number, run the tests, build the installer, ta
 3. *Choose a tag*: type the bare version, for example `1.40.5` (no `v`, like the earlier tags), and choose *Create new tag on publish*. Target: `main`.
 4. Release title and description: follow [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md) (the title says the main benefit).
 5. Drag **both** `Lmonitor_Setup_1.40.5.exe` and `lmonitor-update.json` (from the same build) into the *Attach binaries* box and wait until the uploads finish.
-6. Leave *Pre-release* **off** and *Set as the latest release* on, then press **Publish release**. Lmonitor's update check only reads the latest release, so a pre-release reaches nobody.
+6. Lmonitor is in beta: tick *Set as a pre-release*, then press **Publish release**. The update check reads the whole list, pre-releases too.
+   - **One exception: the first release after 1.42.0.** Lmonitor 1.42.0 and older only look at the *latest release* and never see a pre-release. Publish that one release with *Pre-release* off and *Set as the latest release* on, so everybody gets the version that can see pre-releases. Say "beta" in its title and text.
 
 ## 4. After publishing
 - Open the Releases page in a private/incognito window and download the file to check that it works for others.
@@ -77,7 +78,7 @@ In the second case somebody who took over the GitHub account could offer another
 4. After publishing, start an older installed version to check. It should show the "Required update" window. "Update now" downloads, verifies, installs and restarts Lmonitor. "Close Lmonitor" closes it completely.
 
 **How the app behaves**
-- **Detection:** the latest release is newer, its manifest's Ed25519 signature checks out, and it says `mandatory` (or the running version is below `min_version`).
+- **Detection:** the newest release (pre-releases too) is newer, its manifest's Ed25519 signature checks out, and it says `mandatory` (or the running version is below `min_version`).
 - **While a mandatory update is pending:** the window covers everything and the overlays stay off. Closing the window or pressing "Close Lmonitor" quits the app, the tray and every overlay with it.
 - **Download checks:** the download is checked for size and SHA-256 while it arrives, and again right before it runs. An interrupted or wrong download is deleted, and the user sees "Try again".
 - **Offline:** a mandatory update that was verified once is remembered (the signed manifest itself). It still applies offline. A network failure alone never creates a block and never lifts one.

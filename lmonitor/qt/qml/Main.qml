@@ -18,13 +18,6 @@ Window {
     title: "Lmonitor"
     color: Tokens.bg0
 
-    Repeater {                              // light / dark mode + accent drive the shared tokens
-        model: ["bg0", "bg1", "card", "cardHi", "raised", "line", "lineStrong", "text", "sub", "dim",
-                "accent", "accentHover", "accentText", "warn", "danger", "info", "light"]
-        Item { Binding { target: Tokens; property: modelData
-                         value: backend.ui[modelData]
-                         when: backend.ui[modelData] !== undefined } }
-    }
     // The sidebar's groups and their pages (components/NavMenu.qml, 1.42.0: no tabs on the page any more). `label` stays the
     // key other code uses (backend.pageRequested, goTo); `name` is what the sidebar and the page's head call it.
     readonly property bool classicHome: backend.settings.home_style === "classic"
@@ -191,16 +184,21 @@ Window {
     onShownChanged: backend.setUiVisible(shown)
     Binding { target: Tr; property: "lang"; value: backend.settings.language || "en" }
     // a full-screen game in front: no animation at all (the window can't be seen anyway)
-    Binding { target: Clock; property: "live"; value: backend.live || ({}) }
-    Component.onCompleted: backend.setGraphFast(pages[page].live === true)
+    readonly property var liveNow: backend.live || ({})
+    onLiveNowChanged: Clock.feed(liveNow)
+    Component.onCompleted: { backend.pace(screenHz); backend.setGraphFast(pages[page].live === true) }
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
     // 1.42.0: menus, folds and page changes move only when nothing says no: Lite mode, Animations > Power saver, or
     // animations switched off in Windows
-    Binding { target: Motion; property: "still"; value: backend.settings.ui_solid === true || backend.settings.motion === "saver" || backend.settings.sys_anim === false }
+    Binding { target: Motion; property: "still"; value: win.calm || lookSwap.busy }
+    readonly property bool calm: backend.settings.ui_solid === true || backend.settings.motion === "saver" || backend.settings.sys_anim === false
     Binding { target: Tokens; property: "solid"; value: backend.settings.ui_solid === true }
     Binding { target: Clock; property: "lowEnd"; value: backend.lowEnd === true }
-    Binding { target: Clock; property: "fast"; value: (backend.screenHz[backend.screens.indexOf(win.Screen.name)] || 60) > 90 }
+    // one step for every movement of the program (qt/pace.py)
+    readonly property real screenHz: backend.screenHz[backend.screens.indexOf(win.Screen.name)] || 60
+    onScreenHzChanged: backend.pace(screenHz)
+    Connections { target: Clock; function onLowEndChanged() { backend.pace(win.screenHz) } }
     Binding { target: Motion; property: "active"
               value: win.shown && !backend.covered && win.page === 0 }
 
@@ -520,6 +518,12 @@ Window {
     }
     // closing the window while a mandatory update waits closes Lmonitor (not just to the tray)
     onClosing: function (close) { if (backend.update.mandatory === true) backend.quitApp() }
+    // light / dark and the accent: every colour changes together, under a still picture of the window
+    LookSwap {
+        id: lookSwap
+        z: 53; width: stage.width; height: stage.height; transform: stage.transform
+        stage: stage; colors: backend.ui; calm: win.calm; fresh: !win.shown || win.introCover || content.status !== Loader.Ready
+    }
     // ---- the guided tour (components/Tour.qml, 1.42.0): the welcome of a new install, "What's new" after an update.
     // It never comes by itself in the tray, under the intro, or while a game runs: it waits for the window.
     property var tourNews: backend.whatsNew      // {version, items} not seen yet

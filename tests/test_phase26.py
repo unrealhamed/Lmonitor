@@ -77,7 +77,7 @@ chk("GPU in real time: NVML only (never the slow sensor library)", FakeGpu.calls
 chk("real time GPU values are fresh (not the 1 s reading)", b._hud_live["g_use"] == 77.0)
 chk("CPU temperature stays the 1 s sensor reading", b._hud_live["c_temp"] == 70.0)
 v = b.hud_view()
-chk("real time shows the last 10 s in 80 points (1.40.0)", v["window"] == 10 and v["points"] == 80 and v["realtime"])
+chk("real time shows the last 6 s in 48 points (1.42.0: small capsules)", v["window"] == 6 and v["points"] == 48 and v["realtime"])
 chk("scroll data present", all(k in v for k in ("end_ms", "slot_ms", "delay_ms", "extra")))
 chk("slot = 125 ms", abs(v["slot_ms"] - 125.0) < 1e-6)
 chk("the newest slot holds the newest reading", v["items"][2]["series"][-1] == 77.0)
@@ -94,16 +94,6 @@ chk("normal span uses the dashboard reading", b._hud_live["g_use"] == 50.0)
 v = b.hud_view()
 chk("1 min: 60 points + extra", v["points"] == 60 and len(v["items"][0]["series"]) == 60 + v["extra"])
 chk("the delay covers a slot + a late reading", v["delay_ms"] >= v["slot_ms"])
-
-# ---- lo / hi are real readings, not slot averages
-b = make(60)
-FakeTel.snap = dict(FakeTel.snap, g_use=10.0)
-for i in range(30):
-    FakeTel.snap["g_use"] = 99.0 if i == 15 else 10.0      # one short spike
-    b.hud_tick(3000.0 + i)
-v = b.hud_view()
-gu = v["items"][2]
-chk("a one-reading spike shows as the real highest value", gu["hi"] == "99" and gu["lo"] == "10")
 
 # ---- FPS / worst frame from PresentMon's frame list
 fm = FpsMonitor.__new__(FpsMonitor)
@@ -134,10 +124,9 @@ WinApi.foreground_pid = real_fg
 
 # ---- QML: smooth but light, drag with the mouse
 hud = read("lmonitor", "qt", "qml", "components", "GraphHud.qml")
-chk("one sliding picture per chart (painted only on new data)", "renderStrategy: Canvas.Immediate" in hud
-    and "plot.drawnEnd = hud.endMs" in hud)
-chk("about 60 steps a second (30 on a weak PC), not every screen refresh", "Clock.lowEnd ? 33 : Math.max(16," in hud
-    and "FrameAnimation" not in hud)
+chk("one sliding picture per chart (painted only on new data)", "SlidePlot {" in hud and all(
+    x in read("lmonitor", "qt", "qml", "components", "SlidePlot.qml") for x in ("renderStrategy: Canvas.Immediate", "plot.drawnEnd = plot.endMs")))
+chk("one step with every picture of Qt's own beat (1.42.0, qt/pace.py), no timer of its own", "FrameAnimation" in hud and "Timer" not in hud)
 chk("power saver: nothing moves", 'readonly property bool smooth: (style.hud_motion || "smooth") === "smooth"' in hud)
 ov = read("lmonitor", "qt", "overlay.py")
 chk("grab check: no Ctrl, no top edge (1.42.0)", "def _grab_check" in ov and "VK_CONTROL" not in ov and "HANDLE" not in ov)
@@ -145,7 +134,7 @@ win = read("lmonitor", "qt", "qml", "HudWindow.qml")
 chk("the window takes the mouse only while it is grabbed", "enabled: w.st.grab" in win)
 page = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")       # 1.41.0: the Graph preset there
 chk("no large preview to drag in any more (1.41.1)", "backend.placeHud(" not in page and "CornerPreview" not in page)
-chk("real time in the time-span choice", '["10 s", "1 min"]' in page)
+chk("real time in the time-span choice", '["6 s", "1 min"]' in page)
 chk("the page's preview reads nothing (1.41.1: fixed sample charts)", "setHudPageOpen" not in page and "backend.sampleHuds" in page)
 
 

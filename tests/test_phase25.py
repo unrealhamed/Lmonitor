@@ -28,8 +28,8 @@ bad_cfg.update(hud_items=["fps", "nope", "fps", "g_temp", "c_temp", "g_use", "c_
 c = Settings._clean(bad_cfg)
 chk("unknown / repeated charts dropped, all others kept (1.42.0: no limit)", c["hud_items"][:6] == ["fps", "g_temp", "c_temp", "g_use", "c_use", "r_use"] and len(set(c["hud_items"])) == len(c["hud_items"]))
 chk("bad position -> top right", c["hud_pos"] == "tr")
-chk("bad size / layout / theme -> defaults",
-    (c["hud_size"], c["hud_layout"], c["hud_theme"]) == ("m", "v", "neon"))
+chk("bad size / theme -> defaults, the old layout goes quietly (1.42.0: always one column)",
+    (c["hud_size"], c["hud_theme"]) == ("m", "neon") and "hud_layout" not in Settings.DEFAULTS)
 chk("opacity kept between 0 and 100", c["hud_alpha"] == 100)
 chk("bad time span -> real time", c["hud_window"] == 0)
 chk("half a saved position is dropped", c["hud_x"] is None and c["hud_y"] is None)
@@ -85,11 +85,10 @@ chk("FPS line comes from the readings", items["fps"]["series"][-1] == 144.4)
 chk("temperature scale is 0-100", items["g_temp"]["max"] == 100)
 chk("temperature text = live reading", items["g_temp"]["text"] == "56.9" or items["g_temp"]["text"] == "57")
 chk("missing sensor shows -- and no line (never made up)", items["c_temp"]["text"] == "--"
-    and all(x is None for x in items["c_temp"]["series"]) and items["c_temp"]["lo"] == "--")
+    and all(x is None for x in items["c_temp"]["series"]))
 chk("power scale is a round number above the data", items["g_pow"]["max"] in (100, 150) and items["g_pow"]["max"] >= 80)
 chk("FPS scale fits 144 fps", items["fps"]["max"] >= 144)
 chk("each chart has a theme color", all(it["color"].startswith("#") for it in v["items"]))
-chk("lo / hi are real readings of the span", items["g_temp"]["lo"] == "51" and items["g_temp"]["hi"] == "57")
 b2 = make_backend(["fps", "ft"])
 b2.fps = FakeFps(None)
 b2.hud_tick(now)
@@ -108,7 +107,7 @@ chk("window size comes from the settings (never from the numbers)",
 hud = read("lmonitor", "qt", "qml", "components", "GraphHud.qml")
 size_part = hud.split("implicitWidth:")[1].split("\n")[0] + hud.split("implicitHeight:")[1].split("\n")[0]
 chk("HUD size depends on settings only", "info" not in size_part and "series" not in size_part)
-chk("no frame-rate animation in the HUD (throttled clock)", "FrameAnimation" not in hud and "Clock.now" not in hud)
+chk("the graph overlay's clock runs only while it moves on screen (its rate: qt/pace.py)", "running: hud.smooth && hud.visible" in read("lmonitor", "qt", "qml", "components", "GraphHud.qml"))
 br = read("lmonitor", "qt", "bridge.py")
 chk("HUD data once per reading (not per loop)", "if b.hud_tick():" in br)
 chk("PresentMon starts when the HUD shows FPS", "hud and b.hud_wants_fps()" in br)

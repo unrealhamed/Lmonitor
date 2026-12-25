@@ -672,6 +672,12 @@ class SessionRecorder:
     """Watches for a game (a program that draws frames in front, seen by
     PresentMon), records it every 2 s and saves a session when it ends.
 
+    1.42.0: a game that closes and opens again within RESUME (it crashed, it was started again for a setting, or Lmonitor
+    itself was) goes on in the same session, with a mark where it was closed. The time it was closed is not part of the
+    session's clock. RESUME is 5 minutes: a big game needs 1 - 3 minutes from a crash through its launcher and loading
+    screens back to a moving picture, and that soon the PC is still warm and the game's settings are the same, so the
+    numbers belong together; after a longer break it is another sitting.
+
     Programs that are almost never games (browsers, players) are ignored.
     Sessions shorter than a minute are dropped. step() does one cycle and
     runs in a worker thread, so the window never waits for it."""
@@ -679,7 +685,9 @@ class SessionRecorder:
     safe = False            # anti-cheat safe mode: do not look at other programs
     START_AFTER = 6         # s of steady frames before a session starts
     END_AFTER = 20          # s without frames = the game ended
-    MIN_SECONDS = 60
+    CLOSED_AFTER = 4        # ... or this, when its program is gone too
+    MIN_SECONDS = 60        # recorded for less than this: opened by accident, not kept
+    RESUME = 300            # s a game may be closed and still go on in the same session
     SCAN_EVERY = 3          # background-app scan every N samples (6 s; 1.41.0: was 20 s - a drop's cause needs
                             # the app that was busy at that moment). One Windows call (process_usage).
     CHECKPOINT = 15         # save the running session every N samples (30 s)
@@ -730,6 +738,8 @@ class SessionRecorder:
         self.busy = False
         self.version = 0            # +1 whenever a session was saved
         self.last_id = None
+        self.left = None            # the session that ended last, as long as it may go on (_go_on)
+        self._left_read = False
         self.procs = {}             # psutil.Process objects (cpu% needs history)
         self._bg = None
         self.extra = lambda: {}     # the backend adds the power plan / graphics driver
@@ -786,8 +796,9 @@ class SessionRecorder:
             base = self.fps.counters(pid)
             if base is None:
                 return
-            self.cand = None
+            since, self.cand = self.cand[1], None
             self._begin(pid, name, base, now)
+            self._go_on(since)
 
     def _begin(self, pid, name, base, now):
         try:
@@ -803,8 +814,95 @@ class SessionRecorder:
                     "scans": 0, "approx": False, "hist": base[2],
                     "sid": None, "extra": self._extra(),
                     "ptime": self._ptime(pid), "paused": False,
-                    "acc": [0, 0.0, [0] * 4001, {}]}
+                    "acc": [0, 0.0, [0] * 4001, {}], "gaps": [], "shift": 0.0}
         self.cur["opt"] = self._options(pid, self.cur["title"])
+
+    # ---- closed and opened again: the same session goes on
+    def _keep_path(self):
+        return os.path.join(os.path.dirname(self.store.path), "session_last.json") if self.RESUME and getattr(self.store, "path", None) else None
+
+    @staticmethod
+    def _fold(cur):
+        """All frames counted so far: [frames, ms, {frame time step: frames}, {how Windows showed them: frames}]."""
+        acc, b = cur["acc"], cur["base"]
+        m0, modes = (b[3] if len(b) > 3 else {}), dict(acc[3])
+        for k, v in (cur.get("modes") or {}).items():
+            modes[k] = modes.get(k, 0) + v - m0.get(k, 0)
+        return [acc[0] + cur["last"][0] - b[0], acc[1] + cur["last"][1] - b[1],
+                [x + y - z for x, y, z in zip(acc[2], cur["hist"], b[2])], modes]
+
+    KEPT = ("name", "pid", "ptime", "start", "sid", "n", "scans", "approx", "apps", "normal", "pcount", "pms", "gaps", "shift", "extra")
+
+    def _keep(self, cur, end):
+        """Remember what a session needs to go on, also over a crash of Lmonitor (its readings are in the store)."""
+        path = self._keep_path()
+        if path is None or cur["sid"] is None:
+            return
+        try:
+            f, few = self._fold(cur), lambda h: {str(i): v for i, v in enumerate(h) if v}
+            d = dict({k: cur.get(k) for k in self.KEPT}, end=end, acc=[f[0], f[1], few(f[2]), f[3]], phist=few(cur["phist"]))
+            with open(path + ".tmp", "w", encoding="utf-8") as fh:
+                json.dump(d, fh)
+            os.replace(path + ".tmp", path)
+        except Exception:
+            Logger.error("session keep")
+
+    def _last(self):
+        """The session that ended last: from memory, once after a start from the file."""
+        if self.left is None and not self._left_read:
+            path = self._keep_path()
+            if path and os.path.exists(path):
+                try:
+                    with open(path, encoding="utf-8") as fh:
+                        d = json.load(fh)
+
+                    def full(h):
+                        out = [0] * 4001
+                        for i, v in h.items():
+                            out[int(i)] = v
+                        return out
+                    d["acc"][2], d["phist"] = full(d["acc"][2]), full(d["phist"])
+                    self.left = d
+                except Exception:
+                    Logger.error("session last")
+        self._left_read = True
+        return self.left
+
+    def _go_on(self, since):
+        """The game that just began: is it the one that closed a moment ago? Then its session goes on. -> did it?"""
+        cur = self.cur
+        old = self._last() if self.RESUME else None
+        if old is None or cur is None:
+            return False
+        gap = since - old["end"]
+        if (old["name"] or "").lower() != (cur["name"] or "").lower() or not -5 <= gap <= self.RESUME:
+            return False
+        c = old.get("c")
+        if old["sid"] is not None:                       # (not when it was deleted in the meantime)
+            c = self.store.samples(old["sid"])
+        if not c or not c.get("t"):
+            return False
+        n, gap = len(c["t"]), max(1.0, gap)
+        for k in self.KEYS:
+            if len(c.get(k) or []) != n:
+                c[k] = [None] * n
+        same = old.get("ptime") is not None and old["pid"] == cur["pid"] and abs(old["ptime"] - (cur["ptime"] or 0)) < 1
+        at = old["end"] - old["start"] - old["shift"]
+        cur.update({k: old[k] for k in ("start", "sid", "n", "scans", "approx", "apps", "normal", "pcount", "pms", "phist", "extra")})
+        cur.update(c=c, acc=old["acc"], shift=old["shift"] + gap,
+                   # the same launch of the game: it was Lmonitor that was closed
+                   gaps=list(old["gaps"]) + [{"at": round(max(0.0, at), 1), "secs": round(gap), "who": "app" if same else "game"}])
+        if old.get("opt"):
+            cur["opt"] = old["opt"]
+        self.left = None
+        return True
+
+    @staticmethod
+    def gap_text(g):
+        """[en, fa] of the small mark where a session was joined."""
+        s = int(g["secs"])
+        en, fa = ("%d s" % s, "\u2066%d\u2069 ثانیه" % s) if s < 90 else ("%d min" % round(s / 60), "\u2066%d\u2069 دقیقه" % round(s / 60))
+        return ["closed for " + en, fa + " بسته بود"] if g["who"] == "game" else ["not recorded for " + en, fa + " ضبط نشد"]
 
     PAUSE_MAX = 1800        # s a launch may draw no frames (minimized / alt-tab) and still be the same session
 
@@ -934,6 +1032,9 @@ class SessionRecorder:
 
     def _drawing(self, cur, now):
         """Does the game draw? False: this moment is not recorded (it waits, or it was closed: then the session ends)."""
+        if not self.fps.recent(cur["pid"], self.CLOSED_AFTER) and not self._alive(cur):
+            self.finish(cur["last_frame"])       # closed: no need to wait, it may be opened again in a moment
+            return False
         if not self.fps.recent(cur["pid"], self.END_AFTER):
             # No frames for a while. If the same launch of the game is still running (it was
             # minimized, or you alt-tabbed away) this is NOT the end of the session: nothing is
@@ -957,13 +1058,7 @@ class SessionRecorder:
         if counters is not None and counters[0] < cur["last"][0]:
             # PresentMon forgot the game while it drew nothing and counts from 0 again:
             # keep what was counted so far
-            acc, b = cur["acc"], cur["base"]
-            acc[0] += cur["last"][0] - b[0]
-            acc[1] += cur["last"][1] - b[1]
-            acc[2] = [x + y - z for x, y, z in zip(acc[2], cur["hist"], b[2])]
-            m0 = b[3] if len(b) > 3 else {}
-            for k, v in (cur.get("modes") or {}).items():
-                acc[3][k] = acc[3].get(k, 0) + v - m0.get(k, 0)
+            cur["acc"] = self._fold(cur)
             cur["base"] = (0, 0.0, [0] * 4001, {})
             cur["last"], cur["hist"], cur["modes"] = (0, 0.0), [0] * 4001, {}
         if counters is not None:
@@ -988,7 +1083,7 @@ class SessionRecorder:
             gu, gt, gp, gk, mem = self.gpu.read(Telemetry.ALL)
         except Exception:
             Logger.error("session gpu")
-        row = {"t": now, "fps": f, "c_use": self.load.read(), "c_temp": ct,
+        row = {"t": now - cur["shift"], "fps": f, "c_use": self.load.read(), "c_temp": ct,
                "c_clk": cc, "c_pow": cp, "g_use": gu, "g_temp": gt, "g_clk": gk, "g_pow": gp,
                "vram": mem[0] if mem else None,
                "vram_total": mem[1] if mem else None,
@@ -1007,7 +1102,7 @@ class SessionRecorder:
             top = self._scan_apps(cur)
             if top is not None:
                 c["bg"][-1] = top               # the busiest other app at this moment ("" = none was busy)
-        if cur["n"] % self.CHECKPOINT == 0 and now - cur["start"] >= self.MIN_SECONDS:
+        if cur["n"] % self.CHECKPOINT == 0 and now - cur["start"] - cur["shift"] >= self.MIN_SECONDS:
             self._save(cur, now, live=True)   # visible in the list while playing
 
     def _scan_apps(self, cur):
@@ -1064,7 +1159,8 @@ class SessionRecorder:
         cur, self.cur = self.cur, None
         if cur is None:
             return None
-        if end - cur["start"] < self.MIN_SECONDS or cur["n"] < 5:
+        self.left = dict(cur, end=end, acc=self._fold(cur)) if self.RESUME else None
+        if end - cur["start"] - cur["shift"] < self.MIN_SECONDS or cur["n"] < 5:
             if cur["sid"] is not None:           # saved once while it ran, but too short in the end: it stayed "running" in the list
                 try:
                     self.store.delete([cur["sid"]])
@@ -1078,30 +1174,27 @@ class SessionRecorder:
         """Write the session so far (a new row, then updates of that row).
         Uses the counters kept at the last sample: PresentMon may already have
         forgotten the program when the game has just closed."""
-        b = cur["base"]
-        acc = cur.get("acc") or [0, 0.0, [0] * 4001, {}]
-        count, ms = acc[0] + cur["last"][0] - b[0], acc[1] + cur["last"][1] - b[1]
-        hist = [a + x - y for a, x, y in zip(acc[2], cur["hist"], b[2])]
+        count, ms, hist, modes = self._fold(cur)
         frames = {"count": count, "total_ms": ms}
-        m0, m1 = (b[3] if len(b) > 3 else {}), cur.get("modes") or {}
-        modes = dict(acc[3])
-        for k, v in m1.items():
-            modes[k] = modes.get(k, 0) + v - m0.get(k, 0)
         modes = {k: v for k, v in modes.items() if v > 0}
         frames.update(FpsMonitor.lows(hist, count))
-        meta = {"game": cur["name"], "start": cur["start"], "end": end,
+        meta = {"game": cur["name"], "start": cur["start"], "end": end - cur["shift"],       # without the time it was closed
                 "c_approx": cur["approx"], "apps": cur["apps"],
                 "scans": cur["scans"], "cpu_name": getattr(self.cpu, "name", ""),
                 "gpu_name": self.gpu.display_name()}
         meta.update(cur.get("extra") or {})
         summary = SessionAnalyzer.summarize(cur["c"], meta, frames)
+        summary["end"] = end
+        if cur["gaps"]:
+            summary["gaps"] = cur["gaps"]
         tot = sum(modes.values())
         # how Windows showed the game: a window above a full-screen game (an overlay) can take
         # it out of the fast "independent flip" path - this shows whether that happened
         summary["present_modes"] = {k: round(v / tot, 3) for k, v in modes.items()} if tot else {}
         summary["overlay"] = meta.get("overlay")
         try:                                     # 1.41.0: what limited the game, moment by moment
-            smart = SessionSmart.analyze(cur["c"], cur.get("normal"), cur.get("hz"), "rtss.exe" in cur["apps"])
+            smart = SessionSmart.analyze(cur["c"], cur.get("normal"), cur.get("hz"), "rtss.exe" in cur["apps"],
+                                         [cur["start"] + g["at"] for g in cur["gaps"]])
             pc = cur.get("pcount", 0)
             if pc:
                 lw = FpsMonitor.lows(cur["phist"], pc)
@@ -1129,6 +1222,9 @@ class SessionRecorder:
             return None
         self.last_id = cur["sid"]
         self.version += 1
+        if self.left is not None and self.left["start"] == cur["start"]:
+            self.left["sid"] = cur["sid"]
+        self._keep(cur, end)
         return self.last_id
 
     def _about(self, cur):
@@ -1146,7 +1242,7 @@ class SessionRecorder:
         if not self.enabled():
             return "Session recording is off", False
         if cur is not None:
-            s = int(time.time() - cur["start"])
+            s = int(time.time() - cur["start"] - cur["shift"])
             return (f"Recording {cur['name']}  {s // 3600:d}:{s % 3600 // 60:02d}"
                     f":{s % 60:02d}", True)
         if not self.fps.alive:
@@ -1385,6 +1481,15 @@ class Alerts:
         return (rise >= self.JUMP and last[i_temp] >= self.JUMP_END.get(i_temp, 90)
                 and u0 is not None and u1 is not None and abs(u1 - u0) < self.JUMP_LOAD)
 
+    @classmethod
+    def fell(cls, hist, fps, now):
+        """A big drop: the FPS is under half of what was usual in the last minute (hist: (time, fps))."""
+        past = [f for t, f in hist if 5 < now - t <= 65]
+        if len(past) < 10:
+            return False
+        usual = sorted(past)[len(past) // 2]
+        return usual >= cls.FPS_MIN_USUAL and fps < usual * cls.FPS_FALL
+
     def conditions(self, snap, fps, now, thermal=None):
         """Which problems are there right now. -> set of rule keys"""
         ct, gt = snap.get("c_temp"), snap.get("g_temp")
@@ -1413,11 +1518,8 @@ class Alerts:
             on.add("batt_worn")
         if fps is not None:
             self.fps_hist.append((now, fps))
-            past = [f for t, f in self.fps_hist if 5 < now - t <= 65]
-            if len(past) >= 10:
-                usual = sorted(past)[len(past) // 2]
-                if usual >= self.FPS_MIN_USUAL and fps < usual * self.FPS_FALL:
-                    on.add("fps_drop")
+            if self.fell(self.fps_hist, fps, now):
+                on.add("fps_drop")
         else:
             self.fps_hist.clear()       # no game in front: start again
         return on
@@ -1936,9 +2038,10 @@ class SessionSmart:
 
     # ---- the whole session
     @classmethod
-    def analyze(cls, c, normal=None, hz=None, rtss=False):
+    def analyze(cls, c, normal=None, hz=None, rtss=False, joints=()):
         """c: the session's samples ({key: [values]}); normal: learn() of this game's earlier sessions;
-        hz: the screen's refresh rate; rtss: RivaTuner (a frame limiter) ran beside the game. -> the smart summary (small: saved with the session)."""
+        hz: the screen's refresh rate; rtss: RivaTuner (a frame limiter) ran beside the game; joints: when the game was
+        closed and opened again in between (the same clock as c["t"]): what lies around them is no drop either. -> the smart summary (small: saved with the session)."""
         n = len(c.get("t") or [])
         col = lambda k: cls.col(c, k, n)
         t, shown, gu, cu = col("t"), col("fps"), col("g_use"), col("c_use")
@@ -2038,7 +2141,8 @@ class SessionSmart:
         # the first seconds are left out: the game is still settling in
         # ... and so are the last ones (1.41.1): quitting the game is not a drop
         t1 = t[play[-1]] or t[-1] or t0
-        low = [i for i in play if fps[i] < ref * cls.DROP and (t[i] or t0) - t0 >= cls.SETTLE and t1 - (t[i] or t1) >= cls.SETTLE_END]
+        low = [i for i in play if fps[i] < ref * cls.DROP and (t[i] or t0) - t0 >= cls.SETTLE and t1 - (t[i] or t1) >= cls.SETTLE_END
+               and not any(-cls.SETTLE_END < (t[i] or 0) - j < cls.SETTLE for j in joints)]
         groups = []
         for i in low:
             if groups and i - groups[-1][-1] <= 2:

@@ -9,7 +9,7 @@ import time
 from collections import deque
 from ctypes import wintypes
 import psutil
-from lmonitor.engine.base import Logger, Metrics, Theme, Thresholds
+from lmonitor.engine.base import Logger, Metrics, OverlayPresets, Theme, Thresholds
 from lmonitor.engine.appinfo import AppInfo, SystemInfo, fmt_net, fmt_rate, fmt_size, fmt_value
 from lmonitor.engine.network import NetworkReader, StorageReader
 from lmonitor.engine.sensors import BatteryReader, SensorReader, battery_pct
@@ -521,7 +521,15 @@ class OverlayModel:
     @property
     def show(self):
         """What is read: the user's items for the bar; the fixed set for the card."""
-        return self.CARD_SHOW if self.settings.get("ov_design") == "card" else self.settings.show
+        if self.settings.get("ov_design") == "card":
+            return self.CARD_SHOW
+        # 1.42.0: the Simple bar has its 1% Low beside the FPS
+        return dict(self.settings.show, low=True) if self.simple else self.settings.show
+
+    @property
+    def simple(self):
+        """Is the bar the Simple one (the smart bar)?"""
+        return self.settings.get("ov_design") != "card" and OverlayPresets._bar_look(self.settings.data) == "minimal"
 
     def need(self):
         """group name -> is any item of it switched on"""

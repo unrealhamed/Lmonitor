@@ -78,7 +78,7 @@ def opener_for(man):
         if u.endswith(updater.MANIFEST):
             if man is None: raise OSError("404")
             return R(json.dumps(man).encode(), u)
-        return R(json.dumps(REL).encode(), u)
+        return R(json.dumps([REL]).encode(), u)
     return op
 key = updater.PUBLIC_KEY
 updater.PUBLIC_KEY = TPK

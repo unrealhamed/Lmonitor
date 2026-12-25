@@ -32,7 +32,7 @@ Rules:
 - 3 - 6 bullets per section, **one line each**, plain words. Leave out an empty section.
 - Write about what the user can **see or feel**. Internals (refactors, timers, binding loops, file names, packages, tests) go only in *For developers* or in `CHANGELOG.md`; mention them in the main text only by their effect ("the window opens faster").
 - Every claim must exist in the released code; every number must be measured. If unsure, leave it out.
-- Attach **both** `Lmonitor_Setup_X.Y.Z.exe` and `lmonitor-update.json` of the same build. Never tick *Pre-release*: the update check only reads the latest release.
+- Attach **both** `Lmonitor_Setup_X.Y.Z.exe` and `lmonitor-update.json` of the same build. While Lmonitor is in beta, tick *Pre-release* (see [RELEASING.md](RELEASING.md), section 3, for the one exception).
 - Add a short `## X.Y.Z` part at the top of `CHANGELOG.md` (`tools/dev.py release` checks for it).
 
 ## The in-app *What's new* (`lmonitor/data/whatsnew.json`)

@@ -34,7 +34,7 @@ br = read("lmonitor", "qt", "bridge.py")
 chk("bridge: no live preset models any more; the samples only with settings", "presetModels" not in br and "setOverlayPageOpen" not in br
     and "self.settingsChanged.connect(self.refreshSamples)" in br)
 be = read("lmonitor", "backend.py")
-chk("backend: overlay_view can draw another set of numbers", "def overlay_view(self, texts, show=None):" in be)
+chk("backend: overlay_view can draw another set of numbers", "def overlay_view(self, texts, show=None," in be)
 
 # ---- 2. grades: only from data Lmonitor keeps
 def ses(c=None, g=None, ram=None, **kw):
