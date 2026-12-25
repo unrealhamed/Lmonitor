@@ -15,8 +15,8 @@
             "مثل همیشه بازی کن. بعد اینجا می‌بینی بازی چقدر روان بود و چه چیزی کندش کرد."]},
   {"page": "Overlay", "spot": ["looks"], "icon": "overlay",
    "title": ["Numbers on top of your game", "عددها روی خود بازی"],
-   "text": ["Choose a small bar, a dashboard or graphs. What is off turns orange. While this window is open, drag it anywhere.",
-            "نوار کوچک، داشبورد یا نمودار انتخاب کن. هرچه عادی نباشد نارنجی می‌شود. تا این پنجره باز است، با ماوس جابه‌جایش کن."]},
+   "text": ["Choose a small bar, a dashboard or graphs. While this window is open, you can drag it anywhere on the screen.",
+            "نوار کوچک، داشبورد یا نمودار انتخاب کن. تا این پنجره باز است، می‌توانی با ماوس هر جای صفحه ببری‌اش."]},
   {"page": "Overlay", "spot": ["nav.switches", "nav.ovl"], "icon": "key",
    "title": ["One key while you play", "وسط بازی، فقط یک کلید"],
    "text": ["Turn them on or off here. In a game, {key} hides them and brings them back.",
@@ -44,6 +44,10 @@
   {"page": "Settings", "spot": ["search"], "icon": "search",
    "title": ["Can't find something?", "چیزی را پیدا نمی‌کنی؟"],
    "text": ["Press Ctrl+K on any page and type its name.",
-            "در هر صفحه‌ای Ctrl+K را بزن و اسمش را بنویس."]}
+            "در هر صفحه‌ای Ctrl+K را بزن و اسمش را بنویس."]},
+  {"page": "About", "spot": ["beta"], "icon": "info",
+   "title": ["Lmonitor is in beta", "Lmonitor فعلاً بتا است"],
+   "text": ["It is still being completed, so updates may come often and without much notice. You can check for one here.",
+            "هنوز در حال کامل شدن است؛ ممکن است آپدیت‌های زیاد و ناگهانی بیاید. از همین صفحه می‌توانی ببینی آپدیت تازه هست یا نه."]}
  ]
 }

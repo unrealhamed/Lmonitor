@@ -9,14 +9,15 @@ to its display, exactly like the Tk bar does.
 """
 import time
 
-from PySide6.QtCore import QObject, QPoint, Qt, QTimer, Slot
+from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
 
 from lmonitor.qt import displays
 from lmonitor.engine import Logger, OverlayPresets, Settings, WinApi
 from lmonitor.engine.hotkey import Hotkey
 
-SLIDE = 0.35            # seconds for one slide
+SLIDE = 0.35            # seconds for one slide in
+SLIDE_OUT = 0.2         # and out: the next look waits for it
 FRAME_MS = 17           # at most 60 steps a second
 
 
@@ -70,6 +71,18 @@ class _Slide:
         self.last = time.time()
         self.anim.start()
 
+    def _must_wait(self):
+        """Another overlay still leaves the place this one goes to (the user picked another look): one after the other, never
+        one on top of the other. overlayGone calls apply again."""
+        if self.win.isVisible():
+            return False
+        mine = QRect(*self._target(), int(self.win.width()), int(self.win.height()))
+        for h in [self.bridge.host] + list(self.bridge.hud_hosts):
+            if h is not None and h is not self and h.win is not None and h.win.isVisible() and not h.wanted() \
+                    and QRect(*h._target(), int(h.win.width()), int(h.win.height())).intersects(mine):
+                return True
+        return False
+
     def _slide_out(self):
         if self.win.isVisible() and self.state != "out":
             self.state, self.last = "out", time.time()
@@ -77,18 +90,19 @@ class _Slide:
 
     def _step(self):
         now = time.time()
-        dt, self.last = max(0.0, now - self.last), now
+        dt, self.last = min(2 * FRAME_MS / 1000, max(0.0, now - self.last)), now     # the first picture of a window takes longer: no jump
         if self.state == "in":
             self.r = min(1.0, self.r + dt / SLIDE)
             if self.r >= 1.0:
                 self.state = "shown"
                 self.anim.stop()
         elif self.state == "out":
-            self.r = max(0.0, self.r - dt / SLIDE)
+            self.r = max(0.0, self.r - dt / SLIDE_OUT)
             if self.r <= 0.0:
                 self.state = "hidden"
                 self.anim.stop()
                 self.win.hide()
+                self.bridge.overlayGone()          # another one may be waiting for its place
                 return
         else:
             self.anim.stop()
@@ -283,6 +297,8 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
             if self.wanted():
                 w.setProperty("side", self.side())
                 if not w.isVisible() or self.state in ("out", "hidden"):
+                    if self._must_wait():
+                        return
                     self._slide_in()               # 1.41.0: in from the nearest edge
                 elif self.state == "shown" and not self._drag:      # never pull it away from the mouse
                     w.setPosition(*self._target())
@@ -448,6 +464,8 @@ class HudHost(QObject, _Slide, _Drag, _Top):
         try:
             if self.wanted():
                 if not w.isVisible() or self.state in ("out", "hidden"):
+                    if self._must_wait():
+                        return
                     self._slide_in()               # 1.41.0: in from the nearest edge
                 elif self.state == "shown" and not self._drag:   # never pull it away from the mouse
                     w.setPosition(*self._target())

@@ -11,7 +11,6 @@ Item {
     property var lines: null                 // several lines in one plot (fans): [{series, color}]
     property real max: 100
     property color ink: "white"
-    property bool plain: false               // every line in "ink" (something is off)
     property real lineWidth: 1.5
     property int points: 60
     property int extra: 0                    // slots that wait outside the plot
@@ -31,7 +30,7 @@ Item {
            : Math.min(0, Math.max(minX, -plot.step * ((plot.nowMs - plot.delayMs - plot.drawnEnd) / plot.slotMs + plot.extra)))
         width: plot.width + (plot.extra + 1) * plot.step; height: plot.height
         renderStrategy: Canvas.Immediate     // the picture and its place change in the same frame
-        readonly property var watch: [plot.series, plot.lines, plot.ink, plot.plain, plot.max, plot.lineWidth]
+        readonly property var watch: [plot.series, plot.lines, plot.ink, plot.max, plot.lineWidth]
         onWatchChanged: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -41,7 +40,7 @@ Item {
             var ctx = getContext("2d")
             ctx.reset()
             var all = plot.lines && plot.lines.length ? plot.lines : [{series: plot.series, color: plot.ink}]
-            for (var i = 0; i < all.length; ++i) draw(ctx, all[i].series || [], plot.plain ? plot.ink : all[i].color, all.length === 1)
+            for (var i = 0; i < all.length; ++i) draw(ctx, all[i].series || [], all[i].color, all.length === 1)
         }
         function draw(ctx, v, c, area) {
             if (typeof c === "string") c = Qt.lighter(c, 1.0)     // a "#rrggbb" from Python

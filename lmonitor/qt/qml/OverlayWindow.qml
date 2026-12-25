@@ -25,7 +25,7 @@ Window {
         if (bar.implicitWidth > keepW) keepW = bar.implicitWidth
         if (bar.implicitHeight > keepH) keepH = bar.implicitHeight
     }
-    function fit() { if (bar) { keepW = Math.max(1, bar.implicitWidth); keepH = Math.max(1, bar.implicitHeight) } }
+    function fit() { if (bar) { if (bar.settle) bar.settle(); keepW = Math.max(1, bar.implicitWidth); keepH = Math.max(1, bar.implicitHeight) } }
     // the content stayed clearly smaller for a while (a metric switched off, "N/A" -> a number):
     // the window gets smaller again, once - not with every changing digit
     Timer {
@@ -52,11 +52,17 @@ Window {
     Loader {
         id: ld
         anchors.fill: parent
-        sourceComponent: w.card ? cardDesign : barDesign
-        onLoaded: w.fit()
+        // every look starts as a new bar: nothing of the look before is left (its numbers, its width)
+        sourceComponent: w.card ? cardDesign : backend.overlay.simple === true ? smartDesign : barDesign
+        onLoaded: { w.fit(); fadeIn.restart() }
+        NumberAnimation { id: fadeIn; target: ld; property: "opacity"; from: 0; to: 1; duration: Motion.ms(180); easing.type: Easing.OutCubic }
     }
     Component {
         id: barDesign
+        OverlayBar { objectName: "ovBar"; model: backend.overlay; style: backend.settings; side: w.side; width: w.width }
+    }
+    Component {
+        id: smartDesign
         OverlayBar { objectName: "ovBar"; model: backend.overlay; style: backend.settings; side: w.side; width: w.width }
     }
     Component {

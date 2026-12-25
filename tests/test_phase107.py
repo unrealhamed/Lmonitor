@@ -131,8 +131,30 @@ chk("a busy graphics card is seen although old readings say 3 %", b.off_now == {
 tx = dict(b._sys_cache, fps=("60 FPS", None), low=("1%Low 50", None))
 v = {g["name"]: [(i["key"], i["value"] + i["unit"], i["off"]) for i in g["items"]] for g in b.overlay_view(tx, simple=True)["groups"]}
 chk("... the bar shows its load and its temperature side by side: %s" % v["GPU"], v["GPU"] == [("g_use", "98%", True), ("g_temp", "71°C", False)] and [x[0] for x in v["CPU"]] == ["c_use"])
+v = {g["name"]: [(i["key"], i["off"]) for i in g["items"]] for g in b.overlay_view(tx, simple=False)["groups"]}
+chk("only the Simple bar opens: the others just colour the number", v["GPU"] == [("g_use", True)])
+qq = lambda n: open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", n), encoding="utf-8").read()
+chk("no glow on the dashboard, no warnings at all on the graph overlay", "alarm" not in qq("OverlayCard.qml") and not any(x in qq("GraphHud.qml") for x in ("alarm", ".off", "warm")))
 b.telemetry.snap["g_temp"] = None
 chk("... no temperature: only the load", [x["key"] for g in b.overlay_view(tx, simple=True)["groups"] if g["name"] == "GPU" for x in g["items"]] == ["g_use"])
+# another look: its numbers are there at once, and a reading made for the look before is thrown away
+from lmonitor.qt.bridge import Bridge
+from lmonitor.qt import pace
+s = NS(_ov_rev=4, got=[]); s._on_overlay = s.got.append
+Bridge._on_overlay_sampled(s, (3, "old")); Bridge._on_overlay_sampled(s, (4, "new"))
+chk("a reading of the look before is not drawn", s.got == ["new"])
+s = NS(_ov_rev=0, got=[], host=NS(wanted=lambda: True), _last_texts={"g_use": ("50%", None)}, _last_texts_t=_t.monotonic(),
+       _b=NS(overlay_model=NS(from_snap=lambda x: {"g_use": ("9%", None), "c_temp": ("60°C", None)}), telemetry=NS(snap={}), overlay_view=lambda x: x)); s._on_overlay = s.got.append
+Bridge._overlay_now(s)
+chk("the new look has every number at once, the newest ones first", s._ov_rev == 1 and s.got == [{"g_use": ("50%", None), "c_temp": ("60°C", None)}])
+from lmonitor.qt.overlay import _Slide
+from PySide6.QtCore import QRect
+mk = lambda x, on: NS(win=NS(isVisible=lambda: on, width=lambda: 100, height=lambda: 50), wanted=lambda: not on, _target=lambda: (x, 0))
+new, out, far = mk(0, False), mk(20, True), mk(500, True)
+new.bridge = NS(host=new, hud_hosts=[out]); a = _Slide._must_wait(new); new.bridge.hud_hosts = [far]
+chk("an overlay waits until the one before it has left its place", a and not _Slide._must_wait(new))
+_e = dict(_os.environ); _os.environ.pop(pace.WAIT, None); pace.prepare()
+chk("Qt never waits a second for the graphics card", _os.environ[pace.WAIT] == "0"); _os.environ.clear(); _os.environ.update(_e)
 mv = lambda **raw: (lambda d: (d["alert_cpu"], d["alert_gpu"]))(E.Settings.__new__(E.Settings)._from_raw(raw))
 chk("the old late limits move, a chosen one stays", mv(alert_cpu=96, alert_gpu=88) == (90, 85) and mv(alert_cpu=93, alert_gpu=78) == (93, 78)
     and mv(alert_cpu=96, alert_gpu=88, alert_v=2) == (96, 88))

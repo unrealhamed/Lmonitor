@@ -5,7 +5,7 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 
 ## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When a part gets very hot (processor from 85 °C, graphics card
-  from 80 °C) or is completely busy or full (95 %, RAM 90 %), only that number turns orange. The words on the overlays are English in both languages
+  from 80 °C) or is completely busy or full (95 %, RAM 90 %), the number turns orange (not on the graphs). The words on the overlays are English in both languages
 - Overlay, Simple: a small bar with FPS and 1% Low that opens when a part is off, with its load and temperature, and closes when all is normal again ("Always open" keeps it open)
 - Overlay, Custom: the same bar with your own numbers; vertical shows one row for each part
 - Overlay, Dashboard: rings for GPU, CPU and RAM with their load and temperature, and the frame time with a line at 16.7 ms. The graph is there only while a game is open; without one
@@ -13,6 +13,8 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Overlay, Graph: a capsule for each part of the PC with its charts in it, one under the other, with the last 6 seconds or the last minute; each fan has its own line and number. The Layout setting is gone
 - Overlay: the lines move in even steps with the rest of the drawing (a timer of their own made them uneven); Lite, Power saver and
   "animations off" in Windows stop them
+- Overlay: another look shows its own numbers at once and in full, and comes in after the one before has left; the app no longer stands still for a second now and then
+- Guided tour: a last step says that Lmonitor is in beta
 - Overlay: comes to the front at once when a full-screen program puts itself above it
 - Overlay: the background goes down to 0 %; the numbers get a soft shadow then
 - Warnings: "too hot" now starts at 90 °C for the processor and 85 °C for the graphics card (it was 96 and 88); a limit you chose yourself stays

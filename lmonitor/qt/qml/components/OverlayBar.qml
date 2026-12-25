@@ -9,7 +9,8 @@ import "."                      // components/Text.qml: upright text in Persian
 //   Simple (model.simple)  a small capsule: FPS and 1% Low. A part that is off joins it with its load and its
 //                          temperature, until it is normal again. "Always open" (bar_open): its four numbers stay on show.
 //   Custom                 the same capsule with the numbers the user picked; layout "v": one glass strip, a row for each
-//                          group with its colour on the left and the names in one column.
+//                          group with its colour on the left and the names in one column. A number that is off only
+//                          turns orange: no glow, and nothing is added (user, 2026-12-25).
 // All letters and numbers have one size (user: small units and labels were hard to read). Everything is white; only what is off turns orange. Cheap: one text for a group's numbers; a reading only changes the
 // texts whose numbers changed.
 Item {
@@ -87,14 +88,19 @@ Item {
             var idx = -1, d = {name: gs[n].name, tint: String(gs[n].color), html: markup(gs[n]), off: isOff(gs[n])}
             for (var j = n; j < lm.count; ++j) if (lm.get(j).name === d.name) { idx = j; break }
             if (idx < 0) { lm.insert(n, d); continue }
-            if (idx !== n) { if (!bar.still) { bar.reorder = true; settle.restart() } lm.move(idx, n, 1) }
+            if (idx !== n) { if (!bar.still) { bar.reorder = true; moved.restart() } lm.move(idx, n, 1) }
             for (var f in d) if (lm.get(n)[f] !== d[f]) lm.setProperty(n, f, d[f])
         }
+    }
+    // the width is right at once, not one picture later (OverlayWindow sizes its window by it)
+    function settle() {
+        for (var i = 0; i < cells.count; ++i) { var c = cells.itemAt(i); if (c) c.inner.forceLayout() }
+        groupsRow.forceLayout(); row.forceLayout(); col.forceLayout()
     }
     onModelChanged: sync()
     onStyleChanged: sync()
     Component.onCompleted: { sync(); Qt.callLater(function () { if (typeof bar.checkUpright === "function") { bar.checkUpright(); bar.ready = true } }) }
-    Timer { id: settle; interval: 450; onTriggered: bar.reorder = false }
+    Timer { id: moved; interval: 450; onTriggered: bar.reorder = false }
     Transition { id: glide; NumberAnimation { properties: "x,y"; duration: Motion.ms(280); easing.type: Easing.OutCubic } }
     component Split: Rectangle { width: 1; height: Math.round(bar.px * 1.0); color: Qt.rgba(1, 1, 1, 0.2) }
     component Glow: Rectangle {                  // behind the one group that is off
@@ -120,13 +126,15 @@ Item {
                 id: groupsRow
                 move: bar.reorder ? glide : null
                 Repeater {
+                    id: cells
                     model: bar.horizontal ? lm : null
                     Item {
                         id: cell
+                        property alias inner: inner
                         readonly property int lead: index > 0 ? Math.round(17 * bar.k) : 0
                         width: lead + inner.width; height: bar.glassH - 2 * bar.padY
                         Split { visible: index > 0; x: Math.round(8 * bar.k); anchors.verticalCenter: parent.verticalCenter }
-                        Glow { visible: model.off && (!bar.simple || bar.open); x: cell.lead - 6 * bar.k; width: inner.width + 12 * bar.k; height: parent.height + 2 * bar.k; y: -bar.k }
+                        Glow { visible: model.off && bar.simple && bar.open; x: cell.lead - 6 * bar.k; width: inner.width + 12 * bar.k; height: parent.height + 2 * bar.k; y: -bar.k }
                         Row {
                             id: inner
                             x: cell.lead; spacing: Math.round(6 * bar.k); anchors.verticalCenter: parent.verticalCenter
@@ -177,12 +185,11 @@ Item {
                 implicitWidth: Math.round(10 * bar.k) + col.nameW + Math.round(8 * bar.k) + vv.implicitWidth + Math.round(12 * bar.k)
                 width: implicitWidth; height: Math.round(27 * bar.k)
                 Rectangle { visible: index > 0; x: 1; width: glass.width - 2; height: 1; color: Qt.rgba(1, 1, 1, 0.09 * Math.min(1, bar.a / 0.2)) }
-                Glow { visible: model.off; x: 4 * bar.k; y: 3 * bar.k; width: glass.width - 8 * bar.k; height: parent.height - 6 * bar.k }
                 Rectangle {                      // its colour
                     readonly property bool first: index === 0
                     readonly property bool last: index === lm.count - 1 && !stripGraph.visible
                     x: 1; y: first ? Math.round(6 * bar.k) : 1; width: 2; height: parent.height - y - (last ? Math.round(6 * bar.k) : 0)
-                    color: model.off ? bar.warm : model.tint; opacity: 0.9
+                    color: model.tint; opacity: 0.9
                 }
                 Tx { x: Math.round(10 * bar.k); text: model.name; color: model.tint; font.pixelSize: bar.px; font.weight: Font.Bold
                               anchors.baseline: vv.baseline }

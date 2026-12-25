@@ -1600,7 +1600,7 @@ class Backend:
                 self._fps_try = now
                 self.fps.start()
 
-    # ---- 1.43.0: what is off right now (engine/overlaywatch.py), the same for the three overlays
+    # ---- 1.43.0: what is off right now (engine/overlaywatch.py), for the bar and the dashboard
     WATCH_EVERY = 0.25
     _watch, _watch_t, off_now = None, 0.0, frozenset()
 
@@ -1708,7 +1708,8 @@ class Backend:
         """Compose what the bar draws: groups in the user's order, only the
         items that are switched on. Plain data (no colors resolved by the UI).
         show (1.41.0): another set of numbers (the Overlay page's fixed previews), else the user's.
-        1.43.0: every number is white; what is off (watch_tick) says so with "off" and is drawn orange."""
+        1.43.0: every number is white; what is off (watch_tick) says so with "off" and is drawn orange. Only the Simple bar
+        opens for it and glows (user, 2026-12-25)."""
         om = self.overlay_model
         simple = om.simple if simple is None else simple
         off = self.off_now if off is None else off
@@ -1720,7 +1721,7 @@ class Backend:
             if not vis:
                 continue
             hot = {k for k in off if OverlayWatch.GROUP[k] == gname.lower()}
-            if hot:                         # while a part is off: its load and temperature side by side, also when not picked
+            if hot and simple:              # while a part is off: its load and temperature side by side, also when not picked
                 extra = {k for k in hot.union(OverlayWatch.PAIR[gname]) if not show.get(k)}
                 if extra - set(texts):      # not read for the bar: from the window's own readings
                     texts = dict(self.overlay_model.from_snap(self.telemetry.snap or {}), **texts)
@@ -1786,7 +1787,7 @@ class Backend:
         for i, key in enumerate(S[prefix + "items"]):
             title, unit, fixed = Hud.ITEMS[key]
             c = colors[i % len(colors)]
-            it = {"key": key, "title": title, "unit": unit, "color": c, "late_ms": 0.0, "off": False}
+            it = {"key": key, "title": title, "unit": unit, "color": c, "late_ms": 0.0}
             if key == "fans":
                 lines = [{"name": f, "series": OverlaySample.series(f, n), "color": colors[(i + j) % len(colors)], "text": "%d" % rpm}
                          for j, (f, rpm) in enumerate(OverlaySample.FANS)]
@@ -2101,7 +2102,7 @@ class Backend:
         The charts sit on fixed time slots (like the Graphs page): `extra` slots are kept
         outside the plot so a new point is already drawn before it scrolls into view;
         end_ms / slot_ms / delay_ms let the overlay scroll smoothly between readings.
-        off: this one is off right now (watch_tick)."""
+        1.43.0: it shows no warnings (user, 2026-12-25)."""
         S = self.settings
         realtime = S[prefix + "window"] == 0
         sec = Hud.CAPSULE_SECONDS if realtime else S[prefix + "window"]
@@ -2140,7 +2141,6 @@ class Backend:
                           "max": fixed or self._nice_max(seen, self.HUD_FLOOR.get(key, 10)),
                           "color": colors[i % len(colors)]})
         for it in items:
-            it["off"] = it["key"] in self.off_now or it["key"] == "g_temp" and "g_hot" in self.off_now
             it["late_ms"] = self.slow_late() * 1000.0 if realtime and it["key"] in self.SLOW_KEYS else 0.0
         return {"items": items, "accent": accent, "window": sec, "realtime": realtime,
                 "points": n, "extra": extra, "end_ms": s["end_ms"], "slot_ms": w * 1000.0,

@@ -4,10 +4,10 @@ import "."                      // components/Text.qml: upright text in Persian
 
 // The graph overlay (1.43.0: capsules). One capsule for each part of the PC - FPS, graphics card, processor, RAM, fans - with
 // a row for each of its charts: name, line, number (user, 2026-12-25: what belongs together stands together). The parts stand
-// in the order the user picked them, with nothing behind them; they are one window, so they move together. What is off: a soft
-// orange glow behind that capsule, and only the line and number of that row turn orange. Its words are English in both
+// in the order the user picked them, with nothing behind them; they are one window, so they move together. It shows no
+// warnings (user, 2026-12-25). Its words are English in both
 // languages. Used by the real overlay window AND the settings preview (sample lines, animate: false).
-// info:  {items: [{key, title, unit, text, series, lines, max, color, off}], accent}
+// info:  {items: [{key, title, unit, text, series, lines, max, color}], accent}
 // style: backend.settings (hud_* keys)
 // Motion "smooth": a new reading is drawn outside the plot and slides in at a constant speed (SlidePlot), one step with every picture of
 // Qt's own beat (qt/pace.py): a timer of 33 ms fell between two beats, and its steps were uneven. Motion "saver": one step per reading. Its size comes from the settings only.
@@ -25,7 +25,6 @@ Item {
     readonly property var keys: style.hud_items || []
     readonly property string size: style.hud_size || "m"
     readonly property color accent: info && info.accent ? info.accent : "#35d6ff"
-    readonly property color warm: "#ffb14a"
     readonly property real alpha: (style.hud_alpha === undefined ? 65 : style.hud_alpha) / 100
     property bool animate: true                          // false: never move (hidden page)
     readonly property bool smooth: (style.hud_motion || "smooth") === "smooth" && animate
@@ -71,7 +70,7 @@ Item {
     function rowsOf(i) {
         var list = info && info.items ? info.items : [], out = []
         for (var n = 0; n < parts[i].length; ++n) {
-            var it = {key: parts[i][n], title: "", unit: "", text: "--", series: [], max: 100, color: accent, off: false}
+            var it = {key: parts[i][n], title: "", unit: "", text: "--", series: [], max: 100, color: accent}
             for (var j = 0; j < list.length; ++j) if (list[j].key === parts[i][n]) it = list[j]
             var fans = it.key === "fans" && it.lines ? it.lines : []
             if (fans.length > 1 && fans.length < 4)
@@ -88,16 +87,15 @@ Item {
             id: tile
             readonly property int nr: index
             readonly property var rows: hud.rowsOf(index)
-            readonly property bool off: rows.some(function (x) { return x.off === true })
-            x: hud.margin; y: hud.topOf(index); z: off ? -1 : 0       // its glow stays behind the others
+            x: hud.margin; y: hud.topOf(index)
             width: hud.glassW; height: hud.heightOf(index)
-            OverlayGlass { anchors.fill: parent; radius: Math.min(height / 2, hud.px(18)); k: hud.k; alpha: hud.alpha; alarm: tile.off; still: !hud.animate }
+            OverlayGlass { anchors.fill: parent; radius: Math.min(height / 2, hud.px(18)); k: hud.k; alpha: hud.alpha; still: !hud.animate }
             Repeater {
                 model: tile.rows.length
                 Item {
                     id: line
                     readonly property var it: tile.rows[index] || ({})
-                    readonly property color c: it.off === true ? hud.warm : it.color || hud.accent
+                    readonly property color c: it.color || hud.accent
                     readonly property bool none: String(it.text) === "--"
                     width: tile.width; height: (tile.height - 2 * hud.padY) / tile.rows.length; y: hud.padY + index * height
                     OverlayText {
@@ -109,21 +107,21 @@ Item {
                         objectName: "hudPlot" + (tile.nr * 10 + index)        // read by the smoothness test
                         x: hud.px(102); width: hud.px(94); height: Math.min(hud.px(20), line.height - hud.px(4)); anchors.verticalCenter: parent.verticalCenter
                         series: line.it.series || []; lines: line.it.lines || null
-                        max: line.it.max || 100; ink: line.c; plain: line.it.off === true; lineWidth: 1.6 * hud.k
+                        max: line.it.max || 100; ink: line.c; lineWidth: 1.6 * hud.k
                         points: hud.points; extra: hud.extra; slotMs: hud.slotMs; endMs: hud.endMs; delayMs: hud.delayMs + (line.it.late_ms || 0)
                         nowMs: hud.nowMs; moving: hud.smooth
                     }
                     OverlayText {                            // no reading: one quiet dash
                         id: num
                         anchors.right: unit.left; anchors.verticalCenter: parent.verticalCenter
-                        text: line.none ? "\u2014" : line.it.text; color: line.it.off === true ? hud.warm : line.none ? Qt.rgba(1, 1, 1, 0.5) : "white"; glass: hud.alpha
+                        text: line.none ? "\u2014" : line.it.text; color: line.none ? Qt.rgba(1, 1, 1, 0.5) : "white"; glass: hud.alpha
                         font.family: hud.numFont; font.pixelSize: hud.px(19); font.weight: Font.Bold
                     }
                     OverlayText {
                         id: unit
                         anchors.right: parent.right; anchors.rightMargin: hud.px(14); anchors.baseline: num.baseline
                         text: line.none ? "" : (line.it.unit === "%" || line.it.unit === "°C" || !line.it.unit ? "" : " ") + (line.it.unit || "")
-                        color: line.it.off === true ? hud.warm : Qt.rgba(1, 1, 1, 0.66); glass: hud.alpha; font.family: hud.numFont; font.pixelSize: hud.px(12)
+                        color: Qt.rgba(1, 1, 1, 0.66); glass: hud.alpha; font.family: hud.numFont; font.pixelSize: hud.px(12)
                     }
                 }
             }

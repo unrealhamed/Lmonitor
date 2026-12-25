@@ -12,13 +12,17 @@ import math
 import os
 
 LOOP = "QSG_RENDER_LOOP"
+WAIT = "QT_D3D_MAX_FRAME_LATENCY"
 SAVER_MS = 33
 _now = [None]
 
 
 def prepare():
-    """Before the QApplication: Qt's simple drawing loop."""
+    """Before the QApplication: Qt's simple drawing loop. And no waiting for the graphics card's "ready for the next picture"
+    sign: when an overlay changed its size, that sign was sometimes lost and Qt waited its full second for it, with the whole
+    app standing still (measured: 3 of 26 changes of the look; without the wait 0 of 52). The timer above keeps the pace."""
     os.environ.setdefault(LOOP, "basic")
+    os.environ.setdefault(WAIT, "0")
 
 
 def step_ms(hz, saver=False):

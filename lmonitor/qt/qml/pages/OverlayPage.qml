@@ -208,6 +208,7 @@ Item {
                                 out.all = y; return out
                             }
                             height: tops.all || 0
+                            Timer { id: gliding; interval: 600 }     // the lines glide only after an arrow; else they lay on each other while the page opened
                             Repeater {
                                 id: lineRep
                                 model: backend.groups
@@ -227,9 +228,7 @@ Item {
                                     visible: pos >= 0; width: lines.width; height: simple ? 46 : Math.max(50, gf.height + 18)
                                     onHeightChanged: lines.rev++
                                     y: lines.tops[key] || 0
-                                    property bool ready: false
-                                    Component.onCompleted: Qt.callLater(function () { if (ln) ln.ready = true })
-                                    Behavior on y { enabled: ln.ready; NumberAnimation { duration: Motion.ms(480); easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
+                                    Behavior on y { enabled: gliding.running; NumberAnimation { duration: Motion.ms(480); easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
                                     Rectangle { x: 16; width: parent.width - 32; height: 1; color: Tokens.line }
                                     Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 7; color: ln.shows ? Tokens.accentA(0.14) : Tokens.well
                                                 Icon { anchors.centerIn: parent; name: ln.info[0]; color: ln.shows ? Tokens.accent : Tokens.dim } }
@@ -253,8 +252,8 @@ Item {
                                         }
                                     }
                                     Row { id: mv; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 4
-                                          Arrow { enabled: ln.pos > 0; onClicked: backend.moveGroup(ln.key, -1) }
-                                          Arrow { down: true; enabled: ln.pos < page.order.length - 1; onClicked: backend.moveGroup(ln.key, 1) } }
+                                          Arrow { enabled: ln.pos > 0; onClicked: { gliding.restart(); backend.moveGroup(ln.key, -1) } }
+                                          Arrow { down: true; enabled: ln.pos < page.order.length - 1; onClicked: { gliding.restart(); backend.moveGroup(ln.key, 1) } } }
                                 }
                             }
                         }

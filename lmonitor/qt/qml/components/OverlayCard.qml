@@ -6,8 +6,8 @@ import "."                      // components/Text.qml: upright text inside the 
 // The Dashboard overlay (1.43.0: nested rings). Three rings in one circle - GPU outside, CPU in the middle, RAM inside - with
 // the FPS and the names beside them; under them the frame time of the last seconds with a dashed line at 16.7 ms (60 FPS:
 // under it a game looks smooth). No game open: it says so, and the card is only as tall as the rings, without a graph
-// (user, 2026-12-25). A part that is very hot or completely busy: a soft orange glow, its ring and the number that is the
-// reason turn orange. Its words are English in both languages.
+// (user, 2026-12-25). A part that is very hot or completely busy: only that number turns orange - no glow, the rings
+// keep their colours (user, 2026-12-25). Its words are English in both languages.
 // Data: backend.overlay.card (OverlayModel.CARD_KEYS + game, reads), .graph, .off. A missing reading is a "—" and an
 // empty ring. Cheap: a reading only changes texts and arc angles, all rings together, in step with the line.
 Item {
@@ -42,12 +42,12 @@ Item {
     function num(t) { var m = /^~?(-?[0-9.]+)/.exec(String(t === undefined || t === null ? "" : t)); return m ? parseFloat(m[1]) : null }
     function whole(t, u) { var v = num(t); return v === null ? "\u2014" : Math.round(v) + u }
     readonly property var parts: [
-        {name: "GPU", use: "g_use", temp: "g_temp", off: ["g_temp", "g_hot", "g_use"], hot: ["g_temp", "g_hot"], tint: "#7ee36a", r: 36},
-        {name: "CPU", use: "c_use", temp: "c_temp", off: ["c_temp", "c_use"], hot: ["c_temp"], tint: "#5fb0ff", r: 27},
-        {name: "RAM", use: "r_use", temp: "", off: ["r_use"], hot: [], tint: "#c49bff", r: 18}]
+        {name: "GPU", use: "g_use", temp: "g_temp", hot: ["g_temp", "g_hot"], tint: "#7ee36a", r: 36},
+        {name: "CPU", use: "c_use", temp: "c_temp", hot: ["c_temp"], tint: "#5fb0ff", r: 27},
+        {name: "RAM", use: "r_use", temp: "", hot: [], tint: "#c49bff", r: 18}]
     component Label: OverlayText { glass: card.a }
 
-    OverlayGlass { x: card.margin; y: card.margin; width: card.glassW; height: card.glassH; radius: card.px(20); k: card.k; alpha: card.a; still: card.still; alarm: card.parts.some(function (p) { return card.isOff(p.off) }) }
+    OverlayGlass { x: card.margin; y: card.margin; width: card.glassW; height: card.glassH; radius: card.px(20); k: card.k; alpha: card.a; still: card.still }
     Item {
         x: card.margin; y: card.margin; width: card.glassW; height: card.glassH
 
@@ -71,9 +71,8 @@ Item {
                     model: card.parts
                     Item {
                         id: leg
-                        readonly property bool alarm: card.isOff(modelData.off)
                         width: side.width; height: card.px(15)
-                        Rectangle { width: card.px(7); height: width; radius: width / 2; color: leg.alarm ? card.warm : modelData.tint; anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle { width: card.px(7); height: width; radius: width / 2; color: modelData.tint; anchors.verticalCenter: parent.verticalCenter }
                         Label { x: card.px(13); text: modelData.name; color: Qt.rgba(1, 1, 1, 0.72); font.pixelSize: card.px(10); font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
                         // two columns, so each number keeps its place: the load, and the temperature (RAM has none)
                         Label { anchors.right: parent.right; anchors.rightMargin: card.px(38); anchors.verticalCenter: parent.verticalCenter
@@ -113,7 +112,6 @@ Item {
         id: rg
         property var part
         readonly property var v: card.num(card.d[part.use])
-        readonly property bool alarm: card.isOff(part.off)
         readonly property real aim: v === null ? 0 : Math.max(0, Math.min(1, v / 100))
         property real shown: 0
         Component.onCompleted: shown = aim
@@ -135,7 +133,7 @@ Item {
                 PathAngleArc { centerX: rg.width / 2; centerY: rg.width / 2; radiusX: rg.part.r * card.k; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
             }
             ShapePath {
-                strokeColor: rg.shown > 0.004 ? (rg.alarm ? card.warm : rg.part.tint) : "transparent"
+                strokeColor: rg.shown > 0.004 ? rg.part.tint : "transparent"
                 strokeWidth: 6 * card.k; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                 PathAngleArc { centerX: rg.width / 2; centerY: rg.width / 2; radiusX: rg.part.r * card.k; radiusY: radiusX; startAngle: -90; sweepAngle: 360 * rg.shown }
             }

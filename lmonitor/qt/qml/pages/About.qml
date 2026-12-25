@@ -20,6 +20,7 @@ Flickable {
 
         Card {                                      // ---- the app
             width: parent.width; height: Math.max(124, info.height + (page.two ? 36 : 52))
+            Spot { name: "beta" }
             Image { x: 26; anchors.verticalCenter: parent.verticalCenter; width: 72; height: 72; source: "../Lmonitor/logo.png"
                     sourceSize.width: 144; sourceSize.height: 144; smooth: true; mipmap: true
                     transform: Scale { origin.x: 36; xScale: Tr.rtl ? -1 : 1 } }

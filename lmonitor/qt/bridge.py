@@ -40,7 +40,7 @@ class Bridge(QObject):
     sampleHudsChanged = Signal()
     overlayHintsChanged = Signal()
     _sampled = Signal(dict)            # worker thread -> UI thread
-    _overlay_sampled = Signal(dict)
+    _overlay_sampled = Signal(object)
     _hud_sampled = Signal(object)
     _covered_seen = Signal(bool)
     _saver_seen = Signal(bool)
@@ -94,7 +94,7 @@ class Bridge(QObject):
         self._ov_wake = threading.Event()
         self._wake = threading.Event()
         self._sampled.connect(self._on_sampled)
-        self._overlay_sampled.connect(self._on_overlay)
+        self._overlay_sampled.connect(self._on_overlay_sampled)
         self._update_done.connect(self._on_update)
         self._covered_seen.connect(self._on_covered)
         self._saver_seen.connect(lambda _on: self.powerChanged.emit())
@@ -658,13 +658,14 @@ class Bridge(QObject):
                     b.auto_scan_tick()
                     b.sessions.tick()                   # 1.42.0: always
                 # (a chart beside the bar wakes this loop more often than the bar needs)
-                if shown or hud:
+                if shown:
                     b.watch_tick()
                 if shown and (woken or now >= next_bar - 0.005):
                     # 1.30.1: while a game draws, the sensors of the bar are read every 0.5 s too
+                    rev = self._ov_rev
                     texts = b.overlay_read(game=bool(fps_in_bar and self._bar_game))
-                    self._last_texts = texts
-                    self._overlay_sampled.emit(b.overlay_view(texts))
+                    self._last_texts, self._last_texts_t = texts, time.monotonic()
+                    self._overlay_sampled.emit((rev, b.overlay_view(texts)))
                     # FPS in the bar: 5 times a second while a game draws frames, so the number and
                     # its graph move steadily (the reading itself is cheap - frames are already in
                     # memory). No game (FPS "N/A"): at the normal pace (1.29.0: it was 5 times a
@@ -716,6 +717,34 @@ class Bridge(QObject):
         self._update_hints()
         if self._hw_tab >= 0 and self._hw_open:
             self._load_hw()
+
+    _ov_rev, _last_texts, _last_texts_t = 0, None, 0.0
+
+    def _on_overlay_sampled(self, got):
+        rev, data = got
+        if rev == self._ov_rev:         # else read for the settings of before: the next reading is on its way
+            self._on_overlay(data)
+
+    def _overlay_now(self):
+        """A setting changed: the bar shows its new numbers at once, from what was read last. Until 1.43.0 it kept the ones
+        of the look before until the next reading (up to a second: Simple with every number, Custom cut off)."""
+        self._ov_rev += 1
+        if self.host is None or not self.host.wanted():
+            return
+        try:
+            b = self._b
+            texts = dict(b.overlay_model.from_snap(b.telemetry.snap or {}))
+            if self._last_texts and time.monotonic() - self._last_texts_t < 3.0:
+                texts.update(self._last_texts)
+            self._on_overlay(b.overlay_view(texts))
+        except Exception:
+            Logger.error("qt overlay now")
+
+    def overlayGone(self):
+        """An overlay has left the screen: one that waited for its place comes in."""
+        for h in [self.host] + list(self.hud_hosts):
+            if h is not None:
+                h.apply()
 
     def _on_overlay(self, data):
         if data == self._ov:            # 1.29.0: the same numbers - the bar is not laid out and drawn again
@@ -1228,6 +1257,7 @@ class Bridge(QObject):
     def settingsTouched(self):
         self._ov_wake.set()                      # an overlay / chart may have been switched on
         self._set_cache = self._prev_cache = self._ui_cache = None
+        self._overlay_now()
         self.settingsChanged.emit()
         self._save.start()
         if self.host:

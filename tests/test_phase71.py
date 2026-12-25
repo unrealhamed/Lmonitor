@@ -37,7 +37,7 @@ chk("the design is loaded from settings.json", 'for k in ("pos", "x", "y", "ov_s
 # ---- 2. one design at a time
 ow = read("lmonitor", "qt", "qml", "OverlayWindow.qml")
 chk("overlay window: one design at a time (Loader: bar or card)",
-    'sourceComponent: w.card ? cardDesign : barDesign' in ow and 'backend.settings.ov_design === "card"' in ow)
+    'sourceComponent: w.card ? cardDesign : backend.overlay.simple === true ? smartDesign : barDesign' in ow and 'backend.settings.ov_design === "card"' in ow)
 op = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
 chk("settings: the design comes from the preset (1.41.0), and the preview of the chosen design",
     "backend.setOverlayPreset(" in op and 'backend.setSetting("ov_design"' not in op and "OverlayCard {" in op and "OverlayBar {" in op and "ScenePreview {" in op)
