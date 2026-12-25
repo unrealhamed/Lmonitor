@@ -1562,6 +1562,7 @@ var strings = {
     "One more suggestion": "یک پیشنهاد دیگر",
     "Not counted: loading, menus, outside the game": "حساب نشده: بارگذاری، منو و بیرون از بازی",
     "Select several sessions": "انتخاب چند جلسه",
+    "What decided the FPS, as a share of the time you played": "چه چیزی FPS را تعیین کرد، به سهم زمانی که بازی کردی",
     "Share as a picture": "اشتراک‌گذاری به شکل تصویر",
     "Slower than this game's usual": "کندتر از همیشه‌ی این بازی",
     "The first number is from that session, the second one is from this one.": "عدد اول برای آن جلسه است و عدد دوم برای این یکی.",

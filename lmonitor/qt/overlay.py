@@ -7,7 +7,9 @@ Settings stay compatible with the classic Tk bar: pos/x/y/monitor/look/alpha.
 slides in from the nearest screen edge and out again; "hidden until F9" and F10 are gone. A custom position is saved in physical pixels relative
 to its display, exactly like the Tk bar does.
 """
+import ctypes
 import time
+from ctypes import wintypes
 
 from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
@@ -135,6 +137,82 @@ class _Top:
             pass
 
 
+def keep_inside(rect, part, area):
+    """The window rect (l, t, r, b) moved so that part of it (l, t, r, b inside the window) stays in area (l, t, r, b)."""
+    dx = max(area[0] - rect[0] - part[0], min(area[2] - rect[0] - part[2], 0))
+    dy = max(area[1] - rect[1] - part[1], min(area[3] - rect[1] - part[3], 0))
+    return rect[0] + dx, rect[1] + dy, rect[2] + dx, rect[3] + dy
+
+
+class _MoveGuard:
+    """While an overlay is dragged it cannot leave the screen (1.43.0). Windows moves the window itself and asks with WM_MOVING before
+    each step; the answer is the place inside the monitor the mouse is on, so it still goes over to another monitor. All in
+    physical pixels: monitors may have different scales. Qt answers this message itself before its own event filters see it, so the window is
+    subclassed, only while it is dragged."""
+    WM_MOVING = 0x0216
+    at_work = {}                                    # window -> its guard
+
+    def __init__(self, hwnd, part):
+        self.hwnd, self.part = hwnd, part           # part(): what has to stay visible, in physical px inside the window
+        self.hold = None                            # where the mouse holds the window, as a share of its size
+
+    @staticmethod
+    def monitor():
+        """The mouse and the whole monitor under it: (x, y), (l, t, r, b); or None."""
+        class Info(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("rc", wintypes.RECT), ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+        u, p, i = ctypes.WinDLL("user32"), wintypes.POINT(), Info()
+        i.cb = ctypes.sizeof(i)
+        u.MonitorFromPoint.restype, u.MonitorFromPoint.argtypes = wintypes.HANDLE, [wintypes.POINT, wintypes.DWORD]
+        u.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        if not u.GetCursorPos(ctypes.byref(p)) or not u.GetMonitorInfoW(u.MonitorFromPoint(p, 2), ctypes.byref(i)):
+            return None
+        return (p.x, p.y), (i.rc.left, i.rc.top, i.rc.right, i.rc.bottom)
+
+    def moving(self, rect):
+        """The answer to one WM_MOVING: rect is where Windows wants the window; changed in place. True: changed."""
+        at = self.monitor()
+        if not at:
+            return False
+        (x, y), area = at
+        w, h = rect.right - rect.left, rect.bottom - rect.top
+        if self.hold is None:
+            self.hold = (x - rect.left) / max(1, w), (y - rect.top) / max(1, h)
+        # from the mouse, not from the last place: pushed against an edge and back, it stays under the mouse
+        left, top = round(x - self.hold[0] * w), round(y - self.hold[1] * h)
+        rect.left, rect.top, rect.right, rect.bottom = keep_inside((left, top, left + w, top + h), self.part(), area)
+        return True
+
+    def start(self):
+        _MoveGuard.at_work[self.hwnd] = self
+        _comctl.SetWindowSubclass(self.hwnd, _move_proc, 1, 0)
+
+    def stop(self):
+        _comctl.RemoveWindowSubclass(self.hwnd, _move_proc, 1)
+        _MoveGuard.at_work.pop(self.hwnd, None)
+
+
+_comctl = ctypes.WinDLL("comctl32")
+_LRESULT = ctypes.c_ssize_t
+_SUBCLASSPROC = ctypes.WINFUNCTYPE(_LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM, ctypes.c_size_t, ctypes.c_size_t)
+_comctl.SetWindowSubclass.argtypes = [wintypes.HWND, _SUBCLASSPROC, ctypes.c_size_t, ctypes.c_size_t]
+_comctl.RemoveWindowSubclass.argtypes = [wintypes.HWND, _SUBCLASSPROC, ctypes.c_size_t]
+_comctl.DefSubclassProc.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+_comctl.DefSubclassProc.restype = _LRESULT
+
+
+@_SUBCLASSPROC                               # one for all windows and for the whole run: Windows may still hold it when a drag is over
+def _move_proc(hwnd, msg, wp, lp, _id, _data):
+    if msg == _MoveGuard.WM_MOVING:
+        try:
+            g = _MoveGuard.at_work.get(hwnd)
+            if g is not None and g.moving(wintypes.RECT.from_address(lp)):
+                return 1
+        except Exception:
+            Logger.error("overlay move")
+    return _comctl.DefSubclassProc(hwnd, msg, wp, lp)
+
+
 class _Drag:
     """Moving an overlay with the mouse (1.42.0: the same for the bar, the dashboard and the graphs). Only while Lmonitor's own
     window is in front: put the mouse on the overlay and drag it. In a game, or with any other program in front, the mouse
@@ -144,6 +222,7 @@ class _Drag:
         self.grab = False                    # the window takes the mouse right now
         self._drag = False                   # the button went down on it (dragStart, from its QML)
         self._from = (0, 0)
+        self._guard = None
 
     def want_grab(self, inside, down, front):
         """Should the window take the mouse now? (plain rule, tested without a screen)"""
@@ -153,6 +232,21 @@ class _Drag:
 
     def dragStart(self):
         self._drag, self._from = True, (self.win.x(), self.win.y())
+        self._unguard()
+        self._guard = _MoveGuard(int(self.win.winId()), lambda: [round(v * self.win.devicePixelRatio()) for v in self.inner()])
+        self._guard.start()
+
+    def _unguard(self):
+        if self._guard is not None:
+            self._guard.stop()
+            self._guard = None
+
+    def inner(self):
+        """What must stay on the screen, inside the window (l, t, r, b, logical px): the glass with its shadow (the smart bar's
+        window has empty room beside it)."""
+        num = lambda k: float(self.win.property(k) or 0)
+        gx, gw, m = num("glassX"), num("glassW"), num("glassMargin")
+        return gx - m, 0, gx + gw + m, self.win.height()
 
     def _through(self, on):
         """Mouse clicks go through the window (on) or the window takes them (off)."""
@@ -179,6 +273,7 @@ class _Drag:
         # so the new place is read afterwards, from where the window really is.
         if self._drag and not down:
             self._drag = False
+            self._unguard()
             if (w.x(), w.y()) != self._from:
                 self.saveMoved()
             self.apply()                     # into the screen, with its margin
@@ -517,10 +612,13 @@ class HudHost(QObject, _Slide, _Drag, _Top):
                     p + "x": int(x * dpr), p + "y": int(y * dpr), p + "pos": "custom"})
         self.bridge.settingsTouched()
 
+    def inner(self):
+        return -HUD_MARGIN, -HUD_MARGIN, self.win.width() + HUD_MARGIN, self.win.height() + HUD_MARGIN
+
     def saveMoved(self):
         """After a drag on the screen: remember where it is now."""
         w = self.win
-        sc = QGuiApplication.screenAt(w.position()) or self.screen()
+        sc = QGuiApplication.screenAt(w.geometry().center()) or self.screen()
         g = sc.geometry()
         self._save_place(sc, w.x() - g.x(), w.y() - g.y())
 

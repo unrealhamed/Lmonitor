@@ -124,7 +124,14 @@ W, Y, D, X = Theme.WHITE, Theme.YELLOW, Theme.RED, Theme.DARKRED
 chk("the four colours", (W, Y, D, X) == ("#ffffff", "#ffd400", "#ff3b30", "#b00020"))
 chk("processor: 74 / 75 / 88 / 95 °C", [Th.temp(v) for v in (74, 75, 88, 95)] == [W, Y, D, X])
 chk("graphics card: 71 / 72 / 81 / 87 °C", [Th.temp(v, "gpu") for v in (71, 72, 81, 87)] == [W, Y, D, X])
-chk("every load: 29 / 30 / 50 / 70 %", [Th.use(v) for v in (29, 30, 50, 70)] == [W, Y, D, X])
+chk("a load: 29 / 30 / 50 / 100 %, never dark red", [Th.use(v) for v in (29, 30, 50, 100)] == [W, Y, D, D])
+chk("memory: 84 / 85 / 93 / 100 %, never dark red", [Th.mem(v) for v in (84, 85, 93, 100)] == [W, Y, D, D])
+from lmonitor.qt.overlay import keep_inside
+two = (0, 0, 1920, 1080), (-2560, -200, 0, 1240)          # a second, bigger monitor on the left
+chk("a dragged overlay stops at every edge", [keep_inside(r, (0, 0, 300, 50), two[0]) for r in ((-90, -9, 210, 41), (1800, 1060, 2100, 1110), (50, 60, 350, 110))]
+    == [(0, 0, 300, 50), (1620, 1030, 1920, 1080), (50, 60, 350, 110)])
+chk("... of the monitor the mouse is on", keep_inside((-150, -300, 150, -250), (0, 0, 300, 50), two[1]) == (-300, -200, 0, -150))
+chk("... only the glass counts, not the empty room beside it", keep_inside((-200, 0, 400, 50), (200, 0, 600, 50), two[0]) == (-200, 0, 400, 50))
 from types import SimpleNamespace as NS
 b = Backend.__new__(Backend); b.fps = NS(alive=True); b.group_colors = lambda: {}
 class St(dict): show = {"c_temp": True, "g_temp": True}
@@ -134,7 +141,9 @@ v = b.overlay_view(tx); it = {x["key"]: x["tone"] for g in v["groups"] for x in 
 chk("Custom gets them", it == {"c_temp": D, "g_temp": ""})
 chk("the Simple bar keeps its orange", all(x["tone"] == "" for g in b.overlay_view(tx, simple=True)["groups"] for x in g["items"]))
 card = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", "OverlayCard.qml"), encoding="utf-8").read()
-chk("the Dashboard's own rule of 1.42.0", "v >= 85 ? cRed : v >= 65 ? cOrange : v >= 50 ? cYellow : cGreen" in card and "v >= 80 ? cRed : cGreen" in card)
+chk("the Dashboard follows the same rule, its dots keep the part's colour", "tempColor" not in card and 'card.tones[modelData.temp] || "white"' in card and "color: modelData.tint;" in card)
+ses = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "SessionsPage.qml"), encoding="utf-8").read()
+chk("a session's menu opens with the right button, no buttons over the report", "sessionDots" not in ses and "acceptedButtons: Qt.LeftButton | Qt.RightButton" in ses and 'objectName: "compareSession"' in ses)
 
 # ================================================================ 6. seen on the user's PC, 2026-12-25
 chk("the window gets the makers' colours", 'target: Tokens; property: "brands"; value: backend.brands' in open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Main.qml"), encoding="utf-8").read())

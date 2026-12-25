@@ -25,8 +25,13 @@ The full notes of older versions are in [docs/history/release-notes](docs/histor
 - Panels, menus and dialogs: glass with a soft light in the chosen colour; Lite mode keeps one solid colour
 - Changing light / dark or the colour: everything changes together, with a short fade
 - Sessions: a game that closes and opens again within 5 minutes goes on in the same session, with a mark on its chart; the same after a crash
-- Overlay, Custom and Dashboard: numbers are white, yellow, red or dark red again, by temperature and load with the colours and limits of 1.42.0;
-  RAM is grey again and the Graph overlay has its old colours
+- Overlay, Custom and Dashboard: numbers are white, yellow or red again, by temperature and load; only temperatures get dark red. RAM and VRAM turn
+  yellow at 85 % and red at 93 %, because half full is normal. The Dashboard's dots have the makers' colours (RAM grey)
+- Overlays cannot be dragged off the screen any more; with two or more screens they still go from one to another
+- Sessions: everything a session can do (compare, share as a picture, note, name, pick several, delete) is in its right-click menu; "Compare", the picture button and "..." over the
+  report are gone. The guided tour shows it
+- Sessions: the bar under "Why was it like this?" says what it shows, and is there only when more than one thing decided the FPS
+- Guided tour: also tells about the key that marks a moment
 - Sessions: small icons under the graph show sudden drops, slow-downs by heat, a game that was closed and your own marks; the mouse shows the time, the FPS and what happened.
   A dashed line shows what is usual for the game
 - Sessions: pauses, loading and menus are hatched on the graph and left out of every number

@@ -7,7 +7,8 @@ usage (from the project folder):
   python tools/dev.py check                        compile every file + look for names an engine part
                                                    uses but does not import (they fail only when run)
   python tools/dev.py run [--fa]                   open Lmonitor from the source, without admin rights,
-                                                   with its own settings folder (%TEMP%\\lmonitor_dev)
+                                                   on a fresh copy of the user's settings and sessions
+                                                   (%TEMP%\\lmonitor_dev; --keep: as it was left)
   python tools/dev.py ui "page Hardware" "shot C:/x/hw.png"
                                                    drive that window: page / shot / click x y / wheel x y n /
                                                    key Escape / size w h / js <expr> / quit
@@ -34,6 +35,7 @@ import os
 import re
 import subprocess
 import sys
+import shutil
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -109,9 +111,28 @@ def cmd_check():
 
 
 # ---------------------------------------------------------------- run
+def fresh_dev(d, src):
+    """The source window starts with a new copy of the user's own settings and sessions (src is only read), so it never shows an
+    old state; overlays off and no error offer. A file that cannot be copied now keeps its last copy."""
+    if not os.path.exists(os.path.join(src, "settings.json")):
+        return
+    for f in os.listdir(src):
+        if os.path.isfile(os.path.join(src, f)) and not f.endswith((".log", ".tmp")):
+            try:
+                shutil.copy2(os.path.join(src, f), d)
+            except OSError as e:
+                print("not refreshed:", f, e)
+    p = os.path.join(d, "settings.json")
+    st = json.load(open(p, encoding="utf-8"))
+    st.update(on=False, hud_on=False, err_offer=False)
+    json.dump(st, open(p, "w", encoding="utf-8"), ensure_ascii=False)
+
+
 def cmd_run(args):
     appdata = os.path.join(tempfile.gettempdir(), "lmonitor_dev")
     os.makedirs(os.path.join(appdata, "Lmonitor"), exist_ok=True)
+    if "--keep" not in args:
+        fresh_dev(os.path.join(appdata, "Lmonitor"), os.path.join(os.environ.get("APPDATA", ""), "Lmonitor"))
     if "--fa" in args:
         p = os.path.join(appdata, "Lmonitor", "settings.json")
         try:

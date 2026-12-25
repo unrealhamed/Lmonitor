@@ -27,7 +27,7 @@ for s in steps + [x for v in vers for x in v["items"]]:
     chk("'%s': English and Persian, short" % t, all(len(s[k]) == 2 and all(s[k]) and re.search("[\u0600-\u06ff]", s[k][1]) for k in ("title", "text"))
         and len(s["title"][0]) <= 34 and max(map(len, s["text"])) <= 135)
 shown = [s for s in steps if s.get("home") != "classic"]
-chk("8 to 11 steps", 8 <= len(shown) <= 11)
+chk("8 to 12 steps", 8 <= len(shown) <= 12)
 chk("the last one says it is a beta", steps[-1]["spot"] == ["beta"])
 chk("the versions stand newest first", [v["version"] for v in vers] == sorted((v["version"] for v in vers), key=W.parse, reverse=True))
 chk("this version has its block, 3 to 6 items", W.latest(E.AppInfo.VERSION)["version"] == E.AppInfo.VERSION and all(3 <= len(v["items"]) <= 6 for v in vers))

@@ -575,7 +575,7 @@ class OverlayModel:
             out["g_clk"] = (f"{clk:.0f}MHz" if clk is not None else "--", None)
             if mem is not None:
                 out["g_mem"] = (f"{mem[0]:.1f}/{mem[1]:.0f}GB",
-                                Thresholds.use(mem[0] / mem[1] * 100))
+                                Thresholds.mem(mem[0] / mem[1] * 100))
             else:
                 out["g_mem"] = ("--", None)
         if need.get("CPU"):
@@ -592,13 +592,13 @@ class OverlayModel:
         if need.get("RAM"):
             if show["r_use"] or show["r_amt"]:
                 vm = self.memory.ram()
-                out["r_use"] = (f"{vm.percent:.0f}%", Thresholds.use(vm.percent))
+                out["r_use"] = (f"{vm.percent:.0f}%", Thresholds.mem(vm.percent))
                 out["r_amt"] = (f"{vm.used / 1024**3:.1f}/{vm.total / 1024**3:.0f}GB", None)
             if show["r_swap"]:
                 sw = self.memory.swap()
                 if sw.total:
                     out["r_swap"] = (f"Swap {sw.percent:.0f}% {sw.used / 1024**3:.1f}GB",
-                                     Thresholds.use(sw.percent))
+                                     Thresholds.mem(sw.percent))
                 else:
                     out["r_swap"] = ("Swap off", None)
         if need.get("FAN"):
@@ -630,17 +630,17 @@ class OverlayModel:
         put("g_pow", s.get("g_pow"), n("W"))
         put("g_clk", s.get("g_clk"), n("MHz"))
         mem = s.get("g_mem")
-        put("g_mem", mem, lambda m: f"{m[0]:.1f}/{m[1]:.0f}GB", Thresholds.use(mem[0] / mem[1] * 100) if mem else None)
+        put("g_mem", mem, lambda m: f"{m[0]:.1f}/{m[1]:.0f}GB", Thresholds.mem(mem[0] / mem[1] * 100) if mem else None)
         put("c_use", s.get("c_use"), n("%"), Thresholds.use(s.get("c_use")))
         put("c_temp", s.get("c_temp"), n("°C"), Thresholds.temp(s.get("c_temp")))
         put("c_pow", s.get("c_pow"), n("W"))
         put("c_clk", s.get("c_clk"), lambda v: f"{'~' if s.get('c_approx') else ''}{v:.0f}MHz")
         vm, sw, unit = s.get("vm"), s.get("sw"), self.settings["net_unit"]
         if vm:
-            put("r_use", vm.percent, n("%"), Thresholds.use(vm.percent))
+            put("r_use", vm.percent, n("%"), Thresholds.mem(vm.percent))
             put("r_amt", vm, lambda v: f"{v.used / 1024**3:.1f}/{v.total / 1024**3:.0f}GB")
         if sw:
-            put("r_swap", sw, lambda v: f"Swap {v.percent:.0f}% {v.used / 1024**3:.1f}GB" if v.total else "Swap off", Thresholds.use(sw.percent) if sw.total else None)
+            put("r_swap", sw, lambda v: f"Swap {v.percent:.0f}% {v.used / 1024**3:.1f}GB" if v.total else "Swap off", Thresholds.mem(sw.percent) if sw.total else None)
         put("n_down", s.get("net_down"), lambda v: "↓ " + fmt_net(v, unit))
         put("n_up", s.get("net_up"), lambda v: "↑ " + fmt_net(v, unit))
         return out

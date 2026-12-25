@@ -6,8 +6,8 @@ import "."                      // components/Text.qml: upright text inside the 
 // The Dashboard overlay (1.43.0: nested rings). Three rings in one circle - GPU outside, CPU in the middle, RAM inside - with
 // the FPS and the names beside them; under them the frame time of the last seconds with a dashed line at 16.7 ms (60 FPS:
 // under it a game looks smooth). No game open: it says so, and the card is only as tall as the rings, without a graph
-// (user, 2026-12-25). A number is white, yellow, red or dark red by its temperature or load (engine.Thresholds) - no glow,
-// the rings keep their colours (user, 2026-12-25). Its words are English in both languages.
+// (user, 2026-12-25). A number is white, yellow, red or (temperatures) dark red by its value (engine.Thresholds) - no glow;
+// a ring takes the colour of its number, the dot beside the name keeps the part's own (user, 2026-12-25). Its words are English in both languages.
 // Data: backend.overlay.card (OverlayModel.CARD_KEYS + game, reads), .graph. A missing reading is a "—" and an
 // empty ring. Cheap: a reading only changes texts and arc angles, all rings together, in step with the line.
 Item {
@@ -38,17 +38,14 @@ Item {
 
     function num(t) { var m = /^~?(-?[0-9.]+)/.exec(String(t === undefined || t === null ? "" : t)); return m ? parseFloat(m[1]) : null }
     function whole(t, u) { var v = num(t); return v === null ? "\u2014" : Math.round(v) + u }
-    // the colours of 1.42.0 (user, 2026-12-25). Temperature: green when cool, yellow warm, orange hot, red very hot; load: green, red when high
-    readonly property color cGreen: "#30D158"
-    readonly property color cYellow: "#FFD60A"
-    readonly property color cOrange: "#FF9F0A"
-    readonly property color cRed: "#FF453A"
-    function tempColor(v) { return v === null ? Qt.rgba(235 / 255, 235 / 255, 245 / 255, 0.5) : v >= 85 ? cRed : v >= 65 ? cOrange : v >= 50 ? cYellow : cGreen }
-    function useColor(v) { return v !== null && v >= 80 ? cRed : cGreen }
+    // the numbers follow the same rule as the bar's (engine Thresholds); a dot always keeps its part's colour,
+    // a ring has it too until its load is high: then the number's yellow / red
+    readonly property var tones: (model && model.tones) || ({})
+    readonly property var tints: (model && model.tints) || ({})       // the makers' colours, RAM grey: the same as the bar's names
     readonly property var parts: [
-        {name: "GPU", use: "g_use", temp: "g_temp", r: 36},
-        {name: "CPU", use: "c_use", temp: "c_temp", r: 27},
-        {name: "RAM", use: "r_use", temp: "", r: 18}]
+        {name: "GPU", tint: tints.GPU || "#7ee36a", use: "g_use", temp: "g_temp", r: 36},
+        {name: "CPU", tint: tints.CPU || "#5fb0ff", use: "c_use", temp: "c_temp", r: 27},
+        {name: "RAM", tint: tints.RAM || "#b0b0b0", use: "r_use", temp: "", r: 18}]
     component Label: OverlayText { glass: card.a }
 
     OverlayGlass { x: card.margin; y: card.margin; width: card.glassW; height: card.glassH; radius: card.px(20); k: card.k; alpha: card.a; still: card.still }
@@ -75,16 +72,15 @@ Item {
                     model: card.parts
                     Item {
                         id: leg
-                        readonly property var use: card.num(card.d[modelData.use])
                         width: side.width; height: card.px(15)
-                        Rectangle { width: card.px(7); height: width; radius: width / 2; color: leg.use === null ? Qt.rgba(1, 1, 1, 0.3) : card.useColor(leg.use); anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle { width: card.px(7); height: width; radius: width / 2; color: modelData.tint; anchors.verticalCenter: parent.verticalCenter }
                         Label { x: card.px(13); text: modelData.name; color: Qt.rgba(1, 1, 1, 0.72); font.pixelSize: card.px(10); font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
                         // two columns, so each number keeps its place: the load, and the temperature (RAM has none)
                         Label { anchors.right: parent.right; anchors.rightMargin: card.px(38); anchors.verticalCenter: parent.verticalCenter
                                 font.pixelSize: card.px(13); font.weight: Font.DemiBold
-                                text: card.whole(card.d[modelData.use], "%"); color: "white" }
+                                text: card.whole(card.d[modelData.use], "%"); color: card.tones[modelData.use] || "white" }
                         Label { visible: modelData.temp !== ""; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: card.px(13)
-                                text: card.whole(card.d[modelData.temp], "°C"); color: card.tempColor(card.num(card.d[modelData.temp])) }
+                                text: card.whole(card.d[modelData.temp], "°C"); color: card.tones[modelData.temp] || "white" }
                     }
                 }
             }
@@ -138,7 +134,7 @@ Item {
                 PathAngleArc { centerX: rg.width / 2; centerY: rg.width / 2; radiusX: rg.part.r * card.k; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
             }
             ShapePath {
-                strokeColor: rg.shown > 0.004 ? card.useColor(rg.v) : "transparent"
+                strokeColor: rg.shown > 0.004 ? card.tones[rg.part.use] || rg.part.tint : "transparent"
                 strokeWidth: 6 * card.k; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                 PathAngleArc { centerX: rg.width / 2; centerY: rg.width / 2; radiusX: rg.part.r * card.k; radiusY: radiusX; startAngle: -90; sweepAngle: 360 * rg.shown }
             }

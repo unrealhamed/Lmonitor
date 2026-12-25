@@ -336,7 +336,10 @@ class Thresholds:
              "drive": ((75, Theme.DARKRED), (65, Theme.RED), (55, Theme.YELLOW)),
              "board": ((95, Theme.DARKRED), (85, Theme.RED), (70, Theme.YELLOW))}
     TEMP = TEMPS["cpu"]
-    USE = ((70, Theme.DARKRED), (50, Theme.RED), (30, Theme.YELLOW))
+    # Load (1.43.0, user): red at most, dark red is only for temperatures. mem (RAM, VRAM, swap): half full is normal, so it
+    # speaks up only when little is left
+    USE = ((50, Theme.RED), (30, Theme.YELLOW))
+    MEM = ((93, Theme.RED), (85, Theme.YELLOW))
 
     @staticmethod
     def _pick(v, table):
@@ -354,6 +357,10 @@ class Thresholds:
     @classmethod
     def use(cls, v):
         return cls._pick(v, cls.USE)
+
+    @classmethod
+    def mem(cls, v):
+        return cls._pick(v, cls.MEM)
 
 
 # =============================================================== Logger

@@ -31,6 +31,7 @@ class Win:
     def geometry(self): return Geo(self)
     def x(self): return self.px
     def y(self): return self.py
+    def winId(self): return 0            # no real window: the guard has nothing to hold
 
 
 class Bridge:

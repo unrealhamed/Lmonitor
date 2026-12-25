@@ -10,7 +10,7 @@ import "../components"
 // its average (1.42.0). Games are always recorded; there is no switch.
 // Right (1.42.0, docs/design/sessions): one card that answers in this order - was it good, how much, how it went over
 // time, what to do - and under it closed lines whose short answer is always seen: why, against the usual, heat and
-// power, the game's settings, all numbers. The rarer actions are behind the three dots. Three text sizes only.
+// power, the game's settings, all numbers. What a session can do is in its right-click menu. Three text sizes only.
 Item {
     id: page
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
@@ -84,6 +84,12 @@ Item {
     property real k: 1
     function playIn() { if (Motion.still) k = 1; else kIn.restart() }
     NumberAnimation { id: kIn; target: page; property: "k"; from: 0; to: 1; duration: Motion.ms(900); easing.type: Easing.OutCubic }
+    // the right mouse button on a session (1.43.0: the only way to its menu, no buttons over the report): it opens, the menu beside the mouse
+    function rowMenu(id, it, mx, my) {
+        if (selecting || comparing || id === undefined) return
+        sel = id
+        sesMenu.at(it, mx, my)
+    }
     function pick(id) {
         if (!comparing) { sel = id; return }
         if (id === sel) return
@@ -172,7 +178,8 @@ Item {
     }
     property Component acts: Component {
         Row { spacing: 8
-              Pill { visible: page.selecting; label: "Cancel"; onClicked: page.endSelect() } }
+              Pill { visible: page.selecting; label: "Cancel"; onClicked: page.endSelect() }
+              Pill { objectName: "stopCompare"; visible: page.comparing; icon: "compare"; label: "Stop comparing"; onClicked: page.toggleCompare() } }
     }
 
     Column {                                                 // ---- over the list
@@ -273,6 +280,7 @@ Item {
               text: Tr.t(page.others.length ? "Tick more sessions if you like, up to 5 together." : "Tick the sessions to compare with.") }
         Card {
             id: listCard
+            Spot { name: "ses.list" }
             // not longer than the report beside it (a short report left the list hanging far below it), but never under four sessions
             readonly property real beside: Math.max(250, dcol.height - y)
             width: parent.width; height: Math.min(listCol.room, gcol.height + 16, beside)
@@ -288,6 +296,9 @@ Item {
                 var it = sesRep.itemAt(mark)
                 if (it) lv.contentY = Math.max(0, Math.min(Math.max(it.y + it.height - lv.height, Math.min(lv.contentY, it.y)), lv.contentHeight - lv.height))
             }
+            function menu() { var s = all[mark], it = sesRep.itemAt(mark); if (s && it) { Motion.keys = true; page.rowMenu(s.id, it, 40, it.height - 14) } }
+            Keys.onMenuPressed: menu()
+            Keys.onPressed: function (e) { if (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) { e.accepted = true; menu() } }
             function press() { var s = all[mark]; if (s) page.selecting ? page.togglePick(s.id) : page.pick(s.id) }
             Keys.onUpPressed: move(-1)
             Keys.onDownPressed: move(1)
@@ -355,7 +366,8 @@ Item {
                             Txt { visible: !!row.se.note; x: row.x0; y: row.dayH + 46; width: parent.width - x - 12; elide: Text.ElideRight; text: row.se.note || ""; textFormat: Text.PlainText; color: Tokens.sub }
                             HintArea { id: rma; objectName: "sessionRow"; anchors.topMargin: row.dayH; z: -1
                                        text: page.comparing && row.isSel ? "This is the session you opened." : row.se.rough ? "The yellow dot: this game was not smooth" : row.se.tone === "good" ? "Faster than this game's usual" : row.se.tone === "low" ? "Slower than this game's usual" : ""
-                                       onClicked: page.selecting ? page.togglePick(row.se.id) : page.pick(row.se.id) }
+                                       acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                       onClicked: function (m) { if (m.button === Qt.RightButton) page.rowMenu(row.se.id, rma, m.x, m.y); else if (page.selecting) page.togglePick(row.se.id); else page.pick(row.se.id) } }
                         }
                     }
                 }
@@ -396,18 +408,30 @@ Item {
             }
         }
     }
-    PopMenu {                                                // ---- the rest, behind the three dots
+    PopMenu {                                                // ---- everything a session can do: the right mouse button on it (list or report), or the Menu key
         id: sesMenu
         objectName: "sessionMenu"
-        owner: dotsBtn; width: 256
-        function place() { var p = dotsBtn.mapToItem(page, dotsBtn.width, dotsBtn.height); x = p.x - width; y = p.y + 8; room = page.height - y - 12 }
+        width: 256
+        // where the mouse is; upwards when there is no room below
+        function at(it, mx, my) {
+            owner = listCard; room = page.height - 16
+            var p = it.mapToItem(page, mx, my)
+            spot = p.y; x = Math.max(8, Math.min(page.width - width - 8, p.x)); settle(); show()
+        }
+        property real spot: 0
+        function settle() { up = spot + height > page.height - 8; y = Math.max(8, up ? spot - height : spot) }
+        onHeightChanged: if (open) settle()           // its lines have a height only once it is shown
         function pick(f) { close(Motion.keys); f() }
+        PopRow { objectName: "shareSession"; icon: "image"; text: "Share as a picture"; visible: !page.comparing && !page.rep.live && !page.rep.prog; height: visible ? 36 : 0
+                 onClicked: sesMenu.pick(function () { page.Window.window.openShare(page.sel) }) }
+        PopRow { objectName: "compareSession"; icon: "compare"; text: "Compare with another session"; visible: !!page.cur && page.cur.sessions.length > 1 && !page.rep.prog; height: visible ? 36 : 0
+                 onClicked: sesMenu.pick(page.toggleCompare) }
         PopRow { icon: "edit"; text: page.rep.note ? "Change the note" : "Add a note"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startNote) }
         PopRow { icon: "tag"; text: page.rep.watch ? "Change the program's name" : "Change the game's name"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startName) }
         PopRow { icon: "file"; text: "Save a file for an AI to read"; visible: !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(function () { var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 }) }
-        PopRow { objectName: "watchProgram"; icon: "eye"; text: "Watch a program"; visible: !page.w.on; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { watchMenu.openAt(dotsBtn) }) }
-        PopRow { icon: "ok"; text: "Select several sessions"; onClicked: sesMenu.pick(function () { page.comparing = false; page.selecting = true }) }
+        PopRow { objectName: "watchProgram"; icon: "eye"; text: "Watch a program"; visible: !page.w.on; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { watchMenu.openBeside(sesMenu) }) }
+        PopRow { icon: "ok"; text: "Select several sessions"; onClicked: sesMenu.pick(function () { var o = {}; o[page.sel] = true; page.comparing = false; page.picked = o; page.selecting = true }) }
         Item { width: parent.width; height: 9; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
         PopRow { objectName: "deleteSession"; icon: "trash"; danger: true; text: "Delete this session"; ask: "Delete it? Click again"; onClicked: sesMenu.pick(function () { tools.sessionDelete(page.sel) }) }
     }
@@ -416,6 +440,7 @@ Item {
         id: watchMenu
         objectName: "watchMenu"
         width: 320
+        function openBeside(m) { owner = listCard; tools.watchLook(); x = Math.max(8, Math.min(page.width - width - 8, m.x)); y = Math.max(8, Math.min(m.y, page.height - 320)); room = page.height - y - 12; show() }
         function openAt(it) {
             owner = it; tools.watchLook()
             var p = it.mapToItem(page, it.width, it.height)
@@ -465,24 +490,15 @@ Item {
             Card {
                 id: report
                 width: dcol.width; height: rcol.height + 28
+                MouseArea { id: repMa; anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: function (m) { page.rowMenu(page.sel, repMa, m.x, m.y) } }
                 Column {
                     id: rcol; x: 22; y: 18; width: parent.width - 44
-                    Item {                                   // ---- the game, when, and its two buttons
+                    Item {                                   // ---- the game and when
                         width: parent.width; height: 46
                         GameArt { id: bigArt; visible: page.renaming; width: 44; anchors.verticalCenter: parent.verticalCenter; name: page.rep.game || ""; exe: page.rep.exe || ""; bench: !!page.rep.bench }
-                        Row {
-                            id: headActs
-                            visible: !page.renaming
-                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                            Pill { height: 32; icon: "compare"; visible: page.comparing || (!!page.cur && page.cur.sessions.length > 1 && !page.rep.prog); label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
-                                   onClicked: page.toggleCompare() }
-                            Pill { objectName: "shareSession"; height: 32; icon: "image"; hint: "Share as a picture"; visible: !page.comparing && !page.rep.live && !page.rep.prog      // 1.43.0: out of the three dots, one click
-                                   onClicked: page.Window.window.openShare(page.sel) }
-                            Pill { id: dotsBtn; objectName: "sessionDots"; strong: true; icon: "dots"; label: ""; Accessible.name: Tr.t("More"); onClicked: { sesMenu.place(); sesMenu.show() } }
-                        }
                         Column {
                             visible: !page.renaming
-                            x: bigArt.visible ? 56 : 0; anchors.verticalCenter: parent.verticalCenter; width: rcol.width - x - headActs.width - 16; spacing: 1
+                            x: bigArt.visible ? 56 : 0; anchors.verticalCenter: parent.verticalCenter; width: rcol.width - x; spacing: 1
                             Txt { objectName: "sessionWhen"; width: parent.width; elide: Text.ElideRight; font.pointSize: 11; font.weight: Font.Bold
                                   text: Tr.line(Tr.t(page.rep.when || "") + (page.rep.live ? Tr.t("  ·  still recording") : "")) }
                             Txt { visible: text !== ""; width: parent.width; elide: Text.ElideRight; color: Tokens.sub      // the whole time, only when menus and loading were left out of "Played"
@@ -868,6 +884,7 @@ Item {
                                 // only what really happened (5 % of the played time or more)
                                 readonly property var kinds: !page.sm || !page.sm.share ? [] : Object.keys(page.sm.share).filter(function (k) { return page.sm.share[k] >= 0.02 })
                                                                  .sort(function (a, b) { return page.sm.share[b] - page.sm.share[a] })
+                                readonly property var bars: kinds.filter(function (k) { return page.sm.share[k] >= 0.05 })       // one cause alone: the sentence above says it, a bar of one colour says nothing
                                 readonly property var ft: chartBox.ch.ft || []
                                 visible: !page.rep.prog && (kinds.length > 0 || (page.rep.noticed || []).length > 0 || ft.length > 1)
                                 icon: "ask"; title: "Why was it like this?"
@@ -881,13 +898,14 @@ Item {
                                                   HintArea { id: factMa; objectName: "limiterFacts"; anchors.margins: -6; raw: true; text: page.sm && page.sm.lim ? page.both(page.sm.lim.why) : "" } } }
                                     Column {                 // what decided the FPS: its shares of the played time
                                         objectName: "smartLimits"
-                                        visible: whyRow.kinds.length > 0; width: parent.width; spacing: 9
+                                        visible: whyRow.bars.length > 1; width: parent.width; spacing: 9
+                                        Txt { text: Tr.t("What decided the FPS, as a share of the time you played"); color: Tokens.sub }
                                         Row { id: bar; width: parent.width; height: 8; spacing: 2
-                                              readonly property real sum: whyRow.kinds.reduce(function (a, k) { return a + page.sm.share[k] }, 0)
-                                              Repeater { model: whyRow.kinds
-                                                         Rectangle { width: (bar.width - 2 * (whyRow.kinds.length - 1)) * page.sm.share[modelData] / Math.max(0.01, bar.sum); height: 8; radius: 3; color: page.stateColors[modelData] || Tokens.sub } } }
+                                              readonly property real sum: whyRow.bars.reduce(function (a, k) { return a + page.sm.share[k] }, 0)
+                                              Repeater { model: whyRow.bars
+                                                         Rectangle { width: (bar.width - 2 * (whyRow.bars.length - 1)) * page.sm.share[modelData] / Math.max(0.01, bar.sum); height: 8; radius: 3; color: page.stateColors[modelData] || Tokens.sub } } }
                                         Flow { width: parent.width; spacing: 18
-                                               Repeater { model: whyRow.kinds
+                                               Repeater { model: whyRow.bars
                                                           Dot { tone: page.stateColors[modelData] || Tokens.sub; label: Tr.line(Tr.t(page.stateNames[modelData] || "") + " " + Math.round(page.sm.share[modelData] * 100) + "%") } } }
                                     }
                                     Column {                 // 1.43.0: what is different from the session before, only what was read both times
