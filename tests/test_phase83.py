@@ -93,7 +93,8 @@ chk("saved under its name", [x["name"] for x in ct.load_all()] == ["Before clean
 
 ct = test(); ct.start("hot", now=0)
 ct.tick({"c_temp": 60, "g_temp": 50}, now=20)
-ct.tick({"c_temp": 96, "g_temp": 60}, now=40)          # (in the first 30 s: test 110)
+for s_ in (40, 41, 42, 43):                              # (in the first 30 s: test 110)
+    ct.tick({"c_temp": 96, "g_temp": 60}, now=s_)
 chk("stops at 95 °C (processor)", ct.state == "stopped" and ct.reason == "cpu_hot" and not ct.load.on
     and ct.result["verdict"] == "too_hot")
 ct = test(); ct.start("gpu", now=0)

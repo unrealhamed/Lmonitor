@@ -818,7 +818,8 @@ class Backend:
         rows = ct.rows
         # while it runs: the hottest so far and how much each clock fell since the start (live, measured)
         def first_clk(i):
-            v = [r[i] for r in rows if 5 <= r[0] < 35 and r[i]]
+            at = CoolingTest.full_from(rows) if i == 2 else 0
+            v = [r[i] for r in rows if at + 5 <= r[0] < at + 35 and r[i]]
             return sum(v) / len(v) if v else None
         def fall(i):
             a, b = first_clk(i), (last[i] if last and last[i] and not ct.cool else None)
@@ -841,6 +842,7 @@ class Backend:
                                                    "g_clk": last[8], "g_pow": last[9], "g_use": last[10], "g_spot": last[11] if len(last) > 11 else None,
                                                    "c_hot": max([r[1] for r in rows if r[1] is not None], default=None),
                                                    "g_hot": max([r[5] for r in rows if r[5] is not None], default=None),
+                                                   "c_held": bool(ct.kind != "gpu" and not ct.cool and last[0] >= 40 and last[12] < CoolingSmart.FULL),
                                                    "c_fall": fall(2), "g_fall": fall(8)},
                 "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6),
                 "span": rows[-1][0] if rows else 0,

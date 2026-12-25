@@ -44,7 +44,7 @@ ct = read(*Q, "pages", "CoolingTestPage.qml")
 i = ct.index('text: Tr.t("Name (optional)")')
 chk("the hint inside the name field is not flipped twice", "transform" not in ct[i:i + 200] and ct.count("xScale: Tr.rtl ? -1 : 1") == 1)
 chk("saved tests: Select, pick, Delete with a question", all(x in ct for x in (
-    'objectName: "coolSelect"', "page.togglePick(w)", 'objectName: "coolDelete"', "tools.coolingDeleteMany(page.pickedList())", "ConfirmButton")))
+    'objectName: "coolSelect"', "page.togglePick(w)", 'objectName: "coolCmpMode"', "Qt.RightButton", 'text: "Select several tests"', 'objectName: "testMenu"', 'objectName: "coolDelete"', "tools.coolingDeleteMany(page.pickedList())", "ConfirmButton")))
 tl = read("lmonitor", "qt", "tools.py")
 chk("bridge: delete several", '@Slot("QVariantList")\n    def coolingDeleteMany(self, whens):' in tl.replace("\r\n", "\n"))
 tmp = tempfile.mkdtemp()

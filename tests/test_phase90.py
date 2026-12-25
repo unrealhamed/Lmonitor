@@ -37,7 +37,7 @@ class L:
 def run(kind, secs, **snap):
     log = []
     c = CT(path=_os.path.join(tempfile.mkdtemp(), "a.json"), load=L(log, "cpu"), gpu_load=L(log, "gpu"))
-    c.start("x", kind, now=0)
+    c.start("x", kind, now=0); c.load.ease, c._ease = 1.0, lambda t: None        # (its readings do not answer to the load: test 110)
     for s in range(secs + 1):
         c.tick({k: (v(s) if callable(v) else v) for k, v in snap.items()}, now=s)
     return c, log

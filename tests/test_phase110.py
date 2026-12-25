@@ -1,6 +1,6 @@
 """1.43.0, seen on the installed program (2026-12-25): "Both" of the cooling test stopped after 5 s at 95 °C with the score 0, and with an
 overlay on the page did not know the charger and the power mode."""
-import json, os as _os, sys, tempfile, time
+import json, os as _os, random, sys, tempfile, time
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 ok = bad = 0
@@ -16,40 +16,51 @@ import lmonitor.backend as B
 class Load:
     def __init__(self): self.on, self.ease = False, 1.0
     running = property(lambda s: s.on)
-    def start(self, limit): self.on, self.ease = True, 1.0
+    def start(self, limit): self.on = True
     def stop(self): self.on = False
 tmp = tempfile.mkdtemp(); n = [0]
-def run(watts, fan_secs, kind="both", secs=400, ease=True):
-    """A simple laptop: heat of the chip over the heatsink, fans that need `fan_secs`; watts(second) = what a full load may draw."""
-    n[0] += 1
+def run(k, most, ease=True, noise=1.0):
+    """A laptop as measured on 2026-12-25 (27 W: 62 °C; 116 W: 96 °C after 3 s): k = how badly it cools, most = the watts of a full load."""
+    n[0] += 1; rnd = random.Random(3)
     ct = CT(path=_os.path.join(tmp, "c%d.json" % n[0]), load=Load(), gpu_load=Load())
-    if not ease: ct._ease = lambda s, t: None
-    ct.start("", kind, now=0, smart=True, cond=Precheck().state())
-    sink, seen = 38.0, []
-    for s in range(0, secs):
-        p = watts(s) * ct.load.ease if ct.load.on else 10
-        cool = 1.2 + 1.8 * min(1, s / fan_secs)
-        sink += (p + 40 - (sink - 25) * cool) / 60
-        t = sink + p * 0.42
-        ct.tick({"c_temp": t, "c_clk": 3300, "c_pow": p, "c_use": 100, "g_temp": 55, "g_clk": 2300, "g_pow": 80, "g_use": 99, "g_hot": 65}, fans=[2700.0], now=s)
-        seen.append((s, t, ct.load.ease))
-        if ct.state != "running" or ct.phase == "cool": break
+    if not ease: ct._ease = lambda t: setattr(ct.load, "ease", 1.0)
+    ct.start("", "both", now=0, smart=True, cond=Precheck().state())
+    if not ease: ct.load.ease = 1.0
+    sink, die, seen = 48.0, 62.0, []
+    for s in range(1000):
+        e = ct.load.ease if ct.load.on else 0
+        p = 27 + (most - 27) * min(1, e * 2.2) if ct.load.on else 12
+        sink += (35 + p * 0.27 * k - sink) / 45
+        die += (sink + p * 0.42 * k - die) * 0.75
+        t = die + rnd.gauss(0, noise)
+        ct.tick({"c_temp": t, "c_clk": 3300 if e < 1 else 3000, "c_pow": p, "c_use": 100, "g_temp": 70, "g_clk": 2300, "g_pow": 80, "g_use": 99, "g_hot": 80}, fans=[2700.0], now=s)
+        seen.append((s, t, e))
+        if ct.state != "running": break
     return ct, seen
-boost = lambda s: 125 if s < 56 else 60
-old, _ = run(boost, 15, ease=False)
-new, seen = run(boost, 15)
-chk("(the model stops in the first seconds without the gentle start: %d s)" % old.rows[-1][0], old.reason == "cpu_hot" and old.rows[-1][0] < CT.BURST)
-chk("gentle start: the same PC goes on to a full result", new.phase == "cool" and not new.reason and max(t for _, t, _ in seen) < CT.CPU_STOP)
-chk("... the load gave way at first and is full at the end", min(e for _, _, e in seen) < 1 and seen[-1][2] == 1.0)
-cold, seen = run(lambda s: 60, 15)
-chk("a cool PC: full load from the first second, as before", all(e == 1.0 for _, _, e in seen))
-bad_pc, seen = run(lambda s: 170, 15)
-chk("a PC that stays too hot is still stopped at 95 °C", bad_pc.reason == "cpu_hot" and not bad_pc.load.on and not bad_pc.gpu_load.on)
-chk("the limit itself has not moved", CT.CPU_STOP == 95 and CT.EASE_AT < CT.CPU_STOP)
+old, _ = run(1, 116, ease=False)
+chk("(the full load at once stops this laptop after %d s)" % old.rows[-1][0], old.reason == "cpu_hot" and old.rows[-1][0] < CT.BURST)
+new, seen = run(1, 116)
+r = new.result
+chk("the load grows bit by bit: the same laptop gets a full result", new.state == "done" and r["score"] is not None and r["held"] and max(t for _, t, _ in seen) < CT.CPU_MAX)
+chk("... and it is a real load: about the most the cooling carries (%d W at %d °C)" % (r["pow_avg"], r["cpu_end"]), r["pow_avg"] >= 65 and 86 <= r["cpu_end"] <= 94)
+chk("... said in words, never a good score", [x["cause"] for x in r["limits"]] == ["held"] and "%d W" % round(r["pow_avg"]) in CoolingSmart.limit_text(r["limits"][0])[1]
+    and r["throttled"] and r["score"] <= 45)
+worse, _ = run(1.3, 116)
+chk("dustier: fewer watts at the same temperature, and the score against the first test falls (%d W, %d)" % (worse.result["pow_avg"], CoolingSmart.relative(worse.result, r)["score"]),
+    worse.result["pow_avg"] < r["pow_avg"] - 8 and CoolingSmart.relative(worse.result, r)["score"] < 90)
+cool, seen = run(1, 45)
+chk("a cool PC: its full load after a few seconds, a good result", not cool.result["held"] and cool.result["score"] >= 80 and next(s for s, _, e in seen if e == 1.0) <= 40 and not cool.result["limits"])
+ct = CT(path=_os.path.join(tmp, "stay.json"), load=Load(), gpu_load=Load()); ct.start("", "both", now=0, smart=True, cond=Precheck().state())
+for s in range(40, 50): ct.tick({"c_temp": 96, "g_temp": 60}, now=s)
+chk("95 °C that stays although the load gave way: stopped after 3 s", ct.reason == "cpu_hot" and ct.rows[-1][0] == 43 and not ct.load.on and not ct.gpu_load.on)
+ct.start("", "both", now=0); ct.tick({"c_temp": 100, "g_temp": 60}, now=1)
+chk("100 °C: at once", ct.reason == "cpu_hot" and not ct.load.on)
 
 def stopped(at):
     ct = CT(path=_os.path.join(tmp, "s%d.json" % at), load=Load(), gpu_load=Load()); ct.start("", "both", now=0, smart=True, cond=Precheck().state())
-    ct.tick({"c_temp": 60, "g_temp": 50}, now=max(0, at - 5)); ct.tick({"c_temp": 95, "g_temp": 50}, now=at); return ct
+    ct.tick({"c_temp": 60, "g_temp": 50}, now=max(0, at - 5))
+    for s in range(at - 3, at + 1): ct.tick({"c_temp": 95, "g_temp": 50}, now=s)
+    return ct
 a, b = stopped(5), stopped(29)
 chk("95 °C in the first seconds: stopped, no score, not saved", all(x.state == "stopped" and x.result["score"] is None and x.result["verdict"] == "burst" and not x.load_all() for x in (a, b)))
 chk("... and no advice from so short a test", CoolingSmart.tips(a.result) == [])
@@ -62,7 +73,7 @@ chk("a saved one of before: still in the list, without its 0", x["score"] is Non
 # ---- the real load really gives way (short: 2 x 0.7 s)
 ld = CpuLoad5(); real = _os.cpu_count; _os.cpu_count = lambda: 1
 try:
-    ld.start(5); time.sleep(0.2)
+    ld.ease = 1.0; ld.start(5); time.sleep(0.2)
     def used(sec):
         a = time.process_time(); time.sleep(sec); return (time.process_time() - a) / sec
     full = used(0.7); ld.ease = 0.3; time.sleep(0.1); less = used(0.7)
@@ -93,6 +104,8 @@ for i in range(3): b.sample()
 chk("the temperatures are kept before the page is open", len(b.precheck.rows) == 3)
 b.close()
 chk("overlay on: charger and power mode are known", st["ac"] is True and st["plan"] == "Turbo")
+ab = lambda a, b: any("battery" in x[0] for x in CoolingSmart.differs({"cond": {"ac": a}}, {"cond": {"ac": b}}))
+chk("compare: an unknown charger is not called the battery", ab(True, False) and not ab(None, True))
 fa = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "fa.js"), encoding="utf-8").read()
 chk("Persian texts", all(json.dumps(t, ensure_ascii=False) + ":" in fa for t in CT.VERDICTS["burst"]))
 print(f"phase110: {ok} ok, {bad} failed")

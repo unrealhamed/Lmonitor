@@ -126,7 +126,8 @@ class CpuLoad5:
     """The processor load: start() / stop(); never runs longer than `limit` seconds."""
     BUF = 1 << 24
     LOOPS = 800_000                 # one call of the heavy loop: about 40 ms
-    ease = 1.0                      # the part of the time it works; under 1 while the fans still speed up (CoolingTest._ease)
+    ease = 1.0                      # the part of the time it works; the test fits it to the heat (CoolingTest._ease)
+    LEAST = 0.05
 
     def __init__(self):
         self._stop = threading.Event()
@@ -152,7 +153,7 @@ class CpuLoad5:
 
     def start(self, limit):
         self.stop()
-        self._stop, self.ease = threading.Event(), 1.0
+        self._stop = threading.Event()
         end = time.monotonic() + limit
         stop = self._stop
         fn = FmaKernel.get()
@@ -160,14 +161,16 @@ class CpuLoad5:
 
         def rest(t):                # ease 0.5: as long a rest as the work since t took
             if self.ease < 1:
-                stop.wait((time.monotonic() - t) * (1 / max(0.1, self.ease) - 1))
+                # sleep, not stop.wait: that one wakes on Windows' 16 ms beat, so all cores worked and rested together
+                # (measured 2026-12-25 at 0.3: 88 °C with only 56 W). At most 0.1 s, so a stop is still quick
+                time.sleep(min(0.1, (time.perf_counter() - t) * (1 / max(self.LEAST, self.ease) - 1) * random.uniform(0.6, 1.4)))
         if fn is not None:
 
             def work():
                 self._yield_to_all()
                 keep, addr = FmaKernel.data()        # each thread its own numbers (it writes to them)
                 while not stop.is_set() and time.monotonic() < end:
-                    t = time.monotonic()
+                    t = time.perf_counter()
                     fn(self.LOOPS if self.ease >= 1 else self.LOOPS // 8, addr)       # short pieces: an even warmth
                     rest(t)
                 del keep
@@ -180,7 +183,7 @@ class CpuLoad5:
             def work():
                 self._yield_to_all()
                 while not stop.is_set() and time.monotonic() < end:
-                    t = time.monotonic()
+                    t = time.perf_counter()
                     crc(0, buf, self.BUF if self.ease >= 1 else self.BUF // 8)
                     rest(t)
         self._threads = [threading.Thread(target=work, name="cooling test load", daemon=True)
@@ -255,8 +258,10 @@ class CoolingTest:
     DURATION = 300                  # s
     ENDLESS = 24 * 3600             # s: "no time limit" (1.41.1) still ends after a day, should it be forgotten
     CPU_STOP, GPU_STOP = 95, 90     # °C: stop at once
-    WARM = 60                       # s: the fans need them to speed up. A fast laptop processor takes 116 W at first and was at 95 °C
-    EASE_AT, EASE_OK = 90, 85       # after 5 s (measured 2026-12-25): in that time the load gives way at 90 °C and comes back under 85
+    # A laptop in its fastest mode takes 115 W at once and was at 96 °C after 3 s; with the fans up it still held itself at 95 °C
+    # with 80 - 90 W (measured 2026-12-25). So the load grows bit by bit and is held at TARGET: how many watts the cooling carries there is the result
+    TARGET, START = 92, 0.1         # °C, the first part of the full load
+    HOT_FOR, CPU_MAX = 3, 100       # s at CPU_STOP although the load gave way: it ends; at CPU_MAX at once
     BURST = 30                      # s: 95 °C before this says little about the cooling: no score
     SPOT_STOP = 105                 # °C: the graphics card's hottest point
     SPOT_GAP = 20                   # ° above the card's temperature: more of it lowers the score (weak contact / old paste)
@@ -284,9 +289,10 @@ class CoolingTest:
         self.tags = []
         self._seen = {}             # part -> when its temperature was last read (s)
         self.cool = []              # the cool-down's readings, like rows
+        self._hot_at = None         # since when the processor is at CPU_STOP (s)
         self._steady = None         # when the temperature came to a stand
         self.endless = False        # runs until the person stops it; from five minutes on that is a full result
-        # [secs, c_temp, c_clk, c_pow, c_use, g_temp, fan, g_heat, g_clk, g_pow, g_use, g_hot (hot spot)]
+        # [secs, c_temp, c_clk, c_pow, c_use, g_temp, fan, g_heat, g_clk, g_pow, g_use, g_hot (hot spot), the part of the processor's full load]
         self.rows = []
         self.reason = ""            # why it stopped early
         self.result = None
@@ -311,6 +317,7 @@ class CoolingTest:
             self.name = (name or "").strip()[:40]          # "" = the page shows its date
             self.t0 = time.monotonic() if now is None else now
             self.rows, self.reason, self.result = [], "", None
+            self._hot_at, self.load.ease = None, self.START
             self.state = "running"
         try:
             for ld in self._loads():
@@ -376,14 +383,17 @@ class CoolingTest:
                     self._finish("")
                 return
             self.rows.append([round(s, 1), ct, snap.get("c_clk"), snap.get("c_pow"), snap.get("c_use"), gt, fan, g_heat,
-                              snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use"), snap.get("g_hot")])
+                              snap.get("g_clk"), snap.get("g_pow"), snap.get("g_use"), snap.get("g_hot"),
+                              1.0 if self.kind == "gpu" else getattr(self.load, "ease", 1.0)])
             for k, t in (("cpu", ct), ("gpu", gt)):
                 if t is not None:
                     self._seen[k] = s
             lost = any(self.kind in (k, "both") and s - self._seen.get(k, 0.0) >= self.LOST for k in ("cpu", "gpu"))
             if self.kind != "gpu":
-                self._ease(s, ct)
-            if ct is not None and ct >= self.CPU_STOP:
+                self._ease(ct)
+            hot = ct is not None and ct >= self.CPU_STOP
+            self._hot_at = None if not hot else s if self._hot_at is None else self._hot_at
+            if hot and (self.kind == "gpu" or ct >= self.CPU_MAX or s - self._hot_at >= self.HOT_FOR):
                 self._end("cpu_hot")
             elif gt is not None and gt >= self.GPU_STOP:
                 self._end("gpu_hot")
@@ -403,14 +413,18 @@ class CoolingTest:
             Logger.error("cooling test tick")
             self._end("error")
 
-    def _ease(self, s, ct):
-        """Fits the processor's load to its heat in the first minute; afterwards it goes back to the full load in any case."""
-        e = getattr(self.load, "ease", 1.0)
-        if s < self.WARM and ct is not None and ct >= self.EASE_AT:
-            e = max(0.2, e - 0.25)
-        elif s >= self.WARM or ct is None or ct < self.EASE_OK:
-            e = min(1.0, e + 0.05)
-        self.load.ease = round(e, 2)
+    def _ease(self, ct):
+        """Fits the processor's load to its heat, the whole test long: a little more every second while it is under TARGET, less over it."""
+        e, gap = getattr(self.load, "ease", 1.0), None if ct is None else self.TARGET - ct
+        e += 0.05 if gap is None else min(0.05, gap * 0.004) if gap >= 0 else max(-0.3, gap * 0.04)
+        if self._hot_at is not None and ct is not None and ct >= self.CPU_STOP:            # still at CPU_STOP a second later: nearly nothing, at once
+            e = CpuLoad5.LEAST
+        self.load.ease = round(max(CpuLoad5.LEAST, min(1.0, e)), 3)
+
+    @staticmethod
+    def full_from(rows):
+        """The second from which the processor had its full load for good (0: from the start)."""
+        return next((r[0] + 1 for r in reversed(rows) if len(r) > 12 and r[12] < CoolingSmart.FULL), 0)
 
     def _settled(self, s):
         """Follows the phase; True when a smart test's temperature stood still for a minute."""
@@ -462,7 +476,7 @@ class CoolingTest:
                  limits=CoolingSmart.limits(self.rows, self.kind) if r["reason"] == "" else [],
                  recovery=CoolingSmart.recovery(self.rows, self.cool, idle, i))
         if r["limits"]:
-            r["throttled"] = any(x["cause"] == "heat" for x in r["limits"])
+            r["throttled"] = any(x["cause"] in ("heat", "held") for x in r["limits"])
         full = self.rows + self.cool
         step = max(1, -(-len(full) // self.LINE))
         cut = lambda k: [None if x[k] is None else round(x[k], 1) for x in full[::step]]
@@ -485,13 +499,13 @@ class CoolingTest:
         return sum(v) / len(v) if v else None
 
     @classmethod
-    def _part(cls, rows, secs, ti, ci, pi, cool):
+    def _part(cls, rows, secs, ti, ci, pi, cool, at=0):
         """One part's numbers: hottest, last minute, clock at the start / end and its fall, power,
-        and its score (None without a temperature)."""
+        and its score (None without a temperature). at: from when it had its full load."""
         col = lambda i, a=0, b=1e9: [r[i] for r in rows if a <= r[0] < b and len(r) > i]
         temps = [x for x in col(ti) if x is not None]
         p = {"max": max(temps) if temps else None, "end": cls._avg(col(ti, secs - 60)),
-             "clk_start": cls._avg(col(ci, 5, 35)), "clk_end": cls._avg(col(ci, secs - 60)),
+             "clk_start": cls._avg(col(ci, at + 5, at + 35)), "clk_end": cls._avg(col(ci, secs - 60)),
              "pow": cls._avg(col(pi, secs - 60)), "pow_max": max([x for x in col(pi) if x is not None], default=None),
              "drop": None, "score": None}
         if p["clk_start"] and p["clk_end"]:
@@ -517,7 +531,7 @@ class CoolingTest:
         of the loaded part; `score` is the lower of the loaded parts' scores, `verdict` the words for it
         (graphics card ones start with "g_")."""
         secs = rows[-1][0] if rows else 0
-        c = cls._part(rows, secs, 1, 2, 3, 70)
+        c = cls._part(rows, secs, 1, 2, 3, 70, cls.full_from(rows))
         g = cls._part(rows, secs, 5, 8, 9, 75)
         fans = [r[6] for r in rows if r[6] is not None]
         spots = [(r[0], r[11], r[5]) for r in rows if len(r) > 11 and r[11] is not None]
@@ -533,6 +547,9 @@ class CoolingTest:
                "fan_max": max(fans) if fans else None, "gpu_heat": any(r[7] for r in rows),
                "throttled": None, "score": None, "cpu_score": None, "gpu_score": None, "verdict": ""}
         cpu, gpu = kind in ("cpu", "both"), kind in ("gpu", "both")
+        out["held"] = cpu and CoolingSmart.held(rows)
+        if out["held"] and c["score"] is not None:      # it would have been hotter with its full load: never a better score than at TARGET
+            c["score"] = min(c["score"], round(100 - (cls.TARGET - 70) * 2.5))
         if not rows or reason in ("user", "closed", "error"):          # ended before it could say anything
             out["verdict"] = "error" if reason == "error" else "stopped"
             return out
@@ -573,7 +590,7 @@ class CoolingTest:
             parts.append((g["score"], "g_"))
         score, pre = min(parts)
         hot_c = c["end"] if c["end"] is not None else c["max"]
-        out["throttled"] = bool((cpu and hot_c is not None and (c["drop"] or 0) >= 10 and hot_c >= 85)
+        out["throttled"] = bool(out["held"] or (cpu and hot_c is not None and (c["drop"] or 0) >= 10 and hot_c >= 85)
                                 or (gpu and out["gpu_heat"]))
         out["score"] = score
         out["verdict"] = pre + cls._words(score)

@@ -113,6 +113,7 @@ class CoolingSmart:
     SLOPE = 0.5                 # °C a minute
     COOL = 120                  # s of cooling down afterwards
     HOT_C, HOT_G = 88, 83       # °C: from here a falling clock is called heat (the makers' limits are 90-100 / 83-87)
+    FULL = 0.95                 # of the processor's full load: under it the test gave it less, to hold its temperature
     HELD = 0.05                 # a clock 5 % under its start is held back
     REMIND = 90 * 86400         # s: the optional reminder
     SAME_TEMP, SAME_PCT = 2.0, 3.0      # up to 2 °C / under 3 % = about the same: the rule of the Sessions comparison
@@ -195,6 +196,12 @@ class CoolingSmart:
         return {"state": "ok", "idle": None if first is None else round(first), "end": round(end), "secs": up}
 
     @classmethod
+    def held(cls, rows):
+        """Did the processor get less than its full load at the end, because it would have got too hot (CoolingTest._ease)?"""
+        e = cls._avg([r[12] for r in rows if len(r) > 12 and r[0] >= rows[-1][0] - 60])
+        return e is not None and e < cls.FULL
+
+    @classmethod
     def limits(cls, rows, kind):
         """When a loaded part's clock was held back: [{part, cause (heat / power), at, secs, share, drop, watts, temp}],
         the longest first. heat: the graphics driver said so, or the part was at its heat range while its clock was
@@ -203,12 +210,19 @@ class CoolingSmart:
         for part, ti, ci, pi, hot in (("cpu", 1, 2, 3, cls.HOT_C), ("gpu", 5, 8, 9, cls.HOT_G)):
             if kind not in (part, "both"):
                 continue
-            ref = cls._avg([r[ci] for r in rows if 5 <= r[0] < 25])
+            if part == "cpu" and cls.held(rows):        # its clock says nothing then; the watts it could hold do
+                low = [r for r in rows if len(r) > 12 and r[12] < cls.FULL]
+                w = cls._avg([r[pi] for r in rows if r[0] >= secs - 60])
+                out.append({"part": part, "cause": "held", "at": round(low[0][0]), "secs": round(secs - low[0][0]), "share": round(len(low) / len(rows), 2),
+                            "drop": 0, "watts": None if w is None else round(w), "temp": round(max([r[ti] for r in rows if r[ti] is not None], default=0))})
+                continue
+            at = next((r[0] + 1 for r in reversed(rows) if len(r) > 12 and r[12] < cls.FULL), 0) if part == "cpu" else 0
+            ref = cls._avg([r[ci] for r in rows if at + 5 <= r[0] < at + 25])
             if not ref:
                 continue
             seen = {}
             for a, b in zip(rows, rows[1:] + [None]):
-                if a[0] < 10 or not a[ci] or a[ti] is None or a[ci] > ref * (1 - cls.HELD):
+                if a[0] < at + 10 or not a[ci] or a[ti] is None or a[ci] > ref * (1 - cls.HELD):
                     continue
                 cause = "heat" if a[ti] >= hot or (part == "gpu" and a[7]) else "power"
                 e = seen.setdefault(cause, {"at": a[0], "secs": 0.0, "clk": [], "w": [], "t": []})
@@ -232,6 +246,10 @@ class CoolingSmart:
     @classmethod
     def limit_text(cls, x):
         en, fa = cls.PARTS[x["part"]]
+        if x["cause"] == "held":
+            w = x["watts"]
+            return ["%s would go over 90 °C at full work. So the test gave it only as much work as the cooling can carry%s." % (en, ": about %d W" % w if w else ""),
+                    "%s با کار کامل از 90 درجه بالاتر می‌رود. پس آزمون فقط همان‌قدر کار داد که خنک‌کننده جواب می‌دهد%s." % (fa, ": حدود %d W" % w if w else "")]
         t = cls.mmss(x["at"])
         if x["cause"] == "heat":
             return ["%s got hot and slowed itself down: %d%% slower from minute %s on. It reached %d °C." % (en, x["drop"], t, x["temp"]),
@@ -257,7 +275,7 @@ class CoolingSmart:
             if ca or cb or not (a.get("smart") or b.get("smart")):
                 out.append(["An older test did not save if the charger was in or what else was open.", "در آزمون قدیمی‌تر ذخیره نشده که شارژر وصل بود یا برنامه‌ی دیگری باز بود."])
             return out
-        if ca.get("ac") != cb.get("ac"):
+        if None not in (ca.get("ac"), cb.get("ac")) and ca["ac"] != cb["ac"]:        # (unknown is not "on the battery")
             out.append(["One ran with the charger, the other on the battery.", "یکی با شارژر بود و دیگری با باتری."])
         if (ca.get("plan"), ca.get("slider")) != (cb.get("plan"), cb.get("slider")):
             def n(c, fa):
@@ -307,8 +325,10 @@ class CoolingSmart:
                 "%d درجه %s موقع کار سنگین" % (n, "داغ‌تر" if dt > 0 else "خنک‌تر") if n else "موقع کار سنگین تقریباً همان دما")
         keep = []
         for k, n in (("clk_end", "cpu"), ("pow_avg", "cpu"), ("gclk_end", "gpu"), ("gpow_avg", "gpu")):
-            if r.get("kind") in (n, "both") and r.get(k) and base.get(k):
+            if r.get("kind") in (n, "both") and r.get(k) and base.get(k) and not (k == "clk_end" and (r.get("held") or base.get("held"))):
                 keep.append((r[k] / base[k] - 1) * 100)
+        if (r.get("held") or base.get("held")) and r.get("pow_avg") and base.get("pow_avg"):
+            keep = [(r["pow_avg"] / base["pow_avg"] - 1) * 100]         # held at one temperature: the watts ARE what the cooling is worth
         if keep:
             d = sum(keep) / len(keep)
             n = 0 if abs(d) < cls.SAME_PCT else abs(round(d))
@@ -353,7 +373,7 @@ class CoolingSmart:
         if not dt:
             return None
         t = max(dt, key=abs)
-        keep = [(b[k] / a[k] - 1) * 100 for k in ("clk_end", "gclk_end") if a.get(k) and b.get(k)]
+        keep = [(b[k] / a[k] - 1) * 100 for k in ("pow_avg" if a.get("held") or b.get("held") else "clk_end", "gclk_end") if a.get(k) and b.get(k)]
         k = sum(keep) / len(keep) if keep else 0.0
         warm, cool = t > cls.SAME_TEMP, t < -cls.SAME_TEMP
         fast, slow = k >= cls.SAME_PCT, k <= -cls.SAME_PCT

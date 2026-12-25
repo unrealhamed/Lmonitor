@@ -11,7 +11,7 @@ import "../components"
 // power mode, busy programs, idle temperature). While it runs: the time left, the three phases, each loaded part
 // live and a live chart (temperature / speed / power / fans). After it: a score against this PC's first test
 // under the same conditions, why, what held it back, what to do, the last similar test. Saved tests carry tags
-// and stand side by side. It stops at 95 °C (processor) / 90 °C (graphics card) or on any error. It only
+// and stand side by side; compare / select / delete are in their right-click menu (1.43.0). It stops at 95 °C (processor) / 90 °C (graphics card) or on any error. It only
 // reads: no fan, clock or power setting is touched.
 Item {
     id: page
@@ -53,6 +53,9 @@ Item {
     function togglePick(w) { var o = Object.assign({}, picked); if (o[w]) delete o[w]; else o[w] = true; picked = o }
     function pickedList() { return Object.keys(picked).map(function (x) { return parseFloat(x) }) }
     function endSelect() { selecting = false; picked = ({}) }
+    function endCompare() { comparing = false; pickA = null; pickB = null }
+    property var menuOf: null                    // the saved test whose menu is open
+    function rowMenu(x, it, mx, my) { if (selecting || comparing) return; menuOf = x; testMenu.at(it, mx, my) }
     function known(v) { return v !== null && v !== undefined && !isNaN(v) }
     function deg(v) { return known(v) ? Tr.line(Math.round(v) + " °C") : "—" }
     function mhz(v) { return known(v) ? Math.round(v) + " MHz" : "—" }
@@ -437,7 +440,7 @@ Item {
                                 width: parent.width - 194; spacing: 12
                                 // both parts side by side; the one not under load is drawn lighter (it warms up too)
                                 LivePart { width: (parent.width - 12) / 2; opacity: page.cpuOn ? 1 : 0.6
-                                           title: Tr.t("Processor") + (page.cpuOn ? "" : "  ·  " + Tr.t("not tested")); sub: page.d.cpu_name || ""; tone: Tokens.cpu
+                                           title: Tr.t("Processor") + (page.cpuOn ? "" : "  ·  " + Tr.t("not tested")); sub: page.cpuOn && page.lv.c_held ? Tr.t("Held at about 90 °C: this is all the cooling can carry") : page.d.cpu_name || ""; tone: Tokens.cpu
                                            temp: page.lv.c_temp; hot: page.lv.c_hot; pow: page.lv.c_pow; clk: page.lv.c_clk; fall: page.lv.c_fall; use: page.lv.c_use }
                                 LivePart { width: (parent.width - 12) / 2; opacity: page.gpuOn ? 1 : 0.6
                                            title: Tr.t("Graphics card") + (page.gpuOn ? "" : "  ·  " + Tr.t("not tested")); sub: page.d.gpu_name || ""; tone: Tokens.gpu
@@ -587,14 +590,11 @@ Item {
                     Item { width: parent.width; height: 30
                            Text { anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Saved tests"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.3; font.weight: Font.DemiBold }
                            Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                               Pill { objectName: "coolCmpMode"; small: true; icon: "compare"; visible: !page.selecting && (page.comparing || (page.d.saved || []).length > 1)
-                                      label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Compare")
-                                      onClicked: { page.comparing = !page.comparing; page.pickA = null; page.pickB = null } }
-                               Pill { objectName: "coolSelect"; small: true; visible: !page.comparing
-                                      label: page.selecting ? Tr.t("Cancel") : Tr.t("Select")
-                                      onClicked: { if (page.selecting) page.endSelect(); else page.selecting = true } } } }
+                               Pill { objectName: "coolEnd"; small: true; visible: page.comparing || page.selecting       // only the way out
+                                      label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Cancel")
+                                      onClicked: page.comparing ? page.endCompare() : page.endSelect() } } }
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
-                           text: page.selecting ? Tr.t("Pick the tests to delete.") : page.comparing ? Tr.t("Pick two to compare them, for example before and after cleaning.") : page.inner ? Tr.t("Click the open test again to close it.") : Tr.t("Click a test to see its result again.") }
+                           text: page.selecting ? Tr.t("Pick the tests to delete.") : page.comparing && page.pickB === null && page.pickA !== null ? Tr.t("Now pick the test to compare it with.") : page.comparing ? Tr.t("Pick two to compare them, for example before and after cleaning.") : page.inner ? Tr.t("Click the open test again to close it.") : Tr.t("Click a test to see its result. Right-click it to compare or delete it.") }
                     Repeater {
                         model: page.d.saved || []
                         Rectangle {
@@ -604,6 +604,7 @@ Item {
                             activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: page.title(modelData)
                             Keys.onSpacePressed: rowMa.use()
                             Keys.onReturnPressed: rowMa.use()
+                            Keys.onMenuPressed: page.rowMenu(modelData, this, width / 2, height / 2)
                             FocusRing {}
                             width: savedCol.width; height: 54; radius: 10
                             color: on ? Tokens.accentA(0.12) : rowMa.containsMouse ? Qt.tint(Tokens.well, Tokens.fg(0.05)) : Tokens.well; border.width: on ? 1 : 0; border.color: Tokens.accent
@@ -616,14 +617,15 @@ Item {
                                 Text { width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2; visible: text !== ""
                                        text: Tr.line([modelData.name ? page.when(modelData) : "", modelData.cond ? page.mode(modelData.cond) : ""].concat((modelData.tags || []).map(function (t) { return Tr.t(t) })).filter(function (x) { return x !== "" }).join("  ·  ")) } }
                             Row { id: endT; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 14
-                                Text { readonly property bool hot: (modelData.reason || "").indexOf("_hot") > 0
-                                       text: hot ? Tr.t("Too hot") : page.vsText(modelData.rel); color: hot ? Tokens.danger : page.vsColor(modelData.rel); font.family: Tokens.font; font.pointSize: 9.2 }
+                                Text { readonly property bool hot: (modelData.reason || "").indexOf("_hot") > 0 && modelData.verdict !== "burst"
+                                       text: modelData.verdict === "burst" ? Tr.t("No result") : hot ? Tr.t("Too hot") : page.vsText(modelData.rel); color: hot ? Tokens.danger : page.vsColor(modelData.rel); font.family: Tokens.font; font.pointSize: 9.2 }
                                 Text { text: modelData.kind === "both" ? Tr.line("CPU " + page.deg(modelData.cpu_end) + " · GPU " + page.deg(modelData.gpu_end))
                                               : page.deg(modelData.kind === "gpu" ? modelData.gpu_end : modelData.cpu_end); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.Bold }
                                 Icon { visible: !page.selecting && !page.comparing; name: "chev"; size: 14; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter
                                        rotation: page.inner && page.res && page.res.when === modelData.when ? 90 : 0 } }
                             MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: use()
+                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        onClicked: function (m) { if (m.button === Qt.RightButton) page.rowMenu(modelData, rowMa, m.x, m.y); else use() }
                                         function use() { var w = modelData.when
                                                      if (page.selecting) { page.togglePick(w); return }
                                                      if (!page.comparing) {      // the open one closes again
@@ -719,5 +721,26 @@ Item {
             }
             }
         }
+    }
+    PopMenu {                                    // ---- everything a saved test can do: the right mouse button on it, or the Menu key (as on Sessions)
+        id: testMenu
+        objectName: "testMenu"
+        width: 236
+        function at(it, mx, my) {
+            owner = savedCard; room = page.height - 16
+            var p = it.mapToItem(page, mx, my)
+            spot = p.y; x = Math.max(8, Math.min(page.width - width - 8, p.x)); settle(); show()
+        }
+        property real spot: 0
+        function settle() { up = spot + height > page.height - 8; y = Math.max(8, up ? spot - height : spot) }
+        onHeightChanged: if (open) settle()
+        function pick(f) { close(Motion.keys); f() }
+        PopRow { objectName: "coolCmpMode"; icon: "compare"; text: "Compare with another test"; visible: (page.d.saved || []).length > 1; height: visible ? 36 : 0
+                 onClicked: testMenu.pick(function () { page.pickA = page.menuOf.when; page.pickB = null; page.comparing = true }) }
+        PopRow { objectName: "coolSelect"; icon: "ok"; text: "Select several tests"; visible: (page.d.saved || []).length > 1; height: visible ? 36 : 0
+                 onClicked: testMenu.pick(function () { page.picked = ({}); page.togglePick(page.menuOf.when); page.selecting = true }) }
+        Item { visible: (page.d.saved || []).length > 1; width: parent.width; height: visible ? 9 : 0; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
+        PopRow { objectName: "coolDeleteOne"; icon: "trash"; danger: true; text: "Delete this test"; ask: "Delete it? Click again"
+                 onClicked: testMenu.pick(function () { var w = page.menuOf.when; if (page.inner && page.res.when === w) page.innerBack(); tools.coolingDeleteMany([w]) }) }
     }
 }

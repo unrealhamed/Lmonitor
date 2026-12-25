@@ -60,6 +60,7 @@ def cond(**k): return dict({"ac": True, "plan": "Turbo", "slider": "", "apps": [
 def run(extra=0.0, cn=None, tau=0.03, never=False, fans=(3000.0,), hot=0.0, stop_cool=None):
     c = CT(path=path, load=Load(), gpu_load=Load())
     c.start("", "cpu", now=0, smart=True, cond=cn or cond(), tags=("Cooling pad", "nonsense"))
+    c.load.ease, c._ease = 1.0, lambda t: None        # (its readings do not answer to the load: test 110)
     t, phases = 45.0, []
     for i in range(1200):
         load = c.phase != "cool"
