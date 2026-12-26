@@ -15,12 +15,15 @@ Item {
     id: page
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var s: backend.settings
+    // the same settings, the bar as a column. (Object.assign asked Qt for the whole map again for every key: 18 ms each time)
+    readonly property var column: { var o = s, r = {}; for (var k in o) r[k] = o[k]; r.layout = "v"; return r }
     readonly property string look: backend.overlayPreset           // "minimal" / "custom" / "card" / "graph"
     readonly property bool isGraph: look === "graph"
     readonly property var h: backend.hudStyles[0] || ({})
     readonly property var place: backend.overlayPlace
     readonly property var hudRel: (backend.hudStates[0] || ({rel: {x: 1, y: 0}})).rel
     readonly property bool wide: width >= 860
+    property Item picture: null                  // the background of the first card, shown by the other three too
     Component.onCompleted: backend.refreshSamples()
     function say(t) { var w = page.Window.window; if (w && w.toast) w.toast(t) }
     readonly property var looks: [
@@ -81,6 +84,10 @@ Item {
         Icon { anchors.centerIn: parent; name: "chev"; size: 13; rotation: ar.down ? 90 : -90; color: arMa.containsMouse && ar.enabled ? Tokens.accent : Tokens.sub }
         HintArea { id: arMa; enabled: ar.enabled; text: ar.down ? "Later on the overlay" : "Earlier on the overlay"; onClicked: ar.clicked() }
     }
+    component Part: Loader {                     // a card of one look: built when that look is picked, not before
+        property bool when: false
+        active: when; visible: when; width: parent ? parent.width : 400
+    }
     component Head: Item {                       // the first line of a card: icon, name, a longer note under it
         id: hd
         property string icon: "layers"
@@ -102,9 +109,33 @@ Item {
         Repeater { model: page.s.bar_open ? ["alert"] : ["minimal", "alert"]
                    OverlayBar { still: true; model: backend.sampleBars[modelData]; style: backend.settings } } } }
     // always under each other: a long line was too small to read here
-    Component { id: tileCustom; OverlayBar { still: true; model: backend.sampleBars.custom; style: Object.assign({}, backend.settings, {layout: "v"}) } }
+    Component { id: tileCustom; OverlayBar { still: true; model: backend.sampleBars.custom; style: page.column } }
     Component { id: tileCard; OverlayCard { still: true; model: backend.sampleBars.card; style: backend.settings } }
     Component { id: tileHud; GraphHud { info: backend.sampleHuds[0]; animate: false; style: page.h } }
+
+    // games with anti-cheat: beside the few settings of Simple in the first column, else in the second - two columns of about one height.
+    // (One card moved from column to column: after a few looks it was gone and left a hole, 1.44.0.)
+    readonly property bool fewSettings: look === "minimal" && s.bar_open !== true
+    Component {
+        id: antiCheat
+        Card {
+            id: safeCard
+            readonly property var safe: backend.overlayHints.safe
+            width: parent.width; height: safeCol.height
+            Column { id: safeCol; width: parent.width
+                Head { icon: "shield"; title: "Games with anti-cheat"; note: "Some games (Warzone, Valorant, Fortnite...) do not like programs that read sensors." }
+                ListRow { first: true; title: "Safe mode"
+                          note: safeCard.safe.active ? Tr.line(Tr.t("Active now") + (safeCard.safe.game ? "  ·  " + safeCard.safe.game : "")) : Tr.t("Not active now")
+                          Segmented { model: ["Automatic", "Always on", "Off"]; index: ["auto", "always", "off"].indexOf(page.s.safe_mode)
+                                      onPicked: function (i) { backend.setSetting("safe_mode", ["auto", "always", "off"][i]) } } }
+                Item { width: parent.width; height: safeN.height + 16
+                       Note { id: safeN; x: 16; y: 2; width: parent.width - 32
+                              text: Tr.t(page.s.safe_mode === "off" ? "Every sensor is read in every game. No program can promise what an anti-cheat accepts."
+                                         : page.s.safe_mode === "always" ? "The CPU's temperature, power and speed are never read in any game."
+                                         : "While such a game is open, the CPU's temperature, power and speed show \"—\". FPS, GPU, RAM and the overlay keep working.") } }
+            }
+        }
+    }
 
     Flickable {
         id: flick
@@ -143,6 +174,8 @@ Item {
                                     Behavior on opacity { NumberAnimation { duration: Motion.ms(220) } } }
                         ScenePreview {               // the whole overlay, as big as the picture allows
                             id: scene
+                            shared: index > 0; picture: index > 0 ? page.picture : null       // one picture, painted once for all four
+                            Component.onCompleted: if (index === 0) page.picture = scenery
                             objectName: "tilePreview_" + modelData.key
                             x: 7; y: 7; width: parent.width - 14; height: Math.round(Math.max(130, Math.min(190, width * 0.6)))
                             draggable: false; still: true; minScale: 0.15; clip: true; sceneRadius: 9
@@ -178,210 +211,234 @@ Item {
                 Column {                             // ---- the first column
                     id: one
                     width: work.w; spacing: 14
-                    Card {                           // the smart bar: what it does, and always open or not
-                        objectName: "smartBar"
-                        visible: page.look === "minimal"; width: parent.width; height: visible ? sbRows.height : 0
-                        Column { id: sbRows; width: parent.width
-                            Head { icon: "spark"; title: "A bar that speaks up when it matters"
-                                   note: "Most of the time you only see FPS and 1% Low. When a part gets very hot or is completely busy, it opens, shows that part's load and temperature, and closes when all is normal again." }
-                            ListRow { title: "Always open"; note: "All four numbers stay on the screen."
-                                      ToggleSwitch { checked: page.s.bar_open === true; onToggled: function (v) { backend.setSetting("bar_open", v) } } }
+                    Part {                           // the smart bar: what it does, and always open or not
+                        when: page.look === "minimal"
+                        sourceComponent: Card {
+                            objectName: "smartBar"
+                            width: parent.width; height: sbRows.height
+                            Column { id: sbRows; width: parent.width
+                                Head { icon: "spark"; title: "A bar that speaks up when it matters"
+                                       note: "Most of the time you only see FPS and 1% Low. When a part gets very hot or is completely busy, it opens, shows that part's load and temperature, and closes when all is normal again." }
+                                ListRow { title: "Always open"; note: "All four numbers stay on the screen."
+                                          ToggleSwitch { checked: page.s.bar_open === true; onToggled: function (v) { backend.setSetting("bar_open", v) } } }
+                            }
                         }
                     }
-                    Card {                           // the bar: what it shows and in which order
-                        objectName: "barShows"
-                        visible: page.look === "custom" || page.look === "minimal" && page.s.bar_open === true      // the order counts only while all four are shown
-                        width: parent.width; height: visible ? showsHead.height + lines.height + 10 : 0
-                        Head { id: showsHead; icon: "layers"; title: page.look === "minimal" ? "Order when it is open" : "What the overlay shows"
-                               note: page.look === "minimal" ? "The arrows change which number comes first."
-                                                             : "Click a number to show or hide it. The arrows change the order on the overlay." }
-                        Item {
-                            id: lines
-                            y: showsHead.height; width: parent.width
-                            property int rev: 0      // a line got higher: the ones below it move
-                            readonly property var tops: {
-                                rev; var y = 0, out = {}
-                                for (var i = 0; i < page.order.length; ++i) {
-                                    out[page.order[i]] = y
-                                    for (var j = 0; j < lineRep.count; ++j) { var it = lineRep.itemAt(j); if (it && it.key === page.order[i]) y += it.height }
-                                }
-                                out.all = y; return out
-                            }
-                            height: tops.all || 0
-                            Timer { id: gliding; interval: 600 }     // the lines glide only after an arrow; else they lay on each other while the page opened
-                            Repeater {
-                                id: lineRep
-                                model: backend.groups
-                                onItemAdded: lines.rev++
-                                Item {
-                                    id: ln
-                                    readonly property string key: modelData.name
-                                    readonly property int pos: page.order.indexOf(key)
-                                    readonly property var info: page.groupInfo[key] || ["dots", key]
-                                    readonly property bool simple: page.look === "minimal"
-                                    readonly property bool shows: simple || modelData.items.some(function (x) { return page.s.show[x.key] === true })
-                                    readonly property string sample: {
-                                        var g = (backend.sampleBars.minimal || ({groups: []})).groups.filter(function (x) { return x.name === ln.key })[0]
-                                        return g && g.items.length ? g.items[0].value + (g.items[0].unit || "") : ""
+                    Part {                           // the bar: what it shows and in which order
+                        when: page.look === "custom" || page.look === "minimal" && page.s.bar_open === true      // the order counts only while all four are shown
+                        sourceComponent: Card {
+                            objectName: "barShows"
+                            width: parent.width; height: showsHead.height + lines.height + 10
+                            Head { id: showsHead; icon: "layers"; title: page.look === "minimal" ? "Order when it is open" : "What the overlay shows"
+                                   note: page.look === "minimal" ? "The arrows change which number comes first."
+                                                                 : "Click a number to show or hide it. The arrows change the order on the overlay." }
+                            Item {
+                                id: lines
+                                y: showsHead.height; width: parent.width
+                                property int rev: 0      // a line got higher: the ones below it move
+                                readonly property var tops: {
+                                    rev; var y = 0, out = {}
+                                    for (var i = 0; i < page.order.length; ++i) {
+                                        out[page.order[i]] = y
+                                        for (var j = 0; j < lineRep.count; ++j) { var it = lineRep.itemAt(j); if (it && it.key === page.order[i]) y += it.height }
                                     }
-                                    objectName: "line_" + key
-                                    visible: pos >= 0; width: lines.width; height: simple ? 46 : Math.max(50, gf.height + 18)
-                                    onHeightChanged: lines.rev++
-                                    y: lines.tops[key] || 0
-                                    Behavior on y { enabled: gliding.running; NumberAnimation { duration: Motion.ms(480); easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
-                                    Rectangle { x: 16; width: parent.width - 32; height: 1; color: Tokens.line }
-                                    Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 7; color: ln.shows ? Tokens.accentA(0.14) : Tokens.well
-                                                Icon { anchors.centerIn: parent; name: ln.info[0]; color: ln.shows ? Tokens.accent : Tokens.dim } }
-                                    Column { x: 54; anchors.verticalCenter: parent.verticalCenter; width: ln.simple ? 200 : 96
-                                             Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(ln.info[1]); color: ln.shows ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
-                                             Note { visible: !ln.simple; width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; font.pointSize: 7.8; text: Tr.t(ln.shows ? "on the overlay" : "not shown") } }
-                                    Text { visible: ln.simple; anchors.right: mv.left; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: Tr.line(ln.sample); color: Tokens.sub
-                                           font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold }
-                                    Flow {
-                                        id: gf
-                                        visible: !ln.simple; x: 156; anchors.verticalCenter: parent.verticalCenter; width: mv.x - x - 10; spacing: 6
-                                        Repeater {
-                                            model: modelData.items
-                                            Row { spacing: 3
-                                                Chip { text: Tr.t(modelData.label); on: page.s.show[modelData.key] === true
-                                                       onClicked: {
-                                                           if (on && Object.keys(page.s.show).filter(function (k) { return page.s.show[k] }).length < 2) { page.say("One number has to stay."); return }
-                                                           backend.setShow(modelData.key, !on)
-                                                       } }
-                                                InfoDot { term: Terms.of(modelData.label); anchors.verticalCenter: parent.verticalCenter } }
+                                    out.all = y; return out
+                                }
+                                height: tops.all || 0
+                                Timer { id: gliding; interval: 600 }     // the lines glide only after an arrow; else they lay on each other while the page opened
+                                Repeater {
+                                    id: lineRep
+                                    model: backend.groups
+                                    onItemAdded: lines.rev++
+                                    Item {
+                                        id: ln
+                                        readonly property string key: modelData.name
+                                        readonly property int pos: page.order.indexOf(key)
+                                        readonly property var info: page.groupInfo[key] || ["dots", key]
+                                        readonly property bool simple: page.look === "minimal"
+                                        readonly property bool shows: simple || modelData.items.some(function (x) { return page.s.show[x.key] === true })
+                                        readonly property string sample: {
+                                            var g = (backend.sampleBars.minimal || ({groups: []})).groups.filter(function (x) { return x.name === ln.key })[0]
+                                            return g && g.items.length ? g.items[0].value + (g.items[0].unit || "") : ""
                                         }
+                                        objectName: "line_" + key
+                                        visible: pos >= 0; width: lines.width; height: simple ? 46 : Math.max(50, gf.height + 18)
+                                        onHeightChanged: lines.rev++
+                                        y: lines.tops[key] || 0
+                                        Behavior on y { enabled: gliding.running; NumberAnimation { duration: Motion.ms(480); easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
+                                        Rectangle { x: 16; width: parent.width - 32; height: 1; color: Tokens.line }
+                                        Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 7; color: ln.shows ? Tokens.accentA(0.14) : Tokens.well
+                                                    Icon { anchors.centerIn: parent; name: ln.info[0]; color: ln.shows ? Tokens.accent : Tokens.dim } }
+                                        Column { x: 54; anchors.verticalCenter: parent.verticalCenter; width: ln.simple ? 200 : 96
+                                                 Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(ln.info[1]); color: ln.shows ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2; font.weight: Font.DemiBold }
+                                                 Note { visible: !ln.simple; width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; font.pointSize: 7.8; text: Tr.t(ln.shows ? "on the overlay" : "not shown") } }
+                                        Text { visible: ln.simple; anchors.right: mv.left; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: Tr.line(ln.sample); color: Tokens.sub
+                                               font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold }
+                                        Flow {
+                                            id: gf
+                                            visible: !ln.simple; x: 156; anchors.verticalCenter: parent.verticalCenter; width: mv.x - x - 10; spacing: 6
+                                            Repeater {
+                                                model: modelData.items
+                                                Row { spacing: 3
+                                                    Chip { text: Tr.t(modelData.label); on: page.s.show[modelData.key] === true
+                                                           onClicked: {
+                                                               if (on && Object.keys(page.s.show).filter(function (k) { return page.s.show[k] }).length < 2) { page.say("One number has to stay."); return }
+                                                               backend.setShow(modelData.key, !on)
+                                                           } }
+                                                    InfoDot { term: Terms.of(modelData.label); anchors.verticalCenter: parent.verticalCenter } }
+                                            }
+                                        }
+                                        Row { id: mv; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                                              Arrow { enabled: ln.pos > 0; onClicked: { gliding.restart(); backend.moveGroup(ln.key, -1) } }
+                                              Arrow { down: true; enabled: ln.pos < page.order.length - 1; onClicked: { gliding.restart(); backend.moveGroup(ln.key, 1) } } }
                                     }
-                                    Row { id: mv; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 4
-                                          Arrow { enabled: ln.pos > 0; onClicked: { gliding.restart(); backend.moveGroup(ln.key, -1) } }
-                                          Arrow { down: true; enabled: ln.pos < page.order.length - 1; onClicked: { gliding.restart(); backend.moveGroup(ln.key, 1) } } }
                                 }
                             }
                         }
                     }
-                    Card {                           // the graph overlay: its charts
-                        visible: page.isGraph; width: parent.width; height: visible ? chHead.height + chFlow.height + 18 : 0
-                        readonly property var items: page.h.hud_items || []
-                        id: charts
-                        Head { id: chHead; icon: "graph"; title: "Charts"; side: Tr.line(charts.items.length + " " + Tr.t("of") + " " + backend.hudCatalog.length)
-                               note: "Pick as many as you like, even all of them. They show in the order you pick them. FPS and Frame time need an open game." }
-                        Flow { id: chFlow; x: 16; y: chHead.height + 4; width: parent.width - 32; spacing: 6
-                               Repeater { model: backend.hudCatalog
-                                          Chip { objectName: "chart_" + modelData.key; text: Tr.t(modelData.title); n: charts.items.indexOf(modelData.key) + 1; on: n > 0
-                                                 onClicked: { if (on && charts.items.length < 2) { page.say("One chart has to stay."); return } backend.setHudItem(0, modelData.key, !on) } } } }
-                    }
-                    Card {
-                        visible: page.isGraph; width: parent.width; height: visible ? gRows.height : 0
-                        Column { id: gRows; width: parent.width
-                            ListRow { icon: "clock"; title: "How many seconds each graph shows"; noteLines: 3
-                                      note: page.h.hud_window === 0 ? "New numbers come 4 times a second. Frame time shows the slowest frame, so you can see each Stutter."
-                                                                    : "The last minute. Good for seeing when a game got slower."
-                                      Segmented { model: ["6 s", "1 min"]; index: page.h.hud_window === 60 ? 1 : 0
-                                                  onPicked: function (i) { backend.setHudSetting(0, "hud_window", i ? 60 : 0) } } }
-                            ListRow { icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
-                                      PosGrid { columns: 3; cells: ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.h.hud_pos || ""; at: page.hudRel
-                                                onPicked: function (v) { backend.setHudSetting(0, "hud_pos", v) } } }
+                    Part {                           // the graph overlay: its charts
+                        when: page.isGraph
+                        sourceComponent: Card {
+                            width: parent.width; height: chHead.height + chFlow.height + 18
+                            readonly property var items: page.h.hud_items || []
+                            id: charts
+                            Head { id: chHead; icon: "graph"; title: "Charts"; side: Tr.line(charts.items.length + " " + Tr.t("of") + " " + backend.hudCatalog.length)
+                                   note: "Pick as many as you like, even all of them. They show in the order you pick them. FPS and Frame time need an open game." }
+                            Flow { id: chFlow; x: 16; y: chHead.height + 4; width: parent.width - 32; spacing: 6
+                                   Repeater { model: backend.hudCatalog
+                                              Chip { objectName: "chart_" + modelData.key; text: Tr.t(modelData.title); n: charts.items.indexOf(modelData.key) + 1; on: n > 0
+                                                     onClicked: { if (on && charts.items.length < 2) { page.say("One chart has to stay."); return } backend.setHudItem(0, modelData.key, !on) } } } }
                         }
                     }
-                    Card {                           // the dashboard: place, size, background
-                        visible: page.look === "card"; width: parent.width; height: visible ? dRows.height : 0
-                        Column { id: dRows; width: parent.width
-                            ListRow { icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
-                                      PosGrid { columns: 3; cells: ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.s.pos; at: page.place
-                                                onPicked: function (v) { backend.setSetting("pos", v) } } }
-                            SliderItem { label: Tr.t("Dashboard size"); unit: "%"; from: 80; to: 160; step: 5; value: page.s.card_size; onMoved: function (v) { backend.setSetting("card_size", v) } }
-                            SliderItem { label: Tr.t("Background"); unit: "%"; from: 0; to: 100; step: 5; value: page.s.card_alpha; onMoved: function (v) { backend.setSetting("card_alpha", v) } }
-                            Item { width: parent.width; height: dNote.height + 12
-                                   Note { id: dNote; x: 16; width: parent.width - 32; text: Tr.t("At 0% only the numbers show, with a soft shadow so you can still read them.") } }
-                            ScreenRow {}
-                        }
-                    }
-                    Card {                           // every game keeps its own overlay
-                        id: games
-                        readonly property var gp: backend.gameProfile
-                        visible: page.look === "minimal" || page.look === "custom"; width: parent.width; height: visible ? gameCol.height : 0
-                        Column { id: gameCol; width: parent.width
-                            ListRow { icon: "game"; title: "Settings for each game"
-                                      note: !games.gp.on ? "Every game uses the same overlay settings."
-                                            : games.gp.game ? Tr.line(Tr.t("Playing now: ") + games.gp.game + Tr.t(". Changes you make now are kept for this game only."))
-                                            : "Change the overlay while a game is open, and that game keeps its own settings."
-                                      ToggleSwitch { checked: games.gp.on === true; onToggled: function (v) { backend.setSetting("profiles_on", v) } } }
-                            Flow {                   // the games that have their own: a click on x, and once more, puts one back
-                                visible: games.gp.on === true && games.gp.games.length > 0; x: 56; width: parent.width - 72; spacing: 6; bottomPadding: 14
-                                Repeater { model: games.gp.games
-                                    Rectangle {
-                                        id: gmc
-                                        property bool ask: false
-                                        width: gcRow.width + 20; height: 28; radius: 14; color: ask ? Tokens.tint(Tokens.danger, 0.12) : Tokens.cardHi; border.width: 1; border.color: ask ? Tokens.tint(Tokens.danger, 0.5) : Tokens.line
-                                        Row { id: gcRow; anchors.centerIn: parent; spacing: 7
-                                              Text { anchors.verticalCenter: parent.verticalCenter; color: gmc.ask ? Tokens.danger : Tokens.text; font.family: Tokens.font; font.pointSize: 8.4
-                                                     text: gmc.ask ? Tr.t("Use the normal settings? Click again") : Tr.line(modelData.name + " · " + Tr.t(modelData.look)) }
-                                              Icon { anchors.verticalCenter: parent.verticalCenter; name: "undo"; size: 12; color: gmc.ask ? Tokens.danger : Tokens.dim } }
-                                        Timer { interval: 5000; running: gmc.ask; onTriggered: gmc.ask = false }
-                                        activeFocusOnTab: true
-                                        function press() { if (ask) backend.forgetGame(modelData.exe); else ask = true }
-                                        Keys.onSpacePressed: press()
-                                        Keys.onReturnPressed: press()
-                                        FocusRing {}
-                                        HintArea { text: "Put this game back to the normal overlay settings"; onClicked: gmc.press() }
-                                    } }
+                    Part {
+                        when: page.isGraph
+                        sourceComponent: Card {
+                            width: parent.width; height: gRows.height
+                            Column { id: gRows; width: parent.width
+                                ListRow { icon: "clock"; title: "How many seconds each graph shows"; noteLines: 3
+                                          note: page.h.hud_window === 0 ? "New numbers come 4 times a second. Frame time shows the slowest frame, so you can see each Stutter."
+                                                                        : "The last minute. Good for seeing when a game got slower."
+                                          Segmented { model: ["6 s", "1 min"]; index: page.h.hud_window === 60 ? 1 : 0
+                                                      onPicked: function (i) { backend.setHudSetting(0, "hud_window", i ? 60 : 0) } } }
+                                ListRow { icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
+                                          PosGrid { columns: 3; cells: ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.h.hud_pos || ""; at: page.hudRel
+                                                    onPicked: function (v) { backend.setHudSetting(0, "hud_pos", v) } } }
                             }
                         }
                     }
+                    Part {                           // the dashboard: place, size, background
+                        when: page.look === "card"
+                        sourceComponent: Card {
+                            width: parent.width; height: dRows.height
+                            Column { id: dRows; width: parent.width
+                                ListRow { icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
+                                          PosGrid { columns: 3; cells: ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.s.pos; at: page.place
+                                                    onPicked: function (v) { backend.setSetting("pos", v) } } }
+                                SliderItem { label: Tr.t("Dashboard size"); unit: "%"; from: 80; to: 160; step: 5; value: page.s.card_size; onMoved: function (v) { backend.setSetting("card_size", v) } }
+                                SliderItem { label: Tr.t("Background"); unit: "%"; from: 0; to: 100; step: 5; value: page.s.card_alpha; onMoved: function (v) { backend.setSetting("card_alpha", v) } }
+                                Item { width: parent.width; height: dNote.height + 12
+                                       Note { id: dNote; x: 16; width: parent.width - 32; text: Tr.t("At 0% only the numbers show, with a soft shadow so you can still read them.") } }
+                                ScreenRow {}
+                            }
+                        }
+                    }
+                    Part {                           // every game keeps its own overlay
+                        when: page.look === "minimal" || page.look === "custom"
+                        sourceComponent: Card {
+                            id: games
+                            readonly property var gp: backend.gameProfile
+                            width: parent.width; height: gameCol.height
+                            Column { id: gameCol; width: parent.width
+                                ListRow { icon: "game"; title: "Settings for each game"
+                                          note: !games.gp.on ? "Every game uses the same overlay settings."
+                                                : games.gp.game ? Tr.line(Tr.t("Playing now: ") + games.gp.game + Tr.t(". Changes you make now are kept for this game only."))
+                                                : "Change the overlay while a game is open, and that game keeps its own settings."
+                                          ToggleSwitch { checked: games.gp.on === true; onToggled: function (v) { backend.setSetting("profiles_on", v) } } }
+                                Flow {                   // the games that have their own: a click on x, and once more, puts one back
+                                    visible: games.gp.on === true && games.gp.games.length > 0; x: 56; width: parent.width - 72; spacing: 6; bottomPadding: 14
+                                    Repeater { model: games.gp.games
+                                        Rectangle {
+                                            id: gmc
+                                            property bool ask: false
+                                            width: gcRow.width + 20; height: 28; radius: 14; color: ask ? Tokens.tint(Tokens.danger, 0.12) : Tokens.cardHi; border.width: 1; border.color: ask ? Tokens.tint(Tokens.danger, 0.5) : Tokens.line
+                                            Row { id: gcRow; anchors.centerIn: parent; spacing: 7
+                                                  Text { anchors.verticalCenter: parent.verticalCenter; color: gmc.ask ? Tokens.danger : Tokens.text; font.family: Tokens.font; font.pointSize: 8.4
+                                                         text: gmc.ask ? Tr.t("Use the normal settings? Click again") : Tr.line(modelData.name + " · " + Tr.t(modelData.look)) }
+                                                  Icon { anchors.verticalCenter: parent.verticalCenter; name: "undo"; size: 12; color: gmc.ask ? Tokens.danger : Tokens.dim } }
+                                            Timer { interval: 5000; running: gmc.ask; onTriggered: gmc.ask = false }
+                                            activeFocusOnTab: true
+                                            function press() { if (ask) backend.forgetGame(modelData.exe); else ask = true }
+                                            Keys.onSpacePressed: press()
+                                            Keys.onReturnPressed: press()
+                                            FocusRing {}
+                                            HintArea { text: "Put this game back to the normal overlay settings"; onClicked: gmc.press() }
+                                        } }
+                                }
+                            }
+                        }
+                    }
+                    Part { when: page.fewSettings; sourceComponent: antiCheat }
                 }
 
                 Column {                             // ---- the second column
                     id: two
                     x: page.wide ? work.w + 14 : 0; y: page.wide ? 0 : one.height + 14
                     width: work.w; spacing: 14
-                    Card {                           // the bar: place and look
-                        visible: page.look === "minimal" || page.look === "custom"; width: parent.width; height: visible ? bRows.height : 0
-                        Column { id: bRows; width: parent.width
-                            ListRow { objectName: "posRow"; icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
-                                      PosGrid { columns: 3; cells: ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.s.pos; at: page.place      // dragged: the nearest spot
-                                                onPicked: function (v) { backend.setSetting("pos", v) } } }
-                            ListRow { visible: page.look === "custom"; icon: "overlay"; title: "Direction"; note: "Side by side, or one under the other."
-                                      Segmented { model: ["Horizontal", "Vertical"]; index: page.s.layout === "v" ? 1 : 0; onPicked: function (i) { backend.setSetting("layout", i === 1 ? "v" : "h") } } }
-                            SliderItem { label: Tr.t("Text size"); unit: " pt"; from: 8; to: 18; step: 1; value: page.s.text; onMoved: function (v) { backend.setSetting("text", v) } }
-                            SliderItem { label: Tr.t("Background"); unit: "%"; from: 0; to: 100; step: 5; value: page.s.alpha; onMoved: function (v) { backend.setSetting("alpha", v) } }
-                            Item { width: parent.width; height: bNote.height + 12
-                                   Note { id: bNote; x: 16; width: parent.width - 32; text: Tr.t("At 0% only the numbers show, with a soft shadow so you can still read them.") } }
-                            ScreenRow {}
+                    Part {                           // the bar: place and look
+                        when: page.look === "minimal" || page.look === "custom"
+                        sourceComponent: Card {
+                            width: parent.width; height: bRows.height
+                            Column { id: bRows; width: parent.width
+                                ListRow { objectName: "posRow"; icon: "pin"; title: "Position"; note: "Pick a spot. Or, while this window is open, drag the overlay with the mouse."
+                                          PosGrid { columns: 3; cells: ["left", "center", "right", "ml", "mc", "mr", "bl", "bc", "br"]; value: page.s.pos; at: page.place      // dragged: the nearest spot
+                                                    onPicked: function (v) { backend.setSetting("pos", v) } } }
+                                ListRow { visible: page.look === "custom"; icon: "overlay"; title: "Direction"; note: "Side by side, or one under the other."
+                                          Segmented { model: ["Horizontal", "Vertical"]; index: page.s.layout === "v" ? 1 : 0; onPicked: function (i) { backend.setSetting("layout", i === 1 ? "v" : "h") } } }
+                                SliderItem { label: Tr.t("Text size"); unit: " pt"; from: 8; to: 18; step: 1; value: page.s.text; onMoved: function (v) { backend.setSetting("text", v) } }
+                                SliderItem { label: Tr.t("Background"); unit: "%"; from: 0; to: 100; step: 5; value: page.s.alpha; onMoved: function (v) { backend.setSetting("alpha", v) } }
+                                Item { width: parent.width; height: bNote.height + 12
+                                       Note { id: bNote; x: 16; width: parent.width - 32; text: Tr.t("At 0% only the numbers show, with a soft shadow so you can still read them.") } }
+                                ScreenRow {}
+                            }
                         }
                     }
-                    Card {                           // the graph overlay: its look
-                        visible: page.isGraph; width: parent.width; height: visible ? lRows.height : 0
-                        Column { id: lRows; width: parent.width
-                            Head { icon: "spark"; title: "Look" }
-                            ListRow { title: "Color"
-                                      Row { spacing: 9
-                                            Repeater { model: backend.hudThemes
-                                                Rectangle {
-                                                    id: th
-                                                    readonly property bool on: page.h.hud_theme === modelData.key
-                                                    width: 22; height: 22; radius: 11; border.width: modelData.key === "mono" ? 1 : 0; border.color: Tokens.lineStrong
-                                                    gradient: Gradient { orientation: Gradient.Horizontal
-                                                                         GradientStop { position: 0.15; color: modelData.colors[0] }
-                                                                         GradientStop { position: 0.5; color: modelData.colors[1] }
-                                                                         GradientStop { position: 0.85; color: modelData.colors[2] } }
-                                                    Rectangle { anchors.centerIn: parent; width: 30; height: 30; radius: 15; color: "transparent"; border.width: 2; border.color: Tokens.accent
-                                                                opacity: th.on ? 1 : 0; scale: th.on ? 1 : 0.8
-                                                                Behavior on opacity { NumberAnimation { duration: Motion.ms(160) } }
-                                                                Behavior on scale { NumberAnimation { duration: Motion.ms(260); easing.type: Easing.OutBack } } }
-                                                    activeFocusOnTab: true
-                                                    Accessible.role: Accessible.RadioButton; Accessible.name: modelData.name
-                                                    Keys.onSpacePressed: backend.setHudSetting(0, "hud_theme", modelData.key)
-                                                    Keys.onReturnPressed: backend.setHudSetting(0, "hud_theme", modelData.key)
-                                                    FocusRing { gap: 6 }
-                                                    MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: backend.setHudSetting(0, "hud_theme", modelData.key) }
-                                                } } } }
-                            ListRow { title: "Size"; Segmented { model: ["Small", "Medium", "Large"]; index: ["s", "m", "l"].indexOf(page.h.hud_size)
-                                                                 onPicked: function (i) { backend.setHudSetting(0, "hud_size", ["s", "m", "l"][i]) } } }
-                            SliderItem { label: Tr.t("How solid the background is"); unit: "%"; from: 0; to: 100; step: 5; value: page.h.hud_alpha || 0
-                                         onMoved: function (v) { backend.setHudSetting(0, "hud_alpha", v) } }
-                            ListRow { title: "Motion"; note: "Power saver: one step a second."
-                                      Segmented { model: ["Smooth", "Power saver"]; index: page.h.hud_motion === "saver" ? 1 : 0
-                                                  onPicked: function (i) { backend.setHudSetting(0, "hud_motion", i === 1 ? "saver" : "smooth") } } }
-                            ScreenRow { graph: true }
+                    Part {                           // the graph overlay: its look
+                        when: page.isGraph
+                        sourceComponent: Card {
+                            width: parent.width; height: lRows.height
+                            Column { id: lRows; width: parent.width
+                                Head { icon: "spark"; title: "Look" }
+                                ListRow { title: "Color"
+                                          Row { spacing: 9
+                                                Repeater { model: backend.hudThemes
+                                                    Rectangle {
+                                                        id: th
+                                                        readonly property bool on: page.h.hud_theme === modelData.key
+                                                        width: 22; height: 22; radius: 11; border.width: modelData.key === "mono" ? 1 : 0; border.color: Tokens.lineStrong
+                                                        gradient: Gradient { orientation: Gradient.Horizontal
+                                                                             GradientStop { position: 0.15; color: modelData.colors[0] }
+                                                                             GradientStop { position: 0.5; color: modelData.colors[1] }
+                                                                             GradientStop { position: 0.85; color: modelData.colors[2] } }
+                                                        Rectangle { anchors.centerIn: parent; width: 30; height: 30; radius: 15; color: "transparent"; border.width: 2; border.color: Tokens.accent
+                                                                    opacity: th.on ? 1 : 0; scale: th.on ? 1 : 0.8
+                                                                    Behavior on opacity { NumberAnimation { duration: Motion.ms(160) } }
+                                                                    Behavior on scale { NumberAnimation { duration: Motion.ms(260); easing.type: Easing.OutBack } } }
+                                                        activeFocusOnTab: true
+                                                        Accessible.role: Accessible.RadioButton; Accessible.name: modelData.name
+                                                        Keys.onSpacePressed: backend.setHudSetting(0, "hud_theme", modelData.key)
+                                                        Keys.onReturnPressed: backend.setHudSetting(0, "hud_theme", modelData.key)
+                                                        FocusRing { gap: 6 }
+                                                        MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: backend.setHudSetting(0, "hud_theme", modelData.key) }
+                                                    } } } }
+                                ListRow { title: "Size"; Segmented { model: ["Small", "Medium", "Large"]; index: ["s", "m", "l"].indexOf(page.h.hud_size)
+                                                                     onPicked: function (i) { backend.setHudSetting(0, "hud_size", ["s", "m", "l"][i]) } } }
+                                SliderItem { label: Tr.t("How solid the background is"); unit: "%"; from: 0; to: 100; step: 5; value: page.h.hud_alpha || 0
+                                             onMoved: function (v) { backend.setHudSetting(0, "hud_alpha", v) } }
+                                ListRow { title: "Motion"; note: "Power saver: one step a second."
+                                          Segmented { model: ["Smooth", "Power saver"]; index: page.h.hud_motion === "saver" ? 1 : 0
+                                                      onPicked: function (i) { backend.setHudSetting(0, "hud_motion", i === 1 ? "saver" : "smooth") } } }
+                                ScreenRow { graph: true }
+                            }
                         }
                     }
                     Note { visible: page.isGraph; x: 4; width: parent.width - 8; text: Tr.t("The graphs move together as one piece, and your clicks go to the game.") }
@@ -403,24 +460,7 @@ Item {
                                 } }
                         }
                     }
-                    Card {                           // games with anti-cheat
-                        id: safeCard
-                        parent: page.look === "minimal" && page.s.bar_open !== true ? one : two      // beside the few settings of Simple: two columns of about one height
-                        readonly property var safe: backend.overlayHints.safe
-                        visible: !page.isGraph; width: parent.width; height: visible ? safeCol.height : 0
-                        Column { id: safeCol; width: parent.width
-                            Head { icon: "shield"; title: "Games with anti-cheat"; note: "Some games (Warzone, Valorant, Fortnite...) do not like programs that read sensors." }
-                            ListRow { first: true; title: "Safe mode"
-                                      note: safeCard.safe.active ? Tr.line(Tr.t("Active now") + (safeCard.safe.game ? "  ·  " + safeCard.safe.game : "")) : Tr.t("Not active now")
-                                      Segmented { model: ["Automatic", "Always on", "Off"]; index: ["auto", "always", "off"].indexOf(page.s.safe_mode)
-                                                  onPicked: function (i) { backend.setSetting("safe_mode", ["auto", "always", "off"][i]) } } }
-                            Item { width: parent.width; height: safeN.height + 16
-                                   Note { id: safeN; x: 16; y: 2; width: parent.width - 32
-                                          text: Tr.t(page.s.safe_mode === "off" ? "Every sensor is read in every game. No program can promise what an anti-cheat accepts."
-                                                     : page.s.safe_mode === "always" ? "The CPU's temperature, power and speed are never read in any game."
-                                                     : "While such a game is open, the CPU's temperature, power and speed show \"—\". FPS, GPU, RAM and the overlay keep working.") } }
-                        }
-                    }
+                    Part { when: !page.isGraph && !page.fewSettings; sourceComponent: antiCheat }
                     Note { x: 4; width: parent.width - 8       // exclusive full screen (FurMark, some games): nothing outside the game can draw there
                            text: Tr.t("The overlay does not show over a game? Choose \"Borderless\" or \"Windowed\" in the game's display settings. A few programs take the whole screen for themselves, and then no window can stand over them.") }
                 }

@@ -23,6 +23,8 @@ What changed in each version of Lmonitor, newest first, in short.
 - Home: while nothing is touched, the drawing moves about 30 times a second instead of up to 60. The full speed comes back as soon as the pointer moves or a part is opened
 - The first opening of a page is quicker: it is read ahead while the pointer rests on its name
 - With the start animation off, the app no longer reads what only that animation shows
+- Lighter Overlay page: only the picked look's settings are built, the previews share one background picture, and a change (a slider, a switch) takes about a third of the work.
+- Fixed: on the Overlay page the card about games with anti-cheat could disappear and leave a hole after a few changes of the look.
 
 ## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When a part gets very hot (processor from 85 °C, graphics card

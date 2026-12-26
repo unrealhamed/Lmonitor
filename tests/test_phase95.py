@@ -110,7 +110,7 @@ chk("in a game (still is off) the line still glides", ran)
 r.setProperty("model", dict(live, graph_ms=time.time() * 1000)); n = frames(v, 0.2)
 chk("... %d frames in 0.2 s (so the count above can see motion)" % n, n > 3)
 chk("every tile shows its whole overlay; a long bar line by line", "still: true; minScale: 0.15;" in op and "TileBar" not in op
-    and 'model: backend.sampleBars.custom; style: Object.assign({}, backend.settings, {layout: "v"})' in op)       # Custom always stands under each other (user, 2026-12-23)
+    and 'model: backend.sampleBars.custom; style: page.column' in op and 'r.layout = "v"; return r' in op)       # Custom always stands under each other (user, 2026-12-23)
 v.close()
 ow, hw = read(Q, "OverlayWindow.qml"), read(Q, "HudWindow.qml")
 chk("the real windows: live numbers, moving", "model: backend.overlay;" in ow and "still" not in ow and "sample" not in ow + hw and "animate: w.visible" in hw)

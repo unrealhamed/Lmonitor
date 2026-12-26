@@ -22,7 +22,19 @@ Item {
     readonly property real screenW: Math.max(640, Screen.width)
     readonly property Item item: ld.item
     signal placed(real fx, real fy)
-    GameScene { anchors.fill: parent; radius: root.sceneRadius }
+    // the picture behind it: its own, or (shared) the one another preview of this size has painted already
+    property bool shared: false
+    property Item picture: null
+    readonly property bool lends: shared && GraphicsInfo.api !== GraphicsInfo.Software
+    readonly property Item scenery: own.item
+    Loader { id: own; anchors.fill: parent; active: !root.lends; sourceComponent: GameScene { radius: root.sceneRadius } }
+    Loader {
+        anchors.fill: parent; active: root.lends && root.picture !== null
+        sourceComponent: ShaderEffectSource {
+            sourceItem: root.picture
+            transform: Scale { origin.x: root.width / 2; xScale: Tr.rtl ? -1 : 1 }      // as GameScene turns itself
+        }
+    }
     Item {
         id: box
         readonly property real iw: ld.item ? ld.item.implicitWidth : 0
