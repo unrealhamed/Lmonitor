@@ -71,7 +71,6 @@ Item {
                 Repeater {
                     model: card.parts
                     Item {
-                        id: leg
                         width: side.width; height: card.px(15)
                         Rectangle { width: card.px(7); height: width; radius: width / 2; color: modelData.tint; anchors.verticalCenter: parent.verticalCenter }
                         Label { x: card.px(13); text: modelData.name; color: Qt.rgba(1, 1, 1, 0.72); font.pixelSize: card.px(10); font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
@@ -88,7 +87,6 @@ Item {
 
         // ---- the graph and what it shows
         Item {
-            id: gr
             x: card.px(13); y: card.px(98); width: card.glassW - 2 * x; height: card.px(42)
             visible: card.game
             Label { text: "Frame time"; color: Qt.rgba(1, 1, 1, 0.65); font.pixelSize: card.px(10); height: card.px(13); verticalAlignment: Text.AlignVCenter }

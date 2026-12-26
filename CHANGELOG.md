@@ -52,6 +52,11 @@ What changed in each version of Lmonitor, newest first, in short.
 - Fixed: "Save a file for an AI to read" did not work for a watched program that has an FPS
 - Fixed: the small line of a game that was closed and went on in the same session stopped at the first part
 - Sessions: lines you opened, a half-written name or note no longer wait for you at the next visit; a full hour is "1 h" everywhere, not "1 h 0 min"
+- Fixed: Alt+F9 (NVIDIA's recording key) also switched the overlay; keys of other programs no longer do
+- Fixed: on a screen with 125, 150 or 175 % scaling a dragged overlay moved up to one pixel each time it was let go
+- Fixed: the overlay slid in and out in Lite mode, Power saver and with Windows' animations off; it now simply appears
+- Fixed: the Simple bar could show a warning from before it was switched off for a moment
+- Graph overlay with "1 min": ten pictures a second instead of about fifty, for a line that moves 1.5 px a second
 
 ## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When a part gets very hot (processor from 85 °C, graphics card

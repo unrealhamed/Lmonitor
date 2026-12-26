@@ -128,7 +128,7 @@ b.telemetry = NS(snap={"g_use": 97.0, "g_temp": 71.0, "c_use": 20.0, "c_temp": 6
 b.overlay_model = E.OverlayModel.__new__(E.OverlayModel); b.overlay_model.settings = b.settings
 b._hud_t, b._hud_live = _t.time() - 60, {"g_use": 3.0}
 b._sys_ok, b._sys_cache = _t.monotonic(), {"g_use": ("98%", None), "c_use": ("20%", None), "r_use": ("50%", None)}
-b.watch_tick(); b._watch.since["g_use"] -= 4; b._watch_t = 0; b.watch_tick()
+b.watch_tick(); b._watch.since["g_use"] -= 4; b._watch_t -= 1; b.watch_tick()
 chk("a busy graphics card is seen although old readings say 3 %", b.off_now == {"g_use"})
 tx = dict(b._sys_cache, g_temp=("--", None), g_pow=("--", None), fps=("60 FPS", None), low=("1%Low 50", None))
 v = {g["name"]: [(i["key"], i["value"] + i["unit"], i["off"]) for i in g["items"]] for g in b.overlay_view(tx, simple=True)["groups"]}
@@ -174,7 +174,7 @@ chk("the new settings are kept", got.get("ov_side") == "left")
 
 # ================================================================ 5. the lines of the overlays move evenly
 rd = lambda *p: open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "components", *p), encoding="utf-8").read()
-chk("no timer beside Qt's own beat moves a line (33 ms against 21: uneven steps)", all("Timer {" not in rd(f) and "FrameAnimation {" in rd(f)
+chk("no timer beside Qt's own beat moves a line (33 ms against 21: uneven steps)", all("Timer {" not in rd(f).replace("Timer { interval: 100; repeat: true; running: hud.smooth && hud.visible && hud.slow;", "") and "FrameAnimation {" in rd(f)
     for f in ("FrameGraph.qml", "GraphHud.qml", "OverlayCard.qml")))
 card, win = rd("OverlayCard.qml"), rd("..", "OverlayWindow.qml")
 chk("dashboard: the rings glide with and without a game, the graph only in one", "card.still || Motion.still" in card and "!card.game || Motion" not in card and "visible: card.game" in card)

@@ -22,7 +22,6 @@ from lmonitor.hardware import hardware_layout as hl
 
 # ---- 1. the drag in the preview
 sp = read(*Q, "components", "ScenePreview.qml")
-chk("preview: the page cannot take the drag over", "preventStealing: true" in sp and "onCanceled: box.dragging = false" in sp)
 
 mq = read(*Q, "Main.qml")
 chk("no Graph overlay tab; old links land on Overlay", '"Graph overlay": "Overlay"' in mq and not _os.path.exists(_os.path.join(ROOT, *Q, "pages", "HudPage.qml")))
@@ -89,8 +88,8 @@ ov = read("lmonitor", "qt", "overlay.py")
 chk("F9 is the app's own switch (the switch and the texts stay true)",
     "self.bridge.setOverlayOn(not OverlayPresets.is_on(self.b.settings.data))" in ov and "hold_until" not in ov and "hotkey_secs" not in ov)
 chk("every overlay slides in from the nearest edge and out again",
-    "class _Slide" in ov and "class OverlayHost(QObject, _Slide, _Drag, _Top)" in ov and "class HudHost(QObject, _Slide, _Drag, _Top)" in ov
-    and ov.count("self._slide_in()") >= 2 and ov.count("self._slide_out()") >= 2 and "VK_F10" not in ov)
+    "class _Slide" in ov and "class OverlayHost(QObject, _Place, _Slide, _Drag, _Top)" in ov and "class HudHost(QObject, _Place, _Slide, _Drag, _Top)" in ov
+    and ov.count("self._slide_in()") == 1 and ov.count("self._slide_out()") == 1 and "VK_F10" not in ov)
 gh = read(*Q, "components", "GraphHud.qml")
 chk("graph overlay: no gaming look at all", "gaming" not in gh.replace("live charts for gaming", "") and "Gaming HUD" not in fa)
 

@@ -110,5 +110,27 @@ chk("Sessions: a game that went on has the small line of its whole time", line[-
 chk("one name for a full hour", B.total_time(3600) == "1 h" and B.total_time(3660) == "1 h 1 min" and "0 min" not in sp)
 chk("Sessions: a line opened by a click is closed again at the next visit", sp.count("Binding on open { value: !!page.rows.") == 5 and "open: !!page.rows" not in sp)
 chk("Sessions: a half-written name or note does not wait for the next visit", "flick.contentY = 0; fresh()" in sp and "renaming = false; noting = false }" in sp)
+from lmonitor.engine.hotkey import Hotkey as HK
+from lmonitor.qt import overlay as OV
+held = lambda *k: lambda vk: vk in k
+chk("Overlay: Alt + F9 is NVIDIA's key, Shift + F9 while running is still ours", HK.others("F9", held(0x12, 0x78)) and not HK.others("F9", held(0x10, 0x78)) and not HK.others("Alt+F9", held(0x12, 0x78)))
+class _S:
+    def __init__(self, d): self.d = d
+    def geometry(self): return OV.QRect(0, 0, 2048, 1229)
+    def devicePixelRatio(self): return self.d
+def kept(d, x):
+    h = OV._Place(); s = _S(d); h.b = type("B", (), {"settings": {}, "set_many": lambda q, v: q.settings.update(v)})(); h.bridge = type("R", (), {"settingsTouched": lambda q: None})()
+    qa, OV.QGuiApplication = OV.QGuiApplication, type("Q", (), {"primaryScreen": staticmethod(lambda: s)})
+    try: h._keep_place(s, x, x)
+    finally: OV.QGuiApplication = qa
+    return h._own_place(s)
+chk("Overlay: it stays where it was dropped, on scaled screens too", all(kept(d, x) == (x, x) for d in (1.0, 1.25, 1.5, 1.75, 2.0) for x in range(300)))
+ovp = open(os.path.join(ROOT, "lmonitor", "qt", "overlay.py"), encoding="utf-8").read()
+brp = open(os.path.join(ROOT, "lmonitor", "qt", "bridge.py"), encoding="utf-8").read()
+chk("Overlay: no slide in Lite mode, Power saver or without Windows' animations", ovp.count("self.bridge.calm()") == 2 and all(x in brp[brp.index("def calm("):][:400] for x in ("ui_solid", "motion", "sys_anim")))
+chk("Overlay: a setting is told before the thread reads again", brp.index("self._overlay_now()\n        self._ov_wake.set()") > 0)
+chk("Overlay: the graph of a minute draws ten pictures a second, not sixty", "hud.visible && !hud.slow" in yq("components", "GraphHud.qml"))
+real._watch, real._watch_t, real.off_now = None, 0.0, frozenset({"g_use"})
+chk("Overlay: what was off before it was switched off is not shown as now", real.overlay_view({}, simple=True)["off"] == [])
 print("ALL OK" if not bad else "%d FAILED" % bad)
 sys.exit(1 if bad else 0)

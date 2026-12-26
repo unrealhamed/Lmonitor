@@ -34,8 +34,11 @@ Item {
     readonly property real endMs: info && info.end_ms ? info.end_ms : 0
     readonly property real delayMs: info && info.delay_ms ? info.delay_ms : 0
     property real nowMs: 0
+    // A minute in this plot moves about 1.5 px a second: 10 pictures a second show the same as 60
+    readonly property bool slow: px(94) / Math.max(1, points - 1) * 1000 / slotMs < 3
+    Timer { interval: 100; repeat: true; running: hud.smooth && hud.visible && hud.slow; onTriggered: hud.nowMs = Date.now() }
     FrameAnimation {                                     // one clock for every chart of the overlay
-        running: hud.smooth && hud.visible
+        running: hud.smooth && hud.visible && !hud.slow
         onTriggered: hud.nowMs = Date.now()
     }
 

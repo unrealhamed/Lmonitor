@@ -26,10 +26,9 @@ chk("wallpaper: painted again when the accent / light-dark change (nothing moves
     and "FrameAnimation" not in gs)
 chk("wallpaper: no road / hills picture any more", "road" not in gs.lower().split("1.40.0")[0] and "hills" not in gs.split("(1.40.0")[0])
 sp = read(*Q, "components", "ScenePreview.qml")
-chk("preview: real size against the screen, and a no-drag mode for tiles", "property bool realScale" in sp and "root.width / root.screenW" in sp
-    and "enabled: root.draggable" in sp)
+chk("preview: a fixed picture, nothing in it moves or takes the mouse", not any(x in sp for x in ("MouseArea", "Behavior", "Timer")))
 op = read(*Q, "pages", "OverlayPage.qml")
-chk("each look shows its real overlay", all(x in op for x in ("draggable: false", "tileMin", "tileCustom", "OverlayCard { still: true; model:", "info: backend.sampleHuds[0]; animate: false")))
+chk("each look shows its real overlay", all(x in op for x in ("tileMin", "tileCustom", "OverlayCard { still: true; model:", "info: backend.sampleHuds[0]; animate: false")))
 br = read("lmonitor", "qt", "bridge.py")
 chk("bridge: no live preset models any more; the samples only with settings", "presetModels" not in br and "setOverlayPageOpen" not in br
     and "self.settingsChanged.connect(self.refreshSamples)" in br)

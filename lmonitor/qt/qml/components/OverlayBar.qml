@@ -180,7 +180,6 @@ Item {
         Repeater {
             model: bar.horizontal ? null : lm
             Item {
-                id: line
                 implicitWidth: Math.round(10 * bar.k) + col.nameW + Math.round(8 * bar.k) + vv.implicitWidth + Math.round(12 * bar.k)
                 width: implicitWidth; height: Math.round(27 * bar.k)
                 Rectangle { visible: index > 0; x: 1; width: glass.width - 2; height: 1; color: Qt.rgba(1, 1, 1, 0.09 * Math.min(1, bar.a / 0.2)) }

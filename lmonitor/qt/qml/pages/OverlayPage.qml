@@ -44,7 +44,7 @@ Item {
         property string text: ""
         property string side: ""
         width: parent ? parent.width : 400; height: 24
-        Rectangle { id: stN; width: 22; height: 22; radius: 11; color: Tokens.accentA(0.18); anchors.verticalCenter: parent.verticalCenter
+        Rectangle { width: 22; height: 22; radius: 11; color: Tokens.accentA(0.18); anchors.verticalCenter: parent.verticalCenter
                     Text { anchors.centerIn: parent; text: st.n; color: Tokens.accent; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.Bold } }
         Text { id: stT; x: 32; anchors.verticalCenter: parent.verticalCenter; text: st.text; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.DemiBold }
         Note { visible: st.side !== "" && page.wide; x: stT.x + stT.width + 12; width: parent.width - x; elide: Text.ElideRight; maximumLineCount: 1; wrapMode: Text.NoWrap; anchors.verticalCenter: parent.verticalCenter; text: st.side }
@@ -178,7 +178,7 @@ Item {
                             Component.onCompleted: if (index === 0) page.picture = scenery
                             objectName: "tilePreview_" + modelData.key
                             x: 7; y: 7; width: parent.width - 14; height: Math.round(Math.max(130, Math.min(190, width * 0.6)))
-                            draggable: false; still: true; minScale: 0.15; clip: true; sceneRadius: 9
+                            minScale: 0.15; clip: true; sceneRadius: 9
                             fx: modelData.key === "graph" ? page.hudRel.x : page.place.x
                             fy: modelData.key === "graph" ? page.hudRel.y : page.place.y
                             overlay: ({minimal: tileMin, custom: tileCustom, card: tileCard, graph: tileHud})[modelData.key]
@@ -192,7 +192,7 @@ Item {
                         }
                         Text { x: 14; y: scene.y + scene.height + 9; text: Tr.t(modelData.title); color: tile.on ? Tokens.accent : Tokens.text
                                font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                        Note { id: noteT; x: 14; y: scene.y + scene.height + 30; width: parent.width - 28; text: Tr.t(modelData.note) + (modelData.key === "custom" && page.s.layout !== "v" ? " " + Tr.t("In the game it is one line.") : ""); maximumLineCount: 2; elide: Text.ElideRight }
+                        Note { x: 14; y: scene.y + scene.height + 30; width: parent.width - 28; text: Tr.t(modelData.note) + (modelData.key === "custom" && page.s.layout !== "v" ? " " + Tr.t("In the game it is one line.") : ""); maximumLineCount: 2; elide: Text.ElideRight }
                         FocusRing { gap: 2; radius: 16 }
                         MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tile.pick() }
                     }

@@ -179,7 +179,7 @@ try:
 finally:
     _ps.pid_exists = real_exists
 gp = b.game_profile()
-chk("Overlay page data: on, game, own settings, the games that have some", set(gp) == {"on", "game", "has_own", "games"})
+chk("Overlay page data: on, game, own settings, the games that have some", set(gp) == {"on", "game", "games"})
 
 # ================================================================ alerts from real readings
 chk("warnings are checked on every reading", "self.alerts.check(snap, game_fps, thermal=self.gpu.thermal)"

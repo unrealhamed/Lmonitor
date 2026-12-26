@@ -11,7 +11,7 @@ import ctypes
 import time
 from ctypes import wintypes
 
-from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer, Slot
+from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication
 
 from lmonitor.qt import displays
@@ -25,6 +25,84 @@ FRAME_MS = 17           # at most 60 steps a second
 
 def ease(t):
     return 1 - (1 - t) ** 3
+
+
+class _Place:
+    """What the bar's window and the graphs' window have in common: how they are made, on which screen they stand and when they come
+    and go. p: the start of their settings' names ("" / "hud_")."""
+    p = ""
+
+    def S(self, key):
+        return self.b.settings[self.p + key]
+
+    def attach(self, window):
+        self.win = window
+        window.setFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+                        | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        window.setPersistentGraphics(False)             # switched off, it gives its graphics memory and threads back
+        window.setPersistentSceneGraph(False)
+        window.widthChanged.connect(self.apply)
+        window.heightChanged.connect(self.apply)
+        self.apply()
+
+    def screen(self):
+        want = self.S("monitor")
+        for s in QGuiApplication.screens():
+            if s.name() == want:
+                return s
+        return QGuiApplication.primaryScreen()
+
+    def rel_place(self):
+        """Where it rests now, as fractions of its screen's free room (the preview shows it there)."""
+        x, y = self._target()
+        g = self.screen().geometry()
+        fw, fh = max(1, g.width() - self.win.width()), max(1, g.height() - self.win.height())
+        return {"x": max(0.0, min(1.0, (x - g.x()) / fw)), "y": max(0.0, min(1.0, (y - g.y()) / fh))}
+
+    def _own_place(self, sc):
+        """The place it was dragged to on this screen (logical px), or None."""
+        if self.S("pos") != "custom" or self.S("x") is None or self.S("y") is None:
+            return None
+        g, dpr = sc.geometry(), sc.devicePixelRatio()
+        return g.x() + round(self.S("x") / dpr), g.y() + round(self.S("y") / dpr)
+
+    def _keep_place(self, sc, x, y, **more):
+        """Remember the place (logical px on that screen) in physical px. Rounded both ways: cut off, it went one pixel to the
+        left and up with every drag on a scaled screen."""
+        dpr, p = sc.devicePixelRatio(), self.p
+        self.b.set_many(dict({p + "monitor": sc.name() if sc != QGuiApplication.primaryScreen() else "primary",
+                              p + "x": round(x * dpr), p + "y": round(y * dpr), p + "pos": "custom"}, **more))
+        self.bridge.settingsTouched()
+
+    def apply(self):
+        """Bring everything in step with the settings (cheap; called on size / setting changes)."""
+        w = self.win
+        if w is None:
+            return
+        self._sync_poll()
+        try:
+            if self.wanted():
+                self._dress()
+                if not w.isVisible() or self.state in ("out", "hidden"):
+                    if self._must_wait():
+                        return
+                    self._slide_in()               # 1.41.0: in from the nearest edge
+                elif self.state == "shown" and not self._drag:      # never pull it away from the mouse
+                    w.setPosition(*self._target())
+            elif w.isVisible():
+                self._slide_out()                  # and out again, then hidden
+        except Exception:
+            Logger.error("qt overlay apply")
+
+    def _dress(self):
+        """What the window needs before it is placed."""
+
+    def _shown(self):
+        """A new native window: above the game, and the mouse goes through it."""
+        WinApi.keep_on_top_hwnd(int(self.win.winId()))
+        self._through(not self.grab)
+
+    settingsChanged = apply                        # the user changed a setting
 
 
 class _Slide:
@@ -61,6 +139,14 @@ class _Slide:
 
     def _slide_in(self):
         w = self.win
+        if self.bridge.calm():                     # Lite mode, Power saver, animations off: it is simply there
+            self.anim.stop()
+            self.state, self.r = "shown", 1.0
+            w.setPosition(*self._target())
+            if not w.isVisible():
+                w.show()
+                self._shown()
+            return
         if not w.isVisible():
             self.state, self.r = "in", 0.0
             w.setPosition(*self._now_at())
@@ -86,9 +172,17 @@ class _Slide:
         return False
 
     def _slide_out(self):
-        if self.win.isVisible() and self.state != "out":
+        if self.win.isVisible() and self.bridge.calm():
+            self._gone()
+        elif self.win.isVisible() and self.state != "out":
             self.state, self.last = "out", time.time()
             self.anim.start()
+
+    def _gone(self):
+        self.state, self.r = "hidden", 0.0
+        self.anim.stop()
+        self.win.hide()
+        self.bridge.overlayGone()                  # another one may be waiting for its place
 
     def _step(self):
         now = time.time()
@@ -101,11 +195,7 @@ class _Slide:
         elif self.state == "out":
             self.r = max(0.0, self.r - dt / SLIDE_OUT)
             if self.r <= 0.0:
-                self.state = "hidden"
-                self.anim.stop()
-                self.win.hide()
-                self.bridge.overlayGone()          # another one may be waiting for its place
-                return
+                return self._gone()
         else:
             self.anim.stop()
         try:
@@ -283,13 +373,12 @@ class _Drag:
             self._grab_changed()
 
 
-class OverlayHost(QObject, _Slide, _Drag, _Top):
+class OverlayHost(QObject, _Place, _Slide, _Drag, _Top):
     def __init__(self, bridge, backend, parent=None):
         super().__init__(parent)
         self.bridge, self.b = bridge, backend
         self.win = None
         self._f9 = False        # is the overlay's key held
-        self._look_key = None
         self._mark = False      # is the key for the player's mark held
         self.poll = QTimer(self)
         self.poll.setInterval(50)
@@ -297,31 +386,12 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
         self._slide_setup()
         self._drag_setup()
 
-    # ---- wiring
-    def attach(self, window):
-        self.win = window
-        window.setFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-                        | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
-        window.setPersistentGraphics(False)             # switched off, it gives its graphics memory and threads back
-        window.setPersistentSceneGraph(False)
-        window.widthChanged.connect(self.apply)
-        window.heightChanged.connect(self.apply)
-        self.apply()
-
     def _sync_poll(self):
         """The key (settings["overlay_key"], F9 by default) is always watched, also with every overlay off: it turns them on (1.42.0: no setting for it)."""
-        self.poll.setInterval(50)
         if not self.poll.isActive():
             self.poll.start()
 
     # ---- monitor / geometry
-    def screen(self):
-        want = self.b.settings["monitor"]
-        for s in QGuiApplication.screens():
-            if s.name() == want:
-                return s
-        return QGuiApplication.primaryScreen()
-
     def screen_names(self):
         return [s.name() for s in QGuiApplication.screens()]
 
@@ -335,10 +405,11 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
     def _target(self):
         """Resting position (logical px) of the bar."""
         S, sc, w = self.b.settings, self.screen(), self.win
-        g, dpr = sc.geometry(), sc.devicePixelRatio()
+        g = sc.geometry()
         ww, wh = int(w.width()), int(w.height())
-        if S["pos"] == "custom" and S["x"] is not None and S["y"] is not None:
-            x, y = g.x() + S["x"] / dpr, g.y() + S["y"] / dpr
+        own = self._own_place(sc)
+        if own:
+            x, y = own
         else:                                         # one of nine places, flush with the edges
             fx, fy = self.place_of(S["pos"])
             x, y = g.x() + (g.width() - ww) * fx, g.y() + (g.height() - wh) * fy
@@ -363,15 +434,6 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
         pos = {"left": "tl", "center": "tc", "right": "tr"}.get(pos, pos)
         return ({"l": 0.0, "c": 0.5, "r": 1.0}.get(pos[1:], 0.0), {"t": 0.0, "m": 0.5, "b": 1.0}.get(pos[:1], 0.0))
 
-    def rel_place(self):
-        """Where it rests now, as fractions of its screen's free room (the preview shows it there)."""
-        if self.win is None:
-            return {"x": 0.0, "y": 0.0}
-        x, y = self._target()
-        g = self.screen().geometry()
-        fw, fh = max(1, g.width() - self.win.width()), max(1, g.height() - self.win.height())
-        return {"x": max(0.0, min(1.0, (x - g.x()) / fw)), "y": max(0.0, min(1.0, (y - g.y()) / fh))}
-
     def wanted(self):
         """Should the bar be on screen right now?"""
         if getattr(self.bridge, "blocked", False):       # a mandatory update waits: nothing runs
@@ -381,43 +443,8 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
             return False
         return any(self.b.overlay_model.show.values())     # 1.31.3: the card's fixed set counts
 
-    # ---- apply everything (cheap; called on size / setting changes)
-    @Slot()
-    def apply(self):
-        w = self.win
-        if w is None:
-            return
-        self._sync_poll()
-        try:
-            w.setFlag(Qt.WindowTransparentForInput, not self.grab)
-            if self.wanted():
-                w.setProperty("side", self.side())
-                if not w.isVisible() or self.state in ("out", "hidden"):
-                    if self._must_wait():
-                        return
-                    self._slide_in()               # 1.41.0: in from the nearest edge
-                elif self.state == "shown" and not self._drag:      # never pull it away from the mouse
-                    w.setPosition(*self._target())
-                self._look()
-            elif w.isVisible():
-                self._slide_out()                  # and out again, then hidden
-        except Exception:
-            Logger.error("qt overlay apply")
-
-    def _shown(self):
-        self._look_key = None                      # a new native window: style it again
-
-    def _look(self):
-        """Keep the bar above the game. Done only when the window is new or its size changed
-        on old Windows: these window-manager calls disturb a game when repeated."""
-        key = int(self.win.winId())
-        if key == self._look_key:
-            return
-        self._look_key = key
-        try:
-            WinApi.keep_on_top_hwnd(key)
-        except Exception:
-            Logger.error("qt overlay look")
+    def _dress(self):
+        self.win.setProperty("side", self.side())
 
     # ---- dragging (_Drag)
     def _grab_changed(self):
@@ -430,12 +457,9 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
         num = lambda k: float(w.property(k) or 0)
         gx, gw, m, ww = num("glassX"), num("glassW"), num("glassMargin"), w.width()
         sc = QGuiApplication.screenAt(QPoint(int(w.x() + gx + gw / 2), int(w.y() + w.height() / 2))) or self.screen()
-        g, dpr = sc.geometry(), sc.devicePixelRatio()
+        g = sc.geometry()
         side, x = self.held_side(w.x() - g.x() + gx, gw, m, ww, g.width())
-        self.b.set_many({"monitor": sc.name() if sc != QGuiApplication.primaryScreen() else "primary",
-                         "x": int(x * dpr), "y": int((w.y() - g.y()) * dpr), "ov_side": side,
-                         "pos": "custom"})
-        self.bridge.settingsTouched()
+        self._keep_place(sc, x, w.y() - g.y(), ov_side=side)
 
     @staticmethod
     def held_side(gx, gw, margin, ww, screen_w):
@@ -452,14 +476,15 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
         key = self.b.settings["overlay_key"]
         d = Hotkey.down(key, WinApi.key_down)
         pick = getattr(self.bridge, "_key_picker", None)
-        if d and not self._f9 and not (pick is not None and pick.listening):
+        if d and not self._f9 and not (pick is not None and pick.listening) and not Hotkey.others(key, WinApi.key_down):
             look = Hotkey.look(key)          # Ctrl + the key: the next look
             self.press_look() if look and Hotkey.down(look, WinApi.key_down) else self.press()
         self._f9 = d
         game, test = self.b.sessions.cur is not None, self.b.cooling_test.state == "running"
         if game or test:                            # 1.43.0: a game is being recorded: the player's own mark on its graph; 1.44.0: or on a cooling test
-            m = Hotkey.down(self.b.settings["mark_key"], WinApi.key_down)
-            if m and not self._mark and not (pick is not None and pick.listening):
+            mark = self.b.settings["mark_key"]
+            m = Hotkey.down(mark, WinApi.key_down)
+            if m and not self._mark and not (pick is not None and pick.listening) and not Hotkey.others(mark, WinApi.key_down):
                 if game:
                     self.b.sessions.mark()
                 if test:
@@ -487,11 +512,6 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
         self.bridge.nextOverlayLook()
         return True
 
-    @Slot()
-    def settingsChanged(self):
-        """The user changed a setting: re-place and restyle (bar)."""
-        self.apply()
-
 
 VK_LBUTTON, VK_RBUTTON = 0x01, 0x02
 HUD_MARGIN = 4           # px from the screen edge (logical); the capsules stand 12 px inside their window (GraphHud.margin)
@@ -505,7 +525,7 @@ def hud_place(x, y, w, h, area):
     return int(max(l, min(r - w, x))), int(max(t, min(b - h, y)))
 
 
-class HudHost(QObject, _Slide, _Drag, _Top):
+class HudHost(QObject, _Place, _Slide, _Drag, _Top):
     """The graph overlay's window: placement, click-through, a slide in and out
     (1.41.0; F9 is read by OverlayHost), and dragging (_Drag).
 
@@ -523,19 +543,6 @@ class HudHost(QObject, _Slide, _Drag, _Top):
         self.poll.timeout.connect(self._poll)
         self._slide_setup()
 
-    def S(self, key):
-        return self.b.settings[self.p + key]
-
-    def attach(self, window):
-        self.win = window
-        window.setFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-                        | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
-        window.setPersistentGraphics(False)             # switched off, it gives its graphics memory and threads back
-        window.setPersistentSceneGraph(False)
-        window.widthChanged.connect(self.apply)
-        window.heightChanged.connect(self.apply)
-        self.apply()
-
     def _sync_poll(self):
         """Dragging and "stay on top" are only watched while this overlay is on."""
         need = bool(self.S("on")) or self.grab or self._drag
@@ -544,13 +551,6 @@ class HudHost(QObject, _Slide, _Drag, _Top):
         elif not need and self.poll.isActive():
             self.poll.stop()
 
-    def screen(self):
-        want = self.S("monitor")
-        for s in QGuiApplication.screens():
-            if s.name() == want:
-                return s
-        return QGuiApplication.primaryScreen()
-
     def wanted(self):
         if getattr(self.bridge, "blocked", False):       # a mandatory update waits: nothing runs
             return False
@@ -558,39 +558,16 @@ class HudHost(QObject, _Slide, _Drag, _Top):
 
     def _target(self):
         sc, w = self.screen(), self.win
-        g, dpr = sc.geometry(), sc.devicePixelRatio()
+        g = sc.geometry()
         ww, wh = int(w.width()), int(w.height())
-        pos = self.S("pos")
-        if pos == "custom" and self.S("x") is not None and self.S("y") is not None:
-            x, y = g.x() + self.S("x") / dpr, g.y() + self.S("y") / dpr
+        own = self._own_place(sc)
+        if own:
+            x, y = own
         else:
-            fx, fy = OverlayHost.place_of(pos)
+            fx, fy = OverlayHost.place_of(self.S("pos"))
             x = g.x() + HUD_MARGIN + (g.width() - ww - 2 * HUD_MARGIN) * fx
             y = g.y() + HUD_MARGIN + (g.height() - wh - 2 * HUD_MARGIN) * fy
         return hud_place(x, y, ww, wh, (g.x(), g.y(), g.width(), g.height()))
-
-    @Slot()
-    def apply(self):
-        w = self.win
-        if w is None:
-            return
-        self._sync_poll()
-        try:
-            if self.wanted():
-                if not w.isVisible() or self.state in ("out", "hidden"):
-                    if self._must_wait():
-                        return
-                    self._slide_in()               # 1.41.0: in from the nearest edge
-                elif self.state == "shown" and not self._drag:   # never pull it away from the mouse
-                    w.setPosition(*self._target())
-            elif w.isVisible():
-                self._slide_out()
-        except Exception:
-            Logger.error("qt hud apply")
-
-    def _shown(self):
-        WinApi.keep_on_top_hwnd(int(self.win.winId()))
-        self._through(not self.grab)
 
     def _poll(self):
         self._grab_check()
@@ -598,23 +575,6 @@ class HudHost(QObject, _Slide, _Drag, _Top):
 
     def _grab_changed(self):
         self.bridge.hudShownChanged()
-
-    def relative(self):
-        """The resting place as fractions of the free room on its screen (0..1)."""
-        w = self.win
-        if w is None:
-            return {"x": 1.0, "y": 0.0}
-        x, y = self._target()
-        g = self.screen().geometry()
-        fw, fh = max(1, g.width() - w.width()), max(1, g.height() - w.height())
-        return {"x": max(0.0, min(1.0, (x - g.x()) / fw)), "y": max(0.0, min(1.0, (y - g.y()) / fh))}
-
-    def _save_place(self, sc, x, y):
-        dpr = sc.devicePixelRatio()
-        b, p = self.b, self.p
-        b.set_many({p + "monitor": sc.name() if sc != QGuiApplication.primaryScreen() else "primary",
-                    p + "x": int(x * dpr), p + "y": int(y * dpr), p + "pos": "custom"})
-        self.bridge.settingsTouched()
 
     def inner(self):
         return -HUD_MARGIN, -HUD_MARGIN, self.win.width() + HUD_MARGIN, self.win.height() + HUD_MARGIN
@@ -624,8 +584,4 @@ class HudHost(QObject, _Slide, _Drag, _Top):
         w = self.win
         sc = QGuiApplication.screenAt(w.geometry().center()) or self.screen()
         g = sc.geometry()
-        self._save_place(sc, w.x() - g.x(), w.y() - g.y())
-
-    @Slot()
-    def settingsChanged(self):
-        self.apply()
+        self._keep_place(sc, w.x() - g.x(), w.y() - g.y())

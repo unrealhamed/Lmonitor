@@ -84,6 +84,13 @@ class Hotkey:
         return bool(p) and key_down(p[1]) and all(key_down(vk) for m, vk in MODS if m in p[0])
 
     @classmethod
+    def others(cls, text, key_down):
+        """Is what is held right now another program's key (Alt + F9 records with NVIDIA, Alt + F4 closes the game), not this one?"""
+        p = cls.parse(text)
+        now = cls.text([m for m, vk in MODS if key_down(vk)], p[1]) if p else ""
+        return now != cls.text(*p) and (now in cls.KNOWN or now in cls.TAKEN) if p else False
+
+    @classmethod
     def look(cls, text):
         """The key that shows the next look (1.43.0): the overlay's key with Ctrl ("F9" -> "Ctrl+F9"), so it follows when that
         one is changed. A key that has Ctrl already, or a pair that is taken, gets Shift, then Alt. "" = no key is left."""

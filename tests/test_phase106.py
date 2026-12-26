@@ -106,7 +106,7 @@ chk("a drive's panel asks for its own drive only", "def one(self, disk)" in part
 ap = read("lmonitor", "qt", "app.py")
 chk("a changed display puts the overlays back on the screen", all(k in ap for k in ("app.screenAdded", "app.screenRemoved", "geometryChanged.connect(later.start)", "bridge.screensChanged.emit()")))
 ov = read("lmonitor", "qt", "overlay.py")
-chk("an overlay that is off gives its graphics memory back", ov.count("setPersistentGraphics(False)") == 2)
+chk("an overlay that is off gives its graphics memory back", ov.count("setPersistentGraphics(False)") == 1 and ov.count("QObject, _Place, _Slide") == 2)
 
 # ---- the window: found by reading the QML
 Q = ("lmonitor", "qt", "qml")

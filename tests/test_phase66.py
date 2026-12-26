@@ -38,13 +38,13 @@ chk("one fan list for the bar, both graph overlays and the charts", "def fan_lis
 chk("fan list: confirmed channels once, GPU fans, else the ASUS driver; None stays None", 'c["confirmed"] and not c["dup_of"]' in be
     and '"GPU fan"' in be and "AsusFans.read()" in be and 'None if c["state"] == "unreadable"' in be)
 b = BK.Backend.__new__(BK.Backend)
-item = BK.Backend._hud_fans_item(b, {"fans": {"CPU fan": [2000.0, None, 2100.0], "GPU fan": [None, None, 2600.0]}}, [],
+item = BK.Backend._hud_fans_item(b, {"fans": {"CPU fan": [2000.0, None, 2100.0], "GPU fan": [None, None, 2600.0]}},
                                  {"fans": [("CPU fan", 2100), ("GPU fan", None)]}, 3, ["#111111", "#222222", "#333333"], 0)
 chk("graph overlay: one line per fan, its own color", len(item["lines"]) == 2 and item["lines"][0]["color"] == "#111111"
     and item["lines"][1]["color"] == "#222222" and item["lines"][0]["name"] == "CPU")
 chk("graph overlay: the fastest fan's speed (1.43.0: one number)", item["text"] == "2100")
 chk("graph overlay: holes stay holes (no made-up values)", item["lines"][0]["series"][1] is None)
-item0 = BK.Backend._hud_fans_item(b, {"fans": {}}, [], {"fans": []}, 3, ["#111111"], 0)
+item0 = BK.Backend._hud_fans_item(b, {"fans": {}}, {"fans": []}, 3, ["#111111"], 0)
 chk("graph overlay: no fans -> '--' and no line", item0["text"] == "--" and item0["lines"] == [])
 hud = read(*Q, "components", "GraphHud.qml")
 chk("graph overlay draws every fan line", "fans[f].series" in hud and [x["text"] for x in item["lines"]] == ["2100", "--"])

@@ -40,10 +40,10 @@ chk("need() and system() follow the design", "self.show" in src.split("def need"
 from lmonitor.backend import Backend
 from lmonitor.engine import Metrics, Theme
 s = St(order=Metrics.default_order(), ov_design="card")
-fake = types.SimpleNamespace(settings=s, value_hex=Backend.value_hex, overlay_parts=Backend.overlay_parts,
+fake = types.SimpleNamespace(settings=s, overlay_parts=Backend.overlay_parts,
                              group_colors=lambda: {"FPS": Theme.WHITE, "GPU": "#76b900", "CPU": "#0071c5",
                                                    "RAM": "#b0b0b0"},
-                             overlay_model=types.SimpleNamespace(simple=False), fps=types.SimpleNamespace(alive=True), off_now=set())
+                             overlay_model=types.SimpleNamespace(simple=False), fps=types.SimpleNamespace(alive=True), off_now=set(), _watch_t=0.0, WATCH_OLD=5.0)
 T = {"fps": ("120", None), "ft": ("8.3 ms", None), "c_use": ("88%", None), "c_temp": ("67°C", None),
      "g_use": ("69%", None), "g_temp": ("63°C", None), "r_use": ("27%", None), "r_amt": ("4.3/16GB", None),
      "__graph": [8.3, 8.1, 17.0, 8.4, 8.2]}

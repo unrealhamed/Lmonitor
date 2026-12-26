@@ -75,8 +75,7 @@ chk("overlay window only grows while numbers change", "function grow()" in ow
     and "width: keepW" in ow and "onWidthChanged" not in ow)
 chk("overlay shrinks back when settings change", "onSettingsChanged() { w.fit() }" in ow)
 ov = read("lmonitor", "qt", "overlay.py")
-chk("blur / corners / on-top are set only when they change", "_look_key" in ov
-    and "if key == self._look_key" in ov)
+chk("blur / corners / on-top are set only when they change", ov.count("self._shown()") == 2 and ov.count("def _shown(self)") == 1)
 
 # ---- 4. PresentMon reads only what is used
 eng = engine_source()

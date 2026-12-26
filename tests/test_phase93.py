@@ -70,9 +70,8 @@ om = E.OverlayModel.__new__(E.OverlayModel); om.settings = {"net_unit": "bytes"}
 b = Backend.__new__(Backend); b.overlay_model = om; b._pv_good = {}
 b.telemetry = type("T", (), {"snap": {"g_use": 29, "g_temp": 42, "g_pow": 9.2, "g_clk": 345, "g_mem": [0.8, 8.0], "c_use": 18, "c_temp": 49,
     "c_pow": 13, "c_clk": 2709, "vm": VM(16 << 30, 4 << 30, 25), "sw": VM(8 << 30, 0, 0), "net_down": 1000, "net_up": 10}})()
-out, _ = b.preview_texts({"g_use": ("30%", None), "g_pow": ("--", None), "__fans": "0 rpm"})
-chk("tiles: power / clock / fans filled, the newer bar reading kept: %s" % out, out["g_pow"][0] == "9W" and out["g_clk"][0] == "345MHz" and out["c_pow"][0] == "13W"
-    and out["g_use"][0] == "30%" and out["fans"][0] == "0 rpm" and not any("--" in v[0] for k, v in out.items() if k[:2] != "__"))
+out = om.from_snap(b.telemetry.snap)
+chk("power / clock from the window's readings: %s" % out, out["g_pow"][0] == "9W" and out["g_clk"][0] == "345MHz" and out["c_pow"][0] == "13W" and not any("--" in v[0] for v in out.values()))
 # the overlay over a game: one dash for a missing reading, never "N/A" / "--"
 class St(dict):
     show = dict.fromkeys(E.Metrics.KEYS, True)

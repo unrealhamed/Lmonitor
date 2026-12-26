@@ -28,7 +28,6 @@ class Bridge(QObject):
     dashboardChanged = Signal()
     settingsChanged = Signal()
     overlayChanged = Signal()
-    previewChanged = Signal()          # new numbers or other settings: the window's previews
     movingChanged = Signal()
     hardwareChanged = Signal()
     qmlErrorsChanged = Signal()
@@ -63,7 +62,7 @@ class Bridge(QObject):
     trayInfo = Signal(str, str)        # a calm message next to the clock (title, text)
     layoutChanged = Signal()           # Your PC: the detected parts
 
-    HUD_EMPTY = {"items": [], "accent": "#35d6ff", "window": 60}
+    HUD_EMPTY = {"items": [], "accent": "#35d6ff"}
     FALLBACK_FONTS = ("Consolas", "Cascadia Mono", "Courier New")
 
     def __init__(self, backend: Backend, parent=None):
@@ -76,16 +75,13 @@ class Bridge(QObject):
         self._autostart, self._autostart_err = None, ""
         self._covered = False            # a full-screen program (game) is in front
         self._qml_errors = []
-        self._set_cache = self._prev_cache = self._fonts = self._ui_cache = None
+        self._set_cache = self._fonts = self._ui_cache = None
         self._last_texts = {}
-        self._prev_src = None
-        self.overlayChanged.connect(self.previewChanged)
-        self.settingsChanged.connect(self.previewChanged)
         self.settingsChanged.connect(self.refreshSamples)
         self._bar_game = False                   # the bar showed a game's FPS last time (fast readings)
         self.host = None                         # OverlayHost (set by app.py)
         self.hud_hosts = []                      # HudHost: the graph overlay (set by app.py)
-        self._hud = [dict(self.HUD_EMPTY), dict(self.HUD_EMPTY)]
+        self._hud = [dict(self.HUD_EMPTY)]
         self._live = {}                          # the window's small live charts (live_view)
         self._graph_fast = False                 # a page shows real-time charts
         self.tools = Tools(backend, self, self)
@@ -674,7 +670,7 @@ class Bridge(QObject):
                     b.auto_scan_tick()
                     b.sessions.tick()                   # 1.42.0: always
                 # (a chart beside the bar wakes this loop more often than the bar needs)
-                if shown:
+                if shown and b.overlay_model.simple:        # only the Simple bar says what is off
                     b.watch_tick()
                 if shown and (woken or now >= next_bar - 0.005):
                     # 1.30.1: while a game draws, the sensors of the bar are read every 0.5 s too
@@ -769,7 +765,7 @@ class Bridge(QObject):
         self._ov = data
         self.overlayChanged.emit()
 
-    # ---- graph overlays (HUD 1 and 2); n = 0 / 1
+    # ---- the graph overlay; n = 0
     def _on_hud(self, data):
         if isinstance(data, dict):
             if data["live"] is not None:
@@ -800,15 +796,15 @@ class Bridge(QObject):
 
     @Property("QVariantList", notify=hudStateChanged)
     def hudStates(self):
-        """Per overlay: grab (takes the mouse now), shown, rel (place on its screen 0..1)."""
+        """Per overlay: grab (takes the mouse now), rel (place on its screen 0..1)."""
         out = []
         for i in range(len(Settings.HUD_PREFIXES)):
             h = self.hud_hosts[i] if i < len(self.hud_hosts) else None
             try:
-                rel = h.relative() if h else {"x": 1.0, "y": 0.0}
+                rel = h.rel_place() if h else {"x": 1.0, "y": 0.0}
             except Exception:
                 rel = {"x": 1.0, "y": 0.0}
-            out.append({"grab": bool(h and h.grab), "shown": bool(h and h.wanted()), "rel": rel})
+            out.append({"grab": bool(h and h.grab), "rel": rel})
         return out
 
     @Slot(int, str, "QVariant")
@@ -1112,16 +1108,6 @@ class Bridge(QObject):
             self._set_cache = d
         return self._set_cache
 
-    @Property("QVariantMap", notify=previewChanged)
-    def preview(self):
-        """The bar and the card for every preview in the window: the newest readings; where there is none right now
-        (FPS without a game) the last real one, else "—" - never "N/A" or a made-up number (Backend.preview_texts)."""
-        t = self._last_texts
-        if self._prev_cache is None or self._prev_src is not t:
-            texts, last = self._b.preview_texts(t)
-            self._prev_cache, self._prev_src = dict(self._b.overlay_view(texts), last=last), t
-        return self._prev_cache
-
     # 1.41.1: the Overlay page's previews are fixed: sample numbers in the user's choice, order, colours and charts.
     # Worked out again only when a setting changes, and told to the page only when the result is another one.
     _smp_bars = _smp_huds = None
@@ -1327,10 +1313,15 @@ class Bridge(QObject):
             self._beat.stop()
     _beat = None
 
+    def calm(self):
+        """Nothing moves by itself: Lite mode, Animations > Power saver, or switched off in Windows (Main.qml's `calm`)."""
+        s = self.settings
+        return s.get("ui_solid") is True or s.get("motion") == "saver" or s.get("sys_anim") is False
+
     def settingsTouched(self):
-        self._ov_wake.set()                      # an overlay / chart may have been switched on
-        self._set_cache = self._prev_cache = self._ui_cache = None
+        self._set_cache = self._ui_cache = None
         self._overlay_now()
+        self._ov_wake.set()                      # an overlay / chart may have been switched on; after _overlay_now: a reading begun before it is thrown away
         self.settingsChanged.emit()
         self._save.start()
         if self.host:

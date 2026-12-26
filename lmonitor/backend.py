@@ -1243,11 +1243,10 @@ class Backend:
         return st.begin_game(cur[1])
 
     def game_profile(self):
-        """For the Overlay page: is a game running, does it have its own settings."""
+        """For the Overlay page: is a game running, and the games with settings of their own."""
         st = self.settings
         name = st.game
         return {"on": bool(st["profiles_on"]), "game": self.game_name(name),
-                "has_own": bool(name and name in st["game_profiles"]),
                 "games": self._own_games()}
 
     LOOKS = {"minimal": "Simple", "custom": "Custom", "card": "Dashboard", "graph": "Graph"}
@@ -1500,7 +1499,6 @@ class Backend:
     # ---- settings (validated by the engine, saved by the caller)
     def settings_view(self):
         d = deepcopy(self.settings.data)
-        d["value_hex"] = self.value_hex()
         d["group_colors"] = self.group_colors()
         d["sys_anim"] = self.windows_animations()
         return d
@@ -1612,10 +1610,6 @@ class Backend:
         self.settings.save(wait)
 
     @staticmethod
-    def value_hex():
-        return Theme.WHITE
-
-    @staticmethod
     def vendor(name, cpu=False):
         """The maker of a part from its name, when it has a colour of its own (Theme.BRANDS), else ""."""
         low = (name or "").lower()
@@ -1686,16 +1680,16 @@ class Backend:
                 self.fps.start()
 
     # ---- 1.43.0: what is off right now (engine/overlaywatch.py), for the bar and the dashboard
-    WATCH_EVERY = 0.25
+    WATCH_EVERY, WATCH_OLD = 0.25, 5.0
     _watch, _watch_t, off_now = None, 0.0, frozenset()
 
     def watch_tick(self):
-        """Look again whether something is off (the overlay's thread, only while an overlay is on)."""
+        """Look again whether something is off (the overlay's thread, only while the Simple bar is on)."""
         now = time.monotonic()
         if now - self._watch_t < self.WATCH_EVERY:
             return
-        self._watch_t = now
-        if self._watch is None:
+        gap, self._watch_t = now - self._watch_t, now
+        if self._watch is None or gap > self.WATCH_OLD:        # it was off for a while: nothing of then counts
             self._watch = OverlayWatch()
         w, S = self._watch, self.settings
         vals = {k: (self.telemetry.snap or {}).get(k) for k in w.GROUP}
@@ -1740,55 +1734,6 @@ class Backend:
             tag = arrow.strip()
         return tag, value, unit.strip()
 
-    # ---- the window's previews of the overlay (1.41.1): no "N/A" and no "--" there
-    DASH = {"avg": "Avg \u2014", "low": "1%Low \u2014", "r_swap": "Swap \u2014", "n_down": "\u2193 \u2014", "n_up": "\u2191 \u2014"}
-    _pv_good = None
-
-    def preview_texts(self, texts):
-        """-> (texts, last). A reading that is missing right now shows its last real value: the newest one since the
-        start, for the FPS numbers also those of the last saved game; without either a dash. last: the FPS shown is such
-        an earlier one (the page says so)."""
-        if self._pv_good is None:
-            self._pv_good = {}
-            try:
-                sm = (max(self.session_store.list(), key=lambda x: x["start"], default=None) or {}).get("summary") or {}
-                avg, low = sm.get("avg_fps"), sm.get("low1")
-                if avg:
-                    self._pv_good.update(fps=("%.0f" % avg, None), avg=("Avg %.0f" % avg, None), ft=("%.1fms" % (1000.0 / avg), None))
-                    if low:
-                        self._pv_good["low"] = ("1%%Low %.0f" % low, None)
-            except Exception:
-                Logger.error("preview values")
-        good, out, last = self._pv_good, dict(texts), False
-        try:
-            more = self.overlay_model.from_snap(self.telemetry.snap or {})
-        except Exception:
-            Logger.error("preview readings")
-            more = {}
-        if texts.get("__fans"):
-            more["fans"] = (texts["__fans"], None)
-        texts = dict(texts)
-        for key, v in more.items():             # not read for the chosen preset: the window's own newest reading
-            if texts.get(key) is None or re.search(r"N/A|--", texts[key][0]):
-                texts[key] = out[key] = v
-        for key in Metrics.KEYS:
-            v = texts.get(key)
-            if v is not None and key != "graph" and not re.search(r"N/A|--", v[0]):
-                good[key] = v
-            elif key == "g_hot" and key not in good:
-                continue                            # a card without a hot spot: overlay_view leaves it out
-            elif key in good:
-                out[key] = good[key]
-                last = last or key == "fps"
-            elif key != "graph":
-                out[key] = (re.sub(r"--", "\u2014", v[0]) if v is not None and key == "fans" and "N/A" not in v[0]
-                            else self.DASH.get(key, "\u2014"), None)
-        if texts.get("__graph"):
-            good["__graph"] = texts["__graph"]
-        elif good.get("__graph"):
-            out["__graph"] = good["__graph"]
-        return out, last
-
     def overlay_view(self, texts, show=None, off=None, simple=None):
         """Compose what the bar draws: groups in the user's order, only the
         items that are switched on. Plain data (no colors resolved by the UI).
@@ -1797,7 +1742,8 @@ class Backend:
         Custom and Dashboard have the colour of their temperature or load, "tone" (engine.Thresholds; user, 2026-12-25)."""
         om = self.overlay_model
         simple = om.simple if simple is None else simple
-        off = self.off_now if off is None else off
+        if off is None:                 # what was off before the bar was switched off says nothing about now
+            off = self.off_now if time.monotonic() - self._watch_t < self.WATCH_OLD else ()
         tones = {} if simple else {k: v[1] for k, v in texts.items() if not k.startswith("__") and v[1] and v[1] != Theme.WHITE}
         show, gc = (show if show is not None else om.show if simple else self.settings.show), self.group_colors()
         bad = {"r_amt": "r_use"}
@@ -2138,7 +2084,7 @@ class Backend:
     def hud_wants_fans(self):
         return self.graph_fast or any("fans" in self.settings[p + "items"] for p in self._hud_active())
 
-    def _hud_fans_item(self, s, raw, live, slots, colors, i):
+    def _hud_fans_item(self, s, live, slots, colors, i):
         """The graph overlay's fan chart: one line per fan (its own color) and the fastest one's speed as
         the value; no fans: "--" and no line."""
         now_list = live.get("fans") or []
@@ -2240,7 +2186,7 @@ class Backend:
         for i, key in enumerate(S[prefix + "items"]):
             title, unit, fixed = Hud.ITEMS[key]
             if key == "fans":
-                items.append(self._hud_fans_item(s, raw, held, n + extra, colors, i))
+                items.append(self._hud_fans_item(s, held, n + extra, colors, i))
                 continue
             series = list(s.get(key) or [None] * (n + extra))
             seen = [v[key] for _, v in raw if v.get(key) is not None]
@@ -2251,7 +2197,7 @@ class Backend:
                           "color": colors[i % len(colors)]})
         for it in items:
             it["late_ms"] = self.slow_late() * 1000.0 if realtime and it["key"] in self.SLOW_KEYS else 0.0
-        return {"items": items, "accent": accent, "window": sec, "realtime": realtime,
+        return {"items": items, "accent": accent, "realtime": realtime,
                 "points": n, "extra": extra, "end_ms": s["end_ms"], "slot_ms": w * 1000.0,
                 "delay_ms": (w + late) * 1000.0}
 

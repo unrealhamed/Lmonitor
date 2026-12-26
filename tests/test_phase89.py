@@ -63,7 +63,6 @@ chk("no duplicate tips", "(page.rep.tips || []).length ? page.rep.tips.map" in s
 # ---- Overlay
 op = read(*Q, "pages", "OverlayPage.qml")
 chk("looks: four in a row only when wide, each overlay whole", "minScale: 0.15; clip: true" in op and "columns: page.wide ? 4 : 2" in op)
-chk("ScenePreview: a fixed size mode", "property real fixedScale" in read(*Q, "components", "ScenePreview.qml"))
 
 # ---- page widths and columns
 mq = read(*Q, "Main.qml")
