@@ -193,6 +193,7 @@ class SessionStore:
 
     def __init__(self, path=None):
         self.path = path or os.path.join(Paths.CFG_DIR, "sessions.db")
+        self._read = {}             # id -> (its text in the file, the summary read from it): see every()
 
     def _con(self):
         return db_open(self.path, "CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -332,15 +333,20 @@ class SessionStore:
         except Exception:
             Logger.error("session list")
             return []
-        out = []
+        # 1.44.0: a summary is worked out again only when its text in the file changed (200 sessions: 11 ms, and one report asks four
+        # times). Each caller gets its own copy of the first level; nobody changes what lies deeper
+        out, old, read = [], self._read, {}
         for sid, game, start, dur, text in rows:
             if (game or "").lower() in FpsMonitor.SHELL:     # 1.41.1: LockApp & co. were recorded as games before
                 continue
             try:
+                known = old.get(sid)
+                read[sid] = known = known if known and known[0] == text else (text, self.played(json.loads(text)))
                 out.append({"id": sid, "game": game, "start": start,
-                            "duration": dur, "summary": self.played(json.loads(text))})
+                            "duration": dur, "summary": dict(known[1])})
             except ValueError:
                 continue
+        self._read = read
         return out
 
 

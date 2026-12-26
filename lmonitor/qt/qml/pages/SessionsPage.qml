@@ -149,10 +149,20 @@ Item {
     property var listRows: []
     onCurChanged: Qt.callLater(syncRows)
     ListModel { id: made }
-    function syncRows() { listRows = cur ? cur.sessions : []; while (made.count < listRows.length) made.append({n: made.count}) }
+    property var tops: []                   // where each row begins: known before the rows are laid out, so only those in sight are built
+    function syncRows() {
+        var l = cur ? cur.sessions : [], t = [], y = 0
+        for (var i = 0; i < l.length; ++i) { t.push(y); y += rowH(l[i]) + 3 + dayH(l, i) }
+        tops = t; listRows = l
+        while (made.count < listRows.length) made.append({n: made.count})
+    }
+    function rowH(se) { return se.note ? 72 : 52 }
+    function dayH(l, i) { return i === 0 ? 28 : l[i - 1].day !== l[i].day ? 38 : 0 }      // a day's name above its first session
     // the game picker: the list shows the game that holds the opened session
     readonly property var groups: d.groups || []
-    readonly property var cur: { for (var i = 0; i < groups.length; ++i) if (holds(groups[i], sel)) return groups[i]; return groups.length ? groups[0] : null }
+    // by its number: another session of the same game leaves the list as it is (every row was worked out again at each click)
+    readonly property int curAt: { for (var i = 0; i < groups.length; ++i) if (holds(groups[i], sel)) return i; return groups.length ? 0 : -1 }
+    readonly property var cur: groups[curAt] || null
     function holds(gr, id) { for (var i = 0; i < gr.sessions.length; ++i) if (gr.sessions[i].id === id) return true; return false }
     function pickGame(gr) { if (comparing && !holds(gr, sel)) toggleCompare(); if (!holds(gr, sel) && gr.sessions.length) sel = gr.sessions[0].id }       // its newest session
     function allPicked(gr) { for (var i = 0; i < gr.sessions.length; ++i) if (!picked[gr.sessions[i].id]) return false; return gr.sessions.length > 0 }
@@ -331,18 +341,20 @@ Item {
                         model: made                          // rows are only added: another game fills the same rows; the ones it does not need are hidden
                         delegate: Item {
                             id: row
-                            visible: index < page.listRows.length
+                            readonly property bool used: index < page.listRows.length
+                            visible: used
                             readonly property var se: page.listRows[index] || ({})
                             readonly property bool isSel: !page.selecting && se.id === page.sel
                             readonly property bool isOther: page.comparing && page.others.indexOf(se.id) >= 0
                             readonly property bool ticks: page.selecting || page.comparing
-                            // a day header above the first session of each day
-                            readonly property bool newDay: index === 0 || (page.listRows[index - 1] || se).day !== se.day
-                            readonly property real dayH: newDay ? (index === 0 ? 28 : 38) : 0
-                            readonly property real rowH: se.note ? 72 : 52
+                            readonly property real dayH: used ? page.dayH(page.listRows, index) : 0
+                            readonly property bool newDay: dayH > 0
+                            readonly property real rowH: page.rowH(se)
                             readonly property real x0: ticks ? 40 : 14
-                            readonly property bool near: y + height > lv.contentY - 200 && y < lv.contentY + lv.height + 200       // only the lines that can be seen are drawn
+                            readonly property real from: page.tops[index] || 0
+                            readonly property bool near: used && from + height > lv.contentY - 200 && from < lv.contentY + lv.height + 200       // only the rows that can be seen are built
                             width: gcol.width; height: rowH + 3 + dayH
+                            Loader { anchors.fill: parent; active: row.near; sourceComponent: Item {
                             Txt { visible: row.newDay; x: 10; y: row.dayH - 25; text: Tr.lang === "fa" && row.se.day_fa ? Tr.t(row.se.day_fa) : Tr.t(row.se.day || ""); color: Tokens.sub }
                             Rectangle { y: row.dayH; width: parent.width; height: row.rowH; radius: 12
                                         readonly property bool marked: listCard.activeFocus && Motion.keys && listCard.mark === index
@@ -378,6 +390,7 @@ Item {
                                        text: page.comparing && row.isSel ? "This is the session you opened." : row.se.rough ? "The yellow dot: this game was not smooth" : row.se.tone === "good" ? "Faster than this game's usual" : row.se.tone === "low" ? "Slower than this game's usual" : ""
                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                                        onClicked: function (m) { if (m.button === Qt.RightButton) page.rowMenu(row.se.id, rma, m.x, m.y); else if (page.selecting) page.togglePick(row.se.id); else page.pick(row.se.id) } }
+                            } }
                         }
                     }
                 }
@@ -766,7 +779,7 @@ Item {
                                         Item {
                                             width: (keyNums.width - 28) / 3; height: keyNums.said ? 82 : 60
                                             Text { width: parent.width; elide: Text.ElideRight; readonly property bool has: modelData[0] !== null; text: has ? keyNums.up(modelData[0]) : "—"; color: has ? Tokens.text : Tokens.dim
-                                                   font.family: Tokens.fontDisplay; font.pixelSize: index === 2 ? 24 : 32; font.weight: Font.Bold; height: 38; verticalAlignment: Text.AlignBottom }
+                                                   font.family: Tokens.fontDisplay; font.pixelSize: index === 2 ? 24 : 32; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 16; font.weight: Font.Bold; height: 38; verticalAlignment: Text.AlignBottom }
                                             Txt { id: kL; y: 40; width: Math.min(implicitWidth, parent.width - 24); elide: Text.ElideRight; color: Tokens.sub; text: modelData[0] === null ? Tr.line(modelData[1] + " · " + Tr.t("not measured")) : modelData[1] }
                                             InfoDot { term: modelData[2]; x: kL.width + 7; y: 41 }
                                             Txt { objectName: "versusUsual"; visible: !!modelData[3]; y: 62; width: parent.width; elide: Text.ElideRight; font.pointSize: 8.8; text: modelData[3] || ""

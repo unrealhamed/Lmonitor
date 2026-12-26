@@ -2566,10 +2566,11 @@ class Backend:
         return st.every() if hasattr(st, "every") else st.list()
 
     def tools_sessions(self):
-        self.smart_warm()
+        rows = self._every_session()
+        self.smart_warm(rows)
         status, rec = self.sessions.status()
         items = []
-        for s in self._every_session():
+        for s in rows:
             sm = s["summary"]
             items.append({"id": s["id"], "game": self.game_name(s["game"]),
                           "when": self._when(s["start"]),
@@ -2578,7 +2579,7 @@ class Backend:
                           "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark"))})
         return {"status": status, "recording": rec, "off": self.fps_notice(),
                 "watch": self.watch.view(),
-                "items": items, "groups": self.session_groups()}
+                "items": items, "groups": self.session_groups(rows)}
 
     @staticmethod
     def total_time(secs):
@@ -2605,13 +2606,20 @@ class Backend:
         """How long a session was, without its pauses (1.43.0)."""
         return max(0, (sm.get("duration") or 0) - (sm.get("paused") or 0))
 
-    def _uncapped_usual(self, pairs, sid, sm):
-        """The middle frame rate of this game's OTHER sessions that no cap held, on the same graphics card:
-        SessionSmart.usual. pairs: [(id, summary)] of the game."""
-        return SessionSmart.usual([self._played(i, o).get("avg_fps") for i, o in pairs if i != sid
-                                   and (o.get("gpu_name") or "") == (sm.get("gpu_name") or "")
-                                   and SessionSmart.held(self._smart_known(i, o)) is False
-                                   and bool(self._smart_known(i, o).get("fgen")) == bool((self._smart_known(sid, sm) or {}).get("fgen"))])      # 1.42.0
+    def _uncapped(self, pairs):
+        """A game's sessions that no cap held: {(graphics card, frame generation): [(id, FPS)]}. pairs: [(id, summary)]."""
+        out = {}
+        for i, o in pairs:
+            known = self._smart_known(i, o)
+            if SessionSmart.held(known) is False:
+                out.setdefault((o.get("gpu_name") or "", bool(known.get("fgen"))), []).append((i, self._played(i, o).get("avg_fps")))
+        return out
+
+    def _uncapped_usual(self, free, sid, sm):
+        """The middle frame rate of this game's OTHER sessions that no cap held, on the same graphics card and with the
+        same frame generation (1.42.0): SessionSmart.usual. free: _uncapped() of the game."""
+        mine = free.get((sm.get("gpu_name") or "", bool((self._smart_known(sid, sm) or {}).get("fgen"))), [])
+        return SessionSmart.usual([fps for i, fps in mine if i != sid])
 
     def _smart_all(self):
         """Works out the older sessions the list still needs (about 10 ms each), with a breath after each one: the window
@@ -2627,11 +2635,11 @@ class Backend:
                 self.session_smart(x["id"], sm, [y["summary"] for y in rows[:k] if y["game"] == x["game"]])
                 time.sleep(0.004)
 
-    def smart_warm(self):
+    def smart_warm(self, rows=None):
         """The same on a thread of its own (a moment after the start, and when the page asks): the window never waits for it."""
         if self._smart_busy:
             return
-        need = [x for x in self._every_session() if not x["summary"].get("live") and (x["id"] not in self._sparks
+        need = [x for x in (self._every_session() if rows is None else rows) if not x["summary"].get("live") and (x["id"] not in self._sparks
                 or x["id"] not in self._smart and (x["summary"].get("smart") or {}).get("v") != SessionSmart.VERSION)]
         if not need:
             return
@@ -2647,11 +2655,11 @@ class Backend:
                 self.smart_gen += 1
         threading.Thread(target=work, name="sessions-smart", daemon=True).start()
 
-    def session_groups(self):
+    def session_groups(self, rows=None):
         """One entry per program (never two programs in one entry), newest played first, each
         with its launches (sessions) and how its latest launch compares with its usual."""
         groups, order = {}, []
-        rows = sorted(self._every_session(), key=lambda x: x["start"])
+        rows = sorted(self._every_session() if rows is None else rows, key=lambda x: x["start"])
         for s in rows:
             key = (s["game"] or "").lower()
             g = groups.get(key)
@@ -2682,6 +2690,7 @@ class Backend:
             # 1.41.1: a session held at its cap runs as it was told to: "same". Only sessions without a cap are compared,
             # and only with this game's other ones without a cap (3 % apart is a difference). Not known yet: no colour
             pairs = list(zip([x["id"] for x in g["sessions"]], g["summaries"]))
+            free = self._uncapped(pairs)
             for (sid, sm), se in zip(pairs, g["sessions"]):
                 known = self._smart_known(sid, sm)
                 held, se["tone"] = SessionSmart.held(known), ""
@@ -2690,7 +2699,7 @@ class Backend:
                 if held:
                     se["tone"] = "same"
                 elif held is False and se["avg_fps"]:
-                    mid = self._uncapped_usual(pairs, sid, sm)
+                    mid = self._uncapped_usual(free, sid, sm)
                     if mid:
                         d = (se["avg_fps"] - mid["fps"]) / mid["fps"]
                         se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"
@@ -2816,11 +2825,10 @@ class Backend:
         same = [e for e in past if SessionReport.kin(me, e)]
         last = next((e for e in reversed(past) if not e.get("watch") and bool(e.get("benchmark")) == bool(sm.get("benchmark"))), None)
         held = SessionSmart.held(smart)
-        if held is not None:
+        if held is False:
             pairs = [(x["id"], x["summary"]) for x in self.session_store.list() if x["game"] == sm["game"]]
-            if held is False:
-                u = self._uncapped_usual(pairs, sid, sm)
-                smart = dict(smart, usual=dict(u, kind="free") if u else None)
+            u = self._uncapped_usual(self._uncapped(pairs), sid, sm)
+            smart = dict(smart, usual=dict(u, kind="free") if u else None)
         if smart and smart.get("play_fps"):
             # the played numbers (no loading screens, menus or alt-tab) where the session has them
             play = {"avg_fps": smart.get("play_avg"), "low1": smart.get("play_low1"), "low01": smart.get("play_low01")}
