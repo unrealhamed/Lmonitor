@@ -1,5 +1,5 @@
-"""Short history for the Graphs page: temperatures, usage, network and fan speeds of the last
-10 minutes, kept with their real time so any sampling interval gives correct graphs."""
+"""The short history behind every live chart (Graphs, the small charts, the graph overlay): the readings of the last
+minutes, kept with their real time so any sampling interval gives correct graphs."""
 import math
 from collections import deque
 

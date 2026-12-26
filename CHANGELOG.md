@@ -41,6 +41,11 @@ What changed in each version of Lmonitor, newest first, in short.
 - Fixed: a cooling test that is saved in the same moment you tag or delete another one can no longer lose that change
 - PC check: saving a report no longer says "Checking..."
 - Cooling test: two values of a result no longer touch in a small window
+- Fixed: when Windows' internet list could not be read again, Lmonitor tried again without a pause while the Network usage page was open. Now it waits an hour
+- Fixed: the one-minute chart of the fans started empty when the page was opened from a page without live charts
+- Live graphs: "Now" shows "—" a few seconds after a game was closed; its last FPS stood there for up to a minute
+- Network usage: lighter with a long history. A click on a day took about 60 ms of the window's time on a big list, now about 5
+- Network usage: "Today" stays today after midnight, and "Delete my history" also forgets today's total at once
 - Lighter: slow lines (network, the last minute) are drawn about 30 times a second instead of 47
 - Cooling test page: lighter. It no longer builds the saved tests and the open result again every second (a click in that moment could be lost), and a running test draws its chart with about a third less work
 - PC check: the cards are built once for a check, not with every step of it

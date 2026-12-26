@@ -10,6 +10,7 @@ import struct
 import subprocess
 import threading
 import time
+from bisect import bisect_right
 from collections import namedtuple
 import psutil
 from lmonitor.engine.base import Logger, Paths, db_open, sys32
@@ -452,6 +453,7 @@ class NetUsage:
         self.meter = meter
         self.rows = []                      # (local hour start, app, down, up)
         self.loaded = 0.0                   # when it was read (time.time)
+        self.tried = 0.0                    # when the last read started, also one that failed
         self.newest = None                  # newest record of Windows (time.time)
         self.error = ""
         self.busy = False
@@ -610,7 +612,7 @@ class NetUsage:
             self.error = "admin"
             self.version += 1
             return False
-        self.busy = True
+        self.busy, self.tried = True, time.time()
         self.version += 1
 
         def work():
@@ -626,6 +628,11 @@ class NetUsage:
         return True
 
     # ---- views (plain data)
+    def forget(self):
+        """Lmonitor's own count and the kept part of today go (About > Delete my history)."""
+        self.meter.clear()
+        self._kept = None
+
     def keep_today(self):
         """Today's part of Windows' records is kept in a small file: after a restart today's total is whole at once,
         before (or without) a new read of Windows' records."""
@@ -664,11 +671,14 @@ class NetUsage:
         if kept:
             rows = list(kept[0])
         if self.meter is not None:
+            hours = {}                       # quarter of an hour -> the start of its (local) hour: asked once, not for every slot
             for t, down, up in self.meter.slots(max(since, first)):
                 if kept and d0 <= t < kept[1]:
                     continue                 # that part of today is in the kept records
-                lt = time.localtime(t)
-                hour = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, lt.tm_hour, 0, 0, 0, 0, -1))
+                hour = hours.get(t // 900)
+                if hour is None:
+                    lt = time.localtime(t)
+                    hour = hours[t // 900] = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, lt.tm_hour, 0, 0, 0, 0, -1))
                 rows.append((hour, self.LIVE, down, up))
         return rows
 
@@ -698,11 +708,11 @@ class NetUsage:
             starts.append(d)
             d = self.day_start(d - 43200)            # noon of the day before -> its start
         starts.reverse()
-        idx = {s: i for i, s in enumerate(starts)}
+        end = self.day_start(starts[-1] + 129600) if starts else 0.0       # noon of tomorrow -> its start
         out = [{"start": s, "down": 0, "up": 0} for s in starts]
         for hour, _app, down, up in self._all_rows(now, starts[0] if starts else 0.0):
-            i = idx.get(self.day_start(hour))
-            if i is not None:
+            i = bisect_right(starts, hour) - 1
+            if i >= 0 and hour < end:
                 out[i]["down"] += down
                 out[i]["up"] += up
         return out
@@ -712,11 +722,13 @@ class NetUsage:
         day, of one hour 0-23, or of several hours), biggest first."""
         only = None if hour is None else {hour} if isinstance(hour, int) else set(hour)
         hours = [{"down": 0, "up": 0} for _ in range(24)]
-        apps = {}
+        apps, end, clock = {}, self.day_start(start + 129600), {}
         for h, app, down, up in self._all_rows(first=start):
-            if self.day_start(h) != start:
+            if not start <= h < end:
                 continue
-            hh = time.localtime(h).tm_hour
+            hh = clock.get(h)
+            if hh is None:
+                hh = clock[h] = time.localtime(h).tm_hour
             hours[hh]["down"] += down
             hours[hh]["up"] += up
             if only is None or hh in only:

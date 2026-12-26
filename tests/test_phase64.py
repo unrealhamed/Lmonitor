@@ -46,7 +46,7 @@ chk("the network row uses them (the disk is on the drawing, 1.41.1) (no purple /
 chk("the Network row opens the Network usage page", 'goTo("Network usage")' in lp)
 nu = read(*Q, "pages", "NetUsagePage.qml")
 chk("network page: live speeds, last minute, adapter, link speed, since start-up, today (IPv4 is on Hardware)",
-    all(k in nu for k in ("id: liveCard", "LiveTrace", '"net_up"', "page.n.adapter", "page.n.link", '"Since start-up"', "page.d.dayName")))
+    all(k in nu for k in ('Tr.t("Right now")', "LiveTrace", '"net_up"', "page.n.adapter", "page.n.link", '"Since start-up"', "page.d.dayName")))
 be = read("lmonitor", "backend.py")
 chk("backend: IPv4 (read every 30 s)", "def _net_details(" in be and '"ipv4"' in be and "now_t - x[0] > 30" in be)
 

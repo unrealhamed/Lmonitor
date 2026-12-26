@@ -19,7 +19,7 @@ Item {
     readonly property int points: d.points || 60
     property var d: backend.graphs(secs)
     function refresh() { d = backend.graphs(secs) }
-    onSecsChanged: refresh()
+    onSecsChanged: { refresh(); shownD = d }        // the numbers go with the chart
     Connections { target: backend; function onLiveChanged() { page.refresh() } }      // 4 new readings a second
     // a reading of the sensor library comes once a second: the chart is then drawn a little later, so
     // every line's end is already there when it slides in
@@ -58,12 +58,14 @@ Item {
         if (key.indexOf("fan:") === 0) return {key: key, title: key.substring(4), unit: "rpm", color: fanColors[0]}
         return null
     }
-    function values(key) { return (key.indexOf("fan:") === 0 ? (d.fans || {})[key.substring(4)] : d[key]) || [] }
+    function line(from, key) { return (key.indexOf("fan:") === 0 ? (from.fans || {})[key.substring(4)] : from[key]) || [] }
+    function values(key) { return line(d, key) }
     // the numbers next to the lines change once a second (the lines follow every reading): 4 and more
     // times a second they could not be read
     property var shownD: d
     Timer { interval: 1000; repeat: true; running: page.visible; onTriggered: page.shownD = page.d }
-    function nowOf(key) { return last((key.indexOf("fan:") === 0 ? (shownD.fans || {})[key.substring(4)] : shownD[key]) || []) }
+    // "Now" is a reading of the last seconds: a game that was closed has no FPS any more (its last one stood here for up to a minute)
+    function nowOf(key) { return last(line(shownD, key).slice(-Math.ceil(((shownD.slow_ms || 0) + 3000) / slotMs))) }
     function last(vals) {
         for (var i = vals.length - 1; i >= 0; --i) if (vals[i] !== null && vals[i] !== undefined) return vals[i]
         return null
@@ -108,8 +110,7 @@ Item {
     // lowest / average / highest of what the chart shows
     function stats(key) {
         var lo = 1e15, hi = -1e15, sum = 0, n = 0
-        var a = (key.indexOf("fan:") === 0 ? (shownD.fans || {})[key.substring(4)] : shownD[key]) || []
-        a = inView(a)
+        var a = inView(line(shownD, key))
         for (var i = 0; i < a.length; ++i) { var v = a[i]; if (v === null || v === undefined) continue
                                              if (v < lo) lo = v; if (v > hi) hi = v; sum += v; ++n }
         return n ? [nowOf(key), lo, sum / n, hi] : [null, null, null, null]
@@ -126,7 +127,7 @@ Item {
                                             {name: "Power", icon: "bolt", note: "CPU and GPU", keys: ["c_pow", "g_pow"]},
                                             {name: "Fan speed", icon: "fan", note: "Every fan", keys: []}]}]
     readonly property var presets: presetGroups.reduce(function (a, gr) { return a.concat(gr.sets) }, [])
-    function presetKeys(p) { return p.name === "Fan speed" ? fanNames.map(function (n) { return "fan:" + n }) : p.keys }
+    function presetKeys(p) { return p.name === "Fan speed" ? fanNames.slice(0, 8).map(function (n) { return "fan:" + n }) : p.keys }
     function presetOn(p) { var k = presetKeys(p); return k.length > 0 && k.length === lines.length && k.every(function (x) { return page.lines.indexOf(x) >= 0 }) }
 
     // ================================================================= layout
@@ -143,7 +144,6 @@ Item {
         Repeater {
             model: page.presetGroups
             Column {
-                id: pg
                 width: side.width; spacing: 6
                 SectionTitle { text: modelData.title }
                 Card {
@@ -188,7 +188,7 @@ Item {
         Spot { name: "graph" }
         x: page.sideW + 14; width: flick.width - x
         height: times.y + times.height + 16
-        Text { id: cardTitle; x: 18; y: 21; text: Tr.t(page.presetName || "Your chart"); color: Tokens.text
+        Text { x: 18; y: 21; text: Tr.t(page.presetName || "Your chart"); color: Tokens.text
                font.family: Tokens.fontDisplay; font.pixelSize: 15; font.weight: Font.DemiBold }
         Segmented { anchors.right: parent.right; anchors.rightMargin: 18; y: 16
                     model: page.ranges.map(function (r) { return r.n }); index: page.rangeIndex

@@ -37,7 +37,7 @@ chk("windowed: narrower panel, tight bounds", "readonly property bool windowed: 
 
 # ---- fan graph
 chk("fan graph: recorded every tick from one fixed source, gaps not made up", "def fan_list(self" in be
-    and "self.graphs.add(self.telemetry.snap, fresh, time.time())" in be)
+    and "self._fan_wait = fresh" in be)
 
 # ---- partitions
 from lmonitor.hardware import partitions as P

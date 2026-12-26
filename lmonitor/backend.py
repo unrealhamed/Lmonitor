@@ -40,7 +40,6 @@ class Backend:
         self.gpu = GpuReader(self.host)
         self.memory = MemoryReader()
         self.fps = FpsMonitor()
-        self.graphs = GraphHistory()
         self.scanner = DiagRunner(ScanStore())
         self.telemetry = Telemetry(self.host, self.cpu, self.gpu, self.memory)
         self.telemetry.set_interval(self.settings["refresh"])
@@ -73,7 +72,7 @@ class Backend:
         self._ins, self._ins_t, self._base_t = None, 0.0, 0.0
         self.game, self._game_cand = None, None     # (pid, name) of the game that runs now
         self._sys_cache, self._sys_t, self._fps_try = {}, 0.0, 0.0
-        # graph overlay: its own short history (5 min at most, 4 readings/s in real time)
+        # every live chart (window and graph overlay): 5 min at most, 4 readings a second in real time
         self.hud_hist = GraphHistory(keys=self.HUD_KEYS, keep=330)
         self._hud_t, self._hud_live = 0.0, {}
         self._hud_fan_t = 0.0
@@ -557,24 +556,21 @@ class Backend:
                 self.alerts.check(snap, game_fps, thermal=self.gpu.thermal)
             except Exception:
                 Logger.error("alerts")
-        # the real-time charts read the graph-overlay history: while nothing fast runs (another
-        # page open, graph overlay off) it gets this once-a-second reading, so coming back to
-        # a real-time chart shows a line, not a hole
+        # with nothing on screen (idle) the board / drive sensors are not woken for the history
+        # (the fan chart shows a hole for that time instead of keeping them busy all day)
+        if not self.idle:
+            fans, ft = self.fan_list(with_time=True)
+            # a speed goes in once, when it is new (the sensors are read every 1-2 s, not every tick):
+            # before, the same reading went in twice and the line came out in steps
+            fresh = {n: float(r) for n, r in fans if r is not None} if ft > self._graph_fan_t else {}
+            if fresh:
+                self._graph_fan_t = ft
+                self._fan_top = max(self._fan_top, *fresh.values())
+                self._fan_wait = fresh          # hud_tick puts it into the one history
+        # while nothing fast runs (another page open, graph overlay off) the history gets this once-a-second
+        # reading, so coming back to a real-time chart shows a line, not a hole
         if not self.hud_realtime():
             self.hud_tick(min_gap=0.4)
-        if self.idle:
-            # nothing on screen shows fans: the board / drive sensors are not woken for the history
-            # (the fan chart shows a hole for that time instead of keeping them busy all day)
-            self.graphs.add(self.telemetry.snap, {}, time.time())
-            return
-        fans, ft = self.fan_list(with_time=True)
-        # a speed goes in once, when it is new (the sensors are read every 1-2 s, not every tick):
-        # before, the same reading went in twice and the line came out in steps
-        fresh = {n: float(r) for n, r in fans if r is not None} if ft > self._graph_fan_t else {}
-        if fresh:
-            self._graph_fan_t = ft
-            self._fan_top = max(self._fan_top, *fresh.values())
-        self.graphs.add(self.telemetry.snap, fresh, time.time())
 
     _asus_fans = None           # the ASUS driver answers (checked once)
     idle = False                # nothing of Lmonitor on screen (set by the sampler: no window, no overlay)
@@ -584,6 +580,7 @@ class Backend:
     FAN_LIST_TTL = 0.2          # s; the bar, the graph overlay and the charts share one reading
     _fl, _fl_t, _graph_fan_t = ([], 0.0), 0.0, 0.0
     _hud_snap, _hud_fan_t, _hud_load = -1.0, 0.0, None
+    _fan_wait = None            # the newest fan speeds of the once-a-second reading, not in the history yet
 
     @property
     def _hud_cpu(self):
@@ -1268,20 +1265,17 @@ class Backend:
         Some slots are kept outside the chart, so a new point is already drawn before it
         scrolls into view. Anchored on the newest reading, so the last slot holds a value."""
         if not seconds:
-            n, span, period, hist = int(Hud.REALTIME_SECONDS / Hud.REALTIME_SLOT), Hud.REALTIME_SECONDS, self.hud_period(), self.hud_hist
+            n, span, period = int(Hud.REALTIME_SECONDS / Hud.REALTIME_SLOT), Hud.REALTIME_SECONDS, self.hud_period()
             # a short hole (a page change, a busy moment) is joined; see sample()
             gap = max(4 * period, 2.5, self.telemetry.interval * 2.2)
         else:
-            n, span, period, hist = 120, seconds, Hud.REALTIME_PERIOD, self.hud_hist
+            n, span, period = 120, seconds, Hud.REALTIME_PERIOD
             gap = max(GraphHistory.MAX_GAP, self.telemetry.interval * 2.2)
         width = span / n
         late = period * 1.2                          # how long a reading may take to arrive
         extra = math.ceil((late + self.slow_late()) / width) + 3
-        latest = hist.latest() or time.time()
-        s = hist.series(width * (n + extra), n + extra, latest, gap)
-        if hist is not self.graphs and not s.get("fans"):    # no fast fan readings: the 1-2 s ones
-            s["fans"] = self.graphs.series(width * (n + extra), n + extra, latest,
-                                           max(GraphHistory.MAX_GAP, self.telemetry.interval * 2.2))["fans"]
+        latest = self.hud_hist.latest() or time.time()
+        s = self.hud_hist.series(width * (n + extra), n + extra, latest, gap)
         s["extra"], s["delay_ms"] = extra, (width + late) * 1000.0
         s["slow_ms"] = s["delay_ms"] + self.slow_late() * 1000.0
         s["points"], s["slot_ms"] = n, width * 1000.0
@@ -1927,8 +1921,9 @@ class Backend:
         vals["fps"], vals["ft"] = (st if st else (None, None))
         if st:
             self._fps_seen = now
-        fans = None
+        fans, self._fan_wait = self._fan_wait, None
         if self.hud_wants_fans():
+            fans = None
             fl, ft = self.fan_list(fast=True, with_time=True)
             vals["fans"] = fl
             if ft > self._hud_fan_t:            # a new reading only (no repeated old value)
@@ -3176,7 +3171,7 @@ class Backend:
         """About > Delete my history: game sessions, PC check results and network counts.
         Settings and the Optimizer's undo list stay (the list is needed to undo changes)."""
         done = []
-        for name, fn in (("sessions", self.session_store.clear), ("network", self.net_meter.clear)):
+        for name, fn in (("sessions", self.session_store.clear), ("network", self.net_usage.forget)):
             try:
                 fn()
                 done.append(name)
@@ -3192,6 +3187,7 @@ class Backend:
             Logger.error("clear scans")
         self.reports.report = None
         self._last_sess_t = 0.0
+        self._today = Backend._today            # today's total is worked out again
         return done
 
     # ---- what goes into the diagnostic report about this PC (no names, no serial numbers)
@@ -3264,7 +3260,7 @@ class Backend:
                 return "%d %s" % (lt.tm_mday, self.FA_MONTHS[lt.tm_mon - 1])
             return "%s %d %s %d" % (self.FA_DAYS[lt.tm_wday], lt.tm_mday, self.FA_MONTHS[lt.tm_mon - 1],
                                     lt.tm_year)
-        return time.strftime("%d %b" if short else "%A %d %B %Y", lt).lstrip("0")
+        return time.strftime("{} %b" if short else "%A {} %B %Y", lt).format(lt.tm_mday)      # "Monday 5 January", not "05"
 
     def _hm_time(self, t):
         return time.strftime("%H:%M", time.localtime(t))

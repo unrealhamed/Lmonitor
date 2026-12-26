@@ -983,7 +983,8 @@ class Bridge(QObject):
         if not getattr(self, "_ui_visible", True) or getattr(self, "_covered", False):
             return                              # nobody sees the page
         nu = self._b.net_usage
-        if nu.loaded and time.time() - nu.loaded > 3600:        # Windows adds to its records about once an hour
+        # Windows adds to its records about once an hour. A read that failed waits as long: it was started again at once, for ever
+        if nu.loaded and time.time() - max(nu.loaded, nu.tried) > 3600:
             nu.refresh()
         # (the page stays open: today's number goes on, at the pace of Home's, 1.41.1)
         # ... and the day names follow the language at once
@@ -1012,7 +1013,8 @@ class Bridge(QObject):
 
     @Slot(float)
     def netUsageDay(self, start):
-        self._nu.update(day=start, hour=-1, part=-1)
+        bars = self._nu_view.get("bars") or [{}]
+        self._nu.update(day=None if start == bars[-1].get("start") else start, hour=-1, part=-1)       # today stays "today" after midnight
         self._nu_build()
 
     @Slot(int)

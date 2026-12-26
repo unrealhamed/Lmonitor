@@ -156,5 +156,49 @@ chk("one chart at a time", c.count("sourceComponent: TestChart {}") == 2 and "ac
 chk("saving a report is not a check", "d.checking === true" in r and "scanning === true || busy" not in r and b.tools_reports()["checking"] is None)
 pages = [open(os.path.join(ROOT, "lmonitor", "qt", "qml", *x), encoding="utf-8").read() for x in (("pages", "CoolingTestPage.qml"), ("pages", "SessionsPage.qml"))]
 chk("a right-click menu finds its place in one way", "function openAt(" in open(os.path.join(ROOT, "lmonitor", "qt", "qml", "components", "PopMenu.qml"), encoding="utf-8").read() and not any("function settle(" in p for p in pages))
+# ---- the second pass over Graphs and Network usage
+from lmonitor.engine import NetUsage, NetMeter
+import lmonitor.engine.network as N
+from lmonitor.qt.bridge import Bridge
+now = time.time(); d0 = NetUsage.day_start(now); yest = NetUsage.day_start(d0 - 43200)
+m = NetMeter(os.path.join(tempfile.mkdtemp(), "n.db"))
+nu = NetUsage(m); nu.rows, nu.loaded, nu.newest = [(d0, "a.exe", 100, 1), (d0 - 3600, "a.exe", 10, 0), (yest, "b.exe", 5, 0), (yest - 3600, "b.exe", 900, 0), (NetUsage.day_start(d0 + 129600), "c.exe", 7, 0)], now, now
+chk("Network: each hour lies in its own day, nothing of another one", [(x["down"], x["up"]) for x in nu.days(2, now)] == [(15, 0), (100, 1)])
+hrs, progs = nu.day(yest)
+chk("Network: a day's hours and programs", hrs[23]["down"] == 10 and hrs[0]["down"] == 5 and [(p["name"], p["down"]) for p in progs] == [("a.exe", 10), ("b.exe", 5)])
+tries = []
+class _B: net_usage = nu; settings = {"language": "en"}; TODAY_EVERY = 999
+class _Br:
+    _nu_poll, netUsageDay = Bridge._nu_poll, Bridge.netUsageDay
+    _b = _B(); _nu = {"days": 7, "day": None, "hour": -1, "part": -1, "seen": 1, "lang": "en", "t": time.monotonic()}
+    _nu_build = lambda self: None
+    _nu_view = {"bars": [{"start": yest}, {"start": d0}]}
+br, real_api = _Br(), N.WinApi
+N.WinApi = type("W", (), {"is_admin": staticmethod(lambda: True)})
+N.Logger = type("L", (), {"error": staticmethod(lambda *a, **k: None)})
+nu.loaded, nu._load = now - 4000, lambda: (tries.append(1), 1 / 0)
+for _ in range(10): br._nu_poll(); time.sleep(0.01)
+N.WinApi = real_api
+chk("Network: a read that failed is not started again and again", len(tries) == 1)
+br.netUsageDay(yest); a = br._nu["day"]; br.netUsageDay(d0)
+chk("Network: today stays today after midnight", a == yest and br._nu["day"] is None)
+json.dump({"newest": now, "rows": [[d0, "a.exe", 5, 5]]}, open(m.today_file, "w"))
+nu2 = NetUsage(m); had = nu2._kept_today(now); nu2.forget()
+chk("Network: a deleted history leaves nothing of today behind", had is not None and nu2._kept_today(now) is None)
+from lmonitor.graphs import GraphHistory
+real.settings.data["graph_lines"] = ["fan:F"]
+class _T:
+    interval, snap, _last = 1.0, {"c_temp": 50}, None
+real.telemetry, real.hud_hist, real.graph_fast, real._hud_t, real._hud_fan_t = _T(), GraphHistory(keys=B.HUD_KEYS, keep=330), False, 0.0, 0.0
+real.fps = type("F", (), {"alive": False})(); t0 = time.time() - 30
+for i in range(20): real.telemetry.snap = {"c_temp": 50}; real._fan_wait = {"F": 2000.0 + i}; real.hud_tick(t0 + i)
+real.graph_fast = True
+real.fan_list = lambda **k: ([("F", 2100.0)], time.time())
+real.gpu = type("G", (), {"available": False, "read": lambda s, *a, **k: (None,) * 5, "hot": lambda s: None})()
+real.hud_tick(t0 + 20)
+fan = [v for v in real.graph_series(60)["fans"]["F"] if v is not None]
+chk("Graphs: the minute of fan speeds from before the page was opened stays on the chart", len(fan) >= 38)
+g = pg("GraphsPage.qml")
+chk("Graphs: 'Now' is only a reading of the last seconds", "line(shownD, key).slice(-Math.ceil(" in g)
 print("ALL OK" if not bad else "%d FAILED" % bad)
 sys.exit(1 if bad else 0)

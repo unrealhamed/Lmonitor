@@ -33,7 +33,6 @@ Item {
             width: parent.width; spacing: 14
 
             Card {                                          // ---- right now (every second)
-                id: liveCard
                 width: parent.width; height: 172
                 Title { x: 18; y: 16; text: Tr.t("Right now") }
                 Small { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; color: Tokens.dim
@@ -142,7 +141,7 @@ Item {
                     id: dayCard
                     readonly property real need: appsCol.y + appsCol.height + 20
                     width: parent.width - daysCard.width - 14; height: parent.tall
-                    Text { id: dayT; x: 18; y: 16; width: parent.width - dayTot.width - 50; elide: Text.ElideRight; text: page.d.dayName || ""; color: Tokens.text
+                    Text { x: 18; y: 16; width: parent.width - dayTot.width - 50; elide: Text.ElideRight; text: page.d.dayName || ""; color: Tokens.text
                            font.family: Tokens.font; font.pointSize: 12; font.weight: Font.Bold }
                     Small { x: 18; y: 42; text: "↓ " + (page.d.dayDown || "—") + "   ↑ " + (page.d.dayUp || "—") }
                     Text { id: dayTot; anchors.right: parent.right; anchors.rightMargin: 18; y: 16; text: page.d.dayTotal || "—"; color: Tokens.text
