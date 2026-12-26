@@ -373,7 +373,7 @@ class CoolingSmart:
             return None
         en, fa = cls.FIRST.get(rel.get("kind"), cls.FIRST[None])       # which first test: one of the same kind, said so
         if rel.get("first") and rel.get("renewed"):
-            return {"tone": "base", "n": 0, "text": ["This test has become more accurate. Later ones are compared with this one", "این آزمون دقیق‌تر شده؛ بعدی‌ها با همین مقایسه می‌شوند"], "short": ["New start", "شروع تازه"]}
+            return {"tone": "base", "n": 0, "text": ["This test is more accurate now. Later ones compare to it", "این آزمون دقیق‌تر شده؛ بعدی‌ها با همین مقایسه می‌شوند"], "short": ["New start", "شروع تازه"]}
         if rel.get("first"):
             return {"tone": "base", "n": 0, "text": ["Your first %s. Later ones are compared with it" % en, "اولین آزمون%s؛ بعدی‌ها با این مقایسه می‌شوند" % fa], "short": ["First test", "اولین آزمون"]}
         d = rel["score"] - 100
