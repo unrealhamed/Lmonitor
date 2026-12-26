@@ -1294,9 +1294,19 @@ class Bridge(QObject):
     def pace(self, hz):
         """The window is on a screen of hz refreshes a second, or Lite mode / Power saver changed."""
         from lmonitor.qt import pace
-        pace.set_step(pace.step_ms(hz, self.lowEnd))
+        self._step = pace.step_ms(hz, self.lowEnd)
+        pace.set_step(self._step)
+        self._gate_step()
+
+    gate = None                                  # qt/gate.py, set by qt/app.py: one picture for each beat
+    _step, _slow = 16, 0
+
+    def _gate_step(self):
+        if self.gate is not None:
+            self.gate.step = self._slow or self._step
 
     slowBeat = Signal()
+    touched = Signal()                           # from qt/gate.py
 
     @Slot(float)
     def setSlowBeat(self, hz):
@@ -1306,8 +1316,10 @@ class Bridge(QObject):
             self._beat = QTimer(self)
             self._beat.setTimerType(Qt.TimerType.PreciseTimer)
             self._beat.timeout.connect(self.slowBeat)
+        self._slow = pace.slow_ms(hz) if hz > 0 else 0
+        self._gate_step()
         if hz > 0:
-            self._beat.start(pace.slow_ms(hz))
+            self._beat.start(self._slow)
         else:
             self._beat.stop()
     _beat = None

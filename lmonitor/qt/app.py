@@ -183,6 +183,11 @@ def _run():
         _fail("The QML interface failed to load. Look at the lines above "
               "(QML errors are printed in this console).")
         return 1
+    from lmonitor.qt.gate import Gate
+    bridge.gate = Gate(engine.rootObjects()[0])
+    bridge._gate_step()
+    bridge.gate.touched.connect(bridge.touched)
+    app.aboutToQuit.connect(bridge.gate.off)
     host = OverlayHost(bridge, backend)
     bridge.host = host
     engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "OverlayWindow.qml")))
