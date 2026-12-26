@@ -201,7 +201,7 @@ two = walk(3, on=True, hud_on=True, ov_preset="minimal", ov_design="bar")
 chk("a graph beside it stays %s" % two, [x[0] for x in two] == ["custom", "card", "minimal"] and all(x[2] for x in two))
 from lmonitor.qt import overlay as OV
 class _H(OV.OverlayHost):
-    def __init__(self): self.b = type("B", (), {"settings": {"overlay_key": "F9", "mark_key": "Ctrl+Shift+M"}, "sessions": NS(cur={}, mark=lambda s=self: s.did.append("mark"))})(); self.bridge = None; self._f9 = False; self.did = []
+    def __init__(self): self.b = type("B", (), {"settings": {"overlay_key": "F9", "mark_key": "Ctrl+Shift+M"}, "sessions": NS(cur={}, mark=lambda s=self: s.did.append("mark")), "cooling_test": NS(state="idle", mark=lambda s=self: s.did.append("test mark"))})(); self.bridge = None; self._f9 = False; self.did = []
     def press(self): self.did.append("on/off")
     def press_look(self): self.did.append("look")
     def _grab_check(self): pass

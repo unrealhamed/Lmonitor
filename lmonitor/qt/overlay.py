@@ -456,10 +456,14 @@ class OverlayHost(QObject, _Slide, _Drag, _Top):
             look = Hotkey.look(key)          # Ctrl + the key: the next look
             self.press_look() if look and Hotkey.down(look, WinApi.key_down) else self.press()
         self._f9 = d
-        if self.b.sessions.cur is not None:         # 1.43.0: a game is being recorded: the player's own mark on its graph
+        game, test = self.b.sessions.cur is not None, self.b.cooling_test.state == "running"
+        if game or test:                            # 1.43.0: a game is being recorded: the player's own mark on its graph; 1.44.0: or on a cooling test
             m = Hotkey.down(self.b.settings["mark_key"], WinApi.key_down)
             if m and not self._mark and not (pick is not None and pick.listening):
-                self.b.sessions.mark()
+                if game:
+                    self.b.sessions.mark()
+                if test:
+                    self.b.cooling_test.mark()
             self._mark = m
         self._grab_check()
         self._stay_on_top()

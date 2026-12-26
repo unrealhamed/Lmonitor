@@ -19,7 +19,7 @@ from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
 from lmonitor.hardware.hw_ident import gpu_vendor
-from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, CoolingView, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, CoolingMarks, CoolingView, CoolingWhy, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader,
@@ -779,6 +779,8 @@ class Backend:
         """The test against its baseline by today's rule (a score saved by an older rule is worked out again), with `vs`:
         how it stands in plain words; None for a test from before 1.41.1."""
         rel = x.get("rel")
+        if rel and CoolingMarks.changed(x):
+            rel = dict(rel, changed=True)
         if not rel or x.get("reason"):
             return None
         base = None if rel.get("first") else next((i for i in items if i.get("when") == rel.get("base_when") and not i.get("reason")), None)
@@ -795,6 +797,7 @@ class Backend:
             x["name"] = ""
         x["rel"] = self._cooling_rel(x, self.cooling_test.load_all() if items is None else items)
         x["limit_texts"] = [CoolingSmart.limit_text(v) for v in x.get("limits") or []]
+        x["marks"] = CoolingMarks.view(x.get("marks") or [])
         x["tips"] = CoolingSmart.tips(x) if x.get("cond") and x.get("score") is not None else []
         return x
 
@@ -805,13 +808,13 @@ class Backend:
             return {}
         a, b = (dict(items[k]) for k in sorted((a, b)))
         for x in (a, b):                        # only a part that was under load is compared
-            for part, keys in (("gpu", ("cpu_end", "clk_end")), ("cpu", ("gpu_end", "gclk_end", "spot_max"))):
+            for part, keys in (("gpu", ("cpu_end", "clk_end", "pow_avg")), ("cpu", ("gpu_end", "gclk_end", "spot_max", "gpow_avg"))):
                 if (x.get("kind") or "cpu") == part:
                     x.update((k, None) for k in keys)
         # one scale for both scores: the newer against the older when they are alike, else none
         warn = CoolingSmart.differs(a, b)
         return {"a": self._cooling_item(a), "b": self._cooling_item(b), "diff": CoolingTest.compare(a, b), "warn": warn,
-                "chart": CoolingTest.overlay(a, b), "verdict": CoolingSmart.verdict(a, b, fair=not warn)}
+                "chart": CoolingWhy.add(CoolingTest.overlay(a, b), a, b), "verdict": CoolingSmart.verdict(a, b, fair=not warn)}
 
     _cool_last_c = None
 
@@ -896,7 +899,7 @@ class Backend:
                 "against": CoolingSmart.against(x, prev) if x.get("cond") else None,
                 "times": line.get("t") or [], "line": line.get("c") or [], "gline": line.get("g") or [], "clk": line.get("clk") or [],
                 "gclk": line.get("gclk") or [], "pow": line.get("pow") or [], "gpow": line.get("gpow") or [], "fans": line.get("fan") or [],
-                "cfan": line.get("cfan") or [], "gfan": line.get("gfan") or [],
+                "cfan": line.get("cfan") or [], "gfan": line.get("gfan") or [], "hots": line.get("hot") or [],
                 "span": line.get("span") or 0, "load_secs": line.get("load") or 0, "steady": line.get("steady"), "tabs": self._cooling_tabs(x, line)}
 
     def tools_cooling(self):
@@ -934,7 +937,9 @@ class Backend:
                                                    "c_use": last[4], "g_temp": last[5],
                                                    "g_clk": last[8], "g_pow": last[9], "g_use": last[10], "g_spot": last[11] if len(last) > 11 else None},
                 "tabs": tabs, "steps": steps,
-                "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6), "cfan": cut(13), "gfan": cut(14),
+                "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6), "cfan": cut(13), "gfan": cut(14), "hots": cut(11),
+                "marks": CoolingMarks.view(CoolingMarks.done(ct.marks, ct.rows, ct.kind), not ct.cool) if ct.state == "running" else [],
+                "mark_names": CoolingMarks.names(self.has_battery()), "mark_ready": bool(ct.rows),
                 "span": rows[-1][0] if rows else 0,
                 "result": self._cooling_item(res) if res else None,
                 "against": CoolingSmart.against(res, prev) if res and res.get("cond") else None, "title": words[0] if words else "", "text": words[1] if words else "",

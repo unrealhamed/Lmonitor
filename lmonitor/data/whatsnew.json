@@ -9,8 +9,8 @@
     "title": ["See where a grade comes from", "ببین هر نمره از کجا آمده"],
     "text": ["Click the last game or test under a grade.", "روی آخرین بازی یا آزمون زیر نمره بزن."]},
    {"page": "Cooling test", "spot": ["cooling"], "icon": "fan",
-    "title": ["An easier cooling test", "آزمون خنک‌کننده ساده‌تر شد"],
-    "text": ["Live numbers, and one plain sentence for each chart.", "عددهای زنده، و یک جمله‌ی ساده برای هر نمودار."]}
+    "title": ["See what a cooling pad does", "اثر پایه‌ی خنک‌کننده را ببین"],
+    "text": ["Press \"Mark now\" in a test when you switch it on.", "وسط آزمون، وقتی روشنش می‌کنی «علامت بگذار» را بزن."]}
   ]},
   {"version": "1.43.0", "items": [
    {"page": "Overlay", "spot": ["looks"], "icon": "overlay",

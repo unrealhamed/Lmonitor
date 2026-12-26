@@ -195,3 +195,159 @@ class CoolingView:
             need = max(CoolingSmart.MIN, steady + CoolingSmart.HOLD) - steady
             return [1.0, min(1.0, (secs - steady) / need), 0.0]
         return [min(1.0, secs / max(1.0, longest)), 0.0, 0.0]
+
+
+class CoolingWhy:
+    """Two saved tests on top of each other (1.44.0): under each chart one sentence, what is different and why. The reason
+    comes only from what both tests measured or saved; when nothing there explains it, the sentence says so."""
+    KEYS = {"cpu": ("cpu_end", "clk_end", "pow_avg", "c"), "gpu": ("gpu_end", "gclk_end", "gpow_avg", "g")}
+    FANS = {"cpu": "cfan", "gpu": "gfan", "any": "fan"}
+    DID = {"After cleaning": ("after cleaning", "بعد از تمیزکاری"), "After service": ("after service", "بعد از سرویس"),
+           "New thermal paste": ("with new thermal paste", "با خمیر سیلیکون نو"), "Cooling pad": ("on a cooling pad", "روی پایه‌ی خنک‌کننده")}
+    FAN = 8                     # %: the fans really turned faster / slower
+    SHARE = 0.6                 # a reason that explains this much of the difference is the reason, else a part of it
+
+    @classmethod
+    def _fan(cls, x, part):
+        """The fan in the last minute of the load, from the kept chart."""
+        l = x.get("line") or {}
+        end = l.get("load") or 0
+        v = [f for t, f in zip(l.get("t") or [], l.get(cls.FANS[part]) or []) if f is not None and end - 60 <= t <= end]
+        return sum(v) / len(v) if v else None
+
+    @staticmethod
+    def _pct(a, b):
+        return (b / a - 1) * 100 if a and b else None
+
+    @classmethod
+    def _facts(cls, a, b, part):
+        t, c, w, i = cls.KEYS[part]
+        idle = [((x.get("cond") or {}).get("idle") or {}).get(i) for x in (a, b)]
+        cond = [x.get("cond") or {} for x in (a, b)]
+        fan = [cls._fan(x, part) or cls._fan(x, "any") for x in (a, b)]
+        return {"dt": b[t] - a[t] if a.get(t) is not None and b.get(t) is not None else None, "t": a.get(t), "shown": CoolingSmart.gap(a[t], b[t]) if a.get(t) is not None and b.get(t) is not None else 0, "idle": idle,
+                "clk": cls._pct(a.get(c), b.get(c)), "pow": cls._pct(a.get(w), b.get(w)), "fan": cls._pct(*fan),
+                "held": part == "cpu" and bool(a.get("held") or b.get("held")),
+                "even": part == "gpu" and not CoolingSmart.same_load(a, b),
+                "mode": all(cond) and (cond[0].get("plan"), cond[0].get("slider"), cond[0].get("ac")) != (cond[1].get("plan"), cond[1].get("slider"), cond[1].get("ac")),
+                "heat": any(x.get("cause") == "heat" and x.get("part") == part for x in b.get("limits") or []),
+                "did": next((cls.DID[k] for k in (b.get("tags") or []) if k in cls.DID and k not in (a.get("tags") or [])), None)}
+
+    @classmethod
+    def temp(cls, f):
+        dt, w = f["dt"], f["pow"]
+        if dt is None:
+            return None
+        n, same, more, less = abs(f["shown"]), CoolingSmart.SAME_TEMP, w is not None and w >= 3, w is not None and w <= -3
+        p = abs(round(w or 0))
+        if abs(dt) <= same:
+            if f["held"]:
+                return ["About the same: the test itself holds the processor near 89 °C. The power shows which one cooled better.",
+                        "تقریباً یکسان: خود آزمون پردازنده را نزدیک 89 درجه نگه می‌دارد. مصرف برق نشان می‌دهد کدام بهتر خنک شد."]
+            if more or less:
+                return ["The same temperature with %d%% %s power. So it cooled %s." % (p, "more" if more else "less", "better" if more else "less well"),
+                        "همان دما با %d%% برق %s. پس %s خنک شد." % (p, "بیشتر" if more else "کمتر", "بهتر" if more else "کمتر")]
+            return ["About the same temperature with about the same work.", "با تقریباً همان کار، تقریباً همان دما."] if w is not None else \
+                   ["About the same temperature.", "دما تقریباً یکسان است."]
+        hot = dt > 0
+        head = ("%d° %s" % (n, "hotter" if hot else "cooler"), "%d درجه %s" % (n, "داغ‌تر" if hot else "خنک‌تر"))
+        # the reasons that point the same way, with how many degrees each explains (None: cannot be told in degrees)
+        out, (i0, i1) = [], f["idle"]
+        if (more if hot else less) and f["t"] is not None:
+            room = i0 if i0 is not None else 30
+            out.append((abs((f["t"] - room) * w / 100), ("it used %d%% %s power, and %s" % (p, "more" if hot else "less", "more work makes more heat" if hot else "less work makes less heat"),
+                                                            "%d%% برق %s مصرف کرد و کار %s گرمای %s می‌سازد" % (p, *(("بیشتر",) * 3 if hot else ("کمتر",) * 3)))))
+        if None not in (i0, i1) and (i1 - i0) * (1 if hot else -1) >= 3:
+            d = abs(round(i1 - i0))
+            out.append((abs(i1 - i0), ("the PC was already %d° %s at the start" % (d, "warmer" if hot else "cooler"), "کامپیوتر از اول %d درجه %s بود" % (d, "گرم‌تر" if hot else "خنک‌تر"))))
+        if f["fan"] is not None and (f["fan"] <= -cls.FAN if hot else f["fan"] >= cls.FAN):
+            d = abs(round(f["fan"]))
+            out.append((None, ("the fans turned %d%% %s" % (d, "slower" if hot else "faster"), "فن‌ها %d%% %s چرخیدند" % (d, "کندتر" if hot else "تندتر"))))
+        if not hot and f["did"]:
+            out.append((None, ("it ran %s" % f["did"][0], "%s اجرا شد" % f["did"][1])))
+        if not out:
+            if hot:
+                return [head[0] + " with no more power and no slower fans. Dust, blocked air vents or a warmer room are the usual reasons.",
+                        head[1] + "، بدون برق بیشتر یا فن کندتر. دلیل معمولش گرد و خاک، دریچه‌ی بسته یا اتاق گرم‌تر است."] if w is not None else \
+                       [head[0] + ". The readings do not show why.", head[1] + ". دلیلش در عددها پیدا نیست."]
+            return [head[0] + " with no less power: the cooling got better, or the room was cooler.", head[1] + "، بدون برق کمتر: یا خنک‌کننده بهتر شده یا اتاق خنک‌تر بوده."] if w is not None else \
+                   [head[0] + ". The readings do not show why.", head[1] + ". دلیلش در عددها پیدا نیست."]
+        out = out[:2]
+        known = sum(d for d, _ in out if d is not None)
+        part = all(d is not None for d, _ in out) and known < cls.SHARE * abs(dt)
+        return ["%s, %sbecause %s." % (head[0], "partly " if part else "", " and because ".join(x[0] for _, x in out)),
+                "%s، %s %s." % (head[1], "بخشی از آن چون" if part else "چون", " و چون ".join(x[1] for _, x in out))]
+
+    @classmethod
+    def power(cls, f):
+        w = f["pow"]
+        if w is None:
+            return None
+        n, up = abs(round(w)), w > 0
+        if abs(w) < 3:
+            return ["About the same power, so both tests made the same amount of heat.", "مصرف برق تقریباً یکسان است؛ پس هر دو آزمون همان‌قدر گرما ساختند."]
+        head = ("%d%% %s power" % (n, "more" if up else "less"), "%d%% برق %s" % (n, "بیشتر" if up else "کمتر"))
+        if f["even"]:
+            return [head[0] + ", because the test itself got more even: the older one gave the card short pauses.", head[1] + "، چون خود آزمون یکنواخت‌تر شده است: در آزمون قدیمی کارت مکث‌های کوتاه داشت."]
+        if f["held"]:
+            return [head[0] + " at the same temperature. The test gives only as much work as the cooling can carry, so it cooled %s." % ("better" if up else "less well"),
+                    head[1] + " در همان دما. آزمون فقط همان‌قدر کار می‌دهد که خنک‌کننده جواب می‌دهد؛ پس %s خنک شد." % ("بهتر" if up else "کمتر")]
+        if not up and f["heat"]:
+            return [head[0] + ", because it got hot and slowed itself down.", head[1] + "، چون داغ شد و خودش را کند کرد."]
+        if f["mode"]:
+            return [head[0] + ", because the power mode or the charger was different.", head[1] + "، چون حالت برق یا وضعیت شارژر فرق داشت."]
+        return [head[0] + ". The PC sets this limit itself; the readings do not show why it changed.", head[1] + ". این سقف را خود کامپیوتر تعیین می‌کند؛ دلیل تغییرش در عددها پیدا نیست."]
+
+    @classmethod
+    def clock(cls, f):
+        c, w = f["clk"], f["pow"]
+        if c is None:
+            return None
+        n, up = abs(round(c)), c > 0
+        if f["held"]:
+            return ["The test changed the processor's work all the time to hold its temperature. So look at the power, not at the clock.",
+                    "آزمون برای ثابت ماندن دما مدام کار پردازنده را کم و زیاد می‌کرد. پس به‌جای کلاک، مصرف برق را نگاه کن."]
+        if abs(c) < 3:
+            return ["About the same clock: neither test was slower.", "کلاک تقریباً یکسان است: هیچ‌کدام کندتر نبود."]
+        head = ("%d%% %s clock" % (n, "higher" if up else "lower"), "کلاک %d%% %s" % (n, "بالاتر" if up else "پایین‌تر"))
+        if f["even"]:
+            return [head[0] + ", because the test itself got more even: in the older one the clock fell in each short pause.", head[1] + "، چون خود آزمون یکنواخت‌تر شده است: در آزمون قدیمی با هر مکث کوتاه، کلاک هم می‌افتاد."]
+        if not up and f["heat"]:
+            return [head[0] + ", because it got hot and slowed itself down.", head[1] + "، چون داغ شد و خودش را کند کرد."]
+        if w is not None and (w >= 3 if up else w <= -3):
+            return [head[0] + ", because it could use %s power." % ("more" if up else "less"), head[1] + "، چون برق %s در اختیار داشت." % ("بیشتری" if up else "کمتری")]
+        if f["dt"] is not None and (f["dt"] < -2 if up else f["dt"] > 2):
+            return [head[0] + ". It was also %s, and a chip keeps a higher clock when it is cool." % ("cooler" if up else "hotter"), head[1] + ". %s هم بود، و قطعه وقتی خنک است کلاک بالاتری نگه می‌دارد." % ("خنک‌تر" if up else "داغ‌تر")]
+        return [head[0] + ". The readings do not show why.", head[1] + ". دلیلش در عددها پیدا نیست."]
+
+    @classmethod
+    def fan(cls, a, b, part, f):
+        x = cls._pct(cls._fan(a, part), cls._fan(b, part))
+        if x is None:
+            return None
+        n, up, dt = abs(round(x)), x > 0, f["dt"] if f["dt"] is not None else 0
+        if abs(x) < cls.FAN:
+            return ["The fans turned about as fast, so they are not the reason for a difference.", "فن‌ها تقریباً با همان سرعت چرخیدند؛ پس دلیل تفاوت، فن نیست."]
+        head = ("%d%% %s" % (n, "faster" if up else "slower"), "%d%% %s" % (n, "تندتر" if up else "کندتر"))
+        if (dt > 2) if up else (dt < -2):
+            return [head[0] + (", because there was more heat to carry away." if up else ", because there was less heat to carry away."), head[1] + ("، چون گرمای بیشتری برای بیرون بردن بود." if up else "، چون گرمای کمتری برای بیرون بردن بود.")]
+        if f["mode"]:
+            return [head[0] + ", probably because the power mode was different.", head[1] + "، احتمالاً چون حالت برق فرق داشت."]
+        return [head[0] + ". The PC's own fan control decides this. Its fan mode may have been different.", head[1] + ". این را کنترل فن خود کامپیوتر تعیین می‌کند. شاید حالت فن فرق داشته."]
+
+    @classmethod
+    def add(cls, ov, a, b):
+        """Puts "why" on each chart of CoolingTest.overlay(a, b), and "ends" when one test was clearly shorter."""
+        if not ov:
+            return ov
+        for c in ov["charts"]:
+            part = c["part"] if c["part"] in cls.KEYS else "gpu" if a.get("kind") == "gpu" or b.get("kind") == "gpu" else "cpu"
+            f = cls._facts(a, b, part)
+            c["why"] = None if c["none"] != -1 else cls.fan(a, b, c["part"], f) if c["kind"] == "fan" else {"temp": cls.temp, "clk": cls.clock, "pow": cls.power}[c["kind"]](f)
+        la, lb = ((x.get("line") or {}).get("load") or 0 for x in (a, b))
+        ov["ends"] = None
+        if la and lb and abs(la - lb) >= 15:
+            m, who = CoolingSmart.mmss, (("newer", "تازه‌تر") if lb < la else ("older", "قدیمی‌تر"))
+            ov["ends"] = ["The %s test ended sooner (%s instead of %s). From there its lines fall because the work was over, not because it got slower." % (who[0], m(min(la, lb)), m(max(la, lb))),
+                          "آزمون %s زودتر تمام شد (%s به‌جای %s). از آنجا خط‌هایش پایین می‌آیند چون کار تمام شده، نه چون کند شده." % (who[1], m(min(la, lb)), m(max(la, lb)))]
+        return ov

@@ -17,7 +17,7 @@ ListRow {
     readonly property string normal: { backend.settings; return pick.normalOf(what) }
     readonly property string cur: backend.settings[what] || normal
     icon: mark ? "star" : "key"
-    title: ask ? "Do you want this key?" : mark ? "Mark a moment in a game" : "Show or hide the overlay in games"
+    title: ask ? "Do you want this key?" : mark ? "Mark a moment in a game or a cooling test" : "Show or hide the overlay in games"
     note: ask ? said : wait ? (said || "Press the key you want now. Esc: leave it as it is.") : mark ? "Press it when something odd happens. You find the mark on the session's graph, with what was measured then."
           : "Works while you play. Press it again to bring it back."
     noteColor: ask || (wait && said) ? Tokens.warnText : wait ? Tokens.accent : Tokens.sub

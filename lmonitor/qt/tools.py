@@ -141,6 +141,24 @@ class Tools(QObject):
         self._b.cooling_test.tag(when, tag)
         self._bump("cooling")
 
+    @Slot(result=float)
+    def coolingMark(self):
+        """Marks this moment of the running test (1.44.0) -> its place (s), -1: not possible now."""
+        at = self._b.cooling_test.mark()
+        self._bump("cooling")
+        return -1.0 if at is None else at
+
+    @Slot(float, float, str)
+    def coolingMarkName(self, when, at, name):
+        """when: the saved test, 0 = the running or just finished one."""
+        self._b.cooling_test.mark_edit(when, at, name)
+        self._bump("cooling")
+
+    @Slot(float, float)
+    def coolingMarkRemove(self, when, at):
+        self._b.cooling_test.mark_edit(when, at)
+        self._bump("cooling")
+
     @Slot(bool)
     def coolingRemind(self, on):
         self._b.set_setting("cool_remind", bool(on))

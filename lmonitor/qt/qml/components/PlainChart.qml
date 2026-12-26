@@ -41,6 +41,10 @@ Item {
     property real warnFrom: -1              // from this value on the pointer adds warnText
     property string warnText: ""
     readonly property int tickEvery: { var m = span / 60, c = [1, 2, 5, 10, 30, 60, 120, 240]; for (var i = 0; i < c.length; ++i) if (m / c[i] <= 8) return c[i]; return 480 }
+    // 1.44.0, the cooling test: everything read at that moment stands under the pointer, whatever the chart draws.
+    // {parts: [[name, color], ...], rows: [{label, unit, now (the chart draws this), vals: [[v, ...] for each part]}]}; null = the lines only
+    property var moment: null
+    property var marks: []                  // [{at (0..1), auto, title, text, tone}]: a moment in which something changed
     property var drops: []
     property color dropColor: Tokens.danger
     property int hot: -1                    // 1.42.0: the drop that is pointed out (its place in drops)
@@ -58,7 +62,7 @@ Item {
     function clock(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + s % 60).slice(-2) }
     component Mark: Rectangle {             // one icon of the strip; the legend under the chart shows the same one
         property string kind: "drop"
-        readonly property var looks: ({drop: [Tokens.danger, "bang"], heat: [Tokens.hot, "flame"], gap: [Tokens.sub, "power"], mark: [Tokens.accent, "star"]})
+        readonly property var looks: ({drop: [Tokens.danger, "bang"], heat: [Tokens.hot, "flame"], gap: [Tokens.sub, "power"], mark: [Tokens.accent, "star"], auto: [Tokens.good, "cool"]})
         width: 16; height: 16; radius: 8; color: looks[kind][0]
         Icon { anchors.centerIn: parent; name: parent.looks[parent.kind][1]; size: 10; stroke: 3.2; color: Tokens.light ? "#FFFFFF" : "#101216" }
     }
@@ -232,6 +236,12 @@ Item {
             y: { var ly = root.plotH - (root.level - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH; return ly > 24 ? ly - 23 : ly + 4 }
             Text { id: lvT; anchors.centerIn: parent; text: root.levelText; color: root.phased ? root.levelColor : Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
         }
+        Repeater {                              // the marks: a dashed line and its icon at the top
+            model: root.marks || []
+            Item { objectName: "chartMark"; visible: modelData.at <= root.reveal + 0.001; x: Math.round(modelData.at * root.plotW)
+                   Column { y: 14; spacing: 4; Repeater { model: Math.ceil(Math.max(0, root.plotH - 14) / 8); Rectangle { width: 1; height: 4; color: mk.color; opacity: 0.8 } } }
+                   Mark { id: mk; x: -8; y: -4; kind: modelData.auto ? "auto" : "mark"; scale: ma.mark === index ? 1.25 : 1; Behavior on scale { NumberAnimation { duration: Motion.ms(120) } } } }
+        }
         Item {                                  // the strip: what happened, and when
             visible: root.strip; y: root.height - 21; width: root.plotW; height: 20; opacity: root.reveal < 1 ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: Motion.ms(200) } }
@@ -250,6 +260,11 @@ Item {
                 if (!over || !root.strip) return -1
                 var best = -1, d = mouseY > root.plotH ? 13 : 7
                 for (var i = 0; i < root.icons.length; ++i) if (Math.abs(root.icons[i].x - mouseX) < d) { d = Math.abs(root.icons[i].x - mouseX); best = i }
+                return best
+            }
+            readonly property int mark: {       // the mark the pointer is at
+                var best = -1, d = 10
+                if (over) for (var i = 0; i < (root.marks || []).length; ++i) { var w = Math.abs(root.marks[i].at * width - mouseX); if (w < d) { d = w; best = i } }
                 return best
             }
             readonly property var part: { var f = mouseX / Math.max(1, width); return over ? (root.parts || []).filter(function (p) { return f >= p.from && f <= p.to })[0] || null : null }
@@ -287,7 +302,15 @@ Item {
                                                   font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } }
                          Text { visible: !root.phased; text: root.span > 0 ? "\u2066" + root.clock((ma.icon >= 0 ? root.icons[ma.icon].all[0].at : root.pos(ma.at, ma.first.length)) * root.span) + "\u2069"
                                       : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
-                         Repeater { model: (root.series || []).length
+                         Grid { objectName: "chartMoment"; visible: !!root.moment; columns: 1 + (root.moment ? root.moment.parts.length : 0); columnSpacing: 14; rowSpacing: 2; flow: Grid.LeftToRight
+                                Repeater { model: !root.moment ? [] : [].concat.apply([], (root.moment.parts.length > 1 ? [[{t: "\u00a0"}].concat(root.moment.parts.map(function (p) { return {t: p[0], c: p[1]} }))] : [])
+                                               .concat(root.moment.rows.map(function (r) { return [{t: r.label, now: r.now, label: true}].concat(r.vals.map(function (v) { var x = (v || [])[ma.at]
+                                                       return {t: x === null || x === undefined ? "—" : "\u2066" + Math.round(x) + r.unit + "\u2069", now: r.now, v: true, hot: r.warn > 0 && x >= r.warn} })) })))
+                                    Row { spacing: 5
+                                          Rectangle { visible: !!modelData.c; width: 8; height: 8; radius: 4; color: modelData.c || "transparent"; anchors.verticalCenter: parent.verticalCenter }
+                                          Text { text: modelData.t; color: modelData.hot ? Tokens.danger : modelData.v || modelData.now ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
+                                                 font.weight: modelData.now ? Font.Bold : modelData.v ? Font.DemiBold : Font.Normal } } } }
+                         Repeater { model: root.moment ? 0 : (root.series || []).length
                                     Row { spacing: 6; visible: !ma.part || ((root.series || [])[index] || [])[ma.at] != null
                                           Rectangle { width: 8; height: 8; radius: 4; color: root.colors[index] || Tokens.blue; anchors.verticalCenter: parent.verticalCenter }
                                           Text { visible: text !== ""; text: (root.names || [])[index] || ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
@@ -295,6 +318,10 @@ Item {
                                                  text: v === null || v === undefined ? (root.unit === " FPS" ? Tr.t("no new picture here") : "—") : Math.round(v) + root.unit; color: Tokens.text
                                                  font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } }
                          Text { visible: root.phased && root.warnFrom >= 0 && (root.series || []).some(function (a) { return a && a[ma.at] !== null && a[ma.at] >= root.warnFrom }); text: root.warnText; color: Tokens.danger; font.family: Tokens.font; font.pointSize: 9 }
+                         Column { visible: ma.mark >= 0; readonly property var m: ma.mark >= 0 ? root.marks[ma.mark] : null; spacing: 1
+                                  Rectangle { width: 230; height: 1; color: Tokens.line }
+                                  Text { width: 230; wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: parent.m ? parent.m.title : ""; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
+                                  Text { width: 230; wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: parent.m ? parent.m.text : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 } }
                          Text { visible: !!ma.part; width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: ma.part ? root.say(ma.part.text) + " · " + Tr.t("not counted") : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
                          Repeater { model: ma.icon >= 0 ? root.icons[ma.icon].all.slice(0, 4) : []       // what happened here
                                     Text { width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: root.say(modelData.text); font.family: Tokens.font; font.pointSize: 8.4

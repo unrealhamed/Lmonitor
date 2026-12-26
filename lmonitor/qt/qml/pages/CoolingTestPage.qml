@@ -67,9 +67,12 @@ Item {
     function title(x) { return x ? (x.name || when(x)) : "" }                                    // a test without a name is known by its date
     function mode(x) { return x && (x.plan || x.slider) ? Tr.t(x.plan || "") + (x.slider === "best" ? " · " + Tr.t("best performance") : x.slider === "saver" ? " · " + Tr.t("power saver") : "") : Tr.t("Unknown") }
     function fanText(f) { return !f || f.state === "unknown" ? Tr.t("Not reported") : f.state === "zero" ? Tr.t("Shows 0 rpm") : Tr.line(f.end + " rpm") }
+    // fans that turned as fast before the test had no way up: said in words, not with a dash (1.44.0)
+    function fansRow(f) { return f && known(f.secs) ? ["Fans reached full speed after", Tr.line(clock(f.secs))]
+                               : f && f.state === "ok" && known(f.idle) && known(f.end) ? ["Fan speed", Tr.t("The same from the start")] : ["Fans reached full speed after", "—"] }
     function pct(x) { return x && known(x.pct) ? x.pct + "%" : "" }
     function cmpRow(label, k, u, better) { var a = cmp.a || {}, b = cmp.b || {}, f = function (v) { return known(v) ? Tr.line(Math.round(v) + u) : "" }
-                                           return [label, f(a[k]), f(b[k]), known(a[k]) && known(b[k]) ? b[k] - a[k] : "", better, u, a[k]] }
+                                           return [label, f(a[k]), f(b[k]), known(a[k]) && known(b[k]) ? Math.round(b[k]) - Math.round(a[k]) : "", better, u, a[k]] }
     readonly property var pre: d.pre || ({})
     readonly property var idle: pre.idle || ({})
     // 1.41.1: the idle temperature is watched for 15 readings; when none comes the page says so instead of waiting for ever
@@ -132,6 +135,25 @@ Item {
         if (k === "fan") return twoFans ? [src.cfan, src.gfan] : [src.fans || []]
         return cpuOn && gpuOn ? [c || [], g || []] : cpuOn ? [c || []] : [g || []]
     }
+    // everything that was read at one moment, for the pointer: the parts under load, the row of the open tab in bold. A row without any reading is left out
+    readonly property var moment: {
+        var parts = [], on = [], s = src, one = !(cpuOn && gpuOn)
+        if (cpuOn) { parts.push([Tr.t("Processor"), Tokens.cpu]); on.push("c") }
+        if (gpuOn) { parts.push([Tr.t("Graphics card"), Tokens.gpu]); on.push("g") }
+        function row(k, label, unit, c, g, warn) { return {label: Tr.t(label), unit: unit, now: chartKind === k, warn: warn || 0, vals: on.map(function (p) { return (p === "c" ? c : g) || [] })} }
+        var rows = [row("temp", "Temperature", " °C", s.line, s.gline, 90)]
+        if (gpuOn) rows.push(row("", "Hotspot", " °C", [], s.hots))
+        rows.push(row("clk", "Clock", " MHz", s.clk, s.gclk), row("pow", "Power", " W", s.pow, s.gpow))
+        if (!twoFans) rows.push({label: Tr.t("Fastest fan"), unit: " rpm", now: chartKind === "fan", vals: [s.fans || []]})
+        else if (one) rows.push({label: Tr.t("CPU fan"), unit: " rpm", now: chartKind === "fan", vals: [s.cfan]}, {label: Tr.t("GPU fan"), unit: " rpm", now: chartKind === "fan", vals: [s.gfan]})
+        else rows.push(row("fan", "Fans", " rpm", s.cfan, s.gfan))
+        if (!one && !twoFans) rows[rows.length - 1].vals.push(s.fans || [])
+        return {parts: parts, rows: rows.filter(function (r) { return r.vals.some(function (v) { return v.some(function (x) { return known(x) }) }) })}
+    }
+    // the marks (1.44.0): by hand while it runs, or found by Lmonitor (engine/coolingmarks.py)
+    readonly property var marks: running ? d.marks || [] : res ? res.marks || [] : []
+    function markName(m) { return m.title ? both(m.title) : (d.mark_names || []).indexOf(m.own) >= 0 || markKnown.indexOf(m.own) >= 0 ? Tr.t(m.own) : m.own }
+    readonly property var markKnown: ["Cooling pad on", "Back of the laptop raised", "Side panel opened", "Fan mode changed", "Room made cooler"]
     // the phases as a band behind the chart
     readonly property var phaseBand: {
         var all = chartEnd, load = Math.min(src.load_secs || 0, chartEnd)
@@ -259,7 +281,9 @@ Item {
                         Num { value: modelData.v; unit: modelData.u }
                         Text { visible: !!modelData.sub; width: parent.width; elide: Text.ElideRight; text: modelData.sub ? page.both(modelData.sub) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 } } } }
         }
-        PlainChart { objectName: "coolPlot"; width: parent.width; height: 184; reveal: page.running ? Math.min(1, page.shown / page.axis) : 1; xs: page.chartXs; span: page.chartEnd
+        PlainChart { objectName: "coolPlot"; z: 2; width: parent.width; height: 184; moment: page.moment      // (z: what stands under the pointer may reach over the lines below)
+                     marks: page.marks.map(function (m) { return {at: Math.min(1, m.at / Math.max(1, page.chartEnd)), auto: m.auto, title: page.markName(m), text: page.both(m.text)} })
+                     reveal: page.running ? Math.min(1, page.shown / page.axis) : 1; xs: page.chartXs; span: page.chartEnd
                      lo: page.scale.lo; hi: page.scale.hi; ticks: page.scale.ticks
                      level: page.chartKind === "temp" ? 90 : -1; levelColor: Tokens.danger; levelText: page.chartKind === "temp" ? Tr.line(Tr.t("90° hot")) : ""
                      warnFrom: page.chartKind === "temp" ? 90 : -1; warnText: Tr.t("Over the hot line")
@@ -272,6 +296,29 @@ Item {
                          Row { spacing: 6
                                Rectangle { width: 10; height: 10; radius: 3; color: modelData[0]; opacity: 0.8; anchors.verticalCenter: parent.verticalCenter }
                                Text { text: Tr.t(modelData[1]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 } } } }
+        Column {                                 // the marks: when, what, and what it did
+            objectName: "coolMarks"
+            visible: page.marks.length > 0; width: parent.width; spacing: 6
+            Repeater { model: page.marks
+                Rectangle {
+                    id: mr
+                    readonly property color tone: modelData.tone === "good" ? Tokens.good : modelData.tone === "warn" ? Tokens.warn : Tokens.sub
+                    width: parent.width; height: Math.max(46, mrC.height + 14); radius: 10; color: Tokens.well
+                    Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; radius: 13; color: Tokens.tint(modelData.auto ? Tokens.good : Tokens.accent, 0.18)
+                                Icon { anchors.centerIn: parent; name: modelData.auto ? "cool" : "star"; size: 14; color: modelData.auto ? Tokens.good : Tokens.accent } }
+                    Text { id: mrT; x: 50; anchors.verticalCenter: parent.verticalCenter; text: "\u2066" + page.clock(modelData.at) + "\u2069"; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
+                    Column { id: mrC; x: 100; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - mrB.width - 24; spacing: 1
+                        Text { width: parent.width; elide: Text.ElideRight; text: page.markName(modelData); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
+                        Text { width: parent.width; wrapMode: Text.WordWrap; text: page.both(modelData.text); color: modelData.tone === "good" ? Tokens.good : modelData.tone === "warn" ? Tokens.warnText : Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2 } }
+                    Pill { id: mrB; objectName: "coolMarkName"; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; small: true; icon: "edit"
+                           label: Tr.t(modelData.own ? "Change" : "What did you do?"); onClicked: markMenu.at(mrB, modelData.id, modelData.own) }
+                } }
+        }
+        Text {                                   // nobody finds a mark by himself: said once, while there is none
+            objectName: "coolMarkHint"
+            visible: page.running && page.phase < 2 && page.marks.length === 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2
+            text: Tr.t("Are you about to change something, like switching on a cooling pad? Press \"Mark now\" at that moment. Then you see what it did.")
+        }
         Rectangle {                              // what it means, in one sentence
             objectName: "coolInsight"
             readonly property string mood: page.tab ? page.tab.tone : "info"
@@ -305,6 +352,7 @@ Item {
                     Row { spacing: 6
                         Rectangle { width: 14; height: 4; radius: 2; color: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
                         Text { text: Tr.line(Tr.t(modelData[1]) + ": " + cc.names[index]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 } } } }
+            Text { objectName: "coolCmpEnds"; visible: !!cc.ch.ends; width: parent.width; wrapMode: Text.WordWrap; text: cc.ch.ends ? page.both(cc.ch.ends) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2 }
             Grid { id: ccGrid; objectName: "coolCmpCharts"; width: parent.width; columns: width >= 620 ? 2 : 1; columnSpacing: 22; rowSpacing: 18
                 Repeater { model: cc.charts
                     Column {
@@ -320,6 +368,9 @@ Item {
                                      unit: one.info[2]; names: cc.names; series: modelData.lines; colors: [Tokens.dim, cc.tone] }
                         Text { visible: modelData.none >= 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2
                                text: visible ? Tr.t(modelData.none === 0 ? "The older test did not save this." : "The newer test did not save this.") : "" }
+                        Item { objectName: "coolCmpWhy"; visible: !!modelData.why; width: parent.width; height: visible ? whyT.implicitHeight + 4 : 0      // what is different here, and why (engine CoolingWhy)
+                               Icon { y: 3; name: "info"; size: 14; color: Tokens.accent }
+                               Text { id: whyT; x: 22; width: parent.width - 22; wrapMode: Text.WordWrap; text: modelData.why ? page.both(modelData.why) : ""; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.2 } }
                     } } }
         }
     }
@@ -529,7 +580,7 @@ Item {
                 }
                 Item {
                     id: hx
-                    x: ringBox.x + ringBox.width + 26; y: 20; width: stopB.x - x - 26; height: 116
+                    x: ringBox.x + ringBox.width + 26; y: 20; width: Math.min(stopB.x, markB.visible ? markB.x : stopB.x) - x - 26; height: 116
                     Text { id: hxT; text: Tr.t("The test is running"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 12.4; font.weight: Font.DemiBold }
                     Text { x: hxT.width + 12; anchors.baseline: hxT.baseline; width: parent.width - x; elide: Text.ElideRight; text: Tr.t("Do nothing heavy on the PC until it ends"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6 }
                     Row {                                // the three phases; how long the first two take depends on the PC
@@ -552,6 +603,10 @@ Item {
                     }
                 }
                 Pill { id: stopB; objectName: "coolStop"; anchors.right: parent.right; anchors.rightMargin: 20; y: 18; height: 34; danger: true; icon: "stop"; label: Tr.t(page.phase === 2 ? "Skip the rest" : page.endless && page.secs >= 300 ? "Finish" : "Stop"); onClicked: tools.coolingStop() }
+                Pill { id: markB; objectName: "coolMark"; visible: page.phase < 2; enabled: page.d.mark_ready === true; anchors.right: parent.right; anchors.rightMargin: 20; y: 60; height: 34; icon: "star"; label: Tr.t("Mark now")
+                       onClicked: { var at = tools.coolingMark(); if (at >= 0) markMenu.at(this, at, "") } }
+                Text { visible: page.phase < 2 && !!backend.settings.mark_key; anchors.right: parent.right; anchors.rightMargin: 24; y: 101; text: "\u2066" + String(backend.settings.mark_key || "").split(/\+(?=.)/).join(" + ") + "\u2069"
+                       color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
             }
             Row {                                        // ---- both parts, live; the one not under load is there to compare
                 visible: page.running
@@ -600,8 +655,10 @@ Item {
                             Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(page.src.title || ""); color: Tokens.text; font.family: Tokens.font; font.pointSize: 12; font.weight: Font.DemiBold }
                             Text { objectName: "coolStanding"; visible: !!top.rel; text: page.vsText(top.rel); color: page.vsColor(top.rel); font.family: Tokens.fontDisplay; font.pixelSize: 26; font.weight: Font.Bold }
                             Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(page.src.text || ""); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
-                            Text { visible: !!top.rel && !top.rel.first; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
-                                   text: !top.rel ? "" : Tr.line(Tr.t("Compared with your first test in this mode") + " (" + Tr.date(top.rel.base_when, true, true) + "). " + Tr.t("A difference of up to 2 °C or 3% does not count.")) }
+                            Text { visible: !!top.rel && !!top.rel.changed; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
+                                   text: Tr.t("So it is not compared with your other tests. The marks under the chart say what the change did.") }
+                            Text { visible: !!top.rel && !top.rel.first && !top.rel.changed; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
+                                   text: !top.rel || !top.rel.base_when ? "" : Tr.line(Tr.t("Compared with your first test in this mode") + " (" + Tr.date(top.rel.base_when, true, true) + "). " + Tr.t("A difference of up to 2 °C or 3% does not count.")) }
                             Text { width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
                                    text: page.res ? Tr.line([page.title(page.res), page.kindName(page.res.kind || "cpu"), page.res.cond ? page.mode(page.res.cond) : "", page.clock(page.res.secs)].filter(function (x) { return x !== "" }).join("  ·  ")) : "" } }
                         Row { id: resActs; anchors.right: parent.right; spacing: 8
@@ -617,7 +674,7 @@ Item {
                             Rectangle { readonly property color tone: modelData.points > 0 ? Tokens.good : modelData.points < 0 ? Tokens.warn : Tokens.sub
                                 width: whyR.width + 24; height: 32; radius: 10; color: Tokens.well
                                 Row { id: whyR; anchors.centerIn: parent; spacing: 8
-                                    Text { text: Tr.line((modelData.points > 0 ? "+" : "") + modelData.points); color: parent.parent.tone; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.Bold }
+                                    Icon { anchors.verticalCenter: parent.verticalCenter; size: 14; stroke: 2.4; color: parent.parent.tone; name: modelData.points > 0 ? "check" : modelData.points < 0 ? "bang" : "dots" }
                                     Text { text: page.both(modelData.text); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; anchors.verticalCenter: parent.verticalCenter } } } }
                     }
                     Rectangle {                          // against the last similar test (by itself)
@@ -655,7 +712,7 @@ Item {
                                                            ["Power", page.watt(page.res.gpow_avg)]] : [],
                                 page.res.kind === "gpu" || page.res.kind === "both" ? [["Hotspot, highest", page.deg(page.res.spot_max)]] : [],
                                 all && page.res.cond ? [["Fans at the end", page.fanText(page.res.fan)]] : [],
-                                page.res.cond ? [["Fans reached full speed after", page.res.fan && page.known(page.res.fan.secs) ? Tr.line(page.clock(page.res.fan.secs)) : "—"],
+                                page.res.cond ? [page.fansRow(page.res.fan),
                                                  ["After 2 minutes of rest", page.res.recovery ? page.deg(page.res.recovery.to) : "—"],
                                                  ["Cooled down by", page.res.recovery && page.known(page.res.recovery.pct) ? page.res.recovery.pct + "%" : "—"]]
                                               .concat(all || page.res.kind === "both" ? [["Before the test", page.deg((page.res.cond.idle || {})[page.res.kind === "gpu" ? "g" : "c"])]] : []) : [])
@@ -793,6 +850,8 @@ Item {
                                             page.cmpRow("Processor, last minute", "cpu_end", " °C", -1), page.cmpRow("Graphics card, last minute", "gpu_end", " °C", -1),
                                             page.cmpRow("Hotspot, highest", "spot_max", " °C", -1),
                                             page.cmpRow("Processor clock at the end", "clk_end", " MHz", 1), page.cmpRow("Graphics clock at the end", "gclk_end", " MHz", 1),
+                                            // (more power is only better where the test held the temperature: then it is what the cooling carries)
+                                            page.cmpRow("Processor power use", "pow_avg", " W", cmpRows.a.held || cmpRows.b.held ? 1 : 0), page.cmpRow("Graphics card power use", "gpow_avg", " W", 0),
                                             ["Fans at the end", cmpRows.a.fan ? page.fanText(cmpRows.a.fan) : "", cmpRows.b.fan ? page.fanText(cmpRows.b.fan) : "", "", 0],
                                             ["Cooled after 2 minutes", page.pct(cmpRows.a.recovery), page.pct(cmpRows.b.recovery), "", 0]]
                                            .filter(function (x) { return x[1] !== "" || x[2] !== "" })
@@ -806,7 +865,7 @@ Item {
                                         Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.Bold
                                                readonly property bool num: typeof modelData[3] === "number"
                                                text: num ? page.sgn(modelData[3], modelData[5]) : ""
-                                               color: !num || !page.real(modelData) || (page.cmp.warn || []).length ? Tokens.sub : modelData[3] * modelData[4] > 0 ? Tokens.good : Tokens.warn } }
+                                               color: !num || modelData[4] === 0 || !page.real(modelData) || (page.cmp.warn || []).length ? Tokens.sub : modelData[3] * modelData[4] > 0 ? Tokens.good : Tokens.warn } }
                                 }
                             }
                         }
@@ -826,6 +885,36 @@ Item {
             }
             }
         }
+    }
+    PopMenu {                                    // ---- what was changed at a mark; the mark itself is there already
+        id: markMenu
+        objectName: "markMenu"
+        width: 272
+        property real mark: -1
+        property real test: 0                    // the saved test; 0 = the running or just finished one
+        property string own: ""
+        function at(it, m, name) {
+            mark = m; own = name; test = page.running || !page.res ? 0 : page.res.when; markIn.text = name !== "" && page.markKnown.indexOf(name) < 0 ? name : ""
+            owner = it; room = page.height - 16
+            var p = it.mapToItem(page, 0, it.height + 6)
+            spot = p.y; x = Math.max(8, Math.min(page.width - width - 8, p.x + it.width - width)); settle(); show()
+        }
+        property real spot: 0
+        function settle() { up = spot + height > page.height - 8; y = Math.max(8, up ? spot - height - 46 : spot) }
+        onHeightChanged: if (open) settle()
+        function give(n) { close(Motion.keys); tools.coolingMarkName(test, mark, n) }
+        Text { x: 10; width: parent.width - 20; height: 32; verticalAlignment: Text.AlignVCenter; text: Tr.t("What did you change?"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
+        Repeater { model: page.d.mark_names || []
+                   PopRow { objectName: "markRow"; text: modelData; on: markMenu.own === modelData; onClicked: markMenu.give(modelData) } }
+        Item { width: parent.width; height: 44
+            Rectangle { x: 6; y: 4; width: parent.width - 12; height: 36; radius: 10; color: Tokens.well; border.width: 1; border.color: markIn.activeFocus ? Tokens.accent : Tokens.line
+                TextInput { id: markIn; objectName: "markOwn"; x: 10; width: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; color: Tokens.text; selectionColor: Tokens.accentA(0.4); maximumLength: 40; clip: true
+                            activeFocusOnTab: true; font.family: Tokens.font; font.pixelSize: 14; transform: Scale { origin.x: markIn.width / 2; xScale: Tr.rtl ? -1 : 1 }
+                            horizontalAlignment: Tr.rtl ? TextInput.AlignRight : TextInput.AlignLeft
+                            onAccepted: if (text.trim() !== "") markMenu.give(text)
+                            Text { visible: markIn.text === ""; anchors.fill: parent; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft
+                                   text: Tr.t("Something else: write it, then Enter"); color: Tokens.dim; font: markIn.font } } } }
+        PopRow { objectName: "markGone"; icon: "trash"; danger: true; text: "Remove this mark"; onClicked: { markMenu.close(Motion.keys); tools.coolingMarkRemove(markMenu.test, markMenu.mark) } }
     }
     PopMenu {                                    // ---- everything a saved test can do: the right mouse button on it, or the Menu key (as on Sessions)
         id: testMenu

@@ -37,6 +37,7 @@ import threading
 import time
 from ctypes import wintypes
 from lmonitor.engine.base import Logger, Paths, write_file
+from lmonitor.engine.coolingmarks import CoolingMarks
 from lmonitor.engine.coolingsmart import CoolingSmart
 from lmonitor.engine.coolingview import CoolingView
 
@@ -297,6 +298,7 @@ class CoolingTest:
         # [secs, c_temp, c_clk, c_pow, c_use, g_temp, fan, g_heat, g_clk, g_pow, g_use, g_hot (hot spot), the part of the processor's full load,
         #  the processor's fan, the graphics card's fan]
         self.rows = []
+        self.marks = []             # 1.44.0: [{at, auto, name}]: a moment something changed (CoolingMarks)
         self.limits = {}            # {cpu / gpu: °C}: the parts' own heat limits, when the hardware tells them
         self.reason = ""            # why it stopped early
         self.result = None
@@ -320,7 +322,7 @@ class CoolingTest:
             self._seen = {}
             self.name = (name or "").strip()[:40]          # "" = the page shows its date
             self.t0 = time.monotonic() if now is None else now
-            self.rows, self.reason, self.result = [], "", None
+            self.rows, self.marks, self.reason, self.result = [], [], "", None
             self._hot_at, self.load.ease = None, self.START
             self.state = "running"
         try:
@@ -346,8 +348,49 @@ class CoolingTest:
         if self.endless:
             return None, False
         if self.smart and self.phase == "steady":
-            return max(0, max(CoolingSmart.MIN, self._steady + CoolingSmart.HOLD) - s) + after, False
+            return max(0, min(self.limit, max(CoolingSmart.MIN, self._steady + CoolingSmart.HOLD, self._after_mark())) - s) + after, False
         return max(0, self.limit - s) + after, self.smart
+
+    def _after_mark(self):
+        """The second up to which the test goes on because of a mark by hand: what it did needs time to show."""
+        return max((m["at"] + CoolingMarks.AFTER for m in self.marks if not m.get("auto")), default=0)
+
+    # ---- marks (1.44.0)
+    def mark(self, name=""):
+        """This moment of the load, marked by hand -> its "at"; None when it is not under load (or full)."""
+        if self.state != "running" or self.phase == "cool" or not self.rows or sum(1 for m in self.marks if not m.get("auto")) >= CoolingMarks.MOST:
+            return None
+        at = self.rows[-1][0]
+        if any(m["at"] == at for m in self.marks):          # pressed twice within one reading: the same moment
+            return at
+        with self.lock:
+            self.marks = sorted(self.marks + [{"at": at, "auto": False, "name": str(name).strip()[:CoolingMarks.NAME]}], key=lambda m: m["at"])
+        return at
+
+    def mark_edit(self, when, at, name=None):
+        """Names a mark (name "": without one) or takes it away (None). when: the saved test; 0: the running or just finished one."""
+        def edit(marks):
+            if name is None:
+                return [m for m in marks if m["at"] != at]
+            return [dict(m, name=str(name).strip()[:CoolingMarks.NAME]) if m["at"] == at else m for m in marks]
+        if not when and self.state == "running":
+            with self.lock:
+                self.marks = edit(self.marks)
+            return
+        when = when or (self.result or {}).get("when")
+        try:
+            items = self._read()
+        except (OSError, ValueError):
+            return Logger.error("cooling test mark")
+        for x in items + ([self.result] if self.result else []):
+            if x.get("when") == when and x.get("marks"):
+                x["marks"] = edit(x["marks"])
+                if name is None and x.get("rel") and x.get("score") is not None:       # it may be like the others now
+                    x["rel"] = self._rel(x)
+        try:
+            write_file(self.path, json.dumps(items))
+        except Exception:
+            Logger.error("cooling test mark")
 
     def stop(self, reason="user"):
         if self.state == "running" and self.phase == "cool":        # the load is over: the result counts, the cool-down does not
@@ -402,6 +445,9 @@ class CoolingTest:
             lost = any(self.kind in (k, "both") and s - self._seen.get(k, 0.0) >= self.LOST for k in ("cpu", "gpu"))
             if self.kind != "gpu":
                 self._ease(ct)
+            if len(self.rows) % 5 == 0:
+                with self.lock:
+                    CoolingMarks.add_auto(self.marks, self.rows[-150:], self.kind)
             hot = ct is not None and ct >= self.CPU_STOP
             self._hot_at = None if not hot else s if self._hot_at is None else self._hot_at
             if hot and (self.kind == "gpu" or (ct >= self.CPU_MAX and s > self._hot_at) or s - self._hot_at >= self.HOT_FOR):
@@ -451,7 +497,7 @@ class CoolingTest:
         elif self._steady is not None and near and max(near) > 8 * CoolingSmart.SLOPE:
             self._steady = None                 # it moves again (a clock or a fan changed)
         self.phase = "steady" if self._steady is not None else "warm"
-        return (self.smart and s >= CoolingSmart.MIN and self._steady is not None and s - self._steady >= CoolingSmart.HOLD
+        return (self.smart and s >= max(CoolingSmart.MIN, self._after_mark()) and self._steady is not None and s - self._steady >= CoolingSmart.HOLD
                 and CoolingSmart.plateau(self.rows, cols))
 
     def _end(self, reason):
@@ -493,6 +539,7 @@ class CoolingTest:
                  recovery=CoolingSmart.recovery(self.rows, self.cool, idle, i))
         if r["limits"]:
             r["throttled"] = any(x["cause"] in ("heat", "held") for x in r["limits"])
+        r["marks"] = CoolingMarks.done(self.marks, self.rows, self.kind)
         full = self.rows + self.cool
         r["chart"] = CoolingView.facts(self.rows, self.kind, self._steady, True, self.limits)      # the numbers around its chart
         step = max(1, -(-len(full) // self.LINE))
@@ -500,12 +547,19 @@ class CoolingTest:
         cut = lambda k: [None if x[k] is None else round(x[k], 1) for x in kept]
         r["line"] = {"c": cut(1) if self.kind != "gpu" else [], "g": cut(5) if self.kind != "cpu" else [],
                      # 1.42.0: a saved test opens again with its whole chart
-                     "t": cut(0), "clk": cut(2), "pow": cut(3), "gclk": cut(8), "gpow": cut(9), "fan": cut(6), "cfan": cut(13), "gfan": cut(14), "steady": self._steady,
+                     "t": cut(0), "clk": cut(2), "pow": cut(3), "gclk": cut(8), "gpow": cut(9), "fan": cut(6), "cfan": cut(13), "gfan": cut(14), "hot": cut(11) if self.kind != "cpu" else [], "steady": self._steady,
                      "span": full[-1][0] if full else 0, "load": self.rows[-1][0] if self.rows else 0}
         if r["reason"] == "" and r["score"] is not None:
-            r["rel"] = CoolingSmart.relative(r, self.first(r))
-            if r["rel"].get("first") and any(x.get("kind") == r.get("kind") and not x.get("reason") and not CoolingSmart.same_load(x, r) for x in self.load_all()):
-                r["rel"]["renewed"] = True      # not this PC's first one: the older ones ran with another load
+            r["rel"] = self._rel(r)
+
+    def _rel(self, r):
+        """How it stands to this PC's first test like it. One in which the cooling was changed on the way is like no other."""
+        if CoolingMarks.changed(r):
+            return {"score": 100, "first": False, "changed": True, "kind": r.get("kind") or "cpu", "base_when": None, "parts": []}
+        rel = CoolingSmart.relative(r, self.first(r))
+        if rel.get("first") and any(x.get("kind") == r.get("kind") and not x.get("reason") and not CoolingSmart.same_load(x, r) for x in self.load_all()):
+            rel["renewed"] = True               # not this PC's first one: the older ones ran with another load
+        return rel
 
     def first(self, r):
         """This PC's first saved test under the same conditions as `r` (None: `r` is the first)."""

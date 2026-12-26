@@ -670,7 +670,9 @@ class PartGrades:
                               ["the %s gets hotter than before" % n_en, "%s داغ‌تر از قبل می‌شود" % n_fa], "cooling_test"))
             else:
                 rules.append(("A", ["With the same work it is as cool as in its first week.", "با همان کار، به خنکی هفته‌ی اولش است."], None, None))
-        if vs is not None and vs["tone"] == "base" and not too_hot:
+        if vs is not None and vs.get("changed"):        # the cooling was changed on the way: it says nothing about this PC over time
+            pass
+        elif vs is not None and vs["tone"] == "base" and not too_hot:
             rules.append((None, ["One cooling test so far. The next one is compared with it.", "تا حالا یک آزمون خنک‌کننده گرفته‌ای. بعدی با آن مقایسه می‌شود."], None, None))
         elif vs is not None and not too_hot:    # the baseline itself says nothing about good or bad: no grade
             g = {"good": "A", "same": "A", "warn": "C" if vs["n"] >= 20 else "B"}.get(vs["tone"])

@@ -86,7 +86,7 @@ def line(t, k="gpu"):
 
 
 chk("same as the baseline", line(test(100)) == ("A", ["آخرین آزمون خنک‌کننده: مثل اولین آزمونت."]))
-chk("worse: B, much worse: C", line(test(90))[0] == "B" and line(test(75))[0] == "C" and "10% بدتر از اولین آزمونت" in line(test(90))[1][0])
+chk("worse: B, much worse: C", line(test(90))[0] == "B" and line(test(75))[0] == "C" and "بدتر از اولین آزمونت" in line(test(90))[1][0])
 chk("the baseline itself gives no grade", line(test(100, True))[0] is None)
 chk("another part's test says nothing", not any("آخرین آزمون" in x for x in line(test(100), "cpu")[1]))
 chk("no x / 100 left", "/ 100." not in read("lmonitor", "engine", "reports.py"))

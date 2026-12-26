@@ -162,6 +162,11 @@ class CoolingSmart:
 
     # ---- the result
     @staticmethod
+    def gap(a, b):
+        """b - a in whole degrees, as the two numbers stand on the page: 67 and 72 are 5 apart, also when they were 67.4 and 71.8."""
+        return round(b) - round(a)
+
+    @staticmethod
     def _avg(v):
         v = [x for x in v if x is not None]
         return sum(v) / len(v) if v else None
@@ -287,6 +292,9 @@ class CoolingSmart:
         if bool(a.get("endless")) != bool(b.get("endless")) or bool(a.get("smart")) != bool(b.get("smart")):
             out.append(["They ended in different ways (by themselves, after five minutes, or by hand).",
                         "یک جور تمام نشدند (خودکار، بعد از 5 دقیقه، یا با دست)."])
+        from lmonitor.engine.coolingmarks import CoolingMarks          # (it builds on this module)
+        if CoolingMarks.changed(a) or CoolingMarks.changed(b):
+            out.append(["The cooling was changed in the middle of one of them (see its marks).", "وسط یکی از آن‌ها چیزی در خنک‌کنندگی عوض شد (علامت‌هایش را ببین)."])
         ca, cb = a.get("cond"), b.get("cond")
         if not ca or not cb:
             if ca or cb or not (a.get("smart") or b.get("smart")):
@@ -333,11 +341,11 @@ class CoolingSmart:
 
         def add(k, points, en, fa):
             parts.append({"k": k, "points": points, "text": [en, fa]})
-        diffs = [(r[k] - base[k], n) for k, n in (("cpu_end", "cpu"), ("gpu_end", "gpu"))
+        diffs = [(r[k] - base[k], cls.gap(base[k], r[k])) for k, n in (("cpu_end", "cpu"), ("gpu_end", "gpu"))
                  if r.get("kind") in (n, "both") and r.get(k) is not None and base.get(k) is not None]
-        dt = max(diffs)[0] if diffs else None
+        dt, shown = max(diffs) if diffs else (None, None)
         if dt is not None:
-            n = 0 if abs(dt) <= cls.SAME_TEMP else abs(round(dt))         # within the noise: no points
+            n = 0 if abs(dt) <= cls.SAME_TEMP else abs(shown)             # within the noise: no points
             add("temp", clamp(-2 * dt, 40) if n else 0, "%d° %s when fully busy" % (n, "hotter" if dt > 0 else "cooler") if n else "About as warm when fully busy",
                 "%d درجه %s موقع کار سنگین" % (n, "داغ‌تر" if dt > 0 else "خنک‌تر") if n else "موقع کار سنگین تقریباً همان دما")
         keep = []
@@ -351,6 +359,8 @@ class CoolingSmart:
             n = 0 if abs(d) < cls.SAME_PCT else abs(round(d))
             add("keep", clamp(d, 25) if n else 0, "%d%% %s clock and power kept" % (n, "more" if d > 0 else "less") if n else "About the same clock and power kept",
                 "%d%% کلاک و مصرف برق %s" % (n, "بیشتر" if d > 0 else "کمتر") if n else "تقریباً همان کلاک و مصرف برق")
+            if n and (r.get("held") or base.get("held")):
+                parts[-1]["text"] = ["%d%% %s power at the same temperature" % (n, "more" if d > 0 else "less"), "%d%% برق %s در همان دما" % (n, "بیشتر" if d > 0 else "کمتر")]
         fa_, fb = r.get("fan") or {}, base.get("fan") or {}
         if fa_.get("state") == "ok" and fb.get("state") == "ok" and fa_.get("end") and fb.get("end"):
             d = (fa_["end"] / fb["end"] - 1) * 100
@@ -368,9 +378,12 @@ class CoolingSmart:
     def standing(cls, rel):
         """A score against the baseline in plain words: {tone: good / warn / same / base, text: [en, fa], short: [en, fa],
         n}. The rule of verdict(): when the heat and the kept speed are within the noise, or the score is under 3 % away,
-        it is the same as the baseline."""
+        it is the same as the baseline. n: the points it is away. They add up different things (degrees, power, cooling
+        down), so they are never shown as a percent (1.44.0: "21% better" beside "about as cool")."""
         if not rel:
             return None
+        if rel.get("changed"):
+            return {"tone": "base", "n": 0, "changed": True, "text": ["Something was changed during this test", "وسط این آزمون چیزی عوض شد"], "short": ["Changed on the way", "تغییر وسط آزمون"]}
         en, fa = cls.FIRST.get(rel.get("kind"), cls.FIRST[None])       # which first test: one of the same kind, said so
         if rel.get("first") and rel.get("renewed"):
             return {"tone": "base", "n": 0, "text": ["This test is more accurate now. Later ones compare to it", "این آزمون دقیق‌تر شده؛ بعدی‌ها با همین مقایسه می‌شوند"], "short": ["New start", "شروع تازه"]}
@@ -386,8 +399,8 @@ class CoolingSmart:
                     ["Not a fair comparison: the PC started cooler", "مقایسه‌ی منصفانه‌ای نیست: کامپیوتر از اول خنک‌تر بود"],
                     "short": ["Started warmer", "شروع گرم‌تر"] if d < 0 else ["Started cooler", "شروع خنک‌تر"]}
         if d > 0:
-            return {"tone": "good", "n": n, "text": ["%d%% better than your first %s" % (n, en), "%d%% بهتر از اولین آزمون%s" % (n, fa)], "short": ["%d%% better" % n, "%d%% بهتر" % n]}
-        return {"tone": "warn", "n": n, "text": ["%d%% worse than your first %s" % (n, en), "%d%% بدتر از اولین آزمون%s" % (n, fa)], "short": ["%d%% worse" % n, "%d%% بدتر" % n]}
+            return {"tone": "good", "n": n, "text": ["Better than your first %s" % en, "بهتر از اولین آزمون%s" % fa], "short": ["Better", "بهتر"]}
+        return {"tone": "warn", "n": n, "text": ["Worse than your first %s" % en, "بدتر از اولین آزمون%s" % fa], "short": ["Worse", "بدتر"]}
 
     FIRST = {None: ("test", "ت"), "cpu": ("processor test", " پردازنده"), "gpu": ("graphics card test", " کارت گرافیک"), "both": ("test of both parts", " «هر دو»")}
 
@@ -410,15 +423,16 @@ class CoolingSmart:
     def verdict(cls, a, b, fair=True):
         """Two tests in one plain sentence, b (the newer one) against a: {tone: good / warn / same, text: [en, fa]}, None
         without a temperature in both. The same rule as Sessions: up to 2 °C / under 3 % is about the same."""
-        dt = [b[k] - a[k] for k in ("cpu_end", "gpu_end") if a.get(k) is not None and b.get(k) is not None]
+        dt = [(b[k] - a[k], cls.gap(a[k], b[k])) for k in ("cpu_end", "gpu_end") if a.get(k) is not None and b.get(k) is not None]
         if not dt:
             return None
-        t = max(dt, key=abs)
+        t, shown = max(dt, key=lambda x: abs(x[0]))
         keep = [(b[k] / a[k] - 1) * 100 for k in ("pow_avg" if a.get("held") or b.get("held") else "clk_end", "gclk_end") if a.get(k) and b.get(k)]
         k = sum(keep) / len(keep) if keep else 0.0
         warm, cool = t > cls.SAME_TEMP, t < -cls.SAME_TEMP
         fast, slow = k >= cls.SAME_PCT, k <= -cls.SAME_PCT
-        n, m = abs(round(t)), abs(round(k))
+        n, m = abs(shown), abs(round(k))
+        held = a.get("kind") != "gpu" and bool(a.get("held") or b.get("held"))         # then k is power, not speed (1.44.0)
         if not fair:
             how = ("about as warm", "تقریباً به همان گرمی") if not (warm or cool) else \
                 ("%d° %s" % (n, "hotter" if warm else "cooler"), "%d درجه %s" % (n, "داغ‌تر" if warm else "خنک‌تر"))
@@ -428,6 +442,9 @@ class CoolingSmart:
         if started and (warm or cool) and (started > 0) == warm:
             return {"tone": "same", "text": ["The newer test was %d° %s, but the PC was already %s at the start. So it says little about the cooling." % ((n, "hotter", "warmer") if warm else (n, "cooler", "cooler")),
                                              "آزمون تازه‌تر %d درجه %s بود، ولی کامپیوتر از اول هم %s بود. پس چیز زیادی درباره‌ی خنک‌کننده نمی‌گوید." % ((n, "داغ‌تر", "گرم‌تر") if warm else (n, "خنک‌تر", "خنک‌تر"))]}
+        if held and (fast or slow) and not (warm if fast else cool):
+            return {"tone": "good" if fast else "warn", "text": ["The cooling got %s: the newer test carried %d%% %s power at %s temperature." % (*(("better", m, "more") if fast else ("weaker", m, "less")), "a lower" if cool else "a higher" if warm else "the same"),
+                                                                 "خنک‌کننده %s شده: آزمون تازه‌تر در %s %d%% برق %s را جواب داد." % ("بهتر" if fast else "ضعیف‌تر", "دمای پایین‌تر" if cool else "دمای بالاتر" if warm else "همان دما", m, "بیشتر" if fast else "کمتر")]}
         if warm and fast:
             return {"tone": "same", "text": ["%d° hotter, but also %d%% faster. More work makes more heat, so this is normal." % (n, m),
                                              "%d درجه داغ‌تر، ولی %d%% هم سریع‌تر. کار بیشتر گرمای بیشتری می‌سازد؛ پس عادی است." % (n, m)]}
@@ -473,9 +490,18 @@ class CoolingSmart:
         if t is None or t0 is None:
             return None
         we, wf = {"cpu": ("The processor was ", "پردازنده "), "gpu": ("The graphics card was ", "کارت گرافیک ")}.get(who, ("", ""))
-        d, gap = round(t - t0), (r.get("when") or 0) - (old.get("when") or 0)
+        d, gap = cls.gap(t0, t), (r.get("when") or 0) - (old.get("when") or 0)
         en, fa = cls.ago(gap)
         if abs(t - t0) <= cls.SAME_TEMP:
+            part = who or cls.main(r)[2]                                # the same heat: then the work it could do counts
+            held = part == "cpu" and bool(r.get("held") or old.get("held"))
+            k = "pow_avg" if held else "clk_end" if part == "cpu" else "gclk_end"
+            k = (r[k] / old[k] - 1) * 100 if r.get(k) and old.get(k) else 0
+            if abs(k) >= cls.SAME_PCT:
+                n, up = abs(round(k)), k > 0
+                return {"tone": "good" if up else "warn",
+                        "text": ["The same temperature as %s, but with %d%% %s. So it cooled %s." % (en, n, ("more " if up else "less ") + "power" if held else ("higher " if up else "lower ") + "clock", "better" if up else "less well"),
+                                 "همان دمای %s، ولی با %s %d%% %s. یعنی %s خنک کرد." % (fa, "مصرف برق" if held else "کلاک", n, "بیشتر" if up else "کمتر", "بهتر" if up else "کمتر")]}
             return {"tone": "same", "text": ["About as cool as %s, in the same mode." % en, "تقریباً به خنکیِ %s، در همان حالت." % fa]}
         warm = None if idle is None or idle0 is None else idle - idle0
         if d > 0:
