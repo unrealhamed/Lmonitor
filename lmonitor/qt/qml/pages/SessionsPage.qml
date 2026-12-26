@@ -97,10 +97,10 @@ Item {
         // while sessions are picked it is ticked, while comparing it stays as it is: the menu has the lines of that mode
         if (selecting) { if (!picked[id]) togglePick(id) }
         else if (!comparing) sel = id
-        sesMenu.at(it, mx, my)
+        sesMenu.openAt(it, mx, my)
     }
     property var menuGame: null             // ... or the game it is about (the picker, a game in its list): the opened session stays
-    function gameRowMenu(gr, it, mx, my) { if (!gr || !gr.sessions || !gr.sessions.length) return; menuGame = gr; sesMenu.at(it, mx, my) }
+    function gameRowMenu(gr, it, mx, my) { if (!gr || !gr.sessions || !gr.sessions.length) return; menuGame = gr; sesMenu.openAt(it, mx, my) }
     function pick(id) {
         if (!comparing) { sel = id; return }
         if (id === sel) return
@@ -442,16 +442,7 @@ Item {
     PopMenu {                                                // ---- everything a session can do: the right mouse button on it (list or report), or the Menu key
         id: sesMenu
         objectName: "sessionMenu"
-        width: 256
-        // where the mouse is; upwards when there is no room below
-        function at(it, mx, my) {
-            owner = listCard; room = page.height - 16
-            var p = it.mapToItem(page, mx, my)
-            spot = p.y; x = Math.max(8, Math.min(page.width - width - 8, p.x)); settle(); show()
-        }
-        property real spot: 0
-        function settle() { up = spot + height > page.height - 8; y = Math.max(8, up ? spot - height : spot) }
-        onHeightChanged: if (open) settle()           // its lines have a height only once it is shown
+        width: 256; area: page; owner: listCard
         function pick(f) { close(Motion.keys); gameMenu.close(false); f() }
         readonly property bool forGame: page.menuGame !== null
         readonly property bool plain: !forGame && !page.selecting && !page.comparing

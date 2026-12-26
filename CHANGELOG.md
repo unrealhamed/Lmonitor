@@ -36,6 +36,11 @@ What changed in each version of Lmonitor, newest first, in short.
 - About: What's new and the tour are here, and only here
 - Optimizer: "Changes so far" is on the left, under the power mode; the lists stay as they are while Windows is read again
 - Fixed: in Persian, the Optimizer named its list of changes in two different ways
+- Fixed: a cooling test that ended while you were on another page now shows its result when you come back
+- Fixed: during a cooling test, a click on a saved test put its chart in the place of the running one. The saved tests are away until the test ends
+- Fixed: a cooling test that is saved in the same moment you tag or delete another one can no longer lose that change
+- PC check: saving a report no longer says "Checking..."
+- Cooling test: two values of a result no longer touch in a small window
 - Lighter: slow lines (network, the last minute) are drawn about 30 times a second instead of 47
 - Cooling test page: lighter. It no longer builds the saved tests and the open result again every second (a click in that moment could be lost), and a running test draws its chart with about a third less work
 - PC check: the cards are built once for a check, not with every step of it

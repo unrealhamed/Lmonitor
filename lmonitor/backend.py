@@ -811,7 +811,7 @@ class Backend:
         return self._cool_list[1]
 
     def cooling_compare(self, *whens):
-        """Two saved tests side by side, the older one first: {a, b, diff, warn: [pairs of texts]}.
+        """Two saved tests side by side, the older one first: {a, b, warn: [pairs of texts], chart, verdict}.
         Three or four of the same kind (1.44.0): {items, warn, chart, verdict}; {0}... in a text = the name of that test."""
         items = {x.get("when"): x for x in self.cooling_test.load_all()}
         whens = sorted(set(whens))
@@ -831,7 +831,7 @@ class Backend:
         a, b = tests
         # one scale for both scores: the newer against the older when they are alike, else none
         warn = CoolingSmart.differs(a, b)
-        return {"a": self._cooling_item(a), "b": self._cooling_item(b), "diff": CoolingTest.compare(a, b), "warn": warn,
+        return {"a": self._cooling_item(a), "b": self._cooling_item(b), "warn": warn,
                 "chart": CoolingWhy.add(CoolingTest.overlay(a, b), a, b), "verdict": CoolingSmart.verdict(a, b, fair=not warn)}
 
     _cool_last_c = None
@@ -926,7 +926,6 @@ class Backend:
         last = (ct.cool or ct.rows or [None])[-1]
         res = ct.result
         words = self._cooling_words(res)
-        saved = self._cooling_saved()
         snap = self.telemetry.snap or {}
         rows = ct.rows
         # the numbers and the sentence around the chart: of the load so far, or of the finished test
@@ -943,13 +942,12 @@ class Backend:
         shown = rows[::step] + (rows[-1:] if (len(rows) - 1) % step else [])
         cut = lambda i: [r[i] for r in shown]
         left, most = ct.left()
-        return {"state": ct.state, "kind": ct.kind, "secs": round(ct.secs()), "total": CoolingSmart.MAX, "name": ct.name, "endless": ct.endless,
+        return {"state": ct.state, "kind": ct.kind, "secs": round(ct.secs()), "endless": ct.endless,
                 "axis": rows[-1][0] + left if rows and left is not None and not most else None, "fan_full": self.fan_full(),
                 "phase": ct.phase, "left": left, "left_most": most, "steady": ct._steady, "load_secs": ct.rows[-1][0] if ct.rows else 0,
-                "pre": self.precheck.state(), "tags": list(CoolingSmart.TAGS), "remind": bool(self.settings.data.get("cool_remind")),
+                "tags": list(CoolingSmart.TAGS), "remind": bool(self.settings.data.get("cool_remind")),
                 "has_temp": snap.get("c_temp") is not None, "has_gpu_temp": snap.get("g_temp") is not None,
                 "cpu_name": self.clean_cpu(self._cpu_name() or ""), "gpu_name": self.clean_gpu(self._gpu_name() or ""), "heavy": FmaKernel.get() is not None,
-                "battery": on_battery() is True,
                 "live": None if last is None else {"c_temp": last[1], "c_clk": last[2], "c_pow": last[3],
                                                    "c_use": last[4], "g_temp": last[5],
                                                    "g_clk": last[8], "g_pow": last[9], "g_use": last[10], "g_spot": last[11] if len(last) > 11 else None},
@@ -960,8 +958,7 @@ class Backend:
                 "span": rows[-1][0] if rows else 0,
                 "result": self._cooling_item(res) if res else None,
                 "against": CoolingSmart.against(res, prev) if res and res.get("cond") else None, "title": words[0] if words else "", "text": words[1] if words else "",
-                "prev": prev, "vs": CoolingTest.compare(prev, res) if prev else None,
-                "saved": saved, "stop": [CoolingTest.CPU_STOP, CoolingTest.GPU_STOP]}
+                "saved": self._cooling_saved()}
 
     # ---- why a reading shows "--" (1.41.0, engine.Missing)
     def missing_facts(self):
@@ -2305,8 +2302,7 @@ class Backend:
     def slowdown_sensors(self):
         """What the slowdown check takes from the readings Lmonitor already has (no extra reads)."""
         s = self.telemetry.snap or {}
-        return {"c_temp": s.get("c_temp"), "g_temp": s.get("g_temp"), "g_use": s.get("g_use"),
-                "gpu_thermal": self.gpu.thermal}
+        return {"c_temp": s.get("c_temp"), "g_temp": s.get("g_temp"), "gpu_thermal": self.gpu.thermal}
 
     def slowdown_start(self):
         sd = self.slowdown
@@ -2423,15 +2419,10 @@ class Backend:
 
     def tools_reports(self):
         rp = self.reports
-        rep = rp.report
         sd = self.slowdown
-        out = {"busy": rp.busy, "last": rp.last, "folder": rp.folder(), "built": rep is not None,
-               "slow": dict(sd.result or {}, busy=sd.busy, has=sd.result is not None, when=self._when(sd.when))}
-        if rep:                                  # 1.41.0: no 0-100 score any more (the part grades say it)
-            out.update({"generated": self._when(rep["generated"]), "sessions": len(rep["sessions"]),
-                        "changes": len(rep["changes"])})
+        out = {"busy": rp.busy, "checking": rp.checking, "last": rp.last,
+               "slow": dict(sd.result or {}, busy=sd.busy, has=sd.result is not None)}
         # the full scan: its time (under the header button) and whether it runs now (by hand or by itself)
-        out["scan_time"] = self._when(self.scanner.when) if self.scanner.when else ""
         out["scan_t"] = self.scanner.when or 0
         out["scanning"] = bool(self.scanner.running)
         out["has_scan"] = self.scanner.when is not None

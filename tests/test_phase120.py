@@ -37,16 +37,16 @@ t = Tools.__new__(Tools)
 Tools.__init__(t, Fake(), None)
 told = []
 t.coolingSavedChanged.connect(lambda: told.append("saved")); t.coolingPreChanged.connect(lambda: told.append("pre"))
-st = {"saved": [{"when": 1}], "pre": {}, "state": "idle"}
+st = {"saved": [{"when": 1}], "state": "idle"}
 t._split_cooling(st)
-t._split_cooling({"saved": [{"when": 1}], "pre": {}})
+t._split_cooling({"saved": [{"when": 1}]})
 chk("the list is told once and leaves the state", told == ["saved"] and st == {"state": "idle"} and t.coolingSaved == [{"when": 1}])
 Fake.precheck.feed({"c_temp": 50, "g_temp": 40, "c_use": 2}, 1.0)
 t._poll_pre(); t._poll_pre()
 chk("the ready check has its own signal", told == ["saved", "pre"] and t.coolingPre["idle"]["c"] == 50)
 
 class Rep:
-    report = busy = last = None
+    report = busy = last = checking = None
     folder = staticmethod(lambda: "")
 class No:
     result = busy = when = running = None
@@ -132,5 +132,29 @@ chk("Overlay: a setting is told before the thread reads again", brp.index("self.
 chk("Overlay: the graph of a minute draws ten pictures a second, not sixty", "hud.visible && !hud.slow" in yq("components", "GraphHud.qml"))
 real._watch, real._watch_t, real.off_now = None, 0.0, frozenset({"g_use"})
 chk("Overlay: what was off before it was switched off is not shown as now", real.overlay_view({}, simple=True)["off"] == [])
+# ---- the second pass over the Hardware group
+import threading, time
+ct2 = E.CoolingTest(os.path.join(tempfile.mkdtemp(), "cooling_tests.json"))
+for i in range(4): ct2.save(test(float(i), "t%d" % i))
+real_load = ct2.load_all
+ct2.load_all = lambda: (real_load(), time.sleep(0.05))[0]                  # wide enough for two threads to meet
+ts = [threading.Thread(target=f) for f in (lambda: ct2.save(test(9.0, "new")), lambda: ct2.tag(1.0, "After cleaning"), lambda: ct2.delete(2.0))]
+[x.start() for x in ts]; [x.join() for x in ts]
+left = real_load()
+chk("saving, tagging and deleting at once: no change is lost", sorted(x["when"] for x in left) == [0.0, 1.0, 3.0, 9.0] and next(x for x in left if x["when"] == 1.0).get("tags") == ["After cleaning"])
+class Bk2:
+    cooling_test = E.CoolingTest(path)
+t2 = Tools.__new__(Tools); Tools.__init__(t2, Bk2(), None)
+chk("no test yet: nothing to show", t2.coolingUnseen() is False)
+Bk2.cooling_test.result = {"score": 80}
+chk("a test that ended elsewhere is shown once", [t2.coolingUnseen(), t2.coolingUnseen()] == [True, False])
+Bk2.cooling_test.result = {"score": 80}
+chk("... and the next one again", t2.coolingUnseen() is True)
+c, r = pg("CoolingTestPage.qml"), pg("ReportsPage.qml")
+chk("a running test keeps its own chart: the saved ones are away and do not open", "if (running) return" in c[c.index("function openSaved("):][:120] and "visible: !page.running" in c[c.index("id: lower\n"):][:80])
+chk("one chart at a time", c.count("sourceComponent: TestChart {}") == 2 and "active: page.running;" in c and "active: page.inner &&" in c)
+chk("saving a report is not a check", "d.checking === true" in r and "scanning === true || busy" not in r and b.tools_reports()["checking"] is None)
+pages = [open(os.path.join(ROOT, "lmonitor", "qt", "qml", *x), encoding="utf-8").read() for x in (("pages", "CoolingTestPage.qml"), ("pages", "SessionsPage.qml"))]
+chk("a right-click menu finds its place in one way", "function openAt(" in open(os.path.join(ROOT, "lmonitor", "qt", "qml", "components", "PopMenu.qml"), encoding="utf-8").read() and not any("function settle(" in p for p in pages))
 print("ALL OK" if not bad else "%d FAILED" % bad)
 sys.exit(1 if bad else 0)

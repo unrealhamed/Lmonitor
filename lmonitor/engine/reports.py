@@ -244,6 +244,7 @@ class Reports:
         self.system = lambda: None          # the backend gives "This PC" (hardware, sensors)
         self.report = None
         self.busy, self.version, self.last = False, 0, None
+        self.checking = False               # the check of the PC check page runs (Tools.pcCheck)
 
     @staticmethod
     def folder():

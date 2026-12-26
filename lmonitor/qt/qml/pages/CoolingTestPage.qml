@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Lmonitor
 import "../components"
+import "../yourpc/fmt.js" as F
 
 // Hardware > PC cooling. The test first; under the "ready?" card, does this PC still cool as at first (components/CoolingNow.qml,
 // 1.42.0), beside the saved tests. The cooling test (1.41.0; smart since 1.41.1, engine/coolingtest.py + coolingsmart.py): a full load on the
@@ -31,11 +32,12 @@ Item {
     property bool showRes: false
     readonly property bool inner: showRes && !running && res !== null
     function innerBack() { showRes = false; seen = null; flick.contentY = openedAt; openedAt = 0 }
-    onRunningChanged: { axis = axisTo; seen = null; openedAt = 0; showRes = !running && !!d.result; flick.contentY = 0 }
+    onRunningChanged: { axis = axisTo; seen = null; openedAt = 0; showRes = !running && !!d.result; flick.contentY = 0; if (showRes) tools.coolingUnseen() }
     // a saved test, opened again from the list below (null: the test that just ended)
     property var seen: null
     property real openedAt: 0                    // where the list stood: Back returns there
     function openSaved(w) {
+        if (running) return                      // the chart belongs to the running test
         var x = tools.coolingOpen(w)
         if (!x.result) return
         if (!inner) openedAt = flick.contentY
@@ -49,7 +51,8 @@ Item {
     // 1.41.1: a part that cannot be tested here (no temperature) is not left picked: the first that can is
     function fixKind() { if (!can(kind)) kind = can("cpu") ? "cpu" : can("gpu") ? "gpu" : kind }
     onDChanged: { fixKind(); if (seen) { var x = tools.coolingOpen(seen.result.when); if (x.result) seen = x; else innerBack() } }
-    Component.onCompleted: fixKind()
+    // a test that ended while another page was open: its result, or why it stopped, stands here once
+    Component.onCompleted: { fixKind(); if (!running && d.result && tools.coolingUnseen()) showRes = true }
     property var picks: []                       // two to four saved tests of one kind to compare (their "when")
     property bool comparing: false               // "Compare" mode: pick them
     readonly property string pickKind: { var x = saved.filter(function (t) { return t.when === page.picks[0] })[0]; return x ? x.kind || "cpu" : "" }
@@ -74,28 +77,26 @@ Item {
     function endSelect() { selecting = false; picked = ({}) }
     function endCompare() { comparing = false; picks = [] }
     property var menuOf: null                    // the saved test whose menu is open
-    function rowMenu(x, it, mx, my) { if (selecting || comparing) return; menuOf = x; testMenu.at(it, mx, my) }
-    function known(v) { return v !== null && v !== undefined && !isNaN(v) }
-    function deg(v) { return known(v) ? Tr.line(Math.round(v) + " °C") : "—" }
-    function mhz(v) { return known(v) ? Math.round(v) + " MHz" : "—" }
-    function watt(v) { return known(v) ? Math.round(v) + " W" : "—" }
-    function sgn(v, u) { return known(v) ? Tr.line((v > 0 ? "+" : "") + Math.round(v) + u) : "—" }
+    function rowMenu(x, it, mx, my) { if (selecting || comparing) return; menuOf = x; testMenu.openAt(it, mx, my) }
+    function deg(v) { return F.known(v) ? Tr.line(Math.round(v) + " °C") : "—" }
+    function mhz(v) { return F.mhz(v) || "—" }
+    function sgn(v, u) { return F.known(v) ? Tr.line((v > 0 ? "+" : "") + Math.round(v) + u) : "—" }
     function both(p) { return p ? (Tr.lang === "fa" ? Tr.line(p[1]) : p[0]) : "" }              // the engine's texts carry both languages
     function when(x) { return x ? Tr.date(x.when || 0, true, true) : "" }
     function title(x) { return x ? (x.name || when(x)) : "" }                                    // a test without a name is known by its date
     function mode(x) { return x && (x.plan || x.slider) ? Tr.t(x.plan || "") + (x.slider === "best" ? " · " + Tr.t("best performance") : x.slider === "saver" ? " · " + Tr.t("power saver") : "") : Tr.t("Unknown") }
     function fanText(f) { return !f || f.state === "unknown" ? Tr.t("Not reported") : f.state === "zero" ? Tr.t("Shows 0 rpm") : Tr.line(f.end + " rpm") }
     // fans that turned as fast before the test had no way up: said in words, not with a dash (1.44.0)
-    function fansRow(f) { return f && known(f.secs) ? ["Fans reached full speed after", Tr.line(clock(f.secs))]
-                               : f && f.state === "ok" && known(f.idle) && known(f.end) ? ["Fan speed", Tr.t("The same from the start")] : ["Fans reached full speed after", "—"] }
-    function pct(x) { return x && known(x.pct) ? x.pct + "%" : "" }
-    function cmpRow(label, k, u, better) { var a = cmp.a || {}, b = cmp.b || {}, f = function (v) { return known(v) ? Tr.line(Math.round(v) + u) : "" }
-                                           return [label, f(a[k]), f(b[k]), known(a[k]) && known(b[k]) ? Math.round(b[k]) - Math.round(a[k]) : "", better, u, a[k]] }
+    function fansRow(f) { return f && F.known(f.secs) ? ["Fans reached full speed after", Tr.line(clock(f.secs))]
+                               : f && f.state === "ok" && F.known(f.idle) && F.known(f.end) ? ["Fan speed", Tr.t("The same from the start")] : ["Fans reached full speed after", "—"] }
+    function pct(x) { return x && F.known(x.pct) ? x.pct + "%" : "" }
+    function cmpRow(label, k, u, better) { var a = cmp.a || {}, b = cmp.b || {}, f = function (v) { return F.known(v) ? Tr.line(Math.round(v) + u) : "" }
+                                           return [label, f(a[k]), f(b[k]), F.known(a[k]) && F.known(b[k]) ? Math.round(b[k]) - Math.round(a[k]) : "", better, u, a[k]] }
     readonly property var pre: tools.coolingPre
     readonly property var idle: pre.idle || ({})
     // 1.41.1: the idle temperature is watched for 15 readings; when none comes the page says so instead of waiting for ever
     property int idleWait: 0
-    readonly property bool idleOpen: !running && (idle.stable === undefined || idle.stable === null || (!known(idle.c) && !known(idle.g)))
+    readonly property bool idleOpen: !running && (idle.stable === undefined || idle.stable === null || (!F.known(idle.c) && !F.known(idle.g)))
     readonly property bool idleOut: idleOpen && idleWait >= 45
     onIdleOpenChanged: idleWait = 0
     Timer { interval: 1000; repeat: true; running: page.visible && page.idleOpen && !page.idleOut; onTriggered: page.idleWait += 1 }
@@ -106,8 +107,8 @@ Item {
     function clock(s) { s = Math.max(0, Math.round(s))
                         if (s >= 3600) return Math.floor(s / 3600) + ":" + ("0" + Math.floor(s % 3600 / 60)).slice(-2) + ":" + ("0" + s % 60).slice(-2)
                         return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2) }
-    function heat(v) { return !known(v) ? Tokens.sub : v >= 90 ? Tokens.danger : v >= 80 ? Tokens.warn : v >= 65 ? Tokens.orange : Tokens.good }
-    function scoreColor(s) { return !known(s) ? Tokens.dim : s >= 80 ? Tokens.good : s >= 60 ? Tokens.accent : s >= 40 ? Tokens.warn : Tokens.danger }
+    function heat(v) { return !F.known(v) ? Tokens.sub : v >= 90 ? Tokens.danger : v >= 80 ? Tokens.warn : v >= 65 ? Tokens.orange : Tokens.good }
+    function scoreColor(s) { return !F.known(s) ? Tokens.dim : s >= 80 ? Tokens.good : s >= 60 ? Tokens.accent : s >= 40 ? Tokens.warn : Tokens.danger }
     // how a test stands to this PC's baseline: the words (CoolingSmart.standing) and one colour for each answer
     function vsText(rel, short) { return rel && rel.vs ? both(short ? rel.vs.short : rel.vs.text) : "—" }
     function vsColor(rel) { var t = rel && rel.vs ? rel.vs.tone : ""; return t === "good" ? Tokens.good : t === "warn" ? Tokens.warn : Tokens.sub }
@@ -116,7 +117,7 @@ Item {
     // with its rest; a longer one makes the axis grow with it, bit by bit (a minute at a time made the line jump back)
     readonly property real span: src.span || 0
     // Once the end is known (steady, cooling down) the axis ends there, like the ring: both are full at the same moment
-    readonly property real axisTo: running && known(d.axis) ? Math.max(d.axis, span) : Math.max(300, span + 5)
+    readonly property real axisTo: running && F.known(d.axis) ? Math.max(d.axis, span) : Math.max(300, span + 5)
     property real axis: 300
     onAxisToChanged: if (Motion.still || !running || !page.visible) axis = axisTo
     readonly property int secs: d.secs || 0
@@ -126,7 +127,7 @@ Item {
     // next point to draw towards (an animation restarted by every reading stopped and went)
     property real shown: 0
     property real ringV: 0
-    readonly property real ringTo: known(d.left) ? Math.min(1, shown / Math.max(1, secs + d.left)) : 1
+    readonly property real ringTo: F.known(d.left) ? Math.min(1, shown / Math.max(1, secs + d.left)) : 1
     function step(dt) {
         var gap = Math.max(0, span - 1.2) - shown
         shown = gap > 6 || gap < -2 ? shown + gap : Math.min(Math.max(span, shown), shown + dt * Math.max(0, Math.min(3, 1 + gap * 0.4)))
@@ -145,7 +146,6 @@ Item {
     onSpanChanged: if (Motion.still) { shown = span; ringV = ringTo }
     // a finished chart ends at its last point: a saved line can stop a few seconds before the test did
     readonly property real chartEnd: running ? axis : (src.times || []).length ? src.times[src.times.length - 1] : span
-    readonly property int chartMins: Math.max(1, Math.round(chartEnd / 60))
     readonly property int phase: d.phase === "cool" ? 2 : d.phase === "steady" ? 1 : 0
     property string chartKind: "temp"            // the live chart: temp / clk / pow / fan
     readonly property var chartXs: { var all = chartEnd; return all > 0 ? (src.times || []).map(function (t) { return Math.min(1, t / all) }) : [] }
@@ -153,9 +153,9 @@ Item {
     readonly property var chartKinds: running || !seen ? ["temp", "clk", "pow", "fan"] : ["temp", "clk", "pow", "fan"].filter(function (k) {
         return k === "temp" || (k === "fan" ? seen.fans : k === "clk" ? (cpuOn ? seen.clk : seen.gclk) : (cpuOn ? seen.pow : seen.gpow)).length > 0 })
     // the phases a test really kept: without the steady moment only "under load" and "cooling down" are known
-    readonly property bool phasesKnown: running || known(src.steady)
+    readonly property bool phasesKnown: running || F.known(src.steady)
     // a fan for each part, told apart by its name (most laptops): two lines in the parts' colours; else only the fastest
-    readonly property bool twoFans: [src.cfan, src.gfan].every(function (v) { return (v || []).some(function (x) { return known(x) }) })
+    readonly property bool twoFans: [src.cfan, src.gfan].every(function (v) { return (v || []).some(function (x) { return F.known(x) }) })
     readonly property var chartSeries: {
         var k = chartKind, c = k === "clk" ? src.clk : k === "pow" ? src.pow : src.line, g = k === "clk" ? src.gclk : k === "pow" ? src.gpow : src.gline
         if (k === "fan") return twoFans ? [src.cfan, src.gfan] : [src.fans || []]
@@ -174,7 +174,7 @@ Item {
         else if (one) rows.push({label: Tr.t("CPU fan"), unit: " rpm", now: chartKind === "fan", vals: [s.cfan]}, {label: Tr.t("GPU fan"), unit: " rpm", now: chartKind === "fan", vals: [s.gfan]})
         else rows.push(row("fan", "Fans", " rpm", s.cfan, s.gfan))
         if (!one && !twoFans) rows[rows.length - 1].vals.push(s.fans || [])
-        return {parts: parts, rows: rows.filter(function (r) { return r.vals.some(function (v) { return v.some(function (x) { return known(x) }) }) })}
+        return {parts: parts, rows: rows.filter(function (r) { return r.vals.some(function (v) { return v.some(function (x) { return F.known(x) }) }) })}
     }
     // the marks (1.44.0): by hand while it runs, or found by Lmonitor (engine/coolingmarks.py)
     readonly property var marks: running ? d.marks || [] : res ? res.marks || [] : []
@@ -185,24 +185,24 @@ Item {
         marks.forEach(function (m) { if (m.at > at && m.at < to) to = m.at })
         return Math.min(1, to / Math.max(1, chartEnd))
     }
-    readonly property bool markable: !running && !!res && known(res.score) && (src.times || []).length > 1        // a saved test takes marks later too
+    readonly property bool markable: !running && !!res && F.known(res.score) && (src.times || []).length > 1        // a saved test takes marks later too
     readonly property var markKnown: ["Cooling pad on", "Back of the laptop raised", "Side panel opened", "Fan mode changed", "Room made cooler"]
     // the phases as a band behind the chart
     readonly property var phaseBand: {
         var all = chartEnd, load = Math.min(src.load_secs || 0, chartEnd)
         if (all <= 0) return []
-        var st = known(src.steady) ? Math.min(src.steady, load) : load
+        var st = F.known(src.steady) ? Math.min(src.steady, load) : load
         var o = [[0, st / all, Tokens.orange, 0.7]]
         if (st < load) o.push([st / all, load / all, Tokens.accent, 0.8])
         if (span > load) o.push([load / all, Math.min(1, span / all), Tokens.good, 0.8])
         if (running) o[o.length - 1][1] = 1             // the chart uncovers it together with the line
         return o
     }
-    readonly property var phaseNames: known(src.steady) || running ? ["Warming up", "Steady", "Cooling down"].filter(function (n, i) { return i !== 1 || (known(src.steady) && src.steady < (src.load_secs || 0)) }) : ["Working hard", "Cooling down"]
+    readonly property var phaseNames: F.known(src.steady) || running ? ["Warming up", "Steady", "Cooling down"].filter(function (n, i) { return i !== 1 || (F.known(src.steady) && src.steady < (src.load_secs || 0)) }) : ["Working hard", "Cooling down"]
     readonly property var tab: (src.tabs || ({}))[chartKind] || null
     // the scale fits what was measured: round steps, no large empty part; the temperature always shows its 90° line
     readonly property var scale: {
-        var a = [].concat.apply([], chartSeries).filter(function (v) { return known(v) }), i
+        var a = [].concat.apply([], chartSeries).filter(function (v) { return F.known(v) }), i
         if (chartKind === "temp") {
             var low = a.length ? Math.min.apply(null, a) : 40, top = a.length && Math.max.apply(null, a) >= 98 ? 110 : 100, from = Math.max(0, Math.floor((Math.min(low, 70) - 3) / 10) * 10), tt = []
             for (i = Math.ceil(from / 20) * 20; i <= top; i += 20) tt.push(i)
@@ -241,10 +241,10 @@ Item {
         property real size: 17
         property color tone: Tokens.text
         spacing: 3; layoutDirection: Tr.rtl ? Qt.RightToLeft : Qt.LeftToRight
-        Text { id: nuV; text: page.known(nu.value) ? "\u2066" + Math.round(nu.value) + "\u2069" : "—"; color: page.known(nu.value) ? nu.tone : Tokens.dim
+        Text { id: nuV; text: F.known(nu.value) ? "\u2066" + Math.round(nu.value) + "\u2069" : "—"; color: F.known(nu.value) ? nu.tone : Tokens.dim
                font.family: nu.size > 30 ? Tokens.fontDisplay : Tokens.font; font.pixelSize: nu.size; font.weight: Font.Bold
                Behavior on color { ColorAnimation { duration: Motion.ms(400) } } }
-        Text { visible: page.known(nu.value); y: nu.size > 30 ? 6 : nuV.baselineOffset - baselineOffset; text: nu.unit; color: Tokens.sub; font.family: Tokens.font; font.pointSize: nu.size > 30 ? 13.5 : 9.4 }
+        Text { visible: F.known(nu.value); y: nu.size > 30 ? 6 : nuV.baselineOffset - baselineOffset; text: nu.unit; color: Tokens.sub; font.family: Tokens.font; font.pointSize: nu.size > 30 ? 13.5 : 9.4 }
     }
     // one part, only what it does right now: the rest of its numbers stand above the chart
     component LivePart: Card {
@@ -262,7 +262,7 @@ Item {
             Text { width: parent.width; elide: Text.ElideRight; text: lp.sub; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } }
         Rectangle {                              // hot / warm, or why it is here at all
             id: chip
-            readonly property bool warm: lp.tested && page.known(lp.temp) && lp.temp >= 80
+            readonly property bool warm: lp.tested && F.known(lp.temp) && lp.temp >= 80
             visible: warm || !lp.tested
             anchors.right: parent.right; anchors.rightMargin: 20; y: 18; width: visible ? chipT.implicitWidth + 22 : 0; height: 26; radius: 13
             color: warm ? Tokens.tint(page.heat(lp.temp), 0.13) : Tokens.well
@@ -278,7 +278,7 @@ Item {
                     width: small.width / 3; height: 48
                     Rectangle { visible: index > 0; width: 1; height: parent.height - 4; y: 2; color: Tokens.line }
                     Column { x: index > 0 ? 14 : 0; width: parent.width - x; spacing: 1
-                        Text { id: smT; width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight; text: Tr.t(sm.one[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4
+                        Text { width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight; text: Tr.t(sm.one[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4
                                InfoDot { visible: sm.one[0] === "Hotspot"; term: visible ? "hotspot" : ""; x: parent.width + 6; anchors.verticalCenter: parent.verticalCenter } }
                         Num { value: sm.one[1]; unit: sm.one[2] } } } }
         }
@@ -344,7 +344,7 @@ Item {
                     width: parent.width; height: Math.max(46, mrC.height + 14); radius: 10; color: mrMa.containsMouse ? Qt.tint(Tokens.well, Tokens.fg(0.05)) : Tokens.well
                     Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; radius: 13; color: Tokens.tint(mr.one.auto ? Tokens.good : Tokens.accent, 0.18)
                                 Icon { anchors.centerIn: parent; name: mr.one.auto ? "cool" : "star"; size: 14; color: mr.one.auto ? Tokens.good : Tokens.accent } }
-                    Text { id: mrT; x: 50; anchors.verticalCenter: parent.verticalCenter; text: "\u2066" + page.clock(mr.one.at) + "\u2069"; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
+                    Text { x: 50; anchors.verticalCenter: parent.verticalCenter; text: "\u2066" + page.clock(mr.one.at) + "\u2069"; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
                     Column { id: mrC; x: 100; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 14; spacing: 1
                         Text { width: parent.width; elide: Text.ElideRight; text: page.markName(mr.one); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
                         Text { width: parent.width; wrapMode: Text.WordWrap; text: page.both(mr.one.text); color: mr.one.tone === "good" ? Tokens.good : mr.one.tone === "warn" ? Tokens.warnText : Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2 } }
@@ -438,7 +438,7 @@ Item {
                 ["Power mode", items.map(function (x) { return x.cond ? page.mode(x.cond) : "" }), "", 0]]
             .concat([["Processor, last minute", "cpu_end", " °C", -1], ["Graphics card, last minute", "gpu_end", " °C", -1], ["Hotspot, highest", "spot_max", " °C", -1], ["Processor clock at the end", "clk_end", " MHz", 1],
                      ["Graphics clock at the end", "gclk_end", " MHz", 1], ["Processor power use", "pow_avg", " W", held ? 1 : 0], ["Graphics card power use", "gpow_avg", " W", 0]]
-                    .map(function (r) { return [r[0], items.map(function (x) { return page.known(x[r[1]]) ? Math.round(x[r[1]]) : "" }), r[2], r[3]] }))
+                    .map(function (r) { return [r[0], items.map(function (x) { return F.known(x[r[1]]) ? Math.round(x[r[1]]) : "" }), r[2], r[3]] }))
             .concat([["Fans at the end", items.map(function (x) { return x.fan ? page.fanText(x.fan) : "" }), "", 0], ["Cooled after 2 minutes", items.map(function (x) { return page.pct(x.recovery) }), "", 0]])
             .filter(function (r) { return r[1].some(function (v) { return v !== "" }) })
         // the best number of a row, when it is really better than the worst one and the tests were alike
@@ -669,12 +669,11 @@ Item {
                     Ring { anchors.fill: parent; thick: 9; color: [Tokens.orange, Tokens.accent, Tokens.good][page.phase]
                            value: Math.round(page.ringV * 2000) / 2000 }
                     Column { anchors.centerIn: parent; spacing: 0
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: page.clock(page.known(page.d.left) ? page.d.left : page.secs)
-                               color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: page.known(page.d.left) || page.secs < 3600 ? 28 : 21; font.weight: Font.Bold }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(!page.known(page.d.left) ? "so far" : page.d.left_most ? "left at most" : "left"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: page.clock(F.known(page.d.left) ? page.d.left : page.secs)
+                               color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: F.known(page.d.left) || page.secs < 3600 ? 28 : 21; font.weight: Font.Bold }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(!F.known(page.d.left) ? "so far" : page.d.left_most ? "left at most" : "left"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } }
                 }
                 Item {
-                    id: hx
                     x: ringBox.x + ringBox.width + 26; y: 20; width: stopB.x - x - 26; height: 116
                     Text { id: hxT; text: Tr.t("The test is running"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 12.4; font.weight: Font.DemiBold }
                     Text { x: hxT.width + 12; anchors.baseline: hxT.baseline; width: parent.width - x; elide: Text.ElideRight; text: Tr.t("Do nothing heavy on the PC until it ends"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6 }
@@ -710,11 +709,10 @@ Item {
             Card {                                       // ---- the chart
                 visible: page.running
                 width: parent.width; height: visible ? runChart.height + 30 : 0
-                TestChart { id: runChart; x: 20; y: 14; width: parent.width - 40 }
+                Loader { id: runChart; active: page.running; x: 20; y: 14; width: parent.width - 40; sourceComponent: TestChart {} }      // (one chart at a time: a hidden one still followed every reading)
             }
 
             Card {                                       // ---- the result
-                id: resCard
                 objectName: "coolResult"
                 visible: page.inner
                 width: parent.width; height: visible ? resCol.height + 40 : 0
@@ -729,14 +727,14 @@ Item {
                             id: rings
                             spacing: 18; anchors.verticalCenter: parent.verticalCenter
                             Repeater {                   // one score against this PC's first test; a ring for each part where there is none (no conditions saved)
-                                model: !page.res || !page.known(page.res.score) ? [] : top.rel ? []
-                                       : [[page.res.kind !== "gpu", page.res.kind === "gpu" || !page.known(page.res.score) ? null : (page.res.cpu_score !== undefined ? page.res.cpu_score : page.res.score), "Processor", 100],
+                                model: !page.res || !F.known(page.res.score) ? [] : top.rel ? []
+                                       : [[page.res.kind !== "gpu", page.res.kind === "gpu" || !F.known(page.res.score) ? null : (page.res.cpu_score !== undefined ? page.res.cpu_score : page.res.score), "Processor", 100],
                                           [page.res.kind === "gpu" || page.res.kind === "both", page.res.gpu_score, "Graphics card", 100]]
                                 Column {
                                     visible: modelData[0]; spacing: 6
                                     Item { width: 112; height: 112; anchors.horizontalCenter: parent.horizontalCenter
-                                        Ring { anchors.fill: parent; thick: 9; value: page.known(modelData[1]) ? modelData[1] / 100 : 0; color: page.scoreColor(modelData[1]) }
-                                        Text { anchors.centerIn: parent; text: page.known(modelData[1]) ? modelData[1] : "—"; color: page.scoreColor(modelData[1])
+                                        Ring { anchors.fill: parent; thick: 9; value: F.known(modelData[1]) ? modelData[1] / 100 : 0; color: page.scoreColor(modelData[1]) }
+                                        Text { anchors.centerIn: parent; text: F.known(modelData[1]) ? modelData[1] : "—"; color: page.scoreColor(modelData[1])
                                                font.family: Tokens.fontDisplay; font.pixelSize: 34; font.weight: Font.Bold } }
                                     Text { visible: modelData[2] !== ""; anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(modelData[2]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
                                 }
@@ -754,7 +752,7 @@ Item {
                                    text: page.res ? Tr.line([page.title(page.res), page.kindName(page.res.kind || "cpu"), page.res.cond ? page.mode(page.res.cond) : "", page.clock(page.res.secs)].filter(function (x) { return x !== "" }).join("  ·  ")) : "" } }
                         Row { id: resActs; anchors.right: parent.right; spacing: 8
                             Pill { objectName: "coolAgain"; visible: page.inner; small: true; height: 32; icon: "refresh"; label: Tr.t("New test"); onClicked: page.innerBack() }
-                            Pill { objectName: "coolShare"; visible: !!(page.res && page.known(page.res.score)); small: true; height: 32; primary: true; icon: "export"; label: Tr.t("Share")
+                            Pill { objectName: "coolShare"; visible: !!(page.res && F.known(page.res.score)); small: true; height: 32; primary: true; icon: "export"; label: Tr.t("Share")
                                    onClicked: page.Window.window.openCoolShare(page.res.when) } }
                     }
                     Flow {                               // why this score: each thing that counted, with its points
@@ -797,26 +795,26 @@ Item {
                             model: !page.res ? [] : [].concat(
                                 all && page.res.kind !== "gpu" ? [["Processor, hottest", page.deg(page.res.cpu_max)], ["Last minute", page.deg(page.res.cpu_end)],
                                                            ["Clock at the start", page.mhz(page.res.clk_start)], ["Clock at the end", page.mhz(page.res.clk_end)],
-                                                           ["Power", page.watt(page.res.pow_avg)], ["Highest power use", page.watt(page.res.pow_max)]] : [],
+                                                           ["Power", F.watts(page.res.pow_avg)], ["Highest power use", F.watts(page.res.pow_max)]] : [],
                                 all && (page.res.kind === "gpu" || page.res.kind === "both") ? [["Graphics card, hottest", page.deg(page.res.gpu_max)], ["Last minute", page.deg(page.res.gpu_end)],
                                                            ["Clock at the start", page.mhz(page.res.gclk_start)], ["Clock at the end", page.mhz(page.res.gclk_end)],
-                                                           ["Power", page.watt(page.res.gpow_avg)]] : [],
+                                                           ["Power", F.watts(page.res.gpow_avg)]] : [],
                                 page.res.kind === "gpu" || page.res.kind === "both" ? [["Hotspot, highest", page.deg(page.res.spot_max)]] : [],
                                 all && page.res.cond ? [["Fans at the end", page.fanText(page.res.fan)]] : [],
                                 page.res.cond ? [page.fansRow(page.res.fan),
                                                  ["After 2 minutes of rest", page.res.recovery ? page.deg(page.res.recovery.to) : "—"],
-                                                 ["Cooled down by", page.res.recovery && page.known(page.res.recovery.pct) ? page.res.recovery.pct + "%" : "—"]]
+                                                 ["Cooled down by", page.res.recovery && F.known(page.res.recovery.pct) ? page.res.recovery.pct + "%" : "—"]]
                                               .concat(all || page.res.kind === "both" ? [["Before the test", page.deg((page.res.cond.idle || {})[page.res.kind === "gpu" ? "g" : "c"])]] : []) : [])
-                            Column { visible: modelData[1] !== "—" || page.known(page.res.score); width: (numGrid.width - 18 * (numGrid.columns - 1)) / numGrid.columns; spacing: 2
+                            Column { visible: modelData[1] !== "—" || F.known(page.res.score); width: (numGrid.width - 18 * (numGrid.columns - 1)) / numGrid.columns; spacing: 2
                                 Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2 }
-                                Text { text: modelData[1]; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.Bold } }
+                                Text { width: Math.min(implicitWidth, parent.width); wrapMode: Text.WordWrap; text: modelData[1]; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.Bold } }
                         }
                     }
-                    TestChart { visible: Math.max((page.src.line || []).length, (page.src.gline || []).length) > 1; width: parent.width }
-                    Column { visible: !!(page.res && page.known(page.res.score) && page.res.cond); width: parent.width; spacing: 6
+                    Loader { active: page.inner && Math.max((page.src.line || []).length, (page.src.gline || []).length) > 1; visible: active; width: parent.width; z: 1; sourceComponent: TestChart {} }
+                    Column { visible: !!(page.res && F.known(page.res.score) && page.res.cond); width: parent.width; spacing: 6
                         Text { text: Tr.t("Tags"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
                         TagPicker { width: parent.width; on: page.res ? (page.res.tags || []) : []; onFlipped: function (t) { tools.coolingTag(page.res.when, t) } } }
-                    Text { visible: !!(page.res && page.known(page.res.score)); width: parent.width; wrapMode: Text.WordWrap
+                    Text { visible: !!(page.res && F.known(page.res.score)); width: parent.width; wrapMode: Text.WordWrap
                            color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2
                            text: page.res && page.res.rel ? Tr.t("The result comes from: the temperature in the last minute, how much of its clock it kept, the fans, and how fast it cooled down. A number this PC does not give is left out.")
                                  : Tr.t("The result comes from the temperature in the last minute and how much of its clock it lost. 100 means: the processor stayed under 70 °C (the graphics card under 75 °C) and kept its clock.") }
@@ -825,10 +823,11 @@ Item {
 
             Item {                                       // ---- under the choices: saved tests + the reminder; under "ready?": the games
                 id: lower
+                visible: !page.running                   // nothing of it can be used during a test
                 readonly property bool side: setup.visible && setup.wide
                 readonly property real leftW: side ? choose.width : width
                 width: parent.width; height: Math.max(remind.y + remind.height, coolNow.visible ? coolNow.y + coolNow.height : 0)
-            CoolingNow { id: coolNow; objectName: "coolNow"; visible: !page.running && !page.inner
+            CoolingNow { id: coolNow; objectName: "coolNow"; visible: !page.inner
                          x: lower.side ? choose.width + 14 : 0; width: lower.side ? setup.rightW : lower.width
                          y: lower.side ? ready.height + 14 - setup.height - body.spacing : 0 }      // right under the card above it
             Card {                                       // ---- saved results, compare two
@@ -982,7 +981,7 @@ Item {
     PopMenu {                                    // ---- what was changed at a mark; the mark itself is there already
         id: markMenu
         objectName: "markMenu"
-        width: 272
+        width: 272; area: page
         property real mark: -1
         property real test: 0                    // the saved test; 0 = the running or just finished one
         property string own: ""
@@ -990,13 +989,8 @@ Item {
         function at(it, mx, my, secs, m) {
             var name = m ? m.own : ""
             isNew = !m; mark = m ? m.id : secs; own = name; test = page.running || !page.res ? 0 : page.res.when; markIn.text = name !== "" && page.markKnown.indexOf(name) < 0 ? name : ""
-            owner = it; room = page.height - 16
-            var p = it.mapToItem(page, mx, my)
-            spot = p.y; x = Math.max(8, Math.min(page.width - width - 8, p.x)); settle(); show()
+            owner = it; openAt(it, mx, my)
         }
-        property real spot: 0
-        function settle() { up = spot + height > page.height - 8; y = Math.max(8, up ? spot - height : spot) }
-        onHeightChanged: if (open) settle()
         function give(n) { close(Motion.keys); if (isNew) tools.coolingMark(test, mark, n); else tools.coolingMarkName(test, mark, n) }
         Text { x: 10; width: parent.width - 20; height: 32; verticalAlignment: Text.AlignVCenter; text: Tr.line(Tr.t("What did you change?") + " (" + "\u2066" + page.clock(markMenu.mark) + "\u2069)"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
         Repeater { model: page.listOf(page.markKey)
@@ -1015,15 +1009,7 @@ Item {
     PopMenu {                                    // ---- everything a saved test can do: the right mouse button on it, or the Menu key (as on Sessions)
         id: testMenu
         objectName: "testMenu"
-        width: 236
-        function at(it, mx, my) {
-            owner = savedCard; room = page.height - 16
-            var p = it.mapToItem(page, mx, my)
-            spot = p.y; x = Math.max(8, Math.min(page.width - width - 8, p.x)); settle(); show()
-        }
-        property real spot: 0
-        function settle() { up = spot + height > page.height - 8; y = Math.max(8, up ? spot - height : spot) }
-        onHeightChanged: if (open) settle()
+        width: 236; area: page; owner: savedCard
         function pick(f) { close(Motion.keys); f() }
         PopRow { objectName: "coolCmpMode"; icon: "compare"; text: "Compare with other tests"; height: visible ? 36 : 0
                  visible: page.saved.filter(function (x) { return page.menuOf && (x.kind || "cpu") === (page.menuOf.kind || "cpu") }).length > 1       // (only with its own kind)

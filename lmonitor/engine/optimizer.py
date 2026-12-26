@@ -1145,7 +1145,7 @@ class SlowdownCheck:
 
     def measure(self, sensors=None, seconds=None):
         """Two snapshots `seconds` apart -> the numbers analyze() needs. sensors() -> {c_temp, g_temp,
-        g_use, gpu_thermal, gpu_power_limit, plan} from the readings Lmonitor already has."""
+        gpu_thermal, gpu_power_limit, plan} from the readings Lmonitor already has."""
         seconds = self.SECONDS if seconds is None else seconds
         from lmonitor.engine.telemetry import CpuLoad  # a later part: imported when used
         load = CpuLoad()
@@ -1194,8 +1194,7 @@ class SlowdownCheck:
 
     @classmethod
     def analyze(cls, m):
-        """-> {"ok": bool, "findings": [{sev, kind, title, items: [[name, value text]], explain, fix}],
-        "summary": [[label, value text]]}. Plain data; texts are English (fa.js translates)."""
+        """-> {"ok": bool, "findings": [{sev, kind, title, items: [[name, value text]], explain, fix}]}. Plain data; texts are English (fa.js translates)."""
         f = []
         procs = m.get("procs") or []
         # windows' background work first: it explains much of what follows
@@ -1261,15 +1260,9 @@ class SlowdownCheck:
                       "items": [],
                       "explain": "Most laptops are slower on the battery, because the parts get less electricity.",
                       "fix": "Plug in the charger when you play."})
-        g_use = m.get("g_use")
-        summary = [["Processor", "--" if cpu is None else "%d%%" % round(cpu)],
-                   ["Memory", "--" if ram is None else "%d%%" % round(ram)],
-                   ["Drives", "--" if disk is None else "%.0f MB/s" % disk],
-                   ["CPU temperature", "--" if ct is None else "%d °C" % round(ct)],
-                   ["GPU", ("--" if g_use is None else "%d%%" % round(g_use)) + ("" if gt is None else " · %d °C" % round(gt))]]
         order = {"warn": 0, "notice": 1, "info": 2}
         f.sort(key=lambda x: order.get(x["sev"], 3))
-        return {"ok": not any(x["sev"] in ("warn", "notice") for x in f), "findings": f, "summary": summary}
+        return {"ok": not any(x["sev"] in ("warn", "notice") for x in f), "findings": f}
 
     def run(self, sensors=None):
         """measure + analyze on the calling thread (the UI starts a thread)."""
@@ -1280,7 +1273,7 @@ class SlowdownCheck:
             self.when = time.time()
         except Exception:
             Logger.error("slowdown check")
-            self.result = {"ok": None, "findings": [], "summary": [], "error": True}
+            self.result = {"ok": None, "findings": [], "error": True}
         finally:
             self.busy = False
             self.version += 1

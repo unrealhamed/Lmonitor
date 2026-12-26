@@ -21,7 +21,7 @@ S = E.SlowdownCheck
 base = {"cpu": 12.0, "procs": [], "ram_pct": 40.0, "ram_avail_gb": 9.0, "commit_pct": 40.0, "disk_mb": 1.0,
         "on_battery": False, "saver": False, "c_temp": 60.0, "g_temp": 50.0, "g_use": 5.0, "gpu_thermal": False}
 r = S.analyze(dict(base))
-chk("idle PC: nothing is slowing it, the numbers are shown", r["ok"] is True and r["findings"] == [] and len(r["summary"]) == 5)
+chk("idle PC: nothing is slowing it", r == {"ok": True, "findings": []})
 P = lambda n, c=0.0, g=0.1, io=0.0: {"name": n, "cpu": c, "rss_gb": g, "io_mb": io}
 r = S.analyze(dict(base, cpu=97.0, procs=[P("game.exe", 60), P("chrome.exe", 10), P("chrome.exe", 12), P("x.exe", 0.2)]))
 f = r["findings"][0]
@@ -47,14 +47,14 @@ chk("battery saver: a notice (and not also 'on battery')", [x["kind"] for x in r
 r = S.analyze(dict(base, on_battery=True))
 chk("on battery only: information, the PC still counts as fine", r["ok"] is True and r["findings"][0]["sev"] == "info")
 r = S.analyze(dict(base, cpu=None, ram_pct=None, disk_mb=None, c_temp=None, g_temp=None, g_use=None))
-chk("missing readings: '--', no made-up findings", r["ok"] is True and all(v[1] in ("--", "----") or v[1].startswith("--") for v in r["summary"]))
+chk("missing readings: no made-up findings", r == {"ok": True, "findings": []})
 r = S.analyze(dict(base, cpu=99.0, c_temp=99.0, on_battery=True, procs=[P("a.exe", 90)]))
 chk("warnings first, information last", [x["sev"] for x in r["findings"]] == sorted([x["sev"] for x in r["findings"]],
     key=lambda s_: {"warn": 0, "notice": 1, "info": 2}[s_]))
 import re as _re
 blk = engine_source()
 blk = blk[blk.index("class SlowdownCheck"):blk.index("class ReportBuilder")]
-chk("explanations are fixed texts (translatable), numbers only in items / summary",
+chk("explanations are fixed texts (translatable), numbers only in items",
     not _re.search(r'"explain": "[^"]*%[^"]*" %', blk))
 snap = S._snapshot()
 chk("snapshot: every program in one Windows call (System included)", len(snap) > 20 and any(v[0] == "System" for v in snap.values()))

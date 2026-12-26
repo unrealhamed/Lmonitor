@@ -137,9 +137,6 @@ def rows(base, drop):
     return [[s_, base + min(s_, 120) / 120 * 15, 4200 - drop * min(s_, 200) / 200, 45, 100, 55, 4800, False] for s_ in range(301)]
 a = CT.summarize("before", rows(78, 700)); b = CT.summarize("after", rows(68, 150))
 chk("cooler and faster after cleaning scores higher", b["score"] > a["score"])
-d = CT.compare(a, b)
-chk("compare: after minus before", d["cpu_end"] == -10 and d["clk_end"] == 550 and d["score"] == b["score"] - a["score"])
-chk("compare: not measured stays None", CT.compare({"cpu_end": None}, {"cpu_end": 70})["cpu_end"] is None)
 ct = test()
 for i in range(CT.KEEP + 5):
     ct.save({"name": "t%d" % i, "when": float(i)})
@@ -170,7 +167,7 @@ pg = read("lmonitor/qt/qml/pages/CoolingTestPage.qml")
 chk("a warning screen before the start", 'objectName: "coolWarning"' in pg and "coolAccept" not in pg and 'objectName: "coolStart"' in pg)
 chk("a Stop button while it runs", 'objectName: "coolStop"' in pg)
 chk("the processor, the graphics card or both (1.41.0)", 'objectName: "coolKinds"' in pg and "tools.coolingStart(nameIn.text, page.kind, page.pickEndless, page.tags)" in pg)
-chk("the cooling of the games stands beside the saved tests, not beside a running test or a result", 'objectName: "coolNow"; visible: !page.running && !page.inner' in pg)
+chk("the cooling of the games stands beside the saved tests, not beside a running test or a result", 'objectName: "coolNow"; visible: !page.inner' in pg and "visible: !page.running" in pg[pg.index("id: lower\n"):][:80])
 
 # ---- 4. Persian texts
 fa = read("lmonitor/qt/qml/Lmonitor/fa.js")

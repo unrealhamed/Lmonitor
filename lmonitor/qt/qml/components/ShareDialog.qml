@@ -87,7 +87,6 @@ Item {
             }
         }
         Column {
-            id: opts
             anchors.left: pv.right; anchors.leftMargin: 24; anchors.right: parent.right; anchors.rightMargin: 24
             // 1.41.1: in the middle of the height beside the picture (it sat at the top, the rest was empty)
             y: Math.max(26, (parent.height - height) / 2 - 20); spacing: 18

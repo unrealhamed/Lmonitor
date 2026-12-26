@@ -119,7 +119,6 @@ class Tools(QObject):
 
     def _split_cooling(self, new):
         """What the page gets apart leaves the state; the list is told only when it changed."""
-        new.pop("pre", None)
         saved = new.pop("saved", [])
         if saved != self._cool_saved:
             self._cool_saved = saved
@@ -149,6 +148,15 @@ class Tools(QObject):
         except Exception:
             Logger.error("qt cooling delete")
         self._bump("cooling")
+
+    _cool_shown = None              # the last result that was on the page
+
+    @Slot(result=bool)
+    def coolingUnseen(self):
+        """Has the test that ended last not been on the page yet? (asked once: from then on it has)"""
+        res, was = self._b.cooling_test.result, self._cool_shown
+        self._cool_shown = res
+        return res is not None and res is not was
 
     @Slot("QVariantList", result="QVariantMap")
     def coolingCompare(self, whens):
@@ -439,10 +447,14 @@ class Tools(QObject):
                 time.sleep(0.3)
 
         def work():
-            wait(lambda: b.slowdown.busy, 60)
-            b.scanner.start()
-            wait(lambda: b.scanner.running, 180)
-            b.reports.build()
+            try:
+                wait(lambda: b.slowdown.busy, 60)
+                b.scanner.start()
+                wait(lambda: b.scanner.running, 180)
+                b.reports.build()
+            finally:
+                b.reports.checking = False
+        b.reports.checking = b.reports.checking or not b.reports.busy       # (before it starts: it sets it back itself)
         if b.reports.run(work):
             b.slowdown_start()
         self._bump("reports")

@@ -169,7 +169,7 @@ import threading
 import types
 from lmonitor.qt.tools import Tools
 seen = []
-rep = types.SimpleNamespace(busy=False, build=lambda: seen.append("report"))
+rep = types.SimpleNamespace(busy=False, checking=False, build=lambda: seen.append("report"))
 def _run(fn):
     if rep.busy:
         return False
@@ -187,7 +187,7 @@ me = types.SimpleNamespace(_b=types.SimpleNamespace(reports=rep, slowdown=slow, 
 Tools.pcCheck(me)
 Tools.pcCheck(me)                       # a second press while it runs starts nothing
 rep.t.join(10)
-chk("one press: right now first, the scan after it, then the report; never twice", seen == ["slow", "slow done", "scan", "report"])
+chk("one press: right now first, the scan after it, then the report; never twice", seen == ["slow", "slow done", "scan", "report"] and rep.checking is False)
 
 # ---- Sessions: how big the slow moments were, a dot in the list, the drops under the chart
 from lmonitor.engine import SessionReport, SessionSmart

@@ -19,8 +19,8 @@ Item {
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.reports
     readonly property var slow: d.slow || ({})
-    readonly property bool busy: d.busy === true
-    readonly property bool scanning: d.scanning === true || busy
+    readonly property bool busy: d.busy === true                  // (also while a report is saved: that is no check)
+    readonly property bool scanning: d.scanning === true || d.checking === true
     // the parts and "Good to know" are taken only when the engine worked them out anew: while a check runs, every step of its
     // progress built all the cards and their charts again (1.44.0)
     property var parts: []
@@ -86,7 +86,6 @@ Item {
                 readonly property real free: slowAnswer.visible ? 0 : height - need       // shared by the gaps and the bars
                 readonly property real gapUp: Math.min(16, free / 12)
                 Column {
-                    id: sideCol
                     x: 18; y: 18; width: parent.width - 36; spacing: 14 + side.gapUp
                     Item {                                  // 1: is the PC healthy? the worst grade in one sentence
                         id: verdictBox

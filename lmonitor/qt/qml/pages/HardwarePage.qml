@@ -55,9 +55,8 @@ Item {
     readonly property bool laptop: lay.kind === "laptop"
     // the numbers: the newest readings, 4 times a second (Backend.live_view), over the once-a-second ones
     readonly property var fast: Clock.live.now || ({})
-    function over(base, map) { var o = Object.assign({}, base || {}); for (var k in map) if (F.known(fast[map[k]])) o[k] = fast[map[k]]; return o }
-    readonly property var yc: over(yp.cpu, {use: "c_use", temp: "c_temp", power: "c_pow", clock: "c_clk"})
-    readonly property var yg: { var o = over(yp.gpu, {use: "g_use", temp: "g_temp", power: "g_pow", clock: "g_clk", hot: "g_hot"}); if (fast.g_mem) o.vram = fast.g_mem; return o }
+    readonly property var yc: F.over(yp.cpu, fast, {use: "c_use", temp: "c_temp", power: "c_pow", clock: "c_clk"})
+    readonly property var yg: { var o = F.over(yp.gpu, fast, {use: "g_use", temp: "g_temp", power: "g_pow", clock: "g_clk", hot: "g_hot"}); if (fast.g_mem) o.vram = fast.g_mem; return o }
     readonly property var fans: backend.dashboard.fans || []        // every fan, the graphics card's too (Backend.fan_list)
     readonly property var ramNow: yp.ram ? ({used: F.known(fast.ram_gb) ? fast.ram_gb : yp.ram.used, total: yp.ram.total}) : null
     function net(k, v) { return F.known(fast[k]) ? Scale.net(fast[k], backend.settings.net_unit) : v || "" }

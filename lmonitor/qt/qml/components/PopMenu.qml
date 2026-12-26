@@ -22,6 +22,16 @@ FocusScope {
     transformOrigin: up ? Item.Bottom : Item.Top
     width: 236; height: Math.min(col.height + 12, room)
     function show() { open = true }
+    // where the pointer is (a right click), inside `area`; upwards when there is no room below
+    property Item area: null
+    property real spot: 0
+    function openAt(it, mx, my) {
+        room = area.height - 16
+        var p = it.mapToItem(area, mx, my)
+        spot = p.y; x = Math.max(8, Math.min(area.width - width - 8, p.x)); settle(); show()
+    }
+    function settle() { up = spot + height > area.height - 8; y = Math.max(8, up ? spot - height : spot) }
+    onHeightChanged: if (open && area) settle()           // its lines have a height only once it is shown
     function close(back) { if (!open) return; open = false; closed(); if (back && owner) owner.forceActiveFocus() }
     function move(fwd) {
         var it = root.Window.activeFocusItem, inIt = false

@@ -1,5 +1,6 @@
 import QtQuick
 import Lmonitor
+import "../yourpc/fmt.js" as F
 
 // The share card of one cooling test (1.41.1), in the style and the two sizes of ShareCard.qml (a game session):
 // 1080 x 1920 or 1600 x 900, dark or light, its own language. Only measured numbers (backend.cooling_card); a
@@ -23,10 +24,9 @@ Item {
     readonly property bool gpuOnly: d.kind === "gpu"
     readonly property var cond: d.cond || ({})
     readonly property var line: d.line || ({})
-    function known(v) { return v !== null && v !== undefined }
     function tr(s) { return fa ? Tr.tRaw(s) : s }
     function both(p) { return p ? p[fa ? 1 : 0] : "" }
-    function num(v, unit) { return known(v) ? "\u200E" + Math.round(v) + unit + "\u200E" : "—" }
+    function num(v, unit) { return F.known(v) ? "\u200E" + Math.round(v) + unit + "\u200E" : "—" }
     function day(t) { var x = new Date((t || 0) * 1000); return x.getDate() + " " + (fa ? Tr._monFa : Tr._mon)[x.getMonth()] + " " + x.getFullYear() }
     function painted() { cv.requestPaint() }
     onDChanged: cv.requestPaint()
@@ -109,7 +109,7 @@ Item {
                         if (n < 2) return
                         c.lineWidth = 4 * card.u; c.lineJoin = "round"; c.strokeStyle = s[1]; c.beginPath()
                         for (var i = 0; i < n; ++i) {
-                            if (!card.known(v[i])) { on = false; continue }
+                            if (!F.known(v[i])) { on = false; continue }
                             var y = height - 6 - (Math.max(lo, Math.min(hi, v[i])) - lo) / (hi - lo) * (height - 12)
                             if (on) c.lineTo(i / (n - 1) * width, y); else c.moveTo(i / (n - 1) * width, y)
                             on = true

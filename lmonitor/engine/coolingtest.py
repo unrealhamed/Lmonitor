@@ -26,6 +26,7 @@ process) draws a moving picture with a heavy shader on the graphics card with th
 game's card, not the one Lmonitor's window uses), and makes the picture heavier until the card is fully
 busy."""
 import ctypes
+import functools
 import json
 import os
 import random
@@ -254,9 +255,19 @@ def on_battery():
         return None
 
 
+def _one_at_a_time(f):
+    """The saved tests are read, changed and written back: two threads at once would lose one of the changes."""
+    @functools.wraps(f)
+    def run(self, *a, **k):
+        with self.file_lock:
+            return f(self, *a, **k)
+    return run
+
+
 class CoolingTest:
     """One test at a time. tick() is called with every reading (the worker thread, once a second).
     kind: "cpu" (the processor), "gpu" (the graphics card) or "both"."""
+    file_lock = threading.RLock()       # a test that ends is saved on the worker thread while the window may tag or delete one
     DURATION = 300                  # s
     ENDLESS = 24 * 3600             # s: "no time limit" (1.41.1) still ends after a day, should it be forgotten
     CPU_STOP, GPU_STOP = 95, 90     # °C: stop at once
@@ -381,6 +392,7 @@ class CoolingTest:
             x["marks"] = sorted(marks + [new], key=lambda m: m["at"])
         self._marks_of(when, add)
 
+    @_one_at_a_time
     def _marks_of(self, when, change):
         """Changes the marks of a saved test, in the file and in the result on the page."""
         when = when or (self.result or {}).get("when")
@@ -740,6 +752,7 @@ class CoolingTest:
         except OSError:
             Logger.error("cooling test copy")
 
+    @_one_at_a_time
     def save(self, result):
         try:
             try:
@@ -753,6 +766,7 @@ class CoolingTest:
         except Exception:
             Logger.error("cooling test save")
 
+    @_one_at_a_time
     def delete(self, when):
         """One saved test (its "when") or several (a list: the page's Select mode, 1.41.0)."""
         gone = set(when) if isinstance(when, (list, tuple, set)) else {when}
@@ -763,6 +777,7 @@ class CoolingTest:
         except Exception:
             Logger.error("cooling test delete")
 
+    @_one_at_a_time
     def tag(self, when, tag):
         """Put a tag on a saved test, or take it off again (CoolingSmart.TAGS)."""
         if tag not in CoolingSmart.TAGS:
@@ -779,13 +794,6 @@ class CoolingTest:
             write_file(self.path, json.dumps(items))
         except Exception:
             Logger.error("cooling test tag")
-
-    @staticmethod
-    def compare(a, b):
-        """b against a (before -> after): differences of what both measured; None = not measured."""
-        d = lambda k: None if a.get(k) is None or b.get(k) is None else b[k] - a[k]
-        return {k: d(k) for k in ("cpu_end", "cpu_max", "clk_end", "clk_drop", "score", "fan_max",
-                                  "gpu_end", "gpu_max", "gclk_end", "cpu_score", "gpu_score", "spot_max")}
 
     @staticmethod
     def overlay(*tests, points=180):
