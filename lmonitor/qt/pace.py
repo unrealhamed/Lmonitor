@@ -38,6 +38,12 @@ def step_ms(hz, saver=False):
     return max(17, int(round(1000.0 / rate)))
 
 
+def slow_ms(hz):
+    """A whole number of refreshes, 25 to 37 pictures a second (60 Hz: 30, 144 Hz: 29): the map on Home by itself."""
+    hz = hz if hz and hz > 20 else 60
+    return int(round(1000.0 * max(2, int(hz / 27.0)) / hz))
+
+
 def set_step(ms):
     """Give Qt's animation timer its step. -> could it be set?"""
     if ms == _now[0]:

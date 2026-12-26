@@ -77,10 +77,12 @@ Window {
         page = i
         var l = Object.assign({}, lastIn); l[groupOf(i)] = i; lastIn = l
     }
-    function openGroup(key) {
-        var i = key === "home" ? homePage : lastIn[key] !== undefined ? lastIn[key] : groupPages(key)[0]
-        show(i, false)
-    }
+    function groupPage(key) { return key === "home" ? homePage : lastIn[key] !== undefined ? lastIn[key] : groupPages(key)[0] }
+    function openGroup(key) { show(groupPage(key), false) }
+    // The pointer rests on a page's name: its files are read meanwhile, beside the window's own thread, so its first opening does
+    // not hold the window (1.44.0: PC cooling 0.24 s -> 0.06 s). A page nobody points at costs nothing.
+    property var _warm: ({})
+    function warm(i) { if (i >= 0 && i !== page && _warm[i] === undefined) _warm[i] = Qt.createComponent(pages[i].src, Component.Asynchronous, win) }
     function goBack() {
         if (covered) return closeTop()                              // a box over the page: only that one closes
         if (partOpen && !partDirect) return closeTop()              // an opened part of the drawing first
@@ -205,6 +207,7 @@ Window {
     }
     NumberAnimation { id: leafA; property: "contentY"; duration: Motion.ms(180); easing.type: Easing.OutCubic }
     onPageChanged: {
+        Clock.wake()
         if (page !== 0) { partTimer.stop(); wantPart = ""; partDirect = false }
         why.close(); hint.owner = null                              // an open explanation belongs to the page that was left
         tools.setPage(pages[page].tool || "")
@@ -220,7 +223,7 @@ Window {
     // a full-screen game in front: no animation at all (the window can't be seen anyway)
     readonly property var liveNow: backend.live || ({})
     onLiveNowChanged: Clock.feed(liveNow)
-    Component.onCompleted: { backend.pace(screenHz); backend.setGraphFast(pages[page].live === true) }
+    Component.onCompleted: { backend.pace(screenHz); Clock.slow = true; Clock.wake(); backend.setGraphFast(pages[page].live === true) }
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
     // 1.42.0: menus, folds and page changes move only when nothing says no: Lite mode, Animations > Power saver, or
@@ -231,10 +234,12 @@ Window {
     Binding { target: Tokens; property: "brands"; value: backend.brands }          // the makers' colours of this PC's processor and graphics card
     Binding { target: Clock; property: "lowEnd"; value: backend.lowEnd === true }
     Binding { target: Clock; property: "calm"; value: win.calm }
+    Connections { target: backend; function onSlowBeat() { Clock.slowBeat() } }
     // one step for every movement of the program (qt/pace.py)
     readonly property real screenHz: backend.screenHz[backend.screens.indexOf(win.Screen.name)] || 60
-    onScreenHzChanged: backend.pace(screenHz)
-    Connections { target: Clock; function onLowEndChanged() { backend.pace(win.screenHz) } }
+    onScreenHzChanged: { backend.pace(screenHz); if (Clock.half) backend.setSlowBeat(screenHz) }
+    Connections { target: Clock; function onLowEndChanged() { backend.pace(win.screenHz) }
+                  function onHalfChanged() { backend.setSlowBeat(Clock.half ? win.screenHz : 0) } }
     Binding { target: Motion; property: "active"
               value: win.shown && !backend.covered && win.page === 0 }
 
@@ -258,6 +263,10 @@ Window {
 
     Item {
     id: stage
+    HoverHandler {                      // the pointer moves: the full beat (Clock.qml). Qt tells its place with every picture, also when it rests
+        property point was: Qt.point(-1, -1)
+        onPointChanged: { var p = point.position; if (p.x === was.x && p.y === was.y) return; was = Qt.point(p.x, p.y); if (Motion.moving) Clock.wake() }
+    }
     opacity: win.introCover ? 0 : 1
     width: win.width / win.zoom; height: win.height / win.zoom
     // the window goes out of focus (blurred) behind the share box; not with the

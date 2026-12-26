@@ -8,6 +8,7 @@ QtObject {
     id: m
     property bool active: false
     property bool reduced: false        // Lite mode, Power saver, animations off in Windows: nothing moves by itself
+    property bool nearby: false         // a part of the map is open, seen close up: every beat counts (Clock.qml)
     property real t: 0                  // seconds, only grows while running
     property real sceneScale: 1         // screen pixels per drawing unit (sharp highlight layers)
     signal sceneMoved()                 // the drawing may lie elsewhere on the window now (parts/Still.qml)

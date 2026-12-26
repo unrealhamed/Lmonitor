@@ -136,7 +136,7 @@ Item {
                                text: Tr.t(modelData.label); color: g.here || rowMa.containsMouse ? Tokens.text : Tokens.sub
                                font.family: Tokens.font; font.pixelSize: 14; font.weight: g.here ? Font.DemiBold : Font.Normal }
                         MouseArea { id: rowMa; width: parent.width; height: parent.height + (g.open ? 0 : col.spacing); hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onContainsMouseChanged: { if (containsMouse) part.hot = g; else if (part.hot === g) part.hot = null }
+                                    onContainsMouseChanged: { if (containsMouse) { part.hot = g; nav.app.warm(nav.app.groupPage(g.key)) } else if (part.hot === g) part.hot = null }
                                     onClicked: nav.click(g.key, row) }
                         Row {
                             id: tail
@@ -246,7 +246,9 @@ Item {
                                                 Behavior on color { ColorAnimation { duration: Motion.ms(200) } } }
                                     Text { x: 12; width: parent.width - 20; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(si.label)
                                            color: si.on || siMa.containsMouse ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pixelSize: 13; font.weight: si.on ? Font.DemiBold : Font.Normal }
-                                    MouseArea { id: siMa; anchors.fill: parent; enabled: g.open; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nav.app.show(modelData, false) }
+                                    MouseArea { id: siMa; anchors.fill: parent; enabled: g.open; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                                onContainsMouseChanged: if (containsMouse) nav.app.warm(modelData)
+                                                onClicked: nav.app.show(modelData, false) }
                                 }
                             }
                             Item { visible: fold.ovl; x: 34; y: list.sy(0) - 40; width: parent.width - x; height: 3 * 36 + 24; Spot { name: "nav.switches" } }

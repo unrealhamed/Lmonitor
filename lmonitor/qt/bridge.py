@@ -13,7 +13,7 @@ import threading
 import time
 import urllib.error
 
-from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QFontDatabase
 
@@ -1295,6 +1295,22 @@ class Bridge(QObject):
         """The window is on a screen of hz refreshes a second, or Lite mode / Power saver changed."""
         from lmonitor.qt import pace
         pace.set_step(pace.step_ms(hz, self.lowEnd))
+
+    slowBeat = Signal()
+
+    @Slot(float)
+    def setSlowBeat(self, hz):
+        """The slow beat of the map on Home (Clock.qml) for a screen of hz refreshes a second; 0 = stop."""
+        from lmonitor.qt import pace
+        if self._beat is None:
+            self._beat = QTimer(self)
+            self._beat.setTimerType(Qt.TimerType.PreciseTimer)
+            self._beat.timeout.connect(self.slowBeat)
+        if hz > 0:
+            self._beat.start(pace.slow_ms(hz))
+        else:
+            self._beat.stop()
+    _beat = None
 
     def settingsTouched(self):
         self._ov_wake.set()                      # an overlay / chart may have been switched on

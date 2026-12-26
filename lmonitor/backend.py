@@ -467,14 +467,16 @@ class Backend:
         """{"mode": "full" / "short" / "none", "brand", "family", "cpu", "gpu", "laptop"}.
         None when started in the tray, when Windows' "Show animations" is off, or when it is
         switched off. "short" plays the full one once after an update (or the first start)."""
-        from lmonitor.hardware import intro_info
         s = self.settings
         mode = s["intro"]
         if started_hidden or mode == "off" or not self.windows_animations():
             plan = "none"
         else:
             plan = "full"                       # "Start animation" on: every launch
+        if plan == "none":                      # nothing shows it: not read (1.44.0: 0.3 s of every start without the animation)
+            return {"mode": plan, "brand": "", "family": "", "cpu": "", "gpu": "", "laptop": False}
         try:
+            from lmonitor.hardware import intro_info
             info = intro_info.read(self.gpu.display_name())
         except Exception:
             Logger.error("intro info")

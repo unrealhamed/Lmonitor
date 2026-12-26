@@ -28,6 +28,7 @@ Item {
     // of the drawing itself, which leans back for it (parts/Lift.qml, details/*Lift.qml).
     property string openPart: ""
     property bool busy: false
+    Binding { target: Motion; property: "nearby"; value: page.openPart !== "" || page.busy }
     readonly property var details: laptop ? ({fans: "FanOpen"}) : ({})        // the rest is lifted out of the drawing, or only zoomed
     // another part while one is open: the open one closes, then the new one opens (any view)
     property string pendingPart: ""
