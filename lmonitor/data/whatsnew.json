@@ -10,7 +10,10 @@
     "text": ["Click the last game or test under a grade.", "روی آخرین بازی یا آزمون زیر نمره بزن."]},
    {"page": "Cooling test", "spot": ["cooling"], "icon": "fan",
     "title": ["See what a cooling pad does", "اثر پایه‌ی خنک‌کننده را ببین"],
-    "text": ["Press \"Mark now\" in a test when you switch it on.", "وسط آزمون، وقتی روشنش می‌کنی «علامت بگذار» را بزن."]}
+    "text": ["Right-click a test's chart where you switched it on.", "روی نمودار آزمون، همان لحظه‌ای که روشنش کردی کلیک راست کن."]},
+      {"page": "Cooling test", "spot": ["cooling"], "icon": "compare",
+    "title": ["Compare up to four tests", "تا چهار آزمون را مقایسه کن"],
+    "text": ["Right-click a test. The page says why they differ.", "روی آزمون کلیک راست کن. خود صفحه می‌گوید چرا فرق دارند."]}
   ]},
   {"version": "1.43.0", "items": [
    {"page": "Overlay", "spot": ["looks"], "icon": "overlay",

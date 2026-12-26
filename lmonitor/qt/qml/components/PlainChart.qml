@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Lmonitor
 import "."
 
@@ -44,6 +45,10 @@ Item {
     // 1.44.0, the cooling test: everything read at that moment stands under the pointer, whatever the chart draws.
     // {parts: [[name, color], ...], rows: [{label, unit, now (the chart draws this), vals: [[v, ...] for each part]}]}; null = the lines only
     property var moment: null
+    property var notes: []                  // [[en, fa], ...] one for each reading: why it is so at that moment (two tests compared)
+    property bool menus: false              // the right mouse button asks for a menu
+    signal asked(real f, int mark, real mx, real my)        // f: the place in time (0..1), mark: the mark it is on (-1: none), the point in this item
+    readonly property alias over: ma.over
     property var marks: []                  // [{at (0..1), auto, title, text, tone}]: a moment in which something changed
     property var drops: []
     property color dropColor: Tokens.danger
@@ -254,7 +259,7 @@ Item {
         }
         MouseArea {
             id: ma
-            width: root.plotW; height: root.height; hoverEnabled: true; acceptedButtons: root.strip ? Qt.LeftButton : Qt.NoButton
+            width: root.plotW; height: root.height; hoverEnabled: true; acceptedButtons: (root.strip ? Qt.LeftButton : Qt.NoButton) | (root.menus ? Qt.RightButton : Qt.NoButton)
             // the icon the pointer is at: on the strip the nearest one, over the lines only when it is right under it
             readonly property int icon: {
                 if (!over || !root.strip) return -1
@@ -270,7 +275,8 @@ Item {
             readonly property var part: { var f = mouseX / Math.max(1, width); return over ? (root.parts || []).filter(function (p) { return f >= p.from && f <= p.to })[0] || null : null }
             readonly property var v0: first[at]
             cursorShape: icon >= 0 && root.icons[icon].kind === "drop" ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: if (icon >= 0 && root.icons[icon].kind === "drop") root.picked(root.icons[icon].n)
+            onPressed: function (m) { if (m.button === Qt.RightButton && !over) m.accepted = false }
+            onClicked: function (m) { if (m.button === Qt.RightButton) { var p = ma.mapToItem(root, m.x, m.y); root.asked(root.pos(at, first.length), mark, p.x, p.y) } else if (icon >= 0 && root.icons[icon].kind === "drop") root.picked(root.icons[icon].n) }
             readonly property var first: (root.series || []).filter(function (a) { return a && a.length > 1 })[0] || []     // (an older test may have no line here)
             readonly property int at: first.length > 1 ? Math.round(root.spot(mouseX / width, first.length)) : 0
             // only over what is drawn already: ahead of a running line there is nothing to read, and it jumped with every reading
@@ -291,7 +297,9 @@ Item {
             }
             Rectangle {
                 visible: ma.over
-                x: ma.px + 12 + width <= ma.width ? ma.px + 12 : Math.max(0, ma.px - width - 12); y: 4; radius: 8
+                x: ma.px + 12 + width <= ma.width ? ma.px + 12 : Math.max(0, ma.px - width - 12); radius: 8
+                y: { ma.mouseX; return ma.over && root.moment ? Math.min(beside ? 4 : ma.height + 6, root.mapFromItem(null, 0, (root.Window.height || 100000) - 10).y - height) : 4 }      // never under the edge of the window
+                readonly property bool beside: ma.px + 12 + width <= ma.width || ma.px - 12 - width >= 0        // else it would lie on the line itself: then under the chart
                 width: tip.width + 18; height: tip.height + 12; color: "transparent"
                 Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.lineStrong }
                 Column { id: tip; x: 9; y: 6; spacing: root.phased ? 4 : 2
@@ -302,7 +310,7 @@ Item {
                                                   font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } }
                          Text { visible: !root.phased; text: root.span > 0 ? "\u2066" + root.clock((ma.icon >= 0 ? root.icons[ma.icon].all[0].at : root.pos(ma.at, ma.first.length)) * root.span) + "\u2069"
                                       : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
-                         Grid { objectName: "chartMoment"; visible: !!root.moment; columns: 1 + (root.moment ? root.moment.parts.length : 0); columnSpacing: 14; rowSpacing: 2; flow: Grid.LeftToRight
+                         Grid { id: momentGrid; objectName: "chartMoment"; visible: !!root.moment; columns: 1 + (root.moment ? root.moment.parts.length : 0); columnSpacing: 14; rowSpacing: 2; flow: Grid.LeftToRight
                                 Repeater { model: !root.moment ? [] : [].concat.apply([], (root.moment.parts.length > 1 ? [[{t: "\u00a0"}].concat(root.moment.parts.map(function (p) { return {t: p[0], c: p[1]} }))] : [])
                                                .concat(root.moment.rows.map(function (r) { return [{t: r.label, now: r.now, label: true}].concat(r.vals.map(function (v) { var x = (v || [])[ma.at]
                                                        return {t: x === null || x === undefined ? "—" : "\u2066" + Math.round(x) + r.unit + "\u2069", now: r.now, v: true, hot: r.warn > 0 && x >= r.warn} })) })))
@@ -322,6 +330,8 @@ Item {
                                   Rectangle { width: 230; height: 1; color: Tokens.line }
                                   Text { width: 230; wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: parent.m ? parent.m.title : ""; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
                                   Text { width: 230; wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: parent.m ? parent.m.text : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 } }
+                         Text { objectName: "chartNote"; readonly property var note: ma.over ? (root.notes || [])[ma.at] : null
+                                visible: !!note; width: Math.max(250, momentGrid.width); wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: !note ? "" : typeof note === "string" ? note : root.say(note); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8 }
                          Text { visible: !!ma.part; width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: ma.part ? root.say(ma.part.text) + " · " + Tr.t("not counted") : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
                          Repeater { model: ma.icon >= 0 ? root.icons[ma.icon].all.slice(0, 4) : []       // what happened here
                                     Text { width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: root.say(modelData.text); font.family: Tokens.font; font.pointSize: 8.4

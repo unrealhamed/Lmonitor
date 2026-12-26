@@ -356,16 +356,47 @@ class CoolingTest:
         return max((m["at"] + CoolingMarks.AFTER for m in self.marks if not m.get("auto")), default=0)
 
     # ---- marks (1.44.0)
-    def mark(self, name=""):
-        """This moment of the load, marked by hand -> its "at"; None when it is not under load (or full)."""
-        if self.state != "running" or self.phase == "cool" or not self.rows or sum(1 for m in self.marks if not m.get("auto")) >= CoolingMarks.MOST:
+    def mark(self, name="", at=None):
+        """A moment of the running test, marked by hand (at: s; None = now) -> its "at"; None when there is no test (or too many marks)."""
+        rows = self.rows + self.cool
+        if self.state != "running" or not rows or sum(1 for m in self.marks if not m.get("auto")) >= CoolingMarks.MOST:
             return None
-        at = self.rows[-1][0]
+        at = rows[-1][0] if at is None else min(rows, key=lambda r: abs(r[0] - at))[0]
         if any(m["at"] == at for m in self.marks):          # pressed twice within one reading: the same moment
             return at
         with self.lock:
             self.marks = sorted(self.marks + [{"at": at, "auto": False, "name": str(name).strip()[:CoolingMarks.NAME]}], key=lambda m: m["at"])
         return at
+
+    def mark_add(self, when, at, name=""):
+        """A mark on a test that is over (when: 0 = the one that just ended): what it did comes from its kept chart."""
+        if not when and self.state == "running":
+            self.mark(name, at)
+            return
+        def add(x):
+            marks = x.get("marks") or []
+            if sum(1 for m in marks if not m.get("auto")) >= CoolingMarks.MOST or any(abs(m["at"] - at) < 1 for m in marks):
+                return
+            new = CoolingMarks.later(x, CoolingView.rows_of(x.get("line") or {}), round(at, 1), str(name).strip()[:CoolingMarks.NAME], marks)
+            x["marks"] = sorted(marks + [new], key=lambda m: m["at"])
+        self._marks_of(when, add)
+
+    def _marks_of(self, when, change):
+        """Changes the marks of a saved test, in the file and in the result on the page."""
+        when = when or (self.result or {}).get("when")
+        try:
+            items = self._read()
+        except (OSError, ValueError):
+            return Logger.error("cooling test mark")
+        for x in items + ([self.result] if self.result else []):
+            if x.get("when") == when:
+                change(x)
+                if x.get("rel") and x.get("score") is not None:       # it may be like the others now, or no longer
+                    x["rel"] = self._rel(x)
+        try:
+            write_file(self.path, json.dumps(items))
+        except Exception:
+            Logger.error("cooling test mark")
 
     def mark_edit(self, when, at, name=None):
         """Names a mark (name "": without one) or takes it away (None). when: the saved test; 0: the running or just finished one."""
@@ -377,20 +408,7 @@ class CoolingTest:
             with self.lock:
                 self.marks = edit(self.marks)
             return
-        when = when or (self.result or {}).get("when")
-        try:
-            items = self._read()
-        except (OSError, ValueError):
-            return Logger.error("cooling test mark")
-        for x in items + ([self.result] if self.result else []):
-            if x.get("when") == when and x.get("marks"):
-                x["marks"] = edit(x["marks"])
-                if name is None and x.get("rel") and x.get("score") is not None:       # it may be like the others now
-                    x["rel"] = self._rel(x)
-        try:
-            write_file(self.path, json.dumps(items))
-        except Exception:
-            Logger.error("cooling test mark")
+        self._marks_of(when, lambda x: x.update(marks=edit(x.get("marks") or [])))
 
     def stop(self, reason="user"):
         if self.state == "running" and self.phase == "cool":        # the load is over: the result counts, the cool-down does not
@@ -770,11 +788,11 @@ class CoolingTest:
                                   "gpu_end", "gpu_max", "gclk_end", "cpu_score", "gpu_score", "spot_max")}
 
     @staticmethod
-    def overlay(a, b, points=180):
-        """Two saved tests over each other, both from their start: {secs, parts, charts: [{kind: temp / clk / pow / fan,
-        part: cpu / gpu / any, lines: [a, b], none: which one did not save it (-1: both did)}]}. Between two readings of a test the line is straight; where it has none (or had ended) there is None."""
-        lines = [x.get("line") if isinstance(x.get("line"), dict) else {} for x in (a, b)]
-        ends = [(l.get("t") or [0])[-1] or l.get("span") or x.get("secs") or 0 for l, x in zip(lines, (a, b))]
+    def overlay(*tests, points=180):
+        """Two to four saved tests over each other, all from their start: {secs, parts, charts: [{kind: temp / clk / pow / fan,
+        part: cpu / gpu / any, lines: [a, b, ...], none: the first one that did not save it (-1: all did)}]}. Between two readings of a test the line is straight; where it has none (or had ended) there is None."""
+        lines = [x.get("line") if isinstance(x.get("line"), dict) else {} for x in tests]
+        ends = [(l.get("t") or [0])[-1] or l.get("span") or x.get("secs") or 0 for l, x in zip(lines, tests)]
         secs = max(ends)
         if min(ends) <= 0:
             return None
@@ -795,14 +813,14 @@ class CoolingTest:
                 out.append(None if at > t[-1] + 1e-6 or p is None or q is None or gap <= 0 else round(p + (q - p) * max(0.0, min(1.0, (at - t[k]) / gap)), 1))
             return out
 
-        both = [p for p in ("cpu", "gpu") if all((x.get("kind") or "cpu") in (p, "both") for x in (a, b))]    # under load in both tests
+        both = [p for p in ("cpu", "gpu") if all((x.get("kind") or "cpu") in (p, "both") for x in tests)]    # under load in all of them
         keys = {"temp": ("c", "g"), "clk": ("clk", "gclk"), "pow": ("pow", "gpow"), "fan": ("cfan", "gfan")}
         charts = []
 
         def add(kind, part, key):
-            lines_ = [even(0, key), even(1, key)]
+            lines_ = [even(i, key) for i in range(len(tests))]
             if any(lines_):
-                charts.append({"kind": kind, "part": part, "lines": [x or [] for x in lines_], "none": -1 if all(lines_) else 0 if not lines_[0] else 1})
+                charts.append({"kind": kind, "part": part, "lines": [x or [] for x in lines_], "none": next((i for i, x in enumerate(lines_) if not x), -1)})
 
         for i, part in ((0, "cpu"), (1, "gpu")):
             if part in both:
@@ -815,7 +833,7 @@ class CoolingTest:
                     add("fan", part, keys["fan"][i])
         elif both:
             add("fan", "any", "fan")                    # the fastest one: all an older test (or this PC) tells
-        return {"secs": secs, "parts": both, "charts": charts} if charts else None
+        return {"spot": [even(i, "hot") or [] for i in range(len(tests))] if "gpu" in both else [], "secs": secs, "parts": both, "charts": charts} if charts else None
 
     def previous(self, result):
         """The saved test before `result` of the same kind (old results without a kind are processor

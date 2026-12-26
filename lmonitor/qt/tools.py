@@ -119,10 +119,11 @@ class Tools(QObject):
             Logger.error("qt cooling delete")
         self._bump("cooling")
 
-    @Slot(float, float, result="QVariantMap")
-    def coolingCompare(self, a, b):
+    @Slot("QVariantList", result="QVariantMap")
+    def coolingCompare(self, whens):
+        """Two to four saved tests."""
         try:
-            return self._b.cooling_compare(a, b)
+            return self._b.cooling_compare(*[float(w) for w in whens])
         except Exception:
             Logger.error("qt cooling compare")
             return {}
@@ -141,12 +142,11 @@ class Tools(QObject):
         self._b.cooling_test.tag(when, tag)
         self._bump("cooling")
 
-    @Slot(result=float)
-    def coolingMark(self):
-        """Marks this moment of the running test (1.44.0) -> its place (s), -1: not possible now."""
-        at = self._b.cooling_test.mark()
+    @Slot(float, float, str)
+    def coolingMark(self, when, at, name):
+        """A mark at `at` seconds (1.44.0). when: the saved test, 0 = the running or just finished one."""
+        self._b.cooling_test.mark_add(when, at, name)
         self._bump("cooling")
-        return -1.0 if at is None else at
 
     @Slot(float, float, str)
     def coolingMarkName(self, when, at, name):

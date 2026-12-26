@@ -1,5 +1,5 @@
 """1.44.0: marks on a cooling test (by hand, by itself), every reading under the pointer, one voice on the result page."""
-import json, os, random, sys, tempfile
+import json, os, random, sys, tempfile, threading
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import lmonitor.engine as E
@@ -142,4 +142,37 @@ chk("a held processor: the power is the measure", "better" in W.power(h)[0] and 
 ov = W.add(CT.overlay(g(line=ln(256, 2800)), g(line=ln(191, 2800))), g(line=ln(256, 2800)), g(line=ln(191, 2800)))
 chk("the shorter one is said (3:11 instead of 4:16), each chart has its sentence", "3:11 instead of 4:16" in ov["ends"][0] and all(c["why"] and len(c["why"]) == 2 for c in ov["charts"]) and len(ov["charts"]) == 4)
 chk("tests as long as each other: nothing about the end", W.add(CT.overlay(g(), g()), g(), g())["ends"] is None)
+# ---- ... and at each moment under the pointer
+A, B = g(line=ln(256, 2800)), g(line=dict(ln(191, 2800), g=[75.0] * 200, gpow=[108.0] * 200))
+ov = W.add(CT.overlay(A, B), A, B); t = {c["kind"]: c["notes"] for c in ov["charts"]}; at = lambda s: round(s / ov["secs"] * 179)
+chk("each point of each chart has its reason", all(len(n) == 180 and all(n) for n in t.values()))
+chk("under load: %s" % t["temp"][at(120)][0], t["temp"][at(120)][0] == "5° hotter, because it used 20% more power just before.")
+chk("one of them was over: no fair moment", "no fair comparison" in t["temp"][at(220)][0])
+
+# ---- a mark put on the chart by a right click, also on a saved test
+ct = E.CoolingTest.__new__(E.CoolingTest); ct.path = os.path.join(tempfile.mkdtemp(), "c.json"); ct.state, ct.result, ct.rows, ct.cool, ct.marks, ct.lock = "idle", None, [], [], [], threading.RLock()
+sec = [float(i) for i in range(0, 261, 4)]
+sv = g(when=5.0, name="", score=100, line={"t": sec, "load": 260.0, "span": 260, "g": [drop(i) for i in sec], "gclk": [2300.0] * 66, "gpow": [95.0] * 66, "gfan": [2800] * 66})
+open(ct.path, "w", encoding="utf-8").write(json.dumps([sv])); ct.mark_add(5.0, 150.0, "Cooling pad on"); m = json.load(open(ct.path, encoding="utf-8"))[0]["marks"]
+chk("a mark on a saved test: what it did comes from its chart: %s" % m, len(m) == 1 and m[0]["name"] == "Cooling pad on" and m[0]["effect"]["tone"] == "good" and -7 <= m[0]["effect"]["dt"] <= -4)
+ct.mark_edit(5.0, 150.0, "Room made cooler"); m = json.load(open(ct.path, encoding="utf-8"))[0]["marks"]; chk("its name can change", m[0]["name"] == "Room made cooler")
+ct.mark_edit(5.0, 150.0); chk("and it can go", not json.load(open(ct.path, encoding="utf-8"))[0]["marks"])
+ct.state, ct.rows = "running", rows(200, warm, lambda s: 95)
+chk("a running test: the moment under the pointer, not now", ct.mark("", 120.2) == 120.0 and ct.mark() == 199.0)
+
+# ---- three or four tests of one kind
+four = [g(when=i, gpu_end=68.0 + d, line=dict(ln(200, 2800), g=[68.0 + d] * 200)) for i, d in enumerate((0, 5, -4, 1))]
+ov = W.many(CT.overlay(*four), four)
+chk("four lines on each chart, every test in one reason, a note at each point", all(len(c["lines"]) == 4 and sorted(sum((w[0] for w in c["whys"]), [])) == [1, 2, 3] and all(c["notes"]) for c in ov["charts"]) and len(ov["charts"]) == 4)
+chk("the note is about the one that stands out: %s" % ov["charts"][0]["notes"][60][0], ov["charts"][0]["notes"][60][0].startswith("{1} against {0}: 5° hotter"))
+x = CS.best(four); chk("the coolest one is named: %s" % x["text"][0], x["best"] == 2 and x["text"][0] == "{2} was the coolest: 9° less than {1}.")
+chk("less power, less heat: not called better", CS.best(four[:2] + [dict(four[2], gpow_avg=60.0)])["best"] is None)
+chk("about the same", "about the same" in CS.best([four[0], four[3], four[0]])["text"][0])
+x = CS.best([dict(old, when=i, pow_avg=w) for i, w in enumerate((70, 71, 80))]); chk("a held processor: the most power is the best: %s" % x["text"][0], x["best"] == 2 and "14% more power than {0}" in x["text"][0])
+x = CS.differs_many([dict(four[0], gload=1), four[1], four[2]]); chk("what was different: said once", len(x) == 1)
+from types import SimpleNamespace as NS
+from lmonitor.backend import Backend
+bk = lambda l: NS(cooling_test=NS(load_all=lambda: l), _cooling_item=lambda x: x)
+chk("four together, never five, never of two kinds", len(Backend.cooling_compare(bk(four), 0, 1, 2, 3)["items"]) == 4 and Backend.cooling_compare(bk(four + [dict(four[0], when=9)]), 0, 1, 2, 3, 9) == {}
+    and Backend.cooling_compare(bk(four[:2] + [dict(old, when=9)]), 0, 1, 9) == {})
 sys.exit(1 if fails else 0)

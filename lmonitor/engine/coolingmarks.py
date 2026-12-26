@@ -137,12 +137,32 @@ class CoolingMarks:
         out, end = [], rows[-1][0] if rows else 0
         marks = sorted(marks, key=lambda m: m["at"])
         for i, m in enumerate(marks):
+            if m["at"] > end:                                   # in the rest after the load
+                out.append(dict(m, effect={"rest": True}))
+                continue
             nxt = next((x["at"] for x in marks[i + 1:] if x["at"] > m["at"] + 5), end)
             e = cls.effect(rows, m["at"], min(nxt, end), kind)
             if m.get("auto") and (e or {}).get("tone") != "good":
                 continue
             out.append(dict(m, effect=e))
         return out
+
+    @classmethod
+    def later(cls, x, rows, at, name, marks):
+        """A mark put on a saved test: its kept chart (a reading every few seconds) joined by straight lines, one a second."""
+        m, full = {"at": at, "auto": False, "name": name}, []
+        for a, b in zip(rows, rows[1:]):
+            n = max(1, round(b[0] - a[0]))
+            for k in range(n):
+                full.append([a[i] if k == 0 or a[i] is None or b[i] is None or isinstance(a[i], bool) else a[i] + (b[i] - a[i]) * k / n for i in range(len(a))])
+        full += rows[-1:]
+        if x.get("held"):                       # the kept chart does not say how much work the test gave: the result does
+            for r in full:
+                r[12] = min(r[12], CoolingSmart.FULL - 0.1)
+        end = full[-1][0] if full else 0
+        if at > end:
+            return dict(m, effect={"rest": True})
+        return dict(m, effect=cls.effect(full, at, min([y["at"] for y in marks if y["at"] > at + 5] + [end]), x.get("kind") or "cpu"))
 
     @staticmethod
     def changed(x):
@@ -158,6 +178,8 @@ class CoolingMarks:
         e = m.get("effect")
         if e is None:
             return ["The PC was still warming up then, so its effect cannot be measured.", "کامپیوتر آن موقع هنوز داشت گرم می‌شد؛ پس اثرش را نمی‌شود اندازه گرفت."]
+        if e.get("rest"):
+            return ["The work was over then and the PC was cooling down, so there is nothing to measure.", "آن موقع کار تمام شده بود و کامپیوتر داشت خنک می‌شد؛ پس اثری برای اندازه گرفتن نیست."]
         if e.get("wait"):
             return ["Lmonitor is measuring what it does ...", "دارد اثرش را اندازه می‌گیرد …"] if live else \
                    ["The test ended too soon after it to measure its effect.", "آزمون خیلی زود بعد از آن تمام شد و اثرش اندازه گرفته نشد."]

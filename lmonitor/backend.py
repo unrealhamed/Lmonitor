@@ -801,16 +801,25 @@ class Backend:
         x["tips"] = CoolingSmart.tips(x) if x.get("cond") and x.get("score") is not None else []
         return x
 
-    def cooling_compare(self, a, b):
-        """Two saved tests side by side, the older one first: {a, b, diff, warn: [pairs of texts]}."""
+    def cooling_compare(self, *whens):
+        """Two saved tests side by side, the older one first: {a, b, diff, warn: [pairs of texts]}.
+        Three or four of the same kind (1.44.0): {items, warn, chart, verdict}; {0}... in a text = the name of that test."""
         items = {x.get("when"): x for x in self.cooling_test.load_all()}
-        if a not in items or b not in items or a == b:
+        whens = sorted(set(whens))
+        if not 2 <= len(whens) <= 4 or any(w not in items for w in whens):
             return {}
-        a, b = (dict(items[k]) for k in sorted((a, b)))
-        for x in (a, b):                        # only a part that was under load is compared
+        tests = [dict(items[w]) for w in whens]
+        if len(tests) > 2 and len({x.get("kind") or "cpu" for x in tests}) > 1:
+            return {}
+        for x in tests:                        # only a part that was under load is compared
             for part, keys in (("gpu", ("cpu_end", "clk_end", "pow_avg")), ("cpu", ("gpu_end", "gclk_end", "spot_max", "gpow_avg"))):
                 if (x.get("kind") or "cpu") == part:
                     x.update((k, None) for k in keys)
+        if len(tests) > 2:
+            warn = CoolingSmart.differs_many(tests)
+            return {"items": [self._cooling_item(x) for x in tests], "warn": warn, "chart": CoolingWhy.many(CoolingTest.overlay(*tests), tests),
+                    "verdict": CoolingSmart.best(tests, fair=not warn)}
+        a, b = tests
         # one scale for both scores: the newer against the older when they are alike, else none
         warn = CoolingSmart.differs(a, b)
         return {"a": self._cooling_item(a), "b": self._cooling_item(b), "diff": CoolingTest.compare(a, b), "warn": warn,
@@ -939,7 +948,7 @@ class Backend:
                 "tabs": tabs, "steps": steps,
                 "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6), "cfan": cut(13), "gfan": cut(14), "hots": cut(11),
                 "marks": CoolingMarks.view(CoolingMarks.done(ct.marks, ct.rows, ct.kind), not ct.cool) if ct.state == "running" else [],
-                "mark_names": CoolingMarks.names(self.has_battery()), "mark_ready": bool(ct.rows),
+                "mark_names": CoolingMarks.names(self.has_battery()),
                 "span": rows[-1][0] if rows else 0,
                 "result": self._cooling_item(res) if res else None,
                 "against": CoolingSmart.against(res, prev) if res and res.get("cond") else None, "title": words[0] if words else "", "text": words[1] if words else "",

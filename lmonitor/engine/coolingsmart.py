@@ -473,6 +473,49 @@ class CoolingSmart:
         return ["earlier today", "کمی پیش"]
 
     @classmethod
+    def differs_many(cls, tests):
+        """What was different between three or four tests: each text once, with the names ({0}...) of the tests it is about."""
+        who, text = {}, {}
+        for i, x in enumerate(tests[1:], 1):
+            for t in cls.differs(tests[0], x):
+                who.setdefault(t[0], []).append(i)
+                text[t[0]] = t
+        every = len(tests) - 1
+        return [t if len(who[k]) == every else [", ".join("{%d}" % i for i in who[k]) + ": " + t[0], "، ".join("{%d}" % i for i in who[k]) + ": " + t[1]] for k, t in text.items()]
+
+    @classmethod
+    def best(cls, tests, fair=True):
+        """Three or four tests of one kind in one plain sentence: which one cooled best. {tone, text, best (its place or None)}; None without numbers."""
+        kind = tests[0].get("kind") or "cpu"
+        held = kind == "cpu" and any(x.get("held") for x in tests)
+        keys = {"gpu": ("gpu_end",), "cpu": ("cpu_end",)}.get(kind, ("cpu_end", "gpu_end"))
+        temps = [sum(x[k] for k in keys) / len(keys) if all(x.get(k) is not None for k in keys) else None for x in tests]
+        if None in temps:
+            return None
+        n, lo, hi = len(tests), min(temps), max(temps)
+        even = {"tone": "same", "best": None, "text": ["All %d tests came out about the same." % n, "نتیجه‌ی هر %d آزمون تقریباً یکسان است." % n]}
+        i, j = temps.index(lo), temps.index(hi)
+        en, fa = "", ""
+        if hi - lo > cls.SAME_TEMP:
+            d = cls.gap(lo, hi)
+            two = (" on average of both parts", " به‌طور میانگین برای هر دو قطعه") if len(keys) > 1 else ("", "")
+            en, fa = "{%d} was the coolest: %d° less than {%d}%s" % (i, d, j, two[0]), "{%d} از همه خنک‌تر بود: %d درجه کمتر از {%d}%s" % (i, d, j, two[1])
+            pows = [sum(x.get(k) or 0 for k in {"gpu": ("gpow_avg",), "cpu": ("pow_avg",)}.get(kind, ("pow_avg", "gpow_avg"))) for x in tests]
+            if fair and all(pows) and pows[i] < pows[j] * (1 - cls.SAME_PCT / 100):
+                return {"tone": "same", "best": None, "text": [en + ". But it also used less power, so it had less heat to carry away.", fa + ". ولی برق کمتری هم مصرف کرد؛ پس گرمای کمتری برای بیرون بردن داشت."]}
+        elif held and all(x.get("pow_avg") for x in tests):
+            p = [x["pow_avg"] for x in tests]
+            i, j = p.index(max(p)), p.index(min(p))
+            more = round((p[i] / p[j] - 1) * 100)
+            if more >= cls.SAME_PCT:
+                en, fa = "{%d} cooled best: %d%% more power than {%d} at the same temperature" % (i, more, j), "{%d} از همه بهتر خنک شد: %d%% برق بیشتر از {%d} در همان دما" % (i, more, j)
+        if not en:
+            return even
+        if not fair:
+            return {"tone": "same", "best": None, "text": [en + ". But the tests were not done the same way, so it says little about the cooling.", fa + ". ولی آزمون‌ها در شرایط یکسان نبودند؛ پس چیز زیادی درباره‌ی خنک‌کننده نمی‌گوید."]}
+        return {"tone": "good", "best": i, "text": [en + ".", fa + "."]}
+
+    @classmethod
     def against(cls, r, old):
         """One sentence against the last similar test, with the likely reason: {tone, text}."""
         if not old or (r.get("reason") and not r.get("score")):         # stopped early: nothing fair to compare

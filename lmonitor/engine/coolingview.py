@@ -345,9 +345,139 @@ class CoolingWhy:
             f = cls._facts(a, b, part)
             c["why"] = None if c["none"] != -1 else cls.fan(a, b, c["part"], f) if c["kind"] == "fan" else {"temp": cls.temp, "clk": cls.clock, "pow": cls.power}[c["kind"]](f)
         la, lb = ((x.get("line") or {}).get("load") or 0 for x in (a, b))
+        cls.points(ov, a, b, la, lb)
         ov["ends"] = None
         if la and lb and abs(la - lb) >= 15:
             m, who = CoolingSmart.mmss, (("newer", "تازه‌تر") if lb < la else ("older", "قدیمی‌تر"))
             ov["ends"] = ["The %s test ended sooner (%s instead of %s). From there its lines fall because the work was over, not because it got slower." % (who[0], m(min(la, lb)), m(max(la, lb))),
                           "آزمون %s زودتر تمام شد (%s به‌جای %s). از آنجا خط‌هایش پایین می‌آیند چون کار تمام شده، نه چون کند شده." % (who[1], m(min(la, lb)), m(max(la, lb)))]
         return ov
+
+    # ---- three or four tests (1.44.0): each one against the oldest. {0}, {1}... in a text = the name of that test
+    @classmethod
+    def many(cls, ov, tests):
+        """Puts "whys" [[[test, ...], why], ...] (the same sentence stands once) and "notes" on each chart, and "ends" when they were not equally long."""
+        if not ov:
+            return ov
+        for c in ov["charts"]:
+            c["whys"], c["notes"] = [], []
+        loads = [(x.get("line") or {}).get("load") or 0 for x in tests]
+        for k in range(1, len(tests)):
+            two = dict(ov, charts=[dict(c, lines=[c["lines"][0], c["lines"][k]], none=0 if not c["lines"][0] else 1 if not c["lines"][k] else -1) for c in ov["charts"]])
+            for c, d in zip(ov["charts"], cls.add(two, tests[0], tests[k])["charts"]):
+                if d["why"]:
+                    same = next((w for w in c["whys"] if w[1] == d["why"]), None)
+                    same[0].append(k) if same else c["whys"].append([[k], d["why"]])
+                for i, note in enumerate(d["notes"]):
+                    while len(c["notes"]) <= i:
+                        c["notes"].append(None)
+                    x, y = d["lines"][0][i], d["lines"][1][i]
+                    if not note or x is None or y is None:
+                        continue
+                    t = i * ov["secs"] / max(1, len(d["notes"]) - 1)
+                    rank = ((t > loads[0]) == (t > loads[k]), abs(y - x))          # a fair moment first, then the one that stands out most
+                    if c["notes"][i] is None or rank > c["notes"][i][0]:
+                        c["notes"][i] = (rank, ["{%d} against {0}: %s" % (k, note[0][0].lower() + note[0][1:]), "{%d} نسبت به {0}: %s" % (k, note[1])])
+        for c in ov["charts"]:
+            c["notes"] = [n and n[1] for n in c["notes"]]
+        ov["ends"] = None
+        if all(loads) and max(loads) - min(loads) >= 15:
+            m = CoolingSmart.mmss
+            ov["ends"] = ["The tests were not equally long (%s to %s). Where a line falls early, the work was over." % (m(min(loads)), m(max(loads))),
+                          "آزمون‌ها هم‌اندازه نبودند (از %s تا %s). هر جا خطی زودتر پایین می‌آید، کارش تمام شده بود." % (m(min(loads)), m(max(loads)))]
+        return ov
+
+    # ---- under the pointer: why the two differ at one moment (1.44.0)
+    @classmethod
+    def points(cls, ov, a, b, la, lb):
+        """Puts "notes" on each chart: one pair of texts for each of its points (None where a test has no number)."""
+        n = max((len(l) for c in ov["charts"] for l in c["lines"]), default=0)
+        step = ov["secs"] / max(1, n - 1)
+        for c in ov["charts"]:
+            part = c["part"] if c["part"] in cls.KEYS else ov["parts"][0] if ov.get("parts") else "cpu"
+            f = cls._facts(a, b, part)
+            by = {x["kind"]: x["lines"] for x in ov["charts"] if x["part"] in (part, "any")}
+            c["notes"] = [cls._point(c, i, i * step, step, f, by, la, lb) for i in range(n)] if c["none"] == -1 else []
+
+    @classmethod
+    def _near(cls, lines, i, step, secs):
+        """How much more b had than a (%) on average over the last `secs` seconds before point i."""
+        if not lines or not all(lines):
+            return None
+        k = max(0, i - max(1, round(secs / step)))
+        va, vb = ([v for v in l[k:i + 1] if v is not None] for l in lines)
+        return cls._pct(sum(va) / len(va), sum(vb) / len(vb)) if va and vb else None
+
+    @classmethod
+    def _point(cls, c, i, t, step, f, by, la, lb):
+        x, y = c["lines"][0][i], c["lines"][1][i]
+        if x is None or y is None:
+            return ["Here only one of the two tests was still being recorded.", "اینجا فقط یکی از دو آزمون هنوز ثبت می‌شد."]
+        m = CoolingSmart.mmss
+        if (t > la) != (t > lb):
+            new = t > lb
+            return ["The %s test had already ended at %s and was cooling down, the other one was still working. So this moment is no fair comparison." % ("newer" if new else "older", m(min(la, lb))),
+                    "آزمون %s در %s تمام شده بود و داشت خنک می‌شد، ولی آن یکی هنوز کار می‌کرد. پس این لحظه مقایسه‌ی منصفانه‌ای نیست." % ("تازه‌تر" if new else "قدیمی‌تر", m(min(la, lb)))]
+        kind = c["kind"]
+        if t > la:
+            d = CoolingSmart.gap(x, y)
+            if kind != "temp" or abs(d) <= 2:
+                return ["The work was over in both tests; the PC was resting.", "کار هر دو آزمون تمام شده بود و کامپیوتر داشت استراحت می‌کرد."]
+            head = ("%d° %s" % (abs(d), "hotter" if d > 0 else "cooler"), "%d درجه %s" % (abs(d), "داغ‌تر" if d > 0 else "خنک‌تر"))
+            if abs(la - lb) >= 15:
+                return [head[0] + ", because it had rested for a %s time." % ("shorter" if lb > la else "longer"), head[1] + "، چون زمان %s استراحت کرده بود." % ("کمتری" if lb > la else "بیشتری")] if (d > 0) == (lb > la) else \
+                       [head[0] + ", although it had rested for a %s time." % ("shorter" if lb > la else "longer"), head[1] + "، با اینکه زمان %s استراحت کرده بود." % ("کمتری" if lb > la else "بیشتری")]
+            return [head[0] + " after the work: it cooled down %s." % ("more slowly" if d > 0 else "faster"), head[1] + " بعد از کار: %s خنک شد." % ("آهسته‌تر" if d > 0 else "سریع‌تر")]
+        w = cls._near(by.get("pow"), i, step, 15)               # (heat follows the work a little later)
+        if kind == "temp":
+            return cls._point_temp(CoolingSmart.gap(x, y), w, cls._near(by.get("fan"), i, step, 15), t, f)
+        d = cls._pct(x, y)
+        if kind == "fan":
+            if min(x, y) < 300 <= max(x, y):
+                new = y < x
+                return ["The fans of the %s test had not started yet." % ("newer" if new else "older"), "فن‌های آزمون %s هنوز راه نیفتاده بودند." % ("تازه‌تر" if new else "قدیمی‌تر")]
+            if d is None or abs(d) < cls.FAN:
+                return ["The fans turned about as fast.", "فن‌ها تقریباً با همان سرعت می‌چرخیدند."]
+            n, up = abs(round(d)), d > 0
+            return ["%d%% %s: the PC's own fan control sets this, mostly by its heat." % (n, "faster" if up else "slower"), "%d%% %s: این را کنترل فن خود کامپیوتر تعیین می‌کند، بیشتر از روی دما." % (n, "تندتر" if up else "کندتر")]
+        if d is None:
+            return None
+        n, up = abs(round(d)), d > 0
+        what = ("power", "برق") if kind == "pow" else ("clock", "کلاک")
+        if abs(d) < 5:
+            return ["About the same %s." % what[0], "%s تقریباً یکسان است." % ("مصرف برق" if kind == "pow" else "کلاک")]
+        head = ("%d%% %s %s" % (n, ("more" if up else "less") if kind == "pow" else ("higher" if up else "lower"), what[0]),
+                "%d%% برق %s" % (n, "بیشتر" if up else "کمتر") if kind == "pow" else "کلاک %d%% %s" % (n, "بالاتر" if up else "پایین‌تر"))
+        if t < 20:
+            return [head[0] + ": the work was only just starting.", head[1] + ": کار تازه داشت شروع می‌شد."]
+        if f["held"]:
+            return [head[0] + ": the test keeps changing the work to hold the temperature. One moment says little; see the sentence under the chart.",
+                    head[1] + ": آزمون برای ثابت ماندن دما مدام کار را کم و زیاد می‌کند. یک لحظه چیز زیادی نمی‌گوید؛ جمله‌ی زیر نمودار را ببین."]
+        if f["even"] and up:
+            return [head[0] + ": the older test gave the card short pauses, the newer one keeps it busy.", head[1] + ": آزمون قدیمی به کارت مکث‌های کوتاه می‌داد، ولی تازه‌تر یکسره مشغولش نگه می‌دارد."]
+        if kind == "clk" and w is not None and abs(w) >= 5 and (w > 0) == up:
+            return [head[0] + ", because it used %s power." % ("more" if up else "less"), head[1] + "، چون برق %s مصرف می‌کرد." % ("بیشتری" if up else "کمتری")]
+        if n < 10:
+            return [head[0] + ". Small ups and downs like this are normal.", head[1] + ". این بالا و پایین‌های کم عادی است."]
+        return [head[0] + ". The readings do not show why.", head[1] + ". دلیلش در عددها پیدا نیست."]
+
+    @classmethod
+    def _point_temp(cls, d, w, fan, t, f):
+        n, hot = abs(d), d > 0
+        if n <= 2:
+            if w is not None and abs(w) >= 5:
+                return ["About the same temperature, although it used %d%% %s power." % (abs(round(w)), "more" if w > 0 else "less"), "تقریباً همان دما، با اینکه %d%% برق %s مصرف می‌کرد." % (abs(round(w)), "بیشتر" if w > 0 else "کمتر")]
+            return ["About the same temperature.", "دما تقریباً یکسان است."]
+        head, why = ("%d° %s" % (n, "hotter" if hot else "cooler"), "%d درجه %s" % (n, "داغ‌تر" if hot else "خنک‌تر")), []
+        i0, i1 = f["idle"]
+        if t < 90 and None not in (i0, i1) and (i1 - i0) * (1 if hot else -1) >= 3:
+            why.append(("the PC started %d° %s" % (abs(round(i1 - i0)), "warmer" if hot else "cooler"), "کامپیوتر از اول %d درجه %s بود" % (abs(round(i1 - i0)), "گرم‌تر" if hot else "خنک‌تر")))
+        if w is not None and (w >= 5 if hot else w <= -5):
+            why.append(("it used %d%% %s power just before" % (abs(round(w)), "more" if hot else "less"), "کمی قبلش %d%% برق %s مصرف کرد" % (abs(round(w)), "بیشتر" if hot else "کمتر")))
+        if fan is not None and (fan <= -cls.FAN if hot else fan >= cls.FAN):
+            why.append(("the fans turned %s" % ("slower" if hot else "faster"), "فن‌ها %s می‌چرخیدند" % ("کندتر" if hot else "تندتر")))
+        if why:
+            return [head[0] + ", because " + " and ".join(x[0] for x in why[:2]) + ".", head[1] + "، چون " + " و ".join(x[1] for x in why[:2]) + "."]
+        if n <= 4:
+            return [head[0] + ". Small ups and downs like this are normal.", head[1] + ". این بالا و پایین‌های کم عادی است."]
+        return [head[0] + ". The readings do not show why.", head[1] + ". دلیلش در عددها پیدا نیست."]
