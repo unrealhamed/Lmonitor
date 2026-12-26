@@ -2,6 +2,18 @@
 
 What changed in each version of Lmonitor, newest first, in short.
 
+## 1.44.0
+- F11 back to a maximized window no longer jumps to a small one first; a minimized full-size window comes back full-size from the tray
+- Cooling test: the page is tidier. The time left and the three phases at the top, only live numbers on the two parts, and the numbers of each tab with one plain
+  sentence around the chart. The chart fits its readings, marks 90° and says the phase under the pointer. How far a part is from its heat limit is only shown when the hardware tells the limit.
+  A test that was stopped early is no longer compared with the last one
+- Cooling test: the graphics card now works evenly, without short pauses. It works harder and gets warmer than before (about 10 °C on our test laptop), so older graphics card tests are not compared with new ones
+- Sessions: the right mouse button also works while sessions are compared or picked, on a day's name, and at once when a menu is already open
+- Sessions: right-click a game, on top or in the list of games, for its own menu: show its sessions, change its name, select several, delete all its sessions
+- PC check: a processor or graphics card that gets hot in the cooling test is no longer an "A" only because games are fine; the card says so
+- PC check: after a cooling test tagged "After cleaning", "After service" or "New thermal paste", only what came later counts for the heat
+- PC check: each card says from which day its last game and its last cooling test are; a click opens them. Older than two months is marked as old
+
 ## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When a part gets very hot (processor from 85 °C, graphics card
   from 80 °C) or is completely busy or full (95 %, RAM 90 %), the small bar opens with it in orange. The words on the overlays are English in both languages
@@ -74,16 +86,6 @@ What changed in each version of Lmonitor, newest first, in short.
 - Home is lighter: what stands still is drawn once, and the moving heat and air have no program for each dash any more
 - Home: the number beside an opened part no longer counts up from zero (for a moment it was not the real one)
 - Home map: no stray white dash beside a bent heat pipe any more; on laptops with two corner fans the right fan is the mirror image of the left one. On the ASUS TUF map and the general two-fan map the whole cooling is even: pipes, fins, exhausts, and the chips in the middle
-- F11 back to a maximized window no longer jumps to a small one first; a minimized full-size window comes back full-size from the tray
-- Cooling test: the page is tidier. The time left and the three phases at the top, only live numbers on the two parts, and the numbers of each tab with one plain
-  sentence around the chart. The chart fits its readings, marks 90° and says the phase under the pointer. How far a part is from its heat limit is only shown when the hardware tells the limit.
-  A test that was stopped early is no longer compared with the last one
-- Cooling test: the graphics card now works evenly, without short pauses. It works harder and gets warmer than before (about 10 °C on our test laptop), so older graphics card tests are not compared with new ones
-- Sessions: the right mouse button also works while sessions are compared or picked, on a day's name, and at once when a menu is already open
-- Sessions: right-click a game, on top or in the list of games, for its own menu: show its sessions, change its name, select several, delete all its sessions
-- PC check: a processor or graphics card that gets hot in the cooling test is no longer an "A" only because games are fine; the card says so
-- PC check: after a cooling test tagged "After cleaning", "After service" or "New thermal paste", only what came later counts for the heat
-- PC check: each card says from which day its last game and its last cooling test are; a click opens them. Older than two months is marked as old
 
 ## 1.42.0
 - Lighter: on a fast screen (over 90 Hz) the pages with moving charts were drawn with every frame of the screen, twice as often as they moved.

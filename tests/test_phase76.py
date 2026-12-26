@@ -16,7 +16,7 @@ def read(*p):
 Q = ("lmonitor", "qt", "qml")
 
 # ---- version and What's new
-chk("version 1.40.x or newer", E.AppInfo.VERSION.startswith(("1.40.", "1.41.", "1.42.", "1.43.")))
+chk("version 1.40.x or newer", E.WhatsNew.parse(E.AppInfo.VERSION) >= E.WhatsNew.parse("1.40.0"))
 fa = read(*Q, "Lmonitor", "fa.js")
 
 # ---- settings: new keys are cleaned

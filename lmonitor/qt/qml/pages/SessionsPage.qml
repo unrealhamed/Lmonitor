@@ -267,6 +267,7 @@ Item {
         Card {                                               // ---- the game picker
             id: pickBox
             objectName: "gamePicker"
+            Spot { name: "ses.game" }
             width: parent.width; height: 64
             activeFocusOnTab: true
             Accessible.role: Accessible.ComboBox; Accessible.name: page.cur ? page.cur.name : ""

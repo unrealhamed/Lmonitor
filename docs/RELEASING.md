@@ -3,7 +3,7 @@
 Short version: change the version number, run the tests, build the installer, tag it, upload the installer to **Releases**.
 
 ## 1. Prepare
-1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.43.0"` -> your new number (for example `1.43.1`). This one number is used by the program, the exe's version info, the installer and the *About* page.
+1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.44.0"` -> your new number (for example `1.44.1`). This one number is used by the program, the exe's version info, the installer and the *About* page.
 2. Add a `## X.Y.Z` part at the top of `CHANGELOG.md` and write the release text by [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md).
 3. Run the tests of the parts you changed: `python tools/dev.py test 83 85` (without numbers: all of them). Every line should say `ok`.
 
