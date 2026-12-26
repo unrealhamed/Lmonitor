@@ -144,6 +144,12 @@ chk("no pipe end is drawn where two halves meet; bars lie even in their stack %s
 still = rd(*Q, "parts", "Still.qml")
 chk("the kept picture lies at 0,0 of its own item (at a fraction Qt draws it one unit too wide)", "layer.enabled: st.kept" in still and "\n    layer." not in still and "xScale: st.ux; yScale: st.uy" in still)
 chk("nothing in the maps counts its way up through a kept picture (the power cables vanished that way)", "parent.parent.parent.d" not in rd(*Q, "DesktopScene.qml"))
+# ================================================================ 8. F11 back to a maximized window; the part that is not tested
+main, app, cool, full = rd(*Q[:3], "Main.qml") if len(Q) > 3 else rd("lmonitor", "qt", "qml", "Main.qml"), rd("lmonitor", "qt", "app.py"), rd("lmonitor", "qt", "qml", "pages", "CoolingTestPage.qml"), rd("lmonitor", "qt", "fullscreen.py")
+chk("leaving full screen: the small size is held back, then let go", main.index("backend.leavingFullScreen(") < main.index("visibility = wasShown") < main.index("backend.leftFullScreen()"))
+chk("the message filter is only there while leaving", "removeNativeEventFilter" in full and full.count("app.installNativeEventFilter") == 0)
+chk("a maximized window comes back maximized from the tray", "win.windowStates() & ~Qt.WindowState.WindowMinimized" in app)
+chk("no clock drop on a part that is not tested", "fall: page.gpuOn ? page.lv.g_fall : null" in cool and "fall: page.cpuOn ? page.lv.c_fall : null" in cool)
 
 print("%d ok, %d bad" % (ok, bad))
 sys.exit(1 if bad else 0)

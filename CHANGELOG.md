@@ -74,6 +74,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Home is lighter: what stands still is drawn once, and the moving heat and air have no program for each dash any more
 - Home: the number beside an opened part no longer counts up from zero (for a moment it was not the real one)
 - Home map: no stray white dash beside a bent heat pipe any more; on laptops with two corner fans the right fan is the mirror image of the left one. On the ASUS TUF map and the general two-fan map the whole cooling is even: pipes, fins, exhausts, and the chips in the middle
+- F11 back to a maximized window no longer jumps to a small one first; a minimized full-size window comes back full-size from the tray; the cooling test shows no clock drop on a part that is not tested
 
 ## 1.42.0
 - Lighter: on a fast screen (over 90 Hz) the pages with moving charts were drawn with every frame of the screen, twice as often as they moved.

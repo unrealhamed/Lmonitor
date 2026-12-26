@@ -2,7 +2,7 @@
 import os
 import sys
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction, QIcon, QWindow
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
@@ -93,8 +93,8 @@ def _make_tray(app, win, bridge, backend, ico):
         a_ovl.setChecked(bridge.overlayOn)           # the bar, the dashboard or the graph overlay (1.42.0)
 
     def show_window():
-        if win.visibility() == QWindow.Visibility.Minimized:
-            win.showNormal()
+        if win.visibility() == QWindow.Visibility.Minimized:       # back as it was: a maximized window does not come back small
+            win.setWindowStates(win.windowStates() & ~Qt.WindowState.WindowMinimized)
         else:
             win.show()
         win.raise_()

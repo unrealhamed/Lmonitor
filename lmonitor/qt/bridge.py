@@ -20,6 +20,7 @@ from PySide6.QtGui import QDesktopServices, QFontDatabase
 from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
 from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, Settings, Theme, WinApi, proposals, sys32
+from lmonitor.qt import fullscreen
 from lmonitor.qt.tools import Tools
 
 
@@ -578,6 +579,20 @@ class Bridge(QObject):
 
     _alerts_going = frozenset()
     window_id = 0              # the main window's handle (set by app.py)
+
+    # ---- F11: back to a maximized window without a small one in between (qt/fullscreen.py)
+    @Slot()
+    def enteringFullScreen(self):
+        fullscreen.remember(self.window_id)
+
+    @Slot(bool)
+    def leavingFullScreen(self, maximized):
+        if maximized:
+            fullscreen.hold(self.window_id)
+
+    @Slot()
+    def leftFullScreen(self):
+        fullscreen.release()
 
     def _game_check(self):
         """Is a full-screen program (a game) in front? Then the window is not drawn at all."""

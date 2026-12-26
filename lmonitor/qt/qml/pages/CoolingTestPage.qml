@@ -489,10 +489,10 @@ Item {
                                 // both parts side by side; the one not under load is drawn lighter (it warms up too)
                                 LivePart { width: (parent.width - 12) / 2; opacity: page.cpuOn ? 1 : 0.6
                                            title: Tr.t("Processor") + (page.cpuOn ? "" : "  ·  " + Tr.t("not tested")); sub: page.cpuOn && page.lv.c_held ? Tr.t("Held at about 90 °C: this is all the cooling can carry") : page.d.cpu_name || ""; tone: Tokens.cpu
-                                           temp: page.lv.c_temp; hot: page.lv.c_hot; pow: page.lv.c_pow; clk: page.lv.c_clk; fall: page.lv.c_fall; use: page.lv.c_use }
+                                           temp: page.lv.c_temp; hot: page.lv.c_hot; pow: page.lv.c_pow; clk: page.lv.c_clk; fall: page.cpuOn ? page.lv.c_fall : null; use: page.lv.c_use }
                                 LivePart { width: (parent.width - 12) / 2; opacity: page.gpuOn ? 1 : 0.6
                                            title: Tr.t("Graphics card") + (page.gpuOn ? "" : "  ·  " + Tr.t("not tested")); sub: page.d.gpu_name || ""; tone: Tokens.gpu
-                                           temp: page.lv.g_temp; hot: page.lv.g_hot; pow: page.lv.g_pow; clk: page.lv.g_clk; fall: page.lv.g_fall; use: page.lv.g_use; spot: page.lv.g_spot }
+                                           temp: page.lv.g_temp; hot: page.lv.g_hot; pow: page.lv.g_pow; clk: page.lv.g_clk; fall: page.gpuOn ? page.lv.g_fall : null; use: page.lv.g_use; spot: page.lv.g_spot }
                             }
                         }
                         Row {                            // the three phases; how long the first two take depends on the PC

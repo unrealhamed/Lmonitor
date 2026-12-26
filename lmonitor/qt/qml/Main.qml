@@ -189,8 +189,9 @@ Window {
     Timer { id: textSizeT; interval: 160; onTriggered: { if (win.textSize !== backend.settings.ui_scale) backend.setSetting("ui_scale", win.textSize); win.textSize = 0 } }
     property int wasShown: Window.Windowed
     function fullScreen() {
-        if (visibility === Window.FullScreen) { visibility = wasShown; return }
+        if (visibility === Window.FullScreen) { backend.leavingFullScreen(wasShown === Window.Maximized); visibility = wasShown; backend.leftFullScreen(); return }
         wasShown = visibility === Window.Maximized ? Window.Maximized : Window.Windowed
+        backend.enteringFullScreen()
         visibility = Window.FullScreen
         toast("Press F11 again to leave full screen.")
     }

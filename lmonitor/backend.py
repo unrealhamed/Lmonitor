@@ -899,7 +899,7 @@ class Backend:
                 "phase": ct.phase, "left": left, "left_most": most, "steady": ct._steady, "load_secs": ct.rows[-1][0] if ct.rows else 0,
                 "pre": self.precheck.state(), "tags": list(CoolingSmart.TAGS), "remind": bool(self.settings.data.get("cool_remind")),
                 "has_temp": snap.get("c_temp") is not None, "has_gpu_temp": snap.get("g_temp") is not None,
-                "cpu_name": self._cpu_name(), "gpu_name": self._gpu_name(), "heavy": FmaKernel.get() is not None,
+                "cpu_name": self.clean_cpu(self._cpu_name() or ""), "gpu_name": self.clean_gpu(self._gpu_name() or ""), "heavy": FmaKernel.get() is not None,
                 "battery": on_battery() is True,
                 "live": None if last is None else {"c_temp": last[1], "c_clk": last[2], "c_pow": last[3],
                                                    "c_use": last[4], "g_temp": last[5], "fan": last[6], "cfan": last[13], "gfan": last[14],
