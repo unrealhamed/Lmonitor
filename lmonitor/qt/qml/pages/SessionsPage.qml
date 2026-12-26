@@ -85,11 +85,17 @@ Item {
     function playIn() { if (Motion.still) k = 1; else kIn.restart() }
     NumberAnimation { id: kIn; target: page; property: "k"; from: 0; to: 1; duration: Motion.ms(900); easing.type: Easing.OutCubic }
     // the right mouse button on a session (1.43.0: the only way to its menu, no buttons over the report): it opens, the menu beside the mouse
+    property int menuId: -1                 // the session the menu is about
     function rowMenu(id, it, mx, my) {
-        if (selecting || comparing || id === undefined) return
-        sel = id
+        if (id === undefined || id < 0) return
+        menuId = id; menuGame = null
+        // while sessions are picked it is ticked, while comparing it stays as it is: the menu has the lines of that mode
+        if (selecting) { if (!picked[id]) togglePick(id) }
+        else if (!comparing) sel = id
         sesMenu.at(it, mx, my)
     }
+    property var menuGame: null             // ... or the game it is about (the picker, a game in its list): the opened session stays
+    function gameRowMenu(gr, it, mx, my) { if (!gr || !gr.sessions || !gr.sessions.length) return; menuGame = gr; sesMenu.at(it, mx, my) }
     function pick(id) {
         if (!comparing) { sel = id; return }
         if (id === sel) return
@@ -266,6 +272,7 @@ Item {
             Accessible.role: Accessible.ComboBox; Accessible.name: page.cur ? page.cur.name : ""
             Keys.onSpacePressed: gameMenu.show()
             Keys.onReturnPressed: gameMenu.show()
+            Keys.onMenuPressed: page.gameRowMenu(page.cur, pickBox, 40, height - 14)
             Rectangle { anchors.fill: parent; radius: Tokens.radiusCard; color: pma.containsMouse || gameMenu.open ? Tokens.accentA(0.08) : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.ms(110) } } }
             FocusRing {}
@@ -274,7 +281,8 @@ Item {
                         color: Tokens.accentA(pma.containsMouse || gameMenu.open ? 0.26 : 0.15)
                         Icon { anchors.centerIn: parent; name: "chev"; size: 14; color: Tokens.accent
                                rotation: gameMenu.open ? 270 : 90; Behavior on rotation { NumberAnimation { duration: Motion.ms(220); easing.type: Easing.OutCubic } } } }
-            MouseArea { id: pma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: gameMenu.show() }
+            MouseArea { id: pma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: function (m) { if (m.button === Qt.RightButton) page.gameRowMenu(page.cur, pma, m.x, m.y); else gameMenu.show() } }
         }
         Txt { id: hintT; visible: page.comparing; x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; color: Tokens.accent
               text: Tr.t(page.others.length ? "Tick more sessions if you like, up to 5 together." : "Tick the sessions to compare with.") }
@@ -304,6 +312,7 @@ Item {
             Keys.onDownPressed: move(1)
             Keys.onSpacePressed: press()
             Keys.onReturnPressed: press()
+            MouseArea { id: listMa; anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: function (m) { page.rowMenu(page.sel, listMa, m.x, m.y) } }      // a day's name, the room under the last one
             Flickable {
                 id: lv
                 anchors.fill: parent; anchors.margins: 8; clip: true; contentHeight: gcol.height; boundsBehavior: Flickable.StopAtBounds
@@ -399,12 +408,14 @@ Item {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.MenuItem; Accessible.name: modelData.name || ""
                 function press() { gameMenu.close(Motion.keys); page.pickGame(modelData) }
+                Keys.onMenuPressed: { Motion.keys = true; page.gameRowMenu(modelData, go, 40, go.height - 14) }
                 Keys.onSpacePressed: press()
                 Keys.onReturnPressed: press()
-                Rectangle { anchors.fill: parent; radius: 10; color: goMa.containsMouse || (go.activeFocus && Motion.keys) ? Tokens.accentA(0.14) : go.on ? Tokens.accentA(0.10) : "transparent" }
+                Rectangle { anchors.fill: parent; radius: 10; color: goMa.containsMouse || (sesMenu.open && sesMenu.forGame && page.menuGame.exe === modelData.exe) || (go.activeFocus && Motion.keys) ? Tokens.accentA(0.14) : go.on ? Tokens.accentA(0.10) : "transparent" }
                 FocusRing { gap: -1; radius: 10 }
                 GameLine { anchors.fill: parent; gr: modelData }
-                MouseArea { id: goMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: go.press() }
+                MouseArea { id: goMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: function (m) { if (m.button === Qt.RightButton) page.gameRowMenu(modelData, goMa, m.x, m.y); else go.press() } }
             }
         }
     }
@@ -421,19 +432,47 @@ Item {
         property real spot: 0
         function settle() { up = spot + height > page.height - 8; y = Math.max(8, up ? spot - height : spot) }
         onHeightChanged: if (open) settle()           // its lines have a height only once it is shown
-        function pick(f) { close(Motion.keys); f() }
-        PopRow { objectName: "shareSession"; icon: "image"; text: "Share as a picture"; visible: !page.comparing && !page.rep.live && !page.rep.prog; height: visible ? 36 : 0
+        function pick(f) { close(Motion.keys); gameMenu.close(false); f() }
+        readonly property bool forGame: page.menuGame !== null
+        readonly property bool plain: !forGame && !page.selecting && !page.comparing
+        // ---- a game: all its sessions
+        function ofGame(f) { var gr = page.menuGame; pick(function () { if (page.comparing) page.toggleCompare(); f(gr) }) }
+        PopRow { objectName: "gameOpen"; icon: "game"; text: "Show this game's sessions"; visible: sesMenu.forGame && (!page.cur || page.menuGame.exe !== page.cur.exe); height: visible ? 36 : 0
+                 onClicked: sesMenu.ofGame(function (gr) { page.pickGame(gr) }) }
+        PopRow { objectName: "gameName"; icon: "tag"; text: "Change the game's name"; visible: sesMenu.forGame && !page.menuGame.sessions[0].bench; height: visible ? 36 : 0
+                 onClicked: sesMenu.ofGame(function (gr) { page.endSelect(); page.pickGame(gr); flick.contentY = 0; page.startName() }) }
+        PopRow { objectName: "gamePick"; icon: "ok"; text: "Select several sessions"; visible: sesMenu.forGame && !page.selecting; height: visible ? 36 : 0
+                 onClicked: sesMenu.ofGame(function (gr) { page.pickGame(gr); page.picked = ({}); page.selecting = true }) }
+        Item { visible: sesMenu.forGame; width: parent.width; height: visible ? 9 : 0; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
+        PopRow { objectName: "gameDelete"; icon: "trash"; danger: true; text: "Delete all its sessions"; ask: "Delete all of them? Click again"; visible: sesMenu.forGame; height: visible ? 36 : 0
+                 onClicked: sesMenu.ofGame(function (gr) { page.endSelect(); tools.sessionsDelete(gr.sessions.map(function (x) { return x.id })) }) }
+        // ---- while comparing
+        PopRow { objectName: "cmpToggle"; readonly property bool isIn: page.others.indexOf(page.menuId) >= 0
+                 visible: !sesMenu.forGame && page.comparing && page.menuId !== page.sel; height: visible ? 36 : 0; icon: isIn ? "x" : "compare"
+                 text: isIn ? "Take it out of the comparison" : "Add it to the comparison"; onClicked: sesMenu.pick(function () { page.pick(page.menuId) }) }
+        PopRow { objectName: "cmpOpen"; icon: "file"; text: "Open only this session"; visible: !sesMenu.forGame && page.comparing; height: visible ? 36 : 0
+                 onClicked: sesMenu.pick(function () { var id = page.menuId; page.toggleCompare(); page.sel = id }) }
+        PopRow { objectName: "cmpStop"; icon: "compare"; text: "Stop comparing"; visible: !sesMenu.forGame && page.comparing; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.toggleCompare) }
+        // ---- while picking several
+        PopRow { objectName: "pickAll"; icon: "ok"; text: "All sessions of this game"; on: visible && !!page.cur && page.allPicked(page.cur); visible: !sesMenu.forGame && page.selecting; height: visible ? 36 : 0
+                 onClicked: sesMenu.pick(function () { page.pickGroup(page.cur) }) }
+        PopRow { objectName: "pickStop"; icon: "x"; text: "Cancel"; visible: !sesMenu.forGame && page.selecting; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.endSelect) }
+        PopRow { objectName: "pickDelete"; icon: "trash"; danger: true; visible: !sesMenu.forGame && page.selecting && page.pickedIds().length > 0; height: visible ? 36 : 0
+                 text: page.pickedIds().length === 1 ? "Delete 1 session" : "Delete the ticked sessions"; ask: "Delete it? Click again"
+                 onClicked: sesMenu.pick(function () { tools.sessionsDelete(page.pickedIds()); page.endSelect() }) }
+        // ---- one session
+        PopRow { objectName: "shareSession"; icon: "image"; text: "Share as a picture"; visible: sesMenu.plain && !page.rep.live && !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(function () { page.Window.window.openShare(page.sel) }) }
-        PopRow { objectName: "compareSession"; icon: "compare"; text: "Compare with another session"; visible: !!page.cur && page.cur.sessions.length > 1 && !page.rep.prog; height: visible ? 36 : 0
+        PopRow { objectName: "compareSession"; icon: "compare"; text: "Compare with another session"; visible: sesMenu.plain && !!page.cur && page.cur.sessions.length > 1 && !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(page.toggleCompare) }
-        PopRow { icon: "edit"; text: page.rep.note ? "Change the note" : "Add a note"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startNote) }
-        PopRow { icon: "tag"; text: page.rep.watch ? "Change the program's name" : "Change the game's name"; visible: !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startName) }
-        PopRow { icon: "file"; text: "Save a file for an AI to read"; visible: !page.rep.prog; height: visible ? 36 : 0
+        PopRow { icon: "edit"; text: page.rep.note ? "Change the note" : "Add a note"; visible: sesMenu.plain && !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startNote) }
+        PopRow { icon: "tag"; text: page.rep.watch ? "Change the program's name" : "Change the game's name"; visible: sesMenu.plain && !page.rep.bench; height: visible ? 36 : 0; onClicked: sesMenu.pick(page.startName) }
+        PopRow { icon: "file"; text: "Save a file for an AI to read"; visible: sesMenu.plain && !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(function () { var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 }) }
-        PopRow { objectName: "watchProgram"; icon: "eye"; text: "Watch a program"; visible: !page.w.on; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { watchMenu.openBeside(sesMenu) }) }
-        PopRow { icon: "ok"; text: "Select several sessions"; onClicked: sesMenu.pick(function () { var o = {}; o[page.sel] = true; page.comparing = false; page.picked = o; page.selecting = true }) }
-        Item { width: parent.width; height: 9; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
-        PopRow { objectName: "deleteSession"; icon: "trash"; danger: true; text: "Delete this session"; ask: "Delete it? Click again"; onClicked: sesMenu.pick(function () { tools.sessionDelete(page.sel) }) }
+        PopRow { objectName: "watchProgram"; icon: "eye"; text: "Watch a program"; visible: sesMenu.plain && !page.w.on; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { watchMenu.openBeside(sesMenu) }) }
+        PopRow { icon: "ok"; text: "Select several sessions"; visible: sesMenu.plain; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { var o = {}; o[page.sel] = true; page.comparing = false; page.picked = o; page.selecting = true }) }
+        Item { visible: sesMenu.plain; width: parent.width; height: visible ? 9 : 0; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
+        PopRow { objectName: "deleteSession"; visible: sesMenu.plain; height: visible ? 36 : 0; icon: "trash"; danger: true; text: "Delete this session"; ask: "Delete it? Click again"; onClicked: sesMenu.pick(function () { tools.sessionDelete(page.sel) }) }
     }
 
     PopMenu {                                                // ---- the open programs, to pick the one to watch

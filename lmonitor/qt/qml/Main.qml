@@ -152,6 +152,8 @@ Window {
                   function onOpenPartChanged() { if (content.item && content.item.openPart === "") win.partDirect = false } }
     Connections { target: backend; function onPageRequested(name) { win.goTo(name) } }
     function goTo(name) { show(indexOfLabel(name), false) }
+    property real testWanted: 0              // a saved cooling test to open with its page (PC check)
+    function openTest(w) { testWanted = w; goTo("Cooling test") }
     function openSession(id) { tools.sessionWanted(id); goTo("Sessions") }      // Back returns to the page it came from
     // Hardware > a part: Your PC opens with that part (once its drawing is ready)
     property string wantPart: ""
@@ -394,6 +396,8 @@ Window {
             var was = win.returning; win.returning = null
             if (was && was.keep && item.restore) item.restore(was.keep)
             scrollBack.begin(was ? was.y : 0)
+            if (win.testWanted > 0 && item.openSaved && !item.running) item.openSaved(win.testWanted)
+            win.testWanted = 0
         }
         ParallelAnimation { id: fadeIn
             NumberAnimation { target: content; property: "opacity"; from: 0; to: 1; duration: Motion.ms(Motion.reduced ? 0 : 260); easing.type: Easing.OutCubic }

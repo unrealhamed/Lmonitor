@@ -10,6 +10,7 @@ import threading
 import time
 from lmonitor.engine.base import Logger, Paths
 from lmonitor.engine.appinfo import AppInfo
+from lmonitor.engine.coolingsmart import CoolingSmart
 from lmonitor.engine.diag import DiagAnalyzer
 
 
@@ -420,6 +421,18 @@ class PartGrades:
     MIN_SESSIONS = 3            # with fewer (and no cooling test) a chip has no grade
     TREND = 12                  # points in a card's trend
     ORDER = {"C": 0, "B": 1, "A": 2, None: 3}
+    CLEANED = ("After cleaning", "After service", "New thermal paste")     # tags of a cooling test: what is older says nothing about now
+    SINCE = ["Only games after the last cleaning or service count.", "فقط بازی‌های بعد از آخرین تمیزکاری یا سرویس حساب شده‌اند."]
+    OLD = 60 * 86400            # s: a reading this old is called old
+
+    @classmethod
+    def source(cls, ss=(), tests=(), now=None):
+        """1.43.0: where a card's grade comes from, newest first of each: [{k: "game" / "test", when, id, old}]."""
+        now = time.time() if now is None else now
+        g = max((s for s in ss if s.get("start")), key=lambda s: s["start"], default=None)
+        t = max((x for x in tests if x.get("when")), key=lambda x: x["when"], default=None)
+        out = [] if g is None else [{"k": "game", "when": g["start"], "id": (g.get("ref") or {}).get("id"), "old": now - g["start"] > cls.OLD}]
+        return out + ([] if t is None else [{"k": "test", "when": t["when"], "id": None, "old": now - t["when"] > cls.OLD}])
 
     @classmethod
     def no_data(cls, have, played, part=None):
@@ -492,6 +505,9 @@ class PartGrades:
                 note = True                     # Windows never gave this laptop's capacity: one line, no card
             else:
                 parts.append(dict(cls.battery(f.get("battery"), hist), wh=f.get("battery_wh")))
+        for p in parts:
+            if p["key"] == "fans":
+                p["source"] = cls.source((), [t for t in tests if t.get("fan_max")])
         for p in parts:                         # 1.41.1: the free room of every drive, as bars
             if p["key"] == "storage":
                 p["bars"] = [{"name": d.get("mount") or d["name"], "free_gb": d.get("free_gb"), "total_gb": d.get("total_gb"), "free_pct": d["free_pct"]}
@@ -582,6 +598,11 @@ class PartGrades:
     def chip(cls, k, ss, trend, tests, f, found=()):
         temp_key, hot_c, warm_c = ("c_temp", 95, 88) if k == "cpu" else ("g_temp", 87, 83)
         n_en, n_fa = ("processor", "پردازنده") if k == "cpu" else ("graphics card", "کارت گرافیک")
+        # 1.43.0: after a cleaning only what came later counts, or the old heat would stay in the grade
+        since = max((t.get("when") or 0 for t in tests if any(x in cls.CLEANED for x in t.get("tags") or [])), default=0)
+        if since:
+            tests = [t for t in tests if (t.get("when") or 0) >= since]
+            ss = [s for s in ss if not s.get("start") or s["start"] >= since]
         temps = [cls._m(s.get(temp_key), 1) for s in ss]
         have = [t for t in temps if t is not None]
         if k == "cpu":
@@ -593,14 +614,22 @@ class PartGrades:
         mine = [t for t in tests if t.get("kind", "cpu") in (k, "both")]
         vs = next(((t["rel"] or {}).get("vs") for t in reversed(mine) if t.get("rel")), None)
         too_hot = bool(mine) and mine[-1].get("verdict") != "burst" and mine[-1].get("reason") in (("cpu_hot",) if k == "cpu" else ("gpu_hot", "spot_hot"))
+        # its last full test: hot at full work although the games are fine (the baseline test alone said nothing about that)
+        end_k, max_k, hot_end = ("cpu_end", "cpu_max", CoolingSmart.HOT_C) if k == "cpu" else ("gpu_end", "gpu_max", CoolingSmart.HOT_G)
+        full_test = next((t for t in reversed(mine) if not t.get("reason") and t.get(end_k) is not None), None)
+        full_hot = full_test is not None and not too_hot and ((k == "cpu" and bool(full_test.get("held"))) or full_test[end_k] >= hot_end)
         if f.get("driver_old"):                 # said below in its own words
             found = [i for i in found if not (str(i.get("id") or "").startswith("gpu_") and i.get("sev") == "notice")]
         rules, fig = cls.scan_rules(found), None
         if too_hot:
             rules.append(("C", ["Its last cooling test stopped because it got too hot.", "آخرین آزمون خنک‌کننده‌اش متوقف شد، چون خیلی داغ شد."],
                           ["the %s got too hot in its last test" % n_en, "%s در آخرین آزمون خیلی داغ شد" % n_fa], "cooling_test"))
-        if len(have) < cls.MIN_SESSIONS and vs is None and not too_hot:
-            return cls.card(k, rules, None, [], "°", cls.no_data(len(have), len(ss), k))
+        src = cls.source([s for s, t in zip(ss, temps) if t is not None], mine[-1:])
+        if len(have) < cls.MIN_SESSIONS and vs is None and not too_hot and not full_hot:
+            none = cls.no_data(len(have), len(ss), k)
+            if since:                           # why the older games are gone
+                none = [none[0] + " " + cls.SINCE[0], none[1] + " " + cls.SINCE[1]]
+            return dict(cls.card(k, rules, None, [], "°", none), source=src)
         if have:
             med, top = cls._med(have), max(have)
             n = len(have)
@@ -625,6 +654,14 @@ class PartGrades:
             rules.append(("C" if slowed >= 2 else "B", ["In %d of your last %d games it got hot and slowed itself down." % (slowed, len(ss)),
                                                         "در %d بازی از %d بازی آخر از گرما کند شد." % (slowed, len(ss))],
                           ["the %s gets slower from heat" % n_en, "%s از گرما کند می‌شود" % n_fa], "cooling_test"))
+        if full_hot and not (have and max(have) >= hot_c):
+            fine = len(have) >= cls.MIN_SESSIONS and cls._med(have) < warm_c and not slowed
+            n = round(full_test.get(max_k) or full_test[end_k])
+            rules.append(("B", ["%s: up to %d °C in its last cooling test." % ("Fine in games, but hot at full work" if fine else "It gets hot at full work", n),
+                                "%s: در آخرین آزمون تا %d درجه رفت." % ("در بازی‌ها خوب است، ولی زیر کار کامل داغ می‌شود" if fine else "زیر کار کامل داغ می‌شود", n)],
+                          ["the %s gets hot at full work" % n_en, "%s زیر کار کامل داغ می‌شود" % n_fa], "cooling_test"))
+        if since:
+            rules.append((None, cls.SINCE, None, None))
         st, d = trend.get("status"), trend.get("diff")
         if st in ("same", "cooler", "warmer") and d is not None:
             if st == "warmer" and d >= 3:
@@ -648,7 +685,7 @@ class PartGrades:
                 rules.append(("B", ["Its memory (VRAM) was almost full in %d games. Lowering \"Texture quality\" in the game helps." % full,
                                     "حافظه‌اش (VRAM) در %d بازی تقریباً پر بود. پایین آوردن «کیفیت بافت» در بازی کمک می‌کند." % full],
                               ["VRAM gets full", "VRAM پر می‌شود"], None))
-        return cls.card(k, rules, fig, [round(t) for t in temps if t is not None], "°", refs=[s.get("ref") for s, t in zip(ss, temps) if t is not None])
+        return dict(cls.card(k, rules, fig, [round(t) for t in temps if t is not None], "°", refs=[s.get("ref") for s, t in zip(ss, temps) if t is not None]), source=src)
 
     # ---- memory
     @classmethod
@@ -677,7 +714,8 @@ class PartGrades:
             rules.append(("A", ["There was always enough in your last %d games." % len(ss), "در %d بازی آخر همیشه کافی بود." % len(ss)], None, None))
         if fig.setdefault("about", None) is None:
             fig["about"] = [rules[-1][1]]
-        return cls.card("ram", rules, fig, [round(p) for p in have], "%", refs=[s.get("ref") for s, p in zip(ss, peaks) if p is not None])
+        return dict(cls.card("ram", rules, fig, [round(p) for p in have], "%", refs=[s.get("ref") for s, p in zip(ss, peaks) if p is not None]),
+                    source=cls.source([s for s, p in zip(ss, peaks) if p is not None]))
 
     # ---- drives
     FREE_C, FREE_B = 10, 20                     # % free: the Storage page and the scan (diag.LOW_FREE_PCT) use the same

@@ -287,6 +287,22 @@ Item {
                                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                                            label: Tr.t(page.actionLabel(modelData.action)); onClicked: page.act(modelData.action) }
                                 }
+                                Flow {                      // 1.43.0: where it comes from and how old that is; a click opens it
+                                    objectName: "partSource"
+                                    visible: (modelData.source || []).length > 0; width: parent.width; spacing: 14
+                                    Repeater { model: modelData.source || []
+                                        Item { id: src
+                                            objectName: "source_" + modelData.k
+                                            width: srcT.implicitWidth; height: 18; activeFocusOnTab: true
+                                            Accessible.role: Accessible.Link; Accessible.name: srcT.text
+                                            function press() { var w = page.Window.window; if (modelData.k === "test") w.openTest(modelData.when); else if (modelData.id !== null && modelData.id !== undefined) w.openSession(modelData.id) }
+                                            Keys.onReturnPressed: press()
+                                            Keys.onSpacePressed: press()
+                                            FocusRing { gap: 3; radius: 6 }
+                                            Text { id: srcT; anchors.verticalCenter: parent.verticalCenter; color: srcMa.containsMouse ? Tokens.accent : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2; font.underline: srcMa.containsMouse
+                                                   text: Tr.line(Tr.t(modelData.k === "test" ? "Last test: " : "Last game: ") + Tr.date(modelData.when, false) + (modelData.old ? Tr.t(" · old") : "")) }
+                                            MouseArea { id: srcMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: src.press() } } }
+                                }
                             }
                             Item {                          // the picture of it: takes all the room that is left
                                 x: 16; y: pcCol.y + pcCol.height + 12; width: parent.width - 32; height: Math.max(0, parent.height - y - 16)

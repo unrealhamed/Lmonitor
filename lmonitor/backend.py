@@ -2510,7 +2510,7 @@ class Backend:
             fans = []
         tests = self.cooling_test.load_all()    # each with its standing to the baseline (as on the Cooling test page)
         tests = [dict(x, rel=self._cooling_rel(x, tests)) for x in tests]
-        return {"sessions": [dict(x["summary"], ref={"id": x["id"], "name": self.game_name(x["game"]), "when": self._when(x["start"])}) for x in rows],
+        return {"sessions": [dict(x["summary"], ref={"id": x["id"], "name": self.game_name(x["game"]), "when": self._when(x["start"])}, start=x["start"]) for x in rows],
                 "fan_top": self._fan_top, "cooling": self._cooling or {}, "tests": tests,
                 "scan": list(self.scanner.issues or []),
                 "drives": drives, "history": hist, "fans": fans, "driver_old": old, "battery": batt,

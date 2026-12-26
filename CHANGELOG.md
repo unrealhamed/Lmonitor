@@ -79,6 +79,11 @@ What changed in each version of Lmonitor, newest first, in short.
   sentence around the chart. The chart fits its readings, marks 90° and says the phase under the pointer. How far a part is from its heat limit is only shown when the hardware tells the limit.
   A test that was stopped early is no longer compared with the last one
 - Cooling test: the graphics card now works evenly, without short pauses. It works harder and gets warmer than before (about 10 °C on our test laptop), so older graphics card tests are not compared with new ones
+- Sessions: the right mouse button also works while sessions are compared or picked, on a day's name, and at once when a menu is already open
+- Sessions: right-click a game, on top or in the list of games, for its own menu: show its sessions, change its name, select several, delete all its sessions
+- PC check: a processor or graphics card that gets hot in the cooling test is no longer an "A" only because games are fine; the card says so
+- PC check: after a cooling test tagged "After cleaning", "After service" or "New thermal paste", only what came later counts for the heat
+- PC check: each card says from which day its last game and its last cooling test are; a click opens them. Older than two months is marked as old
 
 ## 1.42.0
 - Lighter: on a fast screen (over 90 Hz) the pages with moving charts were drawn with every frame of the screen, twice as often as they moved.

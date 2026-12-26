@@ -34,7 +34,8 @@ FocusScope {
     Keys.onUpPressed: move(false)
     Keys.onDownPressed: move(true)
     MouseArea { x: -6000; y: -6000; width: 12000; height: 12000; enabled: root.open; hoverEnabled: root.open; acceptedButtons: Qt.AllButtons
-                onPressed: root.close(false); onWheel: function (w) { w.accepted = true } }
+                onPressed: function (m) { root.close(false); m.accepted = m.button !== Qt.RightButton }       // the right button goes on: the next menu opens at once
+                onWheel: function (w) { w.accepted = true } }
     Repeater {                                   // its shadow: it lies above the page
         model: Tokens.solid ? 0 : 6
         Rectangle { readonly property int g: 2 * index + 1; x: -g; y: 4 - index; width: root.width + 2 * g; height: root.height + 2 * g; radius: 14 + g; color: "transparent"

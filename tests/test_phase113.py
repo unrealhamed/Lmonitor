@@ -195,5 +195,28 @@ chk("cards: only what is live now", all(x not in cool for x in ("page.lv.g_hot",
 fa = rd("lmonitor", "qt", "qml", "Lmonitor", "fa.js"); names = set(re.findall(r'row\(k, "([^"]+)"', rd("lmonitor", "engine", "coolingview.py"))) | {"Average, last minute", "Average, steady phase", "Hotspot", "During the test"}
 chk("Persian for every number", len(names) >= 8 and not [n for n in names if '"%s":' % n not in fa])
 
+# ---- PC check: a hot cooling test, a cleaning, and where a grade comes from
+from lmonitor.engine import PartGrades as PG
+import time as _t
+now = _t.time(); day = 86400
+ses = lambda n, temp, ago: [{"c_temp": [temp - 8, temp], "ref": {"id": i, "name": "G", "when": ""}, "start": now - ago * day + i} for i in range(n)]
+ct = lambda ago, **k: dict({"kind": "cpu", "reason": "", "verdict": "hot", "cpu_end": 89, "cpu_max": 95, "held": True, "when": now - ago * day, "tags": []}, **k)
+card = lambda ss, ts: PG.chip("cpu", ss, {}, ts, {})
+c = card(ses(4, 80, 2), [ct(1)]); chk("fine in games, hot in the test: B, and it says both", c["grade"] == "B" and any("Fine in games" in s[0] and "95" in s[0] for s in c["say"]))
+c = card([], [ct(1)]); chk("only a hot test: B, without a word about games", c["grade"] == "B" and any("It gets hot at full work" in s[0] for s in c["say"]))
+chk("a cool test changes nothing", card(ses(4, 80, 2), [ct(1, held=False, cpu_end=78, cpu_max=82)])["grade"] == "A")
+chk("a test that was stopped is not a full test", card(ses(4, 80, 2), [ct(1, reason="user")])["grade"] == "A")
+chk("very hot games stay C and say it once", card(ses(4, 99, 2), [ct(1)])["grade"] == "C" and not any("full work" in s[0] for s in card(ses(4, 99, 2), [ct(1)])["say"]))
+clean = ct(5, held=False, cpu_end=78, cpu_max=82, tags=["After cleaning"])
+c = card(ses(4, 99, 9) + ses(4, 80, 2), [clean]); chk("after a cleaning only later games count", c["grade"] == "A" and len(c["trend"]) == 4 and any("last cleaning" in s[0] for s in c["say"]))
+c = card(ses(4, 99, 9), [clean]); chk("none yet since the cleaning: no grade, and why", c["grade"] is None and "last cleaning" in c["say"][0][0] and "تمیزکاری" in c["say"][0][1])
+chk("'before cleaning' is no cleaning", card(ses(4, 99, 9), [dict(clean, tags=["Before cleaning"])])["grade"] == "C")
+s_ = card(ses(4, 80, 70), [ct(1)])["source"]; chk("the source: last game and last test, an old one marked", [(x["k"], x["old"]) for x in s_] == [("game", True), ("test", False)] and s_[0]["id"] == 3)
+sp, pm, rp = (rd("lmonitor", "qt", "qml", *x) for x in (("pages", "SessionsPage.qml"), ("components", "PopMenu.qml"), ("pages", "ReportsPage.qml")))
+chk("sessions: the menu opens while comparing and picking too", "if (selecting || comparing || id === undefined) return" not in sp and all('objectName: "%s"' % n in sp for n in ("cmpToggle", "cmpOpen", "cmpStop", "pickAll", "pickStop", "pickDelete")))
+chk("a game has a menu of its own; deleting all asks first", sp.count("page.gameRowMenu(") == 4 and 'ask: "Delete all of them? Click again"' in sp and all('objectName: "%s"' % n in sp for n in ("gameOpen", "gameName", "gamePick", "gameDelete")))
+chk("a right click on an open menu goes on to what is under it", "m.accepted = m.button !== Qt.RightButton" in pm)
+chk("PC check: the source opens its session or test", "w.openTest(modelData.when)" in rp and "w.openSession(modelData.id)" in rp)
+
 print("%d ok, %d bad" % (ok, bad))
 sys.exit(1 if bad else 0)
