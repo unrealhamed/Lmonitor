@@ -22,6 +22,7 @@ Dependency rule: the engine never imports a UI module.
   overlaywatch.py What is off right now, for the overlays' one orange alarm (1.43.0).
   overlaysample.py The fixed sample numbers and lines of the Overlay page's previews (1.41.1).
   coolingsmart.py What a cooling test means (1.41.1): the check before it, plateau, heat or power limit, score, like with like.
+  coolingview.py The numbers and the one sentence around the cooling test's chart (1.43.0).
 """
 import atexit
 import ctypes
@@ -84,12 +85,13 @@ from lmonitor.engine.telemetry import (
 from lmonitor.engine.overlaysample import OverlaySample
 from lmonitor.engine.overlaywatch import OverlayWatch
 from lmonitor.engine.coolingsmart import CoolingSmart, Precheck, power_mode
+from lmonitor.engine.coolingview import CoolingView
 from lmonitor.engine.coolingtest import (
     CoolingTest, CpuLoad5, FmaKernel, GpuLoad, on_battery)
 from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry,
-                             overlaysample, overlaywatch, coolingsmart, coolingtest)
+                             overlaysample, overlaywatch, coolingsmart, coolingview, coolingtest)
 
-_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry, overlaysample, overlaywatch, coolingsmart, coolingtest,)
+_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry, overlaysample, overlaywatch, coolingsmart, coolingview, coolingtest,)
 
 
 def _patch(name, value):

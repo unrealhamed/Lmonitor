@@ -38,6 +38,7 @@ import time
 from ctypes import wintypes
 from lmonitor.engine.base import Logger, Paths, write_file
 from lmonitor.engine.coolingsmart import CoolingSmart
+from lmonitor.engine.coolingview import CoolingView
 
 
 class FmaKernel:
@@ -296,6 +297,7 @@ class CoolingTest:
         # [secs, c_temp, c_clk, c_pow, c_use, g_temp, fan, g_heat, g_clk, g_pow, g_use, g_hot (hot spot), the part of the processor's full load,
         #  the processor's fan, the graphics card's fan]
         self.rows = []
+        self.limits = {}            # {cpu / gpu: °C}: the parts' own heat limits, when the hardware tells them
         self.reason = ""            # why it stopped early
         self.result = None
 
@@ -490,6 +492,7 @@ class CoolingTest:
         if r["limits"]:
             r["throttled"] = any(x["cause"] in ("heat", "held") for x in r["limits"])
         full = self.rows + self.cool
+        r["chart"] = CoolingView.facts(self.rows, self.kind, self._steady, True, self.limits)      # the numbers around its chart
         step = max(1, -(-len(full) // self.LINE))
         kept = full[::step] + (full[-1:] if (len(full) - 1) % step else [])         # the last reading too: the line reaches the end
         cut = lambda k: [None if x[k] is None else round(x[k], 1) for x in kept]

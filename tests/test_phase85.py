@@ -154,7 +154,7 @@ cp = read(*Q, "pages", "CoolingTestPage.qml")
 chk("page: choose, battery warning, time ring, phases, both parts live, rings for the score, against the last test",
     all(x in cp for x in ('objectName: "coolKinds"', 'o: "coolBattery"', "component Ring", 'objectName: "coolPhases"',
                           "component LivePart", 'objectName: "coolVsLast"', "[c || [], g || []]")))
-need = ("Both", "Warming up", "Last minute", "left", "not tested", "Processor + graphics card",
+need = ("Both", "Warming up", "Last minute", "left", "Only to compare", "Processor + graphics card",
         "The laptop is on its battery, so Windows makes it slower. Plug it in for a correct result.")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, cooling test %s" % (miss or ""), not miss)

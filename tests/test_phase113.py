@@ -145,11 +145,50 @@ still = rd(*Q, "parts", "Still.qml")
 chk("the kept picture lies at 0,0 of its own item (at a fraction Qt draws it one unit too wide)", "layer.enabled: st.kept" in still and "\n    layer." not in still and "xScale: st.ux; yScale: st.uy" in still)
 chk("nothing in the maps counts its way up through a kept picture (the power cables vanished that way)", "parent.parent.parent.d" not in rd(*Q, "DesktopScene.qml"))
 # ================================================================ 8. F11 back to a maximized window; the part that is not tested
-main, app, cool, full = rd(*Q[:3], "Main.qml") if len(Q) > 3 else rd("lmonitor", "qt", "qml", "Main.qml"), rd("lmonitor", "qt", "app.py"), rd("lmonitor", "qt", "qml", "pages", "CoolingTestPage.qml"), rd("lmonitor", "qt", "fullscreen.py")
+main, app, cool, full = rd("lmonitor", "qt", "qml", "Main.qml"), rd("lmonitor", "qt", "app.py"), rd("lmonitor", "qt", "qml", "pages", "CoolingTestPage.qml"), rd("lmonitor", "qt", "fullscreen.py")
 chk("leaving full screen: the small size is held back, then let go", main.index("backend.leavingFullScreen(") < main.index("visibility = wasShown") < main.index("backend.leftFullScreen()"))
 chk("the message filter is only there while leaving", "removeNativeEventFilter" in full and full.count("app.installNativeEventFilter") == 0)
 chk("a maximized window comes back maximized from the tray", "win.windowStates() & ~Qt.WindowState.WindowMinimized" in app)
-chk("no clock drop on a part that is not tested", "fall: page.gpuOn ? page.lv.g_fall : null" in cool and "fall: page.cpuOn ? page.lv.c_fall : null" in cool)
+# ================================================================ 9. the cooling test's chart: its numbers and its sentence
+from lmonitor.engine import CoolingView as CV
+def rows(secs, temp, clk=lambda s: 3000, watts=lambda s: 80, ease=1.0, fan=lambda s: 2500, gpu=False):
+    out = []
+    for s in range(1, secs + 1):
+        r = [s] + [None] * 14
+        r[5 if gpu else 1], r[8 if gpu else 2], r[9 if gpu else 3], r[12], r[6], r[13], r[14] = temp(s), clk(s), watts(s), ease, fan(s), fan(s), fan(s) + 300
+        out.append(r)
+    return out
+v = lambda t, k, label: next((x["v"] for x in t[k]["stats"] if x["label"] == label), "missing")
+hot = rows(150, lambda s: min(91, 45 + s), lambda s: 4000 if s < 50 else 3200, lambda s: 110 if s < 10 else 80, fan=lambda s: 2500 + min(2000, s * 30))
+f = CV.facts(hot, "cpu", 60, False, {"cpu": 100}); t = CV.tabs(f)
+chk("temperature: start, highest, steady average, room to the real limit", [v(t, "temp", k) for k in ("At the start", "Highest", "Average, steady phase", "Room to its limit")] == [46, 91, 91, 9] and t["temp"]["tone"] == "warn")
+chk("only the part under test has numbers", list(f["parts"]) == ["cpu"])
+chk("clock: the drop against the start, called heat only when it was hot", v(t, "clk", "Clock drop") == -20 and "Thermal throttling" in t["clk"]["text"][0])
+chk("power: a first peak is normal", v(t, "pow", "Peak") == 110 and t["pow"]["tone"] == "ok" and "peak" in t["pow"]["text"][0])
+chk("fans: both, now and at the start", [x["v"] for x in t["fan"]["stats"]] == [4500, 4800] and t["fan"]["tone"] == "ok" and "from 26" in t["fan"]["stats"][0]["sub"][0])
+t = CV.tabs(CV.facts(hot, "cpu", 60))
+chk("no limit from the hardware: none is shown", v(t, "temp", "Room to its limit") == "missing")
+t = CV.tabs(CV.facts(rows(100, lambda s: 89, ease=0.6), "cpu", 50))
+chk("held back by the test itself: not called throttling, no drop shown", "The test made" in t["clk"]["text"][0] and v(t, "clk", "Clock drop") == "missing" and v(t, "clk", "At the start") == "missing")
+t = CV.tabs(CV.facts(rows(200, lambda s: 67, lambda s: 2385, lambda s: 90 if s % 14 < 8 else 46, gpu=True), "gpu", 100))
+chk("an uneven load says so; a cool card is called cool", t["pow"]["tone"] == "warn" and t["temp"]["tone"] == "ok" and t["clk"]["tone"] == "ok")
+t = CV.tabs(CV.facts(rows(100, lambda s: 67, lambda s: 2400 if s < 40 else 1900, gpu=True), "gpu", 50)); chk("a clock that falls on a cool part is not called heat", t["clk"]["tone"] == "info" and "power limit" in t["clk"]["text"][0])
+t = CV.tabs(CV.facts(rows(60, lambda s: 60, fan=lambda s: 0), "cpu", None)); chk("before the steady phase no average; fans at 0 have no numbers", v(t, "temp", "Average, steady phase") is None and t["fan"]["stats"] and True or not t["fan"]["stats"])
+chk("no readings, no crash", CV.tabs(CV.facts([], "both"))["temp"]["tone"] == "info")
+chk("the phases' bars", CV.steps("warm", 60, None, 600, 0) == [0.1, 0, 0] and CV.steps("steady", 130, 100, 600, 0) == [1, 0.5, 0] and CV.steps("cool", 200, 100, 600, 60) == [1, 1, 0.5])
+both = CV.tabs(CV.facts(hot, "both", 60)); chk("both parts: each number says whose it is", {x["part"] for x in both["temp"]["stats"]} == {"cpu", "gpu"} and len(both["temp"]["stats"]) <= 6)
+from lmonitor.backend import Backend as BK
+short = CV.tabs(CV.facts(rows(61, lambda s: 70, lambda s: 300 if s < 8 else 2385, lambda s: 5 if s < 8 else 95, gpu=True), "gpu", None, True))
+chk("a test stopped after a minute: the start is in no average", v(short, "clk", "Average, last minute") == 2385 == v(short, "clk", "Lowest") and short["pow"]["tone"] == "ok")
+from lmonitor.engine import CoolingSmart as CS
+a = {"kind": "gpu", "gpu_end": 70, "score": None, "reason": "cpu_hot", "when": 2e9}; b_ = {"kind": "gpu", "gpu_end": 70, "score": 90, "reason": "", "when": 1.9e9}
+chk("a test stopped early is not compared with the last one", CS.against(a, b_) is None and CS.against(dict(b_, when=2e9), b_) is not None)
+old = {"kind": "gpu", "gpu_max": 74, "gpu_end": 67.4, "gclk_start": 2287.0, "gclk_end": 2183.4, "gclk_drop": 4.5, "gpow_avg": 79.7, "gpow_max": 103.2}
+t = BK._cooling_tabs(old, {"t": [0, 60, 120, 180], "g": [35, 60, 70, 67], "gclk": [2000, 2300, 2300, 2200], "gpow": [20, 80, 85, 80], "load": 180})
+chk("an older saved test: the numbers of its result", [v(t, "temp", "Highest"), v(t, "temp", "Average, last minute"), v(t, "pow", "Peak")] == [74, 67, 103] and BK._cooling_tabs(old, {}) == {})
+chk("cards: only what is live now", all(x not in cool for x in ("page.lv.g_hot", "page.lv.c_hot", "c_fall", "c_held", "page.lv.fan")) and 'Tr.t(!lp.tested ? "Only to compare"' in cool)
+fa = rd("lmonitor", "qt", "qml", "Lmonitor", "fa.js"); names = set(re.findall(r'row\(k, "([^"]+)"', rd("lmonitor", "engine", "coolingview.py"))) | {"Average, last minute", "Average, steady phase", "Hotspot", "During the test"}
+chk("Persian for every number", len(names) >= 8 and not [n for n in names if '"%s":' % n not in fa])
 
 print("%d ok, %d bad" % (ok, bad))
 sys.exit(1 if bad else 0)

@@ -446,7 +446,7 @@ class CoolingSmart:
     @classmethod
     def against(cls, r, old):
         """One sentence against the last similar test, with the likely reason: {tone, text}."""
-        if not old:
+        if not old or (r.get("reason") and not r.get("score")):         # stopped early: nothing fair to compare
             return None
         t, idle, _ = cls.main(r)
         t0, idle0, _ = cls.main(old)

@@ -19,7 +19,7 @@ from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
 from lmonitor.hardware.hw_ident import gpu_vendor
-from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, CoolingView, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader,
@@ -532,6 +532,7 @@ class Backend:
         self.error_check()
         if self.cooling_test.state == "running":          # 1.41.0: the cooling test records every reading
             try:
+                self.cooling_test.limits = self._heat_limits()
                 # (a fan that reads 0 is passed on: the result says so honestly)
                 self.cooling_test.tick(self.telemetry.snap, [(n, float(r)) for n, r in self.fan_list() if r is not None],
                                        getattr(self.gpu, "thermal", None))
@@ -840,6 +841,35 @@ class Backend:
         return dict(self._cooling_item(x), title=words[0], cpu=self.clean_cpu(self._cpu_name() or ""), gpu=self.clean_gpu(self._gpu_name() or ""),
                     pc="" if hide_pc else self.clean_pc(lay.get("system") or {}), link=self.SHARE_LINK)
 
+    _heat_known = None
+
+    def _heat_limits(self):
+        """{cpu / gpu: °C}: the parts' own heat limits, only what the hardware itself tells (kept once it is known)."""
+        if self._heat_known is None:
+            self._heat_known = {}
+        for k, src in (("cpu", self.host), ("gpu", self.gpu)):
+            if k not in self._heat_known:
+                v = getattr(src, "heat_limit", lambda: None)()
+                if v is not None:
+                    self._heat_known[k] = v
+        return dict(self._heat_known)
+
+    @staticmethod
+    def _cooling_tabs(res, line):
+        """The numbers and the sentence around the chart of a finished test; an older one: from its kept chart and its result."""
+        f = res.get("chart")
+        if not f:
+            rows = CoolingView.rows_of(line)
+            if len(rows) < 2:
+                return {}
+            f = CoolingView.facts(rows, res.get("kind") or "cpu", done=True)
+            f["held"] = bool(res.get("held"))
+            for k, keys in (("cpu", (("max", "cpu_max"), ("avg", "cpu_end"), ("clk0", "clk_start"), ("clk", "clk_end"), ("drop", "clk_drop"), ("pow", "pow_avg"), ("pow_max", "pow_max"))),
+                            ("gpu", (("max", "gpu_max"), ("avg", "gpu_end"), ("clk0", "gclk_start"), ("clk", "gclk_end"), ("drop", "gclk_drop"), ("pow", "gpow_avg"), ("pow_max", "gpow_max")))):
+                if k in f["parts"]:         # the chart kept every third reading: the result knows these exactly
+                    f["parts"][k].update((a, res.get(b)) for a, b in keys)
+        return CoolingView.tabs(f)
+
     @staticmethod
     def _cooling_words(res):
         """The two sentences on top of a result: (title, text); None without one."""
@@ -867,7 +897,7 @@ class Backend:
                 "times": line.get("t") or [], "line": line.get("c") or [], "gline": line.get("g") or [], "clk": line.get("clk") or [],
                 "gclk": line.get("gclk") or [], "pow": line.get("pow") or [], "gpow": line.get("gpow") or [], "fans": line.get("fan") or [],
                 "cfan": line.get("cfan") or [], "gfan": line.get("gfan") or [],
-                "span": line.get("span") or 0, "load_secs": line.get("load") or 0, "steady": line.get("steady")}
+                "span": line.get("span") or 0, "load_secs": line.get("load") or 0, "steady": line.get("steady"), "tabs": self._cooling_tabs(x, line)}
 
     def tools_cooling(self):
         """The Cooling test page: the state, the live readings, the result and the saved tests."""
@@ -879,14 +909,13 @@ class Backend:
         saved = [self._cooling_item(x, every) for x in reversed(every)]
         snap = self.telemetry.snap or {}
         rows = ct.rows
-        # while it runs: the hottest so far and how much each clock fell since the start (live, measured)
-        def first_clk(i):
-            at = CoolingTest.full_from(rows) if i == 2 else 0
-            v = [r[i] for r in rows if at + 5 <= r[0] < at + 35 and r[i]]
-            return sum(v) / len(v) if v else None
-        def fall(i):
-            a, b = first_clk(i), (last[i] if last and last[i] and not ct.cool else None)
-            return None if a is None or b is None or rows[-1][0] < 40 else max(0.0, (a - b) / a * 100)
+        # the numbers and the sentence around the chart: of the load so far, or of the finished test
+        if ct.state == "running":
+            tabs = CoolingView.tabs(CoolingView.facts(rows, ct.kind, ct._steady, bool(ct.cool), ct.limits))
+        else:
+            tabs = self._cooling_tabs(res, res.get("line") or {}) if res else {}
+        load = rows[-1][0] if rows else 0
+        steps = CoolingView.steps(ct.phase, load, ct._steady, ct.DURATION if ct.endless else ct.limit, ct.cool[-1][0] - load if ct.cool else 0)
         prev = ct.previous(res) if res and res.get("score") is not None else None
         # the chart: load and cool-down in one line, thinned to at most 600 points
         rows = rows + ct.cool
@@ -902,12 +931,9 @@ class Backend:
                 "cpu_name": self.clean_cpu(self._cpu_name() or ""), "gpu_name": self.clean_gpu(self._gpu_name() or ""), "heavy": FmaKernel.get() is not None,
                 "battery": on_battery() is True,
                 "live": None if last is None else {"c_temp": last[1], "c_clk": last[2], "c_pow": last[3],
-                                                   "c_use": last[4], "g_temp": last[5], "fan": last[6], "cfan": last[13], "gfan": last[14],
-                                                   "g_clk": last[8], "g_pow": last[9], "g_use": last[10], "g_spot": last[11] if len(last) > 11 else None,
-                                                   "c_hot": max([r[1] for r in rows if r[1] is not None], default=None),
-                                                   "g_hot": max([r[5] for r in rows if r[5] is not None], default=None),
-                                                   "c_held": bool(ct.kind != "gpu" and not ct.cool and last[0] >= 40 and last[12] < CoolingSmart.FULL),
-                                                   "c_fall": fall(2), "g_fall": fall(8)},
+                                                   "c_use": last[4], "g_temp": last[5],
+                                                   "g_clk": last[8], "g_pow": last[9], "g_use": last[10], "g_spot": last[11] if len(last) > 11 else None},
+                "tabs": tabs, "steps": steps,
                 "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6), "cfan": cut(13), "gfan": cut(14),
                 "span": rows[-1][0] if rows else 0,
                 "result": self._cooling_item(res) if res else None,

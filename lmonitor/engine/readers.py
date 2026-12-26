@@ -224,6 +224,12 @@ class GpuReader:
         self._reader().poke()
         return None if self._bg.stale() else self._cache[5]
 
+    def heat_limit(self):
+        """The temperature the card holds itself at (°C), as its driver tells it (NVIDIA); None = not told. Never guessed."""
+        k = getattr(pynvml, "NVML_TEMPERATURE_THRESHOLD_GPS_CURR", None) if self.available else None
+        v = self._q(pynvml.nvmlDeviceGetTemperatureThreshold, k) if k is not None else None
+        return int(v) if v and 60 <= v <= 110 else None
+
     def vendor(self):
         """"nvidia", "amd" or "other" (drives the window's accent color)."""
         if self.available:

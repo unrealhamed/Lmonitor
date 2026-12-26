@@ -392,6 +392,18 @@ class LibreHardwareHost:
         if self.gpu_hw is not None:
             self._map_gpu(self.gpu_hw)
 
+    ROOM = " Distance to TjMax"
+    cpu_room = None
+
+    def heat_limit(self):
+        """The temperature at which the processor holds itself back (°C), as it tells it; None = it does not say. Never guessed."""
+        try:
+            a, b = (self.value(x) for x in self.cpu_room or (None, None))
+        except Exception:
+            return None
+        v = None if a is None or b is None else a + b
+        return round(v) if v is not None and 60 <= v <= 125 else None
+
     def _map_cpu(self, hw):
         self.cpu_hw = hw
         self.cpu_name_raw = str(hw.Name)
@@ -415,6 +427,9 @@ class LibreHardwareHost:
                 if not any(w in nm for w in ("Effective", "Average", "Max")):
                     core_clocks.append(x)
         self.cpu_temp = pkg if pkg is not None else other
+        # a core's temperature and how far it is from the processor's own limit (Intel tells it): together they are that limit
+        by = {x.Name: x for x in hw.Sensors if x.SensorType.ToString() == "Temperature"}
+        self.cpu_room = next(((by[n[:-len(self.ROOM)]], x) for n, x in by.items() if n.endswith(self.ROOM) and n[:-len(self.ROOM)] in by), None)
         self.cpu_clocks = core_clocks or any_clocks
 
     def _map_gpu(self, hw):
@@ -444,7 +459,7 @@ class LibreHardwareHost:
             return
         self.suspended = True
         c, self.computer = self.computer, None
-        self.cpu_hw = self.cpu_temp = self.cpu_power = self.gpu_hw = None
+        self.cpu_hw = self.cpu_temp = self.cpu_power = self.gpu_hw = self.cpu_room = None
         self.cpu_clocks, self.gpu, self.extra_hw, self._extras_on = [], {}, [], False
         try:
             if c is not None:

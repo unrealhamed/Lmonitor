@@ -9,7 +9,8 @@ import "../components"
 // person stops it), then two minutes of cooling down. 1.42.0: before a test there are two cards - the choices in their order
 // (what, how long, a name) and beside them "ready?" with the start button, always in view. Is the PC ready for a fair test (mains power,
 // power mode, busy programs, idle temperature). While it runs: the time left, the three phases, each loaded part
-// live and a live chart (temperature / speed / power / fans). After it: a score against this PC's first test
+// live and a live chart (temperature / speed / power / fans) with its numbers above it and one sentence under it
+// (engine/coolingview.py; every number stands in one place only). After it: a score against this PC's first test
 // under the same conditions, why, what held it back, what to do, the last similar test. Saved tests carry tags
 // and stand side by side; compare / select / delete are in their right-click menu (1.43.0). It stops at 95 °C (processor) / 90 °C (graphics card) or on any error. It only
 // reads: no fan, clock or power setting is touched.
@@ -142,6 +143,23 @@ Item {
         if (running) o[o.length - 1][1] = 1             // the chart uncovers it together with the line
         return o
     }
+    readonly property var phaseNames: known(src.steady) || running ? ["Warming up", "Steady", "Cooling down"].filter(function (n, i) { return i !== 1 || (known(src.steady) && src.steady < (src.load_secs || 0)) }) : ["Working hard", "Cooling down"]
+    readonly property var tab: (src.tabs || ({}))[chartKind] || null
+    // the scale fits what was measured: round steps, no large empty part; the temperature always shows its 90° line
+    readonly property var scale: {
+        var a = [].concat.apply([], chartSeries).filter(function (v) { return known(v) }), i
+        if (chartKind === "temp") {
+            var low = a.length ? Math.min.apply(null, a) : 40, top = a.length && Math.max.apply(null, a) >= 98 ? 110 : 100, from = Math.max(0, Math.floor((Math.min(low, 70) - 3) / 10) * 10), tt = []
+            for (i = Math.ceil(from / 20) * 20; i <= top; i += 20) tt.push(i)
+            return {lo: from, hi: top, ticks: tt}
+        }
+        if (!a.length) return {lo: 0, hi: 1, ticks: [0]}
+        var mn = Math.min.apply(null, a), mx = Math.max(1, Math.max.apply(null, a)), lo = mn > mx * 0.5 ? mn - Math.max(mx - mn, mx * 0.1) * 0.3 : 0, hi = mx + (mx - lo) * 0.06
+        var raw = (hi - lo) / 5, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), st = p * [1, 2, 2.5, 5, 10].filter(function (x) { return x * p >= raw && (x !== 2.5 || p >= 10) })[0], ts = []
+        lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st
+        for (i = 0; lo + i * st <= hi + st / 100; ++i) ts.push(lo + i * st)
+        return {lo: lo, hi: hi, ticks: ts}
+    }
     readonly property var cmp: pickA !== null && pickB !== null ? tools.coolingCompare(pickA, pickB) : ({})
 
     // a ring: the part of a circle that is done (time, a score)
@@ -160,69 +178,110 @@ Item {
             if (value > 0) { c.strokeStyle = color; c.beginPath(); c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, value)); c.stroke() }
         }
     }
-    // one loaded part while it runs
-    component LivePart: Rectangle {
+    // a number with its unit beside it, small and quiet; it reads left to right in Persian too
+    component Num: Row {
+        id: nu
+        property var value: null
+        property string unit: ""
+        property real size: 17
+        property color tone: Tokens.text
+        spacing: 3; layoutDirection: Tr.rtl ? Qt.RightToLeft : Qt.LeftToRight
+        Text { id: nuV; text: page.known(nu.value) ? "\u2066" + Math.round(nu.value) + "\u2069" : "—"; color: page.known(nu.value) ? nu.tone : Tokens.dim
+               font.family: nu.size > 30 ? Tokens.fontDisplay : Tokens.font; font.pixelSize: nu.size; font.weight: Font.Bold
+               Behavior on color { ColorAnimation { duration: Motion.ms(400) } } }
+        Text { visible: page.known(nu.value); y: nu.size > 30 ? 6 : nuV.baselineOffset - baselineOffset; text: nu.unit; color: Tokens.sub; font.family: Tokens.font; font.pointSize: nu.size > 30 ? 13.5 : 9.4 }
+    }
+    // one part, only what it does right now: the rest of its numbers stand above the chart
+    component LivePart: Card {
         id: lp
         property string title: ""
         property string sub: ""
+        property bool tested: true
         property var temp: null
-        property var hot: null
-        property var pow: null
-        property var clk: null
-        property var fall: null
-        property var use: null
-        property var spot: null                  // the graphics card's hottest point
+        property var rows: []                    // [[label, value, unit], ...]
         property color tone: Tokens.accent
-        height: 176; radius: 14; color: Tokens.well
-        Rectangle { x: 14; y: 16; width: 4; height: 34; radius: 2; color: lp.tone }
-        Column { x: 28; y: 12; width: parent.width - 42; spacing: 1
-            Text { text: lp.title; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-            Text { width: parent.width; elide: Text.ElideRight; text: lp.sub; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 } }
-        Row { x: 16; y: 60; spacing: 4; layoutDirection: Qt.LeftToRight
-            Text { id: big; text: page.known(lp.temp) ? Math.round(lp.temp) : "—"; color: page.heat(lp.temp)
-                   font.family: Tokens.fontDisplay; font.pixelSize: 40; font.weight: Font.Bold
-                   Behavior on color { ColorAnimation { duration: Motion.ms(400) } } }
-            Text { anchors.baseline: big.baseline; text: "°C"; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 15 } }
-        Column { anchors.right: parent.right; anchors.rightMargin: 16; y: page.known(lp.spot) ? 62 : 74; spacing: 3
-            Text { anchors.right: parent.right; text: Tr.line(Tr.t("Hottest") + " " + page.deg(lp.hot)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
-            Text { visible: page.known(lp.spot); anchors.right: parent.right; text: Tr.line(Tr.t("Hot spot") + " " + page.deg(lp.spot))
-                   color: page.known(lp.spot) && lp.spot >= 95 ? Tokens.danger : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } }
-        Grid {
-            x: 16; y: 116; width: parent.width - 32; columns: 3; columnSpacing: 10; rowSpacing: 2
-            Repeater {
-                model: [["Power", page.watt(lp.pow)],
-                        ["Clock", page.mhz(lp.clk) + (page.known(lp.fall) ? "  " + (lp.fall >= 1 ? "-" + Math.round(lp.fall) + "%" : "✓") : "")],
-                        ["Load", page.known(lp.use) ? Math.round(lp.use) + "%" : "—"]]
-                Column { width: (parent.width - 20) / 3; spacing: 2
-                    Text { text: Tr.t(modelData[0]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
-                    Text { width: parent.width; elide: Text.ElideRight; text: modelData[1]; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.Bold } }
-            }
+        height: 136
+        Rectangle { x: 20; y: 18; width: 3; height: 34; radius: 1.5; color: lp.tone }
+        Column { x: 33; y: 14; width: parent.width - 53 - chip.width; spacing: 0
+            Text { text: lp.title; color: Tokens.text; font.family: Tokens.font; font.pointSize: 11.2; font.weight: Font.DemiBold }
+            Text { width: parent.width; elide: Text.ElideRight; text: lp.sub; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } }
+        Rectangle {                              // hot / warm, or why it is here at all
+            id: chip
+            readonly property bool warm: lp.tested && page.known(lp.temp) && lp.temp >= 80
+            visible: warm || !lp.tested
+            anchors.right: parent.right; anchors.rightMargin: 20; y: 18; width: visible ? chipT.implicitWidth + 22 : 0; height: 26; radius: 13
+            color: warm ? Tokens.tint(page.heat(lp.temp), 0.13) : Tokens.well
+            Text { id: chipT; anchors.centerIn: parent; text: Tr.t(!lp.tested ? "Only to compare" : lp.temp >= 90 ? "Hot" : "Warm"); color: chip.warm ? (lp.temp >= 90 ? Tokens.danger : Tokens.warnText) : Tokens.sub
+                   font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold } }
+        Num { id: big; x: 20; y: 66; value: lp.temp; unit: "°C"; size: 46; tone: page.heat(lp.temp) }
+        Row {
+            id: small
+            readonly property real from: 20 + Math.max(116, big.width + 22)
+            x: from; y: 72; width: parent.width - from - 14
+            Repeater { model: lp.rows
+                Item { width: small.width / 3; height: 48
+                    Rectangle { visible: index > 0; width: 1; height: parent.height - 4; y: 2; color: Tokens.line }
+                    Column { x: index > 0 ? 14 : 0; width: parent.width - x; spacing: 1
+                        Text { id: smT; width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4
+                               InfoDot { visible: modelData[0] === "Hotspot"; term: visible ? "hotspot" : ""; x: parent.width + 6; anchors.verticalCenter: parent.verticalCenter } }
+                        Num { value: modelData[1]; unit: modelData[2] } } } }
         }
     }
 
-    // the chart of the running or just finished test
+    // the chart of the running or just finished test: its numbers above it, what they mean under it
     component TestChart: Column {
+        id: tc
         spacing: 10
+        readonly property bool two: page.chartSeries.length > 1
         Item { width: parent.width; height: 32
-            InfoDot { term: ({clk: "mhz", pow: "w", fan: "rpm"})[page.chartKind] || ""; x: coolSeg.width + 8; anchors.verticalCenter: parent.verticalCenter }
-            Segmented { id: coolSeg; objectName: "coolChart"; model: page.chartKinds.map(function (k) { return ({temp: "Temperature", clk: "Clock", pow: "Power", fan: "Fans"})[k] }); index: page.chartKinds.indexOf(page.chartKind)
+            Text { id: tcT; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("During the test"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 11.2; font.weight: Font.DemiBold }
+            Row { visible: tc.two; x: tcT.width + 20; anchors.verticalCenter: parent.verticalCenter; spacing: 14
+                  Repeater { model: page.chartKind === "fan" ? [[Tokens.cpu, "CPU fan"], [Tokens.gpu, "GPU fan"]] : [[Tokens.cpu, "Processor"], [Tokens.gpu, "Graphics card"]]
+                             Row { spacing: 6
+                                   Rectangle { width: 10; height: 3; radius: 1.5; color: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
+                                   Text { text: Tr.t(modelData[1]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } } } }
+            InfoDot { term: ({clk: "mhz", pow: "w", fan: "rpm"})[page.chartKind] || ""; anchors.right: coolSeg.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter }
+            Segmented { id: coolSeg; objectName: "coolChart"; anchors.right: parent.right; model: page.chartKinds.map(function (k) { return ({temp: "Temperature", clk: "Clock", pow: "Power", fan: "Fans"})[k] }); index: page.chartKinds.indexOf(page.chartKind)
                         onPicked: function (i) { page.chartKind = page.chartKinds[i] } }
-            Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 14
-                  Repeater { model: page.chartKind === "fan" ? (page.twoFans ? [[true, Tokens.cpu, "CPU fan"], [true, Tokens.gpu, "GPU fan"]] : [[true, Tokens.accent, "Fastest fan speed"]]) : [[page.cpuOn, Tokens.cpu, "Processor"], [page.gpuOn, Tokens.gpu, "Graphics card"]]
-                             Row { visible: modelData[0]; spacing: 6
-                                   Rectangle { width: 10; height: 3; radius: 1.5; color: modelData[1]; anchors.verticalCenter: parent.verticalCenter }
-                                   Text { text: Tr.t(modelData[2]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 } } } }
         }
-        PlainChart { width: parent.width; height: 184; reveal: page.running ? Math.min(1, page.shown / page.axis) : 1; xs: page.chartXs
-                     lo: page.chartKind === "temp" ? 20 : 0; hi: page.chartKind === "temp" ? 100 : page.chartKind === "fan" ? page.d.fan_full || 0 : 0
-                     unit: page.chartKind === "temp" ? "°" : page.chartKind === "clk" ? " MHz" : page.chartKind === "pow" ? " W" : " rpm"; minutes: page.chartMins
-                     series: page.chartSeries; names: page.chartKind !== "fan" ? page.cpuOn && page.gpuOn ? [Tr.t("Processor"), Tr.t("Graphics card")] : [] : page.twoFans ? [Tr.t("CPU fan"), Tr.t("GPU fan")] : []; states: page.phaseBand; fill: page.chartKind !== "fan" || !page.twoFans       // two fans turn nearly alike: a fill would tint the other line
+        Row {                                    // the numbers of this tab
+            id: stats
+            objectName: "coolStats"
+            readonly property var list: page.tab ? page.tab.stats : []
+            visible: list.length > 0; width: parent.width; height: visible ? 66 : 0
+            Repeater { model: stats.list
+                Item { width: Math.min(190, stats.width / Math.max(1, stats.list.length)); height: 66
+                    Rectangle { visible: index > 0; width: 1; height: 58; y: 4; color: Tokens.line }
+                    Column { x: index > 0 ? 18 : 0; width: parent.width - x - 6; spacing: 1
+                        Row { width: parent.width; spacing: 6
+                              Rectangle { id: stDot; visible: modelData.part !== ""; width: visible ? 8 : 0; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: modelData.part === "gpu" ? Tokens.gpu : Tokens.cpu }
+                              Text { width: Math.min(implicitWidth, parent.width - (stDot.visible ? 14 : 0)); elide: Text.ElideRight; text: Tr.t(modelData.label); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } }
+                        Num { value: modelData.v; unit: modelData.u }
+                        Text { visible: !!modelData.sub; width: parent.width; elide: Text.ElideRight; text: modelData.sub ? page.both(modelData.sub) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 } } } }
+        }
+        PlainChart { objectName: "coolPlot"; width: parent.width; height: 184; reveal: page.running ? Math.min(1, page.shown / page.axis) : 1; xs: page.chartXs; span: page.chartEnd
+                     lo: page.scale.lo; hi: page.scale.hi; ticks: page.scale.ticks
+                     level: page.chartKind === "temp" ? 90 : -1; levelColor: Tokens.danger; levelText: page.chartKind === "temp" ? Tr.line(Tr.t("90° hot")) : ""
+                     warnFrom: page.chartKind === "temp" ? 90 : -1; warnText: Tr.t("Over the hot line")
+                     unit: page.chartKind === "temp" ? " °C" : page.chartKind === "clk" ? " MHz" : page.chartKind === "pow" ? " W" : " rpm"
+                     series: page.chartSeries; states: page.phaseBand; stateNames: page.phaseNames; fill: page.chartKind !== "fan" || !page.twoFans       // two fans turn nearly alike: a fill would tint the other line
+                     names: page.chartKind !== "fan" ? (page.cpuOn && page.gpuOn ? [Tr.t("Processor"), Tr.t("Graphics card")] : [Tr.t(page.cpuOn ? "Processor" : "Graphics card")]) : page.twoFans ? [Tr.t("CPU fan"), Tr.t("GPU fan")] : [Tr.t("Fastest fan speed")]
                      colors: page.chartKind === "fan" ? (page.twoFans ? [Tokens.cpu, Tokens.gpu] : [Tokens.accent]) : page.cpuOn ? [Tokens.cpu, Tokens.gpu] : [Tokens.gpu] }
-        Row { spacing: 14
+        Row { visible: !page.running; spacing: 14      // while it runs the three phases stand at the top
               Repeater { model: page.phasesKnown ? [[Tokens.orange, "Warming up"], [Tokens.accent, "Steady"], [Tokens.good, "Cooling down"]] : [[Tokens.orange, "Working hard"], [Tokens.good, "Cooling down"]]
                          Row { spacing: 6
                                Rectangle { width: 10; height: 10; radius: 3; color: modelData[0]; opacity: 0.8; anchors.verticalCenter: parent.verticalCenter }
-                               Text { text: Tr.t(modelData[1]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 } } } }
+                               Text { text: Tr.t(modelData[1]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 } } } }
+        Rectangle {                              // what it means, in one sentence
+            objectName: "coolInsight"
+            readonly property string mood: page.tab ? page.tab.tone : "info"
+            readonly property color tone: mood === "warn" ? Tokens.warn : mood === "ok" ? Tokens.good : Tokens.accent
+            visible: !!page.tab; width: parent.width; height: visible ? Math.max(38, insT.implicitHeight + 18) : 0; radius: 10; color: mood === "warn" ? Tokens.tint(tone, 0.09) : Tokens.well
+            Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; radius: 10; color: Tokens.tint(parent.tone, 0.2)
+                        Icon { anchors.centerIn: parent; size: 12; stroke: 2.4; color: parent.parent.tone; name: parent.parent.mood === "warn" ? "bang" : parent.parent.mood === "ok" ? "check" : "info" } }
+            Text { id: insT; x: 42; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 54; wrapMode: Text.WordWrap; text: page.tab ? page.both(page.tab.text) : ""
+                   color: parent.mood === "warn" ? Tokens.warnText : Tokens.text; font.family: Tokens.font; font.pointSize: 9.8 }
+        }
     }
     // two saved tests over each other, everything at once: each chart says what it shows and of which part. The older test is
     // grey, the newer one has the part's colour (as in the table: quiet, then bold)
@@ -454,65 +513,58 @@ Item {
                 }
             }
 
-            Card {                                       // ---- running
+            Card {                                       // ---- running: the time left, where the test stands, and the way out
+                objectName: "coolRunning"
                 visible: page.running
-                width: parent.width; height: visible ? main.height + 40 : 0
-                Column {
-                    id: main
-                    x: 22; y: 20; width: parent.width - 44; spacing: 16
-                    Item {                               // what is tested, and the way out: stopping has to be quick
-                        width: parent.width; height: 34
-                        Column { anchors.verticalCenter: parent.verticalCenter; spacing: 1
-                            Text { text: page.kindName(page.runKind); color: Tokens.text; font.family: Tokens.font; font.pointSize: 11; font.weight: Font.DemiBold }
-                            Text { color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6
-                                   text: page.known(page.lv.fan) ? (page.lv.fan > 0 ? Tr.line(Tr.t("Fans") + " " + Math.round(page.lv.fan) + " rpm") : Tr.t("The fans show 0 rpm")) : Tr.t("This PC does not tell how fast its fans turn") } }
-                        Pill { objectName: "coolStop"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; danger: true; icon: "stop"; label: Tr.t(page.phase === 2 ? "Skip the rest" : page.endless && page.secs >= 300 ? "Finish" : "Stop"); onClicked: tools.coolingStop() }
-                    }
-
-                    // ---- while it runs
-                    Column {
-                        visible: page.running
-                        width: parent.width; spacing: 16
-                        Row {
-                            width: parent.width; spacing: 18
-                            Item {                       // the time left, in a ring
-                                width: 176; height: 176
-                                Ring { anchors.fill: parent; thick: 12; color: [Tokens.orange, Tokens.accent, Tokens.good][page.phase]
-                                       value: Math.round(page.ringV * 2000) / 2000 }
-                                Column { anchors.centerIn: parent; spacing: 0
-                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: page.clock(page.known(page.d.left) ? page.d.left : page.secs)
-                                           color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 34; font.weight: Font.Bold }
-                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(!page.known(page.d.left) ? "so far" : page.d.left_most ? "left at most" : "left"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.6 } }
-                            }
-                            Row {                        // each loaded part, live
-                                width: parent.width - 194; spacing: 12
-                                // both parts side by side; the one not under load is drawn lighter (it warms up too)
-                                LivePart { width: (parent.width - 12) / 2; opacity: page.cpuOn ? 1 : 0.6
-                                           title: Tr.t("Processor") + (page.cpuOn ? "" : "  ·  " + Tr.t("not tested")); sub: page.cpuOn && page.lv.c_held ? Tr.t("Held at about 90 °C: this is all the cooling can carry") : page.d.cpu_name || ""; tone: Tokens.cpu
-                                           temp: page.lv.c_temp; hot: page.lv.c_hot; pow: page.lv.c_pow; clk: page.lv.c_clk; fall: page.cpuOn ? page.lv.c_fall : null; use: page.lv.c_use }
-                                LivePart { width: (parent.width - 12) / 2; opacity: page.gpuOn ? 1 : 0.6
-                                           title: Tr.t("Graphics card") + (page.gpuOn ? "" : "  ·  " + Tr.t("not tested")); sub: page.d.gpu_name || ""; tone: Tokens.gpu
-                                           temp: page.lv.g_temp; hot: page.lv.g_hot; pow: page.lv.g_pow; clk: page.lv.g_clk; fall: page.gpuOn ? page.lv.g_fall : null; use: page.lv.g_use; spot: page.lv.g_spot }
-                            }
+                width: parent.width; height: visible ? 154 : 0
+                Item {                                   // the time left, in a ring
+                    id: ringBox
+                    x: 22; y: 18; width: 118; height: 118
+                    Ring { anchors.fill: parent; thick: 9; color: [Tokens.orange, Tokens.accent, Tokens.good][page.phase]
+                           value: Math.round(page.ringV * 2000) / 2000 }
+                    Column { anchors.centerIn: parent; spacing: 0
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: page.clock(page.known(page.d.left) ? page.d.left : page.secs)
+                               color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: page.known(page.d.left) || page.secs < 3600 ? 28 : 21; font.weight: Font.Bold }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(!page.known(page.d.left) ? "so far" : page.d.left_most ? "left at most" : "left"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } }
+                }
+                Item {
+                    id: hx
+                    x: ringBox.x + ringBox.width + 26; y: 20; width: stopB.x - x - 26; height: 116
+                    Text { id: hxT; text: Tr.t("The test is running"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 12.4; font.weight: Font.DemiBold }
+                    Text { x: hxT.width + 12; anchors.baseline: hxT.baseline; width: parent.width - x; elide: Text.ElideRight; text: Tr.t("Do nothing heavy on the PC until it ends"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6 }
+                    Row {                                // the three phases; how long the first two take depends on the PC
+                        objectName: "coolPhases"
+                        y: 40; width: parent.width; spacing: 10
+                        Repeater {
+                            model: [["Warming up", "Until the temperature is steady"], ["Steady", "The result comes from here"], ["Cooling down", "Two minutes of rest"]]
+                            Rectangle { id: st; width: (parent.width - 20) / 3; height: 74; radius: 12
+                                readonly property bool now: index === page.phase
+                                readonly property color tone: [Tokens.orange, Tokens.accent, Tokens.good][index]
+                                readonly property real part: (page.d.steps || [])[index] || 0
+                                color: now ? Tokens.tint(tone, 0.10) : Tokens.well; border.width: 1; border.color: now ? Tokens.tint(tone, 0.5) : "transparent"
+                                Rectangle { x: 12; y: 15; width: 8; height: 8; radius: 4; color: index <= page.phase ? st.tone : Tokens.lineStrong }
+                                Text { x: 28; y: 8; width: parent.width - 38; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: index <= page.phase ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pointSize: 10.1; font.weight: Font.DemiBold }
+                                Text { x: 12; y: 31; width: parent.width - 22; elide: Text.ElideRight; text: Tr.t(modelData[1]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
+                                Rectangle { x: 12; y: 60; width: parent.width - 24; height: 3; radius: 1.5; color: Tokens.track; opacity: 0.6 }
+                                Rectangle { objectName: "coolStep"; x: 12; y: 60; width: (parent.width - 24) * st.part; height: 3; radius: 1.5; color: st.tone
+                                            Behavior on width { enabled: page.running && page.visible; NumberAnimation { duration: Motion.ms(300) } } } }
                         }
-                        Row {                            // the three phases; how long the first two take depends on the PC
-                            objectName: "coolPhases"
-                            width: parent.width; spacing: 8
-                            Repeater {
-                                model: [["Warming up", "Until the temperature is steady"], ["Steady", "Steady for a minute: this is what counts"], ["Cooling down", "Two minutes of rest"]]
-                                Rectangle { width: (parent.width - 16) / 3; height: 52; radius: 12
-                                    readonly property bool now: index === page.phase
-                                    readonly property color tone: [Tokens.orange, Tokens.accent, Tokens.good][index]
-                                    color: now ? Tokens.tint(tone, 0.13) : Tokens.well; border.width: 1; border.color: now ? Tokens.tint(tone, 0.6) : "transparent"
-                                    Rectangle { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: index <= page.phase ? parent.tone : Tokens.lineStrong }
-                                    Column { x: 34; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 44; spacing: 1
-                                        Text { text: Tr.t(modelData[0]); color: index <= page.phase ? Tokens.text : Tokens.dim; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold }
-                                        Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData[1]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.9 } } }
-                            }
-                        }
-                        TestChart { width: parent.width }
                     }
                 }
+                Pill { id: stopB; objectName: "coolStop"; anchors.right: parent.right; anchors.rightMargin: 20; y: 18; height: 34; danger: true; icon: "stop"; label: Tr.t(page.phase === 2 ? "Skip the rest" : page.endless && page.secs >= 300 ? "Finish" : "Stop"); onClicked: tools.coolingStop() }
+            }
+            Row {                                        // ---- both parts, live; the one not under load is there to compare
+                visible: page.running
+                width: parent.width; spacing: 14
+                LivePart { width: (parent.width - 14) / 2; tested: page.cpuOn; title: Tr.t("Processor"); sub: page.d.cpu_name || ""; tone: Tokens.cpu; temp: page.lv.c_temp
+                           rows: [["Power", page.lv.c_pow, "W"], ["Clock", page.lv.c_clk, "MHz"], ["Load", page.lv.c_use, "%"]] }
+                LivePart { width: (parent.width - 14) / 2; tested: page.gpuOn; title: Tr.t("Graphics card"); sub: page.d.gpu_name || ""; tone: Tokens.gpu; temp: page.lv.g_temp
+                           rows: [["Hotspot", page.lv.g_spot, "°C"], ["Power", page.lv.g_pow, "W"], ["Load", page.lv.g_use, "%"]] }
+            }
+            Card {                                       // ---- the chart
+                visible: page.running
+                width: parent.width; height: visible ? runChart.height + 30 : 0
+                TestChart { id: runChart; x: 20; y: 14; width: parent.width - 40 }
             }
 
             Card {                                       // ---- the result
@@ -592,17 +644,21 @@ Item {
                         id: numGrid
                         width: parent.width; columns: width >= 860 ? 6 : 3; columnSpacing: 18; rowSpacing: 12
                         Repeater {
+                            // (what stands above the chart is not said again; an old test without a chart keeps all of it)
+                            readonly property bool all: !page.tab
                             model: !page.res ? [] : [].concat(
-                                page.res.kind !== "gpu" ? [["Processor, hottest", page.deg(page.res.cpu_max)], ["Last minute", page.deg(page.res.cpu_end)],
+                                all && page.res.kind !== "gpu" ? [["Processor, hottest", page.deg(page.res.cpu_max)], ["Last minute", page.deg(page.res.cpu_end)],
                                                            ["Clock at the start", page.mhz(page.res.clk_start)], ["Clock at the end", page.mhz(page.res.clk_end)],
                                                            ["Power", page.watt(page.res.pow_avg)], ["Highest power use", page.watt(page.res.pow_max)]] : [],
-                                page.res.kind === "gpu" || page.res.kind === "both" ? [["Graphics card, hottest", page.deg(page.res.gpu_max)], ["Last minute", page.deg(page.res.gpu_end)],
+                                all && (page.res.kind === "gpu" || page.res.kind === "both") ? [["Graphics card, hottest", page.deg(page.res.gpu_max)], ["Last minute", page.deg(page.res.gpu_end)],
                                                            ["Clock at the start", page.mhz(page.res.gclk_start)], ["Clock at the end", page.mhz(page.res.gclk_end)],
-                                                           ["Power", page.watt(page.res.gpow_avg)], ["Hot spot, hottest", page.deg(page.res.spot_max)]] : [],
-                                page.res.cond ? [["Fans at the end", page.fanText(page.res.fan)], ["Fans reached full speed after", page.res.fan && page.known(page.res.fan.secs) ? Tr.line(page.clock(page.res.fan.secs)) : "—"],
+                                                           ["Power", page.watt(page.res.gpow_avg)]] : [],
+                                page.res.kind === "gpu" || page.res.kind === "both" ? [["Hotspot, highest", page.deg(page.res.spot_max)]] : [],
+                                all && page.res.cond ? [["Fans at the end", page.fanText(page.res.fan)]] : [],
+                                page.res.cond ? [["Fans reached full speed after", page.res.fan && page.known(page.res.fan.secs) ? Tr.line(page.clock(page.res.fan.secs)) : "—"],
                                                  ["After 2 minutes of rest", page.res.recovery ? page.deg(page.res.recovery.to) : "—"],
-                                                 ["Cooled down by", page.res.recovery && page.known(page.res.recovery.pct) ? page.res.recovery.pct + "%" : "—"],
-                                                 ["Before the test", page.deg((page.res.cond.idle || {})[page.res.kind === "gpu" ? "g" : "c"])]] : [])
+                                                 ["Cooled down by", page.res.recovery && page.known(page.res.recovery.pct) ? page.res.recovery.pct + "%" : "—"]]
+                                              .concat(all || page.res.kind === "both" ? [["Before the test", page.deg((page.res.cond.idle || {})[page.res.kind === "gpu" ? "g" : "c"])]] : []) : [])
                             Column { visible: modelData[1] !== "—" || page.known(page.res.score); width: (numGrid.width - 18 * (numGrid.columns - 1)) / numGrid.columns; spacing: 2
                                 Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2 }
                                 Text { text: modelData[1]; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.Bold } }
@@ -735,7 +791,7 @@ Item {
                                             ["Power mode", cmpRows.a.cond ? page.mode(cmpRows.a.cond) : "", cmpRows.b.cond ? page.mode(cmpRows.b.cond) : "", "", 0],
                                             ["Against your first test", cmpRows.a.rel ? page.vsText(cmpRows.a.rel, true) : "", cmpRows.b.rel ? page.vsText(cmpRows.b.rel, true) : "", "", 0],
                                             page.cmpRow("Processor, last minute", "cpu_end", " °C", -1), page.cmpRow("Graphics card, last minute", "gpu_end", " °C", -1),
-                                            page.cmpRow("Hot spot, hottest", "spot_max", " °C", -1),
+                                            page.cmpRow("Hotspot, highest", "spot_max", " °C", -1),
                                             page.cmpRow("Processor clock at the end", "clk_end", " MHz", 1), page.cmpRow("Graphics clock at the end", "gclk_end", " MHz", 1),
                                             ["Fans at the end", cmpRows.a.fan ? page.fanText(cmpRows.a.fan) : "", cmpRows.b.fan ? page.fanText(cmpRows.b.fan) : "", "", 0],
                                             ["Cooled after 2 minutes", page.pct(cmpRows.a.recovery), page.pct(cmpRows.b.recovery), "", 0]]
