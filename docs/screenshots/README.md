@@ -16,7 +16,7 @@ around it); the three `overlay-*-game.png` pictures are the whole 1920 x 1080 sc
 | `home-en.png` / `home-fa.png` / `home-light-*.png` | Home: the laptop drawn with live numbers |
 | `part-gpu-en.png` / `part-gpu-fa.png` | a part opened (graphics card) |
 | `part-ram-en.png` / `part-ram-fa.png` | the RAM opened |
-| `look-inside.gif` / `.mp4` | the graphics card, the RAM and the drive open in layers |
+| `look-inside.gif` | the graphics card, the RAM and the drive open in layers |
 | `home-desktop-*.png` | a desktop PC with an RX 580: a sample, not a real reading |
 | `hardware-*.png` | Hardware: every part and the warnings |
 | `pc-cooling-*.png` | PC cooling: the cooling test and the comparison with the first week |

@@ -29,7 +29,6 @@ QtObject {
     readonly property color well: light ? "#0E141E32" : "#0EFFFFFF"
     readonly property color glassHi: light ? "#E6FFFFFF" : "#17FFFFFF"
     property bool solid: false                           // Lite mode: no light, no shade, no shadow
-    readonly property color glassStrong: light ? "#C2F8F9FB" : "#BD1E1F24"
     readonly property color menu: light ? "#F6F7FA" : "#26272C"      // menus and tips: solid, over anything
     readonly property color good: light ? "#2FB05A" : "#3CC46C"
     // the same two as text: on white the plain ones are too pale to read (1.42.0)
@@ -88,7 +87,6 @@ QtObject {
     // Network usage page (1.28.0): a teal next to the accent and a warm amber, readable on the
     // dark cards and, darker, on the light ones
     readonly property color ypIn: light ? "#0B8577" : "#3FD0C2"
-    readonly property color ypOut: light ? "#A8640A" : "#F2B45A"
     // the cooler of the laptop drawing (1.40.0): aluminium fins, exhaust, copper plates and pipes
     // the parts of the laptop drawing: in light mode darker than the board around them, or they fade into it
     readonly property color ypBody: light ? "#A3AFBF" : ypPartHi

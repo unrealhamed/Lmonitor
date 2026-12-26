@@ -41,7 +41,7 @@ chk("the 2D intro owns its overlay and helpers", all(exists(*Q, "intro2d", f) fo
 # ---- 2. Disk / Network colours, the network details
 tok = read(*Q, "Lmonitor", "Tokens.qml")
 lp = read(*Q, "yourpc", "LivePanel.qml")
-chk("in = teal, out = amber, light and dark", "readonly property color ypIn: light ?" in tok and "readonly property color ypOut: light ?" in tok)
+chk("in = teal, light and dark", "readonly property color ypIn: light ?" in tok)
 chk("the network row uses them (the disk is on the drawing, 1.41.1) (no purple / blue left there)", lp.count("Io { objectName: \"homeNet\"; a:") == 1 and "Tokens.ypWrite" not in lp.split("component Io")[1])
 chk("the Network row opens the Network usage page", 'goTo("Network usage")' in lp)
 nu = read(*Q, "pages", "NetUsagePage.qml")
