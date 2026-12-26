@@ -1,0 +1,77 @@
+"""1.44.0: the Hardware pages do less - the saved cooling tests, the "ready?" check and the PC check's cards are told only when they changed."""
+import json, os, sys, tempfile
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from lmonitor import engine as E
+from lmonitor.backend import Backend as B
+from lmonitor.engine.coolingsmart import Precheck
+from lmonitor.qt.tools import Tools
+from PySide6.QtCore import QCoreApplication
+app = QCoreApplication.instance() or QCoreApplication([])
+bad = 0
+def chk(name, ok):
+    global bad
+    bad += not ok
+    print(("ok   " if ok else "FAIL ") + name)
+
+path = os.path.join(tempfile.mkdtemp(), "cooling_tests.json")
+test = lambda w, n: {"name": n, "when": w, "kind": "cpu", "score": 80, "cpu_end": 80, "line": {"t": [0, 1], "c": [40, 80]}, "chart": {}}
+json.dump([test(1000.0, "one"), test(2000.0, "two")], open(path, "w"))
+class Bk(B):
+    cooling_test = None                 # (a property of the real one)
+b = Bk.__new__(Bk)
+b.cooling_test = ct = E.CoolingTest(path)
+a1 = b._cooling_saved()
+chk("the saved tests, the newest first, without their charts", [x["name"] for x in a1] == ["two", "one"] and not any("line" in x or "chart" in x for x in a1))
+chk("an untouched file is not worked out again", b._cooling_saved() is a1)
+ct.tag(2000.0, "After cleaning")
+chk("a tag shows at once", b._cooling_saved()[0]["tags"] == ["After cleaning"])
+ct.delete(1000.0)
+chk("a deleted test is gone at once", [x["name"] for x in b._cooling_saved()] == ["two"])
+chk("the file keeps its charts", "line" in ct.load_all()[0])
+
+class Fake:
+    precheck = Precheck()
+t = Tools.__new__(Tools)
+Tools.__init__(t, Fake(), None)
+told = []
+t.coolingSavedChanged.connect(lambda: told.append("saved")); t.coolingPreChanged.connect(lambda: told.append("pre"))
+st = {"saved": [{"when": 1}], "pre": {}, "state": "idle"}
+t._split_cooling(st)
+t._split_cooling({"saved": [{"when": 1}], "pre": {}})
+chk("the list is told once and leaves the state", told == ["saved"] and st == {"state": "idle"} and t.coolingSaved == [{"when": 1}])
+Fake.precheck.feed({"c_temp": 50, "g_temp": 40, "c_use": 2}, 1.0)
+t._poll_pre(); t._poll_pre()
+chk("the ready check has its own signal", told == ["saved", "pre"] and t.coolingPre["idle"]["c"] == 50)
+
+class Rep:
+    report = busy = last = None
+    folder = staticmethod(lambda: "")
+class No:
+    result = busy = when = running = None
+    version = 0
+b.reports, b.slowdown, b.scanner = Rep(), No(), No()
+b._when = lambda x: ""
+b.part_facts = lambda: 1 / 0            # it only has to go on: the cards are empty then
+from lmonitor import backend as BM
+E.Logger.error = staticmethod(lambda *a, **k: None)
+r1, r2 = b.tools_reports(), b.tools_reports()
+chk("the same cards keep their number", r1["parts_rev"] == r2["parts_rev"] == 1)
+lay = {"kind": "laptop", "cpu": {"name": "X"}, "ram": {"sticks": [8]}}
+chk("a changed part is still seen after a visit to PC check", b._parts(lay) != b._parts(dict(lay, ram={"sticks": [8, 8]})))
+
+pg = lambda n: open(os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", n), encoding="utf-8").read()
+c, h, r = pg("CoolingTestPage.qml"), pg("HardwarePage.qml"), pg("ReportsPage.qml")
+chk("the page reads the list and the check apart", "tools.coolingSaved" in c and "tools.coolingPre" in c and "d.saved" not in c)
+chk("nothing to click is built from a list that comes new with every reading", not any("model: page.d." + k in c for k in ("tags", "mark_names")) and "page.d.heavy" not in c)
+chk("the slow line takes a slow beat", "page.stepping && !page.hurry" in c and "page.stepping && page.hurry" in c)
+chk("the check's cards wait for a new number", "d.parts_rev === partsRev" in r)
+chk("one size for a drive", '["Size", page.driveSize(modelData.size_gb)]' in h)
+pc = open(os.path.join(ROOT, "lmonitor", "qt", "qml", "components", "PlainChart.qml"), encoding="utf-8").read()
+fa = open(os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "fa.js"), encoding="utf-8").read()
+chk("a level line from each mark, to the next one or the end of the load", "to: page.markEnd(i)" in c and "src.load_secs || chartEnd" in c and "function valueAt" in pc)
+chk("only the temperature is tinted", 'markTints: page.chartKind === "temp" ? [Tokens.orange, Tokens.good] : []' in c)
+chk("its two sentences are there in Persian", all('"%s": ' % x in fa for x in ("The dashed line is the temperature at the mark. Orange means hotter than that, green means cooler.", "The dashed line is where the graph stood at the mark.")))
+print("ALL OK" if not bad else "%d FAILED" % bad)
+sys.exit(1 if bad else 0)

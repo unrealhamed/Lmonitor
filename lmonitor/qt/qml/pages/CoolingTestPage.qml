@@ -18,6 +18,14 @@ Item {
     id: page
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var d: tools.cooling
+    // The saved tests and the "ready?" check have a signal of their own (1.44.0): before, every reading - one a second, also while
+    // nothing ran - built every saved test's row and the open result again, and a click in that moment was lost. What stays the
+    // same is a text or a number here, not a list: a list from the engine counts as new each time.
+    readonly property var saved: tools.coolingSaved
+    readonly property string tagKey: (d.tags || []).join("\n")
+    readonly property string markKey: (d.mark_names || []).join("\n")
+    readonly property bool heavy: d.heavy !== false
+    function listOf(key) { return key === "" ? [] : key.split("\n") }
     readonly property bool running: d.state === "running"
     // the test just ended: its result takes the page's place; Back (Main.qml: innerBack) returns to the start of a new test
     property bool showRes: false
@@ -44,7 +52,7 @@ Item {
     Component.onCompleted: fixKind()
     property var picks: []                       // two to four saved tests of one kind to compare (their "when")
     property bool comparing: false               // "Compare" mode: pick them
-    readonly property string pickKind: { var l = d.saved || [], x = l.filter(function (t) { return t.when === page.picks[0] })[0]; return x ? x.kind || "cpu" : "" }
+    readonly property string pickKind: { var x = saved.filter(function (t) { return t.when === page.picks[0] })[0]; return x ? x.kind || "cpu" : "" }
     readonly property bool many: !!cmp.items     // three or four
     readonly property var lineColors: many ? [Tokens.sub, Tokens.cyan, Tokens.orange, Tokens.violet] : []
     function flipCompare(w) { picks = picks.indexOf(w) >= 0 ? picks.filter(function (x) { return x !== w }) : picks.length < 4 ? picks.concat([w]) : picks }
@@ -83,7 +91,7 @@ Item {
     function pct(x) { return x && known(x.pct) ? x.pct + "%" : "" }
     function cmpRow(label, k, u, better) { var a = cmp.a || {}, b = cmp.b || {}, f = function (v) { return known(v) ? Tr.line(Math.round(v) + u) : "" }
                                            return [label, f(a[k]), f(b[k]), known(a[k]) && known(b[k]) ? Math.round(b[k]) - Math.round(a[k]) : "", better, u, a[k]] }
-    readonly property var pre: d.pre || ({})
+    readonly property var pre: tools.coolingPre
     readonly property var idle: pre.idle || ({})
     // 1.41.1: the idle temperature is watched for 15 readings; when none comes the page says so instead of waiting for ever
     property int idleWait: 0
@@ -125,7 +133,15 @@ Item {
         ringV += (ringTo - ringV) * Math.min(1, dt * 5)
         if (axis !== axisTo) axis = Math.abs(axisTo - axis) < 0.5 ? axisTo : axis + (axisTo - axis) * Math.min(1, dt * 4)
     }
-    FrameAnimation { running: page.running && page.visible && !Motion.still; onTriggered: page.step(Math.min(0.1, frameTime)) }
+    // The line moves about 3 dots a second: 15 small steps draw it as evenly as 60 (1.44.0, before the window was drawn some 47
+    // times a second for the whole test). Every frame only while the axis or the ring has a way to go (a phase begins).
+    readonly property bool stepping: running && visible && !Motion.still
+    readonly property bool hurry: Math.abs(axisTo - axis) > axis * 0.03 || Math.abs(ringTo - ringV) > 0.04
+    FrameAnimation { running: page.stepping && page.hurry; onTriggered: page.step(Math.min(0.1, frameTime)) }
+    Timer { property real last: 0
+            interval: 66; repeat: true; running: page.stepping && !page.hurry
+            onRunningChanged: last = 0
+            onTriggered: { var t = Date.now(); page.step(last ? Math.min(0.2, (t - last) / 1000) : 0.066); last = t } }
     onSpanChanged: if (Motion.still) { shown = span; ringV = ringTo }
     // a finished chart ends at its last point: a saved line can stop a few seconds before the test did
     readonly property real chartEnd: running ? axis : (src.times || []).length ? src.times[src.times.length - 1] : span
@@ -163,6 +179,12 @@ Item {
     // the marks (1.44.0): by hand while it runs, or found by Lmonitor (engine/coolingmarks.py)
     readonly property var marks: running ? d.marks || [] : res ? res.marks || [] : []
     function markName(m) { return m.title ? both(m.title) : (d.mark_names || []).indexOf(m.own) >= 0 || markKnown.indexOf(m.own) >= 0 ? Tr.t(m.own) : m.own }
+    // where the level line of mark i ends: at the next mark, or where the load ends (after that it cools down anyway)
+    function markEnd(i) {
+        var at = marks[i].at, to = running && phase !== 2 ? chartEnd : (src.load_secs || chartEnd)
+        marks.forEach(function (m) { if (m.at > at && m.at < to) to = m.at })
+        return Math.min(1, to / Math.max(1, chartEnd))
+    }
     readonly property bool markable: !running && !!res && known(res.score) && (src.times || []).length > 1        // a saved test takes marks later too
     readonly property var markKnown: ["Cooling pad on", "Back of the laptop raised", "Side panel opened", "Fan mode changed", "Room made cooler"]
     // the phases as a band behind the chart
@@ -251,13 +273,14 @@ Item {
             id: small
             readonly property real from: 20 + Math.max(116, big.width + 22)
             x: from; y: 72; width: parent.width - from - 14
-            Repeater { model: lp.rows
-                Item { width: small.width / 3; height: 48
+            Repeater { model: lp.rows.length
+                Item { id: sm; readonly property var one: lp.rows[index] || ["", null, ""]
+                    width: small.width / 3; height: 48
                     Rectangle { visible: index > 0; width: 1; height: parent.height - 4; y: 2; color: Tokens.line }
                     Column { x: index > 0 ? 14 : 0; width: parent.width - x; spacing: 1
-                        Text { id: smT; width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4
-                               InfoDot { visible: modelData[0] === "Hotspot"; term: visible ? "hotspot" : ""; x: parent.width + 6; anchors.verticalCenter: parent.verticalCenter } }
-                        Num { value: modelData[1]; unit: modelData[2] } } } }
+                        Text { id: smT; width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight; text: Tr.t(sm.one[0]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4
+                               InfoDot { visible: sm.one[0] === "Hotspot"; term: visible ? "hotspot" : ""; x: parent.width + 6; anchors.verticalCenter: parent.verticalCenter } }
+                        Num { value: sm.one[1]; unit: sm.one[2] } } } }
         }
     }
 
@@ -282,19 +305,21 @@ Item {
             objectName: "coolStats"
             readonly property var list: page.tab ? page.tab.stats : []
             visible: list.length > 0; width: parent.width; height: visible ? 66 : 0
-            Repeater { model: stats.list
-                Item { width: Math.min(190, stats.width / Math.max(1, stats.list.length)); height: 66
+            Repeater { model: stats.list.length
+                Item { id: it; readonly property var one: stats.list[index] || ({part: "", label: ""})
+                    width: Math.min(190, stats.width / Math.max(1, stats.list.length)); height: 66
                     Rectangle { visible: index > 0; width: 1; height: 58; y: 4; color: Tokens.line }
                     Column { x: index > 0 ? 18 : 0; width: parent.width - x - 6; spacing: 1
                         Row { width: parent.width; spacing: 6
-                              Rectangle { id: stDot; visible: modelData.part !== ""; width: visible ? 8 : 0; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: modelData.part === "gpu" ? Tokens.gpu : Tokens.cpu }
-                              Text { width: Math.min(implicitWidth, parent.width - (stDot.visible ? 14 : 0)); elide: Text.ElideRight; text: Tr.t(modelData.label); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } }
-                        Num { value: modelData.v; unit: modelData.u }
-                        Text { visible: !!modelData.sub; width: parent.width; elide: Text.ElideRight; text: modelData.sub ? page.both(modelData.sub) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 } } } }
+                              Rectangle { id: stDot; visible: it.one.part !== ""; width: visible ? 8 : 0; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: it.one.part === "gpu" ? Tokens.gpu : Tokens.cpu }
+                              Text { width: Math.min(implicitWidth, parent.width - (stDot.visible ? 14 : 0)); elide: Text.ElideRight; text: Tr.t(it.one.label); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 } }
+                        Num { value: it.one.v; unit: it.one.u }
+                        Text { visible: !!it.one.sub; width: parent.width; elide: Text.ElideRight; text: it.one.sub ? page.both(it.one.sub) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 } } } }
         }
         PlainChart { objectName: "coolPlot"; z: 2; width: parent.width; height: 184; menus: page.running || page.markable; onAsked: function (f, m, mx, my) { markMenu.at(this, mx, my, f * page.chartEnd, m >= 0 ? page.marks[m] : null) }
                      moment: page.moment      // (z: what stands under the pointer may reach over the lines below)
-                     marks: page.marks.map(function (m) { return {at: Math.min(1, m.at / Math.max(1, page.chartEnd)), auto: m.auto, title: page.markName(m), text: page.both(m.text)} })
+                     markTints: page.chartKind === "temp" ? [Tokens.orange, Tokens.good] : []
+                     marks: page.marks.map(function (m, i) { return {at: Math.min(1, m.at / Math.max(1, page.chartEnd)), to: page.markEnd(i), auto: m.auto, title: page.markName(m), text: page.both(m.text)} })
                      reveal: page.running ? Math.min(1, page.shown / page.axis) : 1; xs: page.chartXs; span: page.chartEnd
                      lo: page.scale.lo; hi: page.scale.hi; ticks: page.scale.ticks
                      level: page.chartKind === "temp" ? 90 : -1; levelColor: Tokens.danger; levelText: page.chartKind === "temp" ? Tr.line(Tr.t("90° hot")) : ""
@@ -311,24 +336,25 @@ Item {
         Column {                                 // the marks: when, what, and what it did
             objectName: "coolMarks"
             visible: page.marks.length > 0; width: parent.width; spacing: 6
-            Repeater { model: page.marks
+            Repeater { model: page.marks.length
                 Rectangle {
                     id: mr
-                    readonly property color tone: modelData.tone === "good" ? Tokens.good : modelData.tone === "warn" ? Tokens.warn : Tokens.sub
+                    readonly property var one: page.marks[index] || ({at: 0, own: "", text: null})
+                    readonly property color tone: mr.one.tone === "good" ? Tokens.good : mr.one.tone === "warn" ? Tokens.warn : Tokens.sub
                     width: parent.width; height: Math.max(46, mrC.height + 14); radius: 10; color: mrMa.containsMouse ? Qt.tint(Tokens.well, Tokens.fg(0.05)) : Tokens.well
-                    Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; radius: 13; color: Tokens.tint(modelData.auto ? Tokens.good : Tokens.accent, 0.18)
-                                Icon { anchors.centerIn: parent; name: modelData.auto ? "cool" : "star"; size: 14; color: modelData.auto ? Tokens.good : Tokens.accent } }
-                    Text { id: mrT; x: 50; anchors.verticalCenter: parent.verticalCenter; text: "\u2066" + page.clock(modelData.at) + "\u2069"; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
+                    Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; radius: 13; color: Tokens.tint(mr.one.auto ? Tokens.good : Tokens.accent, 0.18)
+                                Icon { anchors.centerIn: parent; name: mr.one.auto ? "cool" : "star"; size: 14; color: mr.one.auto ? Tokens.good : Tokens.accent } }
+                    Text { id: mrT; x: 50; anchors.verticalCenter: parent.verticalCenter; text: "\u2066" + page.clock(mr.one.at) + "\u2069"; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.4 }
                     Column { id: mrC; x: 100; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 14; spacing: 1
-                        Text { width: parent.width; elide: Text.ElideRight; text: page.markName(modelData); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
-                        Text { width: parent.width; wrapMode: Text.WordWrap; text: page.both(modelData.text); color: modelData.tone === "good" ? Tokens.good : modelData.tone === "warn" ? Tokens.warnText : Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2 } }
-                    MouseArea { id: mrMa; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.RightButton; onClicked: function (m) { markMenu.at(mr, m.x, m.y, modelData.at, modelData) } }
+                        Text { width: parent.width; elide: Text.ElideRight; text: page.markName(mr.one); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
+                        Text { width: parent.width; wrapMode: Text.WordWrap; text: page.both(mr.one.text); color: mr.one.tone === "good" ? Tokens.good : mr.one.tone === "warn" ? Tokens.warnText : Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2 } }
+                    MouseArea { id: mrMa; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.RightButton; onClicked: function (m) { markMenu.at(mr, m.x, m.y, mr.one.at, mr.one) } }
                 } }
         }
         Text {                                   // nobody finds a right click by himself
             objectName: "coolMarkHint"
             visible: page.running || page.markable; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2
-            text: Tr.t(page.marks.length ? "Right-click a mark to name it or take it away." : "Did you change something, like switching on a cooling pad? Right-click that moment on the chart. Then you see what it did.")
+            text: page.marks.length ? Tr.t(page.chartKind === "temp" ? "The dashed line is the temperature at the mark. Orange means hotter than that, green means cooler." : "The dashed line is where the graph stood at the mark.") + " " + Tr.t("Right-click a mark to name it or take it away.") : Tr.t( "Did you change something, like switching on a cooling pad? Right-click that moment on the chart. Then you see what it did.")
         }
         Rectangle {                              // what it means, in one sentence
             objectName: "coolInsight"
@@ -449,7 +475,7 @@ Item {
         property var on: []
         signal flipped(string t)
         spacing: 6
-        Repeater { model: page.d.tags || []
+        Repeater { model: page.listOf(page.tagKey)
             Rectangle { readonly property bool picked: tp.on.indexOf(modelData) >= 0
                 width: tgT.implicitWidth + 22; height: 28; radius: 9; color: picked ? Tokens.accentA(0.16) : tgMa.containsMouse ? Qt.tint(Tokens.well, Tokens.fg(0.05)) : Tokens.well
                 border.width: 1; border.color: picked ? Tokens.accent : Tokens.line
@@ -502,7 +528,7 @@ Item {
                             objectName: "coolKinds"
                             width: parent.width; spacing: 10
                             Repeater {
-                                model: [{k: "cpu", icon: "chip", t: "Processor", n: page.d.heavy === false ? "The whole processor is busy" : "Heavy calculations on the whole processor", c: Tokens.cpu},
+                                model: [{k: "cpu", icon: "chip", t: "Processor", n: page.heavy ? "Heavy calculations on the whole processor" : "The whole processor is busy", c: Tokens.cpu},
                                         {k: "gpu", icon: "gpu", t: "Graphics card", n: "Draws a moving picture as fast as it can", c: Tokens.gpu},
                                         {k: "both", icon: "flame", t: "Both", n: "The hardest one, like a heavy game", c: Tokens.orange}]
                                 Rectangle {
@@ -807,7 +833,7 @@ Item {
                          y: lower.side ? ready.height + 14 - setup.height - body.spacing : 0 }      // right under the card above it
             Card {                                       // ---- saved results, compare two
                 id: savedCard
-                visible: (page.d.saved || []).length > 0
+                visible: page.saved.length > 0
                 y: !lower.side && coolNow.visible ? coolNow.height + body.spacing : 0
                 width: lower.leftW; height: visible ? savedCol.height + 40 : 0
                 Column {
@@ -822,7 +848,7 @@ Item {
                     Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
                            text: page.selecting ? Tr.t("Pick the tests to delete.") : page.comparing ? Tr.t(page.picks.length === 0 ? "Pick two to four tests of the same kind, for example before and after cleaning." : page.picks.length === 1 ? "Now pick one to three more tests of the same kind." : page.picks.length < 4 ? "You can add more tests, up to four." : "Four tests are the most. Click one again to take it out.") : page.inner ? Tr.t("Click the open test again to close it.") : Tr.t("Click a test to see its result. Right-click it to compare or delete it.") }
                     Repeater {
-                        model: page.d.saved || []
+                        model: page.saved
                         Rectangle {
                             readonly property bool on: page.selecting ? !!page.picked[modelData.when] : page.comparing ? page.picks.indexOf(modelData.when) >= 0 : page.inner && !!page.res && page.res.when === modelData.when
                             readonly property bool pick: page.selecting || page.comparing
@@ -973,7 +999,7 @@ Item {
         onHeightChanged: if (open) settle()
         function give(n) { close(Motion.keys); if (isNew) tools.coolingMark(test, mark, n); else tools.coolingMarkName(test, mark, n) }
         Text { x: 10; width: parent.width - 20; height: 32; verticalAlignment: Text.AlignVCenter; text: Tr.line(Tr.t("What did you change?") + " (" + "\u2066" + page.clock(markMenu.mark) + "\u2069)"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
-        Repeater { model: page.d.mark_names || []
+        Repeater { model: page.listOf(page.markKey)
                    PopRow { objectName: "markRow"; text: modelData; on: markMenu.own === modelData; onClicked: markMenu.give(modelData) } }
         Item { width: parent.width; height: 44
             Rectangle { x: 6; y: 4; width: parent.width - 12; height: 36; radius: 10; color: Tokens.well; border.width: 1; border.color: markIn.activeFocus ? Tokens.accent : Tokens.line
@@ -1000,11 +1026,11 @@ Item {
         onHeightChanged: if (open) settle()
         function pick(f) { close(Motion.keys); f() }
         PopRow { objectName: "coolCmpMode"; icon: "compare"; text: "Compare with other tests"; height: visible ? 36 : 0
-                 visible: (page.d.saved || []).filter(function (x) { return page.menuOf && (x.kind || "cpu") === (page.menuOf.kind || "cpu") }).length > 1       // (only with its own kind)
+                 visible: page.saved.filter(function (x) { return page.menuOf && (x.kind || "cpu") === (page.menuOf.kind || "cpu") }).length > 1       // (only with its own kind)
                  onClicked: testMenu.pick(function () { page.picks = [page.menuOf.when]; page.comparing = true }) }
-        PopRow { objectName: "coolSelect"; icon: "ok"; text: "Select several tests"; visible: (page.d.saved || []).length > 1; height: visible ? 36 : 0
+        PopRow { objectName: "coolSelect"; icon: "ok"; text: "Select several tests"; visible: page.saved.length > 1; height: visible ? 36 : 0
                  onClicked: testMenu.pick(function () { page.picked = ({}); page.togglePick(page.menuOf.when); page.selecting = true }) }
-        Item { visible: (page.d.saved || []).length > 1; width: parent.width; height: visible ? 9 : 0; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
+        Item { visible: page.saved.length > 1; width: parent.width; height: visible ? 9 : 0; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
         PopRow { objectName: "coolDeleteOne"; icon: "trash"; danger: true; text: "Delete this test"; ask: "Delete it? Click again"
                  onClicked: testMenu.pick(function () { var w = page.menuOf.when; if (page.inner && page.res.when === w) page.innerBack(); tools.coolingDeleteMany([w]) }) }
     }

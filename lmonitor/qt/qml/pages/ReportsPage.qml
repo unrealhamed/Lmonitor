@@ -21,8 +21,17 @@ Item {
     readonly property var slow: d.slow || ({})
     readonly property bool busy: d.busy === true
     readonly property bool scanning: d.scanning === true || busy
-    readonly property var parts: d.parts || []
-    readonly property var extra: (d.extra || []).filter(function (i) { return i.sev !== "ok" })
+    // the parts and "Good to know" are taken only when the engine worked them out anew: while a check runs, every step of its
+    // progress built all the cards and their charts again (1.44.0)
+    property var parts: []
+    property var extra: []
+    property int partsRev: -1
+    function take() {
+        if (d.parts_rev === undefined || d.parts_rev === partsRev) return
+        partsRev = d.parts_rev; parts = d.parts || []; extra = (d.extra || []).filter(function (i) { return i.sev !== "ok" })
+    }
+    onDChanged: take()
+    Component.onCompleted: take()
     readonly property string worst: { var w = ""; for (var i = 0; i < parts.length; ++i) { var x = parts[i].grade
                                        if (x === "C" || (x === "B" && w !== "C") || (x === "A" && w === "")) w = x } return w }
     readonly property bool slowDone: slow.has === true && !slow.busy

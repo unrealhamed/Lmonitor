@@ -803,6 +803,24 @@ class Backend:
         x["tips"] = CoolingSmart.tips(x) if x.get("cond") and x.get("score") is not None else []
         return x
 
+    _cool_list = None                       # (the file's time and size, its list)
+
+    def _cooling_saved(self):
+        """The saved tests for the page's list, the newest first, without their charts: worked out again only when the file changed."""
+        try:
+            st = os.stat(self.cooling_test.path)
+            key = (st.st_mtime_ns, st.st_size)
+        except (OSError, AttributeError, TypeError):
+            key = None
+        if key is None or self._cool_list is None or self._cool_list[0] != key:
+            every = self.cooling_test.load_all()
+            out = [self._cooling_item(x, every) for x in reversed(every)]
+            for x in out:
+                x.pop("line", None)
+                x.pop("chart", None)
+            self._cool_list = (key, out)
+        return self._cool_list[1]
+
     def cooling_compare(self, *whens):
         """Two saved tests side by side, the older one first: {a, b, diff, warn: [pairs of texts]}.
         Three or four of the same kind (1.44.0): {items, warn, chart, verdict}; {0}... in a text = the name of that test."""
@@ -919,8 +937,7 @@ class Backend:
         last = (ct.cool or ct.rows or [None])[-1]
         res = ct.result
         words = self._cooling_words(res)
-        every = ct.load_all()
-        saved = [self._cooling_item(x, every) for x in reversed(every)]
+        saved = self._cooling_saved()
         snap = self.telemetry.snap or {}
         rows = ct.rows
         # the numbers and the sentence around the chart: of the load so far, or of the finished test
@@ -2552,12 +2569,14 @@ class Backend:
         now = time.monotonic()
         if now - getattr(self, "_parts_t", -99) >= 30 or getattr(self, "_parts_scan", None) != self.scanner.version:
             try:
-                self._parts = PartGrades.build(self.part_facts())
+                parts = PartGrades.build(self.part_facts())
             except Exception:
                 Logger.error("pc check parts")
-                self._parts = {"parts": [], "verdict": None, "extra": [], "battery_note": False}
+                parts = {"parts": [], "verdict": None, "extra": [], "battery_note": False}
+            if parts != getattr(self, "_part_cards", None):
+                self._part_cards, self._parts_rev = parts, getattr(self, "_parts_rev", 0) + 1
             self._parts_t, self._parts_scan = now, self.scanner.version
-        out.update(self._parts)
+        out.update(self._part_cards, parts_rev=self._parts_rev)
         return out
 
     def _every_session(self):

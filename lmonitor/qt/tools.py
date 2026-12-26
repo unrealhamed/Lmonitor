@@ -94,6 +94,37 @@ class Tools(QObject):
     def cooling(self):
         return self._get("cooling")
 
+    # Apart from the state above, which changes with every reading of a running test (1.44.0).
+    coolingSavedChanged = Signal()
+    coolingPreChanged = Signal()
+    _cool_saved, _cool_pre, _cool_pre_v = [], {}, None
+
+    @Property("QVariantList", notify=coolingSavedChanged)
+    def coolingSaved(self):
+        """The saved tests, the newest first."""
+        return self._cool_saved
+
+    @Property("QVariantMap", notify=coolingPreChanged)
+    def coolingPre(self):
+        """Is the PC ready for a fair test? (Precheck.state)"""
+        return self._cool_pre
+
+    def _poll_pre(self):
+        p = self._b.precheck
+        if p.version != self._cool_pre_v:
+            self._cool_pre_v, pre = p.version, p.state()
+            if pre != self._cool_pre:
+                self._cool_pre = pre
+                self.coolingPreChanged.emit()
+
+    def _split_cooling(self, new):
+        """What the page gets apart leaves the state; the list is told only when it changed."""
+        new.pop("pre", None)
+        saved = new.pop("saved", [])
+        if saved != self._cool_saved:
+            self._cool_saved = saved
+            self.coolingSavedChanged.emit()
+
     # ---- the 5-minute cooling test (1.41.0)
     @Slot(str, str)
     @Slot(str, str, bool)
@@ -213,8 +244,8 @@ class Tools(QObject):
                     b.scanner.running, b.scanner.progress, b.scanner.version, b.slowdown.version)
         if name == "cooling":
             ct = b.cooling_test
-            return (ct.state, ct.phase, len(ct.rows) + len(ct.cool), id(ct.result), self._cool_gen, b.precheck.version,
-                    b.telemetry.snap.get("c_temp") is not None)
+            return (ct.state, ct.phase, len(ct.rows) + len(ct.cool), id(ct.result), self._cool_gen,
+                    b.telemetry.snap.get("c_temp") is not None, b.telemetry.snap.get("g_temp") is not None)
         text, rec = b.sessions.status()
         if (self._state.get("sessions") or {}).get("items"):
             # the status text (its clock ticks every second) is shown only while the list is empty:
@@ -274,6 +305,8 @@ class Tools(QObject):
         if not name or (self.paused and not now):
             return
         try:
+            if name == "cooling":
+                self._poll_pre()
             sig = self._signature(name)
             if self._sig.get(name) == sig:
                 return
@@ -281,6 +314,8 @@ class Tools(QObject):
             new = getattr(self._b, "tools_" + name if name != "opt" else "tools_opt")()
             if name == "sessions" and sig == self._sess_told and new == self._state[name]:
                 return                              # the page is still there and shows this already
+            if name == "cooling":
+                self._split_cooling(new)
             self._state[name] = new
             if name == "sessions":
                 self._sess_told = sig

@@ -29,6 +29,11 @@ What changed in each version of Lmonitor, newest first, in short.
 - Fixed: in a small window the played time of a session could be cut off in Persian
 - Sessions: while you compare, the list keeps its full height, and a tick no longer reads the whole report again
 - Fixed: on the Overlay page "Settings for each game" was only there for Simple and Custom, though every look is kept per game; now it is there for all four
+- Cooling test: a dashed line runs on from each mark at the height the graph had there, so you see at once if it went up or down. On the temperature the room between them is orange (hotter) or green (cooler)
+- Cooling test page: lighter. It no longer builds the saved tests and the open result again every second (a click in that moment could be lost), and a running test draws its chart with about a third less work
+- PC check: the cards are built once for a check, not with every step of it
+- Fixed: after a visit to PC check, a changed part (like new RAM) was not noticed until Lmonitor was started again
+- Hardware: a drive's size is the same in its name and in its details
 - Fixed: comparing three or more sessions wrote "NaN°" when one of them had no hot spot reading; now it is a dash. "About the same as usual" could be yellow like a warning
 - Fixed: "CPU hottest" and "GPU hottest" stayed English in the Persian report
 - Fewer pictures for the same movement: a new reading no longer asks for up to three pictures in a row, they are drawn as one.

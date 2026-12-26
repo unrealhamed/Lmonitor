@@ -86,14 +86,14 @@ Item {
                                      metrics: [page.n0(page.yc.use, "%"), page.n0(page.yc.temp, "°"), page.n0(page.yc.power, " W")]
                                      metricColors: [Tokens.text, Tokens.ypTemp(page.yc.temp, "cpu")]
                                      facts: [["Cores", page.cpu.cores ? Tr.line(page.cpu.cores + Tr.t(" cores") + (page.cpu.p_cores ? " (" + page.cpu.p_cores + " P + " + page.cpu.e_cores + " E)" : "") + " · " + page.cpu.threads + Tr.t(" threads")) : ""],
-                                             ["In use", page.n0(page.yc.use, "%")], ["Temperature", page.n0(page.yc.temp, "°")],
+                                             ["Load", page.n0(page.yc.use, "%")], ["Temperature", page.n0(page.yc.temp, "°")],
                                              ["Power", page.n0(page.yc.power, " W")], ["Clock", page.mhz(page.yc.clock)]] }
                             HwItem { visible: page.gpu.discrete === true; icon: "gpu"; title: page.gpu.name || ""; part: "gpu"
                                      whyKind: "gpu"; whyMissing: !F.known(page.yg.temp)
                                      metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
                                      metricColors: [Tokens.text, Tokens.ypTemp(page.yg.temp, "gpu")]
                                      facts: [["VRAM", page.gpu.vram_mb ? Math.round(page.gpu.vram_mb / 1024) + " GB" : ""], ["Driver", page.pc.driver || ""],
-                                             ["In use", page.n0(page.yg.use, "%")], ["Temperature", page.n0(page.yg.temp, "°")], ["Hot spot", page.n0(page.yg.hot, "°")],
+                                             ["Load", page.n0(page.yg.use, "%")], ["Temperature", page.n0(page.yg.temp, "°")], ["Hot spot", page.n0(page.yg.hot, "°")],
                                              ["VRAM in use", page.yg.vram ? page.yg.vram[0].toFixed(1) + " / " + Math.round(page.yg.vram[1]) + " GB" : ""],
                                              ["Clock", page.mhz(page.yg.clock)], ["Power", page.n0(page.yg.power, " W")],
                                              ["Built-in graphics", page.integrated]] }
@@ -124,7 +124,7 @@ Item {
                                     title: page.driveTitle(modelData)
                                     metrics: [live.free_gb !== null && live.free_gb !== undefined ? Tr.line(page.gb(live.free_gb) + Tr.t(" free")) : ""]
                                     facts: [["Model", modelData.model], ["Type", Tr.t(F.driveType(modelData))],
-                                            ["Size", page.gb(modelData.size_gb)], ["Free", page.gb(live.free_gb)], ["Health", live.health ? Tr.t(live.health) : ""],
+                                            ["Size", page.driveSize(modelData.size_gb)], ["Free", page.gb(live.free_gb)], ["Health", live.health ? Tr.t(live.health) : ""],
                                             ["Temperature", page.n0(live.temp, "°")], ["Read", F.mbs(live.read)], ["Write", F.mbs(live.write)]]
                                 }
                             }

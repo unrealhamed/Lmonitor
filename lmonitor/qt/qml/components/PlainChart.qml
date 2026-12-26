@@ -49,7 +49,17 @@ Item {
     property bool menus: false              // the right mouse button asks for a menu
     signal asked(real f, int mark, real mx, real my)        // f: the place in time (0..1), mark: the mark it is on (-1: none), the point in this item
     readonly property alias over: ma.over
-    property var marks: []                  // [{at (0..1), auto, title, text, tone}]: a moment in which something changed
+    property var marks: []                  // [{at (0..1), auto, title, text, tone, to}]: a moment in which something changed
+    // to (0..1): a level line runs from the reading at the mark up to there, so the eye sees if the graph went over or under it.
+    // markTints: [over, under], the colours of the room between that line and the graph (empty = none)
+    property var markTints: []
+    onMarksChanged: cv.requestPaint()
+    onMarkTintsChanged: cv.requestPaint()
+    function valueAt(a, f) {                // the graph's own height at f, between two readings too; null where there is none
+        if (!a || a.length < 2) return null
+        var at = spot(f, a.length), p = a[Math.floor(at)], q = a[Math.ceil(at)], no = function (v) { return v === null || v === undefined }
+        return no(p) ? (no(q) ? null : q) : no(q) ? p : p + (q - p) * (at - Math.floor(at))
+    }
     property var drops: []
     property color dropColor: Tokens.danger
     property int hot: -1                    // 1.42.0: the drop that is pointed out (its place in drops)
@@ -186,6 +196,22 @@ Item {
                         }
                         if (open) end()
                     })
+                    if (root.markTints.length === 2) (root.marks || []).forEach(function (m) {      // over / under the level of a mark
+                        if (!(m.to > m.at)) return
+                        (root.series || []).forEach(function (a) {
+                            var v = root.valueAt(a, m.at); if (v === null) return
+                            var Y = function (x) { return H - (x - root.lo) / Math.max(1, root.peak - root.lo) * H }, ly = Y(v), x = m.at * cv.width
+                            var x1 = Math.min(m.to, root.pos(a.length - 1, a.length)) * cv.width, e = root.valueAt(a, x1 / cv.width)
+                            for (var s = 0; s < 2; ++s) {
+                                c.save(); c.beginPath(); c.rect(x, s ? ly : 0, Math.max(0, x1 - x), s ? H - ly : ly); c.clip()
+                                c.beginPath(); c.moveTo(x, ly)
+                                for (var i = 0; i < a.length; ++i) { var xi = root.pos(i, a.length) * cv.width; if (xi > x && xi < x1 && a[i] !== null && a[i] !== undefined) c.lineTo(xi, Y(a[i])) }
+                                if (e !== null) c.lineTo(x1, Y(e))
+                                c.lineTo(x1, ly); c.closePath()
+                                var t = root.markTints[s]; c.fillStyle = Qt.rgba(t.r, t.g, t.b, 0.42); c.fill(); c.restore()
+                            }
+                        })
+                    })
                     if (!root.phased && root.level >= root.lo && root.level <= root.peak) {      // the dashed level line
                         var ly = Math.round(H - (root.level - root.lo) / Math.max(1, root.peak - root.lo) * H) + 0.5
                         c.beginPath(); c.lineWidth = 1.3; c.strokeStyle = Qt.rgba(root.levelColor.r, root.levelColor.g, root.levelColor.b, root.levelText !== "" ? 0.42 : 0.75)
@@ -199,6 +225,24 @@ Item {
             visible: root.phased && root.level >= root.lo && root.level <= root.peak; opacity: 0.8; spacing: 4
             y: Math.round(root.plotH - (root.level - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH)
             Repeater { model: root.phased && root.level >= 0 ? Math.floor(root.plotW / 9) : 0; Rectangle { width: 5; height: 1; color: root.levelColor } }
+        }
+        Repeater {                              // the level of each mark: a dashed line from the graph's own point, in the part's colour
+            model: (root.marks || []).length * (root.series || []).length
+            Item {
+                id: lev
+                readonly property int n: Math.max(1, (root.series || []).length)
+                readonly property var m: root.marks[Math.floor(index / n)] || ({at: 0})
+                readonly property int line: index % n
+                readonly property var v: root.valueAt(root.series[line], m.at)
+                property real grow: 0           // it is drawn out from the mark once
+                NumberAnimation on grow { from: 0; to: 1; duration: Motion.ms(450); easing.type: Easing.OutCubic }
+                visible: m.to > m.at && v !== null && v >= root.lo && v <= root.peak
+                x: m.at * root.plotW; width: visible ? (m.to - m.at) * root.plotW * grow : 0; height: 3; clip: true
+                y: visible ? Math.round(root.plotH - (v - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH) - 1 : 0
+                Row { spacing: 4; y: 0.5
+                      Repeater { model: lev.visible ? Math.ceil((lev.m.to - lev.m.at) * root.plotW / 10) : 0
+                                 Rectangle { width: 6; height: 2; color: root.colors[lev.line] || Tokens.blue } } }
+            }
         }
         Repeater {                              // the head of a running line: it moves smoothly between the pixels
             model: root.reveal < 1 ? (root.series || []).length : 0

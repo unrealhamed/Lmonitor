@@ -37,6 +37,8 @@ var strings = {
     "Fan mode changed": "حالت فن عوض شد",
     "Room made cooler": "اتاق خنک‌تر شد",
     "Did you change something, like switching on a cooling pad? Right-click that moment on the chart. Then you see what it did.": "چیزی را عوض کردی، مثلاً پایه‌ی خنک‌کننده را روشن کردی؟ روی همان لحظه‌ی نمودار کلیک راست کن تا ببینی چقدر اثر داشت.",
+    "The dashed line is the temperature at the mark. Orange means hotter than that, green means cooler.": "خط‌چین، دمای لحظه‌ی علامت است. نارنجی یعنی از آن داغ‌تر، سبز یعنی خنک‌تر.",
+    "The dashed line is where the graph stood at the mark.": "خط‌چین نشان می‌دهد نمودار در لحظه‌ی علامت کجا بود.",
     "Right-click a mark to name it or take it away.": "روی علامت کلیک راست کن تا نامش را بنویسی یا آن را برداری.",
     "Pick two to four tests of the same kind, for example before and after cleaning.": "دو تا چهار آزمون از یک نوع را انتخاب کن؛ مثلاً قبل و بعد از تمیزکاری.",
     "Now pick one to three more tests of the same kind.": "حالا یک تا سه آزمون دیگر از همین نوع انتخاب کن.",
