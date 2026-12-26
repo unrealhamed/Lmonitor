@@ -48,6 +48,10 @@ What changed in each version of Lmonitor, newest first, in short.
 - Fixed: while an opened part closed, the text beside it changed to other words for a moment
 - Fixed: the greeting on the Classic home stayed the same all day; drives there now turn yellow and red at the same point as on Storage
 - A processor clock that Windows only estimates has a "~" on every page, not only on the Classic home
+- Fixed: with a watched program in the list, the open Sessions page worked its list out again more than once a second, for as long as it was open
+- Fixed: "Save a file for an AI to read" did not work for a watched program that has an FPS
+- Fixed: the small line of a game that was closed and went on in the same session stopped at the first part
+- Sessions: lines you opened, a half-written name or note no longer wait for you at the next visit; a full hour is "1 h" everywhere, not "1 h 0 min"
 
 ## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When a part gets very hot (processor from 85 °C, graphics card

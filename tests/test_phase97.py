@@ -230,7 +230,7 @@ b.telemetry = type("T", (), {"snap": {}}); b.settings = {"game_names": {}}; b.ga
 g = b.session_groups()[0]; tone = {x["id"]: x["tone"] for x in g["sessions"]}
 chk("held at its cap: as expected, never slower", [tone[ids[i]] for i in (2, 5)] == ["same", "same"])
 chk("without a cap: against the ones without a cap only", [tone[ids[i]] for i in (0, 1, 3, 4)] == ["same", "same", "same", "low"] )
-chk("not known whether a cap held it: no colour", tone[ids[6]] == "" and g["status"] == "")
+chk("not known whether a cap held it: no colour", tone[ids[6]] == "")
 r = b.session_report(ids[4])
 chk("the chip of a session without a cap: the uncapped normal", r["smart"]["usual"] == {"kind": "free", "fps": 101.0, "n": 3})
 rc = b.session_report(ids[5])

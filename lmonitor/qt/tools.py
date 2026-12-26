@@ -557,23 +557,13 @@ class Tools(QObject):
         except Exception:
             Logger.error("show file")
 
-
     @Slot("QVariantList")
     def sessionsDelete(self, ids):
-        """Several sessions at once (a whole game = all of its sessions)."""
+        """One session, several at once, or a whole game (all of its sessions)."""
         try:
             self._b.session_store.delete([int(i) for i in ids])
         except Exception:
             Logger.error("qt sessions delete")
-        Tools._sess_gen += 1
-        self._bump("sessions")
-
-    @Slot(int)
-    def sessionDelete(self, sid):
-        try:
-            self._b.session_store.delete([sid])
-        except Exception:
-            Logger.error("qt session delete")
         Tools._sess_gen += 1
         self._bump("sessions")
 

@@ -80,7 +80,7 @@ s = Scene(); s.play(200); s.store.clear_live(); s.new(); s.t += 40; s.play(200);
 one = rows[0]["summary"]
 chk("Lmonitor itself was closed for a moment: the same session goes on", len(rows) == 1 and one["gaps"][0]["who"] == "app" and one["frames"] > 20000)
 chk("... with other words", "Lmonitor" in E.SessionRecorder.gap_text(one["gaps"][0])[1])
-s = Scene(); s.play(200); s.closed(4); s.store.delete([s.rec.last_id]); s.play(100); rows = s.end()
+s = Scene(); s.play(200); s.closed(4); s.store.delete([s.store.list()[0]["id"]]); s.play(100); rows = s.end()
 chk("a session that was deleted does not come back", len(rows) == 1 and not rows[0]["summary"].get("gaps"))
 
 # ================================================================ 2. at most 60 pictures a second, whatever the screen

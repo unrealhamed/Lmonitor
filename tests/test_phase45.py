@@ -19,25 +19,14 @@ c = {k: [None] * 40 for k in E.SessionRecorder.KEYS}
 c["t"] = [i * 2.0 for i in range(40)]
 SUM = E.SessionAnalyzer.summarize(c, {"game": "game.exe", "start": time.time(), "end": time.time() + 90}, {"count": 0})
 sid = st.save(dict(SUM), {"t": []})
-st.rename(sid, "  Before   the new driver ")
-chk("renamed (extra spaces tidied)", st.list()[0]["summary"]["title"] == "Before the new driver")
+st.annotate(sid, "  before   the new driver ")
 st.update(sid, dict(SUM), {"t": []})
-chk("a name given while it still records is kept", st.list()[0]["summary"]["title"] == "Before the new driver")
-st.rename(sid, "x" * 100)
-chk("at most 60 letters", len(st.list()[0]["summary"]["title"]) == 60)
-st.rename(sid, "   ")
-chk("empty name: the game's name again", "title" not in st.list()[0]["summary"])
-chk("unknown session: nothing happens", st.rename(9999, "a") is False)
+chk("a note written while it still records is kept", st.list()[0]["summary"]["note"] == "before the new driver")
 
 from lmonitor.backend import Backend
 b = Backend()
 b.session_store = st
-st.rename(sid, "My test")
-it = b.tools_sessions()["items"][0]
-rep = b.session_report(sid)
-# 1.21.4: the name is given to the program (all its sessions) - see test_phase48
-it = b.tools_sessions()["items"][0]
-chk("a session's old own name no longer changes the list (names belong to the program now)", it["game"] == "game")
+chk("the list shows the program's name", b.tools_sessions()["groups"][0]["name"] == "game")
 b.close()
 
 sess = read("lmonitor", "qt", "qml", "pages", "SessionsPage.qml")

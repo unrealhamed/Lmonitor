@@ -139,7 +139,7 @@ hz = E.screen_hz()
 chk("the screen's refresh rate (or None)", hz is None or 20 <= hz <= 1000)
 be = read("lmonitor", "backend.py")
 chk("report: the analysis, older sessions worked out from their samples", "def session_smart(self, sid, sm, earlier)" in be
-    and '"smart": smart, "tips": tips' in be and 'first = SessionSmart.tips(smart)' in be and 'tips = GameOptions.tips(first' in be and 'timeline=(smart or {}).get("timeline")' in be)
+    and '"smart": smart, "tips": tips' in be and 'first = SessionSmart.tips(smart)' in be and 'tips = GameOptions.tips(first' in be)
 sp = read(*Q, "pages", "SessionsPage.qml")
 fa = read(*Q, "Lmonitor", "fa.js")
 need = ("Played", "not counted", "Usual without an FPS lock", "Cap", "Stutter", "a minute", "FPS lock", "Power limit", "Heat", "Loading",

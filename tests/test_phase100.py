@@ -54,7 +54,7 @@ chk("xml", xm["shadow"] == "high" and xm["res"] == "1920×1080" and xm["vsync"] 
 sc = read('!Shadows(s)  // Low, High\nResolution(1920,1080)\nMaxFPS(120)\nTextureQuality("High")\nVSync(0)\n')
 chk("script lines", sc == {"res": "1920×1080", "cap": 120, "texture": "high", "vsync": "off"})
 chk("a number nobody explained is never shown", "?" in read("DLSSQuality=5\nShadowQuality=2\n")["shadow"] and G.word("shadow", read("ShadowQuality=2\n")) is None
-    and G.line(read("DLSSQuality=5\nShadowQuality=2\n")) is None)
+    and G.rows(read("DLSSQuality=5\nShadowQuality=2\n")) == [])
 chk("broken files", read("{not json") == {} and read("<a><b>") == {} and read("") == {} and G.pairs(G.text(b"\x00\x01\x02\x03" * 50)) == [])
 
 # ---- finding the file by the game's own name, with no list of games
@@ -69,7 +69,7 @@ chk("Unreal by its project folder, UTF-16", G(ux, "", [base]).path == uc)
 no = put(os.path.join(games, "Unknown", "Unknown.exe"), "x" * 30)
 put(os.path.join(games, "Unknown", "settings.ini"), "Language=en\nVolume=5\n" + "a" * 20)
 u = G(no, "", [base])
-chk("not understood = nothing at all", u.now is None and u.session(time.time() - 100) is None and G.line(None) is None and G.changes(None, g) == [])
+chk("not understood = nothing at all", u.now is None and u.session(time.time() - 100) is None and G.rows(None) == [] and G.changes(None, g) == [])
 on = put(os.path.join(games, "Net", "Net.exe"), "x" * 30)
 put(os.path.join(games, "Net", "settings.ini"), GOW)
 chk("read without an anti-cheat beside it", G(on, "", [base]).now is not None)

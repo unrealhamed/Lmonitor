@@ -48,7 +48,7 @@ function join(a) { return a.filter(function (x) { return x !== "" && x !== null 
 function avg(a) { if (!a || !a.length) return null; var s = 0; for (var i = 0; i < a.length; ++i) s += a[i]; return s / a.length }
 function duration(secs) { if (!known(secs)) return ""
                           var all = Math.round(secs / 60), h = Math.floor(all / 60), m = all % 60
-                          return h ? h + " h " + m + " min" : m + " min" }
+                          return !h ? m + " min" : m ? h + " h " + m + " min" : h + " h" }
 function shortGpu(n) { return (n || "").replace(/^(NVIDIA|AMD|Intel\(R\)|Intel)\s+/i, "").replace(/^GeForce\s+/i, "").replace(/\s+GPU$/i, "") }
 // the power supply: as it names itself over USB, else as the PC's firmware describes it
 function psuName(live, hw) { return live && live.name ? live.name : hw ? [hw.maker, hw.model || hw.name].filter(Boolean).join(" ") : "" }

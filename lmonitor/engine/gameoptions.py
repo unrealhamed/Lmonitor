@@ -508,23 +508,8 @@ class GameOptions:
         return cls.WORDS.get(v, (str(v), str(v)))
 
     @classmethod
-    def line(cls, o):
-        """One quiet line for the report: [en, fa], or None."""
-        if not o:
-            return None
-        en, fa = [], []
-        for k in ("res", "preset", "ups", "fg", "rt", "cap"):
-            w = cls.word(k, o)
-            if w is None or k == "rt" and o[k] == "off" or k == "preset" and o[k] == "custom":
-                continue
-            bare = k == "res" or k == "ups" and o[k] != "off"
-            for out, i, sep in ((en, 0, ": "), (fa, 1, ": ")):
-                out.append(w[i] if bare else cls.NAMES[k][i] + sep + w[i])
-        return [" · ".join(en), " · ".join(fa)] if en else None
-
-    @classmethod
     def rows(cls, o):
-        """The same, one by one: [[[name en, fa], [value en, fa]]] - only what is certain."""
+        """The settings one by one: [[[name en, fa], [value en, fa]]] - only what is certain."""
         out = []
         for k in cls.NAMES if o else ():
             w = cls.word(k, o)

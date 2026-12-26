@@ -260,7 +260,7 @@ Item {
                     Row { id: tagRow; x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 5
                         Rectangle { visible: lev.n > 1; width: 7; height: 7; radius: 3.5; color: root.colors[lev.line] || Tokens.blue; anchors.verticalCenter: parent.verticalCenter }
                         Text { id: tagT; text: lev.v === null ? "" : Math.round(lev.v) + tag.u; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.Bold }
-                        Text { id: tagN; visible: lev.now !== null && tagT.implicitWidth + implicitWidth + 30 <= tag.room
+                        Text { visible: lev.now !== null && tagT.implicitWidth + implicitWidth + 30 <= tag.room
                                text: lev.now === null ? "" : "\u2192 " + Math.round(lev.now) + tag.u
                                color: tag.gap > root.tellFrom ? Tokens.warnText : tag.gap < -root.tellFrom ? Tokens.goodText : Tokens.text
                                font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.Bold } }

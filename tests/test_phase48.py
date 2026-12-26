@@ -35,17 +35,17 @@ for day in (0, 1):
     st.save(s, {"t": []})
 b.name_program("FortniteClient-Win64-Shipping.exe", "  Fortnite ")
 items = b.tools_sessions()["items"]
-chk("every session of the program shows its name", [i["game"] for i in items] == ["Fortnite", "Fortnite"])
+chk("every session of the program shows its name", len(items) == 2 and b.tools_sessions()["groups"][0]["name"] == "Fortnite")
 rep = b.session_report(items[0]["id"])
 chk("report: the name, the file name below", rep["game"] == "Fortnite" and rep["game_name"] == "FortniteClient-Win64-Shipping")
 s = E.SessionAnalyzer.summarize(c, {"game": "fortniteclient-win64-shipping.exe", "start": time.time(), "end": time.time() + 99}, {"count": 0})
 st.save(s, {"t": []})
-chk("a new session later gets the same name (any letter case)", b.tools_sessions()["items"][0]["game"] == "Fortnite")
+chk("a new session later gets the same name (any letter case)", b.tools_sessions()["groups"][0]["name"] == "Fortnite")
 b.save_settings()
 chk("kept in the settings file (after a restart too)", json.load(open(cfg, encoding="utf-8"))["game_names"]
     == {"fortniteclient-win64-shipping.exe": "Fortnite"} and Backend().settings["game_names"]["fortniteclient-win64-shipping.exe"] == "Fortnite")
 b.name_program("FortniteClient-Win64-Shipping.exe", "")
-chk("empty name: the program's own name again", b.tools_sessions()["items"][0]["game"] == "fortniteclient-win64-shipping")
+chk("empty name: the program's own name again", b.tools_sessions()["groups"][0]["name"].lower() == "fortniteclient-win64-shipping")
 b.name_program("x.exe", "y" * 100)
 chk("at most 60 letters", len(b.settings["game_names"]["x.exe"]) == 60)
 

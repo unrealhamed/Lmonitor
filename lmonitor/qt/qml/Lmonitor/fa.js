@@ -523,7 +523,7 @@ var strings = {
     "Delete ": "پاک کردن ",
     " sessions?": " جلسه؟", "Delete 1 session?": "1 جلسه پاک شود؟",
     "as usual": "مثل همیشه",
-    "faster than usual": "بهتر از همیشه",
+
     "slower than usual": "کندتر از همیشه",
     "This session does not have enough numbers to say what would help.": "این جلسه عدد کافی ندارد تا بگوییم چه چیزی کمک می‌کند.",
     "A faster processor would probably not help much in this game.": "پردازنده‌ی سریع‌تر احتمالاً در این بازی کمک زیادی نمی‌کند.",
@@ -1536,8 +1536,8 @@ var patterns = [
         return "ویندوز این را قبول نکرد: " + a.split(" · ").map(function (x) { return tr(x) }).join("، ") + ". " + (b.charAt(0) === "T" ? "بقیه انجام شد و می‌توانی از «تغییرهای قبلی» برش گردانی." : "همه‌چیز مثل قبل است.") }],
     [/^The PC lets the processor use only about (\d+) W\.$/, "کامپیوتر به پردازنده فقط حدود $1 W برق می‌دهد."],
     // ---- 1.42.0: the plain-language round (docs/GLOSSARY.md)
-    [/^highest: (\d+)%$/, "بیشترین: $1%"],
-    [/^highest: (\d+) (W|MHz)$/, "بیشترین: $1 $2"],
+    [/^highest: ([\d.]+)%$/, "بیشترین: $1%"],
+    [/^highest: ([\d.]+) (W|MHz|MB|GB)$/, "بیشترین: $1 $2"],
     [/^at the fullest moment, of (\d+) GB$/, "در پرترین لحظه، از $1 GB"],
     [/^(\d+) % of the time$/, "$1% از زمان"],
     [/^Hottest: (\d+) °C\.$/, "داغ‌ترین لحظه: $1 درجه."],

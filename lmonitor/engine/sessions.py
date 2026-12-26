@@ -236,25 +236,6 @@ class SessionStore:
         except Exception:
             Logger.error("session clear_live")
 
-    def rename(self, sid, title):
-        """Your own name for a session ("before new driver"); empty = the game's name again."""
-        title = " ".join(str(title or "").split())[:60]
-        con = self._con()
-        try:
-            row = con.execute("SELECT summary FROM sessions WHERE id=?", (sid,)).fetchone()
-            if row is None:
-                return False
-            s = json.loads(row[0])
-            if title:
-                s["title"] = title
-            else:
-                s.pop("title", None)
-            con.execute("UPDATE sessions SET summary=? WHERE id=?", (json.dumps(s), sid))
-            con.commit()
-            return True
-        finally:
-            con.close()
-
     NOTE_MAX = 120
 
     def annotate(self, sid, note):
@@ -280,9 +261,9 @@ class SessionStore:
         con = self._con()
         try:
             row = con.execute("SELECT summary FROM sessions WHERE id=?", (sid,)).fetchone()
-            if row is not None:                  # named or noted while it was still recording: keep it
+            if row is not None:                  # noted while it was still recording: keep it
                 old = json.loads(row[0])
-                summary = dict({k: old[k] for k in ("title", "note") if old.get(k)}, **summary)
+                summary = dict({"note": old["note"]} if old.get("note") else {}, **summary)
             con.execute("UPDATE sessions SET game=?, start=?, duration=?, "
                         "summary=?, samples=? WHERE id=?",
                         (summary["game"], summary["start"], summary["duration"],
@@ -348,7 +329,6 @@ class SessionStore:
                 continue
         self._read = read
         return out
-
 
     def clear(self):
         con = self._con()
@@ -762,7 +742,6 @@ class SessionRecorder:
         self.cand = None            # (pid, since) while a game is being confirmed
         self.busy = False
         self.version = 0            # +1 whenever a session was saved
-        self.last_id = None
         self.left = None            # the session that ended last, as long as it may go on (_go_on)
         self._left_read = False
         self.procs = {}             # psutil.Process objects (cpu% needs history)
@@ -1306,12 +1285,11 @@ class SessionRecorder:
         except Exception:
             Logger.error("session save")
             return None
-        self.last_id = cur["sid"]
         self.version += 1
         if self.left is not None and self.left["start"] == cur["start"]:
             self.left["sid"] = cur["sid"]
         self._keep(cur, end)
-        return self.last_id
+        return cur["sid"]
 
     def _about(self, cur):
         """More for the summary (ProgramWatch: what the program itself used)."""
@@ -1406,7 +1384,7 @@ class SessionView:
     def measures(cls, s, smart=False):
         """Every measured number of a session for "All measurements" (1.41.1: cards; it was rows of text), without the
         ones the report already shows on top (average FPS, 1% Low, hitches, the hottest temperatures):
-        {groups: [{title, items: [{label, value, note, frac}]}], checks: [{title, sev, word, text}], apps: [{name, cpu, ram}]}.
+        {groups: [{title, items: [{label, value, note}]}], checks: [{title, sev, word, text}], apps: [{name, cpu, ram}]}.
         smart: the report has its own drops (SessionSmart). A number that was not measured is left out."""
         def pair(k):
             v = s.get(k) or [None, None]
@@ -1419,12 +1397,12 @@ class SessionView:
             if items:
                 groups.append({"title": title, "items": items})
 
-        def item(label, value, note="", frac=None):
-            return {"label": label, "value": value, "note": note, "frac": frac}
+        def item(label, value, note=""):
+            return {"label": label, "value": value, "note": note}
 
         def use(label, k):
             a, b = pair(k)
-            return None if a is None else item(label, "%.0f%%" % a, "highest: %.0f%%" % (b if b is not None else a), min(1.0, a / 100))
+            return None if a is None else item(label, "%.0f%%" % a, "highest: %.0f%%" % (b if b is not None else a))
 
         def num(label, k, unit):
             a, b = pair(k)
@@ -1440,7 +1418,7 @@ class SessionView:
               item("Frame count", "{:,}".format(int(s["frames"]))) if s.get("frames") else None)
         vp, vt = s.get("vram_peak"), s.get("vram_total")
         group("How busy your PC was", use("Processor", "c_use"), use("Graphics card", "g_use"), use("Memory (RAM)", "ram"),
-              item("VRAM", "%.1f GB" % vp, "at the fullest moment, of %.0f GB" % vt, min(1.0, vp / vt)) if vp is not None and vt else None)
+              item("VRAM", "%.1f GB" % vp, "at the fullest moment, of %.0f GB" % vt) if vp is not None and vt else None)
         group("Temperature, power and clock",
               temp("Processor temperature", "c_temp"), temp("Graphics card temperature", "g_temp"), temp("Hot spot", "g_hot"),
               num("Processor power use", "c_pow", "W"), num("Graphics card power use", "g_pow", "W"),
@@ -3266,12 +3244,11 @@ class SessionReport:
     # ---- the temperatures of one session, for the top of its report
     @classmethod
     def heat(cls, s):
-        """1.42.0: {cpu, gpu, spot: the highest of each, avg: the middle of the parts' averages, of: [parts in it]}; None = not measured."""
+        """1.42.0: {cpu, gpu, spot: the highest of each, avg: the middle of the parts' averages}; None = not measured."""
         m, parts = cls._m, (("cpu", "c_temp"), ("gpu", "g_temp"), ("spot", "g_hot"))
         out = {n: m(s.get(k), 1) for n, k in parts}
-        avgs = [(n, m(s.get(k), 0)) for n, k in parts if m(s.get(k), 0) is not None]
-        out["avg"] = sum(v for _, v in avgs) / len(avgs) if avgs else None
-        out["of"] = [n for n, _ in avgs]
+        avgs = [m(s.get(k), 0) for _, k in parts if m(s.get(k), 0) is not None]
+        out["avg"] = sum(avgs) / len(avgs) if avgs else None
         return out
 
     # ---- three or more sessions in one table

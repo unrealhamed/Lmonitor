@@ -162,6 +162,6 @@ s = Scene(); s.front = False; s.play(100); s.front = True; s.play(100); row = s.
 chk("looked at Lmonitor first, then played: only the play counts", len(row) == 1 and abs(row[0]["summary"]["smart"]["play_secs"] - 100) <= 4 and row[0]["summary"]["paused"] > 80)      # (recording starts some seconds after the game)
 s = Scene(); s.rec._about = lambda cur: {"watch": True}; s.front = False; s.play(200); s.closed(30); row = s.store.every()
 chk("a watched program works behind other windows: no pause", len(row) == 1 and not row[0]["summary"].get("paused"))
-chk("... and no numbers of the pause, no \"smooth\"", r.get("waiting") is True and r["tiles"] == [] and r["tone"] == "none" and "behind another window" in r["verdict"])
+chk("... and no numbers of the pause, no \"smooth\"", r["tiles"] == [] and r["tone"] == "none" and "behind another window" in r["verdict"])
 
 print("%d passed, %d failed" % (ok, bad)); sys.exit(1 if bad else 0)

@@ -98,7 +98,7 @@ gs = b.session_groups()
 chk("one entry per program, newest played first", [g["exe"] for g in gs] == ["a.exe", "b.exe"])
 chk("each with its sessions, how many and total time", gs[0]["count"] == 4 and len(gs[0]["sessions"]) == 4
     and gs[0]["total"] == "20 min")
-chk("compared with its usual: a.exe is slower than usual now", gs[0]["status"] == "slower than usual")
+chk("compared with its usual: a.exe is slower than usual now", gs[0]["sessions"][0]["tone"] == "low")
 store.delete(ids[:2])
 chk("deleting some sessions keeps the others", [g["count"] for g in b.session_groups()] == [2, 1])
 sess = q("pages", "SessionsPage.qml")

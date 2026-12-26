@@ -88,5 +88,27 @@ chk("Classic: the greeting follows the clock, the drives turn yellow as on Stora
 real = B(); real.sample(); real.yourpc_open = True; d = real.dashboard()
 chk("the package of every second carries only what a page reads", not ({"status", "safe", "user"} & set(d)) and "hist" not in d["yp"] and "hist" not in d["network"] and "hist" not in d["cards"]["cpu"])
 chk("a clock that Windows only estimates is marked on every page", "approx" in d["yp"]["cpu"] and "cpu.approx" in dp and "yc.approx" in yq("pages", "HardwarePage.qml") and "uc.about" in lv)
+sp = yq("pages", "SessionsPage.qml")
+from lmonitor.engine import SessionStore, SessionRecorder
+import time as _t
+now, st = _t.time(), SessionStore(os.path.join(tempfile.mkdtemp(), "s.db"))
+row = lambda exe, at, **k: dict({"game": exe, "start": now - at, "duration": 600, "avg_fps": 60.0, "low1": 50.0, "live": False, "findings": []}, **k)
+smp = lambda n, last: {"t": [now - 9000 + 2 * i for i in range(n)], "fps": [60] * (n // 2) + [last] * (n - n // 2)}
+one = st.save(row("a.exe", 9000), smp(300, 60))
+own = st.save(row("prog.exe", 5000, watch=True, prog={"cpu": [1, 2], "ram": [0.1, 0.2], "total": 16}), smp(300, 60))
+real.session_store, real._sparks, real._smart = st, {}, {}
+def look():
+    g = real.smart_gen; real.tools_sessions(); t = _t.time()
+    while real._smart_busy and _t.time() - t < 10: _t.sleep(0.01)
+    return real.smart_gen - g
+first, again = look(), [look() for _ in range(3)]
+chk("Sessions: a watched program does not make the list be worked out for ever %s" % again, first == 1 and again == [0, 0, 0])
+chk("Sessions: the file for an AI also works for a watched program", len(real.session_ai_text(own)) > 500)
+st.update(one, row("a.exe", 9000, duration=1200), smp(600, 30)); look()
+line = [x for g in real.session_groups() for x in g["sessions"] if x["id"] == one][0]["spark"]
+chk("Sessions: a game that went on has the small line of its whole time", line[-1] == 30 and line[0] == 60)
+chk("one name for a full hour", B.total_time(3600) == "1 h" and B.total_time(3660) == "1 h 1 min" and "0 min" not in sp)
+chk("Sessions: a line opened by a click is closed again at the next visit", sp.count("Binding on open { value: !!page.rows.") == 5 and "open: !!page.rows" not in sp)
+chk("Sessions: a half-written name or note does not wait for the next visit", "flick.contentY = 0; fresh()" in sp and "renaming = false; noting = false }" in sp)
 print("ALL OK" if not bad else "%d FAILED" % bad)
 sys.exit(1 if bad else 0)

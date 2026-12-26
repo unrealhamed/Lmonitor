@@ -92,7 +92,7 @@ chk("Home: a long value cannot cover the title of its row", "vs ? vs.short : nul
 # ---- 3. the temperatures of a session
 s = lambda i, **k: dict({"id": i, "game": "g.exe", "start": 1000.0 * i, "duration": 900, "avg_fps": 60.0, "low1": 40.0, "c_temp": [70, 80], "g_temp": [60, 70], "g_hot": [80, 90]}, **k)
 h = R.heat(s(1)); chk("the highest of each, and the middle of the averages", (h["cpu"], h["gpu"], h["spot"], round(h["avg"])) == (80, 70, 90, 70))
-h = R.heat(s(1, g_hot=None)); chk("an older session without a hot spot: not made up", h["spot"] is None and round(h["avg"]) == 65 and h["of"] == ["cpu", "gpu"])
+h = R.heat(s(1, g_hot=None)); chk("an older session without a hot spot: not made up", h["spot"] is None and round(h["avg"]) == 65)
 h = R.heat(s(1, g_hot=None, c_temp=None, g_temp=None)); chk("nothing measured: nothing said", h["avg"] is None and h["cpu"] is None)
 
 # ---- 4. many sessions
@@ -113,7 +113,7 @@ chk("coming back: the session that was open", start([9, 8, 7]) == 7)
 chk("a new game was played, or the open one was deleted: the newest", start([10, 9, 8, 7]) == 10 and start([9, 8]) == 9)
 
 bs = open("lmonitor/backend.py", encoding="utf-8").read(); gr_ = bs[bs.index("def session_groups"):bs.index("def session_groups") + 2600]
-chk("the list never reads samples on the window's thread", "self.session_spark(" not in gr_ and "self._sparks.get(" in gr_)
+chk("the list never reads samples on the window's thread", "self.session_spark(" not in gr_ and "self._spark(s)" in gr_)
 
 mq2 = open("lmonitor/qt/qml/Main.qml", encoding="utf-8").read(); sq2 = open("lmonitor/qt/qml/pages/SessionsPage.qml", encoding="utf-8").read()
 chk("Sessions is built ahead and stays; its data comes before the page", "asynchronous: true; active: false" in mq2 and "function enter()" in sq2

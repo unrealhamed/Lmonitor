@@ -2512,24 +2512,15 @@ class Backend:
     def tools_sessions(self):
         rows = self._every_session()
         self.smart_warm(rows)
-        status, rec = self.sessions.status()
-        items = []
-        for s in rows:
-            sm = s["summary"]
-            items.append({"id": s["id"], "game": self.game_name(s["game"]),
-                          "when": self._when(s["start"]),
-                          "duration": self.total_time(s["duration"]),
-                          "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
-                          "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark"))})
-        return {"status": status, "recording": rec, "off": self.fps_notice(),
-                "watch": self.watch.view(),
-                "items": items, "groups": self.session_groups(rows)}
+        # items: their order, the newest first; what is said about each one is in its group
+        return {"status": self.sessions.status()[0], "off": self.fps_notice(), "watch": self.watch.view(),
+                "items": [{"id": s["id"]} for s in rows], "groups": self.session_groups(rows)}
 
     @staticmethod
     def total_time(secs):
         secs = int(secs or 0)
         h, m = secs // 3600, secs % 3600 // 60
-        return ("%d h %d min" % (h, m)) if h else ("%d min" % max(1, m) if secs >= 60 else "%d s" % secs)
+        return ("%d h %d min" % (h, m) if m else "%d h" % h) if h else ("%d min" % max(1, m) if secs >= 60 else "%d s" % secs)
 
     # ---- held at a cap or not, for the colours of the list (1.41.1)
     smart_gen = 0               # grows when the older sessions were worked out: the list is built again
@@ -2568,10 +2559,10 @@ class Backend:
     def _smart_all(self):
         """Works out the older sessions the list still needs (about 10 ms each), with a breath after each one: the window
         draws in between. The small lines first, the newest session first: they are what the list shows."""
-        rows = sorted(self.session_store.list(), key=lambda x: x["start"])
+        rows = sorted(self._every_session(), key=lambda x: x["start"])       # (the same ones smart_warm looks for, else it never ends)
         for x in reversed(rows):
-            if not x["summary"].get("live") and x["id"] not in self._sparks:
-                self.session_spark(x["id"])
+            if not x["summary"].get("live") and self._spark(x) is None:
+                self.session_spark(x["id"], x["duration"])
                 time.sleep(0.004)
         for k, x in enumerate(rows):
             sm = x["summary"]
@@ -2583,7 +2574,7 @@ class Backend:
         """The same on a thread of its own (a moment after the start, and when the page asks): the window never waits for it."""
         if self._smart_busy:
             return
-        need = [x for x in (self._every_session() if rows is None else rows) if not x["summary"].get("live") and (x["id"] not in self._sparks
+        need = [x for x in (self._every_session() if rows is None else rows) if not x["summary"].get("live") and (self._spark(x) is None
                 or x["id"] not in self._smart and (x["summary"].get("smart") or {}).get("v") != SessionSmart.VERSION)]
         if not need:
             return
@@ -2600,8 +2591,7 @@ class Backend:
         threading.Thread(target=work, name="sessions-smart", daemon=True).start()
 
     def session_groups(self, rows=None):
-        """One entry per program (never two programs in one entry), newest played first, each
-        with its launches (sessions) and how its latest launch compares with its usual."""
+        """One entry per program (never two programs in one entry), newest played first, each with its launches (sessions)."""
         groups, order = {}, []
         rows = sorted(self._every_session() if rows is None else rows, key=lambda x: x["start"])
         for s in rows:
@@ -2612,19 +2602,14 @@ class Backend:
                                    "total": 0.0, "last_start": 0.0, "summaries": []}
                 order.append(key)
             sm = self._played(s["id"], s["summary"])
-            g["sessions"].append({"id": s["id"], "when": self._when(s["start"]),
-                                  "day": self.day_name(s["start"]), "day_fa": self.day_name(s["start"], True), "time": time.strftime("%H:%M", time.localtime(s["start"])),
-                                  # 1.41.1: start - end and the length ("22:54 - 23:20 · 26 min")
-                                  "end": time.strftime("%H:%M", time.localtime((s.get("summary") or {}).get("end") or s["start"] + (s["duration"] or 0))),
+            g["sessions"].append({"id": s["id"], "day": self.day_name(s["start"]), "day_fa": self.day_name(s["start"], True), "time": time.strftime("%H:%M", time.localtime(s["start"])),
                                   # still recording: how long it runs; the player looks at this list, so the game is behind it and paused
                                   # (1.43.0 said "0 s" the whole time)
                                   "dur": self.total_time(s["duration"] if sm.get("live") else self._real_secs(sm)),
-                                  "duration": SessionView.clock(self._real_secs(sm)),
-                                  "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
-                                  "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")), "note": sm.get("note") or "",
+                                  "avg_fps": sm.get("avg_fps"), "live": bool(sm.get("live")), "bench": bool(sm.get("benchmark")), "note": sm.get("note") or "",
                                   # a watched program without an FPS of its own: how busy it kept the processor
                                   "use": ProgramReport.pct(sm["prog"]["cpu"][0]) if self._only_program(sm) else "",
-                                  "spark": [] if sm.get("live") else self._sparks.get(s["id"]) or []})      # (smart_warm reads them)
+                                  "spark": [] if sm.get("live") else self._spark(s) or []})      # (smart_warm reads them)
             g["total"] += self._real_secs(sm)
             g["last_start"] = max(g["last_start"], s["start"])
             g["summaries"].append(s["summary"])
@@ -2647,11 +2632,8 @@ class Backend:
                     if mid:
                         d = (se["avg_fps"] - mid["fps"]) / mid["fps"]
                         se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"
-            done = [x for x in g["sessions"] if not x["live"]]
-            status = {"good": "faster than usual", "low": "slower than usual", "same": "as usual"}.get(done[-1]["tone"], "") if done else ""
             out.append({"exe": g["exe"], "name": g["name"], "count": len(g["sessions"]),
-                        "total": self.total_time(g["total"]), "last": self._when(g["last_start"]),
-                        "status": status, "live": any(x["live"] for x in g["sessions"]),
+                        "total": self.total_time(g["total"]), "live": any(x["live"] for x in g["sessions"]),
                         "sessions": list(reversed(g["sessions"])), "t": g["last_start"]})
         out.sort(key=lambda x: -x["t"])
         return out
@@ -2718,12 +2700,15 @@ class Backend:
         return time.strftime("%A %d %B %Y", lt).replace(" 0", " ")
 
     SPARK_POINTS = 24
-    _sparks = {}                # session id -> its small FPS line (a finished session never changes)
+    _sparks = {}                # session id -> (its length, its small FPS line): a finished game that is opened again soon goes on
 
-    def session_spark(self, sid):
-        """The FPS of a finished session in SPARK_POINTS averages, for the small line in the list."""
-        if sid in self._sparks:
-            return self._sparks[sid]
+    def _spark(self, x):
+        """The small line of a session of the list, or None while it is not read (or the session became longer since)."""
+        secs, line = self._sparks.get(x["id"]) or (None, None)
+        return line if secs == x["duration"] else None
+
+    def session_spark(self, sid, secs):
+        """Reads the FPS of a finished session (secs long) in SPARK_POINTS averages, for the small line in the list."""
         fps = [v for v in ((self.session_store.samples(sid) or {}).get("fps") or [])]
         if len(fps) >= 40:              # without the start and the closing of the game: every line ended in a "fall"
             fps = fps[5:-10]
@@ -2733,7 +2718,7 @@ class Backend:
             for i in range(0, len(fps), step):
                 c = [x for x in fps[i:i + step] if x is not None]
                 out.append(round(sum(c) / len(c), 1) if c else None)
-        self._sparks[sid] = out
+        self._sparks[sid] = (secs, out)
         return out
 
     def _summary(self, sid):
@@ -2805,7 +2790,7 @@ class Backend:
             # another window has been in front since the start (often Lmonitor itself): nothing was played, so there is no number and
             # no verdict yet. 1.43.0 showed the numbers of the pause, and "smooth"
             return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "title": own,
-                    "game_name": self.file_name(sm["game"]), "when": self._when(sm["start"]), "live": True, "waiting": True, "smart": None,
+                    "game_name": self.file_name(sm["game"]), "when": self._when(sm["start"]), "live": True, "smart": None,
                     "tiles": [], "tone": "none", "dur": self.total_time(sm.get("duration")), "played": self.total_time(0), "heat": {},
                     "brands": self._session_brands(sm), "chart": dict(self.session_chart(sid) or {}, ft=[]),
                     "verdict": "The game is behind another window, so nothing is counted yet. Go back to the game and the numbers will come."}
@@ -2813,7 +2798,7 @@ class Backend:
         tips = GameOptions.tips(first, sm.get("opts"), smart or {}, sm.get("gpu_name"), SessionSmart.TIPS["gpu"], SessionSmart.TIPS["vram"])
         return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "trend_n": min(5, len(same)),
                 "drop_groups": SessionReport.drop_groups((smart or {}).get("drops"), first + tips),
-                "opts": GameOptions.line(sm.get("opts")), "opts_rows": GameOptions.rows(sm.get("opts")),
+                "opts_rows": GameOptions.rows(sm.get("opts")),
                 "c_pow": SessionReport._m(sm.get("c_pow"), 0), "g_pow": SessionReport._m(sm.get("g_pow"), 0),
                 "title": own, "game_name": self.file_name(sm["game"]),
                 "bench": bool(sm.get("benchmark")), "watch": bool(sm.get("watch")), "trend": SessionReport.trend(mine, same),
@@ -2827,7 +2812,7 @@ class Backend:
                 "tone": "none" if sm.get("avg_fps") is None else tone, "dur": self.total_time(sm.get("duration")),
                 "heat": SessionReport.heat(sm), "drop_sum": SessionSmart.drop_sum(smart or {}, sm.get("duration")),
                 "played": self.total_time((smart or {}).get("play_secs") or sm.get("duration")),
-                "low1": sm.get("low1"), "c_max": SessionReport._m(sm.get("c_temp"), 1),
+                "c_max": SessionReport._m(sm.get("c_temp"), 1),
                 "g_max": SessionReport._m(sm.get("g_temp"), 1),
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
                 "details": self.session_detail(sid), "chart": self.session_chart(sid)}
@@ -2849,7 +2834,7 @@ class Backend:
 
     def _program_detail(self, sid, sm):
         p = ProgramReport.build(sm["prog"])
-        item = lambda label, v, top="": {"label": label, "value": v, "note": ("highest: " + top) if top else "", "frac": None}
+        item = lambda label, v, top="": {"label": label, "value": v, "note": ("highest: " + top) if top else ""}
         d = self.session_detail(sid)
         return {"groups": [{"title": "This program", "items": [item("Processor", p["cpu"], p["cpu_max"]), item("Memory (RAM)", p["ram"], p["ram_max"])]}]
                           + [dict(g, title="Settings at that time") if g["title"] == "Settings during the game" else g for g in d.get("groups") or []],
@@ -2945,12 +2930,8 @@ class Backend:
         lines = {"fps": thin("fps", True), "c_temp": thin("c_temp"), "g_temp": thin("g_temp")}
         if smp.get("p_use"):                    # a watched program: how busy it kept the processor
             lines["p_use"] = thin("p_use")
-        # 1.41.1: the frame time tab: the slowest frame pace of each moment (the same readings as the FPS line) and, in
-        # sessions since 1.41.0, the typical (median) frame of it
+        # the slowest frame pace of each moment (the same readings as the FPS line)
         lines["ft"] = [None if not v else round(1000.0 / v, 1) for v in lines["fps"]]
-        med = thin("ft_med")
-        lines["ft_med"] = med if len([x for x in med if x is not None]) >= 2 else []
-        top = {k: max([x for x in smp.get(k) or [] if x is not None], default=None) for k in ("c_temp", "g_temp")}
         # where the frame rate fell sharply (the report's own drops) and where the graphics driver
         # said "slowed by heat" (NVIDIA only; nothing is drawn where it said nothing) - 0..1 of the width
         if smart and smart.get("play_fps") is not None:          # 1.41.0: drops under the cap / this game's normal
@@ -2972,9 +2953,9 @@ class Backend:
             else:
                 i += 1
         xs = [round((t[i] - t[0]) / span, 5) for i in range(0, n, step)]
-        return dict(lines, xs=xs, span=span, mins=max(1, round((t[-1] - t[0]) / 60)), end=self._clock(t[-1] - t[0]), c_max=top["c_temp"], g_max=top["g_temp"],
+        return dict(lines, xs=xs, span=span, mins=max(1, round((t[-1] - t[0]) / 60)), end=self._clock(t[-1] - t[0]),
                     drops=drops, heat=heat, gaps=[{"at": min(1.0, g["at"] / span)} for g in sm.get("gaps") or []], parts=parts,
-                    events=self._chart_events(sm, smart or {}, smp, drops, span), timeline=(smart or {}).get("timeline") or [])
+                    events=self._chart_events(sm, smart or {}, smp, drops, span))
 
     @staticmethod
     def _clock(secs):
@@ -3102,10 +3083,9 @@ class Backend:
     def session_ai_text(self, sid, lang="en"):
         """Markdown for an AI: a ready question, this PC, the session summary, what Lmonitor found,
         earlier sessions of the same game and every reading (CSV). No user or PC name in it."""
-        it = next((x for x in self.session_store.list() if x["id"] == sid), None)
-        if it is None:
+        sm = self._summary(sid)
+        if sm is None:
             return ""
-        sm = it["summary"]
         lay = self._layout or {}
         inf = self.telemetry.info
         L = []
@@ -3237,7 +3217,6 @@ class Backend:
         r = SessionReport.compare(sa, sb, self.change_log.load())
         old, new = (sa, sb) if sa["start"] <= sb["start"] else (sb, sa)
         r["before"], r["after"] = self._when(old["start"]), self._when(new["start"])
-        r["before_dur"], r["after_dur"] = self.total_time(old.get("duration")), self.total_time(new.get("duration"))
         r["before_note"], r["after_note"] = old.get("note") or "", new.get("note") or ""
         for row in r["rows"]:
             row["before_text"] = "%.0f%s" % (row["before"], (" " + row["unit"]) if row["unit"] else "")

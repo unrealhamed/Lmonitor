@@ -27,12 +27,13 @@ Item {
     property bool stale: false              // the list changed while nobody saw the page
     // the page stays between visits (Main.qml): each one starts like a new page, with the session that was open
     function enter() {
-        endSelect(); comparing = false; others = []; rows = {why: true}; flick.contentY = 0
+        endSelect(); comparing = false; others = []; rows = {why: true}; flick.contentY = 0; fresh()
         var s = tools.sessionStart(items.map(function (x) { return x.id }))
         if (s !== sel) sel = s; else { if (stale) reload(); playIn() }
         stale = false
         seeSel.restart()
     }
+    function fresh() { sesMenu.close(false); moreTips = false; moreDrops = false; hot = -1; saved = ""; renaming = false; noting = false }
     property var rep: ({})
     property var rows: ({why: true})       // the lines that are open (1.43.0: "Why" from the start): they stay so from session to session
     function setRow(k, on) { if (!!rows[k] === on) return; var o = Object.assign({}, rows); o[k] = on; rows = o }
@@ -68,11 +69,11 @@ Item {
         var was = sel
         if (ids.indexOf(sel) < 0) sel = tools.sessionStart(ids)       // (its report is read by onSelChanged)
         else tools.sessionOpened(sel, ids[0])
-        var left = others.filter(function (x) { return ids.indexOf(x) >= 0 })
+        var left = others.filter(function (x) { return x !== sel && ids.indexOf(x) >= 0 })
         if (left.length !== others.length) others = left; else if (sel === was) reload()
     }
     onSelChanged: { if (sel >= 0 && items.length) tools.sessionOpened(sel, items[0].id)
-                    sesMenu.close(false); moreTips = false; moreDrops = false; hot = -1; bodyIn.restart(); saved = ""; renaming = false; noting = false; reload(); playIn() }
+                    fresh(); bodyIn.restart(); reload(); playIn() }
     onOthersChanged: compare()
     function reload() {
         rep = sel >= 0 ? tools.sessionReport(sel) : ({})
@@ -210,7 +211,7 @@ Item {
             objectName: "watchNote"
             visible: page.w.on === true
             width: parent.width; height: visible ? 56 : 0
-            GameArt { id: watchArt; x: 14; width: 32; anchors.verticalCenter: parent.verticalCenter; name: page.w.name || ""; exe: page.w.exe || "" }
+            GameArt { x: 14; width: 32; anchors.verticalCenter: parent.verticalCenter; name: page.w.name || ""; exe: page.w.exe || "" }
             Column { x: 60; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - watchStop.width - 28; spacing: 1
                 Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold
                        text: page.w.on ? Tr.line(Tr.t("Watching: ") + "\u2068" + page.w.name + "\u2069") : "" }
@@ -263,7 +264,7 @@ Item {
     component GameLine: Item {                               // a game: its tile, its name, how many sessions and how long
         id: gl
         property var gr: ({})
-        GameArt { id: glArt; x: 12; anchors.verticalCenter: parent.verticalCenter; name: gl.gr.name || ""; exe: gl.gr.exe || "" }
+        GameArt { x: 12; anchors.verticalCenter: parent.verticalCenter; name: gl.gr.name || ""; exe: gl.gr.exe || "" }
         Column {
             x: 58; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 6
             Txt { width: parent.width; elide: Text.ElideRight; text: gl.gr.name || ""; font.weight: Font.DemiBold }
@@ -369,18 +370,17 @@ Item {
                                         Behavior on color { ColorAnimation { duration: Motion.ms(110) } }
                                         Rectangle { x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; radius: 1.5; color: Tokens.accent       // the opened one
                                                     height: row.isSel ? 26 : 0; Behavior on height { NumberAnimation { duration: Motion.ms(240); easing.type: Easing.OutCubic } } } }
-                            Check { id: ck; activeFocusOnTab: false; visible: row.ticks; x: 12; y: row.dayH + 26 - height / 2; opacity: page.comparing && row.isSel ? 0.5 : 1
+                            Check { activeFocusOnTab: false; visible: row.ticks; x: 12; y: row.dayH + 26 - height / 2; opacity: page.comparing && row.isSel ? 0.5 : 1
                                     checked: page.selecting ? !!page.picked[row.se.id] : row.isSel || row.isOther
                                     onToggled: page.selecting ? page.togglePick(row.se.id) : page.pick(row.se.id) }
                             Column {                         // when, and under it how long it was played
-                                id: whenCol
                                 x: row.x0; y: row.dayH + 26 - height / 2; spacing: 1
                                 Row { spacing: 5
                                       Icon { visible: !!row.se.bench; name: "play"; size: 12; color: Tokens.sub; anchors.verticalCenter: parent.verticalCenter }
                                       Txt { text: Tr.line(row.se.time || ""); font.weight: Font.DemiBold } }
                                 Row { objectName: "playedFor"; spacing: 5
                                       Icon { name: "clock"; size: 12; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter }
-                                      Txt { text: Tr.line(Tr.t((row.se.dur || "").replace(/^(\d+ h) 0 min$/, "$1"))); color: Tokens.sub } }
+                                      Txt { text: Tr.line(Tr.t(row.se.dur || "")); color: Tokens.sub } }
                             }
                             Loader {                         // how its FPS went; only in a big window (user, 2026-12-23): a small one keeps the number with its arrow
                                 x: row.x0 + (Tr.rtl ? 138 : 92); y: row.dayH + 12; width: fpsT.x - x - 26; height: 28      // after the longest "2 h 54 min"
@@ -490,9 +490,9 @@ Item {
         PopRow { icon: "file"; text: "Save a file for an AI to read"; visible: sesMenu.plain && !page.rep.prog; height: visible ? 36 : 0
                  onClicked: sesMenu.pick(function () { var p = tools.sessionAiExport(page.sel); page.saved = p !== "" ? p : "!"; flick.contentY = 0 }) }
         PopRow { objectName: "watchProgram"; icon: "eye"; text: "Watch a program"; visible: sesMenu.plain && !page.w.on; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { watchMenu.openBeside(sesMenu) }) }
-        PopRow { icon: "ok"; text: "Select several sessions"; visible: sesMenu.plain; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { var o = {}; o[page.sel] = true; page.comparing = false; page.picked = o; page.selecting = true }) }
+        PopRow { icon: "ok"; text: "Select several sessions"; visible: sesMenu.plain; height: visible ? 36 : 0; onClicked: sesMenu.pick(function () { var o = {}; o[page.sel] = true; page.picked = o; page.selecting = true }) }
         Item { visible: sesMenu.plain; width: parent.width; height: visible ? 9 : 0; Rectangle { x: 8; y: 4; width: parent.width - 16; height: 1; color: Tokens.line } }
-        PopRow { objectName: "deleteSession"; visible: sesMenu.plain; height: visible ? 36 : 0; icon: "trash"; danger: true; text: "Delete this session"; ask: "Delete it? Click again"; onClicked: sesMenu.pick(function () { tools.sessionDelete(page.sel) }) }
+        PopRow { objectName: "deleteSession"; visible: sesMenu.plain; height: visible ? 36 : 0; icon: "trash"; danger: true; text: "Delete this session"; ask: "Delete it? Click again"; onClicked: sesMenu.pick(function () { tools.sessionsDelete([page.sel]) }) }
     }
 
     PopMenu {                                                // ---- the open programs, to pick the one to watch
@@ -529,7 +529,6 @@ Item {
             id: dcol; width: parent.width; spacing: 14
 
             Card {                                           // where the file went
-                id: savedBox
                 visible: page.saved !== ""; width: dcol.width; height: visible ? savedCol.height + 28 : 0
                 Column {
                     id: savedCol; x: 18; y: 14; width: parent.width - 36 - (openPic.visible ? openPic.width + 12 : 0); spacing: 4
@@ -703,7 +702,7 @@ Item {
                                         Rectangle { width: parent.width; height: 1; color: Tokens.line }
                                         Txt { id: crL; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData.label) }
                                         InfoDot { term: Terms.of(modelData.label); anchors.verticalCenter: parent.verticalCenter; x: crL.width + 7 }
-                                        Txt { id: crW; anchors.right: parent.right; anchors.rightMargin: 170; anchors.verticalCenter: parent.verticalCenter; font.weight: page.known(modelData.better) ? Font.DemiBold : Font.Normal
+                                        Txt { anchors.right: parent.right; anchors.rightMargin: 170; anchors.verticalCenter: parent.verticalCenter; font.weight: page.known(modelData.better) ? Font.DemiBold : Font.Normal
                                               color: modelData.better === true ? Tokens.goodText : modelData.better === false ? Tokens.warnText : Tokens.sub
                                               text: Tr.t(cr.same ? "About the same" : modelData.after > modelData.before ? "▲ More" : "▼ Less") }
                                         Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -927,7 +926,7 @@ Item {
                                         id: tipCol; x: 26; y: 13; width: parent.width - x; spacing: 6
                                         Repeater { model: page.moreTips ? tipsBox.all : tipsBox.all.slice(0, 1)
                                             Txt { width: tipCol.width; wrapMode: Text.WordWrap; text: modelData } }
-                                        Txt { id: moreT; visible: !page.moreTips && tipsBox.all.length > 1; color: Tokens.accent; font.pointSize: 10.4; font.weight: Font.Bold; text: Tr.t(tipsBox.all.length === 2 ? "One more suggestion" : "More suggestions")
+                                        Txt { visible: !page.moreTips && tipsBox.all.length > 1; color: Tokens.accent; font.pointSize: 10.4; font.weight: Font.Bold; text: Tr.t(tipsBox.all.length === 2 ? "One more suggestion" : "More suggestions")
                                               activeFocusOnTab: visible; Accessible.role: Accessible.Button
                                               Keys.onSpacePressed: page.moreTips = true
                                               Keys.onReturnPressed: page.moreTips = true
@@ -948,7 +947,8 @@ Item {
                                 visible: !page.rep.prog && (kinds.length > 0 || (page.rep.noticed || []).length > 0 || ft.length > 1)
                                 icon: "ask"; title: "Why was it like this?"
                                 side: kinds.length ? Tr.t(page.stateNames[kinds[0]] || "") : ""; sideColor: kinds[0] === "thermal" || kinds[0] === "power" ? Tokens.warnText : Tokens.sub
-                                open: !!page.rows.why; onOpenChanged: page.setRow("why", open)
+                                Binding on open { value: !!page.rows.why }
+                                onOpenChanged: page.setRow("why", open)
                                 Column {
                                     width: parent.width; spacing: 12
                                     Item { objectName: "limiterWhy"; visible: !!(page.sm && page.sm.lim); width: parent.width; height: meanT.height      // what it means; the measured numbers and how sure are in the "i"
@@ -1010,7 +1010,8 @@ Item {
                                 icon: "trend"; title: "Compared with usual"
                                 side: hot ? page.both(hot.short) : !it ? "" : !page.known(it.better) ? Tr.t("As usual") : Tr.line((it.label === "Average FPS" ? "FPS" : Tr.t(it.label)) + ": " + Tr.t(it.text))
                                 sideColor: hot ? Tokens.warnText : !it || !page.known(it.better) ? Tokens.sub : it.better ? Tokens.goodText : Tokens.warnText
-                                open: !!page.rows.trend; onOpenChanged: page.setRow("trend", open)
+                                Binding on open { value: !!page.rows.trend }
+                                onOpenChanged: page.setRow("trend", open)
                                 Column {
                                     width: parent.width; spacing: 4
                                     Column { objectName: "hotterNow"; visible: trendRow.hot !== null; width: parent.width; spacing: 6; bottomPadding: 10
@@ -1031,7 +1032,8 @@ Item {
                                 strong: true; first: !!page.rep.prog
                                 icon: "thermo"; title: "Heat and power"
                                 side: "\u2066" + [page.known(page.rep.c_pow) ? "CPU " + Math.round(page.rep.c_pow) + " W" : "", page.known(page.rep.g_pow) ? "GPU " + Math.round(page.rep.g_pow) + " W" : ""].filter(function (x) { return x !== "" }).join("  ·  ") + "\u2069"
-                                open: !!page.rows.heat; onOpenChanged: page.setRow("heat", open)
+                                Binding on open { value: !!page.rows.heat }
+                                onOpenChanged: page.setRow("heat", open)
                                 Column {
                                     width: parent.width; spacing: 8
                                     PlainChart { visible: heatRow.c.length + heatRow.gt.length > 2; width: parent.width; height: 116; series: heatRow.built ? [heatRow.c, heatRow.gt] : []; colors: [page.cpuTone, page.gpuTone]; lo: 40; hi: 100; unit: "°"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; bands: chartBox.ch.heat || [] }
@@ -1051,7 +1053,8 @@ Item {
                                 strong: true
                                 icon: "sliders"; title: "Game settings"
                                 side: { var p = its.filter(function (r) { return r[0][0] === "Graphics quality" })[0] || its[0]; return p ? Tr.line(p[1][Tr.lang === "fa" ? 1 : 0]) : "" }
-                                open: !!page.rows.set; onOpenChanged: page.setRow("set", open)
+                                Binding on open { value: !!page.rows.set }
+                                onOpenChanged: page.setRow("set", open)
                                 Column {
                                     width: parent.width
                                     Repeater { model: page.rep.opts_rows || []
@@ -1066,7 +1069,8 @@ Item {
                                 objectName: "sessionDetails"
                                 strong: true
                                 icon: "list"; title: "All numbers"
-                                open: !!page.rows.all; onOpenChanged: page.setRow("all", open)
+                                Binding on open { value: !!page.rows.all }
+                                onOpenChanged: page.setRow("all", open)
                                 Row {
                                     id: nums
                                     objectName: "numberPanels"

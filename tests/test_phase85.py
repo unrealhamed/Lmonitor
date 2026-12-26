@@ -167,7 +167,7 @@ b = E.Backend if hasattr(E, "Backend") else None
 bk = read("lmonitor", "backend.py")
 chk("backend: day (both languages), tone against the game's usual, small line, chart marks",
     '"day_fa": self.day_name(s["start"], True)' in bk and 'se["tone"] = "good" if d >= 0.03 else "low" if d <= -0.03 else "same"' in bk
-    and "def session_spark(self, sid)" in bk and "drops=drops, heat=heat" in bk and '"tone": "none" if sm.get("avg_fps") is None' in bk)
+    and "def session_spark(self, sid, secs)" in bk and "drops=drops, heat=heat" in bk and '"tone": "none" if sm.get("avg_fps") is None' in bk)
 need = ("Yesterday", "Compare", "Processor, hottest", "FPS fell suddenly", "Slowed by heat")
 miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts, Sessions %s" % (miss or ""), not miss)
