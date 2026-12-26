@@ -247,13 +247,13 @@ class GameSettings:
             "title": "Game Mode", "sub": "Windows gives your game priority",
             "values": [("HKCU", r"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1)],
             "other": (0,), "default_on": True,
-            "on": "On", "off": "Off", "button": "Turn on"},
+            "on": "On", "off": "Off"},
         "hags": {
             "title": "Let the graphics card plan its own work",
             "sub": "The game may answer the mouse and keyboard a little faster. Works after a restart.",
             "values": [("HKLM", r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2)],
             "other": (1,), "need_set": True,
-            "on": "On", "off": "Off", "button": "Turn on"},
+            "on": "On", "off": "Off"},
         "capture": {
             "title": "Background game recording",
             "sub": "Windows keeps filming the last minutes of your game. Switching it off can give a little more FPS.",
@@ -261,20 +261,20 @@ class GameSettings:
                         "AppCaptureEnabled", 0),
                        ("HKCU", r"System\GameConfigStore", "GameDVR_Enabled", 0)],
             "other": (1, 1), "default_on": True, "good_is_off": True,
-            "on": "Off", "off": "On", "button": "Turn off"},
+            "on": "Off", "off": "On"},
         "fso": {
             "title": "Windows' help for full-screen games",
             "sub": "Windows can show messages and the volume over a full-screen game.",
             "values": [("HKCU", r"System\GameConfigStore", "GameDVR_FSEBehaviorMode", 0)],
             "other": (2,), "default_on": True,
-            "on": "On", "off": "Off", "button": "Turn on"},
+            "on": "On", "off": "Off"},
         "mouse": {
             "title": "Faster mouse when you move fast",
             "sub": "Many players switch it off, so aiming is always the same.",
             "values": [("HKCU", MOUSE, "MouseSpeed", "0"), ("HKCU", MOUSE, "MouseThreshold1", "0"),
                        ("HKCU", MOUSE, "MouseThreshold2", "0")],
             "other": ("1", "6", "10"), "default_on": True, "good_is_off": True,
-            "on": "Off", "off": "On", "button": "Turn off"}}
+            "on": "Off", "off": "On"}}
 
     @classmethod
     def state(cls, sid, st):

@@ -53,7 +53,7 @@ class WhatsNew:
 
     @classmethod
     def latest(cls, current):
-        """The newest version that has something to show (Settings > What's new in this version)."""
+        """The newest version that has something to show (About > What's new)."""
         return next(({"version": e["version"], "items": e["items"]} for e in cls.versions()
                      if cls.parse(e["version"]) <= cls.parse(current)), {})
 

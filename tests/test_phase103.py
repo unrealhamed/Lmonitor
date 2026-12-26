@@ -41,8 +41,9 @@ chk("What's new goes before the welcome", 'openTour(win.tourNews.items ? "news" 
 keys = [x for x in main.split("\n") if x.strip().startswith("Shortcut {") and "goBack" not in x]
 chk("no key opens the search or changes the window over it", len(keys) >= 8 and all(any(w in x for w in ("!win.blocked", "win.free(", "!win.covered")) for x in keys)
     and "function free(key) { return !blocked && " in main and "covered: blocked ||" in main)
-pp = rd(Q, "pages", "PersonalizePage.qml")
-chk("Settings: the tour and What's new again", "showTour()" in pp and "showWhatsNew()" in pp)
+ab, pp = rd(Q, "pages", "About.qml"), rd(Q, "pages", "PersonalizePage.qml")
+chk("About: the tour and What's new again, once each (1.44.0: they were on Settings too)", ab.count("showTour()") == 1 and ab.count("showWhatsNew()") == 1
+    and "showTour()" not in pp and "showWhatsNew()" not in pp)
 chk("the old boxes are gone", not any(os.path.exists(os.path.join(Q, "components", n + ".qml")) for n in ("Onboarding", "WhatsNew", "WhatsNewArt")))
 se = rd(Q, "pages", "SessionsPage.qml")
 chk("the small FPS picture only in a big window, the arrow always", "active: page.big && row.near" in se and "Window.Maximized" in se and "page.fpsMark(row.se.tone)" in se)

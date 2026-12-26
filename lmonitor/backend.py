@@ -2382,8 +2382,7 @@ class Backend:
                 on = GameSettings.state(sid, st)
                 if on is None:
                     continue
-                settings.append({"sid": sid, "title": it["title"], "sub": it["sub"], "on": on,
-                                 "good": bool(st[1]), "text": st[2], "button": it["button"]})
+                settings.append({"sid": sid, "title": it["title"], "sub": it["sub"], "on": on})
         presets = []
         for name, title, sub in o.PRESETS:
             if name == "battery" and not self.has_battery():       # a desktop PC: nothing to save
@@ -2393,8 +2392,7 @@ class Backend:
                             "note": o.preset_note(name)})
         hist = []
         for c in reversed(self.change_log.load()[-30:]):
-            hist.append({"id": c["id"], "t": c["t"], "when": self._when(c["t"]), "title": c["title"],
-                         "before": c.get("before", ""), "after": c.get("after", ""),
+            hist.append({"id": c["id"], "t": c["t"], "title": c["title"],
                          "status": c.get("status", ""),
                          "undo": bool(c.get("revert")) and c.get("status") == "applied"})
         return {"busy": o.busy, "refreshed": o.refreshed, "startup": startup,
@@ -2415,19 +2413,16 @@ class Backend:
                            "recommended": lid in st.RECOMMENDED,
                            "scanned": lid in st.caches, "present": bool(path) and r is not None,
                            "old": fmt_size(r["old_bytes"]) if r else "",
-                           "old_bytes": r["old_bytes"] if r else 0,
-                           "files": r["old_files"] if r else 0,
-                           "all": fmt_size(r["bytes"]) if r else ""})
+                           "old_bytes": r["old_bytes"] if r else 0})
         drives = [{"mount": d["mount"].rstrip("\\"), "label": d["label"], "pct": d["pct"],
                    "free": fmt_size(d["free"]), "total": fmt_size(d["total"])}
                   for d in self.telemetry.storage.read()]
-        fol = [{"path": f["path"], "size": fmt_size(f["bytes"]), "files": f["files"],
-                "partial": f["partial"], "reason": f["reason"] or ""} for f in (st.folders or [])]
+        fol = [{"path": f["path"], "size": fmt_size(f["bytes"]), "partial": f["partial"]} for f in (st.folders or [])]
         big = [{"path": f["path"], "size": fmt_size(f["bytes"]), "reason": f["reason"] or "",
                 "deletable": bool(f["deletable"])} for f in (st.large or [])]
         return {"busy": st.busy, "progress": st.progress, "scanned": st.scanned,
                 "reclaimable": fmt_size(st.reclaimable()), "caches": caches, "drives": drives,
-                "folders": fol, "large": big, "folders_done": st.folders is not None,
+                "folders": fol, "large": big,
                 "large_done": st.large is not None, "large_partial": st.large_partial, "last": st.last}
 
 

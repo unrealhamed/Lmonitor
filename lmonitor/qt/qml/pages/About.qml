@@ -36,12 +36,13 @@ Flickable {
                        text: Tr.t("Lmonitor shows how your PC is doing: FPS, temperatures, RAM and internet. You can see them on top of your games, and it keeps a record of every game you play.") }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2; lineHeight: 1.15
                        text: Tr.t("Lmonitor is in beta: updates may come often and without much notice.") }
-                Row { spacing: 8
-                      Text { text: Tr.t("Made by Hamed, a new developer, together with Claude."); color: Tokens.dim
-                             font.family: Tokens.font; font.pointSize: 8.4 }
-                      Text { text: "GitHub"; color: Tokens.accent; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold
-                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                         onClicked: Qt.openUrlExternally("https://github.com/unrealhamed/Lmonitor") } } }
+                Text { text: Tr.t("Made by Hamed, a new developer, together with Claude."); color: Tokens.dim
+                       font.family: Tokens.font; font.pointSize: 8.4 }
+                Item { width: 1; height: 6 }
+                Row { spacing: 8                    // getting to know the app: here and nowhere else
+                      Pill { objectName: "newsAgain"; visible: !!backend.whatsNewLatest.items; small: true; icon: "spark"; label: Tr.t("What's new"); onClicked: Window.window.showWhatsNew() }
+                      Pill { objectName: "tourAgain"; small: true; icon: "play"; label: Tr.t("Show the tour again"); onClicked: Window.window.showTour() }
+                      Pill { small: true; label: "GitHub"; onClicked: Qt.openUrlExternally("https://github.com/unrealhamed/Lmonitor") } }
             }
         }
 
@@ -86,8 +87,6 @@ Flickable {
                         Text { id: notes; x: 12; y: 10; width: parent.width - 24; wrapMode: Text.WordWrap; text: backend.update.notes || ""
                                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; lineHeight: 1.2 }
                     }
-                    Rectangle { width: parent.width; height: 1; color: Tokens.line; visible: !!backend.whatsNewLatest.items }
-                    Pill { visible: !!backend.whatsNewLatest.items; small: true; icon: "spark"; label: Tr.t("What's new"); onClicked: Window.window.showWhatsNew() }
                 }
             }
         }

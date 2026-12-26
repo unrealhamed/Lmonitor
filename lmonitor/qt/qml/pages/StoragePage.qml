@@ -26,6 +26,7 @@ Item {
         var l = (d.caches || []).filter(function (c) { return !c.scanned || (c.present && c.old_bytes >= 1048576) })
         return d.scanned ? l.slice().sort(function (a, b) { return b.old_bytes - a.old_bytes }) : l
     }
+    readonly property string largeKey: (d.large || []).map(function (f) { return f.path }).join("\n")
     function picked() { return rows.filter(function (c) { return sel[c.id] }).map(function (c) { return c.id }) }      // only what is on the screen
     function pickedBytes() {
         var b = 0, c = rows
@@ -49,19 +50,20 @@ Item {
                 Flow {                                           // the drives
                     width: parent.width; spacing: 14
                     Repeater {
-                        model: page.d.drives || []
+                        model: (page.d.drives || []).length
                         Card {
+                            id: drv
+                            readonly property var one: (page.d.drives || [])[index] || ({mount: "", pct: 0})
                             readonly property int n: Math.max(1, Math.min((page.d.drives || []).length, Math.floor((body.width + 14) / 374)))
-                            width: (body.width - 14 * (n - 1)) / n; height: 96
+                            width: (body.width - 14 * (n - 1)) / n; height: 74
                             Icon { x: 18; y: 18; name: "disk"; color: Tokens.text }
-                            Text { id: dn; x: 42; y: 16; width: Math.min(implicitWidth, parent.width - 18 - fr.width - 12 - x); elide: Text.ElideRight; text: modelData.mount + (modelData.label ? " · " + modelData.label : ""); color: Tokens.text
+                            Text { id: dn; x: 42; y: 16; width: Math.min(implicitWidth, parent.width - 18 - fr.width - 12 - x); elide: Text.ElideRight; text: drv.one.mount + (drv.one.label ? " · " + drv.one.label : ""); color: Tokens.text
                                    font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                            Text { id: fr; anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: Tr.line(modelData.free + Tr.t(" free of ") + modelData.total); color: Tokens.sub
+                            Text { id: fr; anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: Tr.line(drv.one.free + Tr.t(" free of ") + drv.one.total); color: Tokens.sub
                                    font.family: Tokens.font; font.pointSize: 8.6 }
                             Rectangle { x: 18; y: 46; width: parent.width - 36; height: 10; radius: 5; color: Tokens.well
-                                Rectangle { height: 10; radius: 5; width: Math.max(10, parent.width * Math.min(100, modelData.pct) / 100)
-                                            color: modelData.pct > 90 ? Tokens.danger : modelData.pct > 80 ? Tokens.warn : Tokens.accent } }
-                            Text { x: 18; y: 66; text: Tr.line(Tr.t("Used") + " " + Math.round(modelData.pct) + "%"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 }
+                                Rectangle { height: 10; radius: 5; width: Math.max(10, parent.width * Math.min(100, drv.one.pct) / 100)
+                                            color: drv.one.pct > 90 ? Tokens.danger : drv.one.pct > 80 ? Tokens.warn : Tokens.accent } }
                         }
                     }
                 }
@@ -90,21 +92,23 @@ Item {
                             Text { visible: page.d.scanned === true && page.rows.length === 0; width: parent.width; padding: 16; wrapMode: Text.WordWrap; color: Tokens.sub
                                    font.family: Tokens.font; font.pointSize: 9.2; text: Tr.t("Nothing to clean. The temporary files take almost no space.") }
                             Repeater {
-                                model: page.rows
+                                model: page.rows.length                       // by number: while a check runs the numbers change, the rows stay
                                 Item {
+                                    id: cr
+                                    readonly property var one: page.rows[index] || ({id: "", title: "", note: ""})
                                     width: cc.width; height: 46
                                     Rectangle { visible: index > 0; x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
                                     Check { id: ck; x: 16; anchors.verticalCenter: parent.verticalCenter
-                                            checked: !!page.sel[modelData.id]
-                                            onToggled: function (v) { var m = {}; for (var k in page.sel) m[k] = page.sel[k]; m[modelData.id] = v; page.sel = m } }
+                                            checked: !!page.sel[cr.one.id]
+                                            onToggled: function (v) { var m = {}; for (var k in page.sel) m[k] = page.sel[k]; m[cr.one.id] = v; page.sel = m } }
                                     MouseArea { anchors.fill: parent; z: -1; cursorShape: Qt.PointingHandCursor; onClicked: ck.toggled(!ck.checked) }
                                     Column { x: 46; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 46 - 120; spacing: 1
-                                        Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.title); color: Tokens.text
+                                        Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(cr.one.title); color: Tokens.text
                                                font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                                        Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.note); color: Tokens.sub
+                                        Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(cr.one.note); color: Tokens.sub
                                                font.family: Tokens.font; font.pointSize: 8.2 } }
                                     Text { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
-                                           text: !modelData.scanned ? "…" : modelData.old; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
+                                           text: !cr.one.scanned ? "…" : cr.one.old; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
                                 }
                             }
                         }
@@ -139,16 +143,18 @@ Item {
                                 Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.1
                                        text: Tr.t("Looks in your own folder and your other drives.") + " " + Tr.t("This only measures. It never offers to delete Windows' or your programs' files.") }
                                 Repeater {
-                                    model: page.d.folders || []
+                                    model: (page.d.folders || []).length
                                     Item { width: fc.width; height: 36
+                                        id: fo
+                                        readonly property var one: (page.d.folders || [])[index] || ({path: "", size: ""})
                                         Rectangle { width: parent.width; height: 1; color: Tokens.line }
                                         Text { width: parent.width - 150; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle
-                                               text: Tr.t(modelData.path); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.9 }
+                                               text: Tr.t(fo.one.path); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.9 }
                                         Text { anchors.right: showBtn.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                                               text: modelData.size + (modelData.partial ? "+" : ""); color: Tokens.sub
+                                               text: fo.one.size + (fo.one.partial ? "+" : ""); color: Tokens.sub
                                                font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold }
                                         Pill { id: showBtn; small: true; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                               label: Tr.t("Show"); onClicked: tools.storShow(modelData.path) } }
+                                               label: Tr.t("Show"); onClicked: tools.storShow(fo.one.path) } }
                                 }
                             }
                         }
@@ -168,21 +174,24 @@ Item {
                                                                            : Tr.t("No file of 500 MB or more was found."); color: Tokens.dim
                                        font.family: Tokens.font; font.pointSize: 8.9 }
                                 Repeater {
-                                    model: page.d.large || []
+                                    // by path, not by number: a question that is open ("Move to Recycle Bin?") must never pass on to another file
+                                    model: page.largeKey === "" ? [] : page.largeKey.split("\n")
                                     Item { width: lc.width; height: 46
+                                        id: la
+                                        readonly property var one: (page.d.large || [])[index] || ({path: "", size: "", reason: "", deletable: false})
                                         Rectangle { width: parent.width; height: 1; color: Tokens.line }
                                         Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 230; spacing: 1
-                                            Text { width: parent.width; elide: Text.ElideMiddle; text: Tr.t(modelData.path); color: Tokens.text
+                                            Text { width: parent.width; elide: Text.ElideMiddle; text: Tr.t(la.one.path); color: Tokens.text
                                                    font.family: Tokens.font; font.pointSize: 8.9 }
-                                            Text { visible: modelData.reason !== ""; width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.reason)
+                                            Text { visible: la.one.reason !== ""; width: parent.width; elide: Text.ElideRight; text: Tr.t(la.one.reason)
                                                    color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2 } }
                                         Text { anchors.right: row2.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                                               text: Tr.t(modelData.size); color: Tokens.sub
+                                               text: Tr.t(la.one.size); color: Tokens.sub
                                                font.family: Tokens.font; font.pointSize: 8.9; font.weight: Font.DemiBold }
                                         Row { id: row2; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                                            Pill { small: true; label: Tr.t("Show"); onClicked: tools.storShow(modelData.path) }
-                                            ConfirmButton { small: true; visible: modelData.deletable; label: Tr.t("Move to the bin"); question: Tr.t("Move to Recycle Bin?")
-                                                            ready: !page.busy; onConfirmed: tools.storRecycle(modelData.path) } } }
+                                            Pill { small: true; label: Tr.t("Show"); onClicked: tools.storShow(la.one.path) }
+                                            ConfirmButton { small: true; visible: la.one.deletable; label: Tr.t("Move to the bin"); question: Tr.t("Move to Recycle Bin?")
+                                                            ready: !page.busy; onConfirmed: tools.storRecycle(la.one.path) } } }
                                 }
                             }
                         }

@@ -3,7 +3,8 @@ import QtQuick.Window
 import Lmonitor
 import "../components"
 
-// Settings (1.40.0; was "Personalize"): grouped lists - General, Appearance, Motion.
+// Settings (1.40.0; was "Personalize"): grouped lists - General, Motion, Appearance, Keyboard.
+// Only settings: the tour and What's new are on About (1.44.0).
 // Every switch is a real setting, saved at once (backend.setSetting).
 Item {
     id: page
@@ -50,27 +51,31 @@ Item {
                                         : "Lmonitor opens when you sign in and waits next to the clock."
                                   noteColor: backend.autostartError !== "" ? Tokens.warn : Tokens.sub
                                   ToggleSwitch { checked: backend.autostart; onToggled: function (v) { backend.setAutostart(v) } } }
-                        ListRow { icon: "spark"; title: "Start animation"
-                                  note: page.s.sys_anim === false ? "It is off because animations are off in Windows."
-                                        : "A short animation of your PC when Lmonitor opens. Esc or a click skips it."
-                                  ToggleSwitch { checked: page.s.intro !== "off"
-                                                 onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } } }
+                        ListRow { icon: "bell"; title: "Warnings"; note: "Heat, a full drive, full RAM, a worn battery, falling FPS. Choose which ones you want."
+                                  clickable: true; onClicked: Window.window.goTo("Hardware") }
                         ListRow { icon: "info"; title: "Offer to report errors"                  // 1.41.0
                                   note: "When Lmonitor has an error, it prepares a report. You read it first. Nothing is sent unless you send it on GitHub yourself."
                                   ToggleSwitch { objectName: "errOffer"; checked: page.s.err_offer !== false
                                                  onToggled: function (v) { backend.setSetting("err_offer", v) } } }
                     }
                     ListGroup {
-                        width: parent.width; title: "Notifications"
-                        ListRow { icon: "bell"; title: "Warnings"; note: "Heat, a full drive, full RAM, a worn battery, falling FPS. Choose which ones you want."
-                                  clickable: true; onClicked: Window.window.goTo("Hardware") }
-                    }
-                    ListGroup {
-                        width: parent.width; title: "Get to know Lmonitor"
-                        ListRow { objectName: "tourAgain"; icon: "play"; title: "Show the tour again"; note: "The most useful parts, in about a minute."
-                                  clickable: true; chevron: true; onClicked: Window.window.showTour() }
-                        ListRow { objectName: "newsAgain"; icon: "spark"; title: "What's new in this version"; visible: !!backend.whatsNewLatest.items
-                                  clickable: true; chevron: true; onClicked: Window.window.showWhatsNew() }
+                        width: parent.width; title: "Motion"                  // all that moves, in one place: how light, how much, and at the start
+                        ListRow { objectName: "liteMode"; icon: "layers"; title: "Lite mode for older PCs"; noteLines: 2   // 1.41.0
+                                  note: "For older or slower PCs. Nothing moves by itself, so Lmonitor uses less. The numbers stay the same."
+                                  ToggleSwitch { checked: page.s.ui_solid === true; onToggled: function (v) { backend.setSetting("ui_solid", v) } } }
+                        ListRow { icon: "motion"; title: "Animations"
+                                  note: page.s.ui_solid === true ? "Lite mode is on, so nothing moves by itself."
+                                        : page.s.motion === "saver" ? "Power saver: nothing moves by itself, and charts take a step with every new number. The processor has much less work."
+                                        : "Full: fans turn and charts slide, very smoothly."
+                                  Segmented { enabled: page.s.ui_solid !== true; opacity: enabled ? 1 : 0.4       // Lite mode decides by itself
+                                              model: ["Full", "Power saver"]                   // 1.41.0: two choices
+                                              index: page.s.motion === "saver" ? 1 : 0
+                                              onPicked: function (i) { backend.setSetting("motion", ["full", "saver"][i]) } } }
+                        ListRow { icon: "spark"; title: "Start animation"
+                                  note: page.s.sys_anim === false ? "It is off because animations are off in Windows."
+                                        : "A short animation of your PC when Lmonitor opens. Esc or a click skips it."
+                                  ToggleSwitch { checked: page.s.intro !== "off"
+                                                 onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } } }
                     }
             }
             Column {
@@ -92,6 +97,11 @@ Item {
                                           Rectangle {
                                               readonly property bool on: page.s.ui_accent === modelData.key
                                               width: 26; height: 26; radius: 13; color: modelData.hex
+                                              activeFocusOnTab: true
+                                              Accessible.role: Accessible.RadioButton; Accessible.checked: on; Accessible.name: Tr.t(modelData.name)
+                                              Keys.onSpacePressed: backend.setSetting("ui_accent", modelData.key)
+                                              Keys.onReturnPressed: backend.setSetting("ui_accent", modelData.key)
+                                              FocusRing { gap: -8; radius: 21 }
                                               Rectangle { anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: "transparent"
                                                           border.width: 2; border.color: modelData.hex; visible: parent.on }
                                               MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
@@ -99,16 +109,13 @@ Item {
                                           }
                                       }
                                   } }
-                        ListRow { objectName: "liteMode"; icon: "layers"; title: "Lite mode for older PCs"; noteLines: 2   // 1.41.0
-                                  note: "For older or slower PCs. Nothing moves by itself, so Lmonitor uses less. The numbers stay the same."
-                                  ToggleSwitch { checked: page.s.ui_solid === true; onToggled: function (v) { backend.setSetting("ui_solid", v) } } }
                         Item {                                  // interface size: a slider over the sizes there are
                             width: parent.width; height: 74
                             Rectangle { x: 16; width: parent.width - 16; height: 1; color: Tokens.line }
                             Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 7; color: Tokens.well
                                         Icon { anchors.centerIn: parent; name: "text" } }
                             Text { x: 56; y: 10; text: Tr.t("Text and button size"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                            Text { x: 56; y: 28; text: Tr.t("Makes everything in this window bigger or smaller."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3 }
+                            Text { x: 56; y: 28; text: Tr.t("Also with Ctrl and the mouse wheel. Ctrl 0 brings the normal size back."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3 }
                             SliderRow { x: 56; y: 46; width: parent.width - 72; unit: "%"; from: backend.uiScales[0]; to: backend.uiScales[backend.uiScales.length - 1]; step: 1
                                         value: page.pend || page.s.ui_scale
                                         onMoved: function (v) {          // the nearest size; applied when the pointer rests (the window is laid out again)
@@ -118,24 +125,12 @@ Item {
                         }
                     }
                     ListGroup {
-                        width: parent.width; title: "Motion"
-                        ListRow { icon: "motion"; title: "Animations"
-                                  note: page.s.ui_solid === true ? "Lite mode is on, so nothing moves by itself."
-                                        : page.s.motion === "saver" ? "Power saver: nothing moves by itself, and charts take a step with every new number. The processor has much less work."
-                                        : "Full: fans turn and charts slide, very smoothly."
-                                  Segmented { enabled: page.s.ui_solid !== true; opacity: enabled ? 1 : 0.4       // Lite mode decides by itself
-                                              model: ["Full", "Power saver"]                   // 1.41.0: two choices
-                                              index: page.s.motion === "saver" ? 1 : 0
-                                              onPicked: function (i) { backend.setSetting("motion", ["full", "saver"][i]) } } }
-                    }
-                    ListGroup {
                         width: parent.width; title: "Keyboard"
                         KeyRow {}                               // the two that can be changed stand first, with what belongs to them
                         ListRow { icon: "layers"; title: "Change the overlay's look in games"; note: "Follows the key above: change that one and this one changes too."
                                   readonly property string k: backend.keyPicker.lookOf(page.s.overlay_key || "F9")
                                   visible: k !== ""; value: "\u2066" + k.split(/\+(?=.)/).join(" + ") + "\u2069" }
                         KeyRow { what: "mark_key" }             // 1.43.0: the player's own mark on the graph of a session
-                        ListRow { icon: "text"; title: "Text and button size"; note: "Hold Ctrl and turn the mouse wheel. Ctrl 0 brings the normal size back."; value: "\u2066Ctrl + +/−\u2069" }
                         ListRow { icon: "monitor"; title: "Full screen"; value: "F11" }
                         ListRow { icon: "search"; title: "Search pages"; value: "\u2066Ctrl + K\u2069" }
                         ListRow { icon: "back"; title: "Back"; value: "\u2066Alt + ←\u2069" }
