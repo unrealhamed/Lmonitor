@@ -1474,7 +1474,7 @@ var strings = {
     "Small live graphs of the numbers you choose.": "نمودارهای کوچک و زنده از عددهایی که خودت انتخاب می‌کنی.",
     "One chart has to stay.": "دست‌کم یک نمودار باید بماند.",
     "One number has to stay.": "دست‌کم یک عدد باید بماند.",
-    "Pick as many as you like, even all of them. They show in the order you pick them. FPS and Frame time need an open game.": "هر چندتا که خواستی انتخاب کن، حتی همه را. به همان ترتیبی که انتخاب می‌کنی نشان داده می‌شوند. FPS و Frame time فقط وقتی بازی باز است دیده می‌شوند.",
+    "Pick as many as you like, even all of them. Charts of the same part stay together, and the part you pick first comes first. FPS and Frame time need an open game.": "هر چندتا که خواستی انتخاب کن، حتی همه را. نمودارهای هر قطعه کنار هم می‌مانند و قطعه‌ای که اول انتخاب کنی بالاتر می‌آید. برای FPS و Frame time باید یک بازی باز باشد.",
     "Power saver: one step a second.": "کم‌مصرف: هر ثانیه یک قدم.",
     "Put this game back to the normal overlay settings": "این بازی به تنظیم معمولی اورلی برگردد",
     "Safe mode": "حالت امن",
@@ -1547,7 +1547,7 @@ var patterns = [
     [/^(\d+) new things$/, "$1 چیز تازه"],
     [/^(\d+) h$/, "$1 ساعت"],
     [/^(\d+) (more|less) than usual$/, function (tr, a, b) { return a + (b === "more" ? " بیشتر از معمول" : " کمتر از معمول") }],
-    [/^compared with your last (\d+) sessions like this one$/, "در برابر $1 جلسه‌ی آخرِ شبیه این"],
+    [/^Compared with your last (\d+) sessions like this one$/, "در برابر $1 جلسه‌ی آخرِ شبیه این"],
     [/^Windows did not accept: (.+?)\. (The rest is done, and you can undo it under "Changes so far"|Everything is as it was before)\.$/, function (tr, a, b) {
         return "ویندوز این را قبول نکرد: " + a.split(" · ").map(function (x) { return tr(x) }).join("، ") + ". " + (b.charAt(0) === "T" ? "بقیه انجام شد و می‌توانی از «تغییرهای تا الان» برش گردانی." : "همه‌چیز مثل قبل است.") }],
     [/^The PC lets the processor use only about (\d+) W\.$/, "کامپیوتر به پردازنده فقط حدود $1 W برق می‌دهد."],

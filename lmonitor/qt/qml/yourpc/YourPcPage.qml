@@ -180,7 +180,7 @@ Item {
                            color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
                 }
                 Text {                                  // laptop: on the charger / battery
-                    visible: page.laptop && page.yp !== null && page.yp.battery !== null
+                    visible: page.laptop && !!page.yp && !!page.yp.battery
                     readonly property var b: page.yp && page.yp.battery ? page.yp.battery : ({})
                     text: Tr.line(Tr.t(b.plugged ? "Plugged in" : "On battery") + " · " + F.pct(b.pct))
                     color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2

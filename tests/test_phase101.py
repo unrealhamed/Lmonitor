@@ -86,7 +86,7 @@ chk("the light's picture has the logo's own round corners", al(b, 0, 0) == 0 and
 fa = rd("Lmonitor", "fa.js"); miss = set()
 for f in ("pages/OverlayPage.qml", "pages/SessionsPage.qml", "components/NavMenu.qml", "components/GetFromGitHub.qml"):
     for m in re.findall(r'Tr\.t\("((?:[^"\\]|\\.)*)"', rd(*f.split("/"))):
-        if re.search("[A-Za-z]{2}", m) and '"%s":' % m not in fa and not m.startswith(("compared with your last", " sessions like")): miss.add(m)
+        if re.search("[A-Za-z]{2}", m) and '"%s":' % m not in fa and not m.startswith(("Compared with your last", " sessions like")): miss.add(m)
 chk("every text has Persian %s" % sorted(miss)[:5], not miss)
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

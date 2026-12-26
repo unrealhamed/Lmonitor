@@ -73,9 +73,13 @@ Item {
     }
     onSelChanged: { if (sel >= 0 && items.length) tools.sessionOpened(sel, items[0].id)
                     sesMenu.close(false); moreTips = false; moreDrops = false; hot = -1; bodyIn.restart(); saved = ""; renaming = false; noting = false; reload(); playIn() }
-    onOthersChanged: reload()
+    onOthersChanged: compare()
     function reload() {
         rep = sel >= 0 ? tools.sessionReport(sel) : ({})
+        compare()
+    }
+    // a tick in the list: only the comparison is worked out again, the report stays
+    function compare() {
         // others[0], not "other": this runs while others changes, and other may still hold the old one
         cmp = comparing && others.length === 1 && others[0] !== sel ? tools.sessionCompare(sel, others[0]) : ({})
         many = comparing && others.length > 1 ? tools.sessionCompareMany(sel, others) : ({})
@@ -141,6 +145,7 @@ Item {
     function fpsMark(t) { return t === "good" ? "▲ " : t === "low" ? "▼ " : "" }      // not by colour alone
     function tile(k) { var t = (rep.tiles || []).filter(function (x) { return x.key === k })[0]; return t && t.text !== null && t.text !== undefined ? t.text : null }
     readonly property bool cmpOlder: { var o = items.filter(function (x) { return x.id === other })[0], m = items.filter(function (x) { return x.id === sel })[0]; return !o || !m || items.indexOf(o) > items.indexOf(m) }
+    // an empty value of the engine (None) arrives as undefined, not as null: ask this, never "=== null"
     function known(v) { return v !== null && v !== undefined && !isNaN(v) }
     function togglePick(id) { var o = Object.assign({}, picked); if (o[id]) delete o[id]; else o[id] = true; picked = o }
     function pickedIds() { return Object.keys(picked).map(function (x) { return parseInt(x) }) }
@@ -301,7 +306,8 @@ Item {
             id: listCard
             Spot { name: "ses.list" }
             // not longer than the report beside it (a short report left the list hanging far below it), but never under four sessions
-            readonly property real beside: Math.max(250, dcol.height - y)
+            // (not while comparing: then the list is what the person works with, and the report beside it can be two lines)
+            readonly property real beside: page.comparing ? listCol.room : Math.max(250, dcol.height - y)
             width: parent.width; height: Math.min(listCol.room, gcol.height + 16, beside)
             // the keyboard (1.42.0): Tab reaches the list, Up / Down move, Space / Enter choose what a click would
             property int mark: 0
@@ -659,7 +665,7 @@ Item {
                                                 x: mt.nameW + index * mt.colW; width: mt.colW; height: mr.height
                                                 readonly property color tone: modelData.better === true ? Tokens.goodText : modelData.better === false ? Tokens.warnText : Tokens.sub
                                                 Row { x: 10; y: 10; spacing: 8
-                                                      Text { text: modelData.value === null ? "—" : Math.round(modelData.value) + (mr.unit === "°C" ? "°" : mr.unit ? " " + mr.unit : ""); color: modelData.value === null ? Tokens.dim : Tokens.text
+                                                      Text { text: !page.known(modelData.value) ? "—" : Math.round(modelData.value) + (mr.unit === "°C" ? "°" : mr.unit ? " " + mr.unit : ""); color: !page.known(modelData.value) ? Tokens.dim : Tokens.text
                                                              font.family: Tokens.fontDisplay; font.pixelSize: 19; font.weight: Font.Bold }
                                                       Icon { visible: modelData.best; name: "check"; size: 13; stroke: 3; color: Tokens.goodText; anchors.verticalCenter: parent.verticalCenter }
                                                       Txt { visible: typeof modelData.diff === "number"; anchors.verticalCenter: parent.verticalCenter; color: parent.parent.tone; font.pointSize: 8.6
@@ -697,7 +703,7 @@ Item {
                                         Rectangle { width: parent.width; height: 1; color: Tokens.line }
                                         Txt { id: crL; anchors.verticalCenter: parent.verticalCenter; text: Tr.t(modelData.label) }
                                         InfoDot { term: Terms.of(modelData.label); anchors.verticalCenter: parent.verticalCenter; x: crL.width + 7 }
-                                        Txt { id: crW; anchors.right: parent.right; anchors.rightMargin: 170; anchors.verticalCenter: parent.verticalCenter; font.weight: modelData.better !== null ? Font.DemiBold : Font.Normal
+                                        Txt { id: crW; anchors.right: parent.right; anchors.rightMargin: 170; anchors.verticalCenter: parent.verticalCenter; font.weight: page.known(modelData.better) ? Font.DemiBold : Font.Normal
                                               color: modelData.better === true ? Tokens.goodText : modelData.better === false ? Tokens.warnText : Tokens.sub
                                               text: Tr.t(cr.same ? "About the same" : modelData.after > modelData.before ? "▲ More" : "▼ Less") }
                                         Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -826,7 +832,7 @@ Item {
                                     objectName: "sessionChart"
                                     readonly property var ch: page.rep.chart || ({})
                                     readonly property var line: page.rep.prog ? ch.p_use || [] : ch.fps || []
-                                    visible: line.some(function (v) { return v !== null }); y: top.two ? keyNums.height + 10 : heatBox.y + heatBox.height + 16; width: top.mainW; spacing: 4
+                                    visible: line.some(page.known); y: top.two ? keyNums.height + 10 : heatBox.y + heatBox.height + 16; width: top.mainW; spacing: 4
                                     Txt { visible: !!page.rep.prog; text: Tr.t("How much of the processor the program used"); color: Tokens.sub; bottomPadding: 6 }
                                     PlainChart {
                                         width: parent.width; height: (top.two ? 250 : 190) + (page.rep.prog ? 0 : 24)
@@ -1002,15 +1008,15 @@ Item {
                                 strong: true
                                 readonly property var hot: page.rep.hotter || null       // 1.43.0: the same game and settings, hotter than it once was: that first
                                 icon: "trend"; title: "Compared with usual"
-                                side: hot ? page.both(hot.short) : !it ? "" : it.better === null ? Tr.t("As usual") : Tr.line((it.label === "Average FPS" ? "FPS" : it.label) + ": " + Tr.t(it.text))
-                                sideColor: hot ? Tokens.warnText : !it || it.better === null ? Tokens.sub : it.better ? Tokens.goodText : Tokens.warnText
+                                side: hot ? page.both(hot.short) : !it ? "" : !page.known(it.better) ? Tr.t("As usual") : Tr.line((it.label === "Average FPS" ? "FPS" : Tr.t(it.label)) + ": " + Tr.t(it.text))
+                                sideColor: hot ? Tokens.warnText : !it || !page.known(it.better) ? Tokens.sub : it.better ? Tokens.goodText : Tokens.warnText
                                 open: !!page.rows.trend; onOpenChanged: page.setRow("trend", open)
                                 Column {
                                     width: parent.width; spacing: 4
                                     Column { objectName: "hotterNow"; visible: trendRow.hot !== null; width: parent.width; spacing: 6; bottomPadding: 10
                                              Txt { width: parent.width; wrapMode: Text.WordWrap; text: trendRow.hot ? page.both(trendRow.hot.text) : "" }
                                              Pill { small: true; icon: "thermo"; label: "Cooling test"; onClicked: page.Window.window.goTo("Cooling test") } }
-                                    Txt { visible: trendRow.it !== null; height: visible ? implicitHeight : 0; width: parent.width; wrapMode: Text.WordWrap; bottomPadding: 4; text: Tr.line(Tr.t("compared with your last " + page.rep.trend_n + " sessions like this one")) }
+                                    Txt { visible: trendRow.it !== null; width: parent.width; wrapMode: Text.WordWrap; bottomPadding: 4; text: Tr.line(Tr.t("Compared with your last " + page.rep.trend_n + " sessions like this one")) }
                                     Repeater { model: page.rep.trend || []
                                                Fact { name: modelData.label; value: Tr.t(modelData.text) } }
                                     Txt { width: parent.width; wrapMode: Text.WordWrap; topPadding: 4; visible: trendRow.it !== null; color: Tokens.sub; text: Tr.t("You may have been in another part of the game.") }

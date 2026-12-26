@@ -303,7 +303,7 @@ Item {
                             readonly property var items: page.h.hud_items || []
                             id: charts
                             Head { id: chHead; icon: "graph"; title: "Charts"; side: Tr.line(charts.items.length + " " + Tr.t("of") + " " + backend.hudCatalog.length)
-                                   note: "Pick as many as you like, even all of them. They show in the order you pick them. FPS and Frame time need an open game." }
+                                   note: "Pick as many as you like, even all of them. Charts of the same part stay together, and the part you pick first comes first. FPS and Frame time need an open game." }
                             Flow { id: chFlow; x: 16; y: chHead.height + 4; width: parent.width - 32; spacing: 6
                                    Repeater { model: backend.hudCatalog
                                               Chip { objectName: "chart_" + modelData.key; text: Tr.t(modelData.title); n: charts.items.indexOf(modelData.key) + 1; on: n > 0
@@ -342,8 +342,8 @@ Item {
                             }
                         }
                     }
-                    Part {                           // every game keeps its own overlay
-                        when: page.look === "minimal" || page.look === "custom"
+                    Part {                           // every game keeps its own overlay, whichever look it has (Settings.PROFILE_KEYS)
+                        when: true
                         sourceComponent: Card {
                             id: games
                             readonly property var gp: backend.gameProfile

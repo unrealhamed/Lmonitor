@@ -135,7 +135,7 @@ new = set()
 for t in (se, gr, pc, st, nu, co, rd("components", "KeyRow.qml")):
     new |= set(re.findall(r'(?:Tr\.t|label: |title: |note: )\(?"((?:[^"\\\\]|\\\\.){3,})"', t))
 pats = [re.compile(p) for p in re.findall(r"^    \[/(.+?)/, ", fa, re.M) if "(?<" not in p]
-new -= {"compared with your last "}      # a number follows: a pattern
+new -= {"Compared with your last "}      # a number follows: a pattern
 miss = sorted(x for x in new if re.search("[a-z]{3}", x) and '"%s":' % x not in fa and not any(p.search(x) for p in pats))
 chk("Persian texts %s" % (miss or ""), not miss)
 print("\n%d passed, %d failed" % (ok, bad))
