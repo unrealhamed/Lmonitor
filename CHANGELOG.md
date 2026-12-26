@@ -78,6 +78,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Cooling test: the page is tidier. The time left and the three phases at the top, only live numbers on the two parts, and the numbers of each tab with one plain
   sentence around the chart. The chart fits its readings, marks 90° and says the phase under the pointer. How far a part is from its heat limit is only shown when the hardware tells the limit.
   A test that was stopped early is no longer compared with the last one
+- Cooling test: the graphics card now works evenly, without short pauses. It works harder and gets warmer than before (about 10 °C on our test laptop), so older graphics card tests are not compared with new ones
 
 ## 1.42.0
 - Lighter: on a fast screen (over 90 Hz) the pages with moving charts were drawn with every frame of the screen, twice as often as they moved.

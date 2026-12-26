@@ -183,6 +183,11 @@ chk("a test stopped after a minute: the start is in no average", v(short, "clk",
 from lmonitor.engine import CoolingSmart as CS
 a = {"kind": "gpu", "gpu_end": 70, "score": None, "reason": "cpu_hot", "when": 2e9}; b_ = {"kind": "gpu", "gpu_end": 70, "score": 90, "reason": "", "when": 1.9e9}
 chk("a test stopped early is not compared with the last one", CS.against(a, b_) is None and CS.against(dict(b_, when=2e9), b_) is not None)
+gl = rd("lmonitor", "qt", "gpuload.py"); chk("graphics load: four pictures in line", 'os.environ["QT_D3D_MAX_FRAME_LATENCY"] = "4"' in gl)
+cnd = {"ac": True, "plan": "Turbo", "slider": "best", "apps": []}; g1 = {"kind": "gpu", "smart": True, "cond": cnd}; g2 = dict(g1, gload=CS.GPU_LOAD)
+chk("old and new graphics tests are not compared, and it is said", not CS.similar(g1, g2) and len(CS.differs(g1, g2)) == 1 and CS.similar(g2, dict(g2)) and CS.similar(g1, dict(g1)))
+chk("processor tests are compared as before", CS.similar(dict(g1, kind="cpu"), dict(g1, kind="cpu", gload=2)))
+chk("the first test with the new load does not say 'your first'", "more accurate" in CS.standing({"first": True, "renewed": True, "kind": "gpu"})["text"][0] and "first" in CS.standing({"first": True, "kind": "gpu"})["text"][0])
 old = {"kind": "gpu", "gpu_max": 74, "gpu_end": 67.4, "gclk_start": 2287.0, "gclk_end": 2183.4, "gclk_drop": 4.5, "gpow_avg": 79.7, "gpow_max": 103.2}
 t = BK._cooling_tabs(old, {"t": [0, 60, 120, 180], "g": [35, 60, 70, 67], "gclk": [2000, 2300, 2300, 2200], "gpow": [20, 80, 85, 80], "load": 180})
 chk("an older saved test: the numbers of its result", [v(t, "temp", "Highest"), v(t, "temp", "Average, last minute"), v(t, "pow", "Peak")] == [74, 67, 103] and BK._cooling_tabs(old, {}) == {})

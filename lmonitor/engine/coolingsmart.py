@@ -261,6 +261,13 @@ class CoolingSmart:
     # ---- like with like
     PLAN_FA = {"Balanced": "متعادل", "High performance": "پرقدرت", "Power saver": "کم‌مصرف", "Silent": "بی‌صدا", "Turbo": "توربو", "Performance": "عادی"}
 
+    GPU_LOAD = 2                # the graphics card load of a test ("gload"; 1 or none: before it was even, 1.43.0)
+
+    @staticmethod
+    def same_load(a, b):
+        """The graphics card worked alike in both tests (processor tests: always True)."""
+        return "cpu" in (a.get("kind") or "cpu", b.get("kind") or "cpu") or (a.get("gload") or 1) == (b.get("gload") or 1)
+
     @staticmethod
     def differs(a, b):
         """What was different between two tests, as pairs of texts; [] = a fair comparison."""
@@ -274,6 +281,9 @@ class CoolingSmart:
             else:
                 out.append(["One test ran the processor, the other the graphics card. They cannot be compared.",
                             "یک آزمون پردازنده را سنجید و دیگری کارت گرافیک را. این دو قابل مقایسه نیستند."])
+        if not CoolingSmart.same_load(a, b):
+            out.append(["The graphics card test has become more even since the older one, and the card works harder in it. So a higher temperature is normal.",
+                        "آزمون کارت گرافیک از آن زمان یکنواخت‌تر شده و کارت در آن بیشتر کار می‌کند؛ پس دمای بالاتر طبیعی است."])
         if bool(a.get("endless")) != bool(b.get("endless")) or bool(a.get("smart")) != bool(b.get("smart")):
             out.append(["They ended in different ways (by themselves, after five minutes, or by hand).",
                         "یک جور تمام نشدند (خودکار، بعد از 5 دقیقه، یا با دست)."])
@@ -362,6 +372,8 @@ class CoolingSmart:
         if not rel:
             return None
         en, fa = cls.FIRST.get(rel.get("kind"), cls.FIRST[None])       # which first test: one of the same kind, said so
+        if rel.get("first") and rel.get("renewed"):
+            return {"tone": "base", "n": 0, "text": ["This test has become more accurate. Later ones are compared with this one", "این آزمون دقیق‌تر شده؛ بعدی‌ها با همین مقایسه می‌شوند"], "short": ["New start", "شروع تازه"]}
         if rel.get("first"):
             return {"tone": "base", "n": 0, "text": ["Your first %s. Later ones are compared with it" % en, "اولین آزمون%s؛ بعدی‌ها با این مقایسه می‌شوند" % fa], "short": ["First test", "اولین آزمون"]}
         d = rel["score"] - 100

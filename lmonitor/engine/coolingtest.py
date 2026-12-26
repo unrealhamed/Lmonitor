@@ -477,6 +477,8 @@ class CoolingTest:
             self.reason = reason
             self.state = "done" if reason == "" else "stopped"
             self.result = dict(self.summarize(self.name, self.rows, reason, self.kind, full=self.smart), endless=self.endless)
+            if self.kind != "cpu":
+                self.result["gload"] = CoolingSmart.GPU_LOAD
             if self.cond is not None:
                 self._more(self.result)
         if self.result and self.result.get("score") is not None:
@@ -502,6 +504,8 @@ class CoolingTest:
                      "span": full[-1][0] if full else 0, "load": self.rows[-1][0] if self.rows else 0}
         if r["reason"] == "" and r["score"] is not None:
             r["rel"] = CoolingSmart.relative(r, self.first(r))
+            if r["rel"].get("first") and any(x.get("kind") == r.get("kind") and not x.get("reason") and not CoolingSmart.same_load(x, r) for x in self.load_all()):
+                r["rel"]["renewed"] = True      # not this PC's first one: the older ones ran with another load
 
     def first(self, r):
         """This PC's first saved test under the same conditions as `r` (None: `r` is the first)."""
@@ -768,6 +772,6 @@ class CoolingTest:
             return max(same, key=lambda x: x["when"]) if same else None
         kind = result.get("kind", "cpu")
         # (a test without a time limit only against another one: a longer load gets warmer)
-        same = [x for x in self.load_all() if not x.get("reason") and x.get("kind", "cpu") == kind and bool(x.get("endless")) == bool(result.get("endless")) and x.get("when") != result.get("when")
+        same = [x for x in self.load_all() if not x.get("reason") and x.get("kind", "cpu") == kind and bool(x.get("endless")) == bool(result.get("endless")) and CoolingSmart.same_load(x, result) and x.get("when") != result.get("when")
                 and (x.get("when") or 0) < (result.get("when") or 0)]
         return same[-1] if same else None

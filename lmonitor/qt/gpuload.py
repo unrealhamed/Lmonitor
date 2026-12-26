@@ -56,7 +56,9 @@ def run(argv):
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQuick import QQuickView, QQuickWindow, QSGRendererInterface
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Direct3D11)
-    os.environ.pop("QT_D3D_MAX_FRAME_LATENCY", None)
+    # Four pictures wait in line: with Qt's own two the card stood still for a moment between them, and its power went up
+    # and down (measured in the app: 73-86 W, now an even 95 W). A change here needs a new CoolingSmart.GPU_LOAD.
+    os.environ["QT_D3D_MAX_FRAME_LATENCY"] = "4"
     os.environ.pop("QSG_RENDER_LOOP", None)             # the load draws as often as it can (Lmonitor itself: qt/pace.py)
     app = QGuiApplication([sys.argv[0]])
     fa = False
