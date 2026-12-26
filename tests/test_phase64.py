@@ -48,7 +48,7 @@ nu = read(*Q, "pages", "NetUsagePage.qml")
 chk("network page: live speeds, last minute, adapter, link speed, since start-up, today (IPv4 is on Hardware)",
     all(k in nu for k in ("id: liveCard", "LiveTrace", '"net_up"', "page.n.adapter", "page.n.link", '"Since start-up"', "page.d.dayName")))
 be = read("lmonitor", "backend.py")
-chk("backend: upload history, today split, IPv4 (read every 30 s)", "def _net_details(" in be and '"hist_up"' in be and '"ipv4"' in be and "now_t - x[0] > 30" in be)
+chk("backend: IPv4 (read every 30 s)", "def _net_details(" in be and '"ipv4"' in be and "now_t - x[0] > 30" in be)
 
 # ---- 3. laptop: the model's cooling layout, and how sure it is
 tab = hl.load_chassis()

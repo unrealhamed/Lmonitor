@@ -131,7 +131,6 @@ QtObject {
     function tint(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     // shape / type
     property int radius: 12                              // buttons, inputs, small panels
-    readonly property int gap: 14
     readonly property var _families: Qt.fontFamilies()
     readonly property string font: _families.indexOf("Segoe UI Variable Text") >= 0 ? "Segoe UI Variable Text" : "Segoe UI"
     readonly property string fontDisplay: _families.indexOf("Segoe UI Variable Display") >= 0 ? "Segoe UI Variable Display" : "Segoe UI"

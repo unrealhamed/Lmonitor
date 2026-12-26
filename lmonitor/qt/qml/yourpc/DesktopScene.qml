@@ -18,7 +18,6 @@ Item {
     width: 820; height: 640
     property var hw: ({})
     property var live: null
-    property var cards: ({})
     property string hoverPart: ""
     // Areas lie over each other (a chip on the cooler): the new one may say "entered" before the old one
     // says "left", so leaving only clears the light when it is still that part's own.
@@ -54,6 +53,11 @@ Item {
                                    fans: [30, 50, 520, 302]})
     function m2Box(p) { var r = m2Parts.length > 1 && m2Parts[0] !== p && m2Parts[1] === p ? m2B : m2A; return [r[0] - 10, r[1] - 16, r[2] + 20, r[3] + 32] }
 
+    // the parts that can be opened: only what is really in this PC
+    function canOpen(part) {
+        return part === "gpu" ? hasGpu : part === "ram" ? slots > 0 : ["cpu", "pipes", "board", "psu", "fans"].indexOf(part) >= 0
+             || drives.some(function (d) { return F.drivePart(d) === part })
+    }
     // these are not zoomed: they are lifted out of the drawing
     readonly property var liftFile: ({pipes: "DesktopLift", cpu: "DesktopLift", gpu: "DesktopLift", ram: "RamLift", nvme: "DriveLift", m2sata: "DriveLift", ssd: "DriveLift", hdd: "DriveLift", drive: "DriveLift", psu: "PsuLift"})
     function lifts(part) { return liftFile[part] !== undefined }
@@ -135,8 +139,7 @@ Item {
     // the power supply: one that reports itself (live, over USB) or the firmware's description
     readonly property var psuL: lv.psu || null
     readonly property var psuS: hw.psu || null
-    readonly property string psuName: psuL && psuL.name ? psuL.name
-                                    : psuS ? F.join([psuS.maker || "", psuS.model || psuS.name || ""]).replace(" · ", " ") : ""
+    readonly property string psuName: F.psuName(psuL, psuS)
 
     readonly property var sinkT: F.heatsink(cpuL.temp, cpuL.power, null, null)
     // a pump that turns (or a sensor of the liquid): the processor is cooled with water. Otherwise a general air cooler
@@ -470,7 +473,7 @@ Item {
         value: F.deg(dl.temp); valueColor: Tokens.ypTemp(dl.temp, "drive")
         sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
     }
-    Reading { id: caseTag; key: "fans"; tone: Tokens.ypIn; px: 532; py: 96; ly: sc.ys[0]; name: "Case fans"
+    Reading { key: "fans"; tone: Tokens.ypIn; px: 532; py: 96; ly: sc.ys[0]; name: "Case fans"
               value: sc.caseFans.length ? F.rpm(F.avg(sc.caseFans)) : F.DASH
               sub: sc.caseConf.length ? Tr.line(sc.caseConf.length + Tr.t(sc.caseConf.length === 1 ? " fan" : " fans") + (sc.extraFans ? " (+" + sc.extraFans + ")" : ""))
                    : sc.caseOpen.length ? Tr.t("has not turned yet") : Tr.t("not reported") }

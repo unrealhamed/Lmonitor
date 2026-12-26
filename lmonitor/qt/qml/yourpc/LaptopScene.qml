@@ -18,7 +18,6 @@ Item {
     width: 820; height: 640
     property var hw: ({})                    // backend.hardwareLayout
     property var live: null                 // backend.dashboard.yp
-    property var cards: ({})                // backend.dashboard.cards
     property string hoverPart: ""
     // Areas lie over each other (a chip on the cooler): the new one may say "entered" before the old one
     // says "left", so leaving only clears the light when it is still that part's own.
@@ -359,7 +358,7 @@ Item {
                        Rectangle { x: sc.batR[0] + 12 + index * (batP.cw + 8); y: sc.batR[1] + 10; width: batP.cw; height: sc.batR[3] - 20; radius: 8
                                    color: Tokens.light ? Tokens.ypDie : "#1C222B"; border.width: 1; border.color: Tokens.light ? Tokens.ypEdge : Tokens.ypPartHi } }
             Rectangle { x: sc.batR[0] + 12; y: sc.batR[1] + sc.batR[3] - 18; width: sc.batR[2] - 24; height: 4; radius: 2; color: Tokens.light ? "#E4E9F0" : Tokens.ypPartHi }
-            Rectangle { id: chargeBar; x: sc.batR[0] + 12; y: sc.batR[1] + sc.batR[3] - 18; height: 4; radius: 2; color: Tokens.accent; opacity: 0.9
+            Rectangle { x: sc.batR[0] + 12; y: sc.batR[1] + sc.batR[3] - 18; height: 4; radius: 2; color: Tokens.accent; opacity: 0.9
                         width: sc.batL && F.known(sc.batL.pct) ? (sc.batR[2] - 24) * sc.batL.pct / 100 : 0
                         Behavior on width { NumberAnimation { duration: Motion.ms(900); easing.type: Easing.OutCubic } } }
         }

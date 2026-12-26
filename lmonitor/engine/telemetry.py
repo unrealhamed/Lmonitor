@@ -13,7 +13,6 @@ from lmonitor.engine.base import Logger, Metrics, OverlayPresets, Theme, Thresho
 from lmonitor.engine.appinfo import AppInfo, SystemInfo, fmt_net, fmt_rate, fmt_size, fmt_value
 from lmonitor.engine.network import NetworkReader, StorageReader
 from lmonitor.engine.sensors import BatteryReader, SensorReader, battery_pct
-from lmonitor.engine.diag import DiagAnalyzer
 
 
 class Telemetry:
@@ -395,39 +394,6 @@ def pretty_name(raw):
         words.pop()  # "... Laptop GPU" -> model name only
     text = " ".join(words) or raw
     return text if len(text) <= 24 else text[:23].rstrip() + "…"
-
-
-# =============================================================== Card status
-class CardStatus:
-    """Status word of a dashboard card (shared by every UI).
-
-    Limits are Lmonitor's own choices (see SessionAnalyzer / DiagAnalyzer):
-    hot = GPU 80 / CPU 90 C, warm = 10 C below, high load = 90 %,
-    RAM warm >= 80 %, disk low < 20 % free, almost full < 10 % free.
-    Missing data is "none" - never a guess.
-    """
-
-    @staticmethod
-    def heat(use, temp, hot):
-        if use is None and temp is None:
-            return "none"
-        if temp is not None and temp >= hot:
-            return "hot"
-        if use is not None and use >= 90:
-            return "high"
-        if temp is not None and temp >= hot - 10:
-            return "warm"
-        return "ok"
-
-    @staticmethod
-    def ram(use):
-        return "none" if use is None else "high" if use >= 90 else \
-            "warm" if use >= 80 else "ok"
-
-    @staticmethod
-    def disk(free_pct):
-        return "full" if free_pct < DiagAnalyzer.CRIT_FREE_PCT else \
-            "low" if free_pct < DiagAnalyzer.LOW_FREE_PCT else "ok"
 
 
 # =============================================================== Overlay data

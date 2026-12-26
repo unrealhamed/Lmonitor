@@ -21,14 +21,12 @@ Item {
     readonly property var cool: backend.dashboard && backend.dashboard.cool_last ? backend.dashboard.cool_last : null
     readonly property var lv: page && page.yp ? page.yp : ({})
     readonly property var hw: page ? page.hw || ({}) : ({})
-    readonly property var cards: page ? page.cards || ({}) : ({})
     readonly property var fast: Clock.live.now || ({})      // the newest readings, 4 times a second
     function now(k, v) { return F.known(fast[k]) ? fast[k] : v }
     readonly property var cpu: lv.cpu || ({})
     readonly property var gpu: lv.gpu || ({})
     readonly property var net: lv.network || ({})
     readonly property var last: page && page.now ? page.now.last || null : null
-    readonly property bool hasGpu: hw.gpu ? hw.gpu.discrete === true : false
     // the maker's own color, only in this panel: NVIDIA green, AMD Radeon red, Intel blue,
     // Ryzen orange (unknown maker: the page's heat / violet colors)
     function brand(kind) {
@@ -52,16 +50,7 @@ Item {
 
     // 1.41.1: in the unit that fits (B/s, KB/s, MB/s, or bits), the newest reading itself: "0.0 MB/s" stood still before
     function speed(k, v) { var x = now(k, v); return F.known(x) ? Scale.net(x, backend.settings.net_unit) : F.DASH }
-    function size(bytes) { return !F.known(bytes) ? F.DASH : bytes >= 1e9 ? (bytes / 1073741824).toFixed(1) + " GB" : Math.round(bytes / 1048576) + " MB" }
-    function dur(secs) {
-        if (!F.known(secs) || secs <= 0) return ""
-        var all = Math.max(1, Math.floor(secs / 60)), h = Math.floor(all / 60), m = all % 60
-        if (Tr.rtl) return h ? h + " ساعت و " + m + " دقیقه" : m + " دقیقه"
-        return h ? h + " h " + m + " min" : m + " min"
-    }
-    function when(t) {
-        return Tr.near(t)
-    }
+    function dur(secs) { return secs > 0 ? Tr.t(F.duration(Math.max(60, Math.floor(secs / 60) * 60))).replace(/ /g, "\u00a0") : "" }      // whole minutes, as on Sessions; never "1" on one line and "hour" on the next
 
     // a number that glides to its new value (300 ms), stepped by the page's one 50 Hz clock
     // (Motion): an animation of its own would draw the whole window at the screen's full rate
@@ -88,7 +77,7 @@ Item {
     }
     readonly property bool laptop: page ? page.laptop : false
     function deg(v) { return F.known(v) ? Math.round(v) + "\u00b0C" : F.DASH }
-    function mhz(v) { return F.known(v) && v > 0 ? Math.round(v) + " MHz" : "" }
+    function canOpen(p) { return !!page && page.sceneReady && page.partKnown(p) }        // no hand over a tile that opens nothing
     function openPart(p) { if (page) page.open(p, -1, -1) }
     readonly property var alerts: backend.alerts.recent || []
     readonly property int alertsOpen: backend.alerts.open || 0
@@ -103,8 +92,10 @@ Item {
         property var temp: null
         property string kind: "cpu"              // which temperature limits color it
         property var clock: null                 // MHz
+        property bool about: false               // ... as Windows says it, not measured
         property var power: null
         property string key: ""                  // its line: a key of backend.live
+        property bool can: false                 // its part is on the drawing: a click opens it
         signal clicked()
         Glide { id: gu; target: uc.use }
         height: 112; radius: 14; color: "transparent"
@@ -123,8 +114,8 @@ Item {
             Repeater {
                 model: 3
                 Text {
-                    readonly property real at: nums.width * [0, 0.28, 0.58][index]
-                    readonly property string v: index === 0 ? lp.deg(uc.temp) : index === 1 ? (F.known(uc.power) ? Math.round(uc.power) + " W" : "") : lp.mhz(uc.clock)
+                    readonly property real at: Math.min(nums.width * [0, 0.28, 0.58][index], nums.width - implicitWidth)
+                    readonly property string v: index === 0 ? lp.deg(uc.temp) : index === 1 ? (F.known(uc.power) ? Math.round(uc.power) + " W" : "") : F.mhz(uc.clock, uc.about)
                     text: v; x: Tr.rtl ? nums.width - at - width : at
                     color: index === 0 ? Tokens.ypTemp(uc.temp, uc.kind) : Tokens.text
                     font.family: Tokens.font; font.pointSize: uc.width < 150 ? 7.3 : 7.8; font.weight: Font.Bold; font.features: { "tnum": 1 }
@@ -133,7 +124,7 @@ Item {
                 }
             }
         }
-        MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: uc.clicked() }
+        MouseArea { id: tma; anchors.fill: parent; enabled: uc.can; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: uc.clicked() }
     }
     component Rise: Translate { property int i: 0; y: 14 * (1 - lp.rowK(i)) }
     component Io: Column {                       // two speeds under each other
@@ -151,7 +142,6 @@ Item {
         id: col
         width: parent.width; spacing: 12
         Column {
-            id: rows
             width: parent.width; spacing: 8
             Item {                               // this computer
                 width: parent.width; height: 48
@@ -178,11 +168,11 @@ Item {
                 Tile { width: (parent.width - 8) / 2; name: "GPU"; tone: lp.gpuC
                        model: F.shortGpu(lp.hw.gpu ? lp.hw.gpu.name : "")
                        use: F.known(lp.fast.g_use) ? lp.fast.g_use : lp.gpu.use || 0; known: F.known(lp.fast.g_use) || F.known(lp.gpu.use); key: "g_use"
-                       temp: lp.now("g_temp", lp.gpu.temp); kind: "gpu"; clock: lp.now("g_clk", lp.gpu.clock); power: lp.now("g_pow", lp.gpu.power); onClicked: if (lp.hasGpu) lp.openPart("gpu") }
+                       temp: lp.now("g_temp", lp.gpu.temp); kind: "gpu"; clock: lp.now("g_clk", lp.gpu.clock); power: lp.now("g_pow", lp.gpu.power); can: lp.canOpen("gpu"); onClicked: lp.openPart("gpu") }
                 Tile { width: (parent.width - 8) / 2; name: "CPU"; tone: lp.cpuC
                        model: F.cpuModel(lp.hw.cpu)
                        use: F.known(lp.fast.c_use) ? lp.fast.c_use : lp.cpu.use || 0; known: F.known(lp.fast.c_use) || F.known(lp.cpu.use); key: "c_use"
-                       temp: lp.now("c_temp", lp.cpu.temp); clock: lp.now("c_clk", lp.cpu.clock); power: lp.now("c_pow", lp.cpu.power); onClicked: lp.openPart("cpu") }
+                       temp: lp.now("c_temp", lp.cpu.temp); clock: lp.now("c_clk", lp.cpu.clock); about: lp.cpu.approx === true; power: lp.now("c_pow", lp.cpu.power); can: lp.canOpen("cpu"); onClicked: lp.openPart("cpu") }
             }
             Text { x: 4; text: Tr.t("System"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold
                    opacity: lp.rowK(3) }
@@ -194,7 +184,6 @@ Item {
                           clickable: true; onClicked: lp.Window.window.goTo("Hardware")
                           Tag { visible: lp.alertsOpen > 0; tone: Tokens.hot; text: Tr.line(lp.alertsOpen + Tr.t(" open")) } }
                 ListRow {                        // 1.41.0: PC cooling (its page has the whole of it)
-                    id: coolRow
                     objectName: "homeCooling"
                     readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
                     readonly property var parts: c ? ["cpu", "gpu"].map(function (k) { return c[k] || ({}) })
@@ -215,13 +204,12 @@ Item {
                     clickable: true; onClicked: lp.Window.window.goTo("Cooling test")
                 }
                 ListRow {                        // 1.41.1: the last cooling test: how it stands to the first one, and when
-                    id: coolTestRow
                     objectName: "homeCoolTest"
                     readonly property var vs: lp.cool ? lp.cool.vs || null : null
                     // short words only: the row is narrow
                     readonly property var words: vs ? vs.short : null
                     icon: "thermo"; title: "Last cooling test"; noteLines: 2; valueLow: true
-                    note: lp.cool ? lp.when(lp.cool.when) : "No saved test"
+                    note: lp.cool ? Tr.near(lp.cool.when) : "No saved test"
                     value: !lp.cool ? "" : !words ? F.DASH : Tr.lang === "fa" ? Tr.line(words[1]) : words[0]
                     valueColor: !vs ? Tokens.sub : vs.tone === "good" ? Tokens.good : vs.tone === "warn" ? Tokens.warn : Tokens.sub
                     clickable: true; onClicked: lp.Window.window.goTo("Cooling test")
@@ -231,7 +219,7 @@ Item {
                           clickable: true; onClicked: lp.Window.window.goTo("Network usage")
                           Io { objectName: "homeNet"; a: lp.speed("net_down", lp.net.down); b: lp.speed("net_up", lp.net.up) } }
                 ListRow { visible: lp.last !== null; icon: "game"; title: "Last game session"; noteLines: 2
-                          note: lp.last ? Tr.line(F.join([lp.last.game, lp.when(lp.last.start), lp.dur(lp.last.duration)])) : ""
+                          note: lp.last ? Tr.line(F.join([lp.last.game, Tr.near(lp.last.start), lp.dur(lp.last.duration)])) : ""
                           value: lp.last && F.known(lp.last.avg_fps) ? Math.round(lp.last.avg_fps) + " FPS" : F.DASH; valueColor: Tokens.accent; valueStrong: true
                           clickable: true; onClicked: lp.Window.window.goTo("Sessions") }
             }

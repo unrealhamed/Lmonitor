@@ -22,7 +22,6 @@ Item {
     Component.onDestruction: { backend.openHardware(0, false); backend.setYourPcOpen(false) }
     function n0(v, u) { return v === null || v === undefined || isNaN(v) ? "—" : Math.round(v) + (u || "") }
     function join(a) { return Tr.line(a.filter(function (x) { return x && x !== "—" }).join("  ·  ") || "—") }
-    function mhz(v) { return v === null || v === undefined || isNaN(v) ? "" : Math.round(v) + " MHz" }
     // "WD PC SN560 SDDPNQE-1T00-1002" -> "WD SN560" (the rest is a part number); 1024 GB -> "1 TB"
     function driveName(m) {
         var w = String(m || "").replace(/^Western Digital/i, "WD").split(/\s+/)
@@ -87,7 +86,7 @@ Item {
                                      metricColors: [Tokens.text, Tokens.ypTemp(page.yc.temp, "cpu")]
                                      facts: [["Cores", page.cpu.cores ? Tr.line(page.cpu.cores + Tr.t(" cores") + (page.cpu.p_cores ? " (" + page.cpu.p_cores + " P + " + page.cpu.e_cores + " E)" : "") + " · " + page.cpu.threads + Tr.t(" threads")) : ""],
                                              ["Load", page.n0(page.yc.use, "%")], ["Temperature", page.n0(page.yc.temp, "°")],
-                                             ["Power", page.n0(page.yc.power, " W")], ["Clock", page.mhz(page.yc.clock)]] }
+                                             ["Power", page.n0(page.yc.power, " W")], ["Clock", F.mhz(page.yc.clock, page.yc.approx)]] }
                             HwItem { visible: page.gpu.discrete === true; icon: "gpu"; title: page.gpu.name || ""; part: "gpu"
                                      whyKind: "gpu"; whyMissing: !F.known(page.yg.temp)
                                      metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
@@ -95,13 +94,13 @@ Item {
                                      facts: [["VRAM", page.gpu.vram_mb ? Math.round(page.gpu.vram_mb / 1024) + " GB" : ""], ["Driver", page.pc.driver || ""],
                                              ["Load", page.n0(page.yg.use, "%")], ["Temperature", page.n0(page.yg.temp, "°")], ["Hot spot", page.n0(page.yg.hot, "°")],
                                              ["VRAM in use", page.yg.vram ? page.yg.vram[0].toFixed(1) + " / " + Math.round(page.yg.vram[1]) + " GB" : ""],
-                                             ["Clock", page.mhz(page.yg.clock)], ["Power", page.n0(page.yg.power, " W")],
+                                             ["Clock", F.mhz(page.yg.clock)], ["Power", page.n0(page.yg.power, " W")],
                                              ["Built-in graphics", page.integrated]] }
                             // 1.41.1: a row of its own only when it is the PC's only graphics (then with its readings);
                             // next to a graphics card it had nothing to show: it is a line in that card's facts
                             HwItem { visible: page.gpu.discrete !== true && page.integrated !== ""; icon: "gpu"; title: page.integrated
                                      metrics: [page.n0(page.yg.use, "%"), page.n0(page.yg.temp, "°"), page.n0(page.yg.power, " W")]
-                                     facts: [["Type", Tr.t("Built-in graphics")], ["Inside", page.cpu.name || ""], ["Clock", page.mhz(page.yg.clock)]] }
+                                     facts: [["Type", Tr.t("Built-in graphics")], ["Inside", page.cpu.name || ""], ["Clock", F.mhz(page.yg.clock)]] }
                             HwItem { visible: !!page.sys.board; icon: "board"; title: Tr.t("Motherboard"); metrics: [page.sys.board || ""]; part: page.laptop ? "" : "board"
                                      facts: [["Model", page.sys.board || ""], ["Maker", page.sys.maker || ""],
                                              ["RAM slots", page.ram.slots ? Tr.line((page.ram.sticks || []).length + " / " + page.ram.slots + Tr.t(" used")) : ""],

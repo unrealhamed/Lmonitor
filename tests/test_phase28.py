@@ -101,7 +101,7 @@ chk("checked at most every 5 s", b.safe_tick(101.0) is True)
 b.settings.data["safe_mode"] = "off"
 chk("'off' switches it off again", b.safe_tick(110.0) is False and not host.suspended and b.sessions.safe is False)
 chk("game sessions do not look at other programs in safe mode", "and not self.safe:" in src and SessionRecorder.safe is False)
-chk("the CPU card says why the temperature is missing", '"Paused while a game with anti-cheat is open"' in read("lmonitor", "backend.py"))
+chk("a missing CPU temperature says why (safe mode)", "safe" in read("lmonitor", "engine", "diag.py").split("class Missing")[1])
 chk("nothing is hidden or disguised (plain statement in the code)", "Nothing is hidden or disguised" in src)
 
 # ---- Personalize

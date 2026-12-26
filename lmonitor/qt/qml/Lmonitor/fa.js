@@ -203,7 +203,7 @@ var strings = {
 
     // ---- graphs
     "CPU temperature": "دمای CPU",
-    "GPU temperature": "دمای GPU", "Hot spot": "داغ‌ترین نقطه", "hot spot": "داغ‌ترین نقطه", "GPU / hot spot": "GPU / داغ‌ترین نقطه", "CPU usage": "میزان کار CPU", "GPU usage": "میزان کار GPU", "RAM usage": "RAM پرشده",
+    "GPU temperature": "دمای GPU", "Hot spot": "داغ‌ترین نقطه", "hot spot": "داغ‌ترین نقطه", "CPU usage": "میزان کار CPU", "GPU usage": "میزان کار GPU", "RAM usage": "RAM پرشده",
     "Download": "دانلود", "Upload": "آپلود", "last ": "",
     "No number yet": "عددی نیست", "Fan speed (RPM)": "سرعت فن (RPM)",
 
@@ -977,18 +977,7 @@ var strings = {
     "On battery": "با باتری",
     "Plugged in · charging": "وصل به برق · در حال شارژ",
     "CPU + GPU": "CPU + GPU",
-    "Cool and calm": "خنک و آرام",
-    "Warm, but fine": "گرم، ولی مشکلی نیست",
-    "Very warm": "داغ است",
-    "Watching your PC": "حواسم به کامپیوترت هست",
-    "Resting · plugged in": "بیکار · وصل به برق",
-    "Resting · on battery": "بیکار · با باتری",
-    "saving this session": "در حال ثبت جلسه",
     "1% Low": "1% Low",
-    "The CPU and GPU share one cooler here. Click one to see how.": "اینجا CPU و GPU یک خنک‌کننده‌ی مشترک دارند. روی یکی کلیک کن تا ببینی چطور.",
-    "Click any part to see inside it.": "روی هر قطعه کلیک کن تا داخلش را ببینی.",
-    "A part is hot. Open the hottest part to see why.": "یک قطعه داغ است. داغ‌ترین قطعه را باز کن تا دلیلش را ببینی.",
-    "The graphics card is slower right now because of heat.": "کارت گرافیک الان از گرما کند شده.",
     " cores": " هسته",
     " threads": " رشته",
     " slots": " جا",

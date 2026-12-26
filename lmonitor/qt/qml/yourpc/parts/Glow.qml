@@ -18,7 +18,6 @@ Item {
     Behavior on shown { NumberAnimation { duration: Motion.ms(900); easing.type: Easing.InOutQuad } }
     opacity: shown * reveal
     Shape {
-        id: disc
         anchors.fill: parent
         transformOrigin: Item.Center
         preferredRendererType: Shape.CurveRenderer

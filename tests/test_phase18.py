@@ -23,16 +23,12 @@ chk("Backend builds without any window", b.settings is not None and b.telemetry 
 chk("before the first sample the dashboard says not ready", b.dashboard() == {"ready": False})
 b.sample()
 d = b.dashboard()
-chk("after a sample: cards, network, status, now are there", d["ready"] and set(d["cards"]) == {"cpu", "gpu", "ram", "disk"} and "now" in d and "status" in d)
+chk("after a sample: cards, network, now are there", d["ready"] and set(d["cards"]) == {"cpu", "gpu", "ram"} and "now" in d and "network" in d)
 json.dumps(d, default=float)
 chk("dashboard data is plain (JSON friendly)", True)
-for k in ("cpu", "gpu", "ram"):
-    c = d["cards"][k]
-    chk(f"{k}: status is a known word", c["status"] in ("ok", "warm", "hot", "high", "none"))
 b.telemetry.snap["c_temp"] = None; b.telemetry.snap["c_use"] = None
 d = b.dashboard()
-chk("missing CPU data -> None + status none, no invented value", d["cards"]["cpu"]["use"] is None and d["cards"]["cpu"]["status"] == "none" and d["status"]["cpu_sensor"] is False)
-chk("card status rules", m.CardStatus.heat(50, 85, 80) == "hot" and m.CardStatus.heat(95, 40, 80) == "high" and m.CardStatus.heat(50, 72, 80) == "warm" and m.CardStatus.ram(85) == "warm" and m.CardStatus.disk(5) == "full" and m.CardStatus.disk(15) == "low" and m.CardStatus.disk(50) == "ok")
+chk("missing CPU data -> None, no invented value", d["cards"]["cpu"]["use"] is None and d["cards"]["cpu"]["temp"] is None)
 chk("both chart spans (real time, 1 minute) give CPU / RAM / GPU lines", all(all(k in b.graph_series(sec) for k in ("c_use", "r_use", "g_use")) for sec in (0, 60)))
 # ---- overlay data + settings through the backend
 m.WinApi.setup()
@@ -62,9 +58,8 @@ chk("hardware tabs are plain data", all(isinstance(b.hardware(i), list) for i in
 cols = b.hardware_sections(0)
 chk("hardware sections: two columns of {title, rows}", len(cols) == 2 and all(isinstance(x["title"], str) and isinstance(x["rows"], list) for c in cols for x in c) and sum(len(c) for c in cols) >= 2)
 chk("every hardware tab splits into sections without error", all(len(b.hardware_sections(i)) == 2 for i in range(6)))
-chk("dashboard carries names for the new header", isinstance(d["pc"], str) and isinstance(d["user"], str) and "name" in d["cards"]["cpu"] and "name" in d["cards"]["gpu"])
-chk("backend gives the chart interval and a CPU note", b.interval_ms() >= 250 and isinstance(d["cards"]["cpu"]["note"], str))
-chk("CPU note names the real reason when temperature is missing", b._cpu_note(None) != "" and b._cpu_note(55.0) == "")
+chk("dashboard carries the PC's name", isinstance(d["pc"], str))
+chk("backend gives the chart interval", b.interval_ms() >= 250)
 import os
 chk("resources (DLL, PresentMon) are looked up next to monitor.py, not inside the package",
     os.path.dirname(m.Paths.LHM_DLL if hasattr(m, "Paths") else __import__("lmonitor.engine").engine.Paths.LHM_DLL) == _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "third_party"))

@@ -7,23 +7,26 @@ import "fmt.js" as F
 
 // The panel next to the picture (HANDOFF section 8): a headline, one line of context, up to
 // six readings, one tip that comes from the readings (never a made-up one) and the last
-// minutes of a temperature. `part` = "" for the whole PC, else the part that is open.
+// minutes of a temperature. `part` = the part that is open; "" = none: LivePanel.qml stands here, and this one works out nothing.
 Item {
     id: pn
     property var page
     property string part: ""
-    property string shown: ""               // what is on screen (changes after the fade-out)
+    property string shown: ""               // what is on screen (another part: after the fade-out; closing: it stays while the panel fades)
     readonly property real colW: width
     readonly property real contentHeight: body.height
-    readonly property var c: content(shown)
-    function intro() { body.enterAll() }
+    readonly property var blank: ({title: "", context: "", stats: [], tip: "", spark: null})
+    readonly property var c: visible ? content(shown) : blank
     property real count: 1                  // the readings count up when the panel changes (0..1)
     SequentialAnimation { id: countUp
         ScriptAction { script: pn.count = Motion.reduced ? 1 : 0 }
         PauseAnimation { duration: 60 }
         NumberAnimation { target: pn; property: "count"; to: 1; duration: Motion.reduced ? 1 : 900 } }
 
-    onPartChanged: { swapOut.restart() }
+    onPartChanged: {
+        if (part === "") return
+        if (visible && shown !== "") swapOut.restart(); else { shown = part; body.enterAll() }
+    }
     SequentialAnimation {
         id: swapOut
         NumberAnimation { target: body; property: "opacity"; to: 0; duration: 180; easing.type: Easing.InQuad }
@@ -34,9 +37,8 @@ Item {
     readonly property var yp: page && page.yp ? page.yp : ({})
     readonly property bool laptop: page ? page.laptop : false
 
-    function cpuTitle() { var c = hw.cpu || {}; return c.model ? (c.brand === "RYZEN" ? "Ryzen " : "Core ") + c.model : (c.name || Tr.t("Processor")) }
+    readonly property string cpuTitle: F.cpuModel(hw.cpu) || Tr.t("Processor")
     function stat(label, value, color) { return {label: label, value: value, color: color || Tokens.ypText} }
-    function maxT(a, b) { return F.known(a) && F.known(b) ? Math.max(a, b) : F.known(a) ? a : b }
     // the fan of one chip: its own name ("CPU" / "GPU", laptops), the graphics card's own reading, or the
     // motherboard's CPU fan channel; "—" when no fan says whose it is
     function chipFan(chip) {
@@ -54,12 +56,11 @@ Item {
 
     function content(p) {
         var cpu = yp.cpu || {}, gpu = yp.gpu || {}, ram = yp.ram, bat = yp.battery, fans = page ? page.fanSpeeds : []
-        var hist = yp.hist || {cpu: [], gpu: []}
         var G = hw.gpu || {}, C = hw.cpu || {}
         if (p === "pipes" && !laptop) {                     // a desktop's own cooler for the processor
             var chs = (yp.fan_channels || []).filter(function (c) { return c.confirmed && !c.dup_of && /pump|aio|liquid|water/i.test(c.name || "") })
             var hs = F.heatsink(cpu.temp, cpu.power, null, null)
-            return {kicker: Tr.t("CPU cooler"), kc: Tokens.ypWarm, title: Tr.t(chs.length ? "Water cooler" : "Air cooler"),
+            return {kicker: Tr.t("CPU cooler"), title: Tr.t(chs.length ? "Water cooler" : "Air cooler"),
                     context: Tr.t("A general shape: Windows does not say which model it is"),
                     stats: [stat(Tr.t("CPU fan"), chipFan("CPU"))].concat(chs.length && F.known(chs[0].rpm) ? [stat(Tr.t("Water pump"), F.rpm(chs[0].rpm))] : []).concat([
                             stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("Load"), F.pct(cpu.use)), stat(Tr.t("Power"), F.watts(cpu.power)),
@@ -68,7 +69,7 @@ Item {
         }
         if (p === "pipes") {                                // the laptop's cooler (nothing measures it: worked out)
             var sink = F.heatsink(cpu.temp, cpu.power, G.discrete ? gpu.temp : null, G.discrete ? gpu.power : null)
-            return {kicker: Tr.t("Heatsink"), kc: Tokens.ypWarm, title: Tr.t("Pipes that carry the heat"),
+            return {kicker: Tr.t("Heatsink"), title: Tr.t("Pipes that carry the heat"),
                     context: Tr.t(G.discrete ? "Shared by the CPU and the GPU" : "Cools the CPU"),
                     stats: [stat(Tr.t("Heatsink, a guess"), F.known(sink) ? "≈ " + sink + " °C" : F.DASH),
                             stat(Tr.t("Fans"), fans.length ? F.fans(fans) : F.DASH),
@@ -82,18 +83,17 @@ Item {
         if (p === "cpu") {
             var cores = C.p_cores ? Tr.line(C.cores + Tr.t(" cores") + " (" + C.p_cores + " P + " + C.e_cores + " E)")
                                   : (C.cores ? Tr.line(C.cores + Tr.t(" cores")) : "")
+            var shared = laptop && G.discrete, sinkC = F.heatsink(cpu.temp, cpu.power, shared ? gpu.temp : null, shared ? gpu.power : null)
             var tip = !F.known(cpu.temp) ? Tr.t("The processor's temperature cannot be read right now.")
                     : cpu.temp >= 90 ? Tr.t("Very hot. Check that the fans turn and the air vents are not blocked.")
-                    : laptop && G.discrete ? Tr.t("In most laptops the CPU and GPU share one cooler. When the GPU works hard in a game, the CPU gets warm too.")
+                    : shared ? Tr.t("In most laptops the CPU and GPU share one cooler. When the GPU works hard in a game, the CPU gets warm too.")
                     : Tr.t("The temperature is normal.")
-            return {kicker: Tr.t("Processor"), kc: Tokens.ypHeat, title: cpuTitle(),
+            return {kicker: Tr.t("Processor"), title: cpuTitle,
                     context: F.join([cores, C.threads ? Tr.line(C.threads + Tr.t(" threads")) : ""]),
                     stats: [stat(Tr.t("Temperature"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), stat(Tr.t("Load"), F.pct(cpu.use)),
-                            stat(Tr.t("Power"), F.watts(cpu.power)), stat(Tr.t("Clock"), F.mhz(cpu.clock) || F.DASH),
+                            stat(Tr.t("Power"), F.watts(cpu.power)), stat(Tr.t("Clock"), F.mhz(cpu.clock, cpu.approx) || F.DASH),
                             stat(Tr.t("CPU fan"), chipFan("CPU")),
-                            stat(Tr.t("Heatsink, a guess"),
-                                 F.known(F.heatsink(cpu.temp, cpu.power, laptop && G.discrete ? gpu.temp : null, laptop && G.discrete ? gpu.power : null))
-                                 ? "≈ " + F.heatsink(cpu.temp, cpu.power, laptop && G.discrete ? gpu.temp : null, laptop && G.discrete ? gpu.power : null) + " °C" : F.DASH)],
+                            stat(Tr.t("Heatsink, a guess"), F.known(sinkC) ? "≈ " + sinkC + " °C" : F.DASH)],
                     tip: tip, spark: ["c_temp"], sc: Tokens.ypHeat, sl: Tr.t("CPU temperature")}
         }
         if (p === "gpu") {
@@ -103,7 +103,7 @@ Item {
                     : F.known(gpu.use) && gpu.use < 30 && page.game ? Tr.t("The graphics card could do more. Something else holds the game back, often the CPU or an FPS lock.")
                     : gpu.limit === "none" ? Tr.t("Nothing holds it back right now.")
                     : Tr.t("This graphics card does not say what slows it down.")
-            return {kicker: Tr.t(laptop ? "Graphics" : "Graphics card"), kc: laptop ? Tokens.ypWarm : Tokens.ypHot,
+            return {kicker: Tr.t(laptop ? "Graphics" : "Graphics card"),
                     title: F.shortGpu(G.name) || Tr.t("Graphics"),
                     context: F.join([vr ? Math.round(vr[1]) + " GB" : "", look.sure && look.sure !== "general" ? (look.maker + " " + look.name).trim() : ""]),
                     stats: [stat(Tr.t("Temperature"), F.temp(gpu.temp), Tokens.ypTemp(gpu.temp, "gpu"))].concat(
@@ -119,7 +119,7 @@ Item {
             var total = stv.reduce(function (a, s) { return a + (s.gb || 0) }, 0) || (hw.ram || {}).total_gb
             var empty = Math.max(0, ((hw.ram || {}).slots || 0) - stv.length)
             var full = ram && ram.used / ram.total > 0.85
-            return {kicker: Tr.t("Memory"), kc: Tokens.ypWrite,
+            return {kicker: Tr.t("Memory"),
                     title: F.join([total + " GB", s0.type && s0.speed ? s0.type + "-" + s0.speed : s0.type || ""]),
                     context: F.join([F.sticks(stv), Tr.t(s0.form || ""),
                                      stv.length > 1 && channels(stv) > 1 ? Tr.t("two sticks together (faster)") : ""]),
@@ -137,7 +137,7 @@ Item {
             var kind = Tr.t(F.driveType(dd))
             return {disk: dd.id, others: dv.filter(function (x) { return x !== dd && x.id !== dd.id }),
                     kicker: Tr.line(Tr.t(dd.letters && dd.letters.indexOf("C:") >= 0 ? "Windows' drive" : "Drive") + (dd.letters && dd.letters.length ? " · " + dd.letters.join(" ") : "")),
-                    kc: Tokens.ypRead, title: dd.model || kind,
+                    title: dd.model || kind,
                     context: F.join([kind, F.size(dd.size_gb)]),
                     stats: [stat(Tr.t("Temperature"), F.temp(dl.temp), Tokens.ypTemp(dl.temp, "drive")), stat(Tr.t("Free"), F.known(dl.free_gb) ? F.size(dl.free_gb) : F.DASH, low ? Tokens.ypRed : Tokens.accent),
                             stat(Tr.t("Health"), dl.health ? Tr.t(dl.health) : F.DASH, dl.health === "Healthy" ? Tokens.accent : Tokens.ypText),
@@ -149,7 +149,7 @@ Item {
         }
         if (p === "battery") {
             var B = hw.battery || {}, b = bat || {}, hb = F.batHealth(b, B)
-            return {kicker: Tr.t("Battery"), kc: Tokens.accent,
+            return {kicker: Tr.t("Battery"),
                     title: b.plugged === undefined ? Tr.t("Reading your PC…") : b.plugged ? Tr.t(F.known(b.rate_w) && b.rate_w > 0 ? "Plugged in · charging" : "Plugged in") : Tr.t("On battery"),
                     context: !b.plugged && b.secs_left ? Tr.line(Tr.t(F.duration(b.secs_left)) + Tr.t(" left")) : "",
                     stats: [stat(Tr.t("Charge"), F.pct(b.pct), Tokens.accent),
@@ -174,7 +174,7 @@ Item {
                             c.state === "spinning" ? F.rpm(c.rpm) : c.state === "stopped" ? Tr.t("stopped")
                                   : c.state === "unreadable" ? Tr.t("unreadable") : Tr.t("has not turned yet"),
                             c.confirmed ? Tokens.ypText : Tokens.ypDim) })
-            return {kicker: Tr.t("Cooling"), kc: Tokens.ypRead,
+            return {kicker: Tr.t("Cooling"),
                     title: all.length ? Tr.line(conf.length + Tr.t(conf.length === 1 ? " working fan" : " working fans") + " · "
                                                 + all.length + Tr.t(all.length === 1 ? " fan connection" : " fan connections"))
                                       : Tr.t("No fan connections found"),
@@ -190,7 +190,7 @@ Item {
             var sinkT = F.heatsink(cpu.temp, cpu.power, G.discrete ? gpu.temp : null, G.discrete ? gpu.power : null)
             var outs = F.fanExits((hw.chassis || {}).laptop, page.openFan)
             var n = fans.length || (F.known(fi.count) ? fi.count : 0)   // the count can be known without the speeds
-            return {kicker: Tr.t("Cooling"), kc: Tokens.ypRead,
+            return {kicker: Tr.t("Cooling"),
                     title: n ? Tr.line(n + Tr.t(n === 1 ? " fan" : " fans") + (fans.length ? " · " + F.fans(fans) : "")) : Tr.t("Fans"),
                     context: laptop ? Tr.t(outs.back && outs.side ? "Air comes in from below and goes out at the back and the side"
                                           : outs.side ? "Air comes in from below and goes out at the side" : "Air comes in from below and goes out at the back") : Tr.t("Air comes in at the front and goes out at the back and top"),
@@ -209,7 +209,7 @@ Item {
             // else what the PC's firmware describes, else plainly that no program can tell. Never
             // the CPU + GPU power in its place (that is on the CPU and GPU panels).
             var PL = yp.psu || null, PS = hw.psu || null
-            var pname = PL && PL.name ? PL.name : PS ? [PS.maker || "", PS.model || PS.name || ""].filter(function (x) { return x }).join(" ") : ""
+            var pname = F.psuName(PL, PS)
             var pst = []
             if (PL) {
                 pst = [stat(Tr.t("Gives now"), F.known(PL.out_w) ? PL.out_w + " W" : F.DASH, Tokens.accent),
@@ -219,7 +219,7 @@ Item {
                        stat(Tr.t("How little it wastes"), F.known(PL.eff) ? PL.eff + "%" : F.DASH)]
             }
             pst.push(stat(Tr.t("The most it can give"), PS && PS.watts ? PS.watts + " W" : Tr.t("Not reported")))
-            return {kicker: Tr.t("Power supply"), kc: Tokens.accent,
+            return {kicker: Tr.t("Power supply"),
                     title: pname || Tr.t("Model cannot be found out"),
                     context: PL ? Tr.t("The power supply reports this itself, over USB")
                            : PS ? Tr.t("From the PC's own information")
@@ -233,45 +233,18 @@ Item {
             var S = hw.system || {}, st0 = hw.ram ? hw.ram.sticks || [] : []
             var nv = (hw.drives || []).filter(function (d) { return F.isM2(d) }).length
             var size = ((hw.chassis || {}).key || "")
-            return {kicker: Tr.t("Motherboard"), kc: Tokens.accent,
+            return {kicker: Tr.t("Motherboard"),
                     title: S.board || Tr.t("Model not known"),
                     context: F.join([S.maker || "", size === "itx" ? "Mini-ITX" : size === "matx" ? "Micro-ATX" : size === "atx" ? "ATX" : ""]),
                     stats: [stat(Tr.t("RAM slots"), hw.ram && hw.ram.slots ? Tr.line(st0.length + " / " + hw.ram.slots + Tr.t(" used")) : F.DASH),
                             stat(Tr.t("M.2 drives"), String(nv)),
                             stat(Tr.t("Graphics"), G.discrete ? F.shortGpu(G.name) : Tr.t("Built-in graphics")),
-                            stat(Tr.t("Processor"), cpuTitle())],
+                            stat(Tr.t("Processor"), cpuTitle)],
                     tip: size ? Tr.t("The size of the board is read from its model name.") : "",
                     spark: null}
         }
-        // ---- the whole PC
-        var hot = maxT(cpu.temp, gpu.temp)
-        var g = page ? page.game : null
-        var title = !F.known(hot) ? Tr.t("Watching your PC") : hot >= 88 ? Tr.t("Very warm") : hot >= 75 ? Tr.t("Warm, but fine") : Tr.t("Cool and calm")
-        var ctx = g ? F.join([g.name, g.fps + " FPS", page.now.recording ? Tr.t("saving this session") : ""])
-                : laptop && bat ? Tr.t(bat.plugged ? "Resting · plugged in" : "Resting · on battery") : Tr.t("Idle")
-        function gpuStat(on) {          // GPU temperature, with the hot spot when the card reports it
-            if (on && F.known(gpu.hot) && F.known(gpu.temp))
-                return stat(Tr.t("GPU / hot spot"), Math.round(gpu.temp) + " / " + Math.round(gpu.hot) + " °C",
-                            Tokens.ypTemp(gpu.hot, "hot") === Tokens.ypText ? Tokens.ypTemp(gpu.temp, "gpu") : Tokens.ypTemp(gpu.hot, "hot"))
-            return stat(Tr.t("GPU"), on ? F.temp(gpu.temp) : F.DASH, Tokens.ypTemp(gpu.temp, "gpu"))
-        }
-        var s = laptop
-            ? [stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), gpuStat(G.discrete),
-               stat(Tr.t("Battery"), bat ? F.pct(bat.pct) : F.DASH, Tokens.accent), stat(Tr.t("Fans"), fans.length ? F.fans(fans) : F.DASH),
-               stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH)]
-            : [stat("FPS", g ? String(g.fps) : F.DASH, Tokens.accent), stat(Tr.t("1% Low"), g && g.low ? String(g.low) : F.DASH),
-               stat(Tr.t("CPU + GPU power"), F.known(yp.power) ? "≈ " + F.watts(yp.power) : F.DASH),
-               stat(Tr.t("CPU"), F.temp(cpu.temp), Tokens.ypTemp(cpu.temp)), gpuStat(true),
-               stat(Tr.t("RAM"), ram ? F.gb(ram.used) : F.DASH)]
-        var tipT = gpu.limit === "thermal" ? Tr.t("The graphics card is slower right now because of heat.")
-                 : F.known(hot) && hot >= 88 ? Tr.t("A part is hot. Open the hottest part to see why.")
-                 : laptop && G.discrete ? Tr.t("The CPU and GPU share one cooler here. Click one to see how.")
-                 : Tr.t("Click any part to see inside it.")
-        return {kicker: Tr.t("Right now"), kc: Tokens.accent, title: title, context: ctx, stats: s, tip: tipT,
-                spark: laptop ? ["c_temp"] : ["g_temp"], sc: laptop ? Tokens.ypHeat : Tokens.ypHot,
-                sl: laptop ? Tr.t("CPU temperature") : Tr.t("GPU temperature")}
+        return blank
     }
-
     readonly property var icons: ({cpu: "chip", gpu: "gpu", ram: "ram", nvme: "disk", m2sata: "disk", drive: "disk", ssd: "disk", hdd: "hdd", battery: "battery",
                                    fans: "fan", pipes: "thermo", board: "board", psu: "psu"})
     readonly property var goal: ({cpu: ["Graphs", "Open graphs"], gpu: ["Graphs", "Open graphs"], ram: ["Graphs", "Open graphs"], fans: ["Graphs", "Open graphs"], pipes: ["Graphs", "Open graphs"],
@@ -309,7 +282,7 @@ Item {
                 id: hcol; x: 60; width: parent.width - 60; spacing: 4
                 Text { width: parent.width; text: pn.c.title; color: Tokens.text; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                        font.family: Tokens.fontDisplay; font.pixelSize: 21; font.weight: Font.DemiBold }
-                Text { width: parent.width; text: pn.c.context || pn.c.kicker; color: Tokens.sub; visible: text !== ""; wrapMode: Text.WordWrap
+                Text { width: parent.width; text: pn.c.context || pn.c.kicker || ""; color: Tokens.sub; visible: text !== ""; wrapMode: Text.WordWrap
                        font.family: Tokens.font; font.pixelSize: 15 }
             }
         }
@@ -376,13 +349,14 @@ Item {
                 id: othersCol; width: parent.width; spacing: 6
                 Text { text: Tr.line(Tr.t("Other drives") + " · " + othersR.list.length); color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.Bold }
                 Repeater {
-                    model: othersR.list
+                    model: othersR.list.length
                     Item {
+                        readonly property var od: othersR.list[index] || ({})
                         width: othersCol.width; height: 34
                         Text { width: parent.width * 0.68; elide: Text.ElideRight; color: Tokens.text; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.DemiBold
-                               text: Tr.line(F.join([Tr.t(F.driveType(modelData)), (modelData.letters || []).join(" ")])) }
-                        Text { anchors.right: parent.right; text: F.size(modelData.size_gb) || F.DASH; color: Tokens.ypText; font.family: Tokens.font; font.pixelSize: 12 }
-                        Text { y: 17; width: parent.width; elide: Text.ElideRight; text: modelData.model || ""; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11 }
+                               text: Tr.line(F.join([Tr.t(F.driveType(od)), (od.letters || []).join(" ")])) }
+                        Text { anchors.right: parent.right; text: F.size(od.size_gb) || F.DASH; color: Tokens.ypText; font.family: Tokens.font; font.pixelSize: 12 }
+                        Text { y: 17; width: parent.width; elide: Text.ElideRight; text: od.model || ""; color: Tokens.ypDim; font.family: Tokens.font; font.pixelSize: 11 }
                     }
                 }
             }

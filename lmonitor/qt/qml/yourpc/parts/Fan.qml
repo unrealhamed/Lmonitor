@@ -43,16 +43,16 @@ Item {
         color: f.disc; border.width: 1.2; border.color: f.edge
     }
     readonly property real br: close ? r * 0.93 : r         // the blades end at their rim
+    readonly property string vanes: D.blades(br, br, br, blades)
     Sketch {
         visible: f.close
         x: f.fr - f.br; y: f.fr - f.br + f.r * 0.05; width: 2 * f.br; height: 2 * f.br
-        d: f.close ? D.blades(f.br, f.br, f.br, f.blades) : ""
+        d: f.close ? f.vanes : ""
         fill: f.shade; transformOrigin: Item.Center; rotation: f.angle
     }
     Sketch {
-        id: rotor
         x: f.fr - f.br; y: f.fr - f.br; width: 2 * f.br; height: 2 * f.br
-        d: D.blades(f.br, f.br, f.br, f.blades)
+        d: f.vanes
         fill: Qt.lighter(f.bladeColor, 1 + 0.35 * f.hover)
         transformOrigin: Item.Center
         rotation: f.angle

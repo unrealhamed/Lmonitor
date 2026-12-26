@@ -19,7 +19,6 @@ chk("CPU maker from the detected CPU, GPU maker from its name", 'c.brand === "RY
 chk("cards: live chart of the last minute + bar", "LiveTrace {" in lp and 'key: "c_use"' in lp and 'key: "g_use"' in lp)
 chk("network / disk: in = teal, out = amber (1.28.0)", "color: Tokens.cyan" in lp and "color: Tokens.orange" in lp)
 be = read("lmonitor", "backend.py")
-chk("load history in the data", '"cuse": [v for v in list(h["c_use"])[-62:]]' in be)
 
 ls = read("lmonitor", "qt", "qml", "components", "LiveLine.qml")
 chk("live chart slides on the chart clock", "Clock.now" in ls)

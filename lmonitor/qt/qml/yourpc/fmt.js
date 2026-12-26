@@ -6,7 +6,7 @@ function temp(v) { return known(v) ? Math.round(v) + " °C" : DASH }
 function deg(v) { return known(v) ? Math.round(v) + "°" : DASH }        // on the drawing: short
 function pct(v) { return known(v) ? Math.round(v) + "%" : DASH }
 function watts(v) { return known(v) ? Math.round(v) + " W" : DASH }
-function mhz(v) { return known(v) && v > 0 ? Math.round(v) + " MHz" : "" }     // one form of a clock on every page
+function mhz(v, about) { return known(v) && v > 0 ? (about ? "~" : "") + Math.round(v) + " MHz" : "" }     // one form of a clock on every page; about: Windows' own value, not the sensor's
 function gb(v, d) { return known(v) ? v.toFixed(d === undefined ? 1 : d) + " GB" : DASH }
 function size(gbv) { return !known(gbv) ? "" : gbv >= 1000 ? (gbv / 1000).toFixed(gbv >= 10000 ? 0 : 1).replace(/\.0$/, "") + " TB" : Math.round(gbv) + " GB" }
 function rpm(v) { return known(v) ? Math.round(v) + " rpm" : DASH }
@@ -50,9 +50,11 @@ function duration(secs) { if (!known(secs)) return ""
                           var all = Math.round(secs / 60), h = Math.floor(all / 60), m = all % 60
                           return h ? h + " h " + m + " min" : m + " min" }
 function shortGpu(n) { return (n || "").replace(/^(NVIDIA|AMD|Intel\(R\)|Intel)\s+/i, "").replace(/^GeForce\s+/i, "").replace(/\s+GPU$/i, "") }
+// the power supply: as it names itself over USB, else as the PC's firmware describes it
+function psuName(live, hw) { return live && live.name ? live.name : hw ? [hw.maker, hw.model || hw.name].filter(Boolean).join(" ") : "" }
 // as written on the card itself: "RX 580"
 function cardName(n) { return shortGpu(n).replace(/^Radeon\s+(\(TM\)\s+)?/i, "").replace(/\s+Series$/i, "") }
-function cpuModel(c) { return c && c.model ? (c.brand === "RYZEN" ? "Ryzen " : /^ultra/i.test(c.model) ? "Core " : "Core ") + c.model : (c ? c.name : "") }
+function cpuModel(c) { return c && c.model ? (c.brand === "RYZEN" ? "Ryzen " : "Core ") + c.model : (c ? c.name : "") }
 
 // "1 640 rpm" at c = 0.5 -> "820 rpm": the first number of a text counts up (0..1)
 function counted(v, c) {

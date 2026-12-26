@@ -4,7 +4,6 @@ A UI (Qt today) creates one Backend, calls ``sample()`` from a worker thread
 and reads plain dictionaries from ``dashboard()``. Nothing here imports a UI
 toolkit, and nothing here blocks on the UI thread's behalf.
 """
-import getpass
 import json
 import os
 from collections import deque
@@ -19,11 +18,11 @@ from copy import deepcopy
 
 from lmonitor.graphs import GraphHistory
 from lmonitor.hardware.hw_ident import gpu_vendor
-from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, CoolingMarks, CoolingView, CoolingWhy, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, CardStatus, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, CoolingMarks, CoolingView, CoolingWhy, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader,
-                             ScanStore, SessionAnalyzer, Settings, Telemetry,
+                             ScanStore, Settings, Telemetry,
                              Theme, WinApi, GameSettings, fmt_net, OverlayPresets, NetUsage, NetMeter, WhatsNew,
                              Alerts, SessionReport, SessionSmart, windows_build, Paths, Baseline, CalmNumbers, Insights, AsusFans, CoolingTrend,
                              DriveTemps, OverlaySample, OverlayWatch)
@@ -31,7 +30,6 @@ from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, G
 HW_TABS = (("CPU / GPU", "rows_processor"), ("Memory", "rows_memory"),
            ("Storage", "rows_storage"), ("Network", "rows_network"),
            ("Sensors", "rows_sensors"), ("System", "rows_system"))
-HIST = 62            # samples for a sparkline: 60 shown + the ones sliding in and out
 
 
 class Backend:
@@ -302,8 +300,6 @@ class Backend:
                            "designed capacity": "design_wh"}.get(sn.lower())
                     if key:
                         bat_extra[key] = round(v / 1000, 1)
-                elif st == "Voltage" and v:
-                    bat_extra["volts"] = round(v, 2)
                 elif st == "Level" and "degradation" in sn.lower() and v is not None:
                     bat_extra["health"] = round(100 - v)
         # 1.41.1: the speeds come from fan_list, the one source of every page and overlay (this page read them by
@@ -375,8 +371,7 @@ class Backend:
                        "secs_left": b.secsleft if isinstance(b.secsleft, int) and b.secsleft > 0 else None,
                        # None = not reported by this battery (never 0 in its place)
                        "remaining_wh": bat_extra.get("remaining_wh"), "full_wh": bat_extra.get("full_wh"),
-                       "design_wh": bat_extra.get("design_wh"), "health": bat_extra.get("health"),
-                       "volts": bat_extra.get("volts")}
+                       "design_wh": bat_extra.get("design_wh"), "health": bat_extra.get("health")}
         mem = s.get("g_mem")
         cp, gp = s.get("c_pow"), s.get("g_pow")
         cores = self._yp_cores()
@@ -388,14 +383,11 @@ class Backend:
                    "adapter": main[0] if main else "",
                    "kind": getattr(net, "kinds", {}).get(main[0], "") if main else "",
                    "today": self.net_today()[2], "today_part": self.net_usage.partial()}
-        # the system drive (the one holding C:) for the disk row
-        sysd = str(inf.letter_disk.get("C", "")) if inf.letter_disk else ""
         g = self.gpu
         # "none" = the driver says nothing holds the clock back; None = it does not say (AMD, Intel)
         limit = "power" if g.power_limit else "thermal" if g.thermal else "none" if g.thermal is False and not g.stale else None
-        h = tel.history
         return {
-            "cpu": {"temp": s.get("c_temp"), "use": s.get("c_use"), "clock": s.get("c_clk"), "power": cp},
+            "cpu": {"temp": s.get("c_temp"), "use": s.get("c_use"), "clock": s.get("c_clk"), "approx": bool(s.get("c_approx")), "power": cp},
             "gpu": {"temp": s.get("g_temp"), "hot": s.get("g_hot"), "use": s.get("g_use"), "clock": s.get("g_clk"), "power": gp,
                     "vram": list(mem) if mem else None, "fan_pct": s.get("g_fan"), "fans": gfans,
                     "limit": limit},
@@ -403,12 +395,9 @@ class Backend:
             "ram_by": self._ram_share(), "fans": fans, "fan_names": fan_names, "fan_full": self.fan_full(), "fan_info": fan_info, "drives": drives, "battery": battery, "cores": cores,
             "psu": psu,
             "fan_channels": fan_ch,
-            "network": network, "system_drive": sysd,
+            "network": network,
             # CPU + GPU only: the rest of the PC has no sensor (said so on the page)
             "power": (cp or 0) + (gp or 0) if (cp is not None or gp is not None) else None,
-            "hist": {"cpu": [v for v in list(h["c_temp"])[-60:]], "gpu": [v for v in list(h["g_temp"])[-60:]],
-                     "down": [v for v in list(h["net_down"])[-62:]], "up": [v for v in list(h["net_up"])[-62:]],
-                     "cuse": [v for v in list(h["c_use"])[-62:]], "guse": [v for v in list(h["g_use"])[-62:]]},
         }
 
     @staticmethod
@@ -1308,66 +1297,29 @@ class Backend:
         return AppInfo.VERSION
 
     def dashboard(self):
-        """Everything the dashboard shows, as plain data. Missing values are
-        None and the matching status is "none" - never a made-up number."""
+        """Everything Home and the live parts of the other pages show, as plain data (once a second, turned into QML values:
+        only what a page really reads). Missing values are None - never a made-up number."""
         tel = self.telemetry
         s = tel.snap
         if not s:
             return {"ready": False}
-        h = tel.history
-
-        def last(key):
-            return [v for v in list(h[key])[-HIST:]]
         t, gt, vm = s["c_temp"], s["g_temp"], s["vm"]
-        c = s["c_clk"]
-        gclk = s["g_clk"]
-        cards = {
-            "cpu": {"use": s["c_use"], "temp": t,
-                    "status": CardStatus.heat(s["c_use"], t, SessionAnalyzer.CPU_HOT),
-                    "clock_mhz": c, "approx": bool(s["c_approx"]),
-                    "power_w": s["c_pow"], "hist": last("c_use")},
-            "gpu": {"use": s["g_use"], "temp": gt, "hot": s.get("g_hot"),
-                    "status": CardStatus.heat(s["g_use"], gt, SessionAnalyzer.GPU_HOT),
-                    "clock_mhz": gclk, "power_w": s["g_pow"], "hist": last("g_use")},
-            "ram": {"use": s["r_use"], "used_gb": vm.used / 1024 ** 3,
-                    "total_gb": vm.total / 1024 ** 3,
-                    "status": CardStatus.ram(s["r_use"]), "hist": last("r_use")},
-        }
-        rows = tel.storage._rows
-        if rows:
-            d = rows[0]
-            free_pct = 100 - d["pct"]
-            cards["disk"] = {"use": d["pct"], "free_gb": d["free"] / 1024 ** 3,
-                             "mount": d["mount"].rstrip("\\"),
-                             "status": CardStatus.disk(free_pct)}
-        else:
-            cards["disk"] = {"use": None, "status": "none"}
-        cards["cpu"]["note"] = self._cpu_note(t)
-        cards["cpu"]["name"] = self._cpu_name()
-        cards["gpu"]["name"] = self._gpu_name()
-        if rows:
-            cards["disk"]["total_gb"] = rows[0]["total"] / 1024 ** 3
-        fps = self.fps
         net = tel.network
         main = net.main_adapter()
-        rx, tx = net.since_boot()
         why = self.missing_why()
         return {
-            "ready": True, "cards": cards, "pc": platform.node(), "user": self._user(),
+            "ready": True, "pc": platform.node(),
+            "cards": {"cpu": {"use": s["c_use"], "temp": t, "clock_mhz": s["c_clk"], "approx": bool(s["c_approx"]), "power_w": s["c_pow"]},
+                      "gpu": {"use": s["g_use"], "temp": gt, "clock_mhz": s["g_clk"], "power_w": s["g_pow"]},
+                      "ram": {"use": s["r_use"], "used_gb": vm.used / 1024 ** 3, "total_gb": vm.total / 1024 ** 3}},
             "network": dict({"down": fmt_net(s["net_down"], self.settings["net_unit"]),
                              "up": fmt_net(s["net_up"], self.settings["net_unit"]),
-                             "hist": [v for v in list(h["net_down"])[-HIST:]],
-                             "adapter": main[0] if main else "", "link": main[1] if main else 0,
-                             "since_boot": fmt_size(rx + tx) if rx is not None else ""},
-                            **self._net_details(net, main, h, rx, tx, s)),
+                             "adapter": main[0] if main else "", "link": main[1] if main else 0},
+                            **self._net_details(net, main, s)),
             "pc_info": self.pc_info(),
             "insights": self.insights(),
             "cooling": self._cooling,
             "cool_last": self._cool_last(),
-            "status": {"cpu_sensor": t is not None, "gpu_sensor": gt is not None,
-                       "fps": "ready" if fps.alive else (
-                           "missing" if "not found" in (fps.status or "") else "idle")},
-            "safe": {"active": self.safe_active, "game": self.safe_game},
             "why": why,                         # 1.41.0: why a reading shows "--" (engine.Missing)
             "can": self.readable(why, t, gt),   # 1.41.1: what can be read here
             "fans": [round(r) for _, r in self.fan_list() if r is not None],     # every fan's speed, for every page
@@ -1375,16 +1327,15 @@ class Backend:
             "now": self.now_box(),
             # every drive with a letter (Classic Home, 1.40.0): free / total in GB, % used
             "drives": [{"mount": r["mount"].rstrip("\\"), "free_gb": r["free"] / 1024 ** 3,
-                        "total_gb": r["total"] / 1024 ** 3, "use": r["pct"]} for r in rows[:6]],
+                        "total_gb": r["total"] / 1024 ** 3, "use": r["pct"]} for r in tel.storage._rows[:6]],
             "yp": self._yp_safe() if self.yourpc_open else None,
         }
 
     _net_x = None          # (time, adapter, ipv4)
 
-    def _net_details(self, net, main, h, rx, tx, s):
-        """What the Network usage page shows live (1.28.0): both speeds with their last minute,
-        the active adapter (type, link speed, IPv4 address), the totals since start-up and today.
-        The address and today's totals are read again every 30 s, not every second."""
+    def _net_details(self, net, main, s):
+        """What the Network usage page shows live (1.28.0): both speeds, the active adapter (type, IPv4 address), the
+        totals since start-up and today. The address and today's total are read again every 30 s, not every second."""
         name = main[0] if main else ""
         now_t = time.time()
         x = self._net_x
@@ -1399,13 +1350,11 @@ class Backend:
             except Exception:
                 pass
             x = self._net_x = (now_t, name, ip)
-        td, tu, _ = self.net_today()
+        rx, tx = net.since_boot()
         return {"down_bps": s.get("net_down"), "up_bps": s.get("net_up"), "today": self.net_today()[2], "today_part": self.net_usage.partial(),
-                "hist_up": [v for v in list(h["net_up"])[-HIST:]],
                 "kind": getattr(net, "kinds", {}).get(name, "") if name else "",
                 "ipv4": x[2], "connected": bool(name),
-                "rx": fmt_size(rx) if rx is not None else "", "tx": fmt_size(tx) if tx is not None else "",
-                "today_down": self._size(td) if td is not None else "", "today_up": self._size(tu) if tu is not None else ""}
+                "rx": fmt_size(rx) if rx is not None else "", "tx": fmt_size(tx) if tx is not None else ""}
 
     TODAY_EVERY = 30.0
     _today = (0.0, -1, (None, None, ""))
@@ -1457,7 +1406,7 @@ class Backend:
         self._plan = p["name"] if p else ""
 
     def pc_info(self):
-        """The "This PC" card: up time, battery, power plan, last PC check. Cheap: the power
+        """The "This PC" card: up time, battery, power plan. Cheap: the power
         plan is read on its own thread every 5 minutes, the rest are single quick calls."""
         inf = self.telemetry.info
         out = {"windows": inf.windows or "", "driver": inf.nvidia_driver or (inf.gpu_drivers[0][1] if inf.gpu_drivers else "")}
@@ -1478,7 +1427,6 @@ class Backend:
             self._plan_bg = BackgroundReader(self._read_plan, 300.0, "power plan")
         self._plan_bg.poke()
         out["plan"] = self._plan
-        out["scan_when"] = self._when(self.scanner.when) if self.scanner.when else ""
         return out
 
     def now_box(self):
@@ -1515,17 +1463,6 @@ class Backend:
                 Logger.error("now box last session")
         return {"game": game, "session": text, "recording": bool(rec), "last": self._last_sess}
 
-    def _cpu_note(self, temp):
-        """Why the CPU temperature is missing (real reason), else ""."""
-        if temp is not None:
-            return ""
-        if self.safe_active:
-            return "Paused while a game with anti-cheat is open"
-        if not WinApi.is_admin():
-            return "Administrator rights are needed for the temperature"
-        hint = self.telemetry._cpu_hint(None) or ""
-        return hint.replace("n/a", "").strip(" ()") or "CPU temperature cannot be read"
-
     def interval_ms(self):
         return int(self.telemetry.interval * 1000)
 
@@ -1539,13 +1476,6 @@ class Backend:
         try:
             n = self.gpu.display_name()
             return pretty_name(n) if n else ""
-        except Exception:
-            return ""
-
-    @staticmethod
-    def _user():
-        try:
-            return getpass.getuser()
         except Exception:
             return ""
 

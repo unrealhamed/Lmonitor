@@ -26,7 +26,7 @@ chk("2D laptop battery as before: 400 x 84 at 100, 312 with 4 cells", lap["two-f
 fm = read(*Q, "yourpc", "fmt.js")
 chk("rate with its sign, 0 stays 0, unknown is a dash", "function rateW(v)" in fm and "function wh(v)" in fm)
 be = read("lmonitor", "backend.py")
-chk("live battery: capacities, health, voltage from the battery's own sensors; rate signed from the plug",
+chk("live battery: capacities, health from the battery's own sensors; rate signed from the plug",
     '"remaining_wh": bat_extra.get("remaining_wh")' in be and "bat_rate if b.power_plugged else -bat_rate" in be)
 pn = read(*Q, "yourpc", "Panel.qml")
 chk("panel: now, full charge, design, cycles (not reported != 0)", 'Tr.t("Now")' in pn and 'Tr.t("Not reported")' in pn)

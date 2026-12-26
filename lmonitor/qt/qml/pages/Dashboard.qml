@@ -15,8 +15,9 @@ Item {
     readonly property var d: backend.dashboard
     readonly property bool ready: d && d.ready === true
     readonly property var cards: ready && d.cards ? d.cards : ({})
-    readonly property var cpuC: cards.cpu || ({})
-    readonly property var gpuC: cards.gpu || ({})
+    // the newest readings over the once-a-second ones, as on Your PC
+    readonly property var cpuC: F.over(cards.cpu, fast, {use: "c_use", temp: "c_temp", clock_mhz: "c_clk", power_w: "c_pow"})
+    readonly property var gpuC: F.over(cards.gpu, fast, {use: "g_use", temp: "g_temp", clock_mhz: "g_clk", power_w: "g_pow"})
     readonly property var ramC: cards.ram || ({})
     readonly property var net: ready && d.network ? d.network : ({})
     readonly property var pc: ready && d.pc_info ? d.pc_info : ({})
@@ -26,35 +27,31 @@ Item {
     readonly property var hwb: (backend.hardwareLayout || ({})).battery || ({})
     readonly property var alerts: backend.alerts.recent || []
     readonly property var fast: Clock.live.now || ({})        // the newest readings, 4 times a second
-    readonly property string subtitle: {
-        var h = new Date().getHours(), y = (backend.hardwareLayout || ({})).system || ({})
+    readonly property string subtitle: {                      // (asked again with every reading: the app stays open for days)
+        var tick = page.d, h = new Date().getHours(), y = (backend.hardwareLayout || ({})).system || ({})
         var n = y.family || y.model || (ready && d.pc ? d.pc : "")
-        return Tr.line(Tr.t(h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + (n ? " · " + n : ""))
+        return Tr.line(Tr.t(h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + (n ? " · " + n : ""))
     }
 
-    function speed(k, v) { var x = known(fast[k]) ? fast[k] : v; return known(x) ? Scale.net(x, backend.settings.net_unit) : "—" }       // the newest, in the unit that fits
-    function known(v) { return v !== null && v !== undefined && !isNaN(v) }
-    function num(v, digits) { return known(v) ? (digits ? v.toFixed(digits) : String(Math.round(v))) : "—" }
-    function deg(v) { return known(v) ? Math.round(v) + "°" : "—" }
-    function mhz(c) { return c.clock_mhz ? (c.approx ? "~" : "") + Math.round(c.clock_mhz) + " MHz" : "" }
-    function join(parts) { return parts.filter(function (x) { return x !== "" && x !== undefined }).join("  ·  ") }
+    function speed(k, v) { var x = F.known(fast[k]) ? fast[k] : v; return F.known(x) ? Scale.net(x, backend.settings.net_unit) : "—" }       // the newest, in the unit that fits
+    function num(v, digits) { return F.known(v) ? (digits ? v.toFixed(digits) : String(Math.round(v))) : "—" }
     function go(name) { Window.window.goTo(name) }
 
     // ---- the one-line state: a game in front, very hot, or fine (only from real readings)
     readonly property var mood: {
         var gm = page.now.game
         if (gm) return {tone: Tokens.good, icon: "game", title: Tr.line(Tr.t("Playing ") + gm.name),
-                        sub: Tr.line(page.join([gm.fps + " FPS", "CPU " + page.deg(page.cpuC.temp), "GPU " + page.deg(page.gpuC.temp)]))}
-        if ((page.known(page.cpuC.temp) && page.cpuC.temp >= 90) || (page.known(page.gpuC.temp) && page.gpuC.temp >= 88))
+                        sub: Tr.line(F.join([gm.fps + " FPS", "CPU " + F.deg(page.cpuC.temp), "GPU " + F.deg(page.gpuC.temp)]))}
+        if ((F.known(page.cpuC.temp) && page.cpuC.temp >= 90) || (F.known(page.gpuC.temp) && page.gpuC.temp >= 88))
             return {tone: Tokens.danger, icon: "flame", title: Tr.t("Your PC is running very hot"),
                     sub: Tr.t("Check that the fans turn and the air vents are not blocked.")}
         var parts = []
-        if (page.known(page.cpuC.temp)) parts.push("CPU " + page.deg(page.cpuC.temp))
-        if (page.known(page.gpuC.temp)) parts.push("GPU " + page.deg(page.gpuC.temp))
-        if (page.known(page.ramC.use)) parts.push("RAM " + Math.round(page.ramC.use) + "%")
+        if (F.known(page.cpuC.temp)) parts.push("CPU " + F.deg(page.cpuC.temp))
+        if (F.known(page.gpuC.temp)) parts.push("GPU " + F.deg(page.gpuC.temp))
+        if (F.known(page.ramC.use)) parts.push("RAM " + Math.round(page.ramC.use) + "%")
         if (!parts.length) return {tone: Tokens.sub, icon: "clock", title: Tr.t("Reading your PC…"), sub: ""}
-        if (backend.alerts.open) return {tone: Tokens.hot, icon: "alert", title: Tr.t(page.alerts.length ? page.alerts[0].title : "Recent alerts"), sub: Tr.line(page.join(parts))}
-        return {tone: Tokens.good, icon: "ok", title: Tr.t("Everything looks fine"), sub: Tr.line(page.join(parts))}
+        if (backend.alerts.open) return {tone: Tokens.hot, icon: "alert", title: Tr.t(page.alerts.length ? page.alerts[0].title : "Recent alerts"), sub: Tr.line(F.join(parts))}
+        return {tone: Tokens.good, icon: "ok", title: Tr.t("Everything looks fine"), sub: Tr.line(F.join(parts))}
     }
 
     // ---- a wide live chart: its lines with their newest values, as tall as the page leaves room for (1.41.1)
@@ -109,8 +106,8 @@ Item {
               Text { id: bigT; text: tl.big; color: Tokens.text; font.family: Tokens.fontDisplay; font.pixelSize: 34; font.weight: Font.DemiBold }
               Text { text: tl.unit; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 13; anchors.baseline: bigT.baseline } }
         Column { anchors.right: parent.right; anchors.rightMargin: 20; y: 52; spacing: 3
-                 Repeater { model: tl.sides.filter(function (x) { return x !== "" })
-                            Text { anchors.right: parent.right; text: modelData; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.Bold } } }
+                 Repeater { model: tl.sides.length
+                            Text { anchors.right: parent.right; text: tl.sides[index] || ""; visible: text !== ""; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.Bold } } }
         LiveTrace { x: 20; y: 100; width: parent.width - 40; height: 54; keys: [tl.key]; colors: [tl.tone] }
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Window.window.openPart(tl.part) }
     }
@@ -143,15 +140,15 @@ Item {
                 width: parent.width; spacing: 14
                 readonly property real w: (width - 28) / 3
                 Tile { width: parent.w; name: "CPU"; tone: Tokens.cpu; part: "cpu"
-                       rtext: page.deg(page.cpuC.temp); rightColor: page.known(page.cpuC.temp) && page.cpuC.temp < 75 ? Tokens.good : Tokens.ypTemp(page.cpuC.temp, "cpu")
-                       big: page.num(page.known(page.fast.c_use) ? page.fast.c_use : page.cpuC.use); unit: "%"; key: "c_use"
-                       sides: [page.known(page.cpuC.power_w) ? Math.round(page.cpuC.power_w) + " W" : "", page.mhz(page.cpuC)] }
+                       rtext: F.deg(page.cpuC.temp); rightColor: F.known(page.cpuC.temp) && page.cpuC.temp < 75 ? Tokens.good : Tokens.ypTemp(page.cpuC.temp, "cpu")
+                       big: page.num(page.cpuC.use); unit: "%"; key: "c_use"
+                       sides: [F.known(page.cpuC.power_w) ? Math.round(page.cpuC.power_w) + " W" : "", F.mhz(page.cpuC.clock_mhz, page.cpuC.approx)] }
                 Tile { width: parent.w; name: "GPU"; tone: Tokens.gpu; part: "gpu"
-                       rtext: page.deg(page.gpuC.temp); rightColor: page.known(page.gpuC.temp) && page.gpuC.temp < 72 ? Tokens.good : Tokens.ypTemp(page.gpuC.temp, "gpu")
-                       big: page.num(page.known(page.fast.g_use) ? page.fast.g_use : page.gpuC.use); unit: "%"; key: "g_use"
-                       sides: [page.known(page.gpuC.power_w) ? Math.round(page.gpuC.power_w) + " W" : "", page.mhz(page.gpuC)] }
+                       rtext: F.deg(page.gpuC.temp); rightColor: F.known(page.gpuC.temp) && page.gpuC.temp < 72 ? Tokens.good : Tokens.ypTemp(page.gpuC.temp, "gpu")
+                       big: page.num(page.gpuC.use); unit: "%"; key: "g_use"
+                       sides: [F.known(page.gpuC.power_w) ? Math.round(page.gpuC.power_w) + " W" : "", F.mhz(page.gpuC.clock_mhz)] }
                 Tile { width: parent.w; name: "RAM"; tone: Tokens.ram; part: "ram"; strong: false
-                       rtext: page.known(page.ramC.total_gb) ? Tr.line(Tr.t("of ") + Math.round(page.ramC.total_gb) + " GB") : ""
+                       rtext: F.known(page.ramC.total_gb) ? Tr.line(Tr.t("of ") + Math.round(page.ramC.total_gb) + " GB") : ""
                        big: page.num(page.ramC.used_gb, 1); unit: "GB"; key: "r_use" }
             }
 
@@ -176,7 +173,7 @@ Item {
                               clickable: true; onClicked: Window.window.openPart("battery") }
                     ListRow { visible: !!page.now.last; icon: "game"; title: "Last game session"
                               note: page.now.last ? Tr.line(page.now.last.game + " · " + (page.now.last.start ? Tr.near(page.now.last.start) : Tr.t(page.now.last.when || ""))) : ""
-                              value: page.now.last && page.known(page.now.last.avg_fps) ? Math.round(page.now.last.avg_fps) + " FPS" : "—"
+                              value: page.now.last && F.known(page.now.last.avg_fps) ? Math.round(page.now.last.avg_fps) + " FPS" : "—"
                               clickable: true; onClicked: page.go("Sessions") }
                 }
                 Column {
@@ -189,11 +186,11 @@ Item {
                                 readonly property var dv: page.drives[index] || ({})
                                 first: index === 0
                                 icon: "disk"; title: Tr.line(Tr.t("Drive ") + (dv.mount || ""))
-                                note: page.known(dv.free_gb) ? Tr.line(Math.round(dv.free_gb) + Tr.t(" GB free of ") + Math.round(dv.total_gb) + " GB") : ""
+                                note: F.known(dv.free_gb) ? Tr.line(Math.round(dv.free_gb) + Tr.t(" GB free of ") + Math.round(dv.total_gb) + " GB") : ""
                                 clickable: true; onClicked: page.go("Storage")
                                 Rectangle { width: Math.max(120, Math.min(300, lists.w * 0.42)); height: 8; radius: 4; color: Tokens.track
                                             Rectangle { height: parent.height; radius: 4; width: parent.width * Math.min(1, (dv.use || 0) / 100)
-                                                        color: (dv.use || 0) > 75 ? Tokens.warn : Tokens.accent } }
+                                                        color: (dv.use || 0) > 90 ? Tokens.danger : (dv.use || 0) > 80 ? Tokens.warn : Tokens.accent } }      // as on Storage
                             }
                         }
                     }
@@ -222,7 +219,7 @@ Item {
                 readonly property real h: Math.max(190, Math.min(420, page.height - lists.y - lists.height - 14 - 12))
                 Wide { width: parent.w; height: parent.h; title: "Temperatures"; fit: true
                        keys: ["c_temp", "g_temp"]; names: ["Processor", "Graphics card"]; colors: [Tokens.cpu, Tokens.gpu]
-                       vals: [page.known(page.cpuC.temp) ? Math.round(page.cpuC.temp) + "°C" : "", page.known(page.gpuC.temp) ? Math.round(page.gpuC.temp) + "°C" : ""]
+                       vals: [F.known(page.cpuC.temp) ? Math.round(page.cpuC.temp) + "°C" : "", F.known(page.gpuC.temp) ? Math.round(page.gpuC.temp) + "°C" : ""]
                        onClicked: page.go("Graphs") }
                 Wide { width: parent.w; height: parent.h; title: "Network"; floorTop: 131072
                        keys: ["net_down", "net_up"]; names: ["Download", "Upload"]; colors: [Tokens.cyan, Tokens.orange]

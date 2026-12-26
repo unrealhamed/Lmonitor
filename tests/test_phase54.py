@@ -41,8 +41,6 @@ chk("a fan reported at 0 stands still; unknown turns evenly", "F.fanRps(rpm)" in
 
 # ---- live panel data
 chk("network: adapter kind + today's total (1.41.1: one number for every page)", '"today": self.net_today()[2]' in be)
-chk("system drive for the disk row", '"system_drive": sysd' in be)
-chk("network history for the 60 s chart", '"down": [v for v in list(h["net_down"])[-62:]]' in be)
 chk("last session has its length, 1% Low and start", '"low1": sm.get("low1")' in be and '"start": it.get("start")' in be)
 
 page = read(*Q, "yourpc", "YourPcPage.qml")

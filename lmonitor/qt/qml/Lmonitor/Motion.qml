@@ -20,8 +20,6 @@ QtObject {
     signal stepped(real dt)
     // -1..1 slow wave (period in seconds); 0 while motion is reduced
     function wave(period, phase) { return reduced ? 0 : Math.sin((t / period + (phase || 0)) * 2 * Math.PI) }
-    // 0..1 color mix that breathes (for chips warming and cooling)
-    function breathe(period, phase) { return reduced ? 0 : 0.5 - 0.5 * Math.cos((t / period + (phase || 0)) * 2 * Math.PI) }
     function mix(a, b, k) { return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k) }
     // The steps come from the window's one beat (Clock.qml): what moves here is only moved or turned, never drawn again
     // (see HeatDash).

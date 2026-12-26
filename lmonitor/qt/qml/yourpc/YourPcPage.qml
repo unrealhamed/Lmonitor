@@ -39,11 +39,16 @@ Item {
         var nm = ((yp || {}).fan_names || [])[i]
         return nm ? Tr.line(Tr.rtl ? Tr.t("fan") + " " + Tr.t(nm) : nm + " " + Tr.t("fan")) : Tr.line(Tr.t("Fan") + " " + (i + 1))
     }
+    function partKnown(part) {
+        var it = sceneLoader.item
+        return !!it && !!it.boxes[part] && ((yp === null && (part === "battery" || part === "fans")) || it.canOpen(part))
+    }
     function open(part, sx, sy) {
         var it = sceneLoader.item
         if (it && openPart !== "" && part !== openPart && !busy) { pendingPart = part; close(); return }
         if (!it || openPart !== "" || busy) return
-        if (!it.boxes[part]) return
+        // a part this PC does not have (another page may ask for it). The battery and the fans are known with the first readings
+        if (!partKnown(part)) return
         var b = it.boxes[part]
         if (part === "fans" && it.fanAt) { openFan = sx < 0 ? 0 : it.fanAt(sx, sy); b = it.fanBox(openFan) }
         if (sx < 0) { sx = b[0] + b[2] / 2; sy = b[1] + b[3] / 2 }
@@ -107,9 +112,7 @@ Item {
     // 1.40.1: neither a laptop nor a desktop could be told: no drawing (never a wrong one)
     readonly property bool unsure: known && hw.kind !== "laptop" && hw.kind !== "desktop"
     readonly property var yp: ready && d.yp ? d.yp : null
-    readonly property var cards: ready && d.cards ? d.cards : ({})
     readonly property var now: ready && d.now ? d.now : ({})
-    readonly property var st: ready && d.status ? d.status : ({})
     readonly property var game: now.game || null
     readonly property var cfg: backend.settings
 
@@ -124,7 +127,6 @@ Item {
         introDone = true
         it.introAll()
         it.delayedLabels()
-        panel.intro()
     }
     Connections { target: Motion; function onActiveChanged() { page.maybeIntro() } }
     // the launch intro: where the drawing's case is on the window, so the intro's laptop / PC
@@ -164,33 +166,25 @@ Item {
     // ---------------------------------------------------------------- on the window's toolbar
     // What the PC is doing. The overlay's switches are in the sidebar since 1.42.0.
     property Component acts: Component {
-        Item {
-            id: actsRoot
-            implicitWidth: actsCol.width; implicitHeight: actsCol.height
-            Row {
-            id: actsCol
-            spacing: 18; opacity: page.headIn
-            Row {
-                anchors.verticalCenter: parent.verticalCenter; spacing: 16
-                Row {                                   // the game in front, or idle
-                    spacing: 7
-                    Rectangle { width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
-                                color: page.game ? Tokens.ypHot : Tokens.dim }
-                    Text { text: page.game ? Tr.line(page.game.name + " · " + page.game.fps + " FPS") : Tr.t("Idle")
-                           color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
-                }
-                Text {                                  // laptop: on the charger / battery
-                    visible: page.laptop && !!page.yp && !!page.yp.battery
-                    readonly property var b: page.yp && page.yp.battery ? page.yp.battery : ({})
-                    text: Tr.line(Tr.t(b.plugged ? "Plugged in" : "On battery") + " · " + F.pct(b.pct))
-                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
-                }
-                Text {                                  // the overlay (desktop)
-                    visible: !page.laptop
-                    text: Tr.line(Tr.t("Overlay") + " " + Tr.t(backend.overlayOn ? "on" : "off"))
-                    color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
-                }
+        Row {
+            spacing: 16; opacity: page.headIn
+            Row {                                   // the game in front, or idle
+                spacing: 7
+                Rectangle { width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
+                            color: page.game ? Tokens.ypHot : Tokens.dim }
+                Text { text: page.game ? Tr.line(page.game.name + " · " + page.game.fps + " FPS") : Tr.t("Idle")
+                       color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
             }
+            Text {                                  // laptop: on the charger / battery
+                visible: page.laptop && !!page.yp && !!page.yp.battery
+                readonly property var b: page.yp && page.yp.battery ? page.yp.battery : ({})
+                text: Tr.line(Tr.t(b.plugged ? "Plugged in" : "On battery") + " · " + F.pct(b.pct))
+                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+            }
+            Text {                                  // the overlay (desktop)
+                visible: !page.laptop
+                text: Tr.line(Tr.t("Overlay") + " " + Tr.t(backend.overlayOn ? "on" : "off"))
+                color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
             }
         }
     }
@@ -338,7 +332,6 @@ Item {
             Binding { target: Motion; property: "sceneScale"; value: sceneLoader.camS * Screen.devicePixelRatio }
             Binding { target: sceneLoader.item; property: "whole"; value: cam.k <= 0.001; when: sceneLoader.item !== null }
             Binding { target: sceneLoader.item; property: "live"; value: page.yp; when: sceneLoader.item !== null }
-            Binding { target: sceneLoader.item; property: "cards"; value: page.cards; when: sceneLoader.item !== null }
             Binding { target: sceneLoader.item; property: "hoverPart"; value: page.testHover; when: sceneLoader.item !== null && page.testHover !== "" }
             Connections {
                 target: sceneLoader.item

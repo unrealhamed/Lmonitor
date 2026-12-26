@@ -82,7 +82,7 @@ from lmonitor.engine.optimizer import (
 from lmonitor.engine.reports import (
     ErrorReport, PartGrades, PartsHistory, ReportBuilder, Reports)
 from lmonitor.engine.telemetry import (
-    CalmNumbers, CardStatus, CpuLoad, OverlayModel, Telemetry, pretty_name)
+    CalmNumbers, CpuLoad, OverlayModel, Telemetry, pretty_name)
 from lmonitor.engine.overlaysample import OverlaySample
 from lmonitor.engine.overlaywatch import OverlayWatch
 from lmonitor.engine.coolingsmart import CoolingSmart, Precheck, power_mode
