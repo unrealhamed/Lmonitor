@@ -53,6 +53,7 @@ Item {
     // to (0..1): a level line runs from the reading at the mark up to there, so the eye sees if the graph went over or under it.
     // markTints: [over, under], the colours of the room between that line and the graph (empty = none)
     property var markTints: []
+    property real tellFrom: 0               // the number after a mark gets a colour from this difference on (0 = never)
     onMarksChanged: cv.requestPaint()
     onMarkTintsChanged: cv.requestPaint()
     function valueAt(a, f) {                // the graph's own height at f, between two readings too; null where there is none
@@ -226,22 +227,44 @@ Item {
             y: Math.round(root.plotH - (root.level - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH)
             Repeater { model: root.phased && root.level >= 0 ? Math.floor(root.plotW / 9) : 0; Rectangle { width: 5; height: 1; color: root.levelColor } }
         }
-        Repeater {                              // the level of each mark: a dashed line from the graph's own point, in the part's colour
+        Repeater {                              // the level of each mark: a dashed line from the graph's own point, in a colour no other line of the chart has
             model: (root.marks || []).length * (root.series || []).length
             Item {
                 id: lev
                 readonly property int n: Math.max(1, (root.series || []).length)
-                readonly property var m: root.marks[Math.floor(index / n)] || ({at: 0})
                 readonly property int line: index % n
-                readonly property var v: root.valueAt(root.series[line], m.at)
+                readonly property int mi: Math.floor(index / n)
+                readonly property var m: root.marks[mi] || ({at: 0})
+                readonly property var a: root.series[line] || []
+                readonly property var v: root.valueAt(a, m.at)
+                readonly property real last: Math.min(m.to || 0, a.length ? root.pos(a.length - 1, a.length) : 0)
+                readonly property var now: last > m.at ? root.valueAt(a, last) : null           // where the graph stands at the end of the line
                 property real grow: 0           // it is drawn out from the mark once
                 NumberAnimation on grow { from: 0; to: 1; duration: Motion.ms(450); easing.type: Easing.OutCubic }
                 visible: m.to > m.at && v !== null && v >= root.lo && v <= root.peak
-                x: m.at * root.plotW; width: visible ? (m.to - m.at) * root.plotW * grow : 0; height: 3; clip: true
+                x: m.at * root.plotW; width: visible ? (m.to - m.at) * root.plotW : 0; height: 2
                 y: visible ? Math.round(root.plotH - (v - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH) - 1 : 0
-                Row { spacing: 4; y: 0.5
-                      Repeater { model: lev.visible ? Math.ceil((lev.m.to - lev.m.at) * root.plotW / 10) : 0
-                                 Rectangle { width: 6; height: 2; color: root.colors[lev.line] || Tokens.blue } } }
+                Item { width: parent.width * lev.grow; height: 2; clip: true
+                    Row { spacing: 4
+                          Repeater { model: lev.visible ? Math.ceil(lev.width / 10) : 0; Rectangle { width: 6; height: 2; color: Tokens.text } } } }
+                Rectangle {                     // "88° → 83°": at the mark, and now. On the side of the line the graph is not on
+                    id: tag
+                    objectName: "markLevel"
+                    readonly property string u: root.unit.indexOf("°") >= 0 ? "°" : ""
+                    readonly property real room: { var to = 1; (root.marks || []).forEach(function (x) { if (x.at > lev.m.at && x.at < to) to = x.at }); return (to - lev.m.at) * root.plotW - 10 }
+                    readonly property bool above: { if (lev.n > 1) { var o = root.valueAt(root.series[1 - lev.line], lev.m.at); return o === null || lev.v >= o } return lev.now === null || lev.now <= lev.v }
+                    readonly property real gap: root.tellFrom > 0 && lev.now !== null ? Math.round(lev.now) - Math.round(lev.v) : 0
+                    visible: lev.visible && tagT.implicitWidth + 12 <= room
+                    width: tagRow.width + 12; height: 19; radius: 6; color: Tokens.bg0; border.width: 1; border.color: Tokens.fg(0.35); opacity: lev.grow
+                    x: Math.min(6, root.plotW - lev.x - width); y: Math.max(16, Math.min(root.plotH - height, lev.y + (above ? -height - 5 : 7))) - lev.y
+                    Row { id: tagRow; x: 6; anchors.verticalCenter: parent.verticalCenter; spacing: 5
+                        Rectangle { visible: lev.n > 1; width: 7; height: 7; radius: 3.5; color: root.colors[lev.line] || Tokens.blue; anchors.verticalCenter: parent.verticalCenter }
+                        Text { id: tagT; text: lev.v === null ? "" : Math.round(lev.v) + tag.u; color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.Bold }
+                        Text { id: tagN; visible: lev.now !== null && tagT.implicitWidth + implicitWidth + 30 <= tag.room
+                               text: lev.now === null ? "" : "\u2192 " + Math.round(lev.now) + tag.u
+                               color: tag.gap > root.tellFrom ? Tokens.warnText : tag.gap < -root.tellFrom ? Tokens.goodText : Tokens.text
+                               font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.Bold } }
+                }
             }
         }
         Repeater {                              // the head of a running line: it moves smoothly between the pixels

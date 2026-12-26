@@ -29,7 +29,10 @@ What changed in each version of Lmonitor, newest first, in short.
 - Fixed: in a small window the played time of a session could be cut off in Persian
 - Sessions: while you compare, the list keeps its full height, and a tick no longer reads the whole report again
 - Fixed: on the Overlay page "Settings for each game" was only there for Simple and Custom, though every look is kept per game; now it is there for all four
-- Cooling test: a dashed line runs on from each mark at the height the graph had there, so you see at once if it went up or down. On the temperature the room between them is orange (hotter) or green (cooler)
+- Cooling test: each mark shows the temperature at that moment and what it became ("87° → 80°"), with a dashed line at that height; orange means hotter, green cooler
+- Live graphs: one way to take a line off (the x); hiding a line by its name is gone, a hidden line leaves the chart. Without a game the FPS chart is one short row
+- Network usage: a part of today that is still to come shows "—" instead of "0 MB"; the list renews itself once an hour; the second pair of color names is gone
+- Lighter: slow lines (network, the last minute) are drawn about 30 times a second instead of 47
 - Cooling test page: lighter. It no longer builds the saved tests and the open result again every second (a click in that moment could be lost), and a running test draws its chart with about a third less work
 - PC check: the cards are built once for a check, not with every step of it
 - Fixed: after a visit to PC check, a changed part (like new RAM) was not noticed until Lmonitor was started again

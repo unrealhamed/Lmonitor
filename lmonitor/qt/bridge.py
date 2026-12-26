@@ -986,6 +986,9 @@ class Bridge(QObject):
     def _nu_poll(self):
         if not getattr(self, "_ui_visible", True) or getattr(self, "_covered", False):
             return                              # nobody sees the page
+        nu = self._b.net_usage
+        if nu.loaded and time.time() - nu.loaded > 3600:        # Windows adds to its records about once an hour
+            nu.refresh()
         # (the page stays open: today's number goes on, at the pace of Home's, 1.41.1)
         # ... and the day names follow the language at once
         if self._b.net_usage.version != self._nu["seen"] or self._b.settings["language"] != self._nu.get("lang") or time.monotonic() - self._nu.get("t", 0) >= self._b.TODAY_EVERY:

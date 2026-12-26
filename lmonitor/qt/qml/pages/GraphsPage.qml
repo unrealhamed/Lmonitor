@@ -7,7 +7,7 @@ import "../components/scale.js" as Scale
 // Graphs (1.40.0): one chart for any mix of readings. Each kind of unit gets its own band with
 // its own scale (temperature, usage, power, frame rate, fan speed), so different units
 // are never drawn against one shared, misleading scale. Ready-made sets on the side; the chosen
-// lines, hidden lines and the time range (real time or one minute) are remembered. Every value is a real reading
+// lines and the time range (real time or one minute) are remembered. Every value is a real reading
 // (backend.graphs); a reading that is missing leaves a gap and says "No number yet".
 Item {
     id: page
@@ -28,7 +28,7 @@ Item {
     // ---- every reading that can go on the chart; its unit decides its band
     readonly property var units: ({
         temp: {name: "Temperature", suffix: "°", unit: "°C", min: 20, step: 5, fit: true},
-        pct: {name: "Usage", suffix: "%", unit: "%", min: 0, fixed: 100},
+        pct: {name: "How busy", suffix: "%", unit: "%", min: 0, fixed: 100},
         w: {name: "Power", suffix: " W", unit: "W", min: 0, step: 10},
         fps: {name: "FPS", suffix: "", min: 0, step: 30},
         rpm: {name: "Fan speed", kind: "rpm", unit: "rpm", min: 0, step: 500}})
@@ -79,20 +79,17 @@ Item {
 
     // ---- the chosen lines (remembered); at most 8
     readonly property var lines: (backend.settings.graph_lines || ["c_temp", "g_temp"]).filter(function (k) { return page.metric(k) !== null })
-    readonly property var off: backend.settings.graph_off || []
     function setLines(l) { backend.setSetting("graph_lines", l.slice(0, 8)) }
-    function setOff(l) { backend.setSetting("graph_off", l) }
     function add(key) { if (lines.indexOf(key) < 0 && lines.length < 8) setLines(lines.concat([key])) }
     function remove(key) {
         if (lines.length <= 1) return                     // one line always stays
-        setLines(lines.filter(function (k) { return k !== key })); setOff(off.filter(function (k) { return k !== key }))
+        setLines(lines.filter(function (k) { return k !== key }))
     }
-    function toggleOff(key) { setOff(off.indexOf(key) >= 0 ? off.filter(function (k) { return k !== key }) : off.concat([key])) }
     // one band per unit, in a fixed order
     readonly property var lanes: {
         var out = []
         for (var u = 0; u < unitOrder.length; ++u) {
-            var ms = lines.map(page.metric).filter(function (m) { return m && m.unit === page.unitOrder[u] && page.off.indexOf(m.key) < 0 })
+            var ms = lines.map(page.metric).filter(function (m) { return m && m.unit === page.unitOrder[u] })
             if (ms.length) out.push({unit: unitOrder[u], items: ms})
         }
         return out
@@ -125,7 +122,7 @@ Item {
         {title: "One part", sets: [{name: "Processor", icon: "chip", note: "CPU: heat, usage, power", keys: ["c_temp", "c_use", "c_pow"]},
                                    {name: "Graphics card", icon: "gpu", note: "GPU: heat, usage, power", keys: ["g_temp", "g_use", "g_pow"]}]},
         {title: "Compare the parts", sets: [{name: "Temperatures", icon: "thermo", note: "CPU, GPU and hot spot", keys: ["c_temp", "g_temp", "g_hot"]},
-                                            {name: "Usage", icon: "dash", note: "CPU, GPU and RAM", keys: ["c_use", "g_use", "r_use"]},
+                                            {name: "How busy", icon: "dash", note: "CPU, GPU and RAM", keys: ["c_use", "g_use", "r_use"]},
                                             {name: "Power", icon: "bolt", note: "CPU and GPU", keys: ["c_pow", "g_pow"]},
                                             {name: "Fan speed", icon: "fan", note: "Every fan", keys: []}]}]
     readonly property var presets: presetGroups.reduce(function (a, gr) { return a.concat(gr.sets) }, [])
@@ -161,7 +158,7 @@ Item {
                                 readonly property var keys: page.presetKeys(modelData)
                                 readonly property bool can: keys.length > 0
                                 readonly property bool on: page.presetOn(modelData)
-                                function pick() { if (can) { page.setOff([]); page.setLines(keys) } }
+                                function pick() { if (can) page.setLines(keys) }
                                 width: presetCol.width; height: 54
                                 activeFocusOnTab: can
                                 Accessible.role: Accessible.RadioButton; Accessible.checked: on; Accessible.name: Tr.t(modelData.name)
@@ -190,14 +187,14 @@ Item {
         id: chartCard
         Spot { name: "graph" }
         x: page.sideW + 14; width: flick.width - x
-        height: foot.y + foot.height + 16
+        height: times.y + times.height + 16
         Text { id: cardTitle; x: 18; y: 21; text: Tr.t(page.presetName || "Your chart"); color: Tokens.text
                font.family: Tokens.fontDisplay; font.pixelSize: 15; font.weight: Font.DemiBold }
         Segmented { anchors.right: parent.right; anchors.rightMargin: 18; y: 16
                     model: page.ranges.map(function (r) { return r.n }); index: page.rangeIndex
                     onPicked: function (i) { backend.setSetting("graph_secs", page.ranges[i].s) } }
         // the lines, once (1.43.0; before, the same names and numbers stood over the chart as buttons and under it as a table):
-        // colour, name, now / lowest / average / highest of what is shown; a click hides the line, the x takes it off
+        // colour, name, now / lowest / average / highest of what is shown; the x takes it off
         Column {
             id: nums
             objectName: "graphNumbers"
@@ -235,28 +232,24 @@ Item {
                     id: nr
                     objectName: "graphLine_" + modelData
                     readonly property var m: page.metric(modelData)
-                    readonly property bool hidden: page.off.indexOf(modelData) >= 0
                     readonly property var st: page.stats(modelData)
-                    readonly property string name: m ? (m.raw ? m.title : Tr.t(m.title)) : ""
+                    readonly property string name: m ? Tr.t(m.title) : ""
                     width: nums.width; height: 32
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.CheckBox; Accessible.checked: !hidden; Accessible.name: name
-                    Keys.onSpacePressed: page.toggleOff(modelData)
-                    Keys.onReturnPressed: page.toggleOff(modelData)
                     Rectangle { width: parent.width; height: 1; color: Tokens.line }
-                    Rectangle { anchors.fill: parent; anchors.topMargin: 2; anchors.bottomMargin: 1; anchors.leftMargin: -6; anchors.rightMargin: -6; radius: 8; color: nrMa.containsMouse ? Tokens.well : "transparent" }
-                    FocusRing { gap: -2; radius: 8 }
-                    MouseArea { id: nrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.toggleOff(modelData) }
-                    Rectangle { x: 2; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: nr.hidden ? "transparent" : nr.m ? nr.m.color : Tokens.dim
-                                border.width: nr.hidden ? 1.5 : 0; border.color: Tokens.dim }
-                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; width: nums.colX(0) - 30; elide: Text.ElideRight; font.strikeout: nr.hidden
-                           text: nr.name; color: nr.hidden ? Tokens.dim : Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
+                    Rectangle { x: 2; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: nr.m ? nr.m.color : Tokens.dim }
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; width: nums.colX(0) - 30; elide: Text.ElideRight
+                           text: nr.name; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4 }
                     Repeater { model: 4
-                        Text { x: nums.colX(index); width: nums.cw; anchors.verticalCenter: parent.verticalCenter; opacity: nr.hidden ? 0.45 : 1
+                        Text { x: nums.colX(index); width: nums.cw; anchors.verticalCenter: parent.verticalCenter
                                text: nr.m ? page.fmt(nr.m, nr.st[index]) : "—"; color: index === 0 ? Tokens.text : Tokens.sub
                                font.family: Tokens.font; font.pointSize: 9.4; font.weight: index === 0 ? Font.Bold : Font.Normal } }
                     Icon { visible: page.lines.length > 1; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
-                           name: "x"; size: 12; color: xMa.containsMouse ? Tokens.text : Tokens.dim
+                           name: "x"; size: 12; color: xMa.containsMouse || activeFocus ? Tokens.text : Tokens.dim
+                           activeFocusOnTab: visible
+                           Accessible.role: Accessible.Button; Accessible.name: Tr.t("Remove") + " " + nr.name
+                           Keys.onSpacePressed: page.remove(modelData)
+                           Keys.onReturnPressed: page.remove(modelData)
+                           FocusRing { gap: 5; radius: 8 }
                            MouseArea { id: xMa; anchors.fill: parent; anchors.margins: -9; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                        onClicked: page.remove(modelData) } }
                 }
@@ -265,45 +258,56 @@ Item {
         Item {                                 // the bands: taller with more kinds of units
             id: bands
             x: 18; y: nums.y + nums.height + 18; width: parent.width - 36
-            // 1.41.1: as tall as reads well - one band more, several bands less each - and the numbers of each
-            // line under it (it filled the whole page before: a flat line in a huge empty frame)
+            // 1.41.1: as tall as reads well - one band more, several bands less each (it filled the whole page before: a flat line in a huge empty frame)
             readonly property int count: Math.max(1, page.lanes.length)
             readonly property bool many: page.lanes.length > 1
             readonly property real headH: many ? 24 : 0                 // several bands: each one's name above it, never on its line
             readonly property real gapH: many ? 18 : 0
             readonly property real laneH: count === 1 ? Math.max(240, Math.min(400, page.height * 0.42))
                                                       : Math.max(120, Math.min(210, page.height * 0.52 / count))
-            height: count * (laneH + headH) + (count - 1) * gapH
-            Repeater {
-                model: page.lanes
-                Item {
-                    readonly property var u: page.units[modelData.unit]
-                    readonly property var sc: page.laneScale(modelData, bands.laneH > 180)
-                    readonly property var series: modelData.items.map(function (m) { return page.values(m.key) })
-                    readonly property bool empty: series.every(function (s) { return page.last(s) === null })
-                    y: index * (bands.laneH + bands.headH + bands.gapH) + bands.headH; width: bands.width; height: bands.laneH
-                    GraphChart {
-                        width: parent.width; height: parent.height
-                        axisEnd: !Tr.rtl; ticks: parent.sc.ticks
-                        series: parent.series
-                        colors: modelData.items.map(function (m) { return m.color })
-                        fill: true
-                        // a new scale glides in instead of jumping
-                        minValue: parent.sc.lo; maxValue: parent.sc.hi
-                        Behavior on minValue { NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
-                        Behavior on maxValue { NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
-                        slotMs: page.slotMs; slots: page.points; scrollEnd: page.d.end_ms || 0; extra: page.d.extra || 0
-                        delayMs: (page.slowLine ? page.d.slow_ms : page.d.delay_ms) || 0
+            height: laneCol.height
+            Column {
+                id: laneCol; width: parent.width; spacing: bands.gapH
+                Repeater {
+                    model: page.lanes
+                    Item {
+                        id: lane
+                        readonly property var d: modelData
+                        readonly property var items: d.items
+                        readonly property string unit: d.unit
+                        width: bands.width; height: bands.headH + area.height
+                        Item {
+                            id: area
+                            readonly property var u: page.units[lane.unit]
+                            readonly property var sc: page.laneScale(lane.d, bands.laneH > 180)
+                            readonly property var series: lane.items.map(function (m) { return page.values(m.key) })
+                            readonly property bool empty: series.every(function (s) { return page.last(s) === null })
+                            // nothing to draw (no game is open): one short row instead of an empty frame, and no moving chart behind it
+                            readonly property bool flat: empty && bands.many
+                            y: bands.headH; width: bands.width; height: flat ? 34 : bands.laneH
+                            Rectangle { visible: parent.flat; anchors.fill: parent; radius: 10; color: Tokens.well }
+                            GraphChart {
+                                visible: !parent.empty; width: parent.width; height: parent.height
+                                axisEnd: !Tr.rtl; ticks: parent.sc.ticks
+                                series: parent.series
+                                colors: lane.items.map(function (m) { return m.color })
+                                fill: true
+                                // a new scale glides in instead of jumping
+                                minValue: parent.sc.lo; maxValue: parent.sc.hi
+                                Behavior on minValue { NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
+                                Behavior on maxValue { NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
+                                slotMs: page.slotMs; slots: page.points; scrollEnd: page.d.end_ms || 0; extra: page.d.extra || 0
+                                delayMs: (page.slowLine ? page.d.slow_ms : page.d.delay_ms) || 0
+                            }
+                            Text { visible: bands.many; x: Tr.rtl ? parent.width - width : 0; y: -21; text: Tr.line(Tr.t(parent.u.name) + (parent.u.unit ? " · " + parent.u.unit : "")); color: Tokens.sub
+                                   font.family: Tokens.font; font.pointSize: 8; font.weight: Font.DemiBold }
+                            Text { visible: parent.empty; anchors.centerIn: parent; color: Tokens.dim
+                                   font.family: Tokens.font; font.pointSize: 9
+                                   text: lane.unit === "fps" ? Tr.t("No game is open") : Tr.t("No number yet") }
+                        }
                     }
-                    Text { visible: bands.many; x: Tr.rtl ? parent.width - width : 0; y: -21; text: Tr.line(Tr.t(parent.u.name) + (parent.u.unit ? " · " + parent.u.unit : "")); color: Tokens.sub
-                           font.family: Tokens.font; font.pointSize: 8; font.weight: Font.DemiBold }
-                    Text { visible: parent.empty; anchors.centerIn: parent; color: Tokens.dim
-                           font.family: Tokens.font; font.pointSize: 9
-                           text: modelData.unit === "fps" ? Tr.t("No game is open") : Tr.t("No number yet") }
                 }
             }
-            Text { visible: page.lanes.length === 0; anchors.centerIn: parent; color: Tokens.dim
-                   font.family: Tokens.font; font.pointSize: 9; text: Tr.t("Every line is hidden. Click a name to show it.") }
         }
         Item {                                 // the time axis; time runs left to right in both languages
             id: times
@@ -313,8 +317,6 @@ Item {
             Text { x: Tr.rtl ? parent.width - width : 0; text: times.ago; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
             Text { x: Tr.rtl ? times.gap : parent.width - times.gap - width; text: Tr.t("now"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
         }
-        Text { id: foot; x: 18; y: times.y + times.height + 10; width: parent.width - 36; wrapMode: Text.WordWrap; color: Tokens.dim
-               font.family: Tokens.font; font.pointSize: 8.4; text: Tr.t("Click a name to hide its line.") }
 
         PopMenu {                              // + Add: every reading, with a tick for the ones on the chart
             id: addMenu; objectName: "addMenu"
@@ -331,7 +333,7 @@ Item {
                     readonly property bool on: page.lines.indexOf(modelData.key) >= 0
                     Text { visible: mi.head; x: 12; topPadding: 8; bottomPadding: 3; text: Tr.t(page.units[modelData.unit].name); color: Tokens.dim
                            font.family: Tokens.font; font.pointSize: 7.9; font.weight: Font.DemiBold }
-                    PopRow { raw: true; text: modelData.raw ? modelData.title : Tr.t(modelData.title); on: mi.on
+                    PopRow { raw: true; text: Tr.t(modelData.title); on: mi.on
                              opacity: !mi.on && page.lines.length >= 8 ? 0.4 : 1
                              onClicked: mi.on ? page.remove(modelData.key) : page.add(modelData.key)
                              Row { spacing: 8

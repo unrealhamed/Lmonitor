@@ -318,7 +318,7 @@ Item {
         }
         PlainChart { objectName: "coolPlot"; z: 2; width: parent.width; height: 184; menus: page.running || page.markable; onAsked: function (f, m, mx, my) { markMenu.at(this, mx, my, f * page.chartEnd, m >= 0 ? page.marks[m] : null) }
                      moment: page.moment      // (z: what stands under the pointer may reach over the lines below)
-                     markTints: page.chartKind === "temp" ? [Tokens.orange, Tokens.good] : []
+                     markTints: page.chartKind === "temp" ? [Tokens.orange, Tokens.good] : []; tellFrom: page.chartKind === "temp" ? 2 : 0
                      marks: page.marks.map(function (m, i) { return {at: Math.min(1, m.at / Math.max(1, page.chartEnd)), to: page.markEnd(i), auto: m.auto, title: page.markName(m), text: page.both(m.text)} })
                      reveal: page.running ? Math.min(1, page.shown / page.axis) : 1; xs: page.chartXs; span: page.chartEnd
                      lo: page.scale.lo; hi: page.scale.hi; ticks: page.scale.ticks
@@ -354,7 +354,7 @@ Item {
         Text {                                   // nobody finds a right click by himself
             objectName: "coolMarkHint"
             visible: page.running || page.markable; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2
-            text: page.marks.length ? Tr.t(page.chartKind === "temp" ? "The dashed line is the temperature at the mark. Orange means hotter than that, green means cooler." : "The dashed line is where the graph stood at the mark.") + " " + Tr.t("Right-click a mark to name it or take it away.") : Tr.t( "Did you change something, like switching on a cooling pad? Right-click that moment on the chart. Then you see what it did.")
+            text: page.marks.length ? Tr.t(page.chartKind === "temp" ? "The two numbers at a mark: the temperature at that moment, then what it became. Orange means hotter, green means cooler." : "The two numbers at a mark: the value at that moment, then what it became.") + " " + Tr.t("Right-click a mark to name it or take it away.") : Tr.t( "Did you change something, like switching on a cooling pad? Right-click that moment on the chart. Then you see what it did.")
         }
         Rectangle {                              // what it means, in one sentence
             objectName: "coolInsight"

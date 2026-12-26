@@ -18,11 +18,10 @@ Item {
     property real scrollEnd: 0          // clock time of the newest point
     property real delayMs: 0            // the right edge shows the clock minus this
     property real lineWidth: 2
-    property bool wideLabels: false     // speeds and fan speeds: longer numbers beside the plot
     property bool axisEnd: false        // the scale at the right side (as seen in English; Persian is mirrored)
     property var ticks: []              // the lines of the scale: [{v, t}] (scale.js): round numbers, each once
     readonly property real plotX: axisEnd ? 0 : leftGap
-    readonly property real leftGap: wideLabels ? 72 : 48
+    readonly property real leftGap: 48
     readonly property real plotW: Math.max(1, width - leftGap)
     readonly property real step: slots > 1 ? plotW / (slots - 1) : 1
     // where a value of the scale is now (the scale glides to a new one, its lines go with it)

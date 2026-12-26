@@ -15,9 +15,10 @@ from lmonitor.engine.hotkey import Hotkey as H
 load = lambda raw: S.__new__(S)._from_raw(raw)
 
 # ---- 1. settings move over silently
-a = load({"sessions_on": False, "graph_lines": ["net_down", "c_temp", "net_up"], "graph_off": ["net_up", "c_temp"]})
+a = load({"sessions_on": False, "graph_lines": ["net_down", "c_temp", "g_temp", "net_up"], "graph_off": ["net_up", "c_temp"]})
 chk("the recording switch is gone", "sessions_on" not in a)
-chk("the network lines leave the chart, the others stay", a["graph_lines"] == ["c_temp"] and a["graph_off"] == ["c_temp"])
+chk("the network lines and a hidden line leave the chart, the others stay", a["graph_lines"] == ["g_temp"] and "graph_off" not in a)
+chk("every line hidden: they stay", load({"graph_lines": ["c_temp"], "graph_off": ["c_temp"]})["graph_lines"] == ["c_temp"])
 chk("only network lines: the chart gets its usual ones", load({"graph_lines": ["net_down", "net_up"]})["graph_lines"] == ["c_temp", "g_temp"])
 chk("a new or old install has F9", load({})["overlay_key"] == "F9" and "overlay_key" in S.EXTRA_KEYS)
 chk("a chosen key stays", load({"overlay_key": "Ctrl+F8"})["overlay_key"] == "Ctrl+F8")

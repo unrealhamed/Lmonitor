@@ -47,27 +47,23 @@ Item {
                         model: 2
                         Column { spacing: 6; width: Math.max(86, sv.implicitWidth)
                                  Row { spacing: 5
-                                       Icon { name: index ? "ul" : "dl"; size: 14; color: Tokens.dim; anchors.verticalCenter: parent.verticalCenter }
+                                       Icon { name: index ? "ul" : "dl"; size: 14; color: index ? Tokens.orange : Tokens.cyan; anchors.verticalCenter: parent.verticalCenter }
                                        Text { text: Tr.t(index ? "Upload" : "Download"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 } }
                                  Text { id: sv; color: Tokens.text
                                         text: page.n.connected === false ? "—" : (page.speed(index ? "net_up" : "net_down") || (index ? page.n.up : page.n.down) || "—").replace(/([0-9.]+)\s*([A-Za-z].*)/, "$1 $2")
                                         font.family: Tokens.fontDisplay; font.pixelSize: 19; font.weight: Font.DemiBold } }
                     }
                 }
-                Item {                                      // the last minute: both lines from the same bottom, with a scale, the time and the two colours' names
+                Item {                                      // both lines from the same bottom, with a scale and the time; their colours are those of the two arrows
                     x: speeds.x + speeds.width + 30; y: 62; width: parent.width - x - 18; height: 72
-                                        LiveTrace { id: nowTrace; width: parent.width; height: parent.height; keys: ["net_down", "net_up"]; colors: [Tokens.cyan, Tokens.orange]; floorTop: 65536; fillTop: 0.34 }
+                    LiveTrace { id: nowTrace; width: parent.width; height: parent.height; keys: ["net_down", "net_up"]; colors: [Tokens.cyan, Tokens.orange]; floorTop: 65536; fillTop: 0.34 }
                     Rectangle { width: parent.width; height: 1; color: Tokens.line }
                     Small { anchors.right: parent.right; y: -18; color: Tokens.dim
                             text: Tr.line(Tr.t("Top of the chart: ") + "\u2066" + Scale.net(nowTrace.range[1], backend.settings.net_unit) + "\u2069") }
                     Item { y: parent.height + 8; width: parent.width; height: 14
                            Small { x: Tr.rtl ? parent.width - width : 0; color: Tokens.dim; text: Tr.t("30 seconds ago") }
                            Small { x: Tr.rtl ? 0 : parent.width - width; color: Tokens.dim; text: Tr.t("now") }
-                           Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 16
-                                 Repeater { model: [[Tokens.cyan, "Download"], [Tokens.orange, "Upload"]]
-                                            Row { spacing: 6
-                                                  Rectangle { width: 8; height: 8; radius: 4; color: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
-                                                  Small { color: Tokens.dim; text: Tr.t(modelData[1]) } } } } }
+                    }
                 }
                 Row { x: 18; y: 142; spacing: 6
                       Small { color: Tokens.dim; text: Tr.t("Since start-up") + ":" }
@@ -96,13 +92,14 @@ Item {
             Row {                                           // ---- pick a day | what it used
                 visible: page.ready
                 width: parent.width; spacing: 14
-                readonly property real tall: Math.max(480, dayCard.need)
+                readonly property real tall: Math.max(daysCard.need, dayCard.need)      // as tall as what they hold
                 Card {                                      // the days, newest first: name, bar, amount
                     id: daysCard
+                    readonly property real need: dayList.y + 46 * Math.min(10, dayList.count) + 10
                     width: Math.round((parent.width - 14) * 0.42); height: parent.tall
                     Title { id: daysT; x: 18; y: 16; text: Tr.t("Days") }
-                    // Windows' records are read when the page opens; this reads them again now
-                    RefreshIcon { objectName: "netRefresh"; x: daysT.x + daysT.width + 6; anchors.verticalCenter: daysT.verticalCenter; busy: page.d.busy === true; onClicked: backend.netUsageRefresh() }
+                    // Windows' records are read when the page opens and once an hour; the button is there only after a reading that failed
+                    RefreshIcon { objectName: "netRefresh"; visible: page.d.partial === "error"; x: daysT.x + daysT.width + 6; anchors.verticalCenter: daysT.verticalCenter; busy: page.d.busy === true; onClicked: backend.netUsageRefresh() }
                     Small { anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: page.d.total ? Tr.line(Tr.t("Total ") + page.d.total) : "" }
                     // 1.42.0: how many days, in the card it changes, right over the list (it stood in the window's corner, as if it changed the live numbers too)
                     Segmented { id: rangeSeg; objectName: "netRange"; x: 18; y: 48; model: ["7 days", "15 days", "30 days"]
@@ -166,7 +163,7 @@ Item {
                                 Text { x: 12; y: 10; text: Tr.t(pt.p.name || ""); color: pt.sel ? Tokens.accent : Tokens.text
                                        font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.Bold }
                                 Text { x: 12; y: 31; text: pt.p.range || ""; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8 }
-                                Text { x: 12; y: 53; text: pt.p.text || "—"; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.Bold }
+                                Text { x: 12; y: 53; text: pt.p.later === true ? "—" : pt.p.text || "—"; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.Bold }
                                 Rectangle { x: 12; y: 80; width: parent.width - 24; height: 6; radius: 3; color: Tokens.fg(0.08)
                                             Rectangle { width: pt.p.frac > 0 ? Math.max(5, parent.width * pt.p.frac) : 0; height: 6; radius: 3; color: Tokens.accent } }
                                 MouseArea { id: ptMa; anchors.fill: parent; hoverEnabled: true; enabled: pt.p.empty === false; cursorShape: Qt.PointingHandCursor
@@ -218,7 +215,7 @@ Item {
                         id: appsCol
                         x: 18; y: 256 + dayCard.low; width: parent.width - 36; spacing: 11
                         Repeater {
-                            model: (page.d.apps || []).slice(0, 10)
+                            model: page.d.apps || []
                             Item {
                                 width: appsCol.width; height: 28
                                 Text { width: parent.width - 100; elide: Text.ElideRight; text: Tr.t(modelData.name); color: Tokens.text

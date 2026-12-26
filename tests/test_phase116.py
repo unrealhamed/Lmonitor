@@ -27,7 +27,7 @@ for hz in (50, 59.94, 60, 75, 90, 100, 120, 144, 165, 240, 360):
 chk("an unknown screen counts as 60 Hz", pace.slow_ms(0) == pace.slow_ms(None) == 33)
 
 ck, mn, nav, yp = read("qml", "Lmonitor", "Clock.qml"), read("qml", "Main.qml"), read("qml", "components", "NavMenu.qml"), read("qml", "yourpc", "YourPcPage.qml")
-chk("the slow beat only for the map by itself", "half: slow && !awake && Motion.moving && !Motion.nearby" in ck)
+chk("the slow beat only for the map by itself and for lines that creep", "half: slow && !awake && beating && _fast === 0 && !Motion.nearby" in ck)
 chk("the full beat stands still meanwhile", "running: clk.beating && !clk.half" in ck)
 chk("an open part is drawn at the full beat", 'property: "nearby"; value: page.openPart !== "" || page.busy' in yp)
 chk("the timer stops with it (hidden, another page)", "backend.setSlowBeat(Clock.half ? win.screenHz : 0)" in mn)

@@ -15,8 +15,13 @@ QtObject {
     property int _n: 0
     property int _seq: 0
     function newKey() { return ++_seq }
-    function want(key) { if (!_req[key]) { _req[key] = 1; _n++ } }
-    function drop(key) { if (_req[key]) { delete _req[key]; _n-- } }
+    property int _fast: 0           // charts on screen whose lines move fast enough to need the full beat
+    function want(key, fast) {
+        if (!_req[key]) _n++
+        if (fast !== (_req[key] === 2)) _fast += fast ? 1 : -1
+        _req[key] = fast ? 2 : 1
+    }
+    function drop(key) { if (_req[key]) { if (_req[key] === 2) _fast--; delete _req[key]; _n-- } }
     // Lite mode, Power saver, Windows' animations off: no beat at all; a chart takes one step with every new reading (4 a second)
     property bool calm: false
     readonly property bool running: active && _n > 0 && !calm
@@ -24,12 +29,12 @@ QtObject {
     // animation, so they share a picture. How often: qt/pace.py - at most 60 a second whatever the screen, an even share
     // of its refreshes, 30 with Lite mode / Power saver (1.43.0; before, a 144 Hz screen drew 78 a second).
     readonly property bool beating: running || Motion.moving
-    // The map on Home by itself (slow fans, air, lines) takes a slower beat, about 30 a second: half the drawing (1.44.0). It is a
+    // The map on Home by itself (slow fans, air, lines) and charts whose lines creep (LiveLine.quick: a minute across the page) take a slower beat, about 30 a second: half the drawing (1.44.0). It is a
     // timer of its own (qt/bridge.py slowBeat), a whole number of the screen's refreshes long, so its steps are even. The full beat
     // comes back while the pointer moves, a page comes in or a part is open (`awake`, Motion.nearby): then other things move too.
     property bool slow: false               // set by Main.qml: there is such a timer
     property bool awake: true
-    readonly property bool half: slow && !awake && Motion.moving && !Motion.nearby
+    readonly property bool half: slow && !awake && beating && _fast === 0 && !Motion.nearby
     property Timer rest: Timer { interval: 1500; onTriggered: clk.awake = false }
     function wake() { awake = true; rest.restart() }
     property real _last: 0

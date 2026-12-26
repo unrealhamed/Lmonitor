@@ -72,6 +72,7 @@ pc = open(os.path.join(ROOT, "lmonitor", "qt", "qml", "components", "PlainChart.
 fa = open(os.path.join(ROOT, "lmonitor", "qt", "qml", "Lmonitor", "fa.js"), encoding="utf-8").read()
 chk("a level line from each mark, to the next one or the end of the load", "to: page.markEnd(i)" in c and "src.load_secs || chartEnd" in c and "function valueAt" in pc)
 chk("only the temperature is tinted", 'markTints: page.chartKind === "temp" ? [Tokens.orange, Tokens.good] : []' in c)
-chk("its two sentences are there in Persian", all('"%s": ' % x in fa for x in ("The dashed line is the temperature at the mark. Orange means hotter than that, green means cooler.", "The dashed line is where the graph stood at the mark.")))
+chk("its two sentences are there in Persian", all('"%s": ' % x in fa for x in ("The two numbers at a mark: the temperature at that moment, then what it became. Orange means hotter, green means cooler.", "The two numbers at a mark: the value at that moment, then what it became.")))
+chk("the numbers at a mark: then and now, in a colour of their own", 'objectName: "markLevel"' in pc and "color: Tokens.text } } } }" in pc and "tellFrom" in c)
 print("ALL OK" if not bad else "%d FAILED" % bad)
 sys.exit(1 if bad else 0)

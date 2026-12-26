@@ -78,8 +78,8 @@ b = Backend()
 b.net_usage.rows, b.net_usage.loaded, b.net_usage.newest = rows, now, newest
 v = b.net_usage_view(15)
 chk("view: 15 bars, newest day chosen", len(v["bars"]) == 15 and v["bars"][-1]["sel"] and v["day"] == v["bars"][-1]["start"])
-chk("view: totals as text", v["down"] == "177.0 MB" and v["total"] == "183.0 MB")
-chk("view: 24 hours and programs", len(v["hours"]) == 24 and v["apps"][0]["name"] == "game.exe"
+chk("view: totals as text", v["total"] == "183.0 MB" and v["dayTotal"])
+chk("view: programs, the biggest first", v["apps"][0]["name"] == "game.exe"
     and v["apps"][0]["frac"] == 1.0)
 v2 = b.net_usage_view(15, day=v["bars"][-2]["start"], hour=-1)
 chk("view: another day can be picked", v2["day"] == v["bars"][-2]["start"] and v2["dayTotal"] == "7.0 MB")

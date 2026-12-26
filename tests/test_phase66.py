@@ -116,7 +116,7 @@ chk("history: a slow value between two readings is a straight line, not steps", 
 clkq = read(*Q, "Lmonitor", "Clock.qml")
 chk("clock: no chart on screen -> no ticks", "running: active && _n > 0" in clkq)
 lc = read(*Q, "components", "LiveLine.qml")
-chk("charts: dropped from the clock when hidden", "onScreen ? Clock.want(key) : Clock.drop(key)" in lc)
+chk("charts: dropped from the clock when hidden", "onScreen ? Clock.want(key, quick) : Clock.drop(key)" in lc)
 chk("titles of the graph overlay without letter spacing", "letterSpacing" not in hud)
 
 chk("version 1.28.2 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 28, 2))

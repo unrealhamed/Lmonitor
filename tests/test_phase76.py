@@ -25,11 +25,11 @@ s = E.Settings()
 s.data.update(graph_lines=["c_temp", "c_temp", 5, "x" * 200], graph_off="bad", graph_secs=42, ui_solid="yes")
 c = s._clean(dict(s.data))
 chk("graph_lines: strings, no doubles", c["graph_lines"] == ["c_temp"])
-chk("graph_off / graph_secs / ui_solid fall back", c["graph_off"] == [] and c["graph_secs"] == 0 and c["ui_solid"] is False)
+chk("graph_off is gone, graph_secs / ui_solid fall back", "graph_off" not in c and c["graph_secs"] == 0 and c["ui_solid"] is False)
 c2 = s._clean(dict(s.data, graph_lines=[], graph_secs=300, ui_solid=True))
 chk("empty chart gets the default lines; a saved 5 min becomes 1 min; solid kept", c2["graph_lines"] == ["c_temp", "g_temp"]
     and c2["graph_secs"] == 60 and c2["ui_solid"] is True)
-chk("new keys are saved", all(k in E.Settings.EXTRA_KEYS for k in ("graph_lines", "graph_off", "graph_secs", "ui_solid")))
+chk("new keys are saved", all(k in E.Settings.EXTRA_KEYS for k in ("graph_lines", "graph_secs", "ui_solid")))
 
 # ---- colors
 chk("three modes", T.UI_MODES == ("dark", "light", "auto"))
@@ -62,7 +62,7 @@ chk("Settings: language, home, start with Windows, intro, mode, accent, transpar
 chk("Personalize is Settings in Persian", '"Personalize": "تنظیمات"' in fa and '"Settings": "تنظیمات"' in fa)
 # ---- Graphs
 gp = read(*Q, "pages", "GraphsPage.qml")
-chk("Graphs: lines saved, hidden lines, range saved", all(x in gp for x in ('"graph_lines"', '"graph_off"', '"graph_secs"')))
+chk("Graphs: lines and range saved, one way to take a line off", all(x in gp for x in ('"graph_lines"', '"graph_secs"')) and "graph_off" not in gp)
 chk("Graphs: one scale per unit", "lanes" in gp and "laneScale" in gp)
 chk("Graphs: honest empty states", all(x in gp for x in ('"No number yet"', '"No game is open"')))
 # ---- Hardware

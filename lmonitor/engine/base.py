@@ -485,7 +485,7 @@ class Settings:
                 "home_style": "yourpc", "motion": "full",
                 # Graphs page (1.40.0): the lines on the combined chart (keys of graph_series;
                 # "fan:<name>" for a fan), the ones hidden for now, and the time range in seconds
-                "graph_lines": ["c_temp", "g_temp"], "graph_off": [], "graph_secs": 0,
+                "graph_lines": ["c_temp", "g_temp"], "graph_secs": 0,
                 # Settings > Lite mode for older PCs (1.41.0; was "Reduce transparency", same key): opaque
                 # panels, no ambient motion (fans, air), 30 steps a second
                 "ui_solid": False,
@@ -504,7 +504,7 @@ class Settings:
     OLD_HUD2 = "hud2_"
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "scan_ver", "alerts_on", "profiles_on",
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
-                  "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_off", "graph_secs", "ui_solid",
+                  "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_secs", "ui_solid",
                   "alerts_off", "alert_cpu", "alert_gpu", "alert_v", "ov_preset", "ov_custom", "ov_last", "onboard",
                   "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key", "mark_key")
     # what a game's own settings may hold: how the overlays look and what they show
@@ -667,6 +667,8 @@ class Settings:
             for k in self.EXTRA_KEYS:
                 if k in raw:
                     cfg[k] = raw[k]
+            if "graph_off" in raw:                  # an older file: _clean takes the hidden lines off the chart
+                cfg["graph_off"] = raw["graph_off"]
             if raw and raw.get("alert_v") != 2:     # 1.43.0: 96 / 88 °C came too late; a limit the user chose stays
                 for k, old in (("alert_cpu", 96), ("alert_gpu", 88)):
                     if cfg[k] == old:
@@ -768,11 +770,12 @@ class Settings:
         cfg["mark_key"] = Hotkey.clean_mark(cfg.get("mark_key"), cfg["overlay_key"])
         if cfg.get("home_style") not in ("yourpc", "classic"):
             cfg["home_style"] = "yourpc"
-        for k, most in (("graph_lines", 8), ("graph_off", 8)):
-            v = cfg.get(k)
-            v = [x for x in v if isinstance(x, str) and 0 < len(x) <= 80] if isinstance(v, list) else []
-            # 1.42.0: the network has its own page: its two lines leave the chart
-            cfg[k] = [x for x in dict.fromkeys(v) if x not in ("net_down", "net_up")][:most]
+        # 1.44.0: a line is on the chart or it is not: one that was hidden leaves it (all hidden: they stay)
+        v, off = cfg.get("graph_lines"), cfg.pop("graph_off", None)
+        v = [x for x in v if isinstance(x, str) and 0 < len(x) <= 80] if isinstance(v, list) else []
+        # 1.42.0: the network has its own page: its two lines leave the chart
+        v = [x for x in dict.fromkeys(v) if x not in ("net_down", "net_up")][:8]
+        cfg["graph_lines"] = [x for x in v if x not in off] or v if isinstance(off, list) else v
         if not cfg["graph_lines"]:
             cfg["graph_lines"] = ["c_temp", "g_temp"]
         # 1.40.0: real time and one minute only; a saved 5 / 10 minutes becomes the minute

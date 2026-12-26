@@ -244,7 +244,7 @@ chk("tips stand before the reasons (1.42.0)", ses.index('objectName: "sessionCha
 from lmonitor.qt.bridge import Bridge
 class _Nu:
     TODAY_EVERY = 999
-    def __init__(self): self.net_usage = type("N", (), {"version": 1})(); self.settings = {"language": "fa"}; self.n = 0
+    def __init__(self): self.net_usage = type("N", (), {"version": 1, "loaded": 0.0})(); self.settings = {"language": "fa"}; self.n = 0
     def net_usage_view(self, *a): self.n += 1; return {"lang": self.settings["language"]}
 class _Br:
     _nu_build, _nu_poll = Bridge._nu_build, Bridge._nu_poll

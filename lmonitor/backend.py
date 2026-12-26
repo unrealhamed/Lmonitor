@@ -3457,7 +3457,7 @@ class Backend:
             days = 1
         state = ("admin" if nu.error == "admin" else "loading" if nu.busy and not nu.loaded
                  else "error" if nu.error and not nu.loaded else "ready" if nu.loaded else "idle")
-        out = {"state": state, "busy": nu.busy, "live": NetUsage.LIVE, "error": "" if nu.error == "admin" else nu.error,
+        out = {"state": state, "busy": nu.busy, "error": "" if nu.error == "admin" else nu.error,
                "days": days, "hour": hour, "part": part,
                "updated": self._date_text(nu.newest, True) + "  " + self._hm_time(nu.newest)
                if nu.newest else ""}
@@ -3476,28 +3476,17 @@ class Backend:
         if day not in starts:
             day = starts[-1]
         total_d, total_u = sum(d["down"] for d in ds), sum(d["up"] for d in ds)
-        out.update(total=self._size(total_d + total_u), down=self._size(total_d), up=self._size(total_u),
-                   day=day, dayText=self._date_text(day), dayName=self._day_name(day, starts[-1]),
-                   bars=[{"start": d["start"], "label": self._date_text(d["start"], True), "name": self._day_name(d["start"], starts[-1]),
-                          "day": time.localtime(d["start"]).tm_mday,
+        out.update(total=self._size(total_d + total_u), day=day, dayName=self._day_name(day, starts[-1]),
+                   bars=[{"start": d["start"], "name": self._day_name(d["start"], starts[-1]),
                           "down": d["down"] / top, "up": d["up"] / top,
                           "text": self._size(d["down"] + d["up"]), "sel": d["start"] == day} for d in ds])
         hours, progs = nu.day(day, hour if hour >= 0 else self.DAY_PARTS[part][1] if 0 <= part < 4 else None)
-        hmax = max([h["down"] + h["up"] for h in hours] or [0]) or 1
-        out["hours"] = [{"h": i, "down": h["down"] / hmax, "up": h["up"] / hmax,
-                         "text": self._size(h["down"] + h["up"]), "empty": not (h["down"] or h["up"])}
-                        for i, h in enumerate(hours)]
-        # the simple list of the page: one row per hour that had traffic, in time order
         now = time.localtime()
         today = nu.day_start(time.time()) == day
-        out["usedHours"] = [{"h": i, "range": self._hours_text(i, i + 1),
-                             "text": self._size(h["down"] + h["up"]),
-                             "down": self._size(h["down"]), "up": self._size(h["up"]),
-                             "frac": (h["down"] + h["up"]) / hmax, "now": today and i == now.tm_hour}
-                            for i, h in enumerate(hours) if h["down"] or h["up"]]
         sums = [sum(hours[h]["down"] + hours[h]["up"] for h in hs) for _, hs in self.DAY_PARTS]
         out["parts"] = [{"name": n, "range": self._hours_text(hs[0], hs[-1] + 1), "text": self._size(v),
-                         "frac": v / (max(sums) or 1), "empty": not v, "sel": i == part}
+                         "frac": v / (max(sums) or 1), "empty": not v, "sel": i == part,
+                         "later": today and hs[0] > now.tm_hour}
                         for i, ((n, hs), v) in enumerate(zip(self.DAY_PARTS, sums))]
         hs = self.DAY_PARTS[part][1] if 0 <= part < 4 else []       # the hours of the chosen part
         vals = [hours[h]["down"] + hours[h]["up"] for h in hs]
@@ -3511,8 +3500,7 @@ class Backend:
         out.update(dayTotal=self._size(dd + du), dayDown=self._size(dd), dayUp=self._size(du))
         pmax = max([p["down"] + p["up"] for p in progs] or [0]) or 1
         out["apps"] = [{"name": p["name"], "total": self._size(p["down"] + p["up"]),
-                        "down": self._size(p["down"]), "up": self._size(p["up"]),
-                        "frac": (p["down"] + p["up"]) / pmax} for p in progs[:40]]
+                        "frac": (p["down"] + p["up"]) / pmax} for p in progs[:10]]
         return out
 
     def close(self):

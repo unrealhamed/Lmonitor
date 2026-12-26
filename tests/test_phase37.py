@@ -28,18 +28,17 @@ b.net_usage.rows = [(h(16), "game.exe", 100 * MB, 20 * MB), (h(9), "chrome.exe",
 b.net_usage.loaded, b.net_usage.newest = now, now
 T = lambda x, y, *_: "\u2066%02d:00 \u2013 %02d:00\u2069" % (x, y)        # 24 hours in both languages (1.41.1)
 v = b.net_usage_view(1)
-rows = v["usedHours"]
-chk("one row per hour with traffic, in time order", [r["h"] for r in rows] == [9, 16])
-r16 = rows[1]
-chk("hour 16: range, clock and amount in plain text",
-    r16["range"] == T(16, 17) and r16["text"] == "150.0 MB"
-    and r16["down"] == "130.0 MB" and r16["up"] == "20.0 MB" and r16["frac"] == 1.0)
-chk("9:00, in 24 hours", rows[0]["range"] == T(9, 10))
-chk("the current hour is marked 'now'", all(r["now"] == (r["h"] == lt.tm_hour) for r in rows))
+rows = [r for p in range(4) for r in b.net_usage_view(1, part=p)["partHours"]]
+chk("the hours with traffic, in time order (1.44.0: only the hours of the chosen part are made)", [r["h"] for r in rows if not r["empty"]] == [9, 16])
+r16 = rows[16]
+chk("hour 16: range, clock and amount in plain text", r16["range"] == T(16, 17) and r16["text"] == "150.0 MB" and r16["frac"] == 1.0)
+chk("9:00, in 24 hours", rows[9]["range"] == T(9, 10))
+chk("an hour or a part that is still to come says so, not 0", all(r["later"] == (r["h"] > lt.tm_hour) for r in rows)
+    and [p["later"] for p in v["parts"]] == [k * 6 > lt.tm_hour for k in range(4)])
 v16 = b.net_usage_view(1, hour=16)
 chk("click on 16:00: its programs", [a["name"] for a in v16["apps"]] == ["game.exe", "chrome.exe"])
 b.settings.data["language"] = "fa"
-chk("no AM / PM in Persian either", b.net_usage_view(1)["usedHours"][1]["range"] == T(16, 17))
+chk("no AM / PM in Persian either", b.net_usage_view(1, part=2)["partHours"][4]["range"] == T(16, 17))
 b.settings.data["language"] = "en"
 page = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "pages", "NetUsagePage.qml"), encoding="utf-8").read()
 chk("the page shows the four parts of a day (click one) and the whole day", "backend.netUsagePart(index)" in page and "page.d.parts" in page
