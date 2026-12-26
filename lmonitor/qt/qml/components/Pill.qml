@@ -37,7 +37,7 @@ Rectangle {
         id: row
         anchors.centerIn: parent; spacing: 6
         Icon { visible: root.icon !== ""; name: root.icon || "dots"; size: 14; stroke: 1.6; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
-        Text { id: txt; visible: root.label !== ""; text: Tr.t(root.label); color: root.ink; anchors.verticalCenter: parent.verticalCenter
+        Text { visible: root.label !== ""; text: Tr.t(root.label); color: root.ink; anchors.verticalCenter: parent.verticalCenter
                font.family: Tokens.font; font.pointSize: root.small ? 8.4 : 8.9; font.weight: Font.DemiBold }
     }
     HintArea { id: ma; text: root.hint; also: root.activeFocus; enabled: root.enabled; onClicked: root.clicked() }

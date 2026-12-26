@@ -12,7 +12,7 @@ Item {
     readonly property bool busy: d.busy === true
     property var sel: ({})                       // cache id -> ticked
     property bool seeded: false
-    property string job: "caches"                // what the page is reading: caches / folders / large
+    readonly property string job: d.job || ""    // what it does now (engine: scan_caches / scan_folders / scan_large / clean_many / recycle)
 
     function seed() {
         if (seeded || !d.caches || d.caches.length === 0 || !d.scanned) return
@@ -43,7 +43,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: body; width: parent.width; spacing: 22
-            ResultBanner { id: banner; width: parent.width; result: page.d.last; onDismissed: tools.storDismiss() }
+            ResultBanner { width: parent.width; result: page.d.last; onDismissed: tools.storDismiss() }
             Column {
                 width: parent.width; spacing: 10
                 SectionTitle { objectName: "drivesHead"; text: "Drives" }
@@ -57,7 +57,7 @@ Item {
                             readonly property int n: Math.max(1, Math.min((page.d.drives || []).length, Math.floor((body.width + 14) / 374)))
                             width: (body.width - 14 * (n - 1)) / n; height: 74
                             Icon { x: 18; y: 18; name: "disk"; color: Tokens.text }
-                            Text { id: dn; x: 42; y: 16; width: Math.min(implicitWidth, parent.width - 18 - fr.width - 12 - x); elide: Text.ElideRight; text: drv.one.mount + (drv.one.label ? " · " + drv.one.label : ""); color: Tokens.text
+                            Text { x: 42; y: 16; width: Math.min(implicitWidth, parent.width - 18 - fr.width - 12 - x); elide: Text.ElideRight; text: drv.one.mount + (drv.one.label ? " · " + drv.one.label : ""); color: Tokens.text
                                    font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
                             Text { id: fr; anchors.right: parent.right; anchors.rightMargin: 18; y: 18; text: Tr.line(drv.one.free + Tr.t(" free of ") + drv.one.total); color: Tokens.sub
                                    font.family: Tokens.font; font.pointSize: 8.6 }
@@ -79,11 +79,10 @@ Item {
                         width: parent.width; height: 26
                         Text { id: tmpT; x: 6; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Temporary files"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
                         Pill { id: rescan; objectName: "storRescan"; x: tmpT.x + tmpT.width + 10; small: true; icon: "refresh"; enabled: !page.busy
-                               label: page.busy && page.job === "caches" ? Tr.t("Working…") : Tr.t("Check again"); onClicked: { page.job = "caches"; tools.storScanCaches() } }
+                               label: page.job === "scan_caches" ? Tr.t("Working…") : Tr.t("Check again"); onClicked: tools.storScanCaches() }
                         Text { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width - rescan.x - rescan.width - 16); elide: Text.ElideRight
                                color: Tokens.accent; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold
-                               text: page.busy && page.job === "caches" && page.d.progress ? Tr.line(Tr.t("Checking ") + page.d.progress)
-                                         : page.d.scanned ? Tr.line(Tr.t("Can free about ") + page.d.reclaimable) : "" }
+                               text: page.d.scanned ? Tr.line(Tr.t("Can free about ") + page.d.reclaimable) : "" }
                     }
                     Card {                                       // the caches: tick, name, size; biggest first, nothing without a size
                         width: parent.width; height: cc.height
@@ -139,9 +138,11 @@ Item {
                                        Icon { id: foldersI; name: "folder"; color: Tokens.text; anchors.verticalCenter: parent.verticalCenter }
                                        Text { id: foldersT; x: foldersI.width + 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - foldersB.width - 12; wrapMode: Text.WordWrap
                                               text: Tr.t("Biggest folders"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                                       Pill { id: foldersB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; enabled: !page.busy; label: page.busy && page.job === "folders" ? Tr.t("Working…") : Tr.t("Find big folders"); onClicked: if (!page.busy) page.job = "folders", tools.storScanFolders() } }
+                                       Pill { id: foldersB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; enabled: !page.busy; label: page.job === "scan_folders" ? Tr.t("Working…") : Tr.t("Find big folders"); onClicked: tools.storScanFolders() } }
                                 Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.1
                                        text: Tr.t("Looks in your own folder and your other drives.") + " " + Tr.t("This only measures. It never offers to delete Windows' or your programs' files.") }
+                                Text { visible: page.job === "scan_folders" && !!page.d.progress; width: parent.width; elide: Text.ElideMiddle; color: Tokens.accent; font.family: Tokens.font; font.pointSize: 8.9
+                                       text: Tr.line(Tr.t("Checking ") + page.d.progress) }
                                 Repeater {
                                     model: (page.d.folders || []).length
                                     Item { width: fc.width; height: 36
@@ -166,7 +167,7 @@ Item {
                                        Icon { id: filesI; name: "file"; color: Tokens.text; anchors.verticalCenter: parent.verticalCenter }
                                        Text { id: filesT; x: filesI.width + 8; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - filesB.width - 12; wrapMode: Text.WordWrap
                                               text: Tr.t("Large files"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10; font.weight: Font.DemiBold }
-                                       Pill { id: filesB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; enabled: !page.busy; label: page.busy && page.job === "large" ? Tr.t("Working…") : Tr.t("Find large files"); onClicked: if (!page.busy) page.job = "large", tools.storScanLarge() } }
+                                       Pill { id: filesB; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; enabled: !page.busy; label: page.job === "scan_large" ? Tr.t("Working…") : Tr.t("Find large files"); onClicked: tools.storScanLarge() } }
                                 Text { width: parent.width; wrapMode: Text.Wrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.9; lineHeight: 1.1
                                        text: Tr.t("500 MB and up.") + " " + Tr.t("Only you can move these to the Recycle Bin. Lmonitor never deletes them by itself.") }
                                 Text { visible: page.d.large_done === true && (page.d.large_partial === true || (page.d.large || []).length === 0); width: parent.width; wrapMode: Text.WordWrap

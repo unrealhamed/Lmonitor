@@ -12,7 +12,8 @@ import time
 import uuid
 from ctypes import wintypes
 import psutil
-from lmonitor.engine.base import write_file, Logger, OEM, Paths, powershell, sys32
+from lmonitor.engine.base import write_file, Logger, OEM, Paths, sys32
+from lmonitor.engine.winapi import WinApi
 from lmonitor.engine.readers import process_usage
 from lmonitor.engine.appinfo import fmt_size
 
@@ -404,14 +405,12 @@ class TempCleaner:
     @classmethod
     def scan(cls, root, now=None):
         now = time.time() if now is None else now
-        r = {"files": 0, "bytes": 0, "old_files": 0, "old_bytes": 0}
+        r = {"old_files": 0, "old_bytes": 0}
         if not cls.safe_root(root):
             return None
         for path, st, isdir in cls._walk(root):
             if isdir:
                 continue
-            r["files"] += 1
-            r["bytes"] += st.st_size
             if now - st.st_mtime >= cls.MIN_AGE:
                 r["old_files"] += 1
                 r["old_bytes"] += st.st_size
@@ -511,8 +510,6 @@ class Optimizer:
         self.log = log
         self.startup, self.plans = [], None
         self.settings = {}
-        self.temp = {}              # location id -> scan result / None
-        self.free_gb = None
         self.busy, self.version = False, 0
         self.last = None            # result of the last action (dict)
         self.refreshed = False
@@ -536,7 +533,6 @@ class Optimizer:
                 self.settings[sid] = None
         self.refreshed = True
         self.version += 1
-
 
     def run(self, fn, *args):
         """Run one action in a worker thread (the window polls .busy)."""
@@ -650,8 +646,6 @@ class Optimizer:
                             after=text2 if good2 else "unchanged",
                             message="You can undo this under \"Changes so far\"." if good2 else
                             "Windows did not keep the change, so it was undone.")
-
-    # ---- temp files (cannot be undone)
 
     # ---- undo
     def revert(self, change_id):
@@ -848,13 +842,14 @@ class Storage:
         self.folders = self.large = None
         self.busy, self.version, self.last = False, 0, None
         self.progress = ""
+        self.job = ""                  # what it does now: the name of the method (the page marks that button)
         self.scanned = False
 
     # ---- worker
     def run(self, fn, *args):
         if self.busy:
             return False
-        self.busy = True
+        self.busy, self.job = True, fn.__name__
 
         def work():
             try:
@@ -864,7 +859,7 @@ class Storage:
                 self.last = {"ok": False, "title": "Action failed", "before": "",
                              "after": "", "message": "Something went wrong. Nothing was deleted. The details are in error.log."}
             finally:
-                self.busy = False
+                self.busy, self.job = False, ""
                 self.progress = ""
                 self.version += 1
         threading.Thread(target=work, daemon=True).start()
@@ -877,7 +872,7 @@ class Storage:
 
     # ---- measuring (nothing is deleted here)
     def scan_caches(self):
-        for lid, title, path, note in self.cache_locations():
+        for lid, _, path, _ in self.cache_locations():
             try:
                 self.caches[lid] = StorageCleaner.scan(path) if path else None
             except Exception:
@@ -938,7 +933,7 @@ class Storage:
             deadline = time.time() + self.BUDGET_S
             try:
                 kids = [e.path for e in os.scandir(root)
-                        if e.is_dir(follow_symlinks=False)
+                        if e.is_dir(follow_symlinks=False) and not TempCleaner.is_link(e.stat(follow_symlinks=False))   # (a link's files are counted where they are)
                         and e.name.lower() not in ("windows", "$recycle.bin",
                                                    "system volume information")
                         and not e.name.startswith(".")]
@@ -946,16 +941,13 @@ class Storage:
                 continue
             for k in kids:
                 self.progress = os.path.basename(k)
-                total = files = 0
+                total = 0
                 for path, st, isdir in self._walk(k, deadline):
                     if not isdir:
                         total += st.st_size
-                        files += 1
-                if not files and time.time() >= deadline:
-                    continue                    # never reached: not shown as "0 KB"
-                out.append({"path": k, "bytes": total, "files": files,
-                            "partial": time.time() >= deadline,
-                            "reason": StorageGuard.reason(k)})
+                if not total:
+                    continue                    # empty or never reached: not shown as "0 KB"
+                out.append({"path": k, "bytes": total, "partial": time.time() >= deadline})
         out.sort(key=lambda d: -d["bytes"])
         self.folders = out[:self.FOLDER_SHOW]
         self.version += 1
@@ -967,7 +959,7 @@ class Storage:
             deadline = time.time() + self.BUDGET_S
             for path, st, isdir in self._walk(root, deadline, skip=self.SKIP - {"appdata"}):
                 if not isdir and st.st_size >= min_bytes:
-                    out.append({"path": path, "bytes": st.st_size, "mtime": st.st_mtime,
+                    out.append({"path": path, "bytes": st.st_size,
                                 "reason": StorageGuard.reason(path),
                                 "deletable": StorageGuard.deletable(path)})
             late = late or time.time() >= deadline
@@ -976,7 +968,6 @@ class Storage:
         self.version += 1
 
     # ---- the only things that delete
-
     def clean_many(self, ids):
         """Clean the chosen cache folders in one go (one log entry)."""
         locs = [l for l in self.cache_locations() if l[0] in ids and l[2]]
@@ -985,7 +976,7 @@ class Storage:
                                 message="Nothing was selected.")
         free0 = self._free(locs[0][2])
         freed = deleted = skipped = 0
-        for lid, title, path, why in locs:
+        for lid, _, path, _ in locs:
             r = StorageCleaner.clean(path)
             freed += r["freed"]
             deleted += r["deleted"]
@@ -1004,21 +995,27 @@ class Storage:
                     + (f"; {skipped} were in use and stayed" if skipped else "")
                     + ". This cannot be undone.")
 
-    @staticmethod
-    def _to_recycle(path):
-        script = ("Add-Type -AssemblyName Microsoft.VisualBasic; "
-                  "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile("
-                  "$env:LM_PATH,'OnlyErrorDialogs','SendToRecycleBin')")
-        powershell(script, 60, {**os.environ, "LM_PATH": path})
+    def _gone(self, title, path):
+        """The person deleted or moved it in the meantime: off the lists, and said."""
+        self.large = [i for i in self.large if i["path"] != path] if self.large else self.large
+        self.folders = [i for i in self.folders if i["path"] != path] if self.folders else self.folders
+        return self._result(ok=False, title=title, before="", after="",
+                            message="This folder or file is no longer there.")
 
     def recycle(self, path):
         known = any(i["path"] == path for i in (self.large or []))
+        if known and not os.path.exists(path):
+            return self._gone("Not deleted", path)
         if not known or not StorageGuard.deletable(path):
             return self._result(ok=False, title="Not deleted", before="", after="",
                                 message="Lmonitor does not delete this file, to be safe.")
-        size = os.path.getsize(path)
+        size, room = os.path.getsize(path), WinApi.bin_room(path)
+        if room is not None and size > room:            # Windows would delete it for good, without a word
+            return self._result(ok=False, title="Not deleted", before="", after="",
+                                message="The Recycle Bin of this drive is switched off, so Windows would delete the file for good. It is still where it was." if not room else
+                                "This file does not fit in the Recycle Bin of this drive, so Windows would delete it for good. It is still where it was.")
         try:
-            self._to_recycle(path)
+            WinApi.to_bin(path)
         except Exception:
             Logger.error("recycle")
         gone = not os.path.exists(path)
@@ -1037,14 +1034,8 @@ class Storage:
 
     def show(self, path):
         known = any(i["path"] == path for i in (self.large or []) + (self.folders or []))
-        if not known or not os.path.exists(path):
-            return self._result(ok=False, title="Show", before="", after="",
-                                message="This folder or file is no longer there.")
-        try:
-            subprocess.Popen([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe"), "/select,", path],
-                             creationflags=0x08000000 if os.name == "nt" else 0)
-        except Exception:
-            Logger.error("show in explorer")
+        if not known or not WinApi.show_file(path):
+            return self._gone("Show", path)
         return self._result(ok=True, title="Opened in Explorer", before="", after="",
                             message=path)
 

@@ -453,11 +453,11 @@ class Backend:
     # ---- the launch intro (qml/intro): what to play and what it shows
     def intro_plan(self, started_hidden=False):
         """{"mode": "full" / "short" / "none", "brand", "family", "cpu", "gpu", "laptop"}.
-        None when started in the tray, when Windows' "Show animations" is off, or when it is
+        None when started in the tray, when nothing moves (Lite mode, Power saver, animations off in Windows), or when it is
         switched off. "short" plays the full one once after an update (or the first start)."""
         s = self.settings
         mode = s["intro"]
-        if started_hidden or mode == "off" or not self.windows_animations():
+        if started_hidden or mode == "off" or s.get("ui_solid") is True or s.get("motion") == "saver" or not self.windows_animations():
             plan = "none"
         else:
             plan = "full"                       # "Start animation" on: every launch
@@ -2288,7 +2288,7 @@ class Backend:
         fol = [{"path": f["path"], "size": fmt_size(f["bytes"]), "partial": f["partial"]} for f in (st.folders or [])]
         big = [{"path": f["path"], "size": fmt_size(f["bytes"]), "reason": f["reason"] or "",
                 "deletable": bool(f["deletable"])} for f in (st.large or [])]
-        return {"busy": st.busy, "progress": st.progress, "scanned": st.scanned,
+        return {"busy": st.busy, "job": st.job, "progress": st.progress, "scanned": st.scanned,
                 "reclaimable": fmt_size(st.reclaimable()), "caches": caches, "drives": drives,
                 "folders": fol, "large": big,
                 "large_done": st.large is not None, "large_partial": st.large_partial, "last": st.last}
@@ -3186,6 +3186,8 @@ class Backend:
         except Exception:
             Logger.error("clear scans")
         self.reports.report = None
+        self.slowdown.result = None
+        self._grades = None
         self._last_sess_t = 0.0
         self._today = Backend._today            # today's total is worked out again
         return done

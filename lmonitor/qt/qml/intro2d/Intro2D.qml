@@ -165,7 +165,6 @@ Item {
     }
 
     Item {
-        id: lap
         visible: root.laptop && root.t >= 2.35 && !root.gone
         width: root.bw; height: root.bh
         x: root.lapX - root.bw / 2; y: root.lapY - root.bh / 2
@@ -177,7 +176,7 @@ Item {
         // ---- the base
         Rectangle { x: 0; y: 8; width: root.bw; height: root.bh; radius: 18; color: root.lt ? "#9AA3B0" : "#07090C"; opacity: (root.lt ? 0.45 : 0.7) * root.backK }   // its edge below
         Item {
-            id: innards                        // the inside: the Home drawing itself, dark until it powers on
+            // the inside: the Home drawing itself, dark until it powers on
             width: root.bw; height: root.bh; clip: true
             visible: root.t >= 5.15
             Rectangle { anchors.fill: parent; radius: 26; color: root.lt ? "#EEF2F7" : "#0E1217"; opacity: root.backK }
@@ -195,7 +194,6 @@ Item {
             Rectangle { anchors.fill: parent; radius: 18; color: root.lt ? "#C7CED8" : "#05070A"; opacity: 0.85 * (1 - E.prog(root.inT, 5.35, 0.9, "ease")) }
         }
         Item {
-            id: deck
             readonly property real op: 1 - E.prog(root.inT, 5.25, 0.7, "ease")
             visible: op > 0.01
             opacity: op
@@ -256,7 +254,7 @@ Item {
         // ---- the lid. Closed it lies on the deck; opening, it folds up toward the hinge (seen from
         // above: its height is cos(angle)); past upright its inside (the screen) shows above the hinge
         Item {
-            id: lidOut                         // outside: brushed metal with the brand
+            // outside: brushed metal with the brand
             visible: root.lidA < 90
             width: root.bw; height: root.bh
             transform: Scale { origin.y: 0; yScale: Math.max(0.001, root.lidC) }
@@ -282,7 +280,7 @@ Item {
             Rectangle { anchors.fill: parent; radius: 18; color: root.lt ? "#7F8998" : "black"; opacity: 0.55 * (1 - root.lidC) }   // turning away from the light
         }
         Item {
-            id: lidIn                          // inside: the bezel and the screen, above the hinge
+            // inside: the bezel and the screen, above the hinge
             readonly property real op: 1 - E.prog(root.inT, 5.0, 0.6, "ease")
             visible: root.lidA >= 90 && op > 0.01
             opacity: op
@@ -291,7 +289,6 @@ Item {
             Rectangle {
                 anchors.fill: parent; radius: 18; color: root.lt ? "#C3CAD4" : "#06080B"; border.width: 1; border.color: root.lt ? "#AEB6C2" : "#2A313B"
                 Rectangle {
-                    id: scr
                     x: 14; y: 14; width: root.bw - 28; height: root.bh - 36; radius: 6; color: "#0E1217"; clip: true      // dark in the light theme too: a screen that is still off
                     // 1.41.1: the screen boots Lmonitor - its logo, its name and a loading line in the app's own colours.
                     // (It showed a picture of one particular laptop's Home page, the same on every PC.)
@@ -354,7 +351,6 @@ Item {
         Rectangle { x: 6; y: 10; width: root.bw; height: root.bh; radius: 22; color: root.lt ? "#9AA3B0" : "#07090C"; opacity: (root.lt ? 0.45 : 0.7) * root.backK }   // its edge below
         // the inside: the Home drawing itself, dark until it powers on and the door is open
         Item {
-            id: dInside
             width: root.bw; height: root.bh; clip: true
             Loader {
                 id: dScene
@@ -393,7 +389,6 @@ Item {
         Rectangle { x: 80; y: -3; width: 14; height: 4; radius: 2; color: "#3AB0FF"; opacity: E.prog(root.dOnT, 3.55, 0.2) }
         // the glass side panel: tinted, with its frame; seen edge-on as it swings toward the back
         Item {
-            id: glass
             visible: desk.glassA > 0.01 && desk.doorA < 90
             width: root.bw; height: root.bh
             opacity: desk.glassA

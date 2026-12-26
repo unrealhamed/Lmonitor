@@ -77,7 +77,6 @@ Item {
             width: parent.width; height: 12
             Rectangle { anchors.fill: parent; radius: height / 2; color: Tokens.track }
             Item {
-                id: fillBox
                 width: Math.max(bar.height, bar.width * up.k); height: bar.height
                 Behavior on width { enabled: !Motion.reduced; NumberAnimation { duration: Motion.ms(350); easing.type: Easing.OutCubic } }
                 // a soft glow under the fill
@@ -95,7 +94,6 @@ Item {
                     // the light running through the bar
                     Item { x: 5; width: parent.width - 10; height: parent.height; clip: true      // short of the round ends: a clip is square
                     Rectangle {
-                        id: shine
                         width: 90; height: parent.height
                         gradient: Gradient {
                             orientation: Gradient.Horizontal

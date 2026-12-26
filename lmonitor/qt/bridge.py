@@ -269,12 +269,26 @@ class Bridge(QObject):
     def autostartError(self):
         return self._autostart_err
 
+    _autostart_n = 0
+    _autostart_lock = threading.Lock()
+
     def _autostart_job(self, on):
         """Ask (on = None) or switch the Windows task on a worker thread."""
         st = self._b.settings
         wanted = st["autostart_on"]
 
+        self._autostart_n += 1
+        mine = self._autostart_n
+
         def work():
+            with self._autostart_lock:                    # one after the other: a quick on and off must end as "off"
+                if mine != self._autostart_n:
+                    return                                # pressed again meanwhile: the last one counts
+                state, err = ask()
+            if mine == self._autostart_n:
+                self._autostart_done.emit(state, err)
+
+        def ask():
             err = ""
             try:
                 if on is not None:
@@ -286,7 +300,7 @@ class Bridge(QObject):
                     state = Autostart.is_on()
             except Exception as e:
                 state, err = bool(self._autostart), str(e)[:200]
-            self._autostart_done.emit(state, err)
+            return state, err
         threading.Thread(target=work, name="autostart", daemon=True).start()
 
     def _on_autostart(self, state, err):
@@ -504,17 +518,14 @@ class Bridge(QObject):
                 info = updater.latest(AppInfo.VERSION)
                 if mand and info is not None and not info.get("mandatory") and not info.get("manifest"):
                     info = self._info           # its signed file could not be read this time: still the same mandatory update
-                if info is None and mand:
-                    d = {"state": "none"}
-                elif info is None:
+                if info is None:
+                    self._remember_mandatory(None)
                     d = {"state": "none"}
                 else:
                     self._info = info
                     self._remember_mandatory(info)
                     d = (self._mandatory_state("available") if info.get("mandatory")
                          else {"state": "available", "version": info["version"], "notes": info.get("notes", "")})
-                if info is None:
-                    self._remember_mandatory(None)
         except Exception as e:
             text = self._plain_error(e)
             text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
@@ -1368,12 +1379,14 @@ class Bridge(QObject):
                                "سه ماه گذشته است. یک آزمون تازه نشان می‌دهد کامپیوترت هنوز به همان خنکی می‌ماند یا نه." if fa else
                                "Three months have passed. A new test shows whether this PC still stays as cool.")
 
-    @Slot()
+    @Slot(result=bool)
     def clearHistory(self):
-        self._b.clear_history()
+        """-> is all of it gone? (a file another program holds may stay)"""
+        done = self._b.clear_history()
         self.tools._bump("sessions")
         self.tools._bump("reports")
         self.dashboardChanged.emit()
+        return len(done) == 3
 
     @Slot()
     def openDataFolder(self):

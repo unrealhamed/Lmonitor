@@ -164,7 +164,6 @@ Item {
 
     // a panel of the tour: menu glass, a little accent light from the top
     component Sheet: Item {
-        id: sheet
         default property alias inner: hold.data
         MouseArea { anchors.fill: parent; hoverEnabled: true; onPressed: tour.takeKeys() }
         Glass { anchors.fill: parent; radius: Tokens.radius + 2; fill: Tokens.menu; line: Tokens.accentA(0.55) }
@@ -240,7 +239,6 @@ Item {
 
     // ---- the cards in the middle: welcome, what's new, ready
     Loader {
-        id: middle
         anchors.centerIn: parent
         active: tour.kind !== "" && !tour.walking
         sourceComponent: tour.kind === "news" ? newsCard : tour.kind === "done" ? doneCard : helloCard

@@ -17,7 +17,6 @@ Item {
     readonly property real oy: (height - 900 * s) / 2
 
     Item {
-        id: bg
         anchors.fill: parent
         opacity: 1 - ov.fadeK
         visible: opacity > .001
@@ -28,7 +27,6 @@ Item {
         Wallpaper { anchors.fill: parent; mirrored: false }
     }
     Item {
-        id: canvas
         x: ov.ox; y: ov.oy; width: 1600; height: 900
         scale: ov.s; transformOrigin: Item.TopLeft
             // ---- 1. the Lmonitor mark (0 - 1.45 s)
@@ -41,7 +39,7 @@ Item {
                 transform: [Scale { origin.x: 300; origin.y: 200; xScale: E.lerp(1, 0.55, mark.out); yScale: xScale }, Translate { y: -110 * mark.out }]
                 Item { x: 300; y: 200
                 Item {
-                    id: icon                         // the Lmonitor logo (1.28.1): pops in, a light passes over it
+                    // the Lmonitor logo (1.28.1): pops in, a light passes over it
                     readonly property real k: E.prog(ov.t, 0, 0.55, "pop")
                     x: -42; y: -66; width: 84; height: 84
                     scale: E.lerp(0.2, 1, k); opacity: Math.min(1, k * 2.5)
@@ -95,7 +93,6 @@ Item {
                 }
                 // the name, letter by letter
                 Item {
-                    id: nameBox
                     x: -nameRow.width / 2 + 11; y: -46; width: nameRow.width; height: 92
                     Row {
                         id: nameRow

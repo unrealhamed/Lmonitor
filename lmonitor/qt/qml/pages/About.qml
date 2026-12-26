@@ -10,7 +10,7 @@ Flickable {
     readonly property Item scroller: page       // Back returns to the same place (Main.qml)
     contentHeight: col.height + 32
     boundsBehavior: Flickable.StopAtBounds
-    property bool cleared: false
+    property int cleared: 0                       // 1: deleted, 2: not all of it
     readonly property var u: backend.update
     readonly property bool two: width >= 900      // two columns when there is room: all of it in one look
     Flow {
@@ -75,7 +75,7 @@ Flickable {
                             id: updBtns; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                             Pill { visible: page.u.state === "available"; primary: true
                                    label: Tr.line(Tr.t("Download and install ") + page.u.version); onClicked: backend.installUpdate() }
-                            Pill { visible: page.u.state !== "available"; primary: true
+                            Pill { visible: page.u.state !== "available"; primary: true; enabled: ["checking", "downloading", "ready"].indexOf(page.u.state) < 0
                                    label: page.u.state === "checking" ? Tr.t("Checking...") : Tr.t("Check for updates")
                                    onClicked: backend.checkUpdate() }
                         }
@@ -99,10 +99,11 @@ Flickable {
                           note: "No account, no tracking. Lmonitor goes online only to look for a new version." }
                 ListRow { icon: "folder"; title: "Open the data folder"; clickable: true; onClicked: backend.openDataFolder() }
                 ListRow { icon: "trash"; title: "Delete my history"; titleColor: Tokens.danger
-                          note: page.cleared ? "Deleted. Your settings were kept." : "Games, PC check results and network counts. Settings and cooling tests stay."
+                          note: page.cleared === 2 ? "Some of it could not be deleted, because another program is using it. Try again in a moment."
+                                : page.cleared === 1 ? "Deleted. Your settings were kept." : "Games, PC check results and network counts. Settings and cooling tests stay."
                           ConfirmButton { small: true; danger: true; label: Tr.t("Delete")
                                           question: Tr.t("Are you sure?")
-                                          onConfirmed: { backend.clearHistory(); page.cleared = true } } }
+                                          onConfirmed: page.cleared = backend.clearHistory() ? 1 : 2 } }
             }
             Disclose { id: words; objectName: "wordList"; text: "What do these words mean?" }      // 1.42.0: every word with an "i", in one list
             Card {

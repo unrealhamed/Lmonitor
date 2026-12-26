@@ -307,7 +307,6 @@ Item {
                 BetaBadge { visible: !nav.narrow; anchors.left: brand.right; anchors.leftMargin: 8; anchors.verticalCenter: logo.verticalCenter }
             }
             Rectangle {                          // search (Ctrl+K): every page by name
-                id: searchBtn
                 Spot { name: "search" }
                 width: parent.width; height: 34; radius: 10
                 activeFocusOnTab: true

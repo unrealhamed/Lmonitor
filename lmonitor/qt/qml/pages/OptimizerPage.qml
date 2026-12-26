@@ -17,7 +17,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: body; width: parent.width; spacing: 22
-            ResultBanner { id: banner; width: parent.width; result: page.o.last; onDismissed: tools.optDismiss() }
+            ResultBanner { width: parent.width; result: page.o.last; onDismissed: tools.optDismiss() }
             Column {
                 width: parent.width; spacing: 10
                 // read again each time the page opens (tools.setPage); the icon does it now

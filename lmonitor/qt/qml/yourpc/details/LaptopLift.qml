@@ -103,12 +103,10 @@ Item {
         }
         // ---- the chips on the board, with the paste on them
         Level {
-            id: baseL
             rig: lf.rig; n: 4; show: lf.rig.t > 0 ? lf.cooling : 0
             Repeater {
                 model: lf.chips
                 Item {
-                    id: seat
                     visible: lf.deep === 0 || modelData !== lf.n
                     Rectangle {                              // the shade of the cooler just above
                         readonly property var q: lf.boxOf(modelData)

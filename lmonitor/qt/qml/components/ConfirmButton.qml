@@ -15,6 +15,7 @@ Item {
     property bool ready: true
     property bool asking: false
     signal confirmed()
+    onReadyChanged: if (!ready) { asking = false; t.stop() }        // something else has started: a "Yes" now would do nothing
     implicitWidth: asking ? askRow.width : pill.implicitWidth
     implicitHeight: pill.height
     opacity: ready ? 1 : 0.4

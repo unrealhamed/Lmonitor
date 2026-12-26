@@ -12,6 +12,8 @@ Item {
     readonly property var s: backend.settings
     readonly property var hw: backend.hardwareLayout || ({})       // 1.40.1: the saved reading of the parts
     readonly property bool reading: hw.refreshing === true || hw.ready !== true
+    readonly property bool winStill: s.sys_anim === false      // animations are off in Windows: that decides
+    readonly property bool still: winStill || s.ui_solid === true || s.motion === "saver"
     property int pend: 0                                // the interface size being picked
     Timer { id: sizeT; interval: 350; onTriggered: { backend.setSetting("ui_scale", page.pend); page.pend = 0 } }
     Flickable {                                         // scrolls when the window is small
@@ -64,17 +66,19 @@ Item {
                                   note: "For older or slower PCs. Nothing moves by itself, so Lmonitor uses less. The numbers stay the same."
                                   ToggleSwitch { checked: page.s.ui_solid === true; onToggled: function (v) { backend.setSetting("ui_solid", v) } } }
                         ListRow { icon: "motion"; title: "Animations"
-                                  note: page.s.ui_solid === true ? "Lite mode is on, so nothing moves by itself."
+                                  note: page.winStill ? "Animations are off in Windows, so nothing moves by itself."
+                                        : page.s.ui_solid === true ? "Lite mode is on, so nothing moves by itself."
                                         : page.s.motion === "saver" ? "Power saver: nothing moves by itself, and charts take a step with every new number. The processor has much less work."
                                         : "Full: fans turn and charts slide, very smoothly."
-                                  Segmented { enabled: page.s.ui_solid !== true; opacity: enabled ? 1 : 0.4       // Lite mode decides by itself
+                                  Segmented { enabled: page.s.ui_solid !== true && !page.winStill; opacity: enabled ? 1 : 0.4       // Lite mode or Windows decides
                                               model: ["Full", "Power saver"]                   // 1.41.0: two choices
                                               index: page.s.motion === "saver" ? 1 : 0
                                               onPicked: function (i) { backend.setSetting("motion", ["full", "saver"][i]) } } }
                         ListRow { icon: "spark"; title: "Start animation"
-                                  note: page.s.sys_anim === false ? "It is off because animations are off in Windows."
+                                  note: page.winStill ? "It is off because animations are off in Windows."
+                                        : page.still ? "It does not play while Lite mode or Power saver is on."
                                         : "A short animation of your PC when Lmonitor opens. Esc or a click skips it."
-                                  ToggleSwitch { checked: page.s.intro !== "off"
+                                  ToggleSwitch { checked: page.s.intro !== "off" && !page.still; enabled: !page.still
                                                  onToggled: function (v) { backend.setSetting("intro", v ? "full" : "off") } } }
                     }
             }
@@ -116,12 +120,9 @@ Item {
                                         Icon { anchors.centerIn: parent; name: "text" } }
                             Text { x: 56; y: 10; text: Tr.t("Text and button size"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
                             Text { x: 56; y: 28; text: Tr.t("Also with Ctrl and the mouse wheel. Ctrl 0 brings the normal size back."); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.3 }
-                            SliderRow { x: 56; y: 46; width: parent.width - 72; unit: "%"; from: backend.uiScales[0]; to: backend.uiScales[backend.uiScales.length - 1]; step: 1
+                            SliderRow { x: 56; y: 46; width: parent.width - 72; unit: "%"; from: backend.uiScales[0]; to: backend.uiScales[backend.uiScales.length - 1]; step: backend.uiScales[1] - backend.uiScales[0]
                                         value: page.pend || page.s.ui_scale
-                                        onMoved: function (v) {          // the nearest size; applied when the pointer rests (the window is laid out again)
-                                            var best = backend.uiScales[0]
-                                            for (var i = 0; i < backend.uiScales.length; ++i) if (Math.abs(backend.uiScales[i] - v) < Math.abs(best - v)) best = backend.uiScales[i]
-                                            page.pend = best; sizeT.restart() } }
+                                        onMoved: function (v) { page.pend = v; sizeT.restart() } }      // applied when the pointer rests (the window is laid out again)
                         }
                     }
                     ListGroup {

@@ -19,6 +19,7 @@ PAGES = ("diag", "opt", "storage", "reports", "sessions", "cooling")
 
 
 class Tools(QObject):
+    EVERY_MS, SOON_MS = 600, 100        # how often an open page looks; SOON: a switch of the Optimizer was pressed
     diagChanged = Signal()
     optChanged = Signal()
     storageChanged = Signal()
@@ -32,7 +33,7 @@ class Tools(QObject):
         self._state = {p: {} for p in PAGES}
         self._sig = {}
         self._timer = QTimer(self)
-        self._timer.setInterval(600)
+        self._timer.setInterval(self.EVERY_MS)
         self._timer.timeout.connect(self._poll)
         QTimer.singleShot(2000, self, self._warm)      # after the opening: the first visit to Sessions finds its list ready
 
@@ -315,6 +316,10 @@ class Tools(QObject):
         try:
             if name == "cooling":
                 self._poll_pre()
+            # a change of the Optimizer takes a few ms: its switches must not stand grey until the next slow look
+            every = self.SOON_MS if name == "opt" and self._b.optimizer.busy else self.EVERY_MS
+            if self._timer.interval() != every:
+                self._timer.setInterval(every)
             sig = self._signature(name)
             if self._sig.get(name) == sig:
                 return
@@ -540,15 +545,13 @@ class Tools(QObject):
     @Slot(str, result=str)
     def sessionImagePath(self, game):
         """Where a shared picture goes: Pictures\\Lmonitor\\<game> <date>.png"""
-        import re
-        import time as _t
         pics = os.path.join(os.path.expanduser("~"), "Pictures", "Lmonitor")
         try:
             os.makedirs(pics, exist_ok=True)
         except OSError:
             pics = os.path.join(os.path.expanduser("~"), "Desktop")
         safe = re.sub(r'[\\/:*?"<>|]+', "_", game or "session")[:60].strip() or "session"
-        return os.path.join(pics, "%s %s.png" % (safe, _t.strftime("%Y-%m-%d %H-%M-%S")))
+        return os.path.join(pics, "%s %s.png" % (safe, time.strftime("%Y-%m-%d %H-%M-%S")))
 
     @Slot(int, result=str)
     def sessionAiExport(self, sid):
@@ -561,13 +564,7 @@ class Tools(QObject):
 
     @Slot(str)
     def showFile(self, path):
-        """Open Explorer with the file selected."""
-        import subprocess
-        try:
-            if os.path.exists(path):
-                subprocess.Popen([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe"), "/select,", os.path.normpath(path)])
-        except Exception:
-            Logger.error("show file")
+        WinApi.show_file(path)
 
     @Slot("QVariantList")
     def sessionsDelete(self, ids):

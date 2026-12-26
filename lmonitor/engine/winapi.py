@@ -120,6 +120,50 @@ class WinApi:
             Logger.error("open target")
             return False
 
+    @staticmethod
+    def show_file(path):
+        """Open Explorer with this file or folder selected. -> is it there?"""
+        if not path or not os.path.exists(path):
+            return False
+        try:
+            subprocess.Popen([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe"), "/select,", os.path.normpath(path)])
+        except Exception:
+            Logger.error("show in explorer")
+        return True
+
+    @staticmethod
+    def bin_room(path):
+        """The biggest file the Recycle Bin of this drive takes, in bytes. 0 = the bin is switched off there;
+        None = Windows does not say. (What is bigger, Windows deletes for good instead.)"""
+        try:
+            import winreg
+            root = os.path.splitdrive(os.path.abspath(path))[0] + "\\"
+            buf = ctypes.create_unicode_buffer(64)
+            if not ctypes.windll.kernel32.GetVolumeNameForVolumeMountPointW(root, buf, 64):
+                return None
+            vol = re.search(r"\{[0-9a-fA-F-]+\}", buf.value).group(0)
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume" + "\\" + vol) as k:
+                if winreg.QueryValueEx(k, "NukeOnDelete")[0]:
+                    return 0
+                return int(winreg.QueryValueEx(k, "MaxCapacity")[0]) * 1024 ** 2
+        except Exception:                       # a drive whose bin was never used has no key yet
+            return None
+
+    @staticmethod
+    def to_bin(path):
+        """Move one file to the Recycle Bin. If Windows could only delete it for good, Windows itself asks first. -> done?"""
+        class Op(ctypes.Structure):
+            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR), ("pTo", wintypes.LPCWSTR),
+                        ("fFlags", ctypes.c_ushort), ("aborted", wintypes.BOOL), ("maps", ctypes.c_void_p), ("title", wintypes.LPCWSTR)]
+        buf = ctypes.create_unicode_buffer(os.path.abspath(path) + "\0")        # the list ends with two zeros
+        # delete; to the bin, no "are you sure" (the page asked), but a warning before anything is destroyed; one file, no error boxes
+        op = Op(None, 3, ctypes.cast(buf, wintypes.LPCWSTR), None, 0x0040 | 0x0010 | 0x4000 | 0x0004 | 0x0400, False, None, None)
+        ctypes.windll.ole32.CoInitializeEx(None, 2)
+        try:
+            return ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) == 0 and not op.aborted
+        finally:
+            ctypes.windll.ole32.CoUninitialize()
+
     @classmethod
     def key_down(cls, vk):
         """Is this key held down right now (works while a game has focus)?"""

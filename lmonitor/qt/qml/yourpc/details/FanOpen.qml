@@ -130,7 +130,6 @@ Item {
         }
     }
     component Layer: Item {
-        id: la
         property int n: 0
         property real k: 0                                  // 0 = together .. 1 = apart
         property real rest: 0

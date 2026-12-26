@@ -392,11 +392,11 @@ def sys32(name):
 PS_UTF8 = "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);"
 
 
-def powershell(script, timeout=12, env=None, strict=False):
+def powershell(script, timeout=12, strict=False):
     """Run a fixed script without a window. -> its text output. strict: a script that failed without an answer raises
     (nothing found and could not look are not the same)."""
     r = subprocess.run([sys32("powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", PS_UTF8 + script],
-                       capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=env,
+                       capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout,
                        creationflags=0x08000000 if os.name == "nt" else 0)
     out = r.stdout.decode("utf-8", "replace").strip()
     if strict and r.returncode and not out:

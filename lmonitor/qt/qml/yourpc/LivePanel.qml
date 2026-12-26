@@ -135,7 +135,6 @@ Item {
         Text { anchors.right: parent.right; text: "\u2191 " + parent.b; color: Tokens.orange; font.family: Tokens.font; font.pointSize: 8.1; font.weight: Font.Bold }
     }
     Flickable {
-        id: flick
         anchors.fill: parent; contentHeight: col.height; clip: true
         interactive: !lp.wide && contentHeight > height; boundsBehavior: Flickable.StopAtBounds
         Column {

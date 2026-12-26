@@ -65,7 +65,7 @@ Item {
         property bool fit: false
         property real floorTop: 0
         signal clicked()
-        Text { id: wt; x: 20; y: 16; text: Tr.t(wd.title); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold }
+        Text { x: 20; y: 16; text: Tr.t(wd.title); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9; font.weight: Font.DemiBold }
         Row { anchors.right: parent.right; anchors.rightMargin: 20; y: 15; spacing: 18
               Repeater { model: wd.keys.length
                          Row { spacing: 7

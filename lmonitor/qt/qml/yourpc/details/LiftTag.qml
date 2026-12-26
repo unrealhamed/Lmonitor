@@ -4,7 +4,6 @@ import "../parts"
 
 // The words beside one layer of an opened part (Opened.qml).
 DLabel {
-    id: tag
     property var op
     property int i: 0                       // its place in op.ys
     property bool mine: true
