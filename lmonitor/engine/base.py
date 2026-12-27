@@ -292,7 +292,7 @@ class Thresholds:
     # Load (1.43.0, user): red at most, dark red is only for temperatures. mem (RAM, VRAM, swap): half full is normal, so it
     # speaks up only when little is left
     USE = {"cpu": ((80, Theme.RED), (55, Theme.YELLOW)), "gpu": ((85, Theme.RED), (60, Theme.YELLOW))}       # 1.44.0 (user)
-    MEM = ((93, Theme.RED), (85, Theme.YELLOW))
+    MEM = ((90, Theme.RED), (75, Theme.YELLOW))        # 1.44.0 (user): was 93 / 85
     VRAM = ((95, Theme.RED), (90, Theme.YELLOW))        # 1.44.0 (user): games fill it on purpose, 90 % of 8 GB at a smooth 60 FPS
 
     @staticmethod

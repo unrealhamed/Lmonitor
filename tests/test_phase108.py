@@ -127,7 +127,7 @@ chk("graphics card: 64 / 65 / 75 / 80 °C (1.44.0)", [Th.temp(v, "gpu") for v in
 chk("the colour of the number that is written: 69.6 is 70", Th.temp(69.6) == Y and Th.temp(69.4) == W and Th.use(79.6) == D)
 chk("processor load: 54 / 55 / 79 / 80 / 100 %, never dark red", [Th.use(v) for v in (54, 55, 79, 80, 100)] == [W, Y, Y, D, D])
 chk("graphics card load: 59 / 60 / 84 / 85 / 100 %, never dark red", [Th.use(v, "gpu") for v in (59, 60, 84, 85, 100)] == [W, Y, Y, D, D])
-chk("memory: 84 / 85 / 93 / 100 %, never dark red", [Th.mem(v) for v in (84, 85, 93, 100)] == [W, Y, D, D])
+chk("memory: 74 / 75 / 90 / 100 %, never dark red", [Th.mem(v) for v in (74, 75, 90, 100)] == [W, Y, D, D])
 chk("VRAM: 89 / 90 / 94 / 95 %, never dark red (1.44.0)", [Th.vram(v) for v in (89, 90, 94, 95)] == [W, Y, Y, D] and open(_os.path.join(ROOT, "lmonitor", "engine", "telemetry.py"), encoding="utf-8").read().count("Thresholds.vram(") == 2)
 from lmonitor.qt.overlay import keep_inside
 two = (0, 0, 1920, 1080), (-2560, -200, 0, 1240)          # a second, bigger monitor on the left
