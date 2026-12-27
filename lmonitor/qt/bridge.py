@@ -149,8 +149,7 @@ class Bridge(QObject):
         self._b.net_meter.start()               # Network usage: the hours Windows has not written yet
         self._trim_timer.start()
         self._sweep_timer.start()
-        for ms in self.FONTS_AT_MS:
-            QTimer.singleShot(ms, self, self._drop_fonts)
+        self._fonts_soon()
         if not self._ui_visible:                # started at sign-in, only the tray
             QTimer.singleShot(20000, self._trim)
         self.checkUpdate()
@@ -787,6 +786,7 @@ class Bridge(QObject):
                 if shown:
                     wait = min(wait, max(0.01, next_bar - time.monotonic()))
                 b.graph_fast = self._graph_fast and self._ui_visible and not self._covered
+                b.graph_away = self._away
                 if shown or hud or b.graph_fast:
                     b.fps._show_t = time.time()         # somebody sees the frames: they are asked for quickly
                 if hud or b.graph_fast:
@@ -794,7 +794,7 @@ class Bridge(QObject):
                     # once a second, or 4x a second in real time
                     ticked, live = b.hud_tick(), None
                     if ticked:
-                        if b.graph_fast and (not self._away or now - self._live_t >= 0.95):      # away: all 4 readings are kept, the window gets them once a second
+                        if b.graph_fast and (not self._away or now - self._live_t >= 0.95):      # away (with a real-time graph overlay on): the window gets them once a second
                             live, self._live_t = b.live_view(), now
                     if live is not None or (ticked and hud):
                         self._hud_sampled.emit({"views": b.hud_views() if hud else None, "live": live})
@@ -1609,6 +1609,7 @@ class Bridge(QObject):
             if visible:
                 self._wake.set()
                 self._trim_once.stop()
+                self._fonts_soon()               # drawn again after a while: the fonts came back with it (750 MB, seen 2026-12-27)
             else:
                 self._trim_once.start()          # closed / minimized: give the RAM back
 
@@ -1632,7 +1633,11 @@ class Bridge(QObject):
             return
         self.collect()
 
-    FONTS_AT_MS = (5000, 15000, 45000)           # after the start: by then the window and the overlay have their texts
+    FONTS_AT_MS = (5000, 15000, 45000)           # after the start / the window came back: by then the texts are drawn
+
+    def _fonts_soon(self):
+        for ms in self.FONTS_AT_MS:
+            QTimer.singleShot(ms, self, self._drop_fonts)
 
     def _drop_fonts(self):
         """The fonts Qt opened and nobody reads leave the RAM (WinApi.release_fonts, ~35 ms on a thread of its own)."""

@@ -108,6 +108,8 @@ chk("QML's used-up memory is collected while something is drawn", _swept(True) =
 chk("nothing to collect in the tray alone", _swept(False) == 0 and not _later)
 chk("never in the middle of a movement: a little later", _swept(True, ago=0.0) == 0 and len(_later) == 1 and _later[0] > 500)
 chk("the engine is given to the bridge", "bridge.collect = engine.collectGarbage" in read("lmonitor", "qt", "app.py") and "self._sweep_timer.start()" in br)
+chk("the fonts leave again each time the window comes back", br.count("self._fonts_soon()") == 2
+    and "self._trim_once.stop()\n                self._fonts_soon()" in br)
 chk("version 1.19.1 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 19, 1))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

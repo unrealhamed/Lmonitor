@@ -234,11 +234,11 @@ Window {
     Binding { target: Tokens; property: "brands"; value: backend.brands }          // the makers' colours of this PC's processor and graphics card
     Binding { target: Clock; property: "lowEnd"; value: backend.lowEnd === true }
     Binding { target: Clock; property: "calm"; value: win.calm }
-    // 1.44.0: nobody works with this window: another program has the focus and the pointer has not moved over it for 5 s
+    // 1.44.0: nobody works with this window: another program has the focus and the pointer has not moved over it for 1.5 s
     property bool away: false
     function here() { away = false; if (active) leave.stop(); else leave.restart() }
     onActiveChanged: here()
-    Timer { id: leave; interval: 5000; onTriggered: win.away = !win.active }
+    Timer { id: leave; interval: 1500; onTriggered: win.away = !win.active }
     Binding { target: Clock; property: "away"; value: win.away }
     onAwayChanged: backend.setAway(away)
     Connections { target: backend; function onTouched() { win.here() } }

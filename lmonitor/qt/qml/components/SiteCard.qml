@@ -15,7 +15,7 @@ Item {
     width: parent ? parent.width : 460; height: Math.round(box.height * k)
     visible: k > 0; opacity: k; clip: k < 1
     property real t: 0                            // s; the border goes round in 6, the light passes every 3.5
-    Timer { interval: 33; repeat: true; running: root.open && root.visible && root.live && !Motion.still; onTriggered: root.t = (root.t + 0.033) % 42 }
+    Timer { interval: 33; repeat: true; running: root.open && root.visible && root.live && !Motion.still && !Motion.resting; onTriggered: root.t = (root.t + 0.033) % 42 }
     readonly property color ca: Tokens.logoA
     readonly property color cb: Tokens.logoB
 

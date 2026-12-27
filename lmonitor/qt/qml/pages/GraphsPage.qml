@@ -13,7 +13,8 @@ Item {
     id: page
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
     readonly property var ranges: [{s: 0, n: "Real time"}, {s: 60, n: "1 min"}]
-    readonly property int secs: backend.settings.graph_secs === 60 ? 60 : 0
+    // another program in front: the 1-minute chart, one step a second; the choice itself is kept and comes back with the window
+    readonly property int secs: backend.settings.graph_secs === 60 || Clock.away ? 60 : 0
     readonly property int rangeIndex: secs === 60 ? 1 : 0
     readonly property real slotMs: d.slot_ms || 1000
     readonly property int points: d.points || 60

@@ -1858,6 +1858,7 @@ class Backend:
         return any(k in ("fps", "ft") for p in self._hud_active() for k in self.settings[p + "items"])
 
     graph_fast = False                  # a page of the window shows real-time charts
+    graph_away = False                  # ... but another program is in front: once a second is enough (user, 2026-12-27)
 
     def hud_realtime(self):
         """Are fast readings (4 a second) needed now?"""
@@ -1865,7 +1866,7 @@ class Backend:
 
     def hud_period(self):
         """Seconds between two graph-overlay readings."""
-        if not self.hud_realtime():
+        if not self.hud_realtime() or (self.graph_away and not any(self.settings[p + "window"] == 0 for p in self._hud_active())):
             return 1.0
         return Hud.FPS_PERIOD if self._fps_charted() else Hud.REALTIME_PERIOD
 

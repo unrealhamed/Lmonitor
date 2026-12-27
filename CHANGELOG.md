@@ -6,7 +6,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Overlay: Simple, Custom and Dashboard each keep their own place (the graph always did). Drag one to a corner, pick another look and come back: it is still there
 - Overlay: picking another look on the Overlay page is smooth: the card answers at once, the old settings fade out and the new ones rise in
 - Much lighter Dashboard overlay, just as smooth: everything on it moves together, in even steps, instead of each part drawing its own picture
-- Lighter beside the clock and behind other programs: after five seconds without the window in front, fans and lines rest and the numbers renew once a second. A click, a key or the pointer brings all back
+- Lighter beside the clock and behind other programs: 1.5 seconds after another program came in front, fans and lines rest, the sensors are read once a second instead of four times and a real-time chart shows its 1-minute view. A click, a key or the pointer brings all back
 - A required update that downloads slowly or fails now says so in plain words and offers the website; the download itself goes on
 - Overlay, Custom and Dashboard: temperatures change colour a little earlier (processor 70 / 85 / 90 °C, graphics card 65 / 75 / 80 °C), also on the app's pages. Load: processor from 55 % yellow and 80 % red, graphics card from 60 % and 85 %. RAM from 75 % and 90 %, VRAM from 90 % and 95 %: games fill it on purpose. The dark red of a very hot part is lighter and easier to read
 - Less RAM while the window is open: Windows' own fonts for other languages no longer stay in memory (about 385 MB of 840 on our test laptop)

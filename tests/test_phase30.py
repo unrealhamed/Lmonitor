@@ -50,6 +50,15 @@ chk("both carry the scroll data", all(k in rt and k in m1 for k in ("end_ms", "e
 chk("fast readings only while a real-time chart is on screen", b.hud_realtime() is False)
 b.graph_fast = True
 chk("...then 4 readings a second", b.hud_realtime() and b.hud_period() == 0.25)
+b.graph_away = True                                    # 1.44.0: another program is in front
+one = b.hud_period()
+b.settings["hud_on"], b.settings["hud_window"] = True, 0
+over = b.hud_period()
+b.settings["hud_window"] = 60
+chk("behind another program: once a second", one == 1.0 and b.hud_period() == 1.0)
+chk("... but a real-time graph overlay keeps its 4 readings", over < 0.5 or not b._hud_active())
+b.settings["hud_on"], b.settings["hud_window"], b.graph_away = False, 0, False
+chk("in front again: 4 readings at once", b.hud_period() == 0.25)
 b.graph_fast = False
 
 br = read("lmonitor", "qt", "bridge.py")
@@ -58,6 +67,8 @@ chk("fast readings stop when the window is hidden or a game covers it",
 main = read("lmonitor", "qt", "qml", "Main.qml")
 chk("leaving the chart pages stops the fast readings", "backend.setGraphFast(pages[page].live === true)" in main)
 gp = read("lmonitor", "qt", "qml", "pages", "GraphsPage.qml")
+chk("behind another program: the 1-minute chart, the saved choice untouched", "graph_secs === 60 || Clock.away ? 60 : 0" in gp and gp.count('setSetting("graph_secs"') == 1)
+chk("it rests after 1.5 s and tells the readings", "id: leave; interval: 1500" in main and "b.graph_away = self._away" in br)
 chk("Graphs page: real time and 1 minute only", '[{s: 0, n: "Real time"}, {s: 60, n: "1 min"}]' in gp and "5 min" not in gp)
 chk("every page with live charts gets 4 readings a second", all(re.search(r'label: "%s"[^}]*live: true' % p, main) for p in ("Your PC", "Classic", "Graphs", "Network usage")))
 hp = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")

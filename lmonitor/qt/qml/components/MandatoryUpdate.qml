@@ -36,7 +36,7 @@ Item {
                         smooth: true; mipmap: true
                         transform: Scale { origin.x: 32; xScale: Tr.rtl ? -1 : 1 }
                                         SequentialAnimation on rotation {
-                            running: mu.visible && !mu.busy && !Motion.still; loops: Animation.Infinite
+                            running: mu.visible && !mu.busy && !Motion.still && !Motion.resting; loops: Animation.Infinite
                             PauseAnimation { duration: 2600 }
                             NumberAnimation { to: -8; duration: 120 } NumberAnimation { to: 8; duration: 160 }
                             NumberAnimation { to: -4; duration: 140 } NumberAnimation { to: 0; duration: 120 }
