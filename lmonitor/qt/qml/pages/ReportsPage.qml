@@ -368,7 +368,9 @@ Item {
         property color color: Tokens.accent
         property string unit: ""
         readonly property bool none: values.length < 2       // no games yet: the empty places of the columns to come
-        readonly property real step: width / Math.max(1, none ? 10 : values.length)
+        readonly property int places: Math.max(10, values.length)      // always as many: two games stand side by side at the right, not each in the middle of half the card
+        readonly property int empty: none ? places : places - values.length
+        readonly property real step: width / places
         function ref(i) { return i >= 0 && refs[i] ? refs[i] : null }
         readonly property int lit: page.gameAt >= 0 ? page.gameAt : page.gameSel
         readonly property var litRef: { for (var i = 0; i < refs.length; ++i) if (refs[i] && refs[i].id === lit) return refs[i]; return null }
@@ -393,7 +395,7 @@ Item {
                 readonly property var ref: gm.ref(index)
                 readonly property bool on: !!ref && ref.id === gm.lit
                 readonly property bool strong: gm.litRef ? on : last      // one column at a time carries the full colour
-                x: (Tr.rtl ? gm.values.length - 1 - index : index) * gm.step; width: gm.step; height: gm.height - 18
+                x: (Tr.rtl ? gm.values.length - 1 - index : gm.empty + index) * gm.step; width: gm.step; height: gm.height - 18
                 Rectangle { id: colR; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; radius: Math.min(5, width / 3)
                             width: Math.min(40, parent.width - 5) + (gcol.on ? Math.min(6, parent.width - 1 - Math.min(40, parent.width - 5)) : 0)
                             height: Math.max(3, (parent.height - 16) * Math.min(100, modelData) / 100)
@@ -413,8 +415,8 @@ Item {
         Text { objectName: "gamesNote"; anchors.bottom: parent.bottom; width: parent.width; elide: Text.ElideRight; color: gm.litRef ? Tokens.sub : Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8
                text: gm.none ? Tr.t("The graph grows as you play.") : gm.litRef ? Tr.line("\u2068" + gm.litRef.name + "\u2069  ·  " + Tr.t(gm.litRef.when)) : Tr.t("Each column is one game. Click one to open it.") }
         Repeater {
-            model: gm.none ? 10 : 0
-            Rectangle { x: index * gm.step + (gm.step - width) / 2; y: gm.height - 18 - height; width: Math.min(40, gm.step - 5); height: Math.max(3, (gm.height - 34) * 0.6); radius: Math.min(5, width / 3)
+            model: gm.empty
+            Rectangle { x: (Tr.rtl ? gm.places - 1 - index : index) * gm.step + (gm.step - width) / 2; y: gm.height - 18 - height; width: Math.min(40, gm.step - 5); height: Math.max(3, (gm.height - 34) * 0.6); radius: Math.min(5, width / 3)
                         color: Tokens.track; opacity: 0.5 }
         }
     }

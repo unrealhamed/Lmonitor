@@ -72,6 +72,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Optimizer: a switch answers about three times sooner after a click
 - Settings: the arrow keys change the text and button size; pressing "Start with Windows" on and off quickly ends as the last press; the start animation does not play in Lite mode or Power saver
 - About: "Delete my history" says so when a part of it could not be deleted
+- PC check: with only a few games, their columns stand side by side, the newest at the right, and the places of the games to come are shown
 
 ## 1.43.0
 - Overlays: one design for all of them, dark glass with small bold labels. When a part gets very hot (processor from 85 °C, graphics card
