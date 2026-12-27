@@ -4,8 +4,8 @@ What changed in each version of Lmonitor, newest first, in short.
 
 ## 1.44.0
 - Overlay: Simple, Custom and Dashboard each keep their own place (the graph always did). Drag one to a corner, pick another look and come back: it is still there
-- Overlay: picking another look on the Overlay page is smooth; the settings under it no longer stand still for a moment
-- Much lighter Dashboard overlay: everything on it moves in one step, about 30 times a second instead of 80
+- Overlay: picking another look on the Overlay page is smooth: the card answers at once, the old settings fade out and the new ones rise in
+- Much lighter Dashboard overlay, just as smooth: everything on it moves together, in even steps, instead of each part drawing its own picture
 - Lighter beside the clock and behind other programs: after five seconds without the window in front, fans and lines rest and the numbers renew once a second. A click, a key or the pointer brings all back
 - A required update that downloads slowly or fails now says so in plain words and offers the website; the download itself goes on
 - F11 back to a maximized window no longer jumps to a small one first; a minimized full-size window comes back full-size from the tray

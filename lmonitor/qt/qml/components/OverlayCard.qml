@@ -105,7 +105,7 @@ Item {
     }
 
     // The rings glide to each new reading in about half a second, and rest until the next one. The rings and the line take their
-    // steps together: in the overlay's window from its one beat (`paced`), about 30 pictures a second instead of 80 (1.44.0).
+    // steps together: in the overlay's window from its one beat (`paced`) (1.44.0).
     property bool paced: false
     property bool gliding: false
     property bool again: false                  // a ring is still on its way
@@ -121,9 +121,9 @@ Item {
         readonly property real aim: v === null ? 0 : Math.max(0, Math.min(1, v / 100))
         property real shown: 0
         Component.onCompleted: shown = aim
-        // no game open: a small change is taken in one step. The loads of a resting PC change a little every second, and gliding there
-        // drew the card nearly without a pause all day (1.44.0)
-        onAimChanged: if (card.still || Motion.still || Motion.reduced || (!card.game && Math.abs(aim - shown) < 0.12)) shown = aim; else card.gliding = true
+        // a change too small to see is taken in one step: the loads of a resting PC tremble every second, and gliding there drew the
+        // card nearly without a pause all day (1.44.0)
+        onAimChanged: if (card.still || Motion.still || Motion.reduced || (!card.game && Math.abs(aim - shown) < 0.015)) shown = aim; else card.gliding = true
         Connections {
             target: card
             function onTurn(dt) {

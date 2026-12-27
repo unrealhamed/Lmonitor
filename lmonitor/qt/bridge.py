@@ -1352,12 +1352,13 @@ class Bridge(QObject):
 
     gate = None                                  # qt/gate.py, set by qt/app.py: one picture for each beat
     ov_gate = None                               # the same for the window of the bar / the dashboard
-    _step, _slow, _ov_slow = 16, 0, 0
+    _step, _slow = 16, 0
 
     def _gate_step(self):
-        for g, slow in ((self.gate, self._slow), (self.ov_gate, self._ov_slow)):
-            if g is not None:
-                g.step = slow or self._step
+        if self.gate is not None:
+            self.gate.step = self._slow or self._step
+        if self.ov_gate is not None:
+            self.ov_gate.step = self._step
 
     slowBeat = Signal()
     touched = Signal()                           # from qt/gate.py
@@ -1377,24 +1378,6 @@ class Bridge(QObject):
         else:
             self._beat.stop()
     _beat = None
-
-    overlayBeat = Signal()
-    _ov_beat = None
-
-    @Slot(float)
-    def setOverlayBeat(self, hz):
-        """The beat of what moves on the bar / the dashboard (OverlayWindow.qml), on a screen of hz refreshes a second; 0 = stop."""
-        from lmonitor.qt import pace
-        if self._ov_beat is None:
-            self._ov_beat = QTimer(self)
-            self._ov_beat.setTimerType(Qt.TimerType.PreciseTimer)
-            self._ov_beat.timeout.connect(self.overlayBeat)
-        self._ov_slow = pace.slow_ms(hz) if hz > 0 else 0
-        self._gate_step()
-        if hz > 0:
-            self._ov_beat.start(self._ov_slow)
-        else:
-            self._ov_beat.stop()
 
     def calm(self):
         """Nothing moves by itself: Lite mode, Animations > Power saver, or switched off in Windows (Main.qml's `calm`)."""

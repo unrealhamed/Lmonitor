@@ -41,25 +41,20 @@ Window {
         target: backend
         function onSettingsChanged() { w.fit() }
     }
-    // 1.44.0: one beat for all that moves here, about 30 a second (qt/bridge.py setOverlayBeat): the line, the rings and a new reading
-    // share one picture. Before, each asked for its own: 80 pictures a second for the dashboard in a game.
+    // 1.44.0: one beat for all that moves here, the app's own (qt/pace.py): the line, the rings and a new reading share one picture
+    // (with qt/gate.py). Before, each asked for its own: 80 pictures a second for the dashboard in a game. About 30 a second
+    // costs a little less, but the line slid in visible steps (user, 2026-12-27).
     property var view: backend.overlay       // the reading that is shown
     property var next: null                  // one that waits for the next beat
     readonly property bool sliding: visible && bar !== null && bar.sliding === true
-    property real beatAt: 0
     function take(v) { next = null; view = v }
-    onSlidingChanged: { beatAt = 0; backend.setOverlayBeat(sliding ? w.screen.refreshRate || 60 : 0); if (!sliding && next) take(next) }
+    onSlidingChanged: if (!sliding && next) take(next)
+    FrameAnimation { running: w.sliding; onTriggered: { if (w.next) w.take(w.next); if (w.sliding) w.bar.beat(frameTime) } }
     Connections {
         target: backend
         function onOverlayChanged() {
             var v = backend.overlay
             if (w.sliding && !!v.card === !!w.view.card && v.simple === w.view.simple) w.next = v; else w.take(v)       // another look: at once
-        }
-        function onOverlayBeat() {
-            var t = Date.now(), dt = w.beatAt ? (t - w.beatAt) / 1000 : 0.033
-            w.beatAt = t
-            if (w.next) w.take(w.next)
-            if (w.sliding) w.bar.beat(dt)
         }
     }
     Component.onCompleted: fit()

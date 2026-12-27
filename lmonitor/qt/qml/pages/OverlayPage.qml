@@ -19,6 +19,17 @@ Item {
     readonly property var column: { var o = s, r = {}; for (var k in o) r[k] = o[k]; r.layout = "v"; return r }
     readonly property string look: backend.overlayPreset           // "minimal" / "custom" / "card" / "graph"
     readonly property bool isGraph: look === "graph"
+    // 1.44.0: a pick shows on its card at once, the settings of the old look fade out, and only then the look is changed: that builds the
+    // new overlay on the screen and holds the window for 40 to 80 ms. Nothing moves in that moment, so it is not seen.
+    property string wanted: ""
+    readonly property string picked: wanted !== "" ? wanted : look
+    function pickLook(key) {
+        if (key === picked) return
+        wanted = key
+        if (Motion.still) change(); else { swapIn.stop(); fadeOut.restart() }
+    }
+    function change() { var k = wanted; if (k !== "" && k !== look) backend.setOverlayPreset(k); else swapIn.restart(); wanted = "" }
+    Component.onDestruction: if (wanted !== "" && wanted !== look) backend.setOverlayPreset(wanted)       // left in the middle of it
     readonly property var h: backend.hudStyles[0] || ({})
     readonly property var place: backend.overlayPlace
     readonly property var places: backend.overlayPlaces            // each look rests at its own place
@@ -168,9 +179,9 @@ Item {
                     Item {
                         id: tile
                         objectName: "preset_" + modelData.key
-                        readonly property bool on: page.look === modelData.key
+                        readonly property bool on: page.picked === modelData.key
                         width: tiles.w; height: scene.height + 76
-                        function pick() { if (!on) backend.setOverlayPreset(modelData.key) }
+                        function pick() { page.pickLook(modelData.key) }
                         activeFocusOnTab: true
                         Accessible.role: Accessible.RadioButton; Accessible.checked: on; Accessible.name: Tr.t(modelData.title)
                         Keys.onSpacePressed: pick()
@@ -180,7 +191,7 @@ Item {
                         Behavior on scale { NumberAnimation { duration: Motion.ms(140) } }
                         Glass { anchors.fill: parent; radius: 14; line: tma.containsMouse && !tile.on ? Tokens.lineStrong : Tokens.line }
                         Rectangle { anchors.fill: parent; radius: 14; color: Tokens.accentA(0.10); border.width: 2; border.color: Tokens.accent; opacity: tile.on ? 1 : 0
-                                    Behavior on opacity { NumberAnimation { duration: Motion.ms(220) } } }
+                                    Behavior on opacity { NumberAnimation { duration: Motion.ms(130) } } }
                         ScenePreview {               // the whole overlay, as big as the picture allows
                             id: scene
                             shared: index > 0; picture: index > 0 ? page.picture : null       // one picture, painted once for all four
@@ -196,7 +207,7 @@ Item {
                             anchors.right: parent.right; anchors.rightMargin: 14; y: scene.y + scene.height + 12; width: 20; height: 20; radius: 10; color: Tokens.accent
                             opacity: tile.on ? 1 : 0; scale: tile.on ? 1 : 0.4
                             Behavior on opacity { NumberAnimation { duration: Motion.ms(160) } }
-                            Behavior on scale { NumberAnimation { duration: Motion.ms(320); easing.type: Easing.OutBack } }
+                            Behavior on scale { NumberAnimation { duration: Motion.ms(140); easing.type: Easing.OutCubic } }
                             Icon { anchors.centerIn: parent; name: "check"; size: 12; stroke: 3; color: Tokens.accentText }
                         }
                         Text { x: 14; y: scene.y + scene.height + 9; text: Tr.t(modelData.title); color: tile.on ? Tokens.accent : Tokens.text
@@ -218,8 +229,21 @@ Item {
                 transform: Translate { y: work.lift }
                 ParallelAnimation {              // the new settings rise softly into their place
                     id: swapIn
-                    NumberAnimation { target: work; property: "opacity"; from: Motion.still ? 1 : 0; to: 1; duration: Motion.ms(260); easing.type: Easing.OutCubic }
-                    NumberAnimation { target: work; property: "lift"; from: Motion.still ? 0 : 14; to: 0; duration: Motion.ms(340); easing.type: Easing.OutCubic }
+                    onStarted: if (!Motion.still) { work.opacity = 0; work.lift = 14 }
+                    // (a short rest first: the picture with the new cards is drawn while they are still out of sight)
+                    SequentialAnimation {
+                        PauseAnimation { duration: Motion.ms(50) }
+                        ParallelAnimation {
+                            NumberAnimation { target: work; property: "opacity"; to: 1; duration: Motion.ms(220); easing.type: Easing.OutCubic }
+                            NumberAnimation { target: work; property: "lift"; to: 0; duration: Motion.ms(300); easing.type: Easing.OutCubic }
+                        }
+                    }
+                }
+                SequentialAnimation {            // the old ones out, then the change; a second click on the way starts the wait again
+                    id: fadeOut
+                    NumberAnimation { target: work; property: "opacity"; to: 0; duration: Motion.ms(110); easing.type: Easing.OutQuad }
+                    PauseAnimation { duration: 40 }        // the card's own movement (130 ms) is over too
+                    ScriptAction { script: page.change() }
                 }
                 Connections { target: page; function onLookChanged() { swapIn.restart() } }
 
