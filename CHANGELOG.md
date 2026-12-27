@@ -31,7 +31,6 @@ What changed in each version of Lmonitor, newest first, in short.
 - PC check: a processor or graphics card that gets hot in the cooling test is no longer an "A" only because games are fine; the card says so
 - PC check: after a cooling test tagged "After cleaning", "After service" or "New thermal paste", only what came later counts for the heat
 - PC check: each card says from which day its last game and its last cooling test are; a click opens them. Older than two months is marked as old
-- Home: while nothing is touched, the drawing moves about 30 times a second instead of up to 60. The full speed comes back as soon as the pointer moves or a part is opened
 - The first opening of a page is quicker: it is read ahead while the pointer rests on its name
 - With the start animation off, the app no longer reads what only that animation shows
 - Lighter Overlay page: only the picked look's settings are built, the previews share one background picture, and a change (a slider, a switch) takes about a third of the work.
