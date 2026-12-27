@@ -63,11 +63,21 @@ for _ in range(40):
 chk("they come out of the vent and stay within its reach", all((100 - w[2]) < 46 and 80 < w[1] < 230 if w[0] == 0 else (w[1] - 300) < 25 and 100 < w[2] < 225 for w in far))
 chk("nothing new is made while it runs", state()["items"] == a["items"])
 chk("30 steps a second at most", call("steps", 72, 1 / 72) <= 30 and call("steps", 48, 1 / 48) <= 30)
-n = {}
-for k in (0.33, 0.5, 0.75):
+n, out = {}, {}
+for k in (0.25, 0.42, 0.58, 0.75, 0.92):              # 1500, 2500, 3500, 4500, 5500 rpm of 6000
     call("set", k); call("run", 200, 1 / 48)
-    n[k] = sum(len(seen(state())) for _ in range(30) if call("run", 5, 1 / 48) or True)
-chk("2000, 3000 and 4500 rpm of 6000 look different (user, 2026-12-28)", n[0.5] > 1.3 * n[0.33] and n[0.75] > 1.3 * n[0.5])
+    n[k], out[k], was = 0, 0, {}
+    for _ in range(240):                               # 5 seconds: how many are out, and how many new ones came
+        call("run", 1, 1 / 48)
+        w = state()["wisps"]
+        n[k] += len([x for x in w if x[3] > 0.01]) / 240
+        for i, x in enumerate(w):
+            out[k] += x[3] > 0.01 >= was.get(i, 1)
+            was[i] = x[3]
+print("      streaks out at once", {k: round(v, 1) for k, v in n.items()}, "new in 5 s", out)
+ks = sorted(n)
+chk("every step of the real fan speeds sends out more air (user, 2026-12-28)", all(out[b] > out[a] and n[b] > n[a] for a, b in zip(ks, ks[1:])))
+chk("... 4500 rpm clearly more than 1500", n[0.75] > 2 * n[0.25] and out[0.75] > 3 * out[0.25])
 call("set", 0); call("run", 400, 1 / 48)
 s = state()
 chk("a fan that stands still: nothing comes out, nothing runs", not seen(s) and not s["busy"] and not s["visible"])
