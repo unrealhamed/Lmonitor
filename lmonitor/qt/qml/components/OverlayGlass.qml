@@ -11,6 +11,7 @@ Item {
     property real radius: 12
     property real k: 1                           // the overlay's size
     property bool alarm: false
+    property bool shadow: true                   // not on the bar, Simple and Custom (user, 2026-12-28)
     property bool still: false                   // a fixed picture: no fading in
     property color warm: "#ffb14a"               // the one alarm colour: what is off right now
     readonly property real edge: Math.min(1, alpha / 0.4)
@@ -22,7 +23,7 @@ Item {
         x: -o; width: g.width + 2 * o; radius: g.radius + o; color: "transparent"; border.width: Math.max(1, o)
     }
     Repeater {                                   // the shadow, falling a little down
-        model: 5
+        model: g.shadow ? 5 : 0
         Layer { n: index + 1; of: 5; y: -o; height: g.height + 2 * o + n * 0.4 * g.k; border.color: Qt.rgba(0, 0, 0, 0.05 * g.edge) }
     }
     Item {
