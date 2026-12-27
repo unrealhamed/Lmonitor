@@ -166,23 +166,33 @@ static void draw() {
     BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     UpdateLayeredWindow(win, 0, &at, &sz, mem, &o, 0, &bf, ULW_ALPHA);
 }
+static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {     // the log says why it ended
+    if (logf_) { fprintf(logf_, "CRASH %lx at +%llx\n", (unsigned long)e->ExceptionRecord->ExceptionCode, (ULONGLONG)e->ExceptionRecord->ExceptionAddress - (ULONGLONG)GetModuleHandleW(0)); fflush(logf_); }
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_TIMER) { read(); draw(); return 0; }
     if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
     return DefWindowProcW(h, m, w, l);
 }
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR args, int) {
-    if (HWND old = FindWindowW(L"LmonitorCppSample", 0)) { PostMessageW(old, WM_CLOSE, 0, 0); return 0; }
+    if (HWND old = FindWindowW(L"LmonitorCppSample", 0)) {       // a double click on "run" is not a wish to close it
+        FILETIME a, x; DWORD p = 0; GetWindowThreadProcessId(old, &p); HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, p); GetSystemTimeAsFileTime(&x);
+        FILETIME e, k, u; bool young = h && GetProcessTimes(h, &a, &e, &k, &u) && ft(x) - ft(a) < 100000000ull;
+        if (!young) PostMessageW(old, WM_CLOSE, 0, 0);
+        return 0;
+    }
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     GdiplusStartupInput si; ULONG_PTR tok; GdiplusStartup(&tok, &si, 0);
     { FontFamily fam(L"Consolas"); adv = PX * 0.5498; }
     gpu.open(); asus = CreateFileW(L"\\\\.\\ATKACPI", GENERIC_READ | GENERIC_WRITE, 3, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    if (!wcsncmp(args, L"/log ", 5)) logf_ = _wfopen(args + 5, L"w");
+    if (!wcsncmp(args, L"/log ", 5)) { logf_ = _wfopen(args + 5, L"w"); SetUnhandledExceptionFilter(crashed); }
     frames.open(); chip.open(msr_bin, msr_end - msr_bin);
     WNDCLASSW c = {}; c.lpfnWndProc = proc; c.hInstance = hi; c.lpszClassName = L"LmonitorCppSample"; RegisterClassW(&c);
     win = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, c.lpszClassName, L"Lmonitor C++ sample", WS_POPUP, 0, 0, 1, 1, 0, 0, hi, 0);
     mem = CreateCompatibleDC(0); cpu(); read(); draw(); ShowWindow(win, SW_SHOWNOACTIVATE); SetTimer(win, 1, 1000, 0);
     MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) DispatchMessageW(&m);
+    if (logf_) { fprintf(logf_, "closed by the user\n"); fclose(logf_); }
     frames.close();
     return 0;
 }

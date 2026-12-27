@@ -50,7 +50,7 @@ struct Frames {
         static EVENT_TRACE_LOGFILEW l = {}; l.LoggerName = (LPWSTR)name(); l.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_RAW_TIMESTAMP | PROCESS_TRACE_MODE_EVENT_RECORD;
         l.EventRecordCallback = event; l.Context = this; trace = OpenTraceW(&l);
         if (trace == INVALID_PROCESSTRACE_HANDLE) { error = GetLastError(); trace = 0; close(); return false; }
-        CloseHandle(CreateThread(0, 64 << 10, run, this, STACK_SIZE_PARAM_IS_A_RESERVATION, 0)); return on = true;
+        CloseHandle(CreateThread(0, 1 << 20, run, this, STACK_SIZE_PARAM_IS_A_RESERVATION, 0)); return on = true;
     }
     void close() { Props p; fill(p); if (session) ControlTraceW(session, 0, &p.p, EVENT_TRACE_CONTROL_STOP); if (trace) CloseTrace(trace); session = trace = 0; on = false; }
     // once a second: the program in front, its busiest stream. fps < 0 = nothing to count
