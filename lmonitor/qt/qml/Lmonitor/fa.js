@@ -293,7 +293,7 @@ var strings = {
     "GPU usage (avg)": "مصرف GPU (میانگین)", "low RAM": "کم آمدن RAM",
     "GPU temperature (max)": "دمای GPU (بیشترین)", "CPU temperature (max)": "دمای CPU (بیشترین)", "not comparable": "قابل مقایسه نیست", "about the same": "تقریباً یکسان",
      "Event Log": "فهرست خطاهای ویندوز",
-    "Windows did not answer": "ویندوز جواب نداد",
+    "Windows did not answer": "ویندوز جواب نداد", "Windows did not answer in time": "ویندوز به‌موقع جواب نداد", "Lmonitor could not read this": "Lmonitor نتوانست این را بخواند",
     "This could not be checked. It does not mean something is wrong.": "این مورد بررسی نشد. معنی‌اش این نیست که مشکلی هست.",
     "Run the check again. If it stays unknown, that part of Windows may be switched off.": "دوباره بررسی کن. اگر باز هم نامعلوم ماند، شاید آن بخش ویندوز خاموش باشد.",
     "Programs that open with Windows": "برنامه‌هایی که با ویندوز باز می‌شوند", "Programs that start with Windows": "برنامه‌هایی که با ویندوز باز می‌شوند",

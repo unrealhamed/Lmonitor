@@ -350,8 +350,15 @@ class Logger:
 
     @classmethod
     def error(cls, where="", text=None):
-        """Write an error once to error.log."""
+        """Write an error once to error.log. A Windows program that answers too late (a slow or busy PC) is no fault of
+        Lmonitor: one line in startup.log, and no offer to report it."""
         try:
+            late = sys.exc_info()[1]
+            if text is None and isinstance(late, subprocess.TimeoutExpired):
+                if ("late", where) not in cls._seen:
+                    cls._seen.add(("late", where))
+                    cls.note(where, "Windows did not answer within %s s" % late.timeout)
+                return
             tb = text or traceback.format_exc()
             if tb in cls._seen:
                 return

@@ -113,7 +113,9 @@ class StartupManager:
     @classmethod
     def _raw(cls, hive, sub, name):
         r = Reg.get(hive, cls.APPROVED + "\\" + sub, name)
-        return bytes(r[0]) if r else None
+        # Windows keeps bytes here; another program can leave text (or nothing) under the same name. That says nothing about on /
+        # off, and one such entry must not take the whole list away (a user's PC, 2026-12-28)
+        return r[0] if r and isinstance(r[0], bytes) else None
 
     @classmethod
     def list(cls):

@@ -348,6 +348,14 @@ class ErrorReport:
         ent = self.entries(since) if installed else []
         return bool(ent) and all(when < installed for when, _, _ in ent)
 
+    def only_known(self, since, installed=""):
+        """Every new entry was already there before `since` (written by this copy): offered once and answered, not again."""
+        new = self.entries(since) if since > 0 else []
+        if not new or self.size() < since:
+            return False
+        old = {(where, text) for when, where, text in self.entries()[:-len(new)] if when >= installed}
+        return all((where, text) in old for _, where, text in new)
+
     def entries(self, since=0):
         """[(time, where, text)] of the file, oldest first; since: only what came after that byte size
         (a smaller file started again: all of it)."""

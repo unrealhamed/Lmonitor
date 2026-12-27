@@ -694,8 +694,9 @@ class Backend:
                 self.err_new = False
                 return
             if not self.err_new or size != self._err_size:
-                if self.error_report.only_old(st.data["err_seen"], self.error_report.installed()):
-                    self._err_mark(size)            # 1.41.1: an error of the copy that was installed before
+                seen, since = st.data["err_seen"], self.error_report.installed()
+                if self.error_report.only_old(seen, since) or self.error_report.only_known(seen, since):
+                    self._err_mark(size)            # 1.41.1: an error of the copy that was installed before; 1.44.0: or one already answered
                     self.err_new = False
                     return
                 self.err_body = self.error_report.body(self.error_facts(), since=st.data["err_seen"])
