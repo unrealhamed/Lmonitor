@@ -541,7 +541,7 @@ class OverlayModel:
             out["g_clk"] = (f"{clk:.0f}MHz" if clk is not None else "--", None)
             if mem is not None:
                 out["g_mem"] = (f"{mem[0]:.1f}/{mem[1]:.0f}GB",
-                                Thresholds.mem(mem[0] / mem[1] * 100))
+                                Thresholds.vram(mem[0] / mem[1] * 100))
             else:
                 out["g_mem"] = ("--", None)
         if need.get("CPU"):
@@ -596,7 +596,7 @@ class OverlayModel:
         put("g_pow", s.get("g_pow"), n("W"))
         put("g_clk", s.get("g_clk"), n("MHz"))
         mem = s.get("g_mem")
-        put("g_mem", mem, lambda m: f"{m[0]:.1f}/{m[1]:.0f}GB", Thresholds.mem(mem[0] / mem[1] * 100) if mem else None)
+        put("g_mem", mem, lambda m: f"{m[0]:.1f}/{m[1]:.0f}GB", Thresholds.vram(mem[0] / mem[1] * 100) if mem else None)
         put("c_use", s.get("c_use"), n("%"), Thresholds.use(s.get("c_use")))
         put("c_temp", s.get("c_temp"), n("°C"), Thresholds.temp(s.get("c_temp")))
         put("c_pow", s.get("c_pow"), n("W"))

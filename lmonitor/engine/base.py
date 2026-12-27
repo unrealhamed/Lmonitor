@@ -293,6 +293,7 @@ class Thresholds:
     # speaks up only when little is left
     USE = {"cpu": ((80, Theme.RED), (55, Theme.YELLOW)), "gpu": ((85, Theme.RED), (60, Theme.YELLOW))}       # 1.44.0 (user)
     MEM = ((93, Theme.RED), (85, Theme.YELLOW))
+    VRAM = ((95, Theme.RED), (90, Theme.YELLOW))        # 1.44.0 (user): games fill it on purpose, 90 % of 8 GB at a smooth 60 FPS
 
     @staticmethod
     def _pick(v, table):
@@ -314,6 +315,10 @@ class Thresholds:
     @classmethod
     def mem(cls, v):
         return cls._pick(v, cls.MEM)
+
+    @classmethod
+    def vram(cls, v):
+        return cls._pick(v, cls.VRAM)
 
 
 # =============================================================== Logger
