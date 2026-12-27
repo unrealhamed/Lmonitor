@@ -140,11 +140,11 @@ Item {
                 width: parent.width; spacing: 14
                 readonly property real w: (width - 28) / 3
                 Tile { width: parent.w; name: "CPU"; tone: Tokens.cpu; part: "cpu"
-                       rtext: F.deg(page.cpuC.temp); rightColor: F.known(page.cpuC.temp) && page.cpuC.temp < 75 ? Tokens.good : Tokens.ypTemp(page.cpuC.temp, "cpu")
+                       rtext: F.deg(page.cpuC.temp); rightColor: F.known(page.cpuC.temp) && Math.round(page.cpuC.temp) < Tokens.tempLimits.cpu[2] ? Tokens.good : Tokens.ypTemp(page.cpuC.temp, "cpu")
                        big: page.num(page.cpuC.use); unit: "%"; key: "c_use"
                        sides: [F.known(page.cpuC.power_w) ? Math.round(page.cpuC.power_w) + " W" : "", F.mhz(page.cpuC.clock_mhz, page.cpuC.approx)] }
                 Tile { width: parent.w; name: "GPU"; tone: Tokens.gpu; part: "gpu"
-                       rtext: F.deg(page.gpuC.temp); rightColor: F.known(page.gpuC.temp) && page.gpuC.temp < 72 ? Tokens.good : Tokens.ypTemp(page.gpuC.temp, "gpu")
+                       rtext: F.deg(page.gpuC.temp); rightColor: F.known(page.gpuC.temp) && Math.round(page.gpuC.temp) < Tokens.tempLimits.gpu[2] ? Tokens.good : Tokens.ypTemp(page.gpuC.temp, "gpu")
                        big: page.num(page.gpuC.use); unit: "%"; key: "g_use"
                        sides: [F.known(page.gpuC.power_w) ? Math.round(page.gpuC.power_w) + " W" : "", F.mhz(page.gpuC.clock_mhz)] }
                 Tile { width: parent.w; name: "RAM"; tone: Tokens.ram; part: "ram"; strong: false

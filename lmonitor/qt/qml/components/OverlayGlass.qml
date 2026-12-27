@@ -12,7 +12,7 @@ Item {
     property real k: 1                           // the overlay's size
     property bool alarm: false
     property bool still: false                   // a fixed picture: no fading in
-    property color warm: "#ffb14a"               // Theme.OVERLAY_OFF
+    property color warm: "#ffb14a"               // the one alarm colour: what is off right now
     readonly property real edge: Math.min(1, alpha / 0.4)
     // Each layer reaches from the glass outwards, a little further than the one before: no seams between them.
     component Layer: Rectangle {

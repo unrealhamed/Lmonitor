@@ -8,6 +8,12 @@ What changed in each version of Lmonitor, newest first, in short.
 - PC check: the power plan is asked directly, without starting PowerShell first (that took too long on older laptops)
 - The offer to report an error comes once for the same error, and not when Windows was only slow to answer
 - Home: the board's name no longer hides under a drive on some laptops
+- Cooling test: if the temperatures cannot be read during a test, or something goes wrong right at its start, the load always stops
+- Sessions: a PC that slept during a game counts that time as a pause, and the length, the small line and the shared picture leave pauses out everywhere
+- Delete my history also removes the file about the last game
+- Update: a check that answers late no longer hides a running download; a full drive is said in plain words; Tab reaches the buttons of a required update
+- Overlay: a look picked while a game runs belongs to that game and no longer stays after it
+- RAM on the map turns yellow at 75 % and red at 90 %, as on the overlay
 - Overlay: Simple, Custom and Dashboard each keep their own place (the graph always did). Drag one to a corner, pick another look and come back: it is still there
 - Overlay: picking another look on the Overlay page is smooth: the card answers at once, the old settings fade out and the new ones rise in
 - Much lighter Dashboard overlay, just as smooth: everything on it moves together, in even steps, instead of each part drawing its own picture

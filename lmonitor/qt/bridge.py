@@ -7,6 +7,7 @@ the same Settings class as the classic window, so both windows share
 %APPDATA%\\Lmonitor\\settings.json.
 """
 import os
+import ssl
 import subprocess
 import sys
 import threading
@@ -447,6 +448,8 @@ class Bridge(QObject):
         QCoreApplication.quit()
 
     def _on_update(self, d):
+        if self._upd.get("state") in ("downloading", "ready") and (d.get("state") in ("available", "none") or d.get("download") is False):
+            return                               # the answer of a check that began before the download: it must not hide it
         if self._upd.get("mandatory") and not d.get("mandatory"):
             if d.get("state") in ("none", "available"):      # checked: withdrawn, or a newer one that nobody has to install
                 self.blocked = False
@@ -510,7 +513,11 @@ class Bridge(QObject):
             return "Windows could not make a safe connection to GitHub."
         if isinstance(e, urllib.error.HTTPError):
             return "GitHub did not answer. Try again later."
-        if isinstance(e, OSError) and (isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError))):
+        if getattr(e, "errno", None) == 28:
+            return "There is not enough free space on the drive."
+        if isinstance(e, PermissionError):
+            return "Windows did not let Lmonitor save the file."
+        if isinstance(e, OSError) and (isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, ssl.SSLError))):
             return "No internet connection right now. Lmonitor tries again later."
         return str(e) or type(e).__name__
 
@@ -535,7 +542,7 @@ class Bridge(QObject):
                 sim = self._sim or {}
                 path = updater.download(self._info, sim.get("folder") or self._updates_folder(), progress=progress,
                                         **({"opener": sim["opener"]} if sim else {}))
-                d = dict(self._mandatory_state("verifying") if mand else {"version": (self._info or {}).get("version", "")},
+                d = dict(self._mandatory_state("ready") if mand else {"version": (self._info or {}).get("version", "")},
                          state="ready", path=path)
             else:
                 info = updater.latest(AppInfo.VERSION)
@@ -553,8 +560,7 @@ class Bridge(QObject):
             text = self._plain_error(e)
             text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
             # how far it came and what went wrong: the connection, the file, or something else (said in its own words)
-            cause = "file" if isinstance(e, updater.BadFile) else "net" if isinstance(e, OSError) and not isinstance(e, (PermissionError, urllib.error.HTTPError)) \
-                and not (getattr(e, "errno", None) == 28) else ""
+            cause = "file" if isinstance(e, updater.BadFile) else "net" if text.startswith("No internet") else ""
             d = self._mandatory_state("error", text=text, download=True, cause=cause, **got) if (mand and download) else {"state": "error", "text": text, "download": download}
         if not (quiet and d["state"] in ("none", "error")):
             self._update_done.emit(d)
@@ -590,7 +596,7 @@ class Bridge(QObject):
             QDesktopServices.openUrl(QUrl(self._info["page"]))
         elif self._upd["state"] in ("available", "error") and self._info:
             self._install_failed = None
-            self._upd = dict(self._upd, state="downloading", progress=0)
+            self._upd = dict(self._upd, state="downloading", progress=0, done=0, total=0)
             self.updateChanged.emit()
             threading.Thread(target=self._update_job, args=(True,), daemon=True).start()
 
@@ -1453,8 +1459,6 @@ class Bridge(QObject):
 
     def hurry(self):
         """A click, a key, the wheel in the window: what moves now moves in shorter steps, then the usual ones come back."""
-        if self._quick >= self._usual:
-            return
         if self._calm_down is None:
             self._calm_down = QTimer(self)
             self._calm_down.setSingleShot(True)
@@ -1462,7 +1466,7 @@ class Bridge(QObject):
         if not self._calm_down.isActive():       # (from the first one: turning the wheel for long does not hold the numbers back)
             self._hurry_t = time.monotonic()
         self._calm_down.start(self.QUICK_FOR)
-        if self._step != self._quick:
+        if self._quick < self._usual and self._step != self._quick:
             self._set_step(self._quick)
 
     gate = None                                  # qt/gate.py, set by qt/app.py: one picture for each beat

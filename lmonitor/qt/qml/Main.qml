@@ -435,7 +435,7 @@ Window {
         readonly property bool on: backend.update.mandatory !== true && backend.update.state === "available" && backend.update.version !== stage.laterVersion
         // a download that failed: say so here too, with a way to try it again
         readonly property bool failed: backend.update.mandatory !== true && backend.update.state === "error" && backend.update.download === true && !stage.laterFail
-        Connections { target: backend; function onUpdateChanged() { if (["downloading", "verifying"].indexOf(backend.update.state) >= 0) stage.laterFail = false } }
+        Connections { target: backend; function onUpdateChanged() { if (backend.update.state === "downloading") stage.laterFail = false } }
         visible: on || failed
         z: 10
         x: toolbar.x; y: stage.height - height - 16
@@ -454,11 +454,11 @@ Window {
     }
     Rectangle {                              // while it downloads (1.31.2: the real progress, size and speed)
         id: updLoad
-        visible: !backend.update.mandatory && ["downloading", "verifying", "ready"].indexOf(backend.update.state) >= 0
+        visible: !backend.update.mandatory && ["downloading", "ready"].indexOf(backend.update.state) >= 0
         z: 10; x: toolbar.x; y: stage.height - height - 16
         width: toolbar.width; height: upg.implicitHeight + 32; radius: Tokens.radius; color: "transparent"
         Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.accentA(0.6) }
-        UpdateProgress { id: upg; x: 22; y: 16; width: parent.width - 44; u: backend.update; visible: parent.visible }
+        UpdateProgress { id: upg; x: 22; y: 16; width: parent.width - 44; u: backend.update; visible: parent.visible; live: win.shown && !win.away && !backend.covered }
     }
     Card {                                  // shown instead of a blank page when a page cannot load
         visible: content.status === Loader.Error

@@ -118,7 +118,7 @@ Item {
             var stv = (hw.ram || {}).sticks || [], s0 = stv[0] || {}
             var total = stv.reduce(function (a, s) { return a + (s.gb || 0) }, 0) || (hw.ram || {}).total_gb
             var empty = Math.max(0, ((hw.ram || {}).slots || 0) - stv.length)
-            var full = ram && ram.used / ram.total > 0.85
+            var full = ram && ram.used / ram.total >= Tokens.memLimits[0]
             return {kicker: Tr.t("Memory"),
                     title: F.join([total + " GB", s0.type && s0.speed ? s0.type + "-" + s0.speed : s0.type || ""]),
                     context: F.join([F.sticks(stv), Tr.t(s0.form || ""),

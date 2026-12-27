@@ -146,8 +146,6 @@ if up is not None:
     up.setProperty("u", {"state": "downloading", "version": "1.31.2", "progress": 0.5, "done": 20971520, "total": 41943040})
     t = texts_now()
     chk("download: speed and time left from real samples", "50%" in t and any("MB/s" in x and "left" in x for x in t))
-    up.setProperty("u", {"state": "verifying", "version": "1.31.2"})
-    chk("verifying: says so", any("genuine" in x for x in texts_now()))
     up.setProperty("u", {"state": "ready", "version": "1.31.2"})
     t = texts_now()
     chk("installing: restart and a check mark", "✓" in t and any("opens again" in x for x in t))

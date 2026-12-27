@@ -37,7 +37,7 @@ FEATURES = [
     ("overlay-settings", ("Overlay", "اورلی"), ("Live numbers, right on your game", "عددهای زنده، روی خود بازی"),
      ("Pick one of four looks: a tiny FPS capsule, your own bar, a dashboard or live graphs. Hide it any time with F9.",
       "یکی از چهار ظاهر را انتخاب کن: یک کپسول کوچک FPS، نوار دلخواه، داشبورد یا نمودارهای زنده. با F9 هر وقت خواستی پنهانش کن."),
-     [("FPS, 1% Low and Frame time", "FPS، 1% Low و Frame time"), ("GPU, CPU and RAM temperature and load", "دما و کار کارت گرافیک، پردازنده و RAM"),
+     [("FPS, 1% Low and Frame time", "FPS، 1% Low و Frame time"), ("GPU and CPU temperature and load, RAM in use", "دما و کار کارت گرافیک و پردازنده، و RAM در حال استفاده"),
       ("Clicks go to the game, not the overlay", "کلیک‌ها به بازی می‌رسند، نه به اورلی")],
      ("Lmonitor's Overlay page: four looks of the FPS overlay with sample numbers", "صفحه‌ی اورلی Lmonitor: چهار ظاهر نمایش FPS روی بازی، با عددهای نمونه")),
     ("sessions", ("Sessions", "جلسه‌ها"), ("After every game, know why it slowed down", "بعد از هر بازی، بفهم چرا کند شد"),
@@ -51,7 +51,7 @@ FEATURES = [
      ("The graphics card opened in layers, with its live temperature and load", "کارت گرافیک، لایه‌به‌لایه باز شده، با دما و کار زنده‌اش"))]
 CARDS = [
     ('<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>', ("Cooling test", "آزمون خنک‌کننده"),
-     ("See if your PC still cools like in its first week, or if the fans need a clean.", "ببین کامپیوترت هنوز مثل هفته‌ی اول خنک می‌شود یا وقت تمیز کردن فن‌هاست.")),
+     ("See if your PC still cools as well as in your first test, or if the fans need a clean.", "ببین کامپیوترت هنوز مثل اولین آزمونت خنک می‌شود یا وقت تمیز کردن فن‌هاست.")),
     ('<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>', ("PC check", "بررسی کامپیوتر"),
      ("Every part gets a grade, with the reason, in plain words.", "هر قطعه یک نمره می‌گیرد، با دلیلش، به زبان ساده.")),
     ('<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-6"/>', ("Graphs and network use", "نمودارها و مصرف اینترنت"),

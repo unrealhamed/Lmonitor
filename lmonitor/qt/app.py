@@ -246,7 +246,6 @@ def _run():
     power.start()
     app.aboutToQuit.connect(power.stop)
     app.aboutToQuit.connect(bridge.stop)
-    from PySide6.QtCore import Qt
     app.applicationStateChanged.connect(       # focus lost: background mode (see bridge)
         lambda st: bridge.setAppActive(st == Qt.ApplicationState.ApplicationActive))
     if "failed" in gpu_note:

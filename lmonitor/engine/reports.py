@@ -116,7 +116,7 @@ class ReportBuilder:
         for s in sorted(sessions, key=lambda s: -s["start"])[:cls.SESSIONS_SHOWN]:
             sm = s["summary"]
             rep["sessions"].append({
-                "game": s["game"], "start": s["start"], "duration": s["duration"],
+                "game": s["game"], "start": s["start"], "duration": max(0, s["duration"] - (sm.get("paused") or 0)),
                 "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                 "low01": sm.get("low01"),
                 "findings": [f for f in sm.get("findings", [])

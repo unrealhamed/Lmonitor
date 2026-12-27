@@ -436,7 +436,7 @@ Item {
         readonly property bool held: items.some(function (x) { return x.held })
         readonly property var rows: [["Tags", items.map(function (x) { return (x.tags || []).map(function (t) { return Tr.t(t) }).join(" · ") }), "", 0],
                 ["Power mode", items.map(function (x) { return x.cond ? page.mode(x.cond) : "" }), "", 0]]
-            .concat([["Processor, last minute", "cpu_end", " °C", -1], ["Graphics card, last minute", "gpu_end", " °C", -1], ["Hotspot, highest", "spot_max", " °C", -1], ["Processor clock at the end", "clk_end", " MHz", 1],
+            .concat([["Processor, last minute", "cpu_end", " °C", -1], ["Graphics card, last minute", "gpu_end", " °C", -1], ["Hotspot, highest", "spot_max", " °C", -1], ["Processor clock at the end", "clk_end", " MHz", held ? 0 : 1],
                      ["Graphics clock at the end", "gclk_end", " MHz", 1], ["Processor power use", "pow_avg", " W", held ? 1 : 0], ["Graphics card power use", "gpow_avg", " W", 0]]
                     .map(function (r) { return [r[0], items.map(function (x) { return F.known(x[r[1]]) ? Math.round(x[r[1]]) : "" }), r[2], r[3]] }))
             .concat([["Fans at the end", items.map(function (x) { return x.fan ? page.fanText(x.fan) : "" }), "", 0], ["Cooled after 2 minutes", items.map(function (x) { return page.pct(x.recovery) }), "", 0]])
@@ -941,7 +941,7 @@ Item {
                                             ["Against your first test", cmpRows.a.rel ? page.vsText(cmpRows.a.rel, true) : "", cmpRows.b.rel ? page.vsText(cmpRows.b.rel, true) : "", "", 0],
                                             page.cmpRow("Processor, last minute", "cpu_end", " °C", -1), page.cmpRow("Graphics card, last minute", "gpu_end", " °C", -1),
                                             page.cmpRow("Hotspot, highest", "spot_max", " °C", -1),
-                                            page.cmpRow("Processor clock at the end", "clk_end", " MHz", 1), page.cmpRow("Graphics clock at the end", "gclk_end", " MHz", 1),
+                                            page.cmpRow("Processor clock at the end", "clk_end", " MHz", cmpRows.a.held || cmpRows.b.held ? 0 : 1), page.cmpRow("Graphics clock at the end", "gclk_end", " MHz", 1),
                                             // (more power is only better where the test held the temperature: then it is what the cooling carries)
                                             page.cmpRow("Processor power use", "pow_avg", " W", cmpRows.a.held || cmpRows.b.held ? 1 : 0), page.cmpRow("Graphics card power use", "gpow_avg", " W", 0),
                                             ["Fans at the end", cmpRows.a.fan ? page.fanText(cmpRows.a.fan) : "", cmpRows.b.fan ? page.fanText(cmpRows.b.fan) : "", "", 0],

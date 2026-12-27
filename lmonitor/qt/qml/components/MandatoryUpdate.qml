@@ -10,12 +10,15 @@ Item {
     id: mu
     property var u: ({})                         // backend.update
     readonly property string st: u.state || ""
-    readonly property bool busy: st === "downloading" || st === "verifying" || st === "ready"
+    readonly property bool busy: st === "downloading" || st === "ready"
     readonly property bool lost: st === "error" && u.download === true      // the download failed (not the installation)
     property bool live: true                     // the window is on screen and somebody works with it
     visible: u.mandatory === true
     focus: visible
-    Keys.onPressed: function (e) { e.accepted = true }          // no key gets past it (Esc does not close it)
+    Keys.onPressed: function (e) {               // no key gets past it (Esc does not close it); Tab goes to its first button
+        if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) go.forceActiveFocus(Qt.TabFocusReason)
+        e.accepted = true
+    }
 
     Rectangle { anchors.fill: parent; color: Tokens.bg0; opacity: 0.94 }
     MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: function (w) { w.accepted = true } }
@@ -88,7 +91,7 @@ Item {
             }
             Row {
                 spacing: 10
-                Pill { primary: true; enabled: !mu.busy; opacity: enabled ? 1 : 0.5
+                Pill { id: go; primary: true; enabled: !mu.busy; opacity: enabled ? 1 : 0.5
                        label: mu.st === "error" ? Tr.t("Try again") : Tr.t("Update now"); onClicked: backend.installUpdate() }
                 Pill { visible: mu.u.manual === true && !mu.busy && mu.st !== "error"      // (the website card is there then)
                        label: Tr.t("Open the download page"); onClicked: backend.openUpdatePage() }

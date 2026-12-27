@@ -19,11 +19,11 @@ Thank you for your interest! Lmonitor is a small project by a new developer, so 
 The tests use small stand-ins for the GPU driver and Windows-only parts, so they also run without a GPU:
 
 ```bat
-python -m pip install psutil pillow
+python -m pip install psutil PySide6
 python tests/run_all.py
 ```
 
-The QML interface cannot be tested by these tests - please run it (`scripts/run_dev.bat`) and describe what you checked.
+These tests see only a small part of the QML interface - please run it (`scripts/run_dev.bat`) and describe what you checked.
 
 ## Pull request checklist
 - [ ] The change is small and focused on one thing.

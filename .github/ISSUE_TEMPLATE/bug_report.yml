@@ -27,7 +27,7 @@ body:
     attributes:
       label: Lmonitor version
       description: Settings > About
-      placeholder: "1.40.4"
+      placeholder: "1.44.0"
     validations:
       required: true
   - type: dropdown
@@ -51,9 +51,10 @@ body:
       label: Which overlay was on?
       options:
         - None
-        - Bar
-        - Card
-        - Graph overlay
+        - Simple
+        - Custom
+        - Dashboard
+        - Graph
         - Not about the overlay
   - type: input
     id: windows

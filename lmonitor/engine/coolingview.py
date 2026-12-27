@@ -138,7 +138,9 @@ class CoolingView:
                 return "warn", ["%s was close to hot. The test made its work lighter, so that it does not get hotter." % en,
                                 "%s نزدیک داغ شدن بود. آزمون کارش را سبک‌تر کرد تا داغ‌تر نشود." % fa]
             if p["max"] >= cls.NEAR[k]:
-                return "warn", ["%s came close to its heat limit." % en, "%s به حد داغی نزدیک شد." % fa]
+                if p.get("limit") and p["max"] >= p["limit"] - 5:           # said only where the hardware tells its limit
+                    return "warn", ["%s came close to its heat limit." % en, "%s به حد دمای خودش نزدیک شد." % fa]
+                return "warn", ["%s came close to hot." % en, "%s نزدیک داغ شدن بود." % fa]
             if p["max"] >= cls.WARM[k]:
                 return "ok", ["%s got warm, but not hot. That is normal for such heavy work." % en, "%s گرم شد، ولی داغ نشد. برای کار به این سنگینی عادی است." % fa]
             return "ok", ["%s stays cool, even with this heavy work." % en, "%s با این کار سنگین هم خنک مانده است." % fa]
@@ -224,7 +226,9 @@ class CoolingWhy:
         t, c, w, i = cls.KEYS[part]
         idle = [((x.get("cond") or {}).get("idle") or {}).get(i) for x in (a, b)]
         cond = [x.get("cond") or {} for x in (a, b)]
-        fan = [cls._fan(x, part) or cls._fan(x, "any") for x in (a, b)]
+        fan = [cls._fan(x, part) for x in (a, b)]
+        if None in fan:                     # the same fan on both sides, or the fastest one on both
+            fan = [cls._fan(x, "any") for x in (a, b)]
         return {"dt": b[t] - a[t] if a.get(t) is not None and b.get(t) is not None else None, "t": a.get(t), "shown": CoolingSmart.gap(a[t], b[t]) if a.get(t) is not None and b.get(t) is not None else 0, "idle": idle,
                 "clk": cls._pct(a.get(c), b.get(c)), "pow": cls._pct(a.get(w), b.get(w)), "fan": cls._pct(*fan),
                 "held": part == "cpu" and bool(a.get("held") or b.get("held")),

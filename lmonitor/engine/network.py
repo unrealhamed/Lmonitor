@@ -620,7 +620,7 @@ class NetUsage:
                 self._load()
             except Exception as e:
                 Logger.error("network usage")
-                self.error = str(e)[:200] or type(e).__name__
+                self.error = "Windows did not answer in time" if isinstance(e, subprocess.TimeoutExpired) else str(e)[:200] or type(e).__name__
             finally:
                 self.busy = False
                 self.version += 1

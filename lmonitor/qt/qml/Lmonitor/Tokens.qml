@@ -124,6 +124,8 @@ QtObject {
     readonly property color tempMax: light ? "#8E0F1F" : "#C8102E"
     readonly property var tempLimits: ({cpu: [90, 85, 70], gpu: [80, 75, 65], hot: [105, 95, 85],
                                         drive: [75, 65, 55], board: [95, 85, 70]})
+    readonly property var memLimits: [0.90, 0.75]        // RAM: red, yellow (engine.Thresholds.MEM)
+    function memTone(part, rest) { return part >= memLimits[0] ? ypRed : part >= memLimits[1] ? ypWarm : rest }
     function ypTemp(v, kind) {           // temperature -> color; kind: cpu (default), gpu, hot, drive, board
         if (v === null || v === undefined || isNaN(v)) return ypText
         var l = tempLimits[kind || "cpu"] || tempLimits.board

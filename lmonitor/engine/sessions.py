@@ -244,6 +244,7 @@ class SessionStore:
         note = " ".join(str(note or "").split())[:self.NOTE_MAX]
         con = self._con()
         try:
+            con.execute("BEGIN IMMEDIATE")       # read and written in one go: the recorder may save at the same moment
             row = con.execute("SELECT summary FROM sessions WHERE id=?", (sid,)).fetchone()
             if row is None:
                 return False
@@ -260,6 +261,7 @@ class SessionStore:
     def update(self, sid, summary, samples):
         con = self._con()
         try:
+            con.execute("BEGIN IMMEDIATE")
             row = con.execute("SELECT summary FROM sessions WHERE id=?", (sid,)).fetchone()
             if row is not None:                  # noted while it was still recording: keep it
                 old = json.loads(row[0])
@@ -853,6 +855,15 @@ class SessionRecorder:
         except Exception:
             Logger.error("session keep")
 
+    def forget(self):
+        """Delete my history: nothing goes on from a session that is gone. One that still runs is saved as a new row."""
+        self.left, self._left_read = None, True
+        if self.cur is not None:
+            self.cur["sid"] = None
+        path = self._keep_path()
+        if path and os.path.exists(path):
+            os.remove(path)
+
     def _last(self):
         """The session that ended last: from memory, once after a start from the file."""
         if self.left is None and not self._left_read:
@@ -1091,6 +1102,10 @@ class SessionRecorder:
         if not self._drawing(cur, now):
             return
         c = cur["c"]
+        t = now - cur["shift"]
+        if c["t"] and t - c["t"][-1] > 10:      # the PC slept: nothing was measured, so it is a pause and no played time
+            for k in self.KEYS:
+                c[k].append(c["t"][-1] + 0.1 if k == "t" else None)
         counters = fps.counters(cur["pid"])
         f = None
         if counters is not None and counters[0] < cur["last"][0]:
@@ -1121,7 +1136,7 @@ class SessionRecorder:
             gu, gt, gp, gk, mem = self.gpu.read(Telemetry.ALL)
         except Exception:
             Logger.error("session gpu")
-        row = {"t": now - cur["shift"], "fps": f, "c_use": self.load.read(), "c_temp": ct,
+        row = {"t": t, "fps": f, "c_use": self.load.read(), "c_temp": ct,
                "c_clk": cc, "c_pow": cp, "g_use": gu, "g_temp": gt, "g_clk": gk, "g_pow": gp,
                "vram": mem[0] if mem else None,
                "vram_total": mem[1] if mem else None,
@@ -1265,7 +1280,8 @@ class SessionRecorder:
                 smart["play_low1"] = round(lw["low1"], 1) if lw["low1"] and pc >= SessionAnalyzer.MIN_FRAMES_LOW1 else None
                 smart["play_low01"] = round(lw["low01"], 1) if lw["low01"] and pc >= SessionAnalyzer.MIN_FRAMES_LOW01 else None
             summary["smart"] = smart
-            away = sum(p["secs"] for p in smart.get("pauses") or [])
+            last = end - cur["shift"] - cur["c"]["t"][0] if cur["c"]["t"] else 0      # (what came after the last frame is not in the length)
+            away = round(sum(max(0, min(p["secs"], last - p["at"])) for p in smart.get("pauses") or []))
             if away:
                 summary["paused"] = away
             summary = SessionReport.played(summary)          # the list, the comparison and the picture show these numbers too
@@ -2624,7 +2640,7 @@ class SessionSmart:
         def say(t):
             if t < 90:
                 return "%d second%s" % (t, "" if t == 1 else "s"), "%d ثانیه" % t
-            m = round(t / 60)
+            m = int(t // 60)                  # as the time beside it (Backend.total_time): 13 min 50 is 13 on both
             h, m = divmod(m, 60) if m >= 60 else (0, m)
             en = [x for x in ("%d hour%s" % (h, "" if h == 1 else "s") if h else "", "%d minute%s" % (m, "" if m == 1 else "s") if m else "") if x]
             fa = [x for x in ("%d ساعت" % h if h else "", "%d دقیقه" % m if m else "") if x]

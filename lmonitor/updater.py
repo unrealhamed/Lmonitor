@@ -126,13 +126,16 @@ def manifest_info(m, tag=None):
             "reason_en": m.get("reason_en", ""), "reason_fa": m.get("reason_fa", "")}
 
 
-def fetch_manifest(tag, opener=_urlopen):
-    """The release's manifest document ({"payload", "signature"}) or None (none attached / not readable)."""
+def fetch_manifest(tag, opener=_urlopen, sure=False):
+    """The release's manifest document ({"payload", "signature"}) or None (none attached / not readable).
+    sure: a lost connection is raised, it does not mean that there is none."""
     try:
         with _get("https://github.com/%s/releases/download/%s/%s" % (REPO, tag, MANIFEST), opener) as r:
             data = r.read(65536)
         return json.loads(data.decode("utf-8"))
-    except Exception:
+    except Exception as e:
+        if sure and isinstance(e, OSError) and getattr(e, "code", None) != 404:
+            raise
         return None
 
 
@@ -158,7 +161,7 @@ def latest(current, opener=_urlopen):
         return None
     # the signed manifest, when the release has one: exact size / SHA-256, mandatory or not
     tag = rel.get("tag_name", "")
-    doc = fetch_manifest(tag, opener)
+    doc = fetch_manifest(tag, opener, sure=not listed)      # "no update" would lift a required one that was seen before
     m = verify_manifest(doc) if doc else None
     if m and parse_version(m["version"]) == new:
         doc = dict(doc, tag=tag)                     # remembered with it: the download link offline too

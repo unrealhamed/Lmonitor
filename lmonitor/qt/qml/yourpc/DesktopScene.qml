@@ -124,7 +124,7 @@ Item {
     readonly property var caseChs: chs.filter(function (c) { return !sc.isCooler(c.name) })
     readonly property var caseConf: caseChs.filter(function (c) { return c.confirmed })
     readonly property var caseOpen: caseChs.filter(function (c) { return !c.confirmed })
-    readonly property var caseFans: caseConf.map(function (c) { return c.rpm || 0 })      // speeds of the confirmed case fans
+    readonly property var caseFans: caseConf.map(function (c) { return c.rpm }).filter(F.known)      // speeds of the confirmed case fans (one that cannot be read is no 0)
     // what each mount shows: a confirmed fan, then a channel without a speed (dashed), else nothing
     readonly property var mountCh: caseConf.concat(caseOpen).slice(0, mounts.length)
     readonly property int mountN: mountCh.length        // (a number of its own: the click areas are not made anew with every reading)
@@ -141,7 +141,6 @@ Item {
     readonly property var psuS: hw.psu || null
     readonly property string psuName: F.psuName(psuL, psuS)
 
-    readonly property var sinkT: F.heatsink(cpuL.temp, cpuL.power, null, null)
     // a pump that turns (or a sensor of the liquid): the processor is cooled with water. Otherwise a general air cooler
     readonly property bool water: coolerChs.some(function (c) { return c.confirmed && /pump|aio|liquid|water/i.test(c.name || "") })
     readonly property string coolerRpm: cpuCh && cpuCh.confirmed ? F.rpm(cpuCh.rpm) : F.DASH
@@ -150,9 +149,8 @@ Item {
                                      if (n === 1) return [[cardR[0] + cardW / 2, y, 42]]
                                      for (var i = 0; i < n; ++i) a.push([cardR[0] + 8 + r + i * (cardW - 16 - 2 * r) / (n - 1), y, r]); return a }
     readonly property real psuRps: psuL && F.known(psuL.fan) ? fanRps(psuL.fan) : 0
-    readonly property bool airOut: caseFans.length > 0 && F.avg(caseFans) > 0
     // the opening behind the back fan (1.44.0): that fan's speed, or all case fans together when none is known to sit there
-    readonly property var wind: { var b = mountCh[3], rpm = b && b.confirmed ? b.rpm : F.avg(caseFans)
+    readonly property var wind: { var b = mountCh[3], rpm = b && b.confirmed && F.known(b.rpm) ? b.rpm : F.avg(caseFans)
                                   return caseFans.length ? [{x: 562, y: 92, len: 60, dx: 1, dy: 0, reach: 25, k: Math.max(0, Math.min(1, (rpm || 0) / (lv.fan_full || 3000)))}] : [] }
 
     // the same strong colours as on the laptop's map
@@ -271,7 +269,7 @@ Item {
                             Sketch { fill: Tokens.light ? Tokens.ypPartHi : Tokens.ypLineHi; d: D.rect(slot.xx + 1.5, 70, 9, 6) + D.rect(slot.xx + 1.5, 214, 9, 6) }
                         }
                         RamEdge { rig: sc.rig; visible: slot.on && !(sc.rig.part === "ram" && !sc.rig.resting && inside.item); xx: slot.xx; part: sc.ramPart
-                                  tone: sc.ramPart >= 0.93 ? Tokens.ypRed : sc.ramPart >= 0.85 ? Tokens.ypWarm : Tokens.ram }
+                                  tone: Tokens.memTone(sc.ramPart, Tokens.ram) }
                     }
                 }
             }
@@ -333,15 +331,6 @@ Item {
                 Turning { visible: !!sc.mountCh[index] && sc.mountCh[index].confirmed; r: 34; frame: true; high: 10; rise: sc.rig.rise
                           x: sc.mounts[index][0] - fr; y: sc.mounts[index][1] - fr - 10 * sc.rig.rise; rps: sc.fanRps((sc.mountCh[index] || {}).rpm); hover: fansP.lift }
             }
-        }
-    }
-
-    // ---- the warm air on its way out at the back (only with confirmed case fans that turn); it lies on the case and leans back with it
-    Level {
-        rig: sc.rig; n: 4; show: sc.restK
-        Repeater {
-            model: sc.airOut && !sc.wind.length ? ["M500,106 L580,102", "M500,136 L580,140"] : []
-            Airflow { d: modelData; reach: 46; count: 2; duration: 1.5; reveal: sc.flowReveal * sc.homeK }
         }
     }
 

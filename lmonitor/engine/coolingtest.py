@@ -329,7 +329,8 @@ class CoolingTest:
             self.smart = bool(smart) and not self.endless
             self.cond, self.cooldown = cond, self.smart or (self.endless and cond is not None)
             self.tags = [t for t in tags if t in CoolingSmart.TAGS]
-            self.phase, self.cool, self._steady, self._ending = "warm", [], None, False
+            self.phase, self.cool, self._steady = "warm", [], None
+            self._ending = True             # until every load is on: a reading in between must not end the test and leave a load behind
             self._seen = {}
             self.name = (name or "").strip()[:40]          # "" = the page shows its date
             self.t0 = time.monotonic() if now is None else now
@@ -341,8 +342,10 @@ class CoolingTest:
                 ld.start(self.ENDLESS if self.endless else self.limit + 5)
         except Exception:
             Logger.error("cooling test load")
+            self._ending = False
             self._end("error")
             return False
+        self._ending = False
         return True
 
     @property
@@ -717,7 +720,7 @@ class CoolingTest:
         "g_hot": ("The graphics card gets hot when it is fully busy.", "Clean the fans and air vents. Put a laptop on a hard surface or a cooling pad."),
         "g_attention": ("The graphics card's cooling needs attention.", "It got very hot or slowed itself down. Cleaning the fans and new thermal paste usually help. If you are not sure, ask a service shop."),
         "g_too_hot": ("Stopped: the graphics card reached 90 °C.", "That is too hot. Clean the fans and air vents before a long game. A service shop can also renew the thermal paste."),
-        "g_spot_hot": ("Stopped: the hottest spot of the graphics card reached 105 °C.", "That is too hot. Clean the fans and air vents. If it stays this way, a service shop can renew the thermal paste."),
+        "g_spot_hot": ("Stopped: the Hotspot of the graphics card reached 105 °C.", "That is too hot. Clean the fans and air vents. If it stays this way, a service shop can renew the thermal paste."),
         "g_idle": ("The graphics card's test did not start.", "The card had almost nothing to do, so there is no result. Close other full-screen programs and try again."),
         "g_no_temp": ("The graphics card's temperature cannot be read.", "This graphics card does not tell its temperature."),
     }

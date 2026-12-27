@@ -4,9 +4,9 @@
 
 | Layer | Where | Contains | UI imports? |
 |---|---|---|---|
-| Engine | `lmonitor/engine/` (one file per subject, listed in its `__init__.py`) | Paths, Settings, Metrics, Thresholds, WinApi, LibreHardwareHost, CpuReader, GpuReader, MemoryReader, FpsMonitor (PresentMon), DriverManager, SystemInfo, Storage/Network/Battery readers, Telemetry, Recorder, SessionStore/Analyzer/Recorder, Diagnostics (DiagCollector/Analyzer/Runner), Optimizer, Storage (cleanup), Reports, the cooling test, CardStatus | **None** (tested) |
+| Engine | `lmonitor/engine/` (one file per subject, listed in its `__init__.py`) | Paths, Settings, Metrics, Thresholds, WinApi, LibreHardwareHost, CpuReader, GpuReader, MemoryReader, FpsMonitor (PresentMon), DriverManager, SystemInfo, Storage/Network/Battery readers, Telemetry, Recorder, SessionStore/Analyzer/Recorder, Diagnostics (DiagCollector/Analyzer/Runner), Optimizer, Storage (cleanup), Reports, the cooling test | **None** (tested) |
 | Hardware detection | `lmonitor/hardware/` | which parts this PC has: drives, partitions, fans, graphics cards, the laptop family (tables in `lmonitor/data/`) | None |
-| Backend facade | `lmonitor/backend.py` | `Backend`: builds the engine headless, `sample()` (worker thread), `dashboard()` (plain dict), `perf(range)` | None |
+| Backend facade | `lmonitor/backend.py` | `Backend`: builds the engine headless, `sample()` (worker thread), `dashboard()` (plain dict) | None |
 | Qt UI | `lmonitor/qt/` | `app.py`, `bridge.py` (properties / slots for QML, the two worker threads), `tools.py` (the tool pages), `overlay.py` (the overlay windows), `displays.py`, `qml/` (pages, components, the Your PC drawing) | PySide6 |
 
 Rule: the engine never imports a UI module; the Qt UI talks to it through
@@ -22,13 +22,13 @@ third_party/    sensor DLLs, PresentMon, PawnIO setup (not in the repository, se
 installer/      the Inno Setup script
 tests/          test scripts, sample hardware, the window test
 tools/          developer tools (dev.py: check, test, run, release)
-docs/           guides, pictures, licenses, history
+docs/           guides, pictures, licenses, the website
 ```
 
 ## Data flow in the Qt UI
 
 ```
-worker thread:  Bridge._loop -> Backend.sample() -> Backend.dashboard(range) -> Signal(dict)
+worker thread:  Bridge._loop -> Backend.sample() -> Backend.dashboard() -> Signal(dict)
 overlay thread: Bridge._overlay_loop -> the overlays' numbers
 UI thread:      Bridge._on_sampled -> property `dashboard` -> QML bindings
 ```

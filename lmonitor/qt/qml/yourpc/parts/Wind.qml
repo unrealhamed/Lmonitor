@@ -91,7 +91,10 @@ Item {
     }
     onVentsChanged: {                       // new readings: the wisps on their way go on, the next ones follow the new speed
         if (pool.count !== count * each) return
-        if (q.p.length !== count * each || Motion.reduced) { fill(); return }
+        var was = q.still, now = Motion.reduced ? vents.map(function (v) { return [v.x, v.y, wanted(v)] }).join() : ""
+        q.still = now
+        if (q.p.length !== count * each || (now && now !== was)) { fill(); return }
+        if (now) return                     // nothing moves: the same picture stays until the air really changes
         q.want = vents.map(wanted)
         if (!busy && q.want.some(function (c) { return c > 0 })) busy = true
     }
