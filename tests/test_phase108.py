@@ -122,9 +122,10 @@ chk("the maker from the name", (Backend.vendor("AMD Ryzen 7 7800X3D", True), Bac
 # ================================================================ 5. the colours of the overlay's numbers (Custom, Dashboard: the rules of 1.42.0)
 W, Y, D, X = Theme.WHITE, Theme.YELLOW, Theme.RED, Theme.DARKRED
 chk("the four colours", (W, Y, D, X) == ("#ffffff", "#ffd400", "#ff3b30", "#b00020"))
-chk("processor: 74 / 75 / 88 / 95 °C", [Th.temp(v) for v in (74, 75, 88, 95)] == [W, Y, D, X])
-chk("graphics card: 71 / 72 / 81 / 87 °C", [Th.temp(v, "gpu") for v in (71, 72, 81, 87)] == [W, Y, D, X])
-chk("a load: 49 / 50 / 84 / 85 / 100 %, never dark red", [Th.use(v) for v in (49, 50, 84, 85, 100)] == [W, Y, Y, D, D])
+chk("processor: 69 / 70 / 85 / 90 °C (1.44.0)", [Th.temp(v) for v in (69, 70, 85, 90)] == [W, Y, D, X])
+chk("graphics card: 64 / 65 / 75 / 80 °C (1.44.0)", [Th.temp(v, "gpu") for v in (64, 65, 75, 80)] == [W, Y, D, X])
+chk("processor load: 54 / 55 / 79 / 80 / 100 %, never dark red", [Th.use(v) for v in (54, 55, 79, 80, 100)] == [W, Y, Y, D, D])
+chk("graphics card load: 59 / 60 / 84 / 85 / 100 %, never dark red", [Th.use(v, "gpu") for v in (59, 60, 84, 85, 100)] == [W, Y, Y, D, D])
 chk("memory: 84 / 85 / 93 / 100 %, never dark red", [Th.mem(v) for v in (84, 85, 93, 100)] == [W, Y, D, D])
 from lmonitor.qt.overlay import keep_inside
 two = (0, 0, 1920, 1080), (-2560, -200, 0, 1240)          # a second, bigger monitor on the left
@@ -136,7 +137,7 @@ from types import SimpleNamespace as NS
 b = Backend.__new__(Backend); b.fps = NS(alive=True); b.group_colors = lambda: {}
 class St(dict): show = {"c_temp": True, "g_temp": True}
 b.settings, b.overlay_model = St(order=E.Metrics.default_order()), NS(simple=False, show={"c_temp": True})
-tx = {"c_temp": ("90°C", Th.temp(90)), "g_temp": ("60°C", Th.temp(60, "gpu")), "fps": ("60", None)}
+tx = {"c_temp": ("87°C", Th.temp(87)), "g_temp": ("60°C", Th.temp(60, "gpu")), "fps": ("60", None)}
 v = b.overlay_view(tx); it = {x["key"]: x["tone"] for g in v["groups"] for x in g["items"]}
 chk("Custom gets them", it == {"c_temp": D, "g_temp": ""})
 chk("the Simple bar keeps its orange", all(x["tone"] == "" for g in b.overlay_view(tx, simple=True)["groups"] for x in g["items"]))

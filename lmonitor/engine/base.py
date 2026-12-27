@@ -275,22 +275,23 @@ class Thresholds:
     """(limit, color): the first limit the value reaches wins, else white.
 
     Temperatures (1.30.0) per kind of part, from where that hardware really works and slows down;
-    white = normal, yellow = warm, red = hot, dark red = at its limit (it slows itself down).
+    white = normal, yellow = warm, red = hot, dark red = very hot, close to its limit (1.44.0: the user's own numbers for cpu
+    and gpu, 5 - 7 °C earlier than before; the limits themselves are below).
     Before, one rule for everything turned a normal 41 °C yellow and 60 °C red.
       cpu   Intel slows down at 100 °C, Ryzen 7000 runs up to 95 °C by design
       gpu   NVIDIA / AMD cards start to hold their clocks down at about 83 - 87 °C
       hot   the GPU's hot spot, normally 10 - 20 °C above the core; AMD's limit is 110 °C
       drive NVMe / SSDs slow down at about 70 - 80 °C
       board motherboard / VRM / other sensors"""
-    TEMPS = {"cpu": ((95, Theme.DARKRED), (88, Theme.RED), (75, Theme.YELLOW)),
-             "gpu": ((87, Theme.DARKRED), (81, Theme.RED), (72, Theme.YELLOW)),
+    TEMPS = {"cpu": ((90, Theme.DARKRED), (85, Theme.RED), (70, Theme.YELLOW)),
+             "gpu": ((80, Theme.DARKRED), (75, Theme.RED), (65, Theme.YELLOW)),
              "hot": ((105, Theme.DARKRED), (95, Theme.RED), (85, Theme.YELLOW)),
              "drive": ((75, Theme.DARKRED), (65, Theme.RED), (55, Theme.YELLOW)),
              "board": ((95, Theme.DARKRED), (85, Theme.RED), (70, Theme.YELLOW))}
     TEMP = TEMPS["cpu"]
     # Load (1.43.0, user): red at most, dark red is only for temperatures. mem (RAM, VRAM, swap): half full is normal, so it
     # speaks up only when little is left
-    USE = ((85, Theme.RED), (50, Theme.YELLOW))
+    USE = {"cpu": ((80, Theme.RED), (55, Theme.YELLOW)), "gpu": ((85, Theme.RED), (60, Theme.YELLOW))}       # 1.44.0 (user)
     MEM = ((93, Theme.RED), (85, Theme.YELLOW))
 
     @staticmethod
@@ -307,8 +308,8 @@ class Thresholds:
         return cls._pick(v, cls.TEMPS.get(kind, cls.TEMPS["board"]))
 
     @classmethod
-    def use(cls, v):
-        return cls._pick(v, cls.USE)
+    def use(cls, v, kind="cpu"):
+        return cls._pick(v, cls.USE[kind])
 
     @classmethod
     def mem(cls, v):

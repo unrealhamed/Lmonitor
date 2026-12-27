@@ -532,7 +532,7 @@ class OverlayModel:
                 Logger.error("overlay fast readings")
         if need.get("GPU"):
             use, temp, pw, clk, mem = self.gpu.read(show)
-            out["g_use"] = (f"{use:.0f}%" if use is not None else "--", Thresholds.use(use))
+            out["g_use"] = (f"{use:.0f}%" if use is not None else "--", Thresholds.use(use, "gpu"))
             out["g_temp"] = (f"{temp:.0f}°C" if temp is not None else "--", Thresholds.temp(temp, "gpu"))
             if show.get("g_hot"):
                 hot = self.gpu.hot()
@@ -590,7 +590,7 @@ class OverlayModel:
             if v is not None:
                 out[k] = (text(v), color)
         n = lambda unit: lambda v: f"{v:.0f}{unit}"
-        put("g_use", s.get("g_use"), n("%"), Thresholds.use(s.get("g_use")))
+        put("g_use", s.get("g_use"), n("%"), Thresholds.use(s.get("g_use"), "gpu"))
         put("g_temp", s.get("g_temp"), n("°C"), Thresholds.temp(s.get("g_temp"), "gpu"))
         put("g_hot", s.get("g_hot"), n("°C"), Thresholds.temp(s.get("g_hot"), "hot"))
         put("g_pow", s.get("g_pow"), n("W"))
