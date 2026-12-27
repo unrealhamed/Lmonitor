@@ -436,6 +436,7 @@ class Settings:
                 # 1.31.0: the overlay's design: "bar" (the classic bar) or "card" (tiles with rings)
                 "ov_design": "bar",
                 "ov_preset": "",            # the Overlay page's last picked preset ("" = never picked; 1.41.0)
+                "ov_places": {},            # 1.44.0: the place of each look of the bar's window while another one is used (OverlayPresets.place)
                 "ov_custom": {},            # 1.41.0: the Custom preset's own numbers, kept while another preset is used
                 "ov_last": [],              # 1.42.0: what was on ("on", "hud_on") when the overlay was switched off: that comes back
                 # 1.31.3: the card's size (% of its small base size) and its background (% opacity)
@@ -505,11 +506,11 @@ class Settings:
     EXTRA_KEYS = ("safe_mode", "ui_scale", "ui_mode", "seen_version", "scan_ver", "alerts_on", "profiles_on",
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_secs", "ui_solid",
-                  "alerts_off", "alert_cpu", "alert_gpu", "alert_v", "ov_preset", "ov_custom", "ov_last", "onboard",
+                  "alerts_off", "alert_cpu", "alert_gpu", "alert_v", "ov_preset", "ov_custom", "ov_places", "ov_last", "onboard",
                   "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key", "mark_key")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "ov_side", "monitor", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha",
-                    "show", "order")
+                    "show", "order", "ov_places")
     MAX_PROFILES = 50
     _save_lock = threading.Lock()
     game = ""               # the game whose own settings are in use (see begin_game)
@@ -750,6 +751,7 @@ class Settings:
                 cfg["x"] = cfg["y"] = None
         if cfg["pos"] == "custom" and cfg["x"] is None:
             cfg["pos"] = "left"
+        cfg["ov_places"] = OverlayPresets.clean_places(cfg.get("ov_places"), cls.POS)
         cfg["text"] = cls._num(cfg["text"], 8, 18, 11)
         cfg["graph"] = cls._num(cfg["graph"], 50, 200, 100, 10)
         cfg["alpha"] = cls._num(cfg["alpha"], 0, 100, 60, 5)          # 1.43.0: down to 0 (it was 40)
@@ -972,6 +974,40 @@ class OverlayPresets:
         card = s.get("ov_design") == "card"
         return {"bar": bool(s.get("on")) and not card, "dash": bool(s.get("on")) and card, "graph": bool(s.get("hud_on"))}
 
+    # 1.44.0: Simple, Custom and Dashboard share one window, but each has its own place (the graph overlay always had: hud_pos)
+    PLACE = ("pos", "x", "y", "ov_side", "monitor")
+
+    @classmethod
+    def clean_places(cls, places, known):
+        out = {}
+        for look, p in (places.items() if isinstance(places, dict) else ()):
+            if look not in ("minimal", "custom", "card") or not isinstance(p, dict) or p.get("pos") not in known:
+                continue
+            x, y = p.get("x"), p.get("y")
+            whole = all(isinstance(v, int) and not isinstance(v, bool) for v in (x, y))
+            if p["pos"] == "custom" and not whole:
+                continue
+            m = p.get("monitor")
+            out[look] = {"pos": p["pos"], "x": x if whole else None, "y": y if whole else None,
+                         "ov_side": p.get("ov_side") if p.get("ov_side") in ("left", "right", "center") else "",
+                         "monitor": m if isinstance(m, str) and 0 < len(m) <= 64 else "primary"}
+        return out
+
+    @classmethod
+    def window_look(cls, s):
+        """Which look the bar's window has, on or off."""
+        return "card" if s.get("ov_design") == "card" else cls._bar_look(s)
+
+    @classmethod
+    def place(cls, s, out):
+        """`out` (settings to write) gives the window another look: the old look's place is kept, the new one's comes back.
+        A look without a place of its own yet stays where the window is."""
+        old, new = cls.window_look(s), cls.window_look(dict(s, **out))
+        if old != new:
+            places = dict(s.get("ov_places") or {}, **{old: {k: s.get(k) for k in cls.PLACE}})
+            out.update(places.get(new) or {}, ov_places=places)
+        return out
+
     @classmethod
     def values(cls, key, s):
         """The settings picking a look writes; the overlay stays on or off as it is. None: not a look."""
@@ -997,7 +1033,7 @@ class OverlayPresets:
             out["show"] = cls.simple_show()
         elif key == "custom" and cur != "custom" and s.get("ov_custom"):
             out["show"] = dict(s["show"], **s["ov_custom"])
-        return out
+        return cls.place(s, out)
 
     @classmethod
     def after(cls, s):
@@ -1035,6 +1071,7 @@ class OverlayPresets:
             else:
                 out["ov_design"] = "card" if key == "dash" else "bar"
                 out["ov_preset"] = "card" if key == "dash" else cls._bar_look(s)
+                cls.place(s, out)
             return out
         if not cls.parts(s)[key]:
             return {}

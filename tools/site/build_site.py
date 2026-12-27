@@ -6,10 +6,11 @@
 import datetime, json, os, re, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DOCS = os.path.join(ROOT, "docs")
-SITE = "https://unrealhamed.github.io/Lmonitor/"
 REPO = "https://github.com/unrealhamed/Lmonitor"
 MAIL = "unrealhamed@gmail.com"
-VERSION = re.search(r'VERSION = "([\d.]+)"', open(os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), encoding="utf-8").read()).group(1)
+_INFO = open(os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), encoding="utf-8").read()
+VERSION = re.search(r'VERSION = "([\d.]+)"', _INFO).group(1)
+SITE = re.search(r'SITE = "([^"]+)"', _INFO).group(1)
 SHORT = ".".join(VERSION.split(".")[:2])
 FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 WIDTHS = (640, 960, 1280)

@@ -40,6 +40,9 @@ QtObject {
     readonly property color wallC: light ? Qt.rgba(0.78, 0.73, 0.96, 0.42) : Qt.rgba(0.15, 0.35, 0.42, 0.30)
     readonly property color wallD: light ? Qt.rgba(0.67, 0.87, 0.81, 0.40) : Qt.rgba(0.42, 0.28, 0.18, 0.22)
     property int radiusCard: 18
+    // the logo's two colours (deeper on white, so words in them read)
+    readonly property color logoA: light ? "#0B8463" : "#2DD4A0"
+    readonly property color logoB: light ? "#1668B8" : "#3AB0FF"
     // data colors (charts, cards): the same hues in both modes, deeper on white so they read
     readonly property color cyan: light ? "#1E95B3" : "#4CC0DB"
     readonly property color blue: light ? "#3F76E8" : "#6D9CFA"

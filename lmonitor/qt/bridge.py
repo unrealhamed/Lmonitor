@@ -19,7 +19,7 @@ from PySide6.QtGui import QDesktopServices, QFontDatabase
 
 from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
-from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, Settings, Theme, WinApi, proposals, sys32
+from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, OverlayPresets, Settings, Theme, WinApi, proposals, sys32
 from lmonitor.qt import fullscreen
 from lmonitor.qt.tools import Tools
 
@@ -109,6 +109,9 @@ class Bridge(QObject):
         self._info = None
         self.blocked = False                     # a mandatory update waits: overlays off (overlay.py)
         self._mandatory_from_memory()
+        if os.environ.get("LMONITOR_UPDATE_SIM") and not getattr(sys, "frozen", False):
+            import importlib                     # by its name: the built app does not carry it
+            importlib.import_module("tools.fake_update").start(self, os.environ["LMONITOR_UPDATE_SIM"])
         try:
             self._install_outcome()
         except Exception:
@@ -375,6 +378,7 @@ class Bridge(QObject):
 
     _install_failed = None
     MAX_TRIES = 3
+    _sim = None                 # a pretended download (tools/fake_update.py), only from source
 
     def _failed_text(self):
         if self._install_failed == 0:
@@ -405,6 +409,10 @@ class Bridge(QObject):
         """The release page, to install by hand (offered after repeated failed installs)."""
         page = (self._info or {}).get("page") or updater.PAGE
         QDesktopServices.openUrl(QUrl(page))
+
+    @Slot()
+    def openWebsite(self):
+        QDesktopServices.openUrl(QUrl(AppInfo.SITE))
 
     @Property(bool, constant=True)
     def isAdmin(self):
@@ -442,7 +450,7 @@ class Bridge(QObject):
         self.updateChanged.emit()
         if d.get("mandatory") and not self.blocked:
             self.blocked = True
-        if d.get("mandatory"):
+        if d.get("mandatory") and d["state"] != "downloading":      # (not with every piece that arrives)
             self.mandatoryShown.emit()
             for h in [getattr(self, "host", None)] + list(getattr(self, "hud_hosts", [])):
                 try:
@@ -498,20 +506,25 @@ class Bridge(QObject):
 
     def _update_job(self, download, quiet=False):
         """quiet: only a new version replaces what the page says (after a failed install)."""
-        mand = bool((self._info or {}).get("mandatory"))
+        if self._sim and not download:              # a pretended update: GitHub is not asked, it would lift it
+            return
+        mand, got = bool((self._info or {}).get("mandatory")), {}
         try:
             if download:
-                last = [0.0]
+                last = [0.0, time.monotonic()]
 
-                def progress(done, total):          # at most ~50 updates for the whole download
-                    k = done / total if total else 0
-                    if k - last[0] >= 0.02 or k >= 1:
-                        last[0] = k
+                def progress(done, total):          # every 2 %, and once a second on a slow line (its bytes are news too)
+                    k, now = done / total if total else 0, time.monotonic()
+                    got.update(progress=k, done=int(done), total=int(total or 0))
+                    if k - last[0] >= 0.02 or k >= 1 or now - last[1] >= 1.0:
+                        last[:] = k, now
                         # 1.31.2: the bytes too - the bar shows the real size, speed and time left
                         extra = {"progress": k, "done": int(done), "total": int(total or 0)}
                         self._update_done.emit(self._mandatory_state("downloading", **extra) if mand
                                                else dict(extra, state="downloading", version=(self._info or {}).get("version", "")))
-                path = updater.download(self._info, self._updates_folder(), progress=progress)
+                sim = self._sim or {}
+                path = updater.download(self._info, sim.get("folder") or self._updates_folder(), progress=progress,
+                                        **({"opener": sim["opener"]} if sim else {}))
                 d = dict(self._mandatory_state("verifying") if mand else {"version": (self._info or {}).get("version", "")},
                          state="ready", path=path)
             else:
@@ -529,7 +542,10 @@ class Bridge(QObject):
         except Exception as e:
             text = self._plain_error(e)
             text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
-            d = self._mandatory_state("error", text=text) if (mand and download) else {"state": "error", "text": text, "download": download}
+            # how far it came and what went wrong: the connection, the file, or something else (said in its own words)
+            cause = "file" if isinstance(e, updater.BadFile) else "net" if isinstance(e, OSError) and not isinstance(e, (PermissionError, urllib.error.HTTPError)) \
+                and not (getattr(e, "errno", None) == 28) else ""
+            d = self._mandatory_state("error", text=text, download=True, cause=cause, **got) if (mand and download) else {"state": "error", "text": text, "download": download}
         if not (quiet and d["state"] in ("none", "error")):
             self._update_done.emit(d)
 
@@ -560,7 +576,7 @@ class Bridge(QObject):
 
     @Slot()
     def installUpdate(self):
-        if not getattr(sys, "frozen", False):            # from source: no installer run
+        if not getattr(sys, "frozen", False) and not self._sim:            # from source: no installer run
             QDesktopServices.openUrl(QUrl(self._info["page"]))
         elif self._upd["state"] in ("available", "error") and self._info:
             self._install_failed = None
@@ -643,8 +659,12 @@ class Bridge(QObject):
                         Logger.error("qt sampler page")
             # behind a full-screen game the window is not drawn, but the readings go on
             # at their normal pace, so the charts have no holes when you come back
-            busy = (self._ui_visible or (self.host is not None and self.host.wanted()) or self._hud_wanted()
-                    or self._b.cooling_test.state == "running")     # 1.41.0: every second while the cooling test runs
+            bar = self.host is not None and self.host.wanted()
+            busy = (self._ui_visible or self._hud_wanted()
+                    or self._b.cooling_test.state == "running"      # 1.41.0: every second while the cooling test runs
+                    or (bar and self._b.in_game()))
+            # 1.44.0: only the bar over the desktop: it reads what it shows by itself, the rest goes at the pace of a closed window
+            self._b.bar_alone = bar and not busy
             self._b.idle = not busy and not getattr(self._b, "graph_fast", False)
             period = self._b.telemetry.interval if busy else self.HIDDEN_PERIOD
             # the time spent reading counts, so the readings stay evenly spaced
@@ -704,8 +724,11 @@ class Bridge(QObject):
                 if hud or b.graph_fast:
                     # the graph overlay: new data once per reading -
                     # once a second, or 4x a second in real time
-                    if b.hud_tick():
-                        live = b.live_view() if b.graph_fast else None
+                    ticked, live = b.hud_tick(), None
+                    if ticked:
+                        if b.graph_fast and (not self._away or now - self._live_t >= 0.95):      # away: all 4 readings are kept, the window gets them once a second
+                            live, self._live_t = b.live_view(), now
+                    if live is not None or (ticked and hud):
                         self._hud_sampled.emit({"views": b.hud_views() if hud else None, "live": live})
                     wait = min(wait, max(0.01, b._hud_t + b.hud_period() - time.time()))     # when the next one is due
             except Exception:
@@ -853,6 +876,25 @@ class Bridge(QObject):
         from lmonitor.qt.overlay import OverlayHost
         fx, fy = OverlayHost.place_of(self._b.settings["pos"])
         return {"x": fx, "y": fy}
+
+    @Property("QVariantMap", notify=settingsChanged)
+    def overlayPlaces(self):
+        """The same for each look of the bar's window: it comes back to its own place when it is picked (OverlayPresets.place)."""
+        from lmonitor.qt.overlay import OverlayHost
+        s, now, out = self._b.settings.data, self.overlayPlace, {}
+        saved, current = s.get("ov_places") or {}, OverlayPresets.window_look(s)
+        for look in ("minimal", "custom", "card"):
+            p = saved.get(look)
+            if look == current or not p:
+                out[look] = now
+            elif p["pos"] == "custom":
+                sc = next((x for x in QGuiApplication.screens() if x.name() == p["monitor"]), QGuiApplication.primaryScreen())
+                g, d = sc.geometry(), sc.devicePixelRatio()       # (about: its width is known only when it shows)
+                out[look] = {"x": max(0.0, min(1.0, p["x"] / d / max(1, g.width() * 0.85))), "y": max(0.0, min(1.0, p["y"] / d / max(1, g.height() * 0.9)))}
+            else:
+                fx, fy = OverlayHost.place_of(p["pos"])
+                out[look] = {"x": fx, "y": fy}
+        return out
 
     @Property("QVariantList", constant=True)
     def hudCatalog(self):
@@ -1081,6 +1123,14 @@ class Bridge(QObject):
         self._graph_fast = bool(on)
         self._ov_wake.set()
 
+    _away, _live_t = False, 0.0
+
+    @Slot(bool)
+    def setAway(self, on):
+        """Another program is in front of the window for a while (Main.qml `away`)."""
+        self._away = bool(on)
+        self._ov_wake.set()
+
     # ---- performance charts
     @Slot(int, result="QVariantMap")
     def graphs(self, seconds):
@@ -1301,11 +1351,13 @@ class Bridge(QObject):
         self._gate_step()
 
     gate = None                                  # qt/gate.py, set by qt/app.py: one picture for each beat
-    _step, _slow = 16, 0
+    ov_gate = None                               # the same for the window of the bar / the dashboard
+    _step, _slow, _ov_slow = 16, 0, 0
 
     def _gate_step(self):
-        if self.gate is not None:
-            self.gate.step = self._slow or self._step
+        for g, slow in ((self.gate, self._slow), (self.ov_gate, self._ov_slow)):
+            if g is not None:
+                g.step = slow or self._step
 
     slowBeat = Signal()
     touched = Signal()                           # from qt/gate.py
@@ -1325,6 +1377,24 @@ class Bridge(QObject):
         else:
             self._beat.stop()
     _beat = None
+
+    overlayBeat = Signal()
+    _ov_beat = None
+
+    @Slot(float)
+    def setOverlayBeat(self, hz):
+        """The beat of what moves on the bar / the dashboard (OverlayWindow.qml), on a screen of hz refreshes a second; 0 = stop."""
+        from lmonitor.qt import pace
+        if self._ov_beat is None:
+            self._ov_beat = QTimer(self)
+            self._ov_beat.setTimerType(Qt.TimerType.PreciseTimer)
+            self._ov_beat.timeout.connect(self.overlayBeat)
+        self._ov_slow = pace.slow_ms(hz) if hz > 0 else 0
+        self._gate_step()
+        if hz > 0:
+            self._ov_beat.start(self._ov_slow)
+        else:
+            self._ov_beat.stop()
 
     def calm(self):
         """Nothing moves by itself: Lite mode, Animations > Power saver, or switched off in Windows (Main.qml's `calm`)."""

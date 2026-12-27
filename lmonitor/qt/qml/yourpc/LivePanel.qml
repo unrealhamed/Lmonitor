@@ -63,12 +63,13 @@ Item {
         property real from: 0
         property real k: 1
         onTargetChanged: {
-            if (!Motion.active || Motion.reduced) { v = target; k = 1; return }
+            if (!Motion.moving) { v = target; k = 1; return }
             from = v; k = 0
         }
         property Connections step: Connections {
             target: Motion
             enabled: gl.k < 1
+            function onMovingChanged() { if (!Motion.moving) { gl.v = gl.target; gl.k = 1 } }      // stopped on its way: the true number
             function onStepped(dt) {
                 gl.k = Math.min(1, gl.k + dt / 0.3)
                 gl.v = gl.from + (gl.target - gl.from) * (1 - Math.pow(1 - gl.k, 3))
@@ -158,7 +159,7 @@ Item {
                 Text { x: 4; text: Tr.t("Right now"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.DemiBold }
                 Row { anchors.right: parent.right; anchors.rightMargin: 4; spacing: 6
                       Rectangle { width: 6; height: 6; radius: 3; color: Tokens.accent; anchors.verticalCenter: parent.verticalCenter
-                                  opacity: Motion.reduced ? 1 : 0.55 + 0.45 * Motion.wave(2) }
+                                  opacity: Motion.reduced || Motion.resting ? 1 : 0.55 + 0.45 * Motion.wave(2) }
                       Text { text: Tr.t("live"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 7.8 } }
             }
             Row {

@@ -3,6 +3,11 @@
 What changed in each version of Lmonitor, newest first, in short.
 
 ## 1.44.0
+- Overlay: Simple, Custom and Dashboard each keep their own place (the graph always did). Drag one to a corner, pick another look and come back: it is still there
+- Overlay: picking another look on the Overlay page is smooth; the settings under it no longer stand still for a moment
+- Much lighter Dashboard overlay: everything on it moves in one step, about 30 times a second instead of 80
+- Lighter beside the clock and behind other programs: after five seconds without the window in front, fans and lines rest and the numbers renew once a second. A click, a key or the pointer brings all back
+- A required update that downloads slowly or fails now says so in plain words and offers the website; the download itself goes on
 - F11 back to a maximized window no longer jumps to a small one first; a minimized full-size window comes back full-size from the tray
 - Cooling test: the page is tidier. The time left and the three phases at the top, only live numbers on the two parts, and the numbers of each tab with one plain
   sentence around the chart. The chart fits its readings, marks 90° and says the phase under the pointer. How far a part is from its heat limit is only shown when the hardware tells the limit.

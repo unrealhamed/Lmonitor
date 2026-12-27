@@ -8,6 +8,7 @@ QtObject {
     id: m
     property bool active: false
     property bool reduced: false        // Lite mode, Power saver, animations off in Windows: nothing moves by itself
+    property bool resting: false        // another program is in front for a while (set by Clock.qml)
     property bool nearby: false         // a part of the map is open, seen close up: every beat counts (Clock.qml)
     property real t: 0                  // seconds, only grows while running
     property real sceneScale: 1         // screen pixels per drawing unit (sharp highlight layers)
@@ -23,6 +24,6 @@ QtObject {
     function mix(a, b, k) { return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k) }
     // The steps come from the window's one beat (Clock.qml): what moves here is only moved or turned, never drawn again
     // (see HeatDash).
-    readonly property bool moving: active && !reduced
+    readonly property bool moving: active && !reduced && !resting
     function step(dt) { m.t += dt; m.stepped(dt) }
 }

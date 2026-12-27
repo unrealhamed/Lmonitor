@@ -41,6 +41,27 @@ Window {
         target: backend
         function onSettingsChanged() { w.fit() }
     }
+    // 1.44.0: one beat for all that moves here, about 30 a second (qt/bridge.py setOverlayBeat): the line, the rings and a new reading
+    // share one picture. Before, each asked for its own: 80 pictures a second for the dashboard in a game.
+    property var view: backend.overlay       // the reading that is shown
+    property var next: null                  // one that waits for the next beat
+    readonly property bool sliding: visible && bar !== null && bar.sliding === true
+    property real beatAt: 0
+    function take(v) { next = null; view = v }
+    onSlidingChanged: { beatAt = 0; backend.setOverlayBeat(sliding ? w.screen.refreshRate || 60 : 0); if (!sliding && next) take(next) }
+    Connections {
+        target: backend
+        function onOverlayChanged() {
+            var v = backend.overlay
+            if (w.sliding && !!v.card === !!w.view.card && v.simple === w.view.simple) w.next = v; else w.take(v)       // another look: at once
+        }
+        function onOverlayBeat() {
+            var t = Date.now(), dt = w.beatAt ? (t - w.beatAt) / 1000 : 0.033
+            w.beatAt = t
+            if (w.next) w.take(w.next)
+            if (w.sliding) w.bar.beat(dt)
+        }
+    }
     Component.onCompleted: fit()
     title: Tr.t("Lmonitor overlay")
 
@@ -59,15 +80,15 @@ Window {
     }
     Component {
         id: barDesign
-        OverlayBar { objectName: "ovBar"; model: backend.overlay; style: backend.settings; side: w.side; width: w.width }
+        OverlayBar { objectName: "ovBar"; paced: true; model: w.view; style: backend.settings; side: w.side; width: w.width }
     }
     Component {
         id: smartDesign
-        OverlayBar { objectName: "ovBar"; model: backend.overlay; style: backend.settings; side: w.side; width: w.width }
+        OverlayBar { objectName: "ovBar"; paced: true; model: w.view; style: backend.settings; side: w.side; width: w.width }
     }
     Component {
         id: cardDesign
-        OverlayCard { objectName: "ovCard"; model: backend.overlay; style: backend.settings }
+        OverlayCard { objectName: "ovCard"; paced: true; model: w.view; style: backend.settings }
     }
     Rectangle {                         // outline while the mouse can drag it
         visible: backend.moving

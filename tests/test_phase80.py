@@ -94,7 +94,7 @@ rd = lambda *p: open(_os.path.join(yp, *p), encoding="utf-8").read()
 ck = read("lmonitor", "qt", "qml", "Lmonitor", "Clock.qml")
 chk("Power saver stops every movement of the map and the beat of the charts (1.43.0: it still drew 30 pictures a second)",
     'page.cfg.sys_anim === false || page.cfg.motion === "saver" }' in rd("YourPcPage.qml")
-    and "_n > 0 && !calm" in ck and "if (calm) now = Date.now()" in ck and 'property: "calm"; value: win.calm' in read("lmonitor", "qt", "qml", "Main.qml")
+    and "_n > 0 && !calm" in ck and "if (calm || resting) now = Date.now()" in ck and 'property: "calm"; value: win.calm' in read("lmonitor", "qt", "qml", "Main.qml")
     and "!Motion.reduced" in rd("parts", "HeatDash.qml") and "model: h.on ? h.cuts : 0" in rd("parts", "HeatDash.qml"))
 
 # ---- 8. drives: read / write have the dashboard's colors

@@ -24,6 +24,9 @@ Item {
     property var model: ({groups: [], graph: null})
     property var style: ({})
     property bool still: false                  // a fixed picture: no timer, nothing glides
+    property bool paced: false                  // the overlay's window gives the beat of the frame-time line (OverlayWindow.qml)
+    readonly property bool sliding: !still && (rowLine.sliding || stripLine.sliding)
+    function beat(dt) { if (rowLine.sliding) rowLine.step(); if (stripLine.sliding) stripLine.step() }
     property string side: "left"                // where it stands in its window: the window may be wider than the bar
     readonly property bool simple: !!model && model.simple === true
     readonly property bool open: style.bar_open === true
@@ -163,7 +166,8 @@ Item {
                 width: visible ? Math.round(17 * bar.k + 78 * bar.k) : 0; height: Math.round(18 * bar.k)
                 Split { x: Math.round(8 * bar.k); anchors.verticalCenter: parent.verticalCenter }
                 FrameGraph {
-                    still: bar.still; x: Math.round(17 * bar.k); width: Math.round(78 * bar.k); height: parent.height
+                    id: rowLine
+                    paced: bar.paced; still: bar.still; x: Math.round(17 * bar.k); width: Math.round(78 * bar.k); height: parent.height
                     values: bar.horizontal && bar.graphOn ? bar.model.graph : []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
                     color: "white"; lineWidth: 1.3 * bar.k
                 }
@@ -200,7 +204,8 @@ Item {
             visible: bar.graphOn && !bar.horizontal
             width: Math.round(120 * bar.k); height: visible ? Math.round(30 * bar.k) : 0
             FrameGraph {
-                still: bar.still; x: Math.round(10 * bar.k); y: Math.round(4 * bar.k); width: glass.width - 20 * bar.k; height: Math.round(20 * bar.k)
+                id: stripLine
+                paced: bar.paced; still: bar.still; x: Math.round(10 * bar.k); y: Math.round(4 * bar.k); width: glass.width - 20 * bar.k; height: Math.round(20 * bar.k)
                 values: stripGraph.visible ? bar.model.graph : []; gap: bar.model.graph_gap || 0; atMs: bar.model.graph_ms || 0
                 color: "white"; lineWidth: 1.3 * bar.k
             }

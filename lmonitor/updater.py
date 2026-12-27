@@ -34,6 +34,10 @@ class UpdateError(Exception):
     pass
 
 
+class BadFile(UpdateError):
+    """The file arrived, but not whole or not the signed one."""
+
+
 def parse_version(text):
     """'v1.15.3' / '1.15.3-dev' -> (1, 15, 3); anything else -> None."""
     m = re.match(r"v?(\d+(?:\.\d+)*)", str(text).strip())
@@ -218,13 +222,13 @@ def download(info, folder, opener=_urlopen, progress=None):
                 h.update(chunk)
                 done += len(chunk)
                 if total and done > total:
-                    raise UpdateError("The downloaded file was not complete. Try again.")
+                    raise BadFile("The downloaded file was not complete. Try again.")
                 if progress:
                     progress(done, total)
         if info["size"] is not None and os.path.getsize(part) != info["size"]:
-            raise UpdateError("The downloaded file was not complete. Try again.")
+            raise BadFile("The downloaded file was not complete. Try again.")
         if info["sha256"] and h.hexdigest() != info["sha256"].lower():
-            raise UpdateError("The downloaded file was not the right one, so it was not installed.")
+            raise BadFile("The downloaded file was not the right one, so it was not installed.")
         os.replace(part, path)
         return path
     finally:

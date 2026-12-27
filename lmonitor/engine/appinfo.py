@@ -65,6 +65,7 @@ class AppInfo:
     VERSION = "1.44.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     URL = "https://github.com/unrealhamed/Lmonitor"
+    SITE = "https://unrealhamed.github.io/Lmonitor/"
 
 
 # =============================================================== formatting

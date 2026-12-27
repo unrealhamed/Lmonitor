@@ -21,6 +21,7 @@ Item {
     readonly property bool isGraph: look === "graph"
     readonly property var h: backend.hudStyles[0] || ({})
     readonly property var place: backend.overlayPlace
+    readonly property var places: backend.overlayPlaces            // each look rests at its own place
     readonly property var hudRel: (backend.hudStates[0] || ({rel: {x: 1, y: 0}})).rel
     readonly property bool wide: width >= 860
     property Item picture: null                  // the background of the first card, shown by the other three too
@@ -84,9 +85,17 @@ Item {
         Icon { anchors.centerIn: parent; name: "chev"; size: 13; rotation: ar.down ? 90 : -90; color: arMa.containsMouse && ar.enabled ? Tokens.accent : Tokens.sub }
         HintArea { id: arMa; enabled: ar.enabled; text: ar.down ? "Later on the overlay" : "Earlier on the overlay"; onClicked: ar.clicked() }
     }
-    component Part: Loader {                     // a card of one look: built when that look is picked, not before
+    // a card of one look. It is built when that look is picked, or in the background once the page rests, and then it stays: building
+    // it anew with every pick held the window still for 35 to 100 ms (1.44.0)
+    property bool warm: false
+    Timer { interval: 700; running: page.visible && !page.warm; onTriggered: page.warm = true }
+    component Part: Loader {
         property bool when: false
-        active: when; visible: when; width: parent ? parent.width : 400
+        property bool built: false
+        onWhenChanged: if (when) built = true
+        Component.onCompleted: if (when) built = true
+        active: when || built || page.warm; asynchronous: !when
+        visible: when; width: parent ? parent.width : 400
     }
     component Head: Item {                       // the first line of a card: icon, name, a longer note under it
         id: hd
@@ -179,8 +188,8 @@ Item {
                             objectName: "tilePreview_" + modelData.key
                             x: 7; y: 7; width: parent.width - 14; height: Math.round(Math.max(130, Math.min(190, width * 0.6)))
                             minScale: 0.15; clip: true; sceneRadius: 9
-                            fx: modelData.key === "graph" ? page.hudRel.x : page.place.x
-                            fy: modelData.key === "graph" ? page.hudRel.y : page.place.y
+                            fx: modelData.key === "graph" ? page.hudRel.x : page.places[modelData.key].x
+                            fy: modelData.key === "graph" ? page.hudRel.y : page.places[modelData.key].y
                             overlay: ({minimal: tileMin, custom: tileCustom, card: tileCard, graph: tileHud})[modelData.key]
                         }
                         Rectangle {                  // the tick of the picked one
@@ -205,7 +214,13 @@ Item {
                 id: work
                 width: parent.width; height: Math.max(one.height, page.wide ? two.height : one.height + 14 + two.height)
                 readonly property real w: page.wide ? (width - 14) / 2 : width
-                NumberAnimation { id: swapIn; target: work; property: "opacity"; from: 0; to: 1; duration: Motion.ms(280); easing.type: Easing.OutCubic }
+                property real lift: 0
+                transform: Translate { y: work.lift }
+                ParallelAnimation {              // the new settings rise softly into their place
+                    id: swapIn
+                    NumberAnimation { target: work; property: "opacity"; from: Motion.still ? 1 : 0; to: 1; duration: Motion.ms(260); easing.type: Easing.OutCubic }
+                    NumberAnimation { target: work; property: "lift"; from: Motion.still ? 0 : 14; to: 0; duration: Motion.ms(340); easing.type: Easing.OutCubic }
+                }
                 Connections { target: page; function onLookChanged() { swapIn.restart() } }
 
                 Column {                             // ---- the first column

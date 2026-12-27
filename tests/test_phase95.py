@@ -113,6 +113,6 @@ chk("every tile shows its whole overlay; a long bar line by line", "minScale: 0.
     and 'model: backend.sampleBars.custom; style: page.column' in op and 'r.layout = "v"; return r' in op)       # Custom always stands under each other (user, 2026-12-23)
 v.close()
 ow, hw = read(Q, "OverlayWindow.qml"), read(Q, "HudWindow.qml")
-chk("the real windows: live numbers, moving", "model: backend.overlay;" in ow and "still" not in ow and "sample" not in ow + hw and "animate: w.visible" in hw)
+chk("the real windows: live numbers, moving", "model: w.view;" in ow and "property var view: backend.overlay" in ow and "still" not in ow and "sample" not in ow + hw and "animate: w.visible" in hw)
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

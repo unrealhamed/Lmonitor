@@ -94,6 +94,8 @@ Item {
                     text: card.num(card.d.ft) === null ? "\u2014" : card.num(card.d.ft).toFixed(1) + " ms"
                     color: "white" }
             FrameGraph {
+                id: line
+                paced: card.paced
                 visible: card.game && !!card.graph && card.graph.length > 1
                 y: card.px(16); width: parent.width; height: card.px(26); still: card.still
                 values: visible ? card.graph : []; gap: (card.model && card.model.graph_gap) || 0; atMs: (card.model && card.model.graph_ms) || 0
@@ -102,11 +104,16 @@ Item {
         }
     }
 
-    FrameAnimation {                            // the rings glide to each new reading in about half a second, and rest until the next one
-        id: glide
-        property bool again: false              // a ring is still on its way
-        onTriggered: Qt.callLater(function () { if (!glide.again) glide.stop(); glide.again = false })
-    }
+    // The rings glide to each new reading in about half a second, and rest until the next one. The rings and the line take their
+    // steps together: in the overlay's window from its one beat (`paced`), about 30 pictures a second instead of 80 (1.44.0).
+    property bool paced: false
+    property bool gliding: false
+    property bool again: false                  // a ring is still on its way
+    readonly property bool sliding: !still && (gliding || line.sliding)
+    signal turn(real dt)
+    function glide(dt) { again = false; turn(dt); if (!again) gliding = false }
+    function beat(dt) { if (line.sliding) line.step(); if (gliding) glide(dt) }
+    FrameAnimation { running: card.gliding && !card.paced; onTriggered: card.glide(frameTime) }
     component Ring: Item {
         id: rg
         property var part
@@ -114,13 +121,15 @@ Item {
         readonly property real aim: v === null ? 0 : Math.max(0, Math.min(1, v / 100))
         property real shown: 0
         Component.onCompleted: shown = aim
-        onAimChanged: if (card.still || Motion.still || Motion.reduced) shown = aim; else glide.start()
+        // no game open: a small change is taken in one step. The loads of a resting PC change a little every second, and gliding there
+        // drew the card nearly without a pause all day (1.44.0)
+        onAimChanged: if (card.still || Motion.still || Motion.reduced || (!card.game && Math.abs(aim - shown) < 0.12)) shown = aim; else card.gliding = true
         Connections {
-            target: glide
-            function onTriggered() {
+            target: card
+            function onTurn(dt) {
                 if (rg.shown === rg.aim) return
-                rg.shown = Math.abs(rg.aim - rg.shown) < 0.006 ? rg.aim : rg.shown + (rg.aim - rg.shown) * (1 - Math.exp(-Math.min(glide.frameTime, 0.1) * 7))
-                if (rg.shown !== rg.aim) glide.again = true
+                rg.shown = Math.abs(rg.aim - rg.shown) < 0.006 ? rg.aim : rg.shown + (rg.aim - rg.shown) * (1 - Math.exp(-Math.min(dt, 0.1) * 7))
+                if (rg.shown !== rg.aim) card.again = true
             }
         }
         width: card.px(80); height: width

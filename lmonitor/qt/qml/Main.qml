@@ -207,7 +207,7 @@ Window {
     }
     NumberAnimation { id: leafA; property: "contentY"; duration: Motion.ms(180); easing.type: Easing.OutCubic }
     onPageChanged: {
-        Clock.wake()
+        here(); Clock.wake()
         if (page !== 0) { partTimer.stop(); wantPart = ""; partDirect = false }
         why.close(); hint.owner = null                              // an open explanation belongs to the page that was left
         tools.setPage(pages[page].tool || "")
@@ -218,7 +218,7 @@ Window {
     // Nothing is prepared or animated while the window is hidden or minimized,
     // and the per-frame clock only runs on a page with moving charts.
     readonly property bool shown: visible && visibility !== Window.Minimized && visibility !== Window.Hidden
-    onShownChanged: backend.setUiVisible(shown)
+    onShownChanged: { backend.setUiVisible(shown); here() }
     Binding { target: Tr; property: "lang"; value: backend.settings.language || "en" }
     // a full-screen game in front: no animation at all (the window can't be seen anyway)
     readonly property var liveNow: backend.live || ({})
@@ -234,7 +234,14 @@ Window {
     Binding { target: Tokens; property: "brands"; value: backend.brands }          // the makers' colours of this PC's processor and graphics card
     Binding { target: Clock; property: "lowEnd"; value: backend.lowEnd === true }
     Binding { target: Clock; property: "calm"; value: win.calm }
-    Connections { target: backend; function onSlowBeat() { Clock.slowBeat() }  function onTouched() { Clock.wake() } }
+    // 1.44.0: nobody works with this window: another program has the focus and the pointer has not moved over it for 5 s
+    property bool away: false
+    function here() { away = false; if (active) leave.stop(); else leave.restart() }
+    onActiveChanged: here()
+    Timer { id: leave; interval: 5000; onTriggered: win.away = !win.active }
+    Binding { target: Clock; property: "away"; value: win.away }
+    onAwayChanged: backend.setAway(away)
+    Connections { target: backend; function onSlowBeat() { Clock.slowBeat() }  function onTouched() { win.here(); Clock.wake() } }
     // one step for every movement of the program (qt/pace.py)
     readonly property real screenHz: backend.screenHz[backend.screens.indexOf(win.Screen.name)] || 60
     onScreenHzChanged: { backend.pace(screenHz); if (Clock.half) backend.setSlowBeat(screenHz) }
@@ -265,7 +272,7 @@ Window {
     id: stage
     HoverHandler {                      // the pointer moves: the full beat (Clock.qml). Qt tells its place with every picture, also when it rests
         property point was: Qt.point(-1, -1)
-        onPointChanged: { var p = point.position; if (p.x === was.x && p.y === was.y) return; was = Qt.point(p.x, p.y); if (Motion.moving) Clock.wake() }
+        onPointChanged: { var p = point.position; if (p.x === was.x && p.y === was.y) return; was = Qt.point(p.x, p.y); win.here(); if (Motion.moving) Clock.wake() }
     }
     opacity: win.introCover ? 0 : 1
     width: win.width / win.zoom; height: win.height / win.zoom
@@ -577,7 +584,7 @@ Window {
         z: 300
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
-        u: backend.update
+        u: backend.update; live: win.shown && !win.away && !backend.covered
     }
     // closing the window while a mandatory update waits closes Lmonitor (not just to the tray)
     onClosing: function (close) { if (backend.update.mandatory === true) backend.quitApp() }

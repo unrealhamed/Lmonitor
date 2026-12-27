@@ -43,10 +43,11 @@ Item {
     readonly property bool halt: still || Motion.still      // Lite mode, Power saver, animations off: one step with every reading
     readonly property real room: halt ? 0 : Math.ceil(lead * pps)
     readonly property real smoothPos: cv.x - pps * (drawnAt % 1e7) / 1000      // read by the smoothness test
-    FrameAnimation {
-        running: !fg.halt && fg.visible && fg.drawnAt > 0 && (fg.nowMs - fg.drawnAt) / 1000 < fg.lead + 0.05
-        onTriggered: fg.nowMs = Date.now()
-    }
+    // 1.44.0: `paced` = the overlay's window gives the beat (OverlayWindow.qml), about 30 a second; else Qt's own
+    property bool paced: false
+    readonly property bool sliding: !halt && visible && drawnAt > 0 && (nowMs - drawnAt) / 1000 < lead + 0.05
+    function step() { nowMs = Date.now() }
+    FrameAnimation { running: fg.sliding && !fg.paced; onTriggered: fg.step() }
     Canvas {
         id: cv
         x: fg.halt || fg.drawnAt <= 0 ? 0 : Math.min(0, Math.max(-fg.room, -(fg.nowMs - fg.drawnAt) / 1000 * fg.pps))

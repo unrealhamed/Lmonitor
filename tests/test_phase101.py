@@ -72,8 +72,8 @@ chk("... in Lite mode, Power saver, and with animations off in Windows", all(x i
 
 # ---- 5. a download that stands still
 up, gh = rd("components", "UpdateProgress.qml"), rd("components", "GetFromGitHub.qml")
-chk("20 seconds without a new byte: the way by hand", "interval: 20000" in up and "GetFromGitHub { open: up.stuck }" in up and "if (d !== lastDone)" in up)
-chk("also after a failed download, with Try again", all("GetFromGitHub {" in t for t in (mq, rd("components", "MandatoryUpdate.qml"), rd("pages", "About.qml"))) and "Lmonitor/releases\"" in gh)
+chk("20 seconds without a new byte: the way by hand", "interval: 20000" in up and "GetFromGitHub { open: up.stuck && !up.full }" in up and "if (d !== lastDone)" in up)
+chk("also after a failed download, with Try again", all("GetFromGitHub {" in t for t in (mq, rd("pages", "About.qml"))) and "SiteCard {" in rd("components", "MandatoryUpdate.qml") and "Lmonitor/releases\"" in gh)
 
 # ---- 6. the logo's light has the logo's shape
 from PySide6.QtGui import QImage

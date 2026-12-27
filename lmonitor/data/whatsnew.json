@@ -13,7 +13,10 @@
     "text": ["Right-click a test's chart where you switched it on.", "روی نمودار آزمون، همان لحظه‌ای که روشنش کردی کلیک راست کن."]},
       {"page": "Cooling test", "spot": ["cooling"], "icon": "compare",
     "title": ["Compare up to four tests", "تا چهار آزمون را مقایسه کن"],
-    "text": ["Right-click a test. The page says why they differ.", "روی آزمون کلیک راست کن. خود صفحه می‌گوید چرا فرق دارند."]}
+    "text": ["Right-click a test. The page says why they differ.", "روی آزمون کلیک راست کن. خود صفحه می‌گوید چرا فرق دارند."]},
+   {"page": "Overlay", "spot": ["looks"], "icon": "pin",
+    "title": ["Each overlay keeps its place", "هر اورلی جای خودش را دارد"],
+    "text": ["Pick another look and come back: it stays put.", "ظاهر را عوض کن و برگرد؛ همان‌جا می‌ماند."]}
   ]},
   {"version": "1.43.0", "items": [
    {"page": "Overlay", "spot": ["looks"], "icon": "overlay",

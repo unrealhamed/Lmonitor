@@ -196,6 +196,9 @@ def _run():
               "The main window still works.")
     else:
         host.attach(engine.rootObjects()[1])
+        bridge.ov_gate = Gate(engine.rootObjects()[1])
+        bridge._gate_step()
+        app.aboutToQuit.connect(bridge.ov_gate.off)
     from lmonitor.qt.overlay import HudHost      # the graph overlay
     for i in range(1):
         hud = HudHost(bridge, backend, i)

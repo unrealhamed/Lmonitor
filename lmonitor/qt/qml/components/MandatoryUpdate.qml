@@ -11,6 +11,8 @@ Item {
     property var u: ({})                         // backend.update
     readonly property string st: u.state || ""
     readonly property bool busy: st === "downloading" || st === "verifying" || st === "ready"
+    readonly property bool lost: st === "error" && u.download === true      // the download failed (not the installation)
+    property bool live: true                     // the window is on screen and somebody works with it
     visible: u.mandatory === true
     focus: visible
     Keys.onPressed: function (e) { e.accepted = true }          // no key gets past it (Esc does not close it)
@@ -61,7 +63,7 @@ Item {
                 text: Tr.t("It takes about a minute and Lmonitor opens again by itself. Your settings and games are kept. If you close Lmonitor now, you see this again next time.")
             }
             Text {                       // the install failed several times: the release page, to do it by hand
-                visible: mu.u.manual === true && !mu.busy
+                visible: mu.u.manual === true && !mu.busy && mu.st !== "error"
                 width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pixelSize: 12
                 text: Tr.t("It did not install several times. You can also download it yourself from the release page and open it.")
             }
@@ -75,20 +77,20 @@ Item {
                 visible: mu.busy || mu.st === "error"
                 width: parent.width; spacing: 8
                 Text {
-                    visible: mu.st === "error"
+                    visible: mu.st === "error" && !mu.lost
                     width: parent.width; wrapMode: Text.WordWrap; font.family: Tokens.font; font.pixelSize: 13
                     color: Tokens.danger
                     text: Tr.line(Tr.t("That did not work: ") + Tr.t(mu.u.text || "") + (mu.u.code !== undefined && mu.u.code !== null ? " (" + Tr.t("setup code") + " " + mu.u.code + ")" : "")
                                   + " " + Tr.t("Your current version is still there."))
                 }
-                UpdateProgress { visible: mu.busy; width: parent.width; u: mu.u }
-                GetFromGitHub { open: mu.st === "error" }
+                UpdateProgress { id: upg; visible: mu.busy || mu.lost; width: parent.width; u: mu.u; full: true; live: mu.live }
+                SiteCard { open: mu.visible && (mu.st === "error" || upg.slow); live: mu.live }
             }
             Row {
                 spacing: 10
                 Pill { primary: true; enabled: !mu.busy; opacity: enabled ? 1 : 0.5
                        label: mu.st === "error" ? Tr.t("Try again") : Tr.t("Update now"); onClicked: backend.installUpdate() }
-                Pill { visible: mu.u.manual === true && !mu.busy
+                Pill { visible: mu.u.manual === true && !mu.busy && mu.st !== "error"      // (the website card is there then)
                        label: Tr.t("Open the download page"); onClicked: backend.openUpdatePage() }
                 Pill { enabled: !mu.busy || mu.st === "downloading"; opacity: enabled ? 1 : 0.5
                        label: Tr.t("Close Lmonitor"); onClicked: backend.quitApp() }

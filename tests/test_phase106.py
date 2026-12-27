@@ -70,7 +70,7 @@ class Sig:
     def emit(s, *a): s.got.append(a[0] if a else None)
 def fake(state):
     x = types.SimpleNamespace(_info={"version": "9.9.9", "mandatory": True, "manifest": {"a": 1}}, _upd={"state": "available", "mandatory": True}, _told="9.9.9",
-        blocked=True, updateChanged=Sig(), mandatoryShown=Sig(), updateFound=Sig(), _update_done=Sig(), kept=[], host=None, hud_hosts=[])
+        blocked=True, _sim=None, updateChanged=Sig(), mandatoryShown=Sig(), updateFound=Sig(), _update_done=Sig(), kept=[], host=None, hud_hosts=[])
     x._remember_mandatory = lambda i: x.kept.append(i)
     x._mandatory_state = lambda s, **k: dict(k, state=s, mandatory=True)
     x._plain_error = str

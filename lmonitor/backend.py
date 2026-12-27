@@ -544,6 +544,14 @@ class Backend:
             slow = self.IDLE_PERIOD if self.idle and game_fps is None else 1.0
             self.telemetry.network._bg.period = slow
             self.gpu._reader().period = slow
+            if self.bar_alone and game_fps is None:             # ... but what the bar shows is read every second
+                need, show = self.overlay_model.need(), self.overlay_model.show
+                if need.get("GPU"):
+                    self.gpu._reader().period = 1.0
+                if need.get("NET"):
+                    self.telemetry.network._bg.period = 1.0
+                if any(show.get(k) for k in ("c_temp", "c_pow", "c_clk")):
+                    self.cpu._bg.period = 1.0
         except Exception:
             pass
         if self.settings["alerts_on"]:
@@ -573,7 +581,13 @@ class Backend:
             self.hud_tick(min_gap=0.4)
 
     _asus_fans = None           # the ASUS driver answers (checked once)
-    idle = False                # nothing of Lmonitor on screen (set by the sampler: no window, no overlay)
+    idle = False                # nothing of Lmonitor on screen (set by the sampler: no window, no overlay, or the bar with no game)
+    bar_alone = False           # only the bar is on screen and no game runs (set by the sampler)
+
+    def in_game(self):
+        """Does a game run now (one that draws, or the one whose settings are on)?"""
+        return self.game is not None or self._game_fps() is not None
+
     IDLE_PERIOD = 3.5           # s; the CPU sensors' pace while idle (= the sampler's)
 
     _fl_asus = False            # the speeds come from the ASUS driver (fan_list)
@@ -1633,7 +1647,6 @@ class Backend:
         need = self.overlay_model.need()
         now = time.monotonic()
         card = self.settings.get("ov_design") == "card"
-        game = game or card             # the card's rings move all the time: read for them twice a second
         period = OverlayModel.FAST if game else max(0.5, float(self.settings["refresh"]))
         if now - self._sys_t >= period - 0.05 or not self._sys_cache:
             try:
