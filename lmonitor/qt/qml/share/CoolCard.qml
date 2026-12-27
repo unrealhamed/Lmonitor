@@ -95,7 +95,7 @@ Item {
                    font.family: Tokens.font; font.pixelSize: 21 * card.u }
             Canvas {
                 id: cv
-                x: 24 * card.u; y: 64 * card.u; width: parent.width - 48 * card.u; height: parent.height - 88 * card.u
+                x: 24 * card.u; y: 64 * card.u; width: Math.max(0, parent.width - 48 * card.u); height: Math.max(0, parent.height - 88 * card.u)
                 renderTarget: Canvas.Image
                 onPaint: {
                     var c = getContext("2d"); c.reset()

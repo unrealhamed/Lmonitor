@@ -149,8 +149,11 @@ Item {
             width: root.plotW * root.reveal; height: root.height; clip: root.reveal < 1
             Canvas {
                 id: cv
-                width: root.plotW; height: root.height
-                onWidthChanged: requestPaint()
+                // A page is built ahead, hidden: for a moment its width is below zero. A picture begun then is never finished and swallows
+                // the next wish, so the chart stayed an empty block (1.44.0, seen by the user). No room = no picture, and one when it is seen.
+                width: Math.max(0, root.plotW); height: root.height
+                onWidthChanged: if (width > 0) requestPaint()
+                onVisibleChanged: if (visible) requestPaint()
                 onPaint: {
                     var c = getContext("2d"); c.reset()
                     var H = root.plotH

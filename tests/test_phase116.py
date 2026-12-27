@@ -21,6 +21,12 @@ def read(*p):
 
 ck, mn, nav, yp = read("qml", "Lmonitor", "Clock.qml"), read("qml", "Main.qml"), read("qml", "components", "NavMenu.qml"), read("qml", "yourpc", "YourPcPage.qml")
 chk("one beat for everything that moves: no slower one for Home or slow lines", "running: clk.beating\n" in ck.replace("\r", "") and "lowBeat" not in mn + ck)
+for hz, ms in ((60, 16), (75, 13), (120, 17), (144, 14), (165, 18), (240, 17), (360, 14)):
+    chk("a menu or a page at %d Hz: %d ms" % (hz, ms), pace.quick_ms(hz) == ms and pace.quick_ms(hz) <= pace.step_ms(hz))
+chk("Lite mode / Power saver: never quicker", pace.quick_ms(144, True) == pace.SAVER_MS)
+pc = read("qml", "components", "PlainChart.qml")
+chk("a chart built ahead, hidden, is drawn when it is seen, and never with a width below zero",
+    "width: Math.max(0, root.plotW)" in pc and "onVisibleChanged: if (visible) requestPaint()" in pc)
 chk("a resting pointer does not keep it awake", "p.x === was.x && p.y === was.y" in mn)
 chk("a page is read ahead when pointed at", nav.count("nav.app.warm(") == 2 and "Component.Asynchronous" in mn)
 

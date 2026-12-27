@@ -187,6 +187,7 @@ def _run():
     bridge.gate = Gate(engine.rootObjects()[0])
     bridge._gate_step()
     bridge.gate.touched.connect(bridge.touched)
+    bridge.gate.touched.connect(bridge.hurry)
     app.aboutToQuit.connect(bridge.gate.off)
     host = OverlayHost(bridge, backend)
     bridge.host = host

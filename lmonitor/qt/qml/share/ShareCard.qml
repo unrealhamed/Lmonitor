@@ -97,7 +97,7 @@ Item {
                    text: card.d.ft_max > spark.hi * 1.001 ? card.tr("up to") + " \u2066" + Math.round(card.d.ft_max) + " ms\u2069" : card.tr("lower and flatter is smoother"); color: card.faint; font.family: card.fnt; font.pixelSize: 21 * card.u }
             Canvas {
                 id: spark
-                x: 24 * card.u; y: 64 * card.u; width: parent.width - 48 * card.u; height: parent.height - 88 * card.u
+                x: 24 * card.u; y: 64 * card.u; width: Math.max(0, parent.width - 48 * card.u); height: Math.max(0, parent.height - 88 * card.u)
                 renderTarget: Canvas.Image
                 readonly property real most: Math.max(card.d.ft_max || 0, card.d.ft_top || 0)
                 // the top: 99.5 % of the seconds fit (ft_top), and the typical frame stays in the lower two thirds

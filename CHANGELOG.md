@@ -54,6 +54,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Live graphs: "Now" shows "—" a few seconds after a game was closed; its last FPS stood there for up to a minute
 - Network usage: lighter with a long history. A click on a day took about 60 ms of the window's time on a big list, now about 5
 - Network usage: "Today" stays today after midnight, and "Delete my history" also forgets today's total at once
+- Smoother menus and page changes on fast screens: 72 steps a second for a moment after a click, a key or the wheel (144 Hz), and new readings no longer land in the middle of a movement
 - Cooling test page: lighter. It no longer builds the saved tests and the open result again every second (a click in that moment could be lost), and a running test draws its chart with about a third less work
 - PC check: the cards are built once for a check, not with every step of it
 - Fixed: after a visit to PC check, a changed part (like new RAM) was not noticed until Lmonitor was started again

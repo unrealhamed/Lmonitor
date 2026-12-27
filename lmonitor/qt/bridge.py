@@ -819,7 +819,26 @@ class Bridge(QObject):
             self._wake.set()
 
     # ---- UI thread: data
+    HOLD_MS = 480                                # a page that comes in: 420 ms of movement
+    _held = None
+
     def _on_sampled(self, data):
+        # new numbers for the whole window cost about 20 ms: in the middle of a movement that is a jump. They wait for its end.
+        left = self.HOLD_MS - 1000 * (time.monotonic() - self._hurry_t)
+        if self._d and left > 0:
+            if self._held is None:
+                QTimer.singleShot(int(left) + 1, self._let_in)
+            self._held = data
+            return
+        self._held = None
+        self._show_sampled(data)
+
+    def _let_in(self):
+        data, self._held = self._held, None
+        if data is not None:
+            self._show_sampled(data)
+
+    def _show_sampled(self, data):
         self._d = data
         self.dashboardChanged.emit()
         self._update_hints()
@@ -1414,9 +1433,32 @@ class Bridge(QObject):
     def pace(self, hz):
         """The window is on a screen of hz refreshes a second, or Lite mode / Power saver changed."""
         from lmonitor.qt import pace
-        self._step = pace.step_ms(hz, self.lowEnd)
-        pace.set_step(self._step)
+        self._usual, self._quick = pace.step_ms(hz, self.lowEnd), pace.quick_ms(hz, self.lowEnd)
+        self._set_step(self._usual)
+
+    def _set_step(self, ms):
+        from lmonitor.qt import pace
+        self._step = ms
+        pace.set_step(ms)
         self._gate_step()
+
+    QUICK_FOR = 700                              # ms: a page is built and comes in, a menu opens
+    _usual = _quick = 16
+    _calm_down, _hurry_t = None, -9.0
+
+    def hurry(self):
+        """A click, a key, the wheel in the window: what moves now moves in shorter steps, then the usual ones come back."""
+        if self._quick >= self._usual:
+            return
+        if self._calm_down is None:
+            self._calm_down = QTimer(self)
+            self._calm_down.setSingleShot(True)
+            self._calm_down.timeout.connect(lambda: self._set_step(self._usual))
+        if not self._calm_down.isActive():       # (from the first one: turning the wheel for long does not hold the numbers back)
+            self._hurry_t = time.monotonic()
+        self._calm_down.start(self.QUICK_FOR)
+        if self._step != self._quick:
+            self._set_step(self._quick)
 
     gate = None                                  # qt/gate.py, set by qt/app.py: one picture for each beat
     ov_gate = None                               # the same for the window of the bar / the dashboard
