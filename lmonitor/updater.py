@@ -22,7 +22,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 REPO = "unrealhamed/Lmonitor"
-# the list, not /releases/latest: while Lmonitor is in beta its releases are marked as pre-release, and GitHub leaves those out there
+# the list, not /releases/latest: a release marked as pre-release counts too, and GitHub leaves those out there
 API = "https://api.github.com/repos/%s/releases?per_page=20" % REPO
 PAGE = "https://github.com/%s/releases" % REPO
 MANIFEST = "lmonitor-update.json"

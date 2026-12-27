@@ -94,6 +94,28 @@ def sleep():
     b = types.SimpleNamespace(_summary=lambda sid: {"smart": {"pauses": [{"at": 4, "secs": 4}]}})
     chk("the small line and the shared picture leave a pause out", Backend._played_fps(b, 1, {"t": [0, 2, 4, 6, 8], "fps": [60, 60, 9, 9, 60]}) == [60, 60, None, None, 60])
 part("sleep", sleep)
+def late():
+    r, play = scene()
+    play(120); r.fps.cnt[0] += 1200; r.fps.cnt[1] += 20000.0; r.fps.cnt[2][66] += 1200; r.t += 20; play(120); r.finish(r.t)
+    s = r.store.list()[0]["summary"]
+    chk("a reading that came 20 s late while the game went on drawing is no pause", not s.get("paused"))
+    short = {"duration": 3600, "paused": 3000, "avg_fps": 60}
+    drops = {"drops": [{"secs": 2}] * 4}
+    chk("4 drops in 10 played minutes are judged by those 10 minutes", E.SessionSmart.level(drops, E.SessionSmart.real_secs(short)) == "warn" != E.SessionSmart.level(drops, 3600))
+    chk("... and one minute of play beside a long sleep is too short to compare", not E.SessionReport.long_enough({"duration": 1260, "paused": 1200}))
+part("late", late)
+def watched():
+    r, play = scene()
+    r._about = lambda cur: {"watch": True}
+    play(120); r.t += 1200; play(120); r.finish(r.t)
+    s = r.store.every()[0]["summary"]
+    chk("a watched program: the time the PC slept is not watched time", 1150 <= (s.get("paused") or 0) <= 1210)
+part("watched", watched)
+def unread():
+    ct = E.CoolingTest(os.path.join(tmp, "c2.json")); ct.load = Load(); ct.load.ease = 0.5
+    ct._ease(None)
+    chk("no temperature: the processor's load never goes up", ct.load.ease == 0.5)
+part("unread", unread)
 def history():
     r, play = scene()
     play(120); path = r._keep_path()
@@ -117,6 +139,25 @@ def update():
     chk("the answer of a check does not hide a running download", x._upd == {"state": "downloading", "progress": 0.4})
     BR.Bridge._on_update(x, {"state": "error", "text": "Download failed: x", "download": True})
     chk("... its own failure is shown", x._upd["state"] == "error")
+    old, new = {"version": "9.0.1", "mandatory": True, "sha256": "a"}, {"version": "9.0.2", "mandatory": False, "signed": True, "manifest": {"b": 1}}
+    kept = []
+    def screen(state):
+        x = types.SimpleNamespace(_upd={"state": state, "mandatory": True}, _info=old, updateChanged=Sig(), updateFound=Sig(), mandatoryShown=Sig(), blocked=True, _told="",
+                                  _sim=None, _update_done=types.SimpleNamespace(emit=lambda d: got_.append(d)), _remember_mandatory=kept.append,
+                                  _mandatory_state=lambda s, info=None, **k: dict(k, state=s, mandatory=True), _plain_error=str)
+        got_.clear(); real, updater.latest = updater.latest, lambda v: new
+        try: BR.Bridge._update_job(x, False)
+        finally: updater.latest = real
+        before = x._info
+        BR.Bridge._on_update(x, got_[-1])
+        return x, before
+    got_ = []
+    x, before = screen("downloading")
+    chk("a newer version found during a download does not change what is downloaded", before is old and x._info is old and not kept and x._upd["state"] == "downloading")
+    x, before = screen("error")
+    chk("... and is taken over when nothing is downloaded", before is old and x._info is new and kept and x.blocked is False and x._upd["version"] == "9.0.2")
+    chk("a dead line and a file that was taken away, in plain words", BR.Bridge._plain_error(OSError(10051, "x")).startswith("No internet")
+        and BR.Bridge._plain_error(FileNotFoundError(2, "x")).startswith("Windows did not let"))
     chk("a full drive in plain words", BR.Bridge._plain_error(OSError(28, "No space left")) == "There is not enough free space on the drive.")
     import io, urllib.error
     def op(req, timeout=20):
@@ -140,6 +181,7 @@ def look():
     chk("a look picked in a game does not stay after it", s.data["ov_preset"] == "minimal")
     s.begin_game("game.exe")
     chk("... and comes back with the game", s.data["ov_preset"] == "custom")
+    chk("what the overlay key brings back belongs to the same look", ("ov_last" in s.PROFILE_KEYS) == ("ov_preset" in s.PROFILE_KEYS))
 part("look", look)
 
 # ---- cooling texts: a real limit is named only when it is known, fans are compared with the same fan
@@ -156,4 +198,10 @@ tk = read("lmonitor", "qt", "qml", "Lmonitor", "Tokens.qml")
 chk("the map's RAM colours have the overlay's limits", "memLimits: [%.2f, %.2f]" % tuple(x[0] / 100 for x in E.Thresholds.MEM) in tk
     and not any(k in read("lmonitor", "qt", "qml", "yourpc", *f) for f in (("DesktopScene.qml",), ("details", "Opened.qml"), ("details", "RamLift.qml")) for k in ("0.93 ?", ">= 0.85 ?")))
 chk("Classic Home is green only under the yellow limit", read("lmonitor", "qt", "qml", "pages", "Dashboard.qml").count("< Tokens.tempLimits.") == 2)
+chk("... and says very hot from the dark red limit", read("lmonitor", "qt", "qml", "pages", "Dashboard.qml").count(">= Tokens.tempLimits.") == 2)
+lap = json.load(open(os.path.join(ROOT, "lmonitor", "data", "chassis.json"), encoding="utf-8"))["laptop"]
+for k in ("dell-g15-5510", "lenovo-legion-5-2022"):
+    far = [abs((a[0] - 20) - (580 - b[0] - b[2])) for a, b in (lap[k]["fins"], lap[k]["side_fins"])]
+    print("       ", k, far)
+    chk(k + ": the vents of both sides are mirror images, inside the case", max(far) <= 1 and all(b[0] + b[2] <= 580 for b in lap[k]["fins"] + lap[k]["side_fins"]))
 print("FAILED" if bad else "all ok"); sys.exit(bool(bad))

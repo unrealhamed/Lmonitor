@@ -18,8 +18,8 @@ Short version: change the version number, run the tests, build the installer, ta
 3. *Choose a tag*: type the bare version, for example `1.40.5` (no `v`, like the earlier tags), and choose *Create new tag on publish*. Target: `main`.
 4. Release title and description: follow [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md) (the title says the main benefit).
 5. Drag **both** `Lmonitor_Setup_1.40.5.exe` and `lmonitor-update.json` (from the same build) into the *Attach binaries* box and wait until the uploads finish.
-6. Lmonitor is in beta: tick *Set as a pre-release*, then press **Publish release**. The update check reads the whole list, pre-releases too.
-   - **One exception: the first release after 1.42.0.** Lmonitor 1.42.0 and older only look at the *latest release* and never see a pre-release. Publish that one release with *Pre-release* off and *Set as the latest release* on, so everybody gets the version that can see pre-releases. Say "beta" in its title and text.
+6. Leave *Set as a pre-release* **off** and *Set as the latest release* **on**, then press **Publish release**. The download buttons of the website open the *latest release*, and a pre-release is never that one: the button would keep offering the old version.
+   - Lmonitor is still in beta: say "beta" in the title and in the text.
 
 ## 4. After publishing
 - Open the Releases page in a private/incognito window and download the file to check that it works for others.

@@ -118,16 +118,16 @@ Item {
             var stv = (hw.ram || {}).sticks || [], s0 = stv[0] || {}
             var total = stv.reduce(function (a, s) { return a + (s.gb || 0) }, 0) || (hw.ram || {}).total_gb
             var empty = Math.max(0, ((hw.ram || {}).slots || 0) - stv.length)
-            var full = ram && ram.used / ram.total >= Tokens.memLimits[0]
+            var part = ram && ram.total ? ram.used / ram.total : 0
             return {kicker: Tr.t("Memory"),
                     title: F.join([total + " GB", s0.type && s0.speed ? s0.type + "-" + s0.speed : s0.type || ""]),
                     context: F.join([F.sticks(stv), Tr.t(s0.form || ""),
                                      stv.length > 1 && channels(stv) > 1 ? Tr.t("two sticks together (faster)") : ""]),
                     stats: [stat(Tr.t("In use"), ram ? F.gb(ram.used) : F.DASH), stat(Tr.t("Free"), ram ? F.gb(ram.total - ram.used) : F.DASH, Tokens.accent),
                             stat(Tr.t("Speed"), s0.speed ? s0.speed + " MT/s" : F.DASH)],
-                    tip: full ? Tr.t("RAM is almost full. Close programs you do not use, so the game has more room.")
+                    tip: part >= Tokens.memLimits[0] ? Tr.t("RAM is almost full. Close programs you do not use, so the game has more room.")
                          : empty > 0 ? Tr.line(empty + Tr.t(empty === 1 ? " slot is empty: you can add RAM later." : " slots are empty: you can add RAM later."))
-                         : ram ? Tr.t("There is enough free RAM right now.") : "",
+                         : ram ? Tr.t(part >= Tokens.memLimits[1] ? "Little room is left" : "There is enough free RAM right now.") : "",
                     spark: null}
         }
         if (["nvme", "m2sata", "ssd", "hdd", "drive"].indexOf(p) >= 0) {

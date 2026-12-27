@@ -66,7 +66,7 @@ class Theme:
 
     # ---- the colours of the overlays' group names
     OVERLAY_GROUPS = {"FPS": "#ffffff", "GPU": "#7ee36a", "CPU": "#5fb0ff", "RAM": "#b0b0b0", "NET": "#5ac8fa",
-                      "FAN": "#3fd0c2"}              # GPU and CPU: when the maker is unknown (BRANDS); none is yellow or orange, that is OVERLAY_OFF's place
+                      "FAN": "#3fd0c2"}              # GPU and CPU: when the maker is unknown (BRANDS); none is yellow or orange, that is the glow's place (OverlayGlass.qml)
 
     # ---- main window (colors that do not depend on the GPU vendor)
     SUB = "#9a9aa8"
@@ -521,7 +521,7 @@ class Settings:
                   "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key", "mark_key")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "ov_side", "monitor", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha",
-                    "show", "order", "ov_places", "ov_preset", "ov_custom")
+                    "show", "order", "ov_places", "ov_preset", "ov_custom", "ov_last")
     MAX_PROFILES = 50
     _save_lock = threading.Lock()
     game = ""               # the game whose own settings are in use (see begin_game)

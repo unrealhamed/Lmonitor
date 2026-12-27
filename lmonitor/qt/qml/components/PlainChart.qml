@@ -303,13 +303,13 @@ Item {
         Repeater {                              // "Paused" in a hatched part that has room for it
             model: root.reveal < 1 ? [] : (root.parts || []).filter(function (p) { return p.kind === "pause" })
             Text { readonly property real w: (modelData.to - modelData.from) * root.plotW
-                   visible: w > implicitWidth + 12; x: modelData.from * root.plotW + (w - width) / 2; y: root.plotH - 22; text: Tr.t("Paused"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2 }
+                   visible: w > implicitWidth + 12; x: modelData.from * root.plotW + (w - width) / 2; y: root.plotH - 22; text: Tr.t("Paused"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
         }
         Rectangle {                             // the name of the dashed line, over its end
             visible: root.levelText !== "" && root.level >= root.lo && root.level <= root.peak
             x: root.plotW - width - 4; width: lvT.implicitWidth + 14; height: 19; radius: 9; color: Tokens.tint(Tokens.menu, 0.88)
             y: { var ly = root.plotH - (root.level - root.lo) / Math.max(1, root.peak - root.lo) * root.plotH; return ly > 24 ? ly - 23 : ly + 4 }
-            Text { id: lvT; anchors.centerIn: parent; text: root.levelText; color: root.phased ? root.levelColor : Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
+            Text { id: lvT; anchors.centerIn: parent; text: root.levelText; color: root.phased ? root.levelColor : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
         }
         Repeater {                              // the marks: a dashed line and its icon at the top
             model: root.marks || []
@@ -379,7 +379,7 @@ Item {
                                            Text { id: stT; anchors.centerIn: parent; text: ma.state >= 0 ? Tr.t(root.stateNames[ma.state] || "") : ""; color: ma.state >= 0 ? root.states[ma.state][2] : Tokens.sub
                                                   font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } }
                          Text { visible: !root.phased; text: root.span > 0 ? "\u2066" + root.clock((ma.icon >= 0 ? root.icons[ma.icon].all[0].at : root.pos(ma.at, ma.first.length)) * root.span) + "\u2069"
-                                      : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8 }
+                                      : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
                          Grid { id: momentGrid; objectName: "chartMoment"; visible: !!root.moment; columns: 1 + (root.moment ? root.moment.parts.length : 0); columnSpacing: 14; rowSpacing: 2; flow: Grid.LeftToRight
                                 Repeater { model: !root.moment ? [] : [].concat.apply([], (root.moment.parts.length > 1 ? [[{t: "\u00a0"}].concat(root.moment.parts.map(function (p) { return {t: p[0], c: p[1]} }))] : [])
                                                .concat(root.moment.rows.map(function (r) { return [{t: r.label, now: r.now, label: true}].concat(r.vals.map(function (v) { var x = (v || [])[ma.at]
@@ -402,9 +402,9 @@ Item {
                                   Text { width: 230; wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: parent.m ? parent.m.text : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 } }
                          Text { objectName: "chartNote"; readonly property var note: ma.over ? (root.notes || [])[ma.at] : null
                                 visible: !!note; width: Math.max(250, momentGrid.width); wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: !note ? "" : typeof note === "string" ? note : root.say(note); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8 }
-                         Text { visible: !!ma.part; width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: ma.part ? root.say(ma.part.text) + " · " + Tr.t("not counted") : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
+                         Text { visible: !!ma.part; width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: ma.part ? root.say(ma.part.text) + " · " + Tr.t("not counted") : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
                          Repeater { model: ma.icon >= 0 ? root.icons[ma.icon].all.slice(0, 4) : []       // what happened here
-                                    Text { width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: root.say(modelData.text); font.family: Tokens.font; font.pointSize: 8.4
+                                    Text { width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: root.say(modelData.text); font.family: Tokens.font; font.pointSize: 8.6
                                            color: modelData.kind === "drop" || modelData.kind === "heat" ? Tokens.warnText : Tokens.text } } }
             }
         }

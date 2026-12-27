@@ -16,7 +16,7 @@ Item {
     visible: u.mandatory === true
     focus: visible
     Keys.onPressed: function (e) {               // no key gets past it (Esc does not close it); Tab goes to its first button
-        if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) go.forceActiveFocus(Qt.TabFocusReason)
+        if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) (go.enabled ? go : mu.nextItemInFocusChain(true)).forceActiveFocus(Qt.TabFocusReason)
         e.accepted = true
     }
 

@@ -398,7 +398,7 @@ Item {
                 Repeater { model: page.many ? cc.names.map(function (n, i) { return [cc.tones[i], ""] }) : [[Tokens.dim, "Older"], [cc.tone, "Newer"]]
                     Row { spacing: 6
                         Rectangle { width: 14; height: 4; radius: 2; color: modelData[0]; anchors.verticalCenter: parent.verticalCenter }
-                        Text { text: page.many ? (index + 1) + " · " + page.apart(cc.names[index]) + (index === 0 ? "  (" + Tr.t("the oldest") + ")" : "") : Tr.line(Tr.t(modelData[1]) + ": " + cc.names[index]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 } } } }
+                        Text { text: page.many ? (index + 1) + " · " + page.apart(cc.names[index]) + (index === 0 ? "  (" + Tr.t("the oldest") + ")" : "") : Tr.line(Tr.t(modelData[1]) + ": " + cc.names[index]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 } } } }
             Text { objectName: "coolCmpEnds"; visible: !!cc.ch.ends; width: parent.width; wrapMode: Text.WordWrap; text: cc.ch.ends ? page.named(cc.ch.ends) : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.2 }
             Grid { id: ccGrid; objectName: "coolCmpCharts"; width: parent.width; columns: width >= 620 ? 2 : 1; columnSpacing: 22; rowSpacing: 18
                 Repeater { model: cc.charts
@@ -414,7 +414,7 @@ Item {
                         PlainChart { id: cmpPlot; objectName: "coolCmpChart"; z: 2; moment: cc.momentOf(one.kind); notes: page.many ? (modelData.notes || []).map(function (n) { return n ? page.named(n) : null }) : modelData.notes || []; width: parent.width; height: 132; fill: false; span: cc.ch.secs || 0
                                      lo: one.kind === "temp" ? 20 : 0; hi: one.kind === "temp" ? 100 : one.kind === "fan" ? page.d.fan_full || 0 : 0
                                      unit: one.info[2]; names: cc.names; series: modelData.lines; colors: cc.tones }
-                        Text { visible: modelData.none >= 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2
+                        Text { visible: modelData.none >= 0; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8
                                text: !visible ? "" : page.many ? Tr.t("Not every test saved this.") : Tr.t(modelData.none === 0 ? "The older test did not save this." : "The newer test did not save this.") }
                         Item { objectName: "coolCmpWhy"; visible: !!modelData.why; width: parent.width; height: visible ? whyT.implicitHeight + 4 : 0      // what is different here, and why (engine CoolingWhy)
                                Icon { y: 3; name: "info"; size: 14; color: Tokens.accent }
@@ -479,7 +479,7 @@ Item {
             Rectangle { readonly property bool picked: tp.on.indexOf(modelData) >= 0
                 width: tgT.implicitWidth + 22; height: 28; radius: 9; color: picked ? Tokens.accentA(0.16) : tgMa.containsMouse ? Qt.tint(Tokens.well, Tokens.fg(0.05)) : Tokens.well
                 border.width: 1; border.color: picked ? Tokens.accent : Tokens.line
-                Text { id: tgT; anchors.centerIn: parent; text: Tr.t(modelData); color: parent.picked ? Tokens.accent : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
+                Text { id: tgT; anchors.centerIn: parent; text: Tr.t(modelData); color: parent.picked ? Tokens.accent : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
                 MouseArea { id: tgMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tp.flipped(modelData) } } }
     }
 
@@ -492,7 +492,7 @@ Item {
         Rectangle { width: 22; height: 22; radius: 11; color: Tokens.accentA(0.18); anchors.verticalCenter: parent.verticalCenter
                     Text { anchors.centerIn: parent; text: sh.n; color: Tokens.accent; font.family: Tokens.font; font.pixelSize: 12; font.weight: Font.Bold } }
         Text { id: shT; x: 32; anchors.verticalCenter: parent.verticalCenter; text: sh.text; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.DemiBold }
-        Text { visible: sh.side !== ""; x: shT.x + shT.width + 10; width: parent.width - x; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: sh.side; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
+        Text { visible: sh.side !== ""; x: shT.x + shT.width + 10; width: parent.width - x; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: sh.side; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8 }
     }
 
     Flickable {
@@ -550,7 +550,7 @@ Item {
                                                 Icon { anchors.centerIn: parent; name: "check"; size: 11; stroke: 3; color: "white" } }
                                     Column { x: 14; y: 58; width: parent.width - 24; spacing: 2
                                         Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData.t); color: kt.ok ? Tokens.text : Tokens.sub; font.family: Tokens.font; font.pointSize: 9.8; font.weight: Font.DemiBold }
-                                        Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.2
+                                        Text { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
                                                text: Tr.t(kt.ok ? modelData.n : modelData.k === "gpu" ? "Its temperature cannot be read" : "Needs the processor's temperature") } }
                                     MouseArea { id: kma; anchors.fill: parent; hoverEnabled: true; enabled: kt.ok; cursorShape: Qt.PointingHandCursor
                                                 onClicked: page.kind = modelData.k }
@@ -560,7 +560,7 @@ Item {
                         Item {                               // why two of them cannot be picked, and the one click that changes it
                             objectName: "coolNeedsAdmin"
                             visible: !page.can("cpu"); width: parent.width; height: visible ? Math.max(admT.height, admB.height) : 0
-                            Text { id: admT; width: parent.width - admB.width - 12; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; color: Tokens.warnText; font.family: Tokens.font; font.pointSize: 8.6
+                            Text { id: admT; width: parent.width - admB.width - 12; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; color: Tokens.warnText; font.family: Tokens.font; font.pointSize: 8.8
                                    text: Tr.t("The processor's temperature is needed: open Lmonitor as administrator") }
                             Pill { id: admB; visible: !backend.isAdmin; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; label: "Open again as administrator"; onClicked: backend.fixMissing("admin") }
                         }
@@ -570,7 +570,7 @@ Item {
                             objectName: "coolLength"
                             width: parent.width; spacing: 6
                             Segmented { model: ["Ends by itself", "No time limit"]; index: page.pickEndless ? 1 : 0; onPicked: function (i) { page.pickEndless = i === 1 } }
-                            Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6
+                            Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
                                    text: page.pickEndless ? Tr.t("It runs until you stop it. After five minutes it also gives a result.") : Tr.t("Ends when the temperature stays the same for a minute: 2.5 to 10 minutes.") }
                         }
                         Item { width: 1; height: 2 }
@@ -631,7 +631,7 @@ Item {
                                                 Icon { anchors.centerIn: parent; size: 14; stroke: modelData.ok === true ? 2.6 : 1.6; name: modelData.ok === true ? "check" : modelData.ok === false ? "alert" : modelData.icon; color: pr.tone } }
                                     Text { id: prT; x: 38; y: 21 - height / 2; text: Tr.t(modelData.t); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9 }
                                     Text { anchors.right: parent.right; y: 21 - height / 2; width: Math.min(implicitWidth, parent.width - prT.x - prT.width - 12); elide: Text.ElideRight; text: modelData.v; color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold }
-                                    Text { id: prN; visible: modelData.n !== ""; x: 38; y: 38; width: parent.width - 38; wrapMode: Text.WordWrap; text: modelData.n; color: modelData.ok === false ? Tokens.warnText : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4 }
+                                    Text { id: prN; visible: modelData.n !== ""; x: 38; y: 38; width: parent.width - 38; wrapMode: Text.WordWrap; text: modelData.n; color: modelData.ok === false ? Tokens.warnText : Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
                                     Rectangle { objectName: "coolIdleBar"; visible: modelData.bar === true; x: 38; y: 40; width: parent.width - 38; height: 4; radius: 2; color: Tokens.track
                                                 Rectangle { height: 4; radius: 2; color: Tokens.accent; width: parent.width * Math.max(0.04, page.idle.done || 0) } }
                                 }
@@ -736,7 +736,7 @@ Item {
                                         Ring { anchors.fill: parent; thick: 9; value: F.known(modelData[1]) ? modelData[1] / 100 : 0; color: page.scoreColor(modelData[1]) }
                                         Text { anchors.centerIn: parent; text: F.known(modelData[1]) ? modelData[1] : "—"; color: page.scoreColor(modelData[1])
                                                font.family: Tokens.fontDisplay; font.pixelSize: 34; font.weight: Font.Bold } }
-                                    Text { visible: modelData[2] !== ""; anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(modelData[2]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
+                                    Text { visible: modelData[2] !== ""; anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(modelData[2]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
                                 }
                             }
                         }
@@ -748,7 +748,7 @@ Item {
                                    text: Tr.t("So it is not compared with your other tests. The marks under the chart say what the change did.") }
                             Text { visible: !!top.rel && !top.rel.first && !top.rel.changed; width: parent.width; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8
                                    text: !top.rel || !top.rel.base_when ? "" : Tr.line(Tr.t("Compared with your first test in this mode") + " (" + Tr.date(top.rel.base_when, true, true) + "). " + Tr.t("A difference of up to 2 °C or 3% does not count.")) }
-                            Text { width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
+                            Text { width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8
                                    text: page.res ? Tr.line([page.title(page.res), page.kindName(page.res.kind || "cpu"), page.res.cond ? page.mode(page.res.cond) : "", page.clock(page.res.secs)].filter(function (x) { return x !== "" }).join("  ·  ")) : "" } }
                         Row { id: resActs; anchors.right: parent.right; spacing: 8
                             Pill { objectName: "coolAgain"; visible: page.inner; small: true; height: 32; icon: "refresh"; label: Tr.t("New test"); onClicked: page.innerBack() }
@@ -788,7 +788,7 @@ Item {
                     }
                     Grid {                               // the numbers of each part
                         id: numGrid
-                        width: parent.width; columns: width >= 860 ? 6 : 3; columnSpacing: 18; rowSpacing: 12
+                        width: parent.width; columns: width >= 990 ? 6 : 3; columnSpacing: 18; rowSpacing: 12
                         Repeater {
                             // (what stands above the chart is not said again; an old test without a chart keeps all of it)
                             readonly property bool all: !page.tab
@@ -806,16 +806,16 @@ Item {
                                                  ["Cooled down by", page.res.recovery && F.known(page.res.recovery.pct) ? page.res.recovery.pct + "%" : "—"]]
                                               .concat(all || page.res.kind === "both" ? [["Before the test", page.deg((page.res.cond.idle || {})[page.res.kind === "gpu" ? "g" : "c"])]] : []) : [])
                             Column { visible: modelData[1] !== "—" || F.known(page.res.score); width: (numGrid.width - 18 * (numGrid.columns - 1)) / numGrid.columns; spacing: 2
-                                Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2 }
+                                Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8 }
                                 Text { width: Math.min(implicitWidth, parent.width); wrapMode: Text.WordWrap; text: modelData[1]; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.Bold } }
                         }
                     }
                     Loader { active: page.inner && Math.max((page.src.line || []).length, (page.src.gline || []).length) > 1; visible: active; width: parent.width; z: 1; sourceComponent: TestChart {} }
                     Column { visible: !!(page.res && F.known(page.res.score) && page.res.cond); width: parent.width; spacing: 6
-                        Text { text: Tr.t("Tags"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 }
+                        Text { text: Tr.t("Tags"); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8 }
                         TagPicker { width: parent.width; on: page.res ? (page.res.tags || []) : []; onFlipped: function (t) { tools.coolingTag(page.res.when, t) } } }
                     Text { visible: !!(page.res && F.known(page.res.score)); width: parent.width; wrapMode: Text.WordWrap
-                           color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2
+                           color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8
                            text: page.res && page.res.rel ? Tr.t("The result comes from: the temperature in the last minute, how much of its clock it kept, the fans, and how fast it cooled down. A number this PC does not give is left out.")
                                  : Tr.t("The result comes from the temperature in the last minute and how much of its clock it lost. 100 means: the processor stayed under 70 °C (the graphics card under 75 °C) and kept its clock.") }
                 }
@@ -844,7 +844,7 @@ Item {
                                Pill { objectName: "coolEnd"; small: true; visible: page.comparing || page.selecting       // only the way out
                                       label: page.comparing ? Tr.t("Stop comparing") : Tr.t("Cancel")
                                       onClicked: page.comparing ? page.endCompare() : page.endSelect() } } }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4
+                    Text { width: parent.width; wrapMode: Text.WordWrap; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8
                            text: page.selecting ? Tr.t("Pick the tests to delete.") : page.comparing ? Tr.t(page.picks.length === 0 ? "Pick two to four tests of the same kind, for example before and after cleaning." : page.picks.length === 1 ? "Now pick one to three more tests of the same kind." : page.picks.length < 4 ? "You can add more tests, up to four." : "Four tests are the most. Click one again to take it out.") : page.inner ? Tr.t("Click the open test again to close it.") : Tr.t("Click a test to see its result. Right-click it to compare or delete it.") }
                     Repeater {
                         model: page.saved
@@ -865,10 +865,10 @@ Item {
                             Check { visible: parent.pick; x: 12; anchors.verticalCenter: parent.verticalCenter; checked: parent.on }
                             Rectangle { id: kindTag; x: 14 + parent.dx; anchors.verticalCenter: parent.verticalCenter; width: kindT.implicitWidth + 14; height: 20; radius: 6
                                         color: Tokens.tint(modelData.kind === "gpu" ? Tokens.gpu : modelData.kind === "both" ? Tokens.orange : Tokens.cpu, 0.16)
-                                        Text { id: kindT; anchors.centerIn: parent; text: page.kindName(modelData.kind || "cpu"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 7.6; font.weight: Font.DemiBold } }
+                                        Text { id: kindT; anchors.centerIn: parent; text: modelData.kind === "both" ? "CPU + GPU" : page.kindName(modelData.kind || "cpu"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold } }
                             Column { x: kindTag.x + kindTag.width + 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2; width: parent.width - x - endT.width - 28
                                 Text { width: parent.width; elide: Text.ElideRight; text: page.title(modelData); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                                Text { width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.2; visible: text !== ""
+                                Text { width: parent.width; elide: Text.ElideRight; color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8; visible: text !== ""
                                        text: Tr.line([modelData.name ? page.when(modelData) : "", modelData.cond ? page.mode(modelData.cond) : ""].concat((modelData.tags || []).map(function (t) { return Tr.t(t) })).filter(function (x) { return x !== "" }).join("  ·  ")) } }
                             Row { id: endT; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 14
                                 Text { readonly property bool hot: (modelData.reason || "").indexOf("_hot") > 0 && modelData.verdict !== "burst"
@@ -971,7 +971,7 @@ Item {
                 Icon { x: 22; anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: 18; color: Tokens.sub }
                 Column { x: 54; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 130; spacing: 2
                     Text { width: parent.width; elide: Text.ElideRight; text: Tr.t("Remind me every 3 months"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
-                    Text { width: parent.width; elide: Text.ElideRight; text: Tr.t("A message next to the clock. Nothing is sent anywhere."); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.4 } }
+                    Text { width: parent.width; elide: Text.ElideRight; text: Tr.t("A message next to the clock. Nothing is sent anywhere."); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8 } }
                 ToggleSwitch { objectName: "coolRemind"; anchors.right: parent.right; anchors.rightMargin: 22; anchors.verticalCenter: parent.verticalCenter
                                checked: page.d.remind === true; onToggled: function (v) { tools.coolingRemind(v) } }
             }

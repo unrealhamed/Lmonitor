@@ -396,8 +396,8 @@ class Bridge(QObject):
             return "The installation finished, but Lmonitor is still the old version."
         return "The update could not be installed."
 
-    def _mandatory_state(self, state, **extra):
-        i = self._info or {}
+    def _mandatory_state(self, state, info=None, **extra):
+        i = info or self._info or {}
         tries = self._b.settings.get("mandatory_tries") or {}
         n = (tries.get("count") or 0) if tries.get("version") == i.get("version") else 0
         d = {"state": state, "version": i.get("version", ""), "mandatory": True, "current": AppInfo.VERSION,
@@ -450,6 +450,13 @@ class Bridge(QObject):
     def _on_update(self, d):
         if self._upd.get("state") in ("downloading", "ready") and (d.get("state") in ("available", "none") or d.get("download") is False):
             return                               # the answer of a check that began before the download: it must not hide it
+        if "info" in d:                          # a check's answer counts from here on, never while something is downloaded by the old one
+            d = dict(d)
+            info, quiet = d.pop("info"), d.pop("quiet", False)
+            self._info = info or self._info
+            self._remember_mandatory(info)
+            if quiet and info is None:
+                return
         if self._upd.get("mandatory") and not d.get("mandatory"):
             if d.get("state") in ("none", "available"):      # checked: withdrawn, or a newer one that nobody has to install
                 self.blocked = False
@@ -515,10 +522,10 @@ class Bridge(QObject):
             return "GitHub did not answer. Try again later."
         if getattr(e, "errno", None) == 28:
             return "There is not enough free space on the drive."
-        if isinstance(e, PermissionError):
-            return "Windows did not let Lmonitor save the file."
-        if isinstance(e, OSError) and (isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, ssl.SSLError))):
+        if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, ssl.SSLError)) or getattr(e, "errno", None) in (10050, 10051, 10064, 10065):
             return "No internet connection right now. Lmonitor tries again later."
+        if isinstance(e, (PermissionError, FileNotFoundError)):       # (not there any more: a virus scanner took it)
+            return "Windows did not let Lmonitor save the file."
         return str(e) or type(e).__name__
 
     def _update_job(self, download, quiet=False):
@@ -549,20 +556,18 @@ class Bridge(QObject):
                 if mand and info is not None and not info.get("mandatory") and not info.get("manifest"):
                     info = self._info           # its signed file could not be read this time: still the same mandatory update
                 if info is None:
-                    self._remember_mandatory(None)
                     d = {"state": "none"}
                 else:
-                    self._info = info
-                    self._remember_mandatory(info)
-                    d = (self._mandatory_state("available") if info.get("mandatory")
+                    d = (self._mandatory_state("available", info=info) if info.get("mandatory")
                          else {"state": "available", "version": info["version"], "notes": info.get("notes", "")})
+                d.update(info=info, quiet=quiet)         # taken over by the window's thread (_on_update)
         except Exception as e:
             text = self._plain_error(e)
             text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
             # how far it came and what went wrong: the connection, the file, or something else (said in its own words)
             cause = "file" if isinstance(e, updater.BadFile) else "net" if text.startswith("No internet") else ""
             d = self._mandatory_state("error", text=text, download=True, cause=cause, **got) if (mand and download) else {"state": "error", "text": text, "download": download}
-        if not (quiet and d["state"] in ("none", "error")):
+        if not (quiet and d["state"] == "error"):
             self._update_done.emit(d)
 
     @Slot()

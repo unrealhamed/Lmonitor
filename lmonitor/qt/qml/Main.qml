@@ -121,7 +121,7 @@ Window {
         if (!it || !it.activeFocusOnTab) { lastFocus = it; return }
         if (covered && inside(it, stage)) {
             if (tourOpen) { tourLoader.item.takeKeys(); return }
-            var box = palette.open ? palette : shareSid >= 0 ? shareLoader : why.visible ? why : errReport.visible ? errReport : null
+            var box = must.visible ? must : palette.open ? palette : shareSid >= 0 ? shareLoader : why.visible ? why : errReport.visible ? errReport : null
             var to = box ? box.nextItemInFocusChain(true) : null
             if (to && inside(to, box)) to.forceActiveFocus()
             else if (lastFocus && lastFocus !== it) lastFocus.forceActiveFocus()
@@ -587,7 +587,7 @@ Window {
     readonly property bool introCover: intro2dLoader.item !== null && intro2dLoader.item.covering === true
     // a mandatory update (1.28.1): above everything, nothing behind it can be used
     MandatoryUpdate {
-        z: 300
+        id: must; z: 300
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
         u: backend.update; live: win.shown && !win.away && !backend.covered

@@ -1103,11 +1103,8 @@ class SessionRecorder:
             return
         c = cur["c"]
         t = now - cur["shift"]
-        if c["t"] and t - c["t"][-1] > 10:      # the PC slept: nothing was measured, so it is a pause and no played time
-            for k in self.KEYS:
-                c[k].append(c["t"][-1] + 0.1 if k == "t" else None)
         counters = fps.counters(cur["pid"])
-        f = None
+        f, dc = None, 0
         if counters is not None and counters[0] < cur["last"][0]:
             # PresentMon forgot the game while it drew nothing and counts from 0 again:
             # keep what was counted so far
@@ -1123,6 +1120,11 @@ class SessionRecorder:
             if dc > 0 and dms > 0:
                 f = 1000.0 * dc / dms
                 cur["last_frame"] = now
+        hole = t - c["t"][-1] if c["t"] else 0
+        usual = next((x for x in reversed(c["fps"]) if x), 0)
+        if hole > 10 and dc <= 0.5 * usual * hole:      # the PC slept: a pause, no played time. (Frames came all the while: only this reading was late)
+            for k in self.KEYS:
+                c[k].append(c["t"][-1] + 0.1 if k == "t" else None)
         vm = psutil.virtual_memory()
         ct = cc = cp = None
         try:
@@ -1239,7 +1241,7 @@ class SessionRecorder:
                 "scans": cur["scans"], "cpu_name": getattr(self.cpu, "name", ""),
                 "gpu_name": self.gpu.display_name()}
         meta.update(cur.get("extra") or {})
-        c, state, smart = cur["c"], [], None
+        c, state, smart, slept = cur["c"], [], None, 0
         try:                                     # 1.41.0: what limited the game, moment by moment
             smart = SessionSmart.analyze(c, cur.get("normal"), cur.get("hz"), "rtss.exe" in cur["apps"],
                                          [cur["start"] + g["at"] for g in cur["gaps"]], state)
@@ -1249,6 +1251,7 @@ class SessionRecorder:
             state = []
             if smart:
                 smart["pauses"] = []
+            slept = sum(b - a for a, b in zip(c["t"], c["t"][1:]) if b - a > 10)        # ... but the time the PC slept is not watched time
         # 1.43.0: a pause is in none of the numbers (heat, load and power are the played ones too)
         if state.count("pause") and len(state) - state.count("pause") >= 5:
             c = {k: [x for x, st in zip(v, state) if st != "pause"] for k, v in c.items()}
@@ -1281,7 +1284,7 @@ class SessionRecorder:
                 smart["play_low01"] = round(lw["low01"], 1) if lw["low01"] and pc >= SessionAnalyzer.MIN_FRAMES_LOW01 else None
             summary["smart"] = smart
             last = end - cur["shift"] - cur["c"]["t"][0] if cur["c"]["t"] else 0      # (what came after the last frame is not in the length)
-            away = round(sum(max(0, min(p["secs"], last - p["at"])) for p in smart.get("pauses") or []))
+            away = round(slept + sum(max(0, min(p["secs"], last - p["at"])) for p in smart.get("pauses") or []))
             if away:
                 summary["paused"] = away
             summary = SessionReport.played(summary)          # the list, the comparison and the picture show these numbers too
@@ -1855,7 +1858,7 @@ class Insights:
     @staticmethod
     def comparable(xs):
         return [x for x in xs if not x.get("live") and not x.get("benchmark") and x.get("avg_fps")
-                and (x.get("duration") or 0) >= SessionReport.MIN_COMPARE_SECS]
+                and SessionSmart.real_secs(x) >= SessionReport.MIN_COMPARE_SECS]
 
     @classmethod
     def change_effect(cls, sessions, t, label):
@@ -2540,7 +2543,7 @@ class SessionSmart:
             if runs:
                 s["usual"] = {"kind": "above", "fps": cls._r5(cls._med([r["fps"] for r in runs])), "n": len(runs),
                               "capped": sum(1 for r in runs if r.get("capped"))}
-        s["verdict"] = cls.verdict(s, summary.get("duration"))
+        s["verdict"] = cls.verdict(s, cls.real_secs(summary))
         if s.get("lim"):                                # with what the other sessions tell about the room above the lock
             s["lim"] = dict(s["lim"], text=cls.limiter_text(s["lim"], s))
         return s
@@ -2620,6 +2623,11 @@ class SessionSmart:
         return (("once", "یک بار") if n == 1 else ("%d times" % n, "%d بار" % n))
 
     SMOOTH = 1.0                # up to this many short pauses a minute are not worth a word
+
+    @staticmethod
+    def real_secs(sm):
+        """How long a session (its summary) was, without its pauses."""
+        return max(0, (sm.get("duration") or 0) - (sm.get("paused") or 0))
 
     @classmethod
     def level(cls, s, secs=None):
@@ -3173,7 +3181,7 @@ class SessionReport:
     @classmethod
     def long_enough(cls, s):
         """Long enough to be compared (a benchmark is always one minute)."""
-        return (s.get("duration") or 0) >= (50 if s.get("benchmark") else cls.MIN_COMPARE_SECS)
+        return SessionSmart.real_secs(s) >= (50 if s.get("benchmark") else cls.MIN_COMPARE_SECS)
 
     @classmethod
     def suggest(cls, s, others):
@@ -3326,7 +3334,7 @@ class SessionReport:
             res["note"] = "A 1-minute FPS measurement and a normal session cannot be compared. Pick two of the same kind."
             return res
         need = 50 if a.get("benchmark") else cls.MIN_COMPARE_SECS
-        if min(a.get("duration") or 0, b.get("duration") or 0) < need:
+        if min(SessionSmart.real_secs(a), SessionSmart.real_secs(b)) < need:
             res["note"] = "One of the sessions is under 2 minutes. That is too short to compare fairly."
             return res
         m, rows = cls._m, []

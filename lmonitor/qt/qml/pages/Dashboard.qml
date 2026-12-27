@@ -42,7 +42,7 @@ Item {
         var gm = page.now.game
         if (gm) return {tone: Tokens.good, icon: "game", title: Tr.line(Tr.t("Playing ") + gm.name),
                         sub: Tr.line(F.join([gm.fps + " FPS", "CPU " + F.deg(page.cpuC.temp), "GPU " + F.deg(page.gpuC.temp)]))}
-        if ((F.known(page.cpuC.temp) && page.cpuC.temp >= 90) || (F.known(page.gpuC.temp) && page.gpuC.temp >= 88))
+        if ((F.known(page.cpuC.temp) && Math.round(page.cpuC.temp) >= Tokens.tempLimits.cpu[0]) || (F.known(page.gpuC.temp) && Math.round(page.gpuC.temp) >= Tokens.tempLimits.gpu[0]))
             return {tone: Tokens.danger, icon: "flame", title: Tr.t("Your PC is running very hot"),
                     sub: Tr.t("Check that the fans turn and the air vents are not blocked.")}
         var parts = []

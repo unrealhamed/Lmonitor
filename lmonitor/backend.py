@@ -2489,9 +2489,7 @@ class Backend:
         """The summary with its analysis and the played numbers (SessionReport.played)."""
         return SessionReport.played(dict(sm, smart=self._smart_known(sid, sm)))
 
-    def _real_secs(self, sm):
-        """How long a session was, without its pauses (1.43.0)."""
-        return max(0, (sm.get("duration") or 0) - (sm.get("paused") or 0))
+    _real_secs = staticmethod(SessionSmart.real_secs)
 
     def _uncapped(self, pairs):
         """A game's sessions that no cap held: {(graphics card, frame generation): [(id, FPS)]}. pairs: [(id, summary)]."""
@@ -2576,7 +2574,7 @@ class Backend:
                 known = self._smart_known(sid, sm)
                 held, se["tone"] = SessionSmart.held(known), ""
                 # 1.42.0: a dot in the list for a session that was not smooth, by the rule of its report's first sentence
-                se["rough"] = bool(known and known.get("play_fps")) and SessionSmart.level(known, sm.get("duration")) == "warn"
+                se["rough"] = bool(known and known.get("play_fps")) and SessionSmart.level(known, self._real_secs(sm)) == "warn"
                 if held:
                     se["tone"] = "same"
                 elif held is False and se["avg_fps"]:
@@ -2706,7 +2704,7 @@ class Backend:
             smart = SessionSmart.judge(smart, sm, self.free_runs(sid, sm))
         if smart and smart.get("main") and smart.get("play_low1") is None:      # older sessions: only the whole session's 1% Low is saved
             smart = dict(smart, low1=sm.get("low1"))
-            smart["verdict"] = SessionSmart.verdict(smart, sm.get("duration"))
+            smart["verdict"] = SessionSmart.verdict(smart, self._real_secs(sm))
         # like with like (1.42.0: also frame generation, battery and graphics card; not known = not compared)
         ids = {id(x["summary"]): x["id"] for x in rows}
         me = dict(sm, smart=smart)
@@ -2736,7 +2734,7 @@ class Backend:
         rank = ("good", "notice", "warn")
         tone = "warn" if any(n["sev"] == "warn" for n in noticed) else "notice" if any(n["sev"] == "notice" for n in noticed) else "good"
         if smart and smart.get("play_fps"):
-            tone = max(tone, SessionSmart.level(smart, sm.get("duration")), key=rank.index)
+            tone = max(tone, SessionSmart.level(smart, self._real_secs(sm)), key=rank.index)
         only = self._only_program(sm)
         if only:                                # a watched program that is not a game: what it used; nothing about "the game"
             return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "title": own,

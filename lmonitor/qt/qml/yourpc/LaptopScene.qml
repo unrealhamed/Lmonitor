@@ -261,7 +261,8 @@ Item {
             Repeater { model: sc.lay.feet || []
                        Rectangle { x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; radius: 10; color: "transparent"
                                    border.width: 1; border.color: sc.outline } }
-            Outlets { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1]; axis: sc.axis }
+            Outlets { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1]; axis: sc.axis
+                      ends: [sc.cs[0] + 0.7 * (sc.cs[4] || 26), sc.cs[0] + sc.cs[2] - 0.7 * (sc.cs[4] || 26)] }
         }
 
         // ---- main board with its traces

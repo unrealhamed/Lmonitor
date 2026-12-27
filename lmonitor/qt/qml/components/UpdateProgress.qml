@@ -114,7 +114,7 @@ Item {
                     // the light running through the bar
                     Item { x: 5; width: parent.width - 10; height: parent.height; clip: true      // short of the round ends: a clip is square
                     Rectangle {
-                        visible: !up.off && !up.stuck            // stopped or stuck: no light stands still in the bar
+                        visible: !up.off && !up.stuck && !Motion.reduced && !Motion.still      // no light stands still in the bar
                         width: 90; height: parent.height
                         gradient: Gradient {
                             orientation: Gradient.Horizontal

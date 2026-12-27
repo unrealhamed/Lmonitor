@@ -14,6 +14,12 @@ What changed in each version of Lmonitor, newest first, in short.
 - Update: a check that answers late no longer hides a running download; a full drive is said in plain words; Tab reaches the buttons of a required update
 - Overlay: a look picked while a game runs belongs to that game and no longer stays after it
 - RAM on the map turns yellow at 75 % and red at 90 %, as on the overlay
+- Home: the processor and graphics card tiles have the makers' colours of every other page (Ryzen was orange there)
+- Home, Classic: "very hot" is said from the overlay's dark red limits (processor 90 °C, graphics card 80 °C)
+- Home: the vents of the Dell G15 5510 and the Legion 5 (2022) are the same on both sides and stay inside the case
+- Cooling test: the smallest texts are a little larger
+- Update: a newer version found while an update downloads no longer spoils that download
+- Sessions: the time a PC slept no longer makes a rough game look smooth, nor a short one long enough to compare
 - Overlay: Simple, Custom and Dashboard each keep their own place (the graph always did). Drag one to a corner, pick another look and come back: it is still there
 - Overlay: picking another look on the Overlay page is smooth: the card answers at once, the old settings fade out and the new ones rise in
 - Much lighter Dashboard overlay, just as smooth: everything on it moves together, in even steps, instead of each part drawing its own picture
