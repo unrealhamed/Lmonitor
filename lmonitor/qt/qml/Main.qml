@@ -207,7 +207,7 @@ Window {
     }
     NumberAnimation { id: leafA; property: "contentY"; duration: Motion.ms(180); easing.type: Easing.OutCubic }
     onPageChanged: {
-        here(); Clock.wake()
+        here()
         if (page !== 0) { partTimer.stop(); wantPart = ""; partDirect = false }
         why.close(); hint.owner = null                              // an open explanation belongs to the page that was left
         tools.setPage(pages[page].tool || "")
@@ -223,7 +223,7 @@ Window {
     // a full-screen game in front: no animation at all (the window can't be seen anyway)
     readonly property var liveNow: backend.live || ({})
     onLiveNowChanged: Clock.feed(liveNow)
-    Component.onCompleted: { backend.pace(screenHz); Clock.slow = true; Clock.wake(); backend.setGraphFast(pages[page].live === true) }
+    Component.onCompleted: { backend.pace(screenHz); backend.setGraphFast(pages[page].live === true) }
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
     // 1.42.0: menus, folds and page changes move only when nothing says no: Lite mode, Animations > Power saver, or
@@ -241,12 +241,11 @@ Window {
     Timer { id: leave; interval: 5000; onTriggered: win.away = !win.active }
     Binding { target: Clock; property: "away"; value: win.away }
     onAwayChanged: backend.setAway(away)
-    Connections { target: backend; function onSlowBeat() { Clock.slowBeat() }  function onTouched() { win.here(); Clock.wake() } }
+    Connections { target: backend; function onTouched() { win.here() } }
     // one step for every movement of the program (qt/pace.py)
     readonly property real screenHz: backend.screenHz[backend.screens.indexOf(win.Screen.name)] || 60
-    onScreenHzChanged: { backend.pace(screenHz); if (Clock.half) backend.setSlowBeat(screenHz) }
-    Connections { target: Clock; function onLowEndChanged() { backend.pace(win.screenHz) }
-                  function onHalfChanged() { backend.setSlowBeat(Clock.half ? win.screenHz : 0) } }
+    onScreenHzChanged: backend.pace(screenHz)
+    Connections { target: Clock; function onLowEndChanged() { backend.pace(win.screenHz) } }
     Binding { target: Motion; property: "active"
               value: win.shown && !backend.covered && win.page === 0 }
 
@@ -270,9 +269,9 @@ Window {
 
     Item {
     id: stage
-    HoverHandler {                      // the pointer moves: the full beat (Clock.qml). Qt tells its place with every picture, also when it rests
+    HoverHandler {                      // the pointer moves: somebody is here (`away`). Qt tells its place with every picture, also when it rests
         property point was: Qt.point(-1, -1)
-        onPointChanged: { var p = point.position; if (p.x === was.x && p.y === was.y) return; was = Qt.point(p.x, p.y); win.here(); if (Motion.moving) Clock.wake() }
+        onPointChanged: { var p = point.position; if (p.x === was.x && p.y === was.y) return; was = Qt.point(p.x, p.y); win.here() }
     }
     opacity: win.introCover ? 0 : 1
     width: win.width / win.zoom; height: win.height / win.zoom

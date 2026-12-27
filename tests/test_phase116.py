@@ -1,4 +1,4 @@
-"""Lighter Home and quicker pages (1.44.0): the map's slow beat, pages read ahead under the pointer, no intro facts for nothing."""
+"""Lighter Home and quicker pages (1.44.0): one beat for what moves, pages read ahead under the pointer, no intro facts for nothing."""
 import os
 import sys
 
@@ -19,18 +19,8 @@ def read(*p):
     return open(os.path.join(ROOT, "lmonitor", "qt", *p), encoding="utf-8").read()
 
 
-# a whole number of refreshes, near 30 a second, 25 to 38 pictures
-for hz in (50, 59.94, 60, 75, 90, 100, 120, 144, 165, 240, 360):
-    ms = pace.slow_ms(hz)
-    n = ms * hz / 1000.0
-    chk("slow beat at %s Hz: %d ms, %.1f refreshes" % (hz, ms, n), 26 <= ms <= 40 and abs(n - round(n)) < 0.2 and ms > pace.step_ms(hz))
-chk("an unknown screen counts as 60 Hz", pace.slow_ms(0) == pace.slow_ms(None) == 33)
-
 ck, mn, nav, yp = read("qml", "Lmonitor", "Clock.qml"), read("qml", "Main.qml"), read("qml", "components", "NavMenu.qml"), read("qml", "yourpc", "YourPcPage.qml")
-chk("the slow beat only for the map by itself and for lines that creep", "half: slow && !awake && beating && _fast === 0 && !Motion.nearby" in ck)
-chk("the full beat stands still meanwhile", "running: clk.beating && !clk.half" in ck)
-chk("an open part is drawn at the full beat", 'property: "nearby"; value: page.openPart !== "" || page.busy' in yp)
-chk("the timer stops with it (hidden, another page)", "backend.setSlowBeat(Clock.half ? win.screenHz : 0)" in mn)
+chk("one beat for everything that moves: no slower one for Home or slow lines", "running: clk.beating\n" in ck.replace("\r", "") and "lowBeat" not in mn + ck)
 chk("a resting pointer does not keep it awake", "p.x === was.x && p.y === was.y" in mn)
 chk("a page is read ahead when pointed at", nav.count("nav.app.warm(") == 2 and "Component.Asynchronous" in mn)
 

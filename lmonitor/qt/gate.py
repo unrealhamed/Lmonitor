@@ -16,7 +16,7 @@ def hold(since, step):
 
 
 class Gate(QObject):
-    touched = Signal()                           # a key, a click, the wheel: Home goes back to its full beat (Clock.wake)
+    touched = Signal()                           # a key, a click, the wheel: somebody is here (Main.qml `away`)
     HANDS = (QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress, QEvent.Type.Wheel, QEvent.Type.TouchBegin)
 
     def __init__(self, win, step=16):

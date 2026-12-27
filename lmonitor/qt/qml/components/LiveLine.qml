@@ -25,10 +25,8 @@ Item {
     readonly property real step: slots > 1 ? width / (slots - 1) : 1
     readonly property bool onScreen: visible && width > 0 && (Window.window ? Window.window.visible : true)
     property int key: 0
-    readonly property bool quick: step * 1000 / slotMs > 60         // pixels a second: a slower line looks the same at half the pictures
-    onOnScreenChanged: if (key) onScreen ? Clock.want(key, quick) : Clock.drop(key)
-    onQuickChanged: if (key && onScreen) Clock.want(key, quick)
-    Component.onCompleted: { key = Clock.newKey(); if (onScreen) Clock.want(key, quick); turn() }
+    onOnScreenChanged: if (key) onScreen ? Clock.want(key) : Clock.drop(key)
+    Component.onCompleted: { key = Clock.newKey(); if (onScreen) Clock.want(key); turn() }
     Component.onDestruction: Clock.drop(key)
     onSeriesChanged: cv.requestPaint()
     onColorsChanged: cv.requestPaint()

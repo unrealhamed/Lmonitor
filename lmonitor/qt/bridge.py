@@ -1420,32 +1420,15 @@ class Bridge(QObject):
 
     gate = None                                  # qt/gate.py, set by qt/app.py: one picture for each beat
     ov_gate = None                               # the same for the window of the bar / the dashboard
-    _step, _slow = 16, 0
+    _step = 16
 
     def _gate_step(self):
         if self.gate is not None:
-            self.gate.step = self._slow or self._step
+            self.gate.step = self._step
         if self.ov_gate is not None:
             self.ov_gate.step = self._step
 
-    slowBeat = Signal()
     touched = Signal()                           # from qt/gate.py
-
-    @Slot(float)
-    def setSlowBeat(self, hz):
-        """The slow beat of the map on Home (Clock.qml) for a screen of hz refreshes a second; 0 = stop."""
-        from lmonitor.qt import pace
-        if self._beat is None:
-            self._beat = QTimer(self)
-            self._beat.setTimerType(Qt.TimerType.PreciseTimer)
-            self._beat.timeout.connect(self.slowBeat)
-        self._slow = pace.slow_ms(hz) if hz > 0 else 0
-        self._gate_step()
-        if hz > 0:
-            self._beat.start(self._slow)
-        else:
-            self._beat.stop()
-    _beat = None
 
     def calm(self):
         """Nothing moves by itself: Lite mode, Animations > Power saver, or switched off in Windows (Main.qml's `calm`)."""
