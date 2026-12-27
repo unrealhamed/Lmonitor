@@ -119,8 +119,8 @@ Window {
         var it = activeFocusItem
         Motion.keys = Date.now() - pressedAt > 350
         if (!it || !it.activeFocusOnTab) { lastFocus = it; return }
-        if (covered && inside(it, stage)) {
-            if (tourOpen) { tourLoader.item.takeKeys(); return }
+        if (covered && (must.visible ? !inside(it, must) : inside(it, stage))) {
+            if (tourOpen && !must.visible) { tourLoader.item.takeKeys(); return }
             var box = must.visible ? must : palette.open ? palette : shareSid >= 0 ? shareLoader : why.visible ? why : errReport.visible ? errReport : null
             var to = box ? box.nextItemInFocusChain(true) : null
             if (to && inside(to, box)) to.forceActiveFocus()
@@ -615,6 +615,8 @@ Window {
     property var tourFrom: null                  // where the person was: the tour goes back there and leaves no trace in Back
     Timer { interval: 900; running: win.tourMay && win.tourWaits && !win.tourOpen; onTriggered: win.openTour(win.tourNews.items ? "news" : "welcome", win.tourNews, true) }
     onGamingChanged: if (gaming && tourOpen && tourAuto) tourLoader.item.end("wait")
+    readonly property bool mustUpdate: backend.update.mandatory === true
+    onMustUpdateChanged: if (mustUpdate && tourOpen) tourLoader.item.end("wait")         // it would go on, unseen, behind the update
     function openTour(kind, info, auto) {
         if (tourOpen || blocked) return
         closeTop()
@@ -630,7 +632,7 @@ Window {
         tourLoader.active = false
         returning = tourFrom.place.page === page ? null : tourFrom.place
         show(tourFrom.place.page, true); hist = tourFrom.hist; tourFrom = null
-        if (how === "later" && tourAuto) toast("You can see this again any time in Settings.")
+        if (how === "later" && tourAuto) toast("You can see this again any time in About.")
     }
     Loader {                                     // built only while it is open
         id: tourLoader

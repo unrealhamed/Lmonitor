@@ -18,6 +18,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Home, Classic: "very hot" is said from the overlay's dark red limits (processor 90 °C, graphics card 80 °C)
 - Home: the vents of the Dell G15 5510 and the Legion 5 (2022) are the same on both sides and stay inside the case
 - Cooling test: the smallest texts are a little larger
+- Home: the numbers of the processor and graphics card tiles are in the text colour (Intel's blue was hard to read on dark); the chart keeps the maker's colour
 - Update: a newer version found while an update downloads no longer spoils that download
 - Sessions: the time a PC slept no longer makes a rough game look smooth, nor a short one long enough to compare
 - Overlay: Simple, Custom and Dashboard each keep their own place (the graph always did). Drag one to a corner, pick another look and come back: it is still there

@@ -507,12 +507,12 @@ class CoolingTest:
         """Fits the processor's load to its heat, the whole test long: a little more every second while the last readings
         are under TARGET on average, less over it. In small steps: with big ones the temperature swung between 75 and 100 °C
         around 60 W on a real laptop, while a load that stands still moved it by 4 °C only (measured 2026-12-25)."""
-        if ct is None:                      # not read: never more load without knowing the heat (without readings the test ends by itself)
-            return
         last = [r[1] for r in self.rows[-4:] if r[1] is not None]
         e = getattr(self.load, "ease", 1.0)
         e += max(-0.06, min(0.03, (self.TARGET - sum(last) / len(last)) * 0.002)) if last else 0.03
-        if ct >= self.CPU_STOP:
+        if ct is None:                      # not read: less is fine, never more without knowing the heat (the test soon ends by itself)
+            e = min(e, getattr(self.load, "ease", 1.0))
+        elif ct >= self.CPU_STOP:
             e = e * 0.8 if self._hot_at is None else CpuLoad5.LEAST         # still there a second later: nearly nothing, at once
         self.load.ease = round(max(CpuLoad5.LEAST, min(1.0, e)), 3)
 

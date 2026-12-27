@@ -334,7 +334,7 @@ Item {
                 x: 32; y: 30; width: parent.width - 64; spacing: 10
                 Tile { id: okT; property real k: 1; anchors.horizontalCenter: parent.horizontalCenter; icon: "check"; width: 60; height: 60; radius: 30; scale: 0.6 + 0.4 * k; Come { who: okT } }
                 Big { text: Tr.t(tour.fresh ? "That is what's new" : "You are ready!") }
-                Say { text: Tr.t(tour.fresh ? "You can see this again any time in Settings." : "Open a game and play for a minute or more. Then look at Sessions to see how smooth it was.") }
+                Say { text: Tr.t(tour.fresh ? "You can see this again any time in About." : "Open a game and play for a minute or more. Then look at Sessions to see how smooth it was.") }
                 Rectangle {
                     objectName: "tourGap"
                     visible: dc.why !== null; width: parent.width; height: gapCol.height + 24; radius: 12; color: Tokens.well

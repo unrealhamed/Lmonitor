@@ -14,7 +14,7 @@ var strings = {
     "That is what's new": "تازه‌ها همین‌ها بودند",
     "You are ready!": "آماده‌ای!",
     "Open a game and play for a minute or more. Then look at Sessions to see how smooth it was.": "یک بازی را باز کن و دست‌کم یک دقیقه بازی کن. بعد در «جلسه‌ها» ببین چقدر روان بود.",
-    "You can see this again any time in Settings.": "هر وقت خواستی، در «تنظیمات» دوباره می‌توانی ببینی‌اش.",
+    "You can see this again any time in About.": "هر وقت خواستی، در «درباره» دوباره می‌توانی ببینی‌اش.",
     "Start using Lmonitor": "شروع کار با Lmonitor",
     "Show the tour again": "دوباره راهنما را نشان بده",
     // 1.42.0: the design round (overlay key, sessions, cooling test, PC check, graphs)
@@ -1134,6 +1134,7 @@ var strings = {
     " empty slot": " جای خالی",
     " empty slots": " جای خالی",
     "Little room is left": "جای کمی مانده",
+    "Little room is left in RAM.": "در RAM جای کمی مانده.",
     "No empty slot": "جای خالی ندارد",
     "The biggest other program": "بزرگ‌ترین برنامه‌ی دیگر",
     "The rest": "بقیه",

@@ -6,6 +6,7 @@ signals. Settings are validated by the engine and saved (debounced) through
 the same Settings class as the classic window, so both windows share
 %APPDATA%\\Lmonitor\\settings.json.
 """
+import http.client
 import os
 import ssl
 import subprocess
@@ -380,6 +381,7 @@ class Bridge(QObject):
                 pass
             return
         Logger.note("update", "install of %s failed: setup exit code %s, still %s" % (ver, rc, AppInfo.VERSION))
+        self._failed_version = ver
         self._install_failed = rc          # 0 = setup said fine, yet this is still the old version
         if self._upd.get("mandatory"):
             self._upd = self._mandatory_state("available")        # -> the error, with setup's code
@@ -387,7 +389,7 @@ class Bridge(QObject):
             self._upd = {"state": "error", "known": True, "text": self._failed_text() + " (setup code %s)" % self._install_failed}
             self._keep_error = True             # the check at the start does not wipe it (checkUpdate)
 
-    _install_failed = None
+    _install_failed, _failed_version = None, ""
     MAX_TRIES = 3
     _sim = None                 # a pretended download (tools/fake_update.py), only from source
 
@@ -403,7 +405,7 @@ class Bridge(QObject):
         d = {"state": state, "version": i.get("version", ""), "mandatory": True, "current": AppInfo.VERSION,
              "reason_en": i.get("reason_en", ""), "reason_fa": i.get("reason_fa", ""),
              "retried": n > 0, "manual": n >= self.MAX_TRIES, "page": i.get("page", "")}
-        if self._install_failed is not None and state == "available":     # the last install did not work
+        if self._install_failed is not None and state == "available" and i.get("version") == self._failed_version:     # the last install did not work
             d.update(state="error", text=self._failed_text(), code=self._install_failed or None)
         d.update(extra)
         return d
@@ -453,10 +455,10 @@ class Bridge(QObject):
         if "info" in d:                          # a check's answer counts from here on, never while something is downloaded by the old one
             d = dict(d)
             info, quiet = d.pop("info"), d.pop("quiet", False)
-            self._info = info or self._info
+            self._info = info
             self._remember_mandatory(info)
-            if quiet and info is None:
-                return
+            if quiet and (info is None or not info.get("mandatory") and info.get("version") == self._failed_version):
+                return                           # nothing newer than the one that could not be installed: that stays said
         if self._upd.get("mandatory") and not d.get("mandatory"):
             if d.get("state") in ("none", "available"):      # checked: withdrawn, or a newer one that nobody has to install
                 self.blocked = False
@@ -524,7 +526,9 @@ class Bridge(QObject):
             return "There is not enough free space on the drive."
         if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, ssl.SSLError)) or getattr(e, "errno", None) in (10050, 10051, 10064, 10065):
             return "No internet connection right now. Lmonitor tries again later."
-        if isinstance(e, (PermissionError, FileNotFoundError)):       # (not there any more: a virus scanner took it)
+        if isinstance(e, (ValueError, http.client.HTTPException)):    # half an answer
+            return "GitHub did not answer. Try again later."
+        if isinstance(e, (PermissionError, FileNotFoundError)) or getattr(e, "winerror", None) in (225, 226):       # (a virus scanner took it)
             return "Windows did not let Lmonitor save the file."
         return str(e) or type(e).__name__
 
@@ -567,7 +571,7 @@ class Bridge(QObject):
             # how far it came and what went wrong: the connection, the file, or something else (said in its own words)
             cause = "file" if isinstance(e, updater.BadFile) else "net" if text.startswith("No internet") else ""
             d = self._mandatory_state("error", text=text, download=True, cause=cause, **got) if (mand and download) else {"state": "error", "text": text, "download": download}
-        if not (quiet and d["state"] == "error"):
+        if not quiet or "info" in d:             # quiet: a check that failed says nothing
             self._update_done.emit(d)
 
     @Slot()

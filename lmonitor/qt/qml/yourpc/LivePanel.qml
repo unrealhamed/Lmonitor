@@ -90,7 +90,7 @@ Item {
         Glass { anchors.fill: parent; radius: 14; fill: tma.containsMouse ? Qt.tint(Tokens.card, Tokens.tint(uc.tone, 0.09)) : Tokens.card }
         Text { x: 12; y: 14; text: uc.name; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.Bold }
         Text { anchors.right: parent.right; anchors.rightMargin: 12; y: 6
-               text: uc.known ? Math.round(gu.v * lp.countK) + "%" : "\u2014"; color: uc.tone
+               text: uc.known ? Math.round(gu.v * lp.countK) + "%" : "\u2014"; color: Tokens.text
                font.family: Tokens.fontDisplay; font.pixelSize: 20; font.weight: Font.Bold }
         Text { x: 12; y: 34; width: uc.width - 24; elide: Text.ElideRight; text: uc.model; color: Tokens.dim
                font.family: Tokens.font; font.pointSize: 7.6 }

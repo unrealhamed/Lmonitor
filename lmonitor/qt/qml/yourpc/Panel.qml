@@ -85,7 +85,7 @@ Item {
                                   : (C.cores ? Tr.line(C.cores + Tr.t(" cores")) : "")
             var shared = laptop && G.discrete, sinkC = F.heatsink(cpu.temp, cpu.power, shared ? gpu.temp : null, shared ? gpu.power : null)
             var tip = !F.known(cpu.temp) ? Tr.t("The processor's temperature cannot be read right now.")
-                    : cpu.temp >= 90 ? Tr.t("Very hot. Check that the fans turn and the air vents are not blocked.")
+                    : Math.round(cpu.temp) >= Tokens.tempLimits.cpu[0] ? Tr.t("Very hot. Check that the fans turn and the air vents are not blocked.")
                     : shared ? Tr.t("In most laptops the CPU and GPU share one cooler. When the GPU works hard in a game, the CPU gets warm too.")
                     : Tr.t("The temperature is normal.")
             return {kicker: Tr.t("Processor"), title: cpuTitle,
@@ -127,7 +127,7 @@ Item {
                             stat(Tr.t("Speed"), s0.speed ? s0.speed + " MT/s" : F.DASH)],
                     tip: part >= Tokens.memLimits[0] ? Tr.t("RAM is almost full. Close programs you do not use, so the game has more room.")
                          : empty > 0 ? Tr.line(empty + Tr.t(empty === 1 ? " slot is empty: you can add RAM later." : " slots are empty: you can add RAM later."))
-                         : ram ? Tr.t(part >= Tokens.memLimits[1] ? "Little room is left" : "There is enough free RAM right now.") : "",
+                         : ram && ram.total ? Tr.t(part >= Tokens.memLimits[1] ? "Little room is left in RAM." : "There is enough free RAM right now.") : "",
                     spark: null}
         }
         if (["nvme", "m2sata", "ssd", "hdd", "drive"].indexOf(p) >= 0) {
@@ -200,7 +200,7 @@ Item {
                          ? Tr.t("This laptop says nothing about its fans, and Lmonitor does not know this model. The fans in the drawing are a guess.")
                          : !fans.length ? Tr.t("This PC does not tell how fast its fans turn, so in the drawing they turn at one steady speed.")
                          : F.avg(fans) <= 0 ? Tr.t("The fans are off: the laptop is cool enough without them.")
-                         : F.known(cpu.temp) && cpu.temp >= 85 ? Tr.t("It is hot and the fans work hard. Leave more room for air under the laptop.")
+                         : F.known(cpu.temp) && Math.round(cpu.temp) >= Tokens.tempLimits.cpu[1] ? Tr.t("It is hot and the fans work hard. Leave more room for air under the laptop.")
                          : Tr.t("The fans turn faster by themselves when it gets warm."),
                     spark: null}
         }

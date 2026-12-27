@@ -102,6 +102,10 @@ def late():
     short = {"duration": 3600, "paused": 3000, "avg_fps": 60}
     drops = {"drops": [{"secs": 2}] * 4}
     chk("4 drops in 10 played minutes are judged by those 10 minutes", E.SessionSmart.level(drops, E.SessionSmart.real_secs(short)) == "warn" != E.SessionSmart.level(drops, 3600))
+    long4 = dict(drops, main="gpu", drops=[{"secs": 2, "at": 60 * k, "cause": "unknown"} for k in range(1, 5)])
+    say, whole = E.SessionSmart.today(long4, 3600, 600)["verdict"][0], E.SessionSmart.today(long4, 3600)["verdict"][0]
+    print("       ", say, "|", whole)
+    chk("... the sentence says the same as the colour", say.startswith("Not smooth") and not whole.startswith("Not smooth"))
     chk("... and one minute of play beside a long sleep is too short to compare", not E.SessionReport.long_enough({"duration": 1260, "paused": 1200}))
 part("late", late)
 def watched():
@@ -115,6 +119,8 @@ def unread():
     ct = E.CoolingTest(os.path.join(tmp, "c2.json")); ct.load = Load(); ct.load.ease = 0.5
     ct._ease(None)
     chk("no temperature: the processor's load never goes up", ct.load.ease == 0.5)
+    ct.rows = [[0, 97.0]] * 4; ct._ease(None)
+    chk("... but still goes down when the last readings were hot", ct.load.ease < 0.5)
 part("unread", unread)
 def history():
     r, play = scene()
@@ -152,12 +158,19 @@ def update():
         BR.Bridge._on_update(x, got_[-1])
         return x, before
     got_ = []
+    x, before = screen("error"); BR.Bridge._on_update(x, {"state": "none", "info": None, "quiet": False})
+    chk("a withdrawn update is not remembered as the one to install", x._info is None)
+    x._failed_version, x._upd = "9.0.2", {"state": "error", "known": True}
+    BR.Bridge._on_update(x, {"state": "available", "version": "9.0.2", "info": new, "quiet": True})
+    chk("an install that failed stays said while nothing newer is there", x._upd["state"] == "error" and x._info is new)
+    kept.clear()
     x, before = screen("downloading")
     chk("a newer version found during a download does not change what is downloaded", before is old and x._info is old and not kept and x._upd["state"] == "downloading")
     x, before = screen("error")
     chk("... and is taken over when nothing is downloaded", before is old and x._info is new and kept and x.blocked is False and x._upd["version"] == "9.0.2")
     chk("a dead line and a file that was taken away, in plain words", BR.Bridge._plain_error(OSError(10051, "x")).startswith("No internet")
-        and BR.Bridge._plain_error(FileNotFoundError(2, "x")).startswith("Windows did not let"))
+        and BR.Bridge._plain_error(FileNotFoundError(2, "x")).startswith("Windows did not let")
+        and BR.Bridge._plain_error(ValueError("x")).startswith("GitHub did not answer"))
     chk("a full drive in plain words", BR.Bridge._plain_error(OSError(28, "No space left")) == "There is not enough free space on the drive.")
     import io, urllib.error
     def op(req, timeout=20):

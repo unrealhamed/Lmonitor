@@ -2741,7 +2741,7 @@ class Backend:
                     "game_name": self.file_name(sm["game"]), "when": self._when(sm["start"]), "live": bool(sm.get("live")), "smart": None,
                     "watch": True, "prog": ProgramReport.build(sm["prog"]), "tiles": [], "heat": SessionReport.heat(sm),
                     "tone": {"light": "good", "busy": "notice"}.get(ProgramReport.level(sm["prog"]), "none"),
-                    "dur": self.total_time(sm.get("duration")), "played": self.total_time(sm.get("duration")),
+                    "dur": self.total_time(sm.get("duration")), "played": self.total_time(self._real_secs(sm)),
                     "c_pow": SessionReport._m(sm.get("c_pow"), 0), "g_pow": SessionReport._m(sm.get("g_pow"), 0),
                     "c_max": SessionReport._m(sm.get("c_temp"), 1), "g_max": SessionReport._m(sm.get("g_temp"), 1),
                     "details": self._program_detail(sid, sm), "chart": self.session_chart(sid)}
@@ -2770,7 +2770,7 @@ class Backend:
                 "smart": smart, "tips": tips,
                 "tone": "none" if sm.get("avg_fps") is None else tone, "dur": self.total_time(sm.get("duration")),
                 "heat": SessionReport.heat(sm), "drop_sum": SessionSmart.drop_sum(smart or {}, sm.get("duration")),
-                "played": self.total_time((smart or {}).get("play_secs") or sm.get("duration")),
+                "played": self.total_time((smart or {}).get("play_secs") or self._real_secs(sm)),
                 "c_max": SessionReport._m(sm.get("c_temp"), 1),
                 "g_max": SessionReport._m(sm.get("g_temp"), 1),
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
@@ -2815,7 +2815,7 @@ class Backend:
         s = sm.get("smart") if isinstance(sm.get("smart"), dict) else None
         if s and s.get("v") == SessionSmart.VERSION:
             # 1.41.1: the sentence in today's words (saved ones may be older wording)
-            return SessionSmart.today(s, sm.get("duration"))
+            return SessionSmart.today(s, sm.get("duration"), self._real_secs(sm))
         if sid in self._smart and not sm.get("live"):
             return self._smart[sid]
         try:
@@ -2829,7 +2829,7 @@ class Backend:
             else:
                 out = SessionSmart.analyze(smp, SessionSmart.learn(earlier)) if smp else None
             if out or s:
-                out = SessionSmart.today(out or s, sm.get("duration"))
+                out = SessionSmart.today(out or s, sm.get("duration"), self._real_secs(sm))
         except Exception:
             Logger.error("session smart (older)")
             out = None
@@ -2857,7 +2857,7 @@ class Backend:
             m = SessionReport._m
             lt = time.localtime(o["start"])
             out.append({"fps": s["play_fps"], "capped": bool(s.get("cap")) and (s.get("share") or {}).get("cap", 0) >= SessionSmart.FREE_SHARE,
-                        "full": s.get("main") in ("gpu", "cpu", "thermal", "power"), "secs": o.get("duration"), "g_temp": m(o.get("g_temp"), 0), "c_temp": m(o.get("c_temp"), 0),
+                        "full": s.get("main") in ("gpu", "cpu", "thermal", "power"), "secs": self._real_secs(o), "g_temp": m(o.get("g_temp"), 0), "c_temp": m(o.get("c_temp"), 0),
                         "g_pow": m(o.get("g_pow"), 0), "when": [time.strftime("%d %b", lt).lstrip("0"), "%d %s" % (lt.tm_mday, self.FA_MONTHS[lt.tm_mon - 1])]})
         return out
 
@@ -2880,7 +2880,7 @@ class Backend:
             return out
         span = max(1.0, t[-1] - t[0])
         sm = self._summary(sid) or {}
-        smart = self._smart.get(sid) or (SessionSmart.today(sm["smart"], sm.get("duration")) if isinstance(sm.get("smart"), dict) else None)
+        smart = self._smart.get(sid) or (SessionSmart.today(sm["smart"], sm.get("duration"), self._real_secs(sm)) if isinstance(sm.get("smart"), dict) else None)
         parts = self._chart_parts(smart or {}, span)
         # 1.43.0: no line runs through a pause; its low FPS is taken out before the thinning, else the point beside it would show it
         off = [(p["from"] - 1e-4, p["to"] - 1e-4) for p in parts if p["kind"] == "pause"]

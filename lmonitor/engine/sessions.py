@@ -1121,7 +1121,7 @@ class SessionRecorder:
                 f = 1000.0 * dc / dms
                 cur["last_frame"] = now
         hole = t - c["t"][-1] if c["t"] else 0
-        usual = next((x for x in reversed(c["fps"]) if x), 0)
+        usual = SessionSmart._med([x for x in c["fps"][-30:] if x]) or 0       # (not only the last one: a menu may draw 600)
         if hole > 10 and dc <= 0.5 * usual * hole:      # the PC slept: a pause, no played time. (Frames came all the while: only this reading was late)
             for k in self.KEYS:
                 c[k].append(c["t"][-1] + 0.1 if k == "t" else None)
@@ -1750,7 +1750,7 @@ class CoolingTrend:
     @classmethod
     def point(cls, sm):
         """A session summary -> one point, or None (too short, still running, a benchmark)."""
-        if sm.get("live") or sm.get("benchmark") or (sm.get("duration") or 0) < cls.MIN_SECS:
+        if sm.get("live") or sm.get("benchmark") or SessionSmart.real_secs(sm) < cls.MIN_SECS:
             return None
         def part(k, pw):
             t, u, w = (sm.get(k + "_temp") or [None])[0], (sm.get(k + "_use") or [None])[0], (sm.get(pw) or [None])[0]
@@ -2531,7 +2531,7 @@ class SessionSmart:
         s = dict(s, head=cls.headroom(s, free), gain=None)
         m = lambda p: p[0] if isinstance(p, (list, tuple)) and p else None
         warm = [r for r in cls.faster(s, free) if (r.get("secs") or 0) >= cls.MIN_WARM]
-        if warm and (summary.get("duration") or 0) >= cls.MIN_WARM:
+        if warm and cls.real_secs(summary) >= cls.MIN_WARM:
             gain = {}
             for key, least in (("g_temp", 3), ("c_temp", 3), ("g_pow", 5)):
                 mine, other = m(summary.get(key)), cls._med([r.get(key) for r in warm])
@@ -2745,13 +2745,14 @@ class SessionSmart:
         return dict(d, text=list(cls.T[k]), tip=list(cls.tip(k)))
 
     @classmethod
-    def today(cls, s, duration):
-        """A saved analysis by today's rules (1.41.1): quitting the game is no drop, the sentence in today's words."""
+    def today(cls, s, duration, secs=None):
+        """A saved analysis by today's rules (1.41.1): quitting the game is no drop, the sentence in today's words. secs: the time
+        played (real_secs), when it is not the whole duration."""
         end = (duration or 0) - cls.SETTLE_END
         s = dict(s, drops=[cls._words(d) for d in s.get("drops") or [] if not duration or (d.get("at") or 0) < end])
         if s.get("lim"):
             s["lim"] = dict(s["lim"], text=cls.limiter_text(s["lim"], s), why=cls.limiter_facts(s["lim"], s))
-        return dict(s, verdict=cls.verdict(s, duration)) if s.get("main") else s
+        return dict(s, verdict=cls.verdict(s, duration if secs is None else secs)) if s.get("main") else s
 
     @classmethod
     def tips(cls, s):
