@@ -127,6 +127,7 @@ QtObject {
     function ypTemp(v, kind) {           // temperature -> color; kind: cpu (default), gpu, hot, drive, board
         if (v === null || v === undefined || isNaN(v)) return ypText
         var l = tempLimits[kind || "cpu"] || tempLimits.board
+        v = Math.round(v)                // as it is written
         return v >= l[0] ? tempMax : v >= l[1] ? tempHot : v >= l[2] ? tempWarm : ypText
     }
     function fg(a) { return Qt.rgba(text.r, text.g, text.b, a) }

@@ -299,6 +299,7 @@ class Thresholds:
     def _pick(v, table):
         if v is None:
             return Theme.WHITE
+        v = round(v)                             # as it is written: 69.6 stands there as 70, so it has the colour of 70 (1.44.0)
         for limit, color in table:
             if v >= limit:
                 return color
