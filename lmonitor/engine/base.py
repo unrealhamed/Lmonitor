@@ -50,7 +50,7 @@ class Theme:
     WHITE = "#ffffff"
     YELLOW = "#ffd400"
     RED = "#ff3b30"
-    DARKRED = "#b00020"
+    DARKRED = "#e0163c"       # 1.44.0: was #b00020, hard to read on the dark glass (contrast 2.5, now 3.8)
     # 1.43.0: a graphics card or processor is drawn in its maker's colour everywhere (user). (dark mode, light mode: NVIDIA's green
     # is too pale on white, on the overlays' dark glass as small text: Intel's blue and AMD's red are too dark there)
     BRANDS = {"nvidia": ("#76B900", "#568700", "#76B900"), "amd": ("#ED1C24", "#D5141B", "#FF5C62"), "intel": ("#0071C5", "#0071C5", "#2A9DF4")}
