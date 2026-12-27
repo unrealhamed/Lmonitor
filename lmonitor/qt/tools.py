@@ -20,7 +20,6 @@ PAGES = ("diag", "opt", "storage", "reports", "sessions", "cooling")
 
 class Tools(QObject):
     EVERY_MS, SOON_MS = 600, 100        # how often an open page looks; SOON: a switch of the Optimizer was pressed
-    SETTLE_MS = 480                     # the first look after a page opened: when it has come in (420 ms), not in the middle of it
     diagChanged = Signal()
     optChanged = Signal()
     storageChanged = Signal()
@@ -318,7 +317,7 @@ class Tools(QObject):
             if name == "cooling":
                 self._poll_pre()
             # a change of the Optimizer takes a few ms: its switches must not stand grey until the next slow look
-            every = self.SETTLE_MS if now else self.SOON_MS if name == "opt" and self._b.optimizer.busy else self.EVERY_MS
+            every = self.SOON_MS if name == "opt" and self._b.optimizer.busy and not now else self.EVERY_MS      # (now: a page opens - not in the middle of its coming in)
             if self._timer.interval() != every:
                 self._timer.setInterval(every)
             sig = self._signature(name)

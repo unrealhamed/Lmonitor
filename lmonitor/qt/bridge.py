@@ -819,7 +819,7 @@ class Bridge(QObject):
             self._wake.set()
 
     # ---- UI thread: data
-    HOLD_MS = 480                                # a page that comes in: 420 ms of movement
+    HOLD_MS = 620                                # a page that comes in: it is built, then 420 ms of movement
     _held = None
 
     def _on_sampled(self, data):

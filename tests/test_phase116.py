@@ -27,6 +27,7 @@ chk("Lite mode / Power saver: never quicker", pace.quick_ms(144, True) == pace.S
 pc = read("qml", "components", "PlainChart.qml")
 chk("a chart built ahead, hidden, is drawn when it is seen, and never with a width below zero",
     "width: Math.max(0, root.plotW)" in pc and "onVisibleChanged: if (visible) requestPaint()" in pc)
+chk("a page moves only after its first quick picture, at once without animations", "id: settle" in mn and "opacity = 0.01" in mn and "if (Motion.still || win.introHolding) { opacity = 0; settle.stop(); fadeIn.start() }" in mn)
 chk("a resting pointer does not keep it awake", "p.x === was.x && p.y === was.y" in mn)
 chk("a page is read ahead when pointed at", nav.count("nav.app.warm(") == 2 and "Component.Asynchronous" in mn)
 

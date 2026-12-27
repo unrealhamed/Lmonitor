@@ -408,13 +408,19 @@ Window {
         x: (parent.width - width) / 2; y: 8 + dy; height: parent.height - 8 - (win.page === 0 ? 14 : 0)
         opacity: 0
         function came() {
-            opacity = 0; fadeIn.restart()
+            fadeIn.stop()
+            if (Motion.still || win.introHolding) { opacity = 0; settle.stop(); fadeIn.start() }
+            else { opacity = 0.01; dy = 14 * win.dir; settle.restart() }
             var was = win.returning; win.returning = null
             if (was && was.keep && item.restore) item.restore(was.keep)
             scrollBack.begin(was ? was.y : 0)
             if (win.testWanted > 0 && item.openSaved && !item.running) item.openSaved(win.testWanted)
             win.testWanted = 0
         }
+        // A new page's first pictures take long (its texts and lines are laid out): a movement begun meanwhile jumps over its first
+        // steps. It is drawn unseen (0.01: with 0 it would not be drawn at all) and comes in after the first quick picture (1.44.0).
+        FrameAnimation { id: settle
+            onTriggered: if ((currentFrame > 1 && frameTime < (backend.lowEnd ? 0.045 : 0.026)) || elapsedTime > 0.25) { stop(); fadeIn.restart() } }
         ParallelAnimation { id: fadeIn
             NumberAnimation { target: content; property: "opacity"; from: 0; to: 1; duration: Motion.ms(Motion.reduced ? 0 : 260); easing.type: Easing.OutCubic }
             NumberAnimation { target: content; property: "dy"; from: Motion.still || win.introHolding ? 0 : 14 * win.dir; to: 0; duration: Motion.ms(420); easing.type: Easing.OutExpo } }
