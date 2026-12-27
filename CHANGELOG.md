@@ -3,7 +3,7 @@
 What changed in each version of Lmonitor, newest first, in short.
 
 ## 1.44.0
-- Home: the warm air on your PC's map now really comes out of the vents, as short streaks that swirl and fade. The faster the fans, the more, the faster and the further; cool air is teal, warm amber, hot orange. A fan that stands still sends nothing out, and it costs no more than the dots before
+- Home: the warm air on your PC's map now really comes out of the vents, as short streaks that swirl and fade. The faster the fans, the more, the faster and the further; cool air is teal, then yellow, orange and red, at the same limits as the numbers beside it. A fan that stands still sends nothing out, and it costs no more than the dots before
 - Home: the board's name no longer hides under a drive on some laptops
 - Overlay: Simple, Custom and Dashboard each keep their own place (the graph always did). Drag one to a corner, pick another look and come back: it is still there
 - Overlay: picking another look on the Overlay page is smooth: the card answers at once, the old settings fade out and the new ones rise in

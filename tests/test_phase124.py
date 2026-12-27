@@ -30,7 +30,7 @@ Item { id: r; width: 400; height: 300
         return JSON.stringify({busy: w.busy, visible: w.visible, items: w.children.length, wisps: out}) }
     function steps(n, dt) { var c = 0, was = w.step; for (var i = 0; i < n; ++i) { var a = w.q.late[0]; Motion.stepped(dt); if (w.q.late[0] < a) ++c } return c }
     function heat(c, g) { return String(w.heat([[c, "cpu"], [g, "gpu"]])) }
-    function ink(n) { return String({cool: Tokens.ypIn, warm: Tokens.ypHeat, hot: Tokens.ypHot}[n]) }
+    function ink(n) { return String({cool: Tokens.ypIn, warm: Tokens.tempWarm, hot: Tokens.tempHot}[n]) }
     function limits() { return JSON.stringify(Tokens.tempLimits.cpu) }
 }''' % QUrl.fromLocalFile(os.path.join(Q, "yourpc", "parts")).toString()
 v = QQuickView()
@@ -64,10 +64,10 @@ chk("they come out of the vent and stay within its reach", all((100 - w[2]) < 46
 chk("nothing new is made while it runs", state()["items"] == a["items"])
 chk("30 steps a second at most", call("steps", 72, 1 / 72) <= 30 and call("steps", 48, 1 / 48) <= 30)
 n = {}
-for k in (0.1, 1.0):
+for k in (0.33, 0.5, 0.75):
     call("set", k); call("run", 200, 1 / 48)
     n[k] = sum(len(seen(state())) for _ in range(30) if call("run", 5, 1 / 48) or True)
-chk("a faster fan sends out more", n[1.0] > 1.3 * n[0.1])
+chk("2000, 3000 and 4500 rpm of 6000 look different (user, 2026-12-28)", n[0.5] > 1.3 * n[0.33] and n[0.75] > 1.3 * n[0.5])
 call("set", 0); call("run", 400, 1 / 48)
 s = state()
 chk("a fan that stands still: nothing comes out, nothing runs", not seen(s) and not s["busy"] and not s["visible"])
@@ -79,8 +79,10 @@ chk("animations off: one still picture", s["visible"] and len(seen(s)) > 2)
 call("still", False)
 
 lim = json.loads(call("limits")); warm, hot = lim[2], lim[1]
-chk("the colour follows the app's own limits", call("heat", warm, 30) == call("ink", "warm") and call("heat", hot, 30) == call("ink", "hot") and call("heat", 35, 35) == call("ink", "cool"))
-chk("... in between it blends", call("heat", (warm + hot) / 2, 30) not in (call("ink", "warm"), call("ink", "hot")))
+chk("the colour follows the app's own limits", call("heat", warm, 30) == call("ink", "warm") and call("heat", hot, 30) == call("ink", "hot") and call("heat", 50, 50) == call("ink", "cool"))
+rgb = lambda c: [int(c[-6:][i:i + 2], 16) for i in (0, 2, 4)]
+cs = [rgb(call("heat", t, 30)) for t in (50, 62, 70, 77, 85)]
+chk("... and 50, 62, 70, 77 and 85 °C are told apart", all(sum(abs(x - y) for x, y in zip(a, b)) >= 60 for a, b in zip(cs, cs[1:])))
 
 lap, des, pal = read("yourpc", "LaptopScene.qml"), read("yourpc", "DesktopScene.qml"), read("yourpc", "parts", "Wind.qml")
 chk("an unknown fan speed keeps the plain specks, never a made-up wind", "!fansSure || !fansL.length ? []" in lap and "model: sc.fansSure && !sc.fansL.length ? sc.airOut : []" in lap)

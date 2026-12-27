@@ -12,7 +12,7 @@ Item {
     property var vents: []                  // {x, y: where the opening starts, len, dx, dy: the way out, reach, k: the fan's speed 0..1}
     property color color: Tokens.ypHot
     property real reveal: 1
-    readonly property int each: 5           // wisps a vent can have
+    readonly property int each: 7           // wisps a vent can have
     readonly property int kinds: 3
     readonly property real wl: 34           // a wisp: so long, so wide
     readonly property real ww: 24
@@ -25,25 +25,29 @@ Item {
     property bool busy: false
     property var q: ({p: [], late: [0, 1 / 60], t: 0, want: []})
 
-    // cool, warm, hot: from the limits the numbers beside the map use. Teal up to as far below "warm" as "hot" is above it.
+    // the same colours as the numbers beside the map, at the same limits: yellow from "warm", red from "hot", orange half way.
+    // Below "warm" it goes over to teal, which it is from as far below as "hot" lies above
     function heat(temps) {                  // [[°C, kind], ...]: the hottest part, measured by its own limits; unknown = the plain hot colour
-        var top = -1
+        var top = -9
         temps.forEach(function (a) {
             if (a[0] === null || a[0] === undefined || isNaN(a[0])) return
-            var l = Tokens.tempLimits[a[1]], step = l[1] - l[2]
-            top = Math.max(top, Math.max(0, Math.min(2, (a[0] - l[2]) / step + 1)))
+            var l = Tokens.tempLimits[a[1]]
+            top = Math.max(top, Math.max(-1, Math.min(1, (a[0] - l[2]) / (l[1] - l[2]))))
         })
+        if (top < -1) return Tokens.ypHot
         top = Math.round(top * 10) / 10     // small steps: the wisps are not painted again for every tenth of a degree
-        if (top < 0) return Tokens.ypHot
-        // half way from teal to amber it is yellow: the two mixed directly turn grey
-        return top <= 0.5 ? Motion.mix(Tokens.ypIn, Tokens.ypWarm, 2 * top) : top <= 1 ? Motion.mix(Tokens.ypWarm, Tokens.ypHeat, 2 * top - 1) : Motion.mix(Tokens.ypHeat, Tokens.ypHot, top - 1)
+        return top <= 0 ? Motion.mix(Tokens.ypIn, Tokens.tempWarm, top + 1)
+             : top <= 0.5 ? Motion.mix(Tokens.tempWarm, Tokens.ypHot, 2 * top) : Motion.mix(Tokens.ypHot, Tokens.tempHot, 2 * top - 1)
     }
-    function wanted(v) { return v.k <= 0 ? 0 : Math.max(2, Math.round(each * Math.min(1, v.len / 80) * (0.35 + 0.65 * v.k))) }
+    // the part of the full speed fans really work in (15 to 85 %), spread over the whole effect: 2000 and 4000 rpm must look different
+    function pace(k) { return Math.max(0, Math.min(1, (k - 0.15) / 0.7)) }
+    function wanted(v) { return v.k <= 0 ? 0 : Math.max(1, Math.round((1 + (each - 1) * pace(v.k)) * Math.min(1, v.len / 80))) }
     // a new wisp: where along the opening, how far it gets and how long that takes
     function born(p, v, n, age) {
-        p.u = (n * 2 % 5 + Math.random()) / 5 - 0.5
-        p.far = v.reach * (0.5 + 0.5 * v.k) * (0.85 + 0.15 * Math.random())
-        p.v = 22 + 42 * v.k
+        var f = pace(v.k)
+        p.u = (n * 3 % each + Math.random()) / each - 0.5
+        p.far = v.reach * (0.4 + 0.6 * f) * (0.85 + 0.15 * Math.random())
+        p.v = 13 + 62 * f
         p.life = p.far / (0.8 * p.v)
         p.age = age * p.life; p.turn = 6.28 * Math.random(); p.on = true
     }
