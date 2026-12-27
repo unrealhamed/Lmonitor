@@ -165,6 +165,14 @@ Item {
         Layer {
             id: housing
             n: 3; rest: 6
+            Plane {                                         // the warm air, only out of the ways this fan has: the same as on the map (parts/Wind.qml)
+                h: 14
+                Wind {
+                    vents: !dv.known ? [] : (dv.exits.back ? [{x: -96, y: -150, len: 204, dx: 0, dy: -1, reach: 130, k: dv.share}] : [])
+                                            .concat(dv.exits.side ? [{x: -138, y: -106, len: 142, dx: -1, dy: 0, reach: 100, k: dv.share}] : [])
+                    color: heat([[(dv.lv.cpu || {}).temp, "cpu"], [(dv.lv.gpu || {}).temp, "gpu"]]); reveal: dv.ringK
+                }
+            }
             Repeater {                                      // the arms that hold it in the laptop
                 model: dv.frame.arms
                 Item {
@@ -188,8 +196,6 @@ Item {
             Plane { h: 17; Sketch { d: dv.frame.wall; stroke: Tokens.ypWall; sw: 5 } }
             Plane {
                 h: 1
-                Sketch { visible: dv.exits.back; d: "M56 -80V-98M50 -92L56 -98L62 -92"; stroke: dv.rim; sw: 1.6 }       // pressed in: this way out
-                Sketch { visible: dv.exits.side; d: "M-72 26H-86M-80 20L-86 26L-80 32"; stroke: dv.rim; sw: 1.6 }
                 Repeater {                                  // the wires, from the motor to a small plug
                     model: ["#D9534B", "#D8B23A", "#5A8FD0"]
                     Sketch { readonly property int i: index
@@ -206,8 +212,8 @@ Item {
             Plane { h: 11; both: true
                     Rectangle { x: -12; y: -12; width: 24; height: 24; radius: 12; color: Tokens.ypWall }
                     Rectangle { x: -5; y: -5; width: 10; height: 10; radius: 5; color: Tokens.ypHole } }
-            Repeater {                                      // the warm air, only out of the ways this fan has
-                model: dv.stopped ? [] : (dv.exits.back ? [-66, -20, 26, 72].map(function (v) { return [v, -152, v, -232] }) : [])
+            Repeater {                                      // a fan that does not say how fast it turns: plain specks at an even pace
+                model: dv.known ? [] : (dv.exits.back ? [-66, -20, 26, 72].map(function (v) { return [v, -152, v, -232] }) : [])
                                          .concat(dv.exits.side ? [-86, -36, 14].map(function (v) { return [-140, v, -200, v] }) : [])
                 Airflow {
                     function at(x, y) { return (300 + 0.866 * (dv.side * x - y)) + "," + (324 + 0.5 * (dv.side * x + y)) }

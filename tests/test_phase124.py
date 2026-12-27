@@ -31,7 +31,8 @@ Item { id: r; width: 400; height: 300
         return JSON.stringify({busy: w.busy, visible: w.visible, items: w.children.length, wisps: out}) }
     function steps(n, dt) { var c = 0, was = w.step; for (var i = 0; i < n; ++i) { var a = w.q.late[0]; Motion.stepped(dt); if (w.q.late[0] < a) ++c } return c }
     function heat(c, g) { return String(w.heat([[c, "cpu"], [g, "gpu"]])) }
-    function ink(n) { return String({cool: Tokens.ypIn, warm: Tokens.tempWarm, hot: Tokens.tempHot}[n]) }
+    function ink(n) { return String({cold: Tokens.ypRead, cool: Tokens.ypIn, warm: Tokens.tempWarm, hot: Tokens.tempHot}[n]) }
+    function hazes() { return JSON.stringify(w.children.filter(function (c) { return c.high !== undefined }).map(function (c) { return {high: Math.round(c.high * 10) / 10} })) }
     function limits() { return JSON.stringify(Tokens.tempLimits.cpu) }
 }''' % QUrl.fromLocalFile(os.path.join(Q, "yourpc", "parts")).toString()
 v = QQuickView()
@@ -95,10 +96,17 @@ chk("another program in front (the one that sets the fans): the picture still fo
 call("rest", False)
 
 lim = json.loads(call("limits")); warm, hot = lim[2], lim[1]
-chk("the colour follows the app's own limits", call("heat", warm, 30) == call("ink", "warm") and call("heat", hot, 30) == call("ink", "hot") and call("heat", 50, 50) == call("ink", "cool"))
+chk("the colour follows the app's own limits", call("heat", warm, 30) == call("ink", "warm") and call("heat", hot, 30) == call("ink", "hot") and call("heat", 55, 50) == call("ink", "cool") and call("heat", 40, 40) == call("ink", "cold"))
 rgb = lambda c: [int(c[-6:][i:i + 2], 16) for i in (0, 2, 4)]
-cs = [rgb(call("heat", t, 30)) for t in (50, 62, 70, 77, 85)]
-chk("... and 50, 62, 70, 77 and 85 °C are told apart", all(sum(abs(x - y) for x, y in zip(a, b)) >= 60 for a, b in zip(cs, cs[1:])))
+cs = [rgb(call("heat", t, 30)) for t in (42, 52, 62, 70, 77, 85)]
+chk("... and 42, 52, 62, 70, 77 and 85 °C are told apart", all(sum(abs(x - y) for x, y in zip(a, b)) >= 60 for a, b in zip(cs, cs[1:])))
+
+call("set", 0.4); call("run", 400, 1 / 48); lo = [i["high"] for i in json.loads(call("hazes"))]
+call("set", 0.8); call("run", 400, 1 / 48); hi = [i["high"] for i in json.loads(call("hazes"))]
+print("      the haze reaches", lo, "at 2400 rpm,", hi, "at 4800")
+chk("the haze reaches further with a faster fan", all(b > 1.8 * a > 0 for a, b in zip(lo, hi)))
+fo = read("yourpc", "details", "FanOpen.qml")
+chk("the opened fan has the same warm air and no arrows (user, 2026-12-28)", "Wind {" in fo and "V-98M50" not in fo and "H-86M-80" not in fo)
 
 lap, des, pal = read("yourpc", "LaptopScene.qml"), read("yourpc", "DesktopScene.qml"), read("yourpc", "parts", "Wind.qml")
 chk("an unknown fan speed keeps the plain specks, never a made-up wind", "!fansSure || !fansL.length ? []" in lap and "model: sc.fansSure && !sc.fansL.length ? sc.airOut : []" in lap)
