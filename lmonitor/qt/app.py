@@ -185,6 +185,7 @@ def _run():
         return 1
     from lmonitor.qt.gate import Gate
     bridge.gate = Gate(engine.rootObjects()[0])
+    bridge.collect = engine.collectGarbage
     bridge._gate_step()
     bridge.gate.touched.connect(bridge.touched)
     bridge.gate.touched.connect(bridge.hurry)

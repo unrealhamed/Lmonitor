@@ -111,7 +111,7 @@ try:
                  files={"Lmonitor_Setup_1.30.0.exe": INSTALLER, "lmonitor-update.json": json.dumps(bad_man).encode()})
     i = updater.latest("1.29.0", opener)
     chk("tampered manifest: ignored (optional, not mandatory)", i and i["mandatory"] is False and i["signed"] is False)
-    STATE["files"] = {"Lmonitor_Setup_1.30.0.exe": INSTALLER[:-1] + b"X", "lmonitor-update.json": json.dumps(man).encode()}
+    STATE["files"] = {"Lmonitor_Setup_1.30.0.exe": INSTALLER[:-1] + bytes([INSTALLER[-1] ^ 1]), "lmonitor-update.json": json.dumps(man).encode()}
     i = updater.latest("1.29.0", opener)
     try:
         updater.download(i, tmp, opener); chk("corrupted installer: rejected", False)

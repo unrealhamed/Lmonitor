@@ -137,6 +137,9 @@ class Bridge(QObject):
         self._trim_timer = QTimer(self)
         self._trim_timer.setInterval(self.TRIM_EVERY_MS)
         self._trim_timer.timeout.connect(lambda: self._trim(True))
+        self._sweep_timer = QTimer(self)
+        self._sweep_timer.setInterval(self.SWEEP_EVERY_MS)
+        self._sweep_timer.timeout.connect(self._sweep)
 
     # ---- lifecycle
     def start(self):
@@ -145,6 +148,7 @@ class Bridge(QObject):
         self._autostart_job(None)
         self._b.net_meter.start()               # Network usage: the hours Windows has not written yet
         self._trim_timer.start()
+        self._sweep_timer.start()
         for ms in self.FONTS_AT_MS:
             QTimer.singleShot(ms, self, self._drop_fonts)
         if not self._ui_visible:                # started at sign-in, only the tray
@@ -1612,6 +1616,21 @@ class Bridge(QObject):
     TRIM_AFTER_MS = 4000                         # after the window was closed
     TRIM_EVERY_MS = 5 * 60 * 1000                # then now and then, if it grew again
     TRIM_ABOVE_MB = 60
+
+    SWEEP_EVERY_MS = 30000
+    collect = None                               # the QML engine's collectGarbage (set by app.py)
+
+    def _sweep(self):
+        """Every new reading leaves used-up values behind in QML. Its own collector counts only the small JavaScript part of them,
+        not the Qt memory they hold, and came far too late: +15 MB a minute with the window open (measured 2026-12-27).
+        So it is asked twice a minute, never in the middle of a movement, and not while nothing of Lmonitor is drawn."""
+        if self.collect is None or not (self._ui_visible or self._hud_wanted() or (self.host is not None and self.host.wanted())):
+            return
+        left = self.HOLD_MS - 1000 * (time.monotonic() - self._hurry_t)
+        if left > 0:
+            QTimer.singleShot(int(left) + 200, self, self._sweep)
+            return
+        self.collect()
 
     FONTS_AT_MS = (5000, 15000, 45000)           # after the start: by then the window and the overlay have their texts
 

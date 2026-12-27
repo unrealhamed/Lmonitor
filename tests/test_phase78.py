@@ -21,8 +21,10 @@ from lmonitor import backend as BK
 GB = round(psutil.virtual_memory().total / 1024 ** 3)
 calls = []
 answer = {"ok": True, "ram": 1}
+import threading
+go = threading.Event(); go.set()          # cleared: the reading takes as long as the test wants
 def inv(timeout=25):
-    calls.append(timeout); return dict(answer)
+    calls.append(timeout); go.wait(10); return dict(answer)
 def build(i, *a, **k):
     return {"ready": True, "kind": "laptop", "summary": "Laptop", "cpu": {"name": "Core i3"}, "gpu": {"name": "920M"},
             "ram": {"sticks": [{"gb": 4}] * i.get("ram", 1), "total_gb": GB}, "drives": [], "system": {"board": "X"}, "battery": {}}
@@ -44,8 +46,10 @@ p = _os.path.join(tmp, "hardware_layout.json")
 chk("first start: read and saved", len(calls) == 1 and L["kind"] == "laptop" and _os.path.exists(p) and json.load(open(p))["app"] == E.AppInfo.VERSION)
 b2 = FB(); L2 = b2.hardware_layout()
 chk("next start: opens at once from the saved reading, Windows not asked", L2.get("cached") and L2["ready"] and len(calls) == 1 and not b2._layout_busy)
+go.clear()
 b2.relayout()
 chk("read again: the old drawing stays meanwhile", b2._layout.get("refreshing") and b2._layout.get("again") and b2._layout["kind"] == "laptop")
+go.set()
 L3 = wait(b2); t = time.time() + 5
 while b2._layout_busy and time.time() < t: time.sleep(0.02)
 L3 = b2.hardware_layout()

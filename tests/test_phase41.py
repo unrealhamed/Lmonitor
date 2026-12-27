@@ -87,6 +87,27 @@ chk("beside an NVIDIA / AMD card no Intel graphics are loaded", _open_with(["Gpu
     and _open_with(["GpuAmd", "GpuIntel"])[0] == "GpuAmd")
 chk("Intel graphics alone are still found", _open_with(["GpuIntel"]) == ("GpuIntel", True, ["Cpu", "GpuIntel"]))
 chk("no card at all: the processor still reads", _open_with([]) == ("", True, ["Cpu"]))
+# 1.44.0: used-up QML values are collected twice a minute (+15 MB a minute before), not in a movement, not while nothing is drawn
+import time as _t
+from lmonitor.qt import bridge as _bm
+_B = next(c for c in vars(_bm).values() if isinstance(c, type) and "_sweep" in vars(c))
+_later = []
+class _Timer:
+    @staticmethod
+    def singleShot(ms, *a): _later.append(ms)
+def _swept(visible, hud=False, bar=False, ago=10.0):
+    n = []
+    class Me: pass
+    me = Me(); me._ui_visible = visible; me._hud_wanted = lambda: hud; me.HOLD_MS = _B.HOLD_MS; me._sweep = None
+    me.host = type("H", (), {"wanted": lambda s: bar})(); me._hurry_t = _t.monotonic() - ago; me.collect = lambda: n.append(1)
+    keep, _bm.QTimer = _bm.QTimer, _Timer
+    try: _B._sweep(me)
+    finally: _bm.QTimer = keep
+    return len(n)
+chk("QML's used-up memory is collected while something is drawn", _swept(True) == 1 and _swept(False, hud=True) == 1 and _swept(False, bar=True) == 1)
+chk("nothing to collect in the tray alone", _swept(False) == 0 and not _later)
+chk("never in the middle of a movement: a little later", _swept(True, ago=0.0) == 0 and len(_later) == 1 and _later[0] > 500)
+chk("the engine is given to the bridge", "bridge.collect = engine.collectGarbage" in read("lmonitor", "qt", "app.py") and "self._sweep_timer.start()" in br)
 chk("version 1.19.1 or newer", tuple(map(int, E.AppInfo.VERSION.split("."))) >= (1, 19, 1))
 print("\n%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)
