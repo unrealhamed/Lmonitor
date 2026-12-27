@@ -236,6 +236,13 @@ def _run():
     screens_changed()
     if not ico.isNull():                         # taskbar / Alt+Tab icon of the main window
         engine.rootObjects()[0].setIcon(ico)
+    from lmonitor.qt.screenpower import ScreenPower      # the screen goes off and comes back
+    power = app._screen_power = ScreenPower(app)
+    power.changed.connect(bridge.screenPower)
+    bridge.gate.touched.connect(lambda: bridge.dark and bridge.screenPower(True))       # a key or a click here: it is on
+    bridge.screenBack.connect(engine.rootObjects()[0].update)      # the whole picture once more
+    power.start()
+    app.aboutToQuit.connect(power.stop)
     app.aboutToQuit.connect(bridge.stop)
     from PySide6.QtCore import Qt
     app.applicationStateChanged.connect(       # focus lost: background mode (see bridge)

@@ -52,6 +52,11 @@ class _Place:
                 return s
         return QGuiApplication.primaryScreen()
 
+    def _not_now(self):
+        """A mandatory update waits, or the screen is off (1.44.0: a window that stands above everything while the screen goes off and
+        comes back is in the way of the first picture): nothing runs."""
+        return getattr(self.bridge, "blocked", False) or getattr(self.bridge, "resting", False)
+
     def rel_place(self):
         """Where it rests now, as fractions of its screen's free room (the preview shows it there)."""
         x, y = self._target()
@@ -172,7 +177,7 @@ class _Slide:
         return False
 
     def _slide_out(self):
-        if self.win.isVisible() and self.bridge.calm():
+        if self.win.isVisible() and (self.bridge.calm() or getattr(self.bridge, "dark", False)):        # on a dark screen: at once
             self._gone()
         elif self.win.isVisible() and self.state != "out":
             self.state, self.last = "out", time.time()
@@ -387,8 +392,11 @@ class OverlayHost(QObject, _Place, _Slide, _Drag, _Top):
         self._drag_setup()
 
     def _sync_poll(self):
-        """The key (settings["overlay_key"], F9 by default) is always watched, also with every overlay off: it turns them on (1.42.0: no setting for it)."""
-        if not self.poll.isActive():
+        """The key (settings["overlay_key"], F9 by default) is always watched, also with every overlay off: it turns them on (1.42.0: no setting for it).
+        1.44.0: not on a dark screen; a key that is pressed there switches the screen on first."""
+        if getattr(self.bridge, "dark", False):
+            self.poll.stop()
+        elif not self.poll.isActive():
             self.poll.start()
 
     # ---- monitor / geometry
@@ -436,7 +444,7 @@ class OverlayHost(QObject, _Place, _Slide, _Drag, _Top):
 
     def wanted(self):
         """Should the bar be on screen right now?"""
-        if getattr(self.bridge, "blocked", False):       # a mandatory update waits: nothing runs
+        if self._not_now():
             return False
         S = self.b.settings
         if not S["on"]:
@@ -545,14 +553,14 @@ class HudHost(QObject, _Place, _Slide, _Drag, _Top):
 
     def _sync_poll(self):
         """Dragging and "stay on top" are only watched while this overlay is on."""
-        need = bool(self.S("on")) or self.grab or self._drag
+        need = (bool(self.S("on")) or self.grab or self._drag) and not getattr(self.bridge, "dark", False)
         if need and not self.poll.isActive():
             self.poll.start()
         elif not need and self.poll.isActive():
             self.poll.stop()
 
     def wanted(self):
-        if getattr(self.bridge, "blocked", False):       # a mandatory update waits: nothing runs
+        if self._not_now():
             return False
         return bool(self.S("on") and self.S("items"))
 

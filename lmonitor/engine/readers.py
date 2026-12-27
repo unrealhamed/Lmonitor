@@ -35,6 +35,7 @@ class BackgroundReader:
     IDLE = 30.0                 # seconds without a poke before the thread ends
     SYNC = False
     stopped = False             # set once at exit: no reader starts or runs again
+    resting = False             # the screen is off and nothing needs a reading (qt/screenpower.py): the threads end, a later poke starts them again
 
     def __init__(self, fn, period=1.0, name="reader"):
         self.fn, self.period, self.name = fn, float(period), name
@@ -98,9 +99,9 @@ class BackgroundReader:
     def _loop(self):
         while not BackgroundReader.stopped:
             now = time.monotonic()
-            if now - self._asked > self.IDLE:
+            if BackgroundReader.resting or now - self._asked > self.IDLE:
                 with self._lock:                     # nobody asks any more: end (poke starts it again)
-                    if time.monotonic() - self._asked > self.IDLE:
+                    if BackgroundReader.resting or time.monotonic() - self._asked > self.IDLE:
                         self._thread = None
                         return
             wait = self._period(now) - (now - self._last)

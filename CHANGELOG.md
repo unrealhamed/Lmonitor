@@ -8,6 +8,8 @@ What changed in each version of Lmonitor, newest first, in short.
 - Much lighter Dashboard overlay, just as smooth: everything on it moves together, in even steps, instead of each part drawing its own picture
 - Lighter beside the clock and behind other programs: after five seconds without the window in front, fans and lines rest and the numbers renew once a second. A click, a key or the pointer brings all back
 - A required update that downloads slowly or fails now says so in plain words and offers the website; the download itself goes on
+- When Windows switches the screen off, Lmonitor rests: no overlay, no drawing, no sensor readings (a game or a cooling test goes on being measured). It comes back a moment after the screen does
+- Overlay page: leaving it quickly no longer writes errors and opens the error report
 - F11 back to a maximized window no longer jumps to a small one first; a minimized full-size window comes back full-size from the tray
 - Cooling test: the page is tidier. The time left and the three phases at the top, only live numbers on the two parts, and the numbers of each tab with one plain
   sentence around the chart. The chart fits its readings, marks 90° and says the phase under the pointer. How far a part is from its heat limit is only shown when the hardware tells the limit.

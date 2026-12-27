@@ -29,7 +29,7 @@ Item {
         if (Motion.still) change(); else { swapIn.stop(); fadeOut.restart() }
     }
     function change() { var k = wanted; if (k !== "" && k !== look) backend.setOverlayPreset(k); else swapIn.restart(); wanted = "" }
-    Component.onDestruction: if (wanted !== "" && wanted !== look) backend.setOverlayPreset(wanted)       // left in the middle of it
+    onLeaving: if (wanted !== "" && wanted !== look) { fadeOut.stop(); backend.keepOverlayPreset(wanted) }       // left with a pick on its way
     readonly property var h: backend.hudStyles[0] || ({})
     readonly property var place: backend.overlayPlace
     readonly property var places: backend.overlayPlaces            // each look rests at its own place
@@ -96,16 +96,19 @@ Item {
         Icon { anchors.centerIn: parent; name: "chev"; size: 13; rotation: ar.down ? 90 : -90; color: arMa.containsMouse && ar.enabled ? Tokens.accent : Tokens.sub }
         HintArea { id: arMa; enabled: ar.enabled; text: ar.down ? "Later on the overlay" : "Earlier on the overlay"; onClicked: ar.clicked() }
     }
-    // a card of one look. It is built when that look is picked, or in the background once the page rests, and then it stays: building
+    // a card of one look. It is built when that look is picked, or a little after the page rests, and then it stays: building
     // it anew with every pick held the window still for 35 to 100 ms (1.44.0)
-    property bool warm: false
-    Timer { interval: 700; running: page.visible && !page.warm; onTriggered: page.warm = true }
+    property int warm: 0                         // how many of them may be made
+    Timer { interval: page.warm ? 160 : 700; repeat: true; running: page.visible && page.warm < 10 && !swapIn.running && !fadeOut.running; onTriggered: page.warm++ }
+    signal leaving()                             // Main.qml: another page opens now
     component Part: Loader {
         property bool when: false
         property bool built: false
+        property int turn: 0                     // one after the other, each one whole and while nothing moves here. Made bit by bit in the background,
+                                                 // a setting that changed meanwhile took them apart half-made, with an error for each (2026-12-27)
         onWhenChanged: if (when) built = true
         Component.onCompleted: if (when) built = true
-        active: when || built || page.warm; asynchronous: !when
+        active: when || built || page.warm > turn
         visible: when; width: parent ? parent.width : 400
     }
     component Head: Item {                       // the first line of a card: icon, name, a longer note under it
@@ -250,7 +253,7 @@ Item {
                 Column {                             // ---- the first column
                     id: one
                     width: work.w; spacing: 14
-                    Part {                           // the smart bar: what it does, and always open or not
+                    Part { turn: 0;                           // the smart bar: what it does, and always open or not
                         when: page.look === "minimal"
                         sourceComponent: Card {
                             objectName: "smartBar"
@@ -263,7 +266,7 @@ Item {
                             }
                         }
                     }
-                    Part {                           // the bar: what it shows and in which order
+                    Part { turn: 1;                           // the bar: what it shows and in which order
                         when: page.look === "custom" || page.look === "minimal" && page.s.bar_open === true      // the order counts only while all four are shown
                         sourceComponent: Card {
                             objectName: "barShows"
@@ -335,7 +338,7 @@ Item {
                             }
                         }
                     }
-                    Part {                           // the graph overlay: its charts
+                    Part { turn: 2;                           // the graph overlay: its charts
                         when: page.isGraph
                         sourceComponent: Card {
                             width: parent.width; height: chHead.height + chFlow.height + 18
@@ -349,7 +352,7 @@ Item {
                                                      onClicked: { if (on && charts.items.length < 2) { page.say("One chart has to stay."); return } backend.setHudItem(0, modelData.key, !on) } } } }
                         }
                     }
-                    Part {
+                    Part { turn: 3;
                         when: page.isGraph
                         sourceComponent: Card {
                             width: parent.width; height: gRows.height
@@ -365,7 +368,7 @@ Item {
                             }
                         }
                     }
-                    Part {                           // the dashboard: place, size, background
+                    Part { turn: 4;                           // the dashboard: place, size, background
                         when: page.look === "card"
                         sourceComponent: Card {
                             width: parent.width; height: dRows.height
@@ -381,7 +384,7 @@ Item {
                             }
                         }
                     }
-                    Part {                           // every game keeps its own overlay, whichever look it has (Settings.PROFILE_KEYS)
+                    Part { turn: 5;                           // every game keeps its own overlay, whichever look it has (Settings.PROFILE_KEYS)
                         when: true
                         sourceComponent: Card {
                             id: games
@@ -416,14 +419,14 @@ Item {
                             }
                         }
                     }
-                    Part { when: page.fewSettings; sourceComponent: antiCheat }
+                    Part { turn: 6; when: page.fewSettings; sourceComponent: antiCheat }
                 }
 
                 Column {                             // ---- the second column
                     id: two
                     x: page.wide ? work.w + 14 : 0; y: page.wide ? 0 : one.height + 14
                     width: work.w; spacing: 14
-                    Part {                           // the bar: place and look
+                    Part { turn: 7;                           // the bar: place and look
                         when: page.look === "minimal" || page.look === "custom"
                         sourceComponent: Card {
                             width: parent.width; height: bRows.height
@@ -441,7 +444,7 @@ Item {
                             }
                         }
                     }
-                    Part {                           // the graph overlay: its look
+                    Part { turn: 8;                           // the graph overlay: its look
                         when: page.isGraph
                         sourceComponent: Card {
                             width: parent.width; height: lRows.height
@@ -499,7 +502,7 @@ Item {
                                 } }
                         }
                     }
-                    Part { when: !page.isGraph && !page.fewSettings; sourceComponent: antiCheat }
+                    Part { turn: 9; when: !page.isGraph && !page.fewSettings; sourceComponent: antiCheat }
                     Note { x: 4; width: parent.width - 8       // exclusive full screen (FurMark, some games): nothing outside the game can draw there
                            text: Tr.t("The overlay does not show over a game? Choose \"Borderless\" or \"Windowed\" in the game's display settings. A few programs take the whole screen for themselves, and then no window can stand over them.") }
                 }

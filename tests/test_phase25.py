@@ -109,7 +109,7 @@ size_part = hud.split("implicitWidth:")[1].split("\n")[0] + hud.split("implicitH
 chk("HUD size depends on settings only", "info" not in size_part and "series" not in size_part)
 chk("the graph overlay's clock runs only while it moves on screen (its rate: qt/pace.py)", "running: hud.smooth && hud.visible" in read("lmonitor", "qt", "qml", "components", "GraphHud.qml"))
 br = read("lmonitor", "qt", "bridge.py")
-chk("HUD data once per reading (not per loop)", "if b.hud_tick():" in br)
+chk("HUD data once per reading (not per loop)", "ticked, live = b.hud_tick(), None" in br and "(ticked and hud)" in br)
 chk("PresentMon runs all the time: every game is recorded (1.42.0)", "b.ensure_fps()" in br)
 app = read("lmonitor", "qt", "app.py")
 chk("app loads the graph overlay window", "HudWindow.qml" in app and "HudHost" in app)

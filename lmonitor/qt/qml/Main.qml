@@ -391,6 +391,7 @@ Window {
         readonly property int status: kept ? stay.status : once.status
         function open() {
             var p = win.pages[win.page]
+            if (once.item && once.item.leaving) once.item.leaving()
             if (p.label === "Sessions" && stay.status === Loader.Loading) stay.asynchronous = false      // wanted now: the rest at once
             kept = p.label === "Sessions" && stay.status === Loader.Ready
             if (!kept) { once.source = p.src; return }

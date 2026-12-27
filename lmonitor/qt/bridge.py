@@ -19,8 +19,8 @@ from PySide6.QtGui import QDesktopServices, QFontDatabase
 
 from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
-from lmonitor.engine import Alerts, AppInfo, Autostart, Hud, Logger, Metrics, Missing, OverlayPresets, Settings, Theme, WinApi, proposals, sys32
-from lmonitor.qt import fullscreen
+from lmonitor.engine import Alerts, AppInfo, Autostart, BackgroundReader, Hud, Logger, Metrics, Missing, OverlayPresets, Settings, Theme, WinApi, proposals, sys32
+from lmonitor.qt import fullscreen, screenpower
 from lmonitor.qt.tools import Tools
 
 
@@ -44,6 +44,7 @@ class Bridge(QObject):
     _overlay_sampled = Signal(object)
     _hud_sampled = Signal(object)
     _covered_seen = Signal(bool)
+    _screen_seen = Signal(bool)
     _saver_seen = Signal(bool)
     updateChanged = Signal()
     updateFound = Signal(str)          # a new version was just found (tray message)
@@ -95,6 +96,11 @@ class Bridge(QObject):
         self._overlay_sampled.connect(self._on_overlay_sampled)
         self._update_done.connect(self._on_update)
         self._covered_seen.connect(self._on_covered)
+        self._screen_seen.connect(self.screenPower)
+        self._settle = QTimer(self)
+        self._settle.setSingleShot(True)
+        self._settle.setInterval(self.SETTLE_MS)
+        self._settle.timeout.connect(self._settled)
         self._saver_seen.connect(lambda _on: self.powerChanged.emit())
         self._hud_sampled.connect(self._on_hud)
         self._alerts_new.connect(self._on_alerts)
@@ -617,9 +623,57 @@ class Bridge(QObject):
     def leftFullScreen(self):
         fullscreen.release()
 
+    # ---- 1.44.0: the screen is off (qt/screenpower.py)
+    SETTLE_MS = 1500           # after the screen is back: Windows and the graphics driver first, then the sensors and the overlays
+    dark = False               # the screen is off
+    resting = False            # ... and until SETTLE_MS after it came back
+    screenBack = Signal()      # the window is drawn afresh (app.py)
+    _dark_t = 0.0
+
+    def screenPower(self, on):
+        """UI thread: Windows switched the screen on or off. On a dark screen nothing is drawn, no overlay stands there, and unless a
+        game or a cooling test runs, no sensor is read and PresentMon is left alone."""
+        if on != self.dark:
+            return
+        self.dark = not on
+        if self.dark:
+            self._settle.stop()
+            self.resting, self._dark_t = True, time.monotonic()
+            Logger.note("screen", "off")
+        else:
+            self._settle.start()
+            Logger.note("screen", "on again after %d s" % (time.monotonic() - self._dark_t))
+        if self.dark != self._covered:           # as behind a full-screen game (_game_check looks again by itself)
+            self._covered = self.dark
+            self._on_covered(self._covered)
+        self._place_overlays()
+
+    def _place_overlays(self):
+        for h in [self.host] + list(self.hud_hosts):
+            if h is not None:
+                h.apply()
+        if not self.dark:
+            self.screenBack.emit()
+
+    def _settled(self):
+        self.resting = False
+        self._place_overlays()
+        self._ov_wake.set()
+        self._wake.set()
+
+    def _at_rest(self):
+        """Worker threads: nothing to read now?"""
+        if self.dark:                            # should Windows' word be missed: somebody at the keyboard sees a screen
+            age = screenpower.input_age()
+            if age is not None and age + 2.0 < time.monotonic() - self._dark_t and age < 1.0:
+                self._screen_seen.emit(True)
+        rest = self.resting and self._b.cooling_test.state != "running" and not self._b.in_game()
+        BackgroundReader.resting = rest
+        return rest
+
     def _game_check(self):
         """Is a full-screen program (a game) in front? Then the window is not drawn at all."""
-        covered = WinApi.fullscreen_app(over=self.window_id)
+        covered = self.dark or WinApi.fullscreen_app(over=self.window_id)
         if covered != self._covered:
             self._covered = covered            # read by this thread right away
             self._covered_seen.emit(covered)   # the QML side on the UI thread
@@ -636,6 +690,10 @@ class Bridge(QObject):
     def _loop(self):
         told = False
         while not self._stop.is_set():
+            if self._at_rest():
+                self._wake.wait(2.0)
+                self._wake.clear()
+                continue
             started = time.monotonic()
             shown = self._ui_visible
             try:
@@ -679,6 +737,10 @@ class Bridge(QObject):
         PresentMon / game-session housekeeping."""
         housekeeping, next_bar, woken = 0.0, 0.0, True
         while not self._stop.is_set():
+            if self._at_rest():
+                self._ov_wake.wait(2.0)
+                self._ov_wake.clear()
+                continue
             wait = 2.0
             try:
                 b = self._b
@@ -1273,6 +1335,12 @@ class Bridge(QObject):
     def setOverlayPreset(self, key):
         if self._b.set_overlay_preset(key):
             self.settingsTouched()
+
+    @Slot(str)
+    def keepOverlayPreset(self, key):
+        """The Overlay page is left with a pick on its way: the look changes once the page is gone. A change makes the page's rows anew, and
+        the old ones, not yet cleared away, would ask for a page that is not there (an error for each: the error report opened)."""
+        QTimer.singleShot(300, self, lambda: self.setOverlayPreset(key))
 
     def nextOverlayLook(self):
         """The key for the next look (OverlayHost.press_look)."""

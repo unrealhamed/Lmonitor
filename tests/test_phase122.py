@@ -44,7 +44,7 @@ chk("... and stops it when nothing moves", "FrameAnimation { running: w.sliding;
 op = read(*Q, "pages", "OverlayPage.qml")
 chk("a pick shows at once and changes the look only after the old settings are gone", "page.picked === modelData.key" in op and "function pick() { page.pickLook(modelData.key) }" in op
     and op.index("PauseAnimation { duration: 40 }") < op.index("ScriptAction { script: page.change() }"))
-chk("... and is not lost when the page is left meanwhile", "Component.onDestruction: if (wanted" in op)
+chk("... and is not lost when the page is left meanwhile", "onLeaving: if (wanted" in op)
 
 # ---- the window rests behind another program
 main, clock = read(*Q, "Main.qml"), read(*Q, "Lmonitor", "Clock.qml")
