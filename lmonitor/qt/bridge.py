@@ -13,9 +13,9 @@ import threading
 import time
 import urllib.error
 
-from PySide6.QtCore import Property, QCoreApplication, QObject, Qt, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
 from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices, QFontDatabase
+from PySide6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication
 
 from lmonitor.backend import HW_TABS, Backend
 from lmonitor import updater
@@ -258,7 +258,6 @@ class Bridge(QObject):
     def copyText(self, text):
         """Put a text on the clipboard (1.40.4: the model name of a laptop that is not in the list)."""
         try:
-            from PySide6.QtGui import QGuiApplication
             QGuiApplication.clipboard().setText(str(text or ""))
         except Exception:
             Logger.error("copy")

@@ -271,6 +271,10 @@ class WinApi:
         except Exception:
             return False
 
+    class _Region(ctypes.Structure):             # MEMORY_BASIC_INFORMATION (64-bit). Made once: ctypes never forgets a type it saw
+        _fields_ = [("base", ctypes.c_uint64), ("alloc", ctypes.c_uint64), ("alloc_prot", wintypes.DWORD), ("part", wintypes.DWORD),
+                    ("size", ctypes.c_uint64), ("state", wintypes.DWORD), ("prot", wintypes.DWORD), ("type", wintypes.DWORD), ("pad", wintypes.DWORD)]
+
     @classmethod
     def release_fonts(cls):
         """Give the pages of font files back to Windows (1.44.0). -> MB of the files looked at.
@@ -278,16 +282,13 @@ class WinApi:
         In the installed app they stood in RAM whole: 385 of 840 MB, nearly all of it Chinese, Japanese and Korean fonts nobody
         needs. They are read-only files: VirtualUnlock on pages that are not locked only takes them out of the working set, and a
         page that is used again comes back at once. Nothing else of Lmonitor's memory is touched. Call it off the UI thread."""
-        class Region(ctypes.Structure):          # MEMORY_BASIC_INFORMATION (64-bit)
-            _fields_ = [("base", ctypes.c_uint64), ("alloc", ctypes.c_uint64), ("alloc_prot", wintypes.DWORD), ("part", wintypes.DWORD),
-                        ("size", ctypes.c_uint64), ("state", wintypes.DWORD), ("prot", wintypes.DWORD), ("type", wintypes.DWORD), ("pad", wintypes.DWORD)]
         total = 0
         try:
             k, ps = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")          # own copies: the types stay here
-            k.VirtualQuery.argtypes, k.VirtualQuery.restype = [ctypes.c_uint64, ctypes.POINTER(Region), ctypes.c_size_t], ctypes.c_size_t
+            k.VirtualQuery.argtypes, k.VirtualQuery.restype = [ctypes.c_uint64, ctypes.POINTER(cls._Region), ctypes.c_size_t], ctypes.c_size_t
             k.VirtualUnlock.argtypes = [ctypes.c_uint64, ctypes.c_size_t]
             ps.GetMappedFileNameW.argtypes = [wintypes.HANDLE, ctypes.c_uint64, wintypes.LPWSTR, wintypes.DWORD]
-            me, r, at, name = wintypes.HANDLE(-1), Region(), 0, ctypes.create_unicode_buffer(520)
+            me, r, at, name = wintypes.HANDLE(-1), cls._Region(), 0, ctypes.create_unicode_buffer(520)
             while k.VirtualQuery(at, ctypes.byref(r), ctypes.sizeof(r)):
                 if (r.state == 0x1000 and r.type == 0x40000 and r.prot == 0x02 and r.size >= 0x10000          # committed, a mapped file, read-only
                         and ps.GetMappedFileNameW(me, r.base, name, 520) and name.value.lower().endswith((".ttf", ".ttc", ".otf"))):

@@ -86,6 +86,27 @@ def cmd_test(names):
 
 
 # ---------------------------------------------------------------- check
+def undefined_names():
+    """Names a function reads that its file never defines or imports: an error only when that line runs, and no import tells it."""
+    import builtins, symtable
+    bad, known = 0, set(dir(builtins)) | {"__file__", "__name__", "__path__"}
+
+    def walk(t, have, p):
+        n = 0
+        for s in t.get_symbols():
+            if s.is_global() and s.is_referenced() and s.get_name() not in have:
+                print("NOT DEFINED  %s, %s (line %d): %s" % (os.path.relpath(p, ROOT), t.get_name(), t.get_lineno(), s.get_name()))
+                n += 1
+        return n + sum(walk(c, have, p) for c in t.get_children())
+    for p in glob.glob(os.path.join(ROOT, "lmonitor", "**", "*.py"), recursive=True):
+        src = open(p, encoding="utf-8").read()
+        if any(isinstance(x, ast.ImportFrom) and any(a.name == "*" for a in x.names) for x in ast.walk(ast.parse(src))):
+            continue
+        top = symtable.symtable(src, p, "exec")
+        bad += walk(top, known | {s.get_name() for s in top.get_symbols() if s.is_assigned() or s.is_imported() or s.is_namespace()}, p)
+    return bad
+
+
 def cmd_check():
     import py_compile
     bad = 0
@@ -106,6 +127,7 @@ def cmd_check():
                     and x.id not in vars(m) and x.id not in local and not x.id.startswith("__"):
                 print("NOT IMPORTED  %s:%d  %s" % (os.path.relpath(m.__file__, ROOT), x.lineno, x.id))
                 bad += 1
+    bad += undefined_names()
     print("check: %d problem(s)" % bad)
     return 1 if bad else 0
 

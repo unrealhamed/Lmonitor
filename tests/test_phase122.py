@@ -34,6 +34,20 @@ junk = OP.clean_places({"card": {"pos": "custom", "x": "a", "y": 1}, "minimal": 
 chk("damaged places are thrown away", list(junk) == ["custom"] and junk["custom"]["monitor"] == "primary")
 chk("a game's own settings hold the places", "ov_places" in S.PROFILE_KEYS)
 
+# the pictures on the Overlay page: a look that was dragged away and is not the one in use (1.44.0: a missing import, only this case met it)
+from types import SimpleNamespace as NS
+from PySide6.QtGui import QGuiApplication
+from lmonitor.qt.bridge import Bridge
+app = QGuiApplication.instance() or QGuiApplication([])
+now = {"x": 0.0, "y": 0.0}
+data = dict(S.DEFAULTS, ov_design="card", ov_places={"minimal": {"pos": "custom", "x": 200, "y": 100, "ov_side": "", "monitor": "primary"}, "custom": {"pos": "br", "x": None, "y": None, "ov_side": "", "monitor": "gone"}})
+got = Bridge.overlayPlaces.fget(NS(_b=NS(settings=NS(data=data)), overlayPlace=now))
+chk("every look has its place in the pictures, a dragged one too", got["card"] == now and 0 < got["minimal"]["x"] < 1 and 0 < got["minimal"]["y"] < 1 and got["custom"] == {"x": 1.0, "y": 1.0})
+import ctypes
+E.WinApi.release_fonts(); kept = len(getattr(ctypes, "_pointer_type_cache", ()))
+for _ in range(3): E.WinApi.release_fonts()
+chk("giving the fonts back leaves nothing behind", len(getattr(ctypes, "_pointer_type_cache", ())) == kept)
+
 # ---- one beat for what moves on the overlay
 win, card, fg = read(*Q, "OverlayWindow.qml"), read(*Q, "components", "OverlayCard.qml"), read(*Q, "components", "FrameGraph.qml")
 chk("the app's own beat: never more than about 60 pictures a second, never the 30 that looked jerky", all(44 <= 1000 / pace.step_ms(h) <= 63 for h in (60, 75, 120, 144, 165, 240)))
@@ -45,6 +59,14 @@ op = read(*Q, "pages", "OverlayPage.qml")
 chk("a pick shows at once and changes the look only after the old settings are gone", "page.picked === modelData.key" in op and "function pick() { page.pickLook(modelData.key) }" in op
     and op.index("PauseAnimation { duration: 40 }") < op.index("ScriptAction { script: page.change() }"))
 chk("... and is not lost when the page is left meanwhile", "onLeaving: if (wanted" in op)
+
+# ---- Sessions > Heat and power: a cool part stays on the chart (a 38° graphics card ran below a scale that began at 40°)
+import re
+from PySide6.QtQml import QJSEngine
+low = re.search(r"readonly property real low: \{(.*)\}\n", read(*Q, "pages", "SessionsPage.qml")).group(1)
+lowest = lambda c, g: QJSEngine().evaluate("(function (c, gt) {%s})(%s, %s)" % (low, c, g)).toNumber()
+chk("the temperature chart starts under its coolest reading", [lowest("[43, 57]", "[38, null]"), lowest("[60]", "[55]"), lowest("[null]", "[15]"), lowest("[]", "[]")] == [20, 40, 0, 40]
+    and "lo: heatRow.low;" in read(*Q, "pages", "SessionsPage.qml"))
 
 # ---- the window rests behind another program
 main, clock = read(*Q, "Main.qml"), read(*Q, "Lmonitor", "Clock.qml")

@@ -14,6 +14,8 @@ What changed in each version of Lmonitor, newest first, in short.
 - RAM no longer creeps up while the window stays open (it grew by about 15 MB a minute)
 - When Windows switches the screen off, Lmonitor rests: no overlay, no drawing, no sensor readings (a game or a cooling test goes on being measured). It comes back a moment after the screen does
 - Overlay page: leaving it quickly no longer writes errors and opens the error report
+- Overlay page: the small pictures show the right place again when another look was dragged somewhere before
+- Sessions, Heat and power: a part cooler than 40° no longer runs below the edge of the chart
 - F11 back to a maximized window no longer jumps to a small one first; a minimized full-size window comes back full-size from the tray
 - Cooling test: the page is tidier. The time left and the three phases at the top, only live numbers on the two parts, and the numbers of each tab with one plain
   sentence around the chart. The chart fits its readings, marks 90° and says the phase under the pointer. How far a part is from its heat limit is only shown when the hardware tells the limit.

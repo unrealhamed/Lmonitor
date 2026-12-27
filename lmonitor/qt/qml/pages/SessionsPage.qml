@@ -1019,6 +1019,8 @@ Item {
                                 objectName: "heatRow"
                                 readonly property var c: chartBox.ch.c_temp || []
                                 readonly property var gt: chartBox.ch.g_temp || []
+                                // the scale starts under the coolest reading: a light game's 38° graphics card ran along below a fixed 40° (1.44.0)
+                                readonly property real low: { var m = 99; [c, gt].forEach(function (a) { a.forEach(function (v) { if (v !== null && v < m) m = v }) }); return m >= 42 ? 40 : m >= 22 ? 20 : 0 }
                                 visible: page.known(page.rep.c_max) || page.known(page.rep.g_max)
                                 strong: true; first: !!page.rep.prog
                                 icon: "thermo"; title: "Heat and power"
@@ -1027,7 +1029,7 @@ Item {
                                 onOpenChanged: page.setRow("heat", open)
                                 Column {
                                     width: parent.width; spacing: 8
-                                    PlainChart { visible: heatRow.c.length + heatRow.gt.length > 2; width: parent.width; height: 116; series: heatRow.built ? [heatRow.c, heatRow.gt] : []; colors: [page.cpuTone, page.gpuTone]; lo: 40; hi: 100; unit: "°"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; bands: chartBox.ch.heat || [] }
+                                    PlainChart { visible: heatRow.c.length + heatRow.gt.length > 2; width: parent.width; height: 116; series: heatRow.built ? [heatRow.c, heatRow.gt] : []; colors: [page.cpuTone, page.gpuTone]; lo: heatRow.low; hi: 100; unit: "°"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; bands: chartBox.ch.heat || [] }
                                     Flow { width: parent.width; spacing: 18
                                            Dot { tone: page.cpuTone; label: "CPU" }
                                            Dot { tone: page.gpuTone; label: "GPU" }
