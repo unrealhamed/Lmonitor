@@ -12,6 +12,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Sessions: a PC that slept during a game counts that time as a pause, and the length, the small line and the shared picture leave pauses out everywhere
 - Delete my history also removes the file about the last game
 - Update: a check that answers late no longer hides a running download; a full drive is said in plain words; Tab reaches the buttons of a required update
+- Home: the warm air follows the fans also while another program is in front (it stood still there)
 - Overlay, Simple and Custom: no dark shadow around the bar any more
 - Overlay: a look picked while a game runs belongs to that game and no longer stays after it
 - RAM on the map turns yellow at 75 % and red at 90 %, as on the overlay

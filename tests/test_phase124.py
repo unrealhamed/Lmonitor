@@ -25,6 +25,7 @@ Item { id: r; width: 400; height: 300
     function set(k) { w.vents = vent(k) }
     function run(n, dt) { for (var i = 0; i < n; ++i) Motion.stepped(dt) }
     function still(on) { Motion.reduced = on }
+    function rest(on) { Motion.resting = on }
     function state() { var out = [], p = w.q.p
         for (var i = 0; i < p.length; ++i) { var c = p[i].it; out.push([Math.floor(i / w.each), c.x + c.width / 2, c.y + c.height / 2, c.scale]) }
         return JSON.stringify({busy: w.busy, visible: w.visible, items: w.children.length, wisps: out}) }
@@ -87,6 +88,11 @@ call("still", True)
 s = state()
 chk("animations off: one still picture", s["visible"] and len(seen(s)) > 2)
 call("still", False)
+call("set", 0.4); call("run", 200, 1 / 48); call("rest", True)
+low = len(seen(state())); call("set", 0.8); high = len(seen(state())); call("set", 0.4); again = len(seen(state()))
+print("      another program in front: streaks", low, high, again)
+chk("another program in front (the one that sets the fans): the picture still follows the fan (user, 2026-12-28)", high > 1.5 * again)
+call("rest", False)
 
 lim = json.loads(call("limits")); warm, hot = lim[2], lim[1]
 chk("the colour follows the app's own limits", call("heat", warm, 30) == call("ink", "warm") and call("heat", hot, 30) == call("ink", "hot") and call("heat", 50, 50) == call("ink", "cool"))

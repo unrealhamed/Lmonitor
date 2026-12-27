@@ -77,6 +77,7 @@ Item {
         }
         if (!some) busy = false
     }
+    function look() { return vents.map(function (v) { return [v.x, v.y, wanted(v)] }).join() }
     function fill() {                       // spread over the way, as if the air had been moving for a while
         q.want = vents.map(wanted)
         for (var i = 0; i < count * each; ++i) {
@@ -91,7 +92,7 @@ Item {
     }
     onVentsChanged: {                       // new readings: the wisps on their way go on, the next ones follow the new speed
         if (pool.count !== count * each) return
-        var was = q.still, now = Motion.reduced ? vents.map(function (v) { return [v.x, v.y, wanted(v)] }).join() : ""
+        var was = q.still, now = Motion.reduced || Motion.resting ? look() : ""      // resting: another program is in front, often the one that sets the fans
         q.still = now
         if (q.p.length !== count * each || (now && now !== was)) { fill(); return }
         if (now) return                     // nothing moves: the same picture stays until the air really changes
@@ -100,6 +101,7 @@ Item {
     }
     Connections { target: Motion; enabled: w.visible
                   function onReducedChanged() { w.fill() }
+                  function onRestingChanged() { w.q.still = Motion.resting ? w.look() : "" }
                   function onStepped(dt) {
                       var late = w.q.late
                       w.q.t += dt; late[0] += dt; late[1] += dt
