@@ -272,6 +272,33 @@ class WinApi:
             return False
 
     @classmethod
+    def release_fonts(cls):
+        """Give the pages of font files back to Windows (1.44.0). -> MB of the files looked at.
+        With the first letter its own typeface does not have (every Persian one), Qt opens all fonts of Windows to look for it.
+        In the installed app they stood in RAM whole: 385 of 840 MB, nearly all of it Chinese, Japanese and Korean fonts nobody
+        needs. They are read-only files: VirtualUnlock on pages that are not locked only takes them out of the working set, and a
+        page that is used again comes back at once. Nothing else of Lmonitor's memory is touched. Call it off the UI thread."""
+        class Region(ctypes.Structure):          # MEMORY_BASIC_INFORMATION (64-bit)
+            _fields_ = [("base", ctypes.c_uint64), ("alloc", ctypes.c_uint64), ("alloc_prot", wintypes.DWORD), ("part", wintypes.DWORD),
+                        ("size", ctypes.c_uint64), ("state", wintypes.DWORD), ("prot", wintypes.DWORD), ("type", wintypes.DWORD), ("pad", wintypes.DWORD)]
+        total = 0
+        try:
+            k, ps = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")          # own copies: the types stay here
+            k.VirtualQuery.argtypes, k.VirtualQuery.restype = [ctypes.c_uint64, ctypes.POINTER(Region), ctypes.c_size_t], ctypes.c_size_t
+            k.VirtualUnlock.argtypes = [ctypes.c_uint64, ctypes.c_size_t]
+            ps.GetMappedFileNameW.argtypes = [wintypes.HANDLE, ctypes.c_uint64, wintypes.LPWSTR, wintypes.DWORD]
+            me, r, at, name = wintypes.HANDLE(-1), Region(), 0, ctypes.create_unicode_buffer(520)
+            while k.VirtualQuery(at, ctypes.byref(r), ctypes.sizeof(r)):
+                if (r.state == 0x1000 and r.type == 0x40000 and r.prot == 0x02 and r.size >= 0x10000          # committed, a mapped file, read-only
+                        and ps.GetMappedFileNameW(me, r.base, name, 520) and name.value.lower().endswith((".ttf", ".ttc", ".otf"))):
+                    k.VirtualUnlock(r.base, r.size)
+                    total += r.size
+                at = r.base + r.size
+        except Exception:
+            pass
+        return total / 2 ** 20
+
+    @classmethod
     def click_through_hwnd(cls, h, on):
         """Mouse clicks pass through this window (on) or reach it (off)."""
         u = cls.user32
@@ -422,9 +449,14 @@ class LibreHardwareHost:
         clr.AddReference(Paths.LHM_DLL)
         from LibreHardwareMonitor.Hardware import Computer
         self.computer = Computer()
-        self.computer.IsCpuEnabled = True
+        # The library looks for Intel graphics only when the processor is on already. Beside an AMD / NVIDIA card nobody reads
+        # those, and their driver takes 28 MB: so the graphics card first, then the processor (1.44.0).
         self.computer.IsGpuEnabled = True
         self.computer.Open()
+        self.computer.IsCpuEnabled = True
+        if not any(hw.HardwareType.ToString().startswith("Gpu") for hw in self.computer.Hardware):
+            self.computer.IsGpuEnabled = False           # only Intel graphics, or none: look again, now with the processor on
+            self.computer.IsGpuEnabled = True
         for hw in self.computer.Hardware:
             kind = hw.HardwareType.ToString()
             if kind == "Cpu" and self.cpu_hw is None:

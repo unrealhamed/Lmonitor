@@ -145,6 +145,8 @@ class Bridge(QObject):
         self._autostart_job(None)
         self._b.net_meter.start()               # Network usage: the hours Windows has not written yet
         self._trim_timer.start()
+        for ms in self.FONTS_AT_MS:
+            QTimer.singleShot(ms, self, self._drop_fonts)
         if not self._ui_visible:                # started at sign-in, only the tray
             QTimer.singleShot(20000, self._trim)
         self.checkUpdate()
@@ -1611,8 +1613,16 @@ class Bridge(QObject):
     TRIM_EVERY_MS = 5 * 60 * 1000                # then now and then, if it grew again
     TRIM_ABOVE_MB = 60
 
+    FONTS_AT_MS = (5000, 15000, 45000)           # after the start: by then the window and the overlay have their texts
+
+    def _drop_fonts(self):
+        """The fonts Qt opened and nobody reads leave the RAM (WinApi.release_fonts, ~35 ms on a thread of its own)."""
+        threading.Thread(target=WinApi.release_fonts, name="fonts", daemon=True).start()
+
     def _trim(self, only_if_big=False):
         if self._ui_visible:
+            if only_if_big:
+                self._drop_fonts()               # the window is open: only the font files, nothing it needs
             return
         if only_if_big and (WinApi.memory_mb() or 0) < self.TRIM_ABOVE_MB:
             return
