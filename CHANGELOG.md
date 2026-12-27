@@ -3,7 +3,7 @@
 What changed in each version of Lmonitor, newest first, in short.
 
 ## 1.44.0
-- Home: the warm air on your PC's map now really comes out of the vents, as a soft haze with rising wisps: further, more and faster with the fans' real speed, and from blue over yellow to red with the real temperature. The opened fan shows the same air instead of arrows and dots
+- Home: the warm air on your PC's map now really comes out of the vents, as a soft haze with rising wisps: further, more and faster with the fans' real speed, and from blue over amber to red with the real temperature. The opened fan shows the same air instead of arrows and dots
 - PC check and Optimizer: a startup entry another program wrote in its own way no longer empties the whole list of startup programs, with an error each time
 - PC check: the power plan is asked directly, without starting PowerShell first (that took too long on older laptops)
 - The offer to report an error comes once for the same error, and not when Windows was only slow to answer

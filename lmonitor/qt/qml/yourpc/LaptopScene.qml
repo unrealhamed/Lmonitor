@@ -217,9 +217,9 @@ Item {
         var out = [], c = cs, r = 0.7 * (c[4] || 26), mid = c[0] + c[2] / 2
         function fan(x, y) { var b = 0, d = 1e9; sc.fanList.forEach(function (f, i) { var e = Math.hypot(f[0] - x, f[1] - y); if (e < d) { d = e; b = i } }); return b }
         ;(lay.fins || []).forEach(function (f) { var a = Math.max(c[0] + r, f[0]), b = Math.min(c[0] + c[2] - r, f[0] + f[2])
-            out.push({x: a, y: c[1] - 2, len: b - a, dx: 0, dy: -1, reach: 84, fan: fan((a + b) / 2, f[1])}) })
+            out.push({x: a, y: c[1] + 4, len: b - a, dx: 0, dy: -1, reach: 88, fan: fan((a + b) / 2, f[1])}) })
         ;(lay.side_fins || []).forEach(function (f) { var right = f[0] + f[2] / 2 > mid
-            out.push({x: right ? Math.max(c[0] + c[2], f[0] + f[2] + 7) + 1 : Math.min(c[0], f[0] - 7) - 1, y: f[1], len: f[3], dx: right ? 1 : -1, dy: 0, reach: 32, fan: fan(f[0], f[1] + f[3] / 2)}) })
+            out.push({x: right ? Math.max(c[0] + c[2], f[0] + f[2] + 5.5) - 4 : Math.min(c[0], f[0] - 5.5) + 4, y: f[1], len: f[3], dx: right ? 1 : -1, dy: 0, reach: 36, fan: fan(f[0], f[1] + f[3] / 2)}) })
         return out
     }
     // the same with each fan's own speed, as a part of its full speed
@@ -236,7 +236,7 @@ Item {
         // the warm air comes out from under the case, so it lies over no part and no name. It leans back with the case
         Level {
             rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
-            Wind { vents: sc.wind; color: heat([[sc.cpuL.temp, "cpu"], [sc.hasGpu ? sc.gpuL.temp : null, "gpu"]]); reveal: sc.flowReveal * sc.homeK }
+            Wind { vents: sc.wind; temps: [[sc.cpuL.temp, "cpu"], [sc.hasGpu ? sc.gpuL.temp : null, "gpu"]]; reveal: sc.flowReveal * sc.homeK }
         }
 
         Level {

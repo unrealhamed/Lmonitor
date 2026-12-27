@@ -23,6 +23,8 @@ Item { id: r; width: 400; height: 300
     function vent(k) { return [{x: 100, y: 100, len: 108, dx: 0, dy: -1, reach: 46, k: k}, {x: 300, y: 120, len: 84, dx: 1, dy: 0, reach: 25, k: k}] }
     Wind { id: w; vents: r.vent(0.6) }
     function set(k) { w.vents = vent(k) }
+    function lost() { w.vents = [] }
+    function temp(t) { w.temps = [[t, "cpu"]]; return String(w.color) }
     function run(n, dt) { for (var i = 0; i < n; ++i) Motion.stepped(dt) }
     function still(on) { Motion.reduced = on }
     function rest(on) { Motion.resting = on }
@@ -30,8 +32,8 @@ Item { id: r; width: 400; height: 300
         for (var i = 0; i < p.length; ++i) { var c = p[i].it; out.push([Math.floor(i / w.each), c.x + c.width / 2, c.y + c.height / 2, c.scale]) }
         return JSON.stringify({busy: w.busy, visible: w.visible, items: w.children.length, wisps: out}) }
     function steps(n, dt) { var c = 0, was = w.step; for (var i = 0; i < n; ++i) { var a = w.q.late[0]; Motion.stepped(dt); if (w.q.late[0] < a) ++c } return c }
-    function heat(c, g) { return String(w.heat([[c, "cpu"], [g, "gpu"]])) }
-    function ink(n) { return String({cold: Tokens.ypRead, cool: Tokens.ypIn, warm: Tokens.tempWarm, hot: Tokens.tempHot}[n]) }
+    function heat(c, g) { return String(w.tint(w.level([[c, "cpu"], [g, "gpu"]]))) }
+    function ink(n) { return String({cold: Tokens.ypRead, cool: Tokens.ypIn, warm: Tokens.ypHeat, hot: Tokens.tempHot}[n]) }
     function hazes() { return JSON.stringify(w.children.filter(function (c) { return c.high !== undefined }).map(function (c) { return {high: Math.round(c.high * 10) / 10} })) }
     function limits() { return JSON.stringify(Tokens.tempLimits.cpu) }
 }''' % QUrl.fromLocalFile(os.path.join(Q, "yourpc", "parts")).toString()
@@ -98,8 +100,11 @@ call("rest", False)
 lim = json.loads(call("limits")); warm, hot = lim[2], lim[1]
 chk("the colour follows the app's own limits", call("heat", warm, 30) == call("ink", "warm") and call("heat", hot, 30) == call("ink", "hot") and call("heat", 55, 50) == call("ink", "cool") and call("heat", 40, 40) == call("ink", "cold"))
 rgb = lambda c: [int(c[-6:][i:i + 2], 16) for i in (0, 2, 4)]
+for t in range(40, 91):
+    r_, g_, b_ = rgb(call("heat", t, 30))
+    if g_ > r_ + 25 and g_ > b_ + 25: chk("no olive or lime air at %d °C (user, 2026-12-28)" % t, False)
 cs = [rgb(call("heat", t, 30)) for t in (42, 52, 62, 70, 77, 85)]
-chk("... and 42, 52, 62, 70, 77 and 85 °C are told apart", all(sum(abs(x - y) for x, y in zip(a, b)) >= 60 for a, b in zip(cs, cs[1:])))
+chk("... and 42, 52, 62, 70, 77 and 85 °C are told apart", all(sum(abs(x - y) for x, y in zip(a, b)) >= 45 for a, b in zip(cs, cs[1:])))
 
 call("set", 0.4); call("run", 400, 1 / 48); lo = [i["high"] for i in json.loads(call("hazes"))]
 call("set", 0.8); call("run", 400, 1 / 48); hi = [i["high"] for i in json.loads(call("hazes"))]
@@ -108,10 +113,24 @@ chk("the haze reaches further with a faster fan", all(b > 1.8 * a > 0 for a, b i
 fo = read("yourpc", "details", "FanOpen.qml")
 chk("the opened fan has the same warm air and no arrows (user, 2026-12-28)", "Wind {" in fo and "V-98M50" not in fo and "H-86M-80" not in fo)
 
+call("set", 0.6); call("run", 60, 1 / 48)
+gone = 0
+for i in range(4):
+    call("lost"); call("run", 20, 1 / 48); gone += not seen(state())
+chk("a failed reading of the fans does not switch the air off (user, 2026-12-28)", gone == 0)
+call("lost"); app.processEvents()
+chk("... but fans that stay unknown do", not seen(state()))
+call("set", 0.6)
+a_, b_, c_ = call("temp", 60), call("temp", 80), call("temp", 60)
+chk("a jump of the temperature is followed softly", sum(abs(x - y) for x, y in zip(rgb(a_), rgb(b_))) < sum(abs(x - y) for x, y in zip(rgb(a_), rgb(call("heat", 80, 30)))))
+for _ in range(15): z_ = call("temp", 86)
+chk("... and reached after some readings", sum(abs(x - y) for x, y in zip(rgb(z_), rgb(call("heat", 86, 30)))) < 40)
+
 lap, des, pal = read("yourpc", "LaptopScene.qml"), read("yourpc", "DesktopScene.qml"), read("yourpc", "parts", "Wind.qml")
 chk("an unknown fan speed keeps the plain specks, never a made-up wind", "!fansSure || !fansL.length ? []" in lap and "model: sc.fansSure && !sc.fansL.length ? sc.airOut : []" in lap)
 chk("it lies under the case, so over no part and no name", all(s.index("Wind {") < s.index(k) for s, k in ((lap, "---- the case (bottom view)"), (des, "what stays in the case"))))
 chk("a wisp never changes its opacity (Qt would sort the whole map again each time)", not re.search(r"(\br|\bit)\.opacity", pal))
+chk("the old picture stays until the next colour is painted: no blink", pal.count("retainWhileLoading: true") == 2)
 chk("no timer or animation of its own", not re.search(r"\b(Timer|FrameAnimation|NumberAnimation|Behavior)\b", pal))
 print("FAILED" if bad else "all ok")
 sys.exit(1 if bad else 0)

@@ -166,11 +166,11 @@ Item {
             id: housing
             n: 3; rest: 6
             Plane {                                         // the warm air, only out of the ways this fan has: the same as on the map (parts/Wind.qml)
-                h: 14
+                h: 10
                 Wind {
-                    vents: !dv.known ? [] : (dv.exits.back ? [{x: -96, y: -150, len: 204, dx: 0, dy: -1, reach: 130, k: dv.share}] : [])
-                                            .concat(dv.exits.side ? [{x: -138, y: -106, len: 142, dx: -1, dy: 0, reach: 100, k: dv.share}] : [])
-                    color: heat([[(dv.lv.cpu || {}).temp, "cpu"], [(dv.lv.gpu || {}).temp, "gpu"]]); reveal: dv.ringK
+                    vents: !dv.known ? [] : (dv.exits.back ? [{x: -96, y: -140, len: 204, dx: 0, dy: -1, reach: 134, deep: 14, k: dv.share}] : [])
+                                            .concat(dv.exits.side ? [{x: -128, y: -104, len: 142, dx: -1, dy: 0, reach: 104, deep: 10, k: dv.share}] : [])
+                    temps: [[(dv.lv.cpu || {}).temp, "cpu"], [(dv.lv.gpu || {}).temp, "gpu"]]; reveal: dv.ringK
                 }
             }
             Repeater {                                      // the arms that hold it in the laptop
