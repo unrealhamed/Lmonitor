@@ -39,7 +39,7 @@ chk("Personalize: motion choice", 'backend.setSetting("motion"' in pers)
 
 # ---- files of the page
 need = ["YourPcPage.qml", "LaptopScene.qml", "DesktopScene.qml", "Panel.qml", "DetailHost.qml", "draw.js", "fmt.js",
-        "parts/Fan.qml", "parts/Glow.qml", "parts/LeaderLabel.qml", "parts/Part.qml", "parts/Airflow.qml", "parts/Lift.qml", "parts/Level.qml", "parts/Slab.qml", "parts/Still.qml",
+        "parts/Fan.qml", "parts/Glow.qml", "parts/LeaderLabel.qml", "parts/Part.qml", "parts/Airflow.qml", "parts/Wind.qml", "parts/Lift.qml", "parts/Level.qml", "parts/Slab.qml", "parts/Still.qml",
         "parts/DLabel.qml", "parts/HeatDash.qml", "parts/Sketch.qml",
         "details/LaptopLift.qml", "details/DesktopLift.qml", "details/RamLift.qml", "details/DriveLift.qml",
         "details/BatteryLift.qml", "details/PsuLift.qml", "details/Opened.qml", "details/LiftTag.qml", "details/FanOpen.qml"]

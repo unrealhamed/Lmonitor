@@ -151,6 +151,9 @@ Item {
                                      for (var i = 0; i < n; ++i) a.push([cardR[0] + 8 + r + i * (cardW - 16 - 2 * r) / (n - 1), y, r]); return a }
     readonly property real psuRps: psuL && F.known(psuL.fan) ? fanRps(psuL.fan) : 0
     readonly property bool airOut: caseFans.length > 0 && F.avg(caseFans) > 0
+    // the opening behind the back fan (1.44.0): that fan's speed, or all case fans together when none is known to sit there
+    readonly property var wind: { var b = mountCh[3], rpm = b && b.confirmed ? b.rpm : F.avg(caseFans)
+                                  return caseFans.length ? [{x: 562, y: 92, len: 60, dx: 1, dy: 0, reach: 25, k: Math.max(0, Math.min(1, (rpm || 0) / (lv.fan_full || 3000)))}] : [] }
 
     // the same strong colours as on the laptop's map
     readonly property color outline: Tokens.light ? "#7C899C" : Tokens.ypLine
@@ -202,6 +205,12 @@ Item {
     component Turning: Fan { close: true; blades: r >= 34 ? 13 : 9; disc: sc.discC; edge: sc.rimC; hub: Tokens.ypShroudTop }
 
     Item { id: below }                                      // the piece of the case under an opened part
+
+    // the warm air comes out from under the case, so it lies over no part and no name. It leans back with the case
+    Level {
+        rig: sc.rig; n: 4; show: sc.restK
+        Wind { vents: sc.wind; color: heat([[sc.cpuL.temp, "cpu"], [sc.hasGpu ? sc.gpuL.temp : null, "gpu"]]); reveal: sc.flowReveal * sc.homeK }
+    }
 
     // ================================================================ what stays in the case
     Level {
@@ -331,7 +340,7 @@ Item {
     Level {
         rig: sc.rig; n: 4; show: sc.restK
         Repeater {
-            model: sc.airOut ? ["M500,106 L580,102", "M500,136 L580,140"] : []
+            model: sc.airOut && !sc.wind.length ? ["M500,106 L580,102", "M500,136 L580,140"] : []
             Airflow { d: modelData; reach: 46; count: 2; duration: 1.5; reveal: sc.flowReveal * sc.homeK }
         }
     }

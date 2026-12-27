@@ -41,7 +41,7 @@ chk("shown as an estimate in the pictures", 'Tr.t("estimated")' in read(*Q, "Lap
 page = read(*Q, "YourPcPage.qml")
 chk("click anywhere goes back from an opened part", 'enabled: page.openPart !== "" && !page.busy' in page and "onClicked: page.close()" in page)
 chk("bigger picture in a window: narrower panel, tighter frame",
-    'openPart !== "" ? 340 : windowed ? 284 : 320' in page and "[14, 122, 750, 430]" in read(*Q, "LaptopScene.qml"))
+    'openPart !== "" ? 340 : windowed ? 284 : 320' in page and "[14 - airL, 122 - airT, 724 + airL + airR" in read(*Q, "LaptopScene.qml"))
 
 # ---- 1.23.3: storage row instead of video memory; switch CPU <-> GPU inside the laptop picture
 chk("drives are on the drawing only, not again in the panel (1.41.1)", 'title: "Disk"' not in lp and "VRAM" not in lp)

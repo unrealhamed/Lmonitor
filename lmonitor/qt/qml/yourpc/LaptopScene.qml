@@ -120,13 +120,21 @@ Item {
         return [x0 - 30, y0 - 30, x1 - x0 + 60, y1 - y0 + 60] }
     readonly property var chipBox: { var c = cpuR, q = hasGpu ? gpuR : cpuR, x0 = Math.min(c[0], q[0]), y0 = Math.min(c[1], q[1] - 20), x1 = Math.max(c[0] + c[2], q[0] + q[2]), y1 = Math.max(c[1] + c[3], q[1] + q[3] + 20)
         return [x0 - 30, y0 - 30, x1 - x0 + 60, y1 - y0 + 60] }
+    // the first free place for the board's name down its left side: under no drive, memory or battery, and still on the board (0 = none)
+    readonly property int boardNameY: { var inside = D.tileIn(lay.board), taken = [[lay.ram[0], lay.ram[1], 110, 44], driveR, batR].concat(m2Drives.length ? [stickR] : [], bayDrive ? [bayR] : [])
+        for (var y = 216; y <= 300; y += 6) if (inside(68, y, 24) && !taken.some(function (r) { return r[0] < 128 && r[0] + r[2] > 64 && r[1] < y + 26 && r[1] + r[3] > y - 2 })) return y
+        return 0 }
     function onCooler(x, y) {
         return stacks.concat(plates).some(function (r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3] })
                || D.near(pipeLines, x, y, 8)
     }
-    readonly property var bounds: [14, 122, 750, 430]          // what is drawn (fit to the stage)
+    // the warm air needs room outside the case: above it, and at a side that has a vent of its own (1.44.0); there the readings stand a little further out
+    readonly property int airL: ventsOut.some(function (v) { return v.dx < 0 }) ? 28 : 0
+    readonly property int airR: ventsOut.some(function (v) { return v.dx > 0 }) ? 22 : 0
+    readonly property int airT: ventsOut.length ? 48 : 0
+    readonly property var bounds: [14 - airL, 122 - airT, 750 + airL + Math.max(0, airR - 12), 430 + airT]          // what is drawn (fit to the stage)
     readonly property real tagRoom: 142                       // how wide the words beside the layers may be, also in a small window
-    readonly property var boundsTight: [14, 122, 724, 430]     // a smaller window: the labels' real width (no spare)
+    readonly property var boundsTight: [14 - airL, 122 - airT, 724 + airL + airR + (airL + airR ? 8 : 0), 430 + airT]     // a smaller window: the labels' real width (no spare; they do not shrink with the case)
 
     readonly property var lv: live || ({})
     // the same numbers as the tiles beside the drawing (the newest readings)
@@ -195,8 +203,6 @@ Item {
         PauseAnimation { duration: 1300 }
         NumberAnimation { target: sc; property: "flowReveal"; to: 1; duration: 600; easing.type: Easing.OutCubic }
     }
-    // air moves faster when the fans turn faster (not reported: an even pace)
-    readonly property real airSpeed: !fansL.length ? 1 : Math.min(1.8, 0.6 + fanAvg / 6000 * 1.2)
     // one line for each way out: two lines that end at the same vent would draw the same specks twice
     readonly property var airOut: {
         var ends = []
@@ -206,12 +212,32 @@ Item {
             ends.push(n); return true })
     }
 
+    // where the warm air really comes out: every fin stack at the back, every one at a side (the same as fmt.js fanExits), with the fan next to it
+    readonly property var ventsOut: {
+        var out = [], c = cs, r = 0.7 * (c[4] || 26), mid = c[0] + c[2] / 2
+        function fan(x, y) { var b = 0, d = 1e9; sc.fanList.forEach(function (f, i) { var e = Math.hypot(f[0] - x, f[1] - y); if (e < d) { d = e; b = i } }); return b }
+        ;(lay.fins || []).forEach(function (f) { var a = Math.max(c[0] + r, f[0]), b = Math.min(c[0] + c[2] - r, f[0] + f[2])
+            out.push({x: a, y: c[1] - 2, len: b - a, dx: 0, dy: -1, reach: 46, fan: fan((a + b) / 2, f[1])}) })
+        ;(lay.side_fins || []).forEach(function (f) { var right = f[0] + f[2] / 2 > mid
+            out.push({x: right ? Math.max(c[0] + c[2], f[0] + f[2] + 7) + 1 : Math.min(c[0], f[0] - 7) - 1, y: f[1], len: f[3], dx: right ? 1 : -1, dy: 0, reach: 25, fan: fan(f[0], f[1] + f[3] / 2)}) })
+        return out
+    }
+    // the same with each fan's own speed, as a part of its full speed
+    readonly property var wind: !fansSure || !fansL.length ? [] : ventsOut.map(function (v) {
+        return {x: v.x, y: v.y, len: v.len, dx: v.dx, dy: v.dy, reach: v.reach, k: Math.max(0, Math.min(1, (sc.fanReading(v.fan) || 0) / (sc.lv.fan_full || 6000)))} })
+
     Item {
         id: g
         y: 90
         width: 820; height: 550
 
         Item { id: below }                              // the piece of the laptop under an opened part
+
+        // the warm air comes out from under the case, so it lies over no part and no name. It leans back with the case
+        Level {
+            rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
+            Wind { vents: sc.wind; color: heat([[sc.cpuL.temp, "cpu"], [sc.hasGpu ? sc.gpuL.temp : null, "gpu"]]); reveal: sc.flowReveal * sc.homeK }
+        }
 
         Level {
         rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
@@ -252,7 +278,7 @@ Item {
         }
 
         Column {                                        // the board's own name, on a free corner of it
-            x: 68; y: 216; opacity: sc.labelReveal * sc.homeK; visible: !!(sc.hw.system && sc.hw.system.board) && sc.lay.board[0][0] <= 60
+            x: 68; y: sc.boardNameY; opacity: sc.labelReveal * sc.homeK; visible: !!(sc.hw.system && sc.hw.system.board) && sc.lay.board[0][0] <= 60 && y > 0
             Text { text: Tr.t("Motherboard"); color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: 8; font.weight: Font.DemiBold }
             Text { text: sc.hw.system ? sc.hw.system.board || "" : ""; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 10 }
         }
@@ -445,12 +471,12 @@ Item {
                                setSource("details/" + f + ".qml", f === "LaptopLift" ? {scene: sc, under: under, over: over} : {scene: sc, under: below, front: front, over: over}) }
         }
 
-        // ---- the warm air on its way out of the vents; fans that stand still move no air. It lies on the case and leans back with it
+        // ---- a laptop that does not say how fast its fans turn: specks on their way to the vents, at an even pace
         Level {
             rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
             Repeater {
-                model: sc.fansSure && !(sc.fansL.length && sc.fanAvg <= 0) ? sc.airOut : []
-                Airflow { d: modelData; reach: 78; count: 3; duration: 1.3; speed: sc.airSpeed; reveal: sc.flowReveal * sc.homeK }
+                model: sc.fansSure && !sc.fansL.length ? sc.airOut : []
+                Airflow { d: modelData; reach: 78; count: 3; duration: 1.3; reveal: sc.flowReveal * sc.homeK }
             }
         }
 
@@ -531,7 +557,7 @@ Item {
         // a label does what a click on its part does: the same signal, from the part's own point
         function pick(l) { sc.picked(l.key, l.px, l.py + g.y) }
         LeaderLabel {                                   // no sensor reads the cooler: worked out, and said so
-            key: "pipes"; tone: Tokens.ypCopperA; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
+            key: "pipes"; tone: Tokens.ypCopperA; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: g.finR !== null
             px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.slot[0]; name: "Heatsink"
@@ -540,7 +566,7 @@ Item {
             sub: Tr.t("estimated")
         }
         LeaderLabel {
-            key: "fans"; tone: Tokens.ypIn; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
+            key: "fans"; tone: Tokens.ypIn; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             px: sc.neutral ? 540 : g.fanEdge[0]; py: sc.neutral ? 80 : g.fanEdge[1]; ly: g.slot[1]; name: sc.neutral ? "Cooling" : "Fans"
             hover: fans.lift
@@ -550,7 +576,7 @@ Item {
                                    + Tr.t("Speed not known")
         }
         LeaderLabel {
-            key: "cpu"; tone: Tokens.cpu; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
+            key: "cpu"; tone: Tokens.cpu; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.slot[2]; name: "CPU"
             hover: cpuP.lift; valueColor: Tokens.ypTemp(sc.cpuL.temp)
@@ -558,7 +584,7 @@ Item {
             sub: F.join([F.cpuModel(sc.cpuD), F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : ""])
         }
         LeaderLabel {
-            key: "gpu"; tone: Tokens.gpu; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
+            key: "gpu"; tone: Tokens.gpu; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.hasGpu
             px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.slot[3]; name: "GPU"
@@ -570,7 +596,7 @@ Item {
                          hotToo ? Tr.t("hot spot") + " " + Math.round(sc.gpuL.hot) + "°" : ""])
         }
         LeaderLabel {
-            key: sc.drivePart; tone: Tokens.ypWarm; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
+            key: sc.drivePart; tone: Tokens.ypWarm; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.drives.length > 0
             px: sc.driveR[0] + sc.driveR[2]; py: sc.driveR[1] + Math.min(8, sc.driveR[3] / 2); ly: g.slot[4]
@@ -582,7 +608,7 @@ Item {
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
         LeaderLabel {
-            key: "ram"; tone: Tokens.ram; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
+            key: "ram"; tone: Tokens.ram; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             // 1.29.0: also with no slots reported (memory built onto the board, common in thin laptops):
             // before, the memory had no label at all there
@@ -594,7 +620,7 @@ Item {
                  : sc.slots === 0 ? Tr.t("RAM slots not known") : ""
         }
         LeaderLabel {
-            key: "battery"; tone: Tokens.accent; lx: 606; ex: 588; reveal: sc.labelReveal * sc.homeK
+            key: "battery"; tone: Tokens.accent; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.bat !== null
             px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.slot[6]; name: "Battery"

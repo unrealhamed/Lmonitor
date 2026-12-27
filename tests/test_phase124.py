@@ -1,0 +1,91 @@
+"""1.44.0: the warm air on Home's map (parts/Wind.qml): real fan speed, real temperature, a fixed set of streaks, 30 steps a second at most."""
+import json, os, re, sys, tempfile
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND", "software")
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickView
+bad = 0
+def chk(name, ok):
+    global bad
+    bad += not ok
+    print(("ok   " if ok else "FAIL ") + name)
+Q = os.path.join(ROOT, "lmonitor", "qt", "qml")
+read = lambda *p: open(os.path.join(Q, *p), encoding="utf-8").read()
+app = QGuiApplication.instance() or QGuiApplication([])
+
+SCENE = '''import QtQuick
+import Lmonitor
+import "%s"
+Item { id: r; width: 400; height: 300
+    function vent(k) { return [{x: 100, y: 100, len: 108, dx: 0, dy: -1, reach: 46, k: k}, {x: 300, y: 120, len: 84, dx: 1, dy: 0, reach: 25, k: k}] }
+    Wind { id: w; vents: r.vent(0.6) }
+    function set(k) { w.vents = vent(k) }
+    function run(n, dt) { for (var i = 0; i < n; ++i) Motion.stepped(dt) }
+    function still(on) { Motion.reduced = on }
+    function state() { var out = [], p = w.q.p
+        for (var i = 0; i < p.length; ++i) { var c = p[i].it; out.push([Math.floor(i / w.each), c.x + c.width / 2, c.y + c.height / 2, c.scale]) }
+        return JSON.stringify({busy: w.busy, visible: w.visible, items: w.children.length, wisps: out}) }
+    function steps(n, dt) { var c = 0, was = w.step; for (var i = 0; i < n; ++i) { var a = w.q.late[0]; Motion.stepped(dt); if (w.q.late[0] < a) ++c } return c }
+    function heat(c, g) { return String(w.heat([[c, "cpu"], [g, "gpu"]])) }
+    function ink(n) { return String({cool: Tokens.ypIn, warm: Tokens.ypHeat, hot: Tokens.ypHot}[n]) }
+    function limits() { return JSON.stringify(Tokens.tempLimits.cpu) }
+}''' % QUrl.fromLocalFile(os.path.join(Q, "yourpc", "parts")).toString()
+v = QQuickView()
+v.engine().addImportPath(Q)
+with tempfile.TemporaryDirectory() as d:
+    f = os.path.join(d, "Air.qml")
+    open(f, "w", encoding="utf-8").write(SCENE)
+    v.setSource(QUrl.fromLocalFile(f))
+for e in v.errors():
+    print(e.toString())
+root = v.rootObject()
+chk("it loads", root is not None)
+if root is None:
+    sys.exit(1)
+v.show()
+app.processEvents()
+from PySide6.QtCore import QMetaObject, Q_ARG, Q_RETURN_ARG, Qt
+def call(name, *a):
+    return QMetaObject.invokeMethod(root, name, Qt.DirectConnection, Q_RETURN_ARG("QVariant"), *[Q_ARG("QVariant", x) for x in a])
+state = lambda: json.loads(call("state"))
+seen = lambda s: [w for w in s["wisps"] if w[3] > 0.01]
+
+call("run", 60, 1 / 48)
+a = state()
+chk("fans turn: streaks at every vent", a["busy"] and {w[0] for w in seen(a)} == {0, 1})
+far = []
+for _ in range(40):
+    call("run", 6, 1 / 48)
+    far += seen(state())
+chk("they come out of the vent and stay within its reach", all((100 - w[2]) < 46 and 80 < w[1] < 230 if w[0] == 0 else (w[1] - 300) < 25 and 100 < w[2] < 225 for w in far))
+chk("nothing new is made while it runs", state()["items"] == a["items"])
+chk("30 steps a second at most", call("steps", 72, 1 / 72) <= 30 and call("steps", 48, 1 / 48) <= 30)
+n = {}
+for k in (0.1, 1.0):
+    call("set", k); call("run", 200, 1 / 48)
+    n[k] = sum(len(seen(state())) for _ in range(30) if call("run", 5, 1 / 48) or True)
+chk("a faster fan sends out more", n[1.0] > 1.3 * n[0.1])
+call("set", 0); call("run", 400, 1 / 48)
+s = state()
+chk("a fan that stands still: nothing comes out, nothing runs", not seen(s) and not s["busy"] and not s["visible"])
+call("set", 0.5); call("run", 30, 1 / 48)
+chk("... and it comes back with the fan", len(seen(state())) > 0)
+call("still", True)
+s = state()
+chk("animations off: one still picture", s["visible"] and len(seen(s)) > 2)
+call("still", False)
+
+lim = json.loads(call("limits")); warm, hot = lim[2], lim[1]
+chk("the colour follows the app's own limits", call("heat", warm, 30) == call("ink", "warm") and call("heat", hot, 30) == call("ink", "hot") and call("heat", 35, 35) == call("ink", "cool"))
+chk("... in between it blends", call("heat", (warm + hot) / 2, 30) not in (call("ink", "warm"), call("ink", "hot")))
+
+lap, des, pal = read("yourpc", "LaptopScene.qml"), read("yourpc", "DesktopScene.qml"), read("yourpc", "parts", "Wind.qml")
+chk("an unknown fan speed keeps the plain specks, never a made-up wind", "!fansSure || !fansL.length ? []" in lap and "model: sc.fansSure && !sc.fansL.length ? sc.airOut : []" in lap)
+chk("it lies under the case, so over no part and no name", all(s.index("Wind {") < s.index(k) for s, k in ((lap, "---- the case (bottom view)"), (des, "what stays in the case"))))
+chk("a wisp never changes its opacity (Qt would sort the whole map again each time)", not re.search(r"(\br|\bit)\.opacity", pal))
+chk("no timer or animation of its own", not re.search(r"\b(Timer|FrameAnimation|NumberAnimation|Behavior)\b", pal))
+print("FAILED" if bad else "all ok")
+sys.exit(1 if bad else 0)
