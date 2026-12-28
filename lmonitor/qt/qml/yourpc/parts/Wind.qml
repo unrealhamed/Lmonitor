@@ -3,7 +3,7 @@ import Lmonitor
 
 // The warm air that leaves the PC (1.44.0, approved picture "2" of docs/PROPOSALS.md P20), drawn under the case: a soft warm haze behind each
 // vent and long bent wisps that rise through it. How far, how many and how fast = the fan's real speed; the colour = the real temperature.
-// Cheap on purpose. The haze and three wisps are painted once (again only for another colour); what moves is a fixed set of these
+// Cheap on purpose. The haze and three wisps are ready pictures (qt/airart.py); what moves is a fixed set of these
 // small pictures, which Qt draws in one go. No new objects while it runs, and each half of them takes its step on every other beat
 // of the window (Motion): 30 a second at most. With animations off it is one still picture; a fan that stands still sends nothing
 // out, and then nothing runs here either.
@@ -52,7 +52,7 @@ Item {
         if (t < -2) { if (++q.cold > 4) warmth = shown = -9; return }
         q.cold = 0
         warmth = warmth < -2 ? t : warmth + (t - warmth) * 0.3
-        if (shown < -2 || Math.abs(warmth - shown) >= 0.1) shown = warmth
+        if (shown < -2 || Math.abs(warmth - shown) >= 0.1) shown = Math.round(warmth * 10) / 10
     }
     // the part of the full speed fans really work in (25 to 85 %), spread over the whole effect: 2800 and 3600 rpm must look different
     function pace(k) { return Math.max(0, Math.min(1, (k - 0.25) / 0.6)) }
@@ -146,38 +146,10 @@ Item {
                       for (var h = 0; h < 2; ++h) if (late[h] >= 0.0325) { w.step(h, Math.min(0.1, late[h])); late[h] = 0 }
                   } }
 
-    // the painted wisps, and the haze as the last one. Another colour = new pictures: the old ones stay until those are there (retainWhileLoading),
-    // or the air is gone for a moment each time (user, 2026-12-28)
-    property var art: []
-    Canvas {
-        id: brush
-        width: 2 * w.wl; height: 64; opacity: 0; renderStrategy: Canvas.Immediate
-        readonly property color ink: w.color
-        onInkChanged: requestPaint()
-        onAvailableChanged: requestPaint()
-        onPaint: {
-            var c = getContext("2d"), out = [], ww = 2 * w.ww
-            ;[[1, 0], [-1, 0.5], [0.8, 1.1]].forEach(function (a) {           // one soft bend each: thin at its end, full in the middle, thin at its head
-                c.reset(); c.lineCap = "round"
-                var n = 30, was = null
-                for (var j = 0; j <= n; ++j) {
-                    var f = j / n, x = 4 + (width - 8) * f, y = 32 + a[0] * 0.3 * ww * Math.sin(f * 3.8 + a[1])
-                    if (was) { var b = Math.sin(3.1416 * Math.min(1, 0.06 + 0.94 * f)); c.lineWidth = 1.2 + 3 * b
-                               c.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, Math.min(1, 1.5 * b)); c.beginPath(); c.moveTo(was[0], was[1]); c.lineTo(x, y); c.stroke() }
-                    was = [x, y]
-                }
-                out.push(toDataURL("image/png"))
-            })
-            c.reset()                       // the haze: strong at the vent (left), nothing at its far end and softer to both sides
-            var top = Tokens.light ? 0.4 : 0.36
-            for (var i = 0; i < width; i += 2) for (var k = 0; k < 64; k += 2) {
-                var u = 1 - (i + 1) / width, e = Math.min(1, Math.min(k + 1, 63 - k) / (4 + 12 * (1 - u)))
-                c.fillStyle = Qt.rgba(ink.r, ink.g, ink.b, top * u * u * e * e * (3 - 2 * e)); c.fillRect(i, k, 2, 2)
-            }
-            out.push(toDataURL("image/png"))
-            c.reset(); w.art = out
-        }
-    }
+    // The pictures (qt/airart.py): the wisps, and the haze as the last one. Another colour = other pictures: the old ones stay until those are
+    // there (retainWhileLoading), or the air is gone for a moment each time (user, 2026-12-28). Never painted here: a Canvas held the whole
+    // window up for a moment with every new colour, and the fans stuttered.
+    function art(n) { return "image://air/" + n + "/" + String(color).slice(-6) + "/" + (n < kinds ? 100 : Tokens.light ? 40 : 36) }
     Repeater {
         id: haze
         model: w.count
@@ -185,7 +157,7 @@ Item {
         Image {                             // painted as if it went to the right; turned the way out of its vent
             readonly property var v: w.live[index] || ({x: 0, y: 0, len: 0, dx: 1, dy: 0})
             property real high: 0
-            width: high; height: v.len + 8; visible: high > 0.5; smooth: true; retainWhileLoading: true; source: w.art[w.kinds] || ""
+            width: high; height: v.len + 8; visible: high > 0.5; smooth: true; retainWhileLoading: true; source: w.art(w.kinds)
             x: v.x + (v.dx ? 0 : v.len / 2); y: v.y + (v.dx ? v.len / 2 : 0) - height / 2
             transformOrigin: Item.Left; rotation: v.dx > 0 ? 0 : v.dx < 0 ? 180 : 90 * v.dy
         }
@@ -194,6 +166,6 @@ Item {
         id: pool
         model: w.count * w.each
         onCountChanged: w.fill()
-        Image { width: w.wl; height: 32; scale: w.gone; smooth: true; retainWhileLoading: true; source: w.art[index % w.kinds] || "" }
+        Image { width: w.wl; height: 32; scale: w.gone; smooth: true; retainWhileLoading: true; source: w.art(index % w.kinds) }
     }
 }

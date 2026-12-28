@@ -17,7 +17,7 @@ Item {
     id: sc
     width: 820; height: 640
     property var hw: ({})                    // backend.hardwareLayout
-    property var live: null                 // backend.dashboard.yp
+    property var live: null                 // Clock.map
     property string hoverPart: ""
     // Areas lie over each other (a chip on the cooler): the new one may say "entered" before the old one
     // says "left", so leaving only clears the light when it is still that part's own.

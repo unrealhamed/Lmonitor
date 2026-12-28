@@ -10,7 +10,7 @@ Item {
     id: root
     property string kind: "cpu"                  // cpu / fan / gpu / fps
     property bool missing: false                 // the reading shows "--" right now
-    readonly property var info: (backend.dashboard.why || ({}))[kind] || null
+    readonly property var info: (Clock.dash.why || ({}))[kind] || null
     visible: missing && info !== null
     width: visible ? 16 : 0; height: 16
     Rectangle {

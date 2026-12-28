@@ -41,12 +41,13 @@ chk("no map yet: no error", call("fanExits(null, 0)")["back"] is True)
 tuf = lambda model, key="asus-tuf-f15": call("tuf507(%s)" % json.dumps({"system": {"model": model}, "chassis": {"key": key}}))
 chk("the TUF bottom is only for FX507 / FA507", tuf("ASUS TUF Gaming F15 FX507ZI4_FX507ZI") and tuf("ASUS TUF Gaming A15 FA507RM")
     and not tuf("ASUS TUF Gaming F15 FX506HM") and not tuf("ROG Strix FX507", "asus-rog-strix-g15-g513"))
-chk("a fan that says nothing turns slowly, one that stands still does not turn", call("fanRps(undefined)") == 0.55 and call("fanRps(0)") == 0)
+chk("a fan that says nothing turns slowly, one that stands still does not turn", call("fanRps(undefined)") == 0.4 and call("fanRps(0)") == 0)
 
 # ================================================================ 3. it loads and works without a warning
 warn = []
 qInstallMessageHandler(lambda t, c, m: warn.append(m) if t != QtMsgType.QtDebugMsg and "QFontDatabase" not in m and "deploy some" not in m else None)
-eng = QQmlEngine(); eng.addImportPath(QML)
+from lmonitor.qt.airart import AirArt
+eng = QQmlEngine(); eng.addImportPath(QML); eng.addImageProvider("air", AirArt())
 for key, speeds in (("asus-tuf-f15", [2500, 2800]), ("hp-victus-15-fb0", [0, 0]), ("asus-vivobook-15-x515", [])):
     hw = {"chassis": {"key": key, "laptop": maps[key], "level": "family"}, "system": {"model": "FX507ZI4"}, "gpu": {"discrete": True}}
     src = """import QtQuick

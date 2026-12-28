@@ -129,7 +129,7 @@ Item {
     readonly property var mountCh: caseConf.concat(caseOpen).slice(0, mounts.length)
     readonly property int mountN: mountCh.length        // (a number of its own: the click areas are not made anew with every reading)
     readonly property int extraFans: Math.max(0, caseConf.length + caseOpen.length - mounts.length)
-    function fanRps(v) { return v === undefined || v === null ? 0.55 : v <= 0 ? 0 : Math.min(2, 0.5 + v / 3000 * 1.5) }
+    function fanRps(v) { return F.fanRps(v, 3000) }
     readonly property real gpuFanRps: {
         var r = gpuL.fans && gpuL.fans.length ? gpuL.fans[0] : 0
         if (r) return Math.max(0.3, Math.min(2, r / 1500))
@@ -382,7 +382,7 @@ Item {
         Beside {
             of: coolP
             Turning { visible: !sc.water; r: 47; x: 226 - fr; y: 146 - fr - 30 * sc.rig.rise; hover: coolP.lift
-                      rps: !sc.cpuCh || !sc.cpuCh.confirmed ? 0.55 : sc.fanRps(sc.cpuCh.rpm) }
+                      rps: !sc.cpuCh || !sc.cpuCh.confirmed ? sc.fanRps() : sc.fanRps(sc.cpuCh.rpm) }
             Turning { visible: sc.water; r: 26; x: 226 - fr; y: 146 - fr - 21 * sc.rig.rise; rps: 0.8 }
         }
     }

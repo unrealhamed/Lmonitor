@@ -18,7 +18,7 @@ Item {
     // what the rows need (never from height: the page sets height from this in a small window, and
     // while `wide` was still settling that made a binding loop)
     readonly property real contentHeight: col.height
-    readonly property var cool: backend.dashboard && backend.dashboard.cool_last ? backend.dashboard.cool_last : null
+    readonly property var cool: Clock.dash && Clock.dash.cool_last ? Clock.dash.cool_last : null
     readonly property var lv: page && page.yp ? page.yp : ({})
     readonly property var hw: page ? page.hw || ({}) : ({})
     readonly property var fast: Clock.live.now || ({})      // the newest readings, 4 times a second
@@ -172,7 +172,7 @@ Item {
                           Tag { visible: lp.alertsOpen > 0; tone: Tokens.hot; text: Tr.line(lp.alertsOpen + Tr.t(" open")) } }
                 ListRow {                        // 1.41.0: PC cooling (its page has the whole of it)
                     objectName: "homeCooling"
-                    readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
+                    readonly property var c: Clock.dash && Clock.dash.cooling ? Clock.dash.cooling : null
                     readonly property var parts: c ? ["cpu", "gpu"].map(function (k) { return c[k] || ({}) })
                                                        .filter(function (x) { return x.status && x.status !== "none" }) : []
                     readonly property real worst: { var w = -99; for (var i = 0; i < parts.length; ++i) if (parts[i].diff !== undefined && parts[i].status !== "learning") w = Math.max(w, parts[i].diff); return w }

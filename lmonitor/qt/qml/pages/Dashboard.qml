@@ -12,7 +12,7 @@ import "../yourpc/fmt.js" as F
 Item {
     id: page
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
-    readonly property var d: backend.dashboard
+    readonly property var d: Clock.dash
     readonly property bool ready: d && d.ready === true
     readonly property var cards: ready && d.cards ? d.cards : ({})
     // the newest readings over the once-a-second ones, as on Your PC

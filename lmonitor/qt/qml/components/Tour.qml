@@ -324,7 +324,7 @@ Item {
             id: dc
             objectName: "tourDone"
             // the first run also says if something important cannot be read yet, with its fix (engine Missing, the same as the "i")
-            readonly property var d: backend.dashboard || ({})
+            readonly property var d: Clock.dash || ({})
             readonly property string gap: tour.fresh ? "" : ["cpu", "fps"].filter(function (k) { return (dc.d.can || ({}))[k] === "missing" && (dc.d.why || ({}))[k] })[0] || ""
             readonly property var why: gap ? d.why[gap] : null
             width: 460; height: done.height + 60

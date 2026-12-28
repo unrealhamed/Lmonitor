@@ -176,6 +176,8 @@ def _run():
         bridge.has_game_icons = True
     except Exception as e:
         bridge.addQmlError("game icons: %s" % e)
+    from lmonitor.qt.airart import AirArt
+    engine.addImageProvider("air", AirArt())                  # Home: the warm air
     engine.rootContext().setContextProperty("backend", bridge)
     engine.rootContext().setContextProperty("tools", bridge.tools)
     engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "Main.qml")))

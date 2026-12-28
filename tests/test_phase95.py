@@ -67,7 +67,7 @@ chk("hints: told once, not with every reading: %s" % s._ov_hints["gaps"], s.over
 s._d["safe"] = {"active": True, "game": "X"}; Bridge._update_hints(s)
 chk("... safe mode too", s.overlayHintsChanged.n == 2 and s._ov_hints["safe"] == {"active": True, "game": "X"})
 op, hs = read(Q, "pages", "OverlayPage.qml"), ""
-chk("the page takes nothing live", not any(x in op + hs for x in ("backend.preview", "backend.huds", "backend.live", "backend.dashboard", "PageOpen(")))
+chk("the page takes nothing live", not any(x in op + hs for x in ("backend.preview", "backend.huds", "backend.live", "backend.dashboard", "Clock.dash", "PageOpen(")))
 chk("... and says so", op.count('Tr.t("Preview with sample numbers")') == 1 and '"Preview with sample numbers": "پیش‌نمایش با عددهای نمونه"' in read(Q, "Lmonitor", "fa.js"))
 
 # ---- 3. drawn once: no timer runs, nothing moves (and in a game all of it still does)

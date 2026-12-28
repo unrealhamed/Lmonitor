@@ -223,6 +223,7 @@ Window {
     // a full-screen game in front: no animation at all (the window can't be seen anyway)
     readonly property var liveNow: backend.live || ({})
     onLiveNowChanged: Clock.feed(liveNow)
+    Binding { target: Clock; property: "told"; value: backend.dashboard }
     Component.onCompleted: { backend.pace(screenHz); backend.setGraphFast(pages[page].live === true) }
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
@@ -256,7 +257,7 @@ Window {
     // Home waits with its own entrance until the handoff (introHolding)
     readonly property var introPlan: backend.introPlan
     property bool introOn: introPlan.mode === "full" || introPlan.mode === "short"
-    readonly property bool gaming: !!(backend.dashboard && backend.dashboard.now && backend.dashboard.now.game)
+    readonly property bool gaming: !!(Clock.dash && Clock.dash.now && Clock.dash.now.game)
     property bool introHolding: introOn
     property real sideIn: introOn ? 0 : 1           // the sidebar slides in at the handoff
     NumberAnimation { id: sideAnim; target: win; property: "sideIn"; from: 0; to: 1; duration: Motion.ms(650)
@@ -573,10 +574,10 @@ Window {
         sourceComponent: Intro2D {
             plan: win.introPlan
             hw: backend.hardwareLayout
-            live: backend.dashboard && backend.dashboard.yp ? backend.dashboard.yp : null
+            live: Clock.dash && Clock.dash.yp ? Clock.dash.yp : null
             shown: win.shown
             targetRect: function () { var it = content.item; return it && it.schematicRect ? it.schematicRect() : null }
-            appReady: content.status === Loader.Ready && !!backend.dashboard && backend.dashboard.ready === true
+            appReady: content.status === Loader.Ready && !!Clock.dash && Clock.dash.ready === true
             onAppEntrance: win.introHandoff()
             onIntroDone: { backend.introPlayed(win.introPlan.mode); win.introOn = false }
             Component.onCompleted: forceActiveFocus()
@@ -605,7 +606,7 @@ Window {
     property var tourNews: backend.whatsNew      // {version, items} not seen yet
     readonly property bool tourWaits: backend.onboardPending || !!tourNews.items
     readonly property bool tourMay: shown && !introHolding && !covered && !gaming && !backend.covered && content.status === Loader.Ready
-                                    && !!backend.dashboard && backend.dashboard.ready === true
+                                    && !!Clock.dash && Clock.dash.ready === true
     readonly property bool tourOpen: tourLoader.active
     readonly property bool tourReady: content.status === Loader.Ready && content.opacity > 0.3
     readonly property Item pageScroller: content.item && content.item.scroller ? content.item.scroller : null

@@ -218,7 +218,7 @@ Item {
                 Airflow {
                     function at(x, y) { return (300 + 0.866 * (dv.side * x - y)) + "," + (324 + 0.5 * (dv.side * x + y)) }
                     d: "M" + at(modelData[0], modelData[1]) + " L" + at(modelData[2], modelData[3])
-                    reach: 999; count: 3; duration: 1; speed: Math.min(1, 0.35 + dv.rps * 0.35); phase: index * 0.21; reveal: dv.ringK
+                    reach: 999; count: 3; duration: 1; speed: Math.min(1, 0.35 + dv.rps * 0.48); phase: index * 0.21; reveal: dv.ringK
                 }
             }
         }

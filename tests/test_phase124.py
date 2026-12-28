@@ -37,8 +37,11 @@ Item { id: r; width: 400; height: 300
     function hazes() { return JSON.stringify(w.children.filter(function (c) { return c.high !== undefined }).map(function (c) { return {high: Math.round(c.high * 10) / 10} })) }
     function limits() { return JSON.stringify(Tokens.tempLimits.cpu) }
 }''' % QUrl.fromLocalFile(os.path.join(Q, "yourpc", "parts")).toString()
+from lmonitor.qt.airart import AirArt, W as AW, H as AH
+art = AirArt()
 v = QQuickView()
 v.engine().addImportPath(Q)
+v.engine().addImageProvider("air", art)
 with tempfile.TemporaryDirectory() as d:
     f = os.path.join(d, "Air.qml")
     open(f, "w", encoding="utf-8").write(SCENE)
@@ -131,6 +134,50 @@ chk("an unknown fan speed keeps the plain specks, never a made-up wind", "!fansS
 chk("it lies under the case, so over no part and no name", all(s.index("Wind {") < s.index(k) for s, k in ((lap, "---- the case (bottom view)"), (des, "what stays in the case"))))
 chk("a wisp never changes its opacity (Qt would sort the whole map again each time)", not re.search(r"(\br|\bit)\.opacity", pal))
 chk("the old picture stays until the next colour is painted: no blink", pal.count("retainWhileLoading: true") == 2)
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QColor
+pics = [art.requestImage("%d/ff7a45/%d" % (n, 100 if n < 3 else 36), QSize(), QSize()) for n in range(4)]
+mid = pics[3].pixelColor(2, AH // 2)
+chk("the pictures: three wisps and a haze that is strong at the vent and gone at its end", all(any(p.pixelColor(x, y).alpha() > 200 for x in range(AW) for y in range(AH)) for p in pics[:3])
+    and 75 < mid.alpha() < 95 and abs(mid.red() - 255) < 6 and abs(mid.green() - 122) < 6 and pics[3].pixelColor(AW - 1, AH // 2).alpha() < 3 and pics[3].pixelColor(2, 0).alpha() < 10)
+chk("a name that makes no sense gives an empty picture", art.requestImage("x/y", QSize(), QSize()).pixelColor(50, 32).alpha() == 0)
+chk("no Canvas: painting it for every colour made the fans stutter (user, 2026-12-28)", "Canvas" not in pal.replace("a Canvas held", ""))
+fmt = read("yourpc", "fmt.js")
+chk("a blade moves less than a quarter of the way to the next one in a picture (48 a second, 13 blades)", "Math.min(0.8," in fmt and 0.8 * 360 / 48 < 360 / 13 / 4)
+chk("... on a desktop too", "return F.fanRps(v, 3000)" in des)
+
+# the numbers of the whole window come in turns (Lmonitor/Clock.qml)
+CK = """import QtQuick
+import Lmonitor
+Item {
+    function told(n) { Clock.told = {ready: true, n: n, yp: {n: n}} }
+    function on(b) { Motion.active = b; Motion.reduced = false; Motion.resting = false }
+    function beat() { Clock.beat(0.02) }
+    function seen() { return [Clock.dash.n || 0, Clock.map ? Clock.map.n : 0].join() }
+    property real sum: 0
+    Connections { target: Motion; function onStepped(dt) { sum += dt; last = dt } }
+    property real last: 0
+    function go(dts) { sum = 0; var out = []; for (var i = 0; i < dts.length; ++i) { Clock.beat(dts[i]); out.push(last) } return out.join() }
+}"""
+v2 = QQuickView(); v2.engine().addImportPath(Q)
+with tempfile.TemporaryDirectory() as d:
+    f = os.path.join(d, "Turns.qml"); open(f, "w", encoding="utf-8").write(CK); v2.setSource(QUrl.fromLocalFile(f))
+root = v2.rootObject()
+def do(name, *a):
+    return QMetaObject.invokeMethod(root, name, Qt.DirectConnection, Q_RETURN_ARG("QVariant"), *[Q_ARG("QVariant", x) for x in a])
+do("on", False); do("told", 1); a = do("seen")
+chk("nothing moves: new numbers are there at once", a == "1,1")
+do("on", True); do("told", 2); a = do("seen"); do("beat"); b = do("seen"); do("beat"); c = do("seen")
+chk("Home moves: first the pages, one beat later the drawing (user, 2026-12-28: the fans stuttered)", (a, b, c) == ("1,1", "2,1", "2,2"))
+do("told", 3); do("told", 4)
+chk("... and without a beat the numbers never stay behind", do("seen") == "4,4")
+do("told", 5); do("on", False)
+chk("... nor when the movement stops", do("seen") == "5,5")
+do("on", True); do("go", [0.021] * 40)
+st = [float(x) for x in do("go", [0.018, 0.024, 0.019, 0.023, 0.021, 0.017, 0.025]).split(",")]
+chk("the steps are even though the measured time jitters", max(st) - min(st) < 0.0015 and abs(sum(st) - 0.147) < 0.004)
+chk("no jump after a hiccup", float(do("go", [0.4]).split(",")[-1]) < 0.035)
+do("on", False)
 chk("no timer or animation of its own", not re.search(r"\b(Timer|FrameAnimation|NumberAnimation|Behavior)\b", pal))
 print("FAILED" if bad else "all ok")
 sys.exit(1 if bad else 0)

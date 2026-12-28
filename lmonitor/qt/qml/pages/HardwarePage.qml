@@ -17,7 +17,7 @@ Item {
     function keep() { return {tab: tab, open: more.open} }
     function restore(k) { tab = k.tab; more.open = k.open }
     readonly property var lay: backend.hardwareLayout || {}
-    readonly property var yp: backend.dashboard && backend.dashboard.yp ? backend.dashboard.yp : ({})
+    readonly property var yp: Clock.dash && Clock.dash.yp ? Clock.dash.yp : ({})
     Component.onCompleted: backend.setYourPcOpen(true)
     Component.onDestruction: { backend.openHardware(0, false); backend.setYourPcOpen(false) }
     function n0(v, u) { return v === null || v === undefined || isNaN(v) ? "—" : Math.round(v) + (u || "") }
@@ -42,7 +42,7 @@ Item {
         return (Tr.rtl ? "\u200F" : "\u200E") + [page.driveLetters(d.letters), size ? page.iso(size) : "", name ? page.iso(name) : ""].filter(function (x) { return x !== "" }).join(" · ")
     }
     function gb(v) { return v === null || v === undefined ? "" : Math.round(v) + " GB" }
-    readonly property var pc: backend.dashboard && backend.dashboard.pc_info ? backend.dashboard.pc_info : ({})
+    readonly property var pc: Clock.dash && Clock.dash.pc_info ? Clock.dash.pc_info : ({})
     readonly property real sinkT: { var dg = laptop && gpu.discrete === true
                                     var v = F.heatsink(yc.temp, yc.power, dg ? yg.temp : null, dg ? yg.power : null); return F.known(v) ? v : NaN }
 
@@ -57,7 +57,7 @@ Item {
     readonly property var fast: Clock.live.now || ({})
     readonly property var yc: F.over(yp.cpu, fast, {use: "c_use", temp: "c_temp", power: "c_pow", clock: "c_clk"})
     readonly property var yg: { var o = F.over(yp.gpu, fast, {use: "g_use", temp: "g_temp", power: "g_pow", clock: "g_clk", hot: "g_hot"}); if (fast.g_mem) o.vram = fast.g_mem; return o }
-    readonly property var fans: backend.dashboard.fans || []        // every fan, the graphics card's too (Backend.fan_list)
+    readonly property var fans: Clock.dash.fans || []        // every fan, the graphics card's too (Backend.fan_list)
     readonly property var ramNow: yp.ram ? ({used: F.known(fast.ram_gb) ? fast.ram_gb : yp.ram.used, total: yp.ram.total}) : null
     function net(k, v) { return F.known(fast[k]) ? Scale.net(fast[k], backend.settings.net_unit) : v || "" }
 
@@ -203,7 +203,7 @@ Item {
                                          facts: [["Size", Math.round(Screen.width * Screen.devicePixelRatio) + " × " + Math.round(Screen.height * Screen.devicePixelRatio)],
                                                  ["Pictures a second (Hz)", hz ? hz + " Hz" : ""], ["Size of texts", Math.round(Screen.devicePixelRatio * 100) + "%"], ["Name", Tr.t(label)], ["Model", label !== Screen.name ? Screen.name : ""]] }
                                 HwItem { icon: "wifi"
-                                         readonly property var n: backend.dashboard && backend.dashboard.network ? backend.dashboard.network : ({})
+                                         readonly property var n: Clock.dash && Clock.dash.network ? Clock.dash.network : ({})
                                          title: n.kind || n.adapter || Tr.t("Network"); metrics: ["↓ " + (page.net("net_down", n.down) || "—"), "↑ " + (page.net("net_up", n.up) || "—")]
                                          facts: [["State", n.connected === false ? Tr.t("Not connected") : Tr.line(Tr.t("Connected") + (n.ipv4 ? " · " + n.ipv4 : ""))], ["Connection speed", n.link ? n.link + " Mbit/s" : ""],
                                                  ["Download now", page.net("net_down", n.down)], ["Upload now", page.net("net_up", n.up)]] }

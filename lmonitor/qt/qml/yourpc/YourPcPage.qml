@@ -102,7 +102,7 @@ Item {
         if (page.pendingPart !== "") { var p = page.pendingPart; page.pendingPart = ""; switchOpen.part = p; switchOpen.restart() }
     }
     Timer { id: switchOpen; property string part: ""; interval: 60; onTriggered: page.open(part, -1, -1) }
-    readonly property var d: backend.dashboard
+    readonly property var d: Clock.dash
     onDChanged: Motion.sceneMoved()          // once a second: the kept pictures check that they still lie on the screen's own dots
     readonly property bool ready: d && d.ready === true
     readonly property bool sceneReady: sceneLoader.status === Loader.Ready && sceneLoader.item !== null && !!sceneLoader.item.boxes
@@ -111,7 +111,7 @@ Item {
     readonly property bool laptop: known && hw.kind === "laptop"
     // 1.40.1: neither a laptop nor a desktop could be told: no drawing (never a wrong one)
     readonly property bool unsure: known && hw.kind !== "laptop" && hw.kind !== "desktop"
-    readonly property var yp: ready && d.yp ? d.yp : null
+    readonly property var yp: ready ? Clock.map : null
     readonly property var now: ready && d.now ? d.now : ({})
     readonly property var game: now.game || null
     readonly property var cfg: backend.settings
