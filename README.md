@@ -71,7 +71,7 @@
 | ![RAM opened](docs/screenshots/part-ram-en.png) <br><sub><b>RAM, opened</b> - which programs fill it</sub> | ![Desktop PC](docs/screenshots/home-desktop-en.png) <br><sub><b>Desktop PC</b> with an RX 580 (sample data)</sub> |
 | ![Compare](docs/screenshots/compare-en.png) <br><sub><b>Compare</b> sessions of a game side by side</sub> | ![Guided tour](docs/screenshots/tour-en.png) <br><sub>A short <b>guided tour</b> for the first start</sub> |
 
-Screenshots from Lmonitor 1.43.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page shows sample numbers, and the desktop PC is a sample. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.44.0 (the films, Sessions, Compare, the opened RAM, the desktop PC and the overlays on the whole screen: 1.43.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page shows sample numbers, and the desktop PC is a sample. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install
