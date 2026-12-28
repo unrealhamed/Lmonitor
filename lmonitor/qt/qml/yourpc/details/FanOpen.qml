@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import QtQuick.Window
 import Lmonitor
 import "../../components"
@@ -26,7 +27,7 @@ Item {
     readonly property var rpm: fans[idx]                    // undefined = this fan says nothing
     readonly property bool known: F.known(rpm)
     readonly property bool stopped: known && rpm <= 0
-    readonly property real rps: F.fanRps(known ? rpm : fans[0])
+    readonly property real rps: F.fanRps(known ? rpm : fans[0], lv.fan_full)
     readonly property real share: known && lv.fan_full ? Math.min(1, rpm / lv.fan_full) : 0
 
     readonly property var exits: F.fanExits(lay, idx)
@@ -168,7 +169,8 @@ Item {
             Plane {                                         // the warm air, only out of the ways this fan has: the same as on the map (parts/Wind.qml)
                 h: 10
                 Wind {
-                    vents: !dv.known ? [] : (dv.exits.back ? [{x: -96, y: -140, len: 204, dx: 0, dy: -1, reach: 134, deep: 14, k: dv.share}] : [])
+                    id: air; of: dv.idx; reading: dv.lv
+                    vents: !dv.lv || !dv.known ? [] : (dv.exits.back ? [{x: -96, y: -140, len: 204, dx: 0, dy: -1, reach: 134, deep: 14, k: dv.share}] : [])
                                             .concat(dv.exits.side ? [{x: -128, y: -104, len: 142, dx: -1, dy: 0, reach: 104, deep: 10, k: dv.share}] : [])
                     temps: [[(dv.lv.cpu || {}).temp, "cpu"], [(dv.lv.gpu || {}).temp, "gpu"]]; reveal: dv.ringK
                 }
@@ -213,7 +215,7 @@ Item {
                     Rectangle { x: -12; y: -12; width: 24; height: 24; radius: 12; color: Tokens.ypWall }
                     Rectangle { x: -5; y: -5; width: 10; height: 10; radius: 5; color: Tokens.ypHole } }
             Repeater {                                      // a fan that does not say how fast it turns: plain specks at an even pace
-                model: dv.known ? [] : (dv.exits.back ? [-66, -20, 26, 72].map(function (v) { return [v, -152, v, -232] }) : [])
+                model: dv.known || air.count ? [] : (dv.exits.back ? [-66, -20, 26, 72].map(function (v) { return [v, -152, v, -232] }) : [])
                                          .concat(dv.exits.side ? [-86, -36, 14].map(function (v) { return [-140, v, -200, v] }) : [])
                 Airflow {
                     function at(x, y) { return (300 + 0.866 * (dv.side * x - y)) + "," + (324 + 0.5 * (dv.side * x + y)) }
@@ -269,7 +271,12 @@ Item {
                     Sketch { d: D.blades(0, 0, 88, 13); fill: Tokens.ypDie; rotation: rotor.angle; transformOrigin: Item.TopLeft }
                     Rectangle { x: -88; y: -88; width: 176; height: 176; radius: 88; color: "transparent"; border.width: 1.4; border.color: Tokens.ypPartHi } }
             Plane { h: 12; both: true
-                    Sketch { d: D.blades(0, 0, 88, 13); fill: Tokens.ypBlade; rotation: rotor.angle; transformOrigin: Item.TopLeft }
+                    Sketch { d: D.blades(0, 0, 88, 13); rotation: rotor.angle; transformOrigin: Item.TopLeft        // lit like the fans on the map (parts/Fan.qml)
+                             shade: RadialGradient { centerX: 0; centerY: 0; focalX: 0; focalY: 0; centerRadius: 88
+                                 GradientStop { position: 0.3; color: Qt.darker(Tokens.ypBlade, 1.3) }
+                                 GradientStop { position: 0.6; color: Tokens.ypBlade }
+                                 GradientStop { position: 0.95; color: Qt.lighter(Tokens.ypBlade, Tokens.light ? 1.12 : 1.4) } } }
+                    Sketch { d: D.bladeEdges(0, 0, 88, 13); stroke: Qt.lighter(Tokens.ypBlade, Tokens.light ? 1.45 : 1.75); sw: 1.3; rotation: rotor.angle; transformOrigin: Item.TopLeft }
                     Rectangle { x: -89; y: -89; width: 178; height: 178; radius: 89; color: "transparent"; border.width: 2.2; border.color: dv.rim } }
             Solid { d: D.circle(0, 0, 31); high: 19; both: true }
             Plane { h: 19; both: true

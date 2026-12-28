@@ -43,6 +43,6 @@ Rules:
   `spot` (the part the tour points at; several names = the first one on screen).
 - A part without a name yet: put `Spot { name: "my.part" }` inside it in its QML file.
 - Never mention internals, refactors, tests, timers, file names or version numbering.
-- An update with nothing the user can see gets **no** What's new entry - it just updates quietly.
+- An update with nothing the user can see still needs a block (test 103 asks for one for the current version): name the 3 improvements a user is most likely to notice.
 - It is shown once after the update, can be skipped, and stays reachable from *About*.
 - Test 103 checks the pages, parts, icons, both languages and the order (newest first).

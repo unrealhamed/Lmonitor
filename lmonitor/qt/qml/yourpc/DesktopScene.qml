@@ -129,12 +129,11 @@ Item {
     readonly property var mountCh: caseConf.concat(caseOpen).slice(0, mounts.length)
     readonly property int mountN: mountCh.length        // (a number of its own: the click areas are not made anew with every reading)
     readonly property int extraFans: Math.max(0, caseConf.length + caseOpen.length - mounts.length)
-    function fanRps(v) { return F.fanRps(v, 3000) }
+    function fanRps(v) { return F.fanRps(v, lv.fan_full || 3000) }
     readonly property real gpuFanRps: {
         var r = gpuL.fans && gpuL.fans.length ? gpuL.fans[0] : 0
-        if (r) return Math.max(0.3, Math.min(2, r / 1500))
-        if (F.known(gpuL.fan_pct)) return gpuL.fan_pct < 1 ? 0 : Math.max(0.3, gpuL.fan_pct / 50)   // 0% = fans stopped (quiet mode)
-        return 0.55
+        if (r) return fanRps(r)
+        return F.known(gpuL.fan_pct) ? F.fanRps(gpuL.fan_pct < 1 ? 0 : gpuL.fan_pct, 100) : fanRps()        // 0% = fans stopped (quiet mode)
     }
     // the power supply: one that reports itself (live, over USB) or the firmware's description
     readonly property var psuL: lv.psu || null
@@ -198,16 +197,16 @@ Item {
     component Print: Text { color: sc.ink; font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.Bold }
     component Sink: Slab { property bool across: false; rig: sc.rig; z0: 2.4; high: 7; r: 4; fill: sc.face; line: Tokens.ypEdge
                            Sketch { fill: sc.finC; d: across ? D.fins(box[0] + 3, box[1] + 4, box[2] - 6, box[3] - 7, 4, 1.3, false) : D.fins(box[0] + 4, box[1] + 3, box[2] - 7, box[3] - 6, 4, 1.3, true) } }
-    // the fans of a part, beside it: it lights up as one picture, and a fan turning inside that picture made the window draw everything twice
+    // the fans of a part, beside it: its glow is made from a picture of it, and a turning fan does not belong in that
     component Beside: Item { property var of; opacity: of.opacity; transform: Translate { x: of.ox; y: 14 * (1 - of.enter) - 4 * of.lift + of.oy } }
-    component Turning: Fan { close: true; blades: r >= 34 ? 13 : 9; disc: sc.discC; edge: sc.rimC; hub: Tokens.ypShroudTop }
+    component Turning: Fan { blades: r >= 34 ? 13 : 9; disc: sc.discC; edge: sc.rimC; hub: Tokens.ypShroudTop }
 
     Item { id: below }                                      // the piece of the case under an opened part
 
     // the warm air comes out from under the case, so it lies over no part and no name. It leans back with the case
     Level {
         rig: sc.rig; n: 4; show: sc.restK
-        Wind { vents: sc.wind; temps: [[sc.cpuL.temp, "cpu"], [sc.hasGpu ? sc.gpuL.temp : null, "gpu"]]; reveal: sc.flowReveal * sc.homeK }
+        Wind { vents: sc.wind; reading: sc.live; temps: [[(sc.lv.cpu || {}).temp, "cpu"], [sc.hasGpu ? (sc.lv.gpu || {}).temp : null, "gpu"]]; reveal: sc.flowReveal * sc.homeK }
     }
 
     // ================================================================ what stays in the case

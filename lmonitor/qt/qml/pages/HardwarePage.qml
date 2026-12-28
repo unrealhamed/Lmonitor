@@ -6,7 +6,7 @@ import "../components/scale.js" as Scale
 import "../yourpc/fmt.js" as F
 
 // Hardware (1.40.0): one line per part Windows reports (backend.hardwareLayout) with its live
-// readings (the same real readings as Your PC: backend.dashboard.yp - opened while this page is on
+// readings (the same real readings as Your PC: Clock.dash.yp - opened while this page is on
 // screen); a click opens its facts and a button that shows it on the drawing. Next to it: this PC,
 // the warnings (each with its switch) and the latest ones. Every other detail, by tab (the 1.x
 // rows), is one click away at the end. A value that is not reported is left out or shows "—".

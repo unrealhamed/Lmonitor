@@ -172,7 +172,7 @@ Item {
     function driveLive(d) { return d && lv.drives ? lv.drives[d.id] || ({}) : ({}) }
 
     // fan speed: the sensor's RPM -> turns a second (fmt.js); 0 = the fan really stands still
-    function fanRps(rpm) { return F.fanRps(rpm) }
+    function fanRps(rpm) { return F.fanRps(rpm, lv.fan_full) }
     // the i-th drawn fan's reading (as many as reported; fewer readings: the first again)
     function fanReading(i) { return sc.fansL.length > i ? sc.fansL[i] : sc.fansL.length ? sc.fansL[0] : undefined }
     readonly property real fanAvg: F.avg(fansL) || 0
@@ -236,7 +236,7 @@ Item {
         // the warm air comes out from under the case, so it lies over no part and no name. It leans back with the case
         Level {
             rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
-            Wind { vents: sc.wind; temps: [[sc.cpuL.temp, "cpu"], [sc.hasGpu ? sc.gpuL.temp : null, "gpu"]]; reveal: sc.flowReveal * sc.homeK }
+            Wind { id: air; vents: sc.wind; reading: sc.live; temps: [[(sc.lv.cpu || {}).temp, "cpu"], [sc.hasGpu ? (sc.lv.gpu || {}).temp : null, "gpu"]]; reveal: sc.flowReveal * sc.homeK }
         }
 
         Level {
@@ -403,7 +403,7 @@ Item {
             Repeater {
                 model: sc.fanList
                 Fan { id: lapFan; visible: sc.fansSure; x: modelData[0] - fr; y: modelData[1] - fr; r: modelData[2]; rise: rig.rise; blades: modelData[2] >= 40 ? 13 : 9
-                      rps: sc.fanRps(sc.fanReading(index)); hover: fans.lift; close: true; angle: 0
+                      rps: sc.fanRps(sc.fanReading(index)); hover: fans.lift; angle: 0
                       transform: Scale { origin.x: lapFan.fr; xScale: F.fanExits(sc.lay, index).right ? -1 : 1 }      // the right one is the left one's mirror image, as when it is opened
                       disc: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
                       hub: Tokens.ypShroudTop }
@@ -476,7 +476,7 @@ Item {
         Level {
             rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
             Repeater {
-                model: sc.fansSure && !sc.fansL.length ? sc.airOut : []
+                model: sc.fansSure && !sc.fansL.length && !air.count ? sc.airOut : []
                 Airflow { d: modelData; reach: 78; count: 3; duration: 1.3; reveal: sc.flowReveal * sc.homeK }
             }
         }

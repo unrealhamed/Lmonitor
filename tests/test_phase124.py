@@ -24,6 +24,8 @@ Item { id: r; width: 400; height: 300
     Wind { id: w; vents: r.vent(0.6) }
     function set(k) { w.vents = vent(k) }
     function lost() { w.vents = [] }
+    function lostOne(n) { w.reading = {n: n}; w.vents = []; w.vents = []; w.vents = [] }
+    function other(n) { w.of = n; w.vents = [] }
     function temp(t) { w.temps = [[t, "cpu"]]; return String(w.color) }
     function run(n, dt) { for (var i = 0; i < n; ++i) Motion.stepped(dt) }
     function still(on) { Motion.reduced = on }
@@ -123,6 +125,21 @@ for i in range(4):
 chk("a failed reading of the fans does not switch the air off (user, 2026-12-28)", gone == 0)
 call("lost"); app.processEvents()
 chk("... but fans that stay unknown do", not seen(state()))
+call("set", 0.6); app.processEvents()
+for i in range(4): call("lostOne", i)
+app.processEvents()
+chk("one failed reading counts once, however often it is worked out (the desktop)", len(seen(state())) > 0)
+call("lostOne", 9); app.processEvents()
+chk("... five of them end it", not seen(state()))
+call("set", 0.6); app.processEvents(); call("other", 1); app.processEvents()
+chk("a fan without a speed never shows the air of the fan before", not seen(state()))
+call("set", 0.8); call("run", 300, 1 / 48); call("set", 0); last = 99
+while json.loads(call("state"))["busy"]:
+    last = max(i["high"] for i in json.loads(call("hazes"))); call("run", 1, 1 / 48)
+chk("a fan that stops: the haze sinks to nothing, it does not vanish half way (%.1f)" % last, last < 1.5)
+call("still", True); call("set", 0.55); call("set", 0.6); one = seen(state()); call("set", 0.62); call("set", 0.6); two = seen(state())
+chk("animations off: the wisps do not jump about with every reading", one == two)
+call("still", False)
 call("set", 0.6)
 a_, b_, c_ = call("temp", 60), call("temp", 80), call("temp", 60)
 chk("a jump of the temperature is followed softly", sum(abs(x - y) for x, y in zip(rgb(a_), rgb(b_))) < sum(abs(x - y) for x, y in zip(rgb(a_), rgb(call("heat", 80, 30)))))
@@ -130,7 +147,7 @@ for _ in range(15): z_ = call("temp", 86)
 chk("... and reached after some readings", sum(abs(x - y) for x, y in zip(rgb(z_), rgb(call("heat", 86, 30)))) < 40)
 
 lap, des, pal = read("yourpc", "LaptopScene.qml"), read("yourpc", "DesktopScene.qml"), read("yourpc", "parts", "Wind.qml")
-chk("an unknown fan speed keeps the plain specks, never a made-up wind", "!fansSure || !fansL.length ? []" in lap and "model: sc.fansSure && !sc.fansL.length ? sc.airOut : []" in lap)
+chk("an unknown fan speed keeps the plain specks, never a made-up wind", "!fansSure || !fansL.length ? []" in lap and "model: sc.fansSure && !sc.fansL.length && !air.count ? sc.airOut : []" in lap)
 chk("it lies under the case, so over no part and no name", all(s.index("Wind {") < s.index(k) for s, k in ((lap, "---- the case (bottom view)"), (des, "what stays in the case"))))
 chk("a wisp never changes its opacity (Qt would sort the whole map again each time)", not re.search(r"(\br|\bit)\.opacity", pal))
 chk("the old picture stays until the next colour is painted: no blink", pal.count("retainWhileLoading: true") == 2)
@@ -143,8 +160,8 @@ chk("the pictures: three wisps and a haze that is strong at the vent and gone at
 chk("a name that makes no sense gives an empty picture", art.requestImage("x/y", QSize(), QSize()).pixelColor(50, 32).alpha() == 0)
 chk("no Canvas: painting it for every colour made the fans stutter (user, 2026-12-28)", "Canvas" not in pal.replace("a Canvas held", ""))
 fmt = read("yourpc", "fmt.js")
-chk("a blade moves less than a quarter of the way to the next one in a picture (48 a second, 13 blades)", "Math.min(0.8," in fmt and 0.8 * 360 / 48 < 360 / 13 / 4)
-chk("... on a desktop too", "return F.fanRps(v, 3000)" in des)
+chk("a blade moves less than a quarter of the way to the next one in a picture (48 a second, 13 blades)", "0.9 * Math.min(1, rpm / (full || 6000))" in fmt and 0.9 * 360 / 48 < 360 / 13 / 4)
+chk("... on a desktop too", "return F.fanRps(v, lv.fan_full || 3000)" in des and "return fanRps(r)" in des and "r / 1500" not in des)
 
 # the numbers of the whole window come in turns (Lmonitor/Clock.qml)
 CK = """import QtQuick

@@ -79,6 +79,11 @@ Item {
     property var menuOf: null                    // the saved test whose menu is open
     function rowMenu(x, it, mx, my) { if (selecting || comparing) return; menuOf = x; testMenu.openAt(it, mx, my) }
     function deg(v) { return F.known(v) ? Tr.line(Math.round(v) + " °C") : "—" }
+    // how warm the tested parts were before it started
+    function before(r) {
+        var i = r.cond.idle || {}
+        return r.kind === "both" ? Tr.line("CPU " + deg(i.c) + " · GPU " + deg(i.g)) : deg(i[r.kind === "gpu" ? "g" : "c"])
+    }
     function mhz(v) { return F.mhz(v) || "—" }
     function sgn(v, u) { return F.known(v) ? Tr.line((v > 0 ? "+" : "") + Math.round(v) + u) : "—" }
     function both(p) { return p ? (Tr.lang === "fa" ? Tr.line(p[1]) : p[0]) : "" }              // the engine's texts carry both languages
@@ -804,7 +809,7 @@ Item {
                                 page.res.cond ? [page.fansRow(page.res.fan),
                                                  ["After 2 minutes of rest", page.res.recovery ? page.deg(page.res.recovery.to) : "—"],
                                                  ["Cooled down by", page.res.recovery && F.known(page.res.recovery.pct) ? page.res.recovery.pct + "%" : "—"]]
-                                              .concat(all || page.res.kind === "both" ? [["Before the test", page.deg((page.res.cond.idle || {})[page.res.kind === "gpu" ? "g" : "c"])]] : []) : [])
+                                              .concat(all || page.res.kind === "both" ? [["Before the test", page.before(page.res)]] : []) : [])
                             Column { visible: modelData[1] !== "—" || F.known(page.res.score); width: (numGrid.width - 18 * (numGrid.columns - 1)) / numGrid.columns; spacing: 2
                                 Text { width: parent.width; elide: Text.ElideRight; text: Tr.t(modelData[0]); color: Tokens.dim; font.family: Tokens.font; font.pointSize: 8.8 }
                                 Text { width: Math.min(implicitWidth, parent.width); wrapMode: Text.WordWrap; text: modelData[1]; color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.4; font.weight: Font.Bold } }

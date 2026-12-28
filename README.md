@@ -145,4 +145,4 @@ Lmonitor is free and open source under the [MIT license](LICENSE).
 
 Built with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (sensors, MPL-2.0), [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS, MIT), [PawnIO](https://pawnio.eu) (driver, GPL-2.0 with an exception), [Qt / PySide6](https://www.qt.io/qt-for-python), psutil, pythonnet and nvidia-ml-py. Details: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
 
-Made by [unrealhamed](https://github.com/unrealhamed), a new developer.
+Made by [Hamed](https://github.com/unrealhamed), a new developer.

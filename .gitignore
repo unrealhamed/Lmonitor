@@ -50,6 +50,7 @@ installer/art/
 .claude/
 CLAUDE.md
 AGENTS.md
+LMONITOR_RULES.md
 docs/design/
 docs/reference/
 docs/PROPOSALS.md

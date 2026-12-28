@@ -60,7 +60,7 @@ Window {
     Component.onCompleted: fit()
     title: Tr.t("Lmonitor overlay")
 
-    // where the glass stands inside the window (it is smaller than the window: the shadow, and the smart bar's message)
+    // where the glass stands inside the window (it is smaller than the window: room for the shadow or the glow, and the smart bar's message)
     property string side: "left"             // set by OverlayHost
     readonly property real glassX: bar ? bar.glassX : 0
     readonly property real glassW: bar ? bar.glassW : 0

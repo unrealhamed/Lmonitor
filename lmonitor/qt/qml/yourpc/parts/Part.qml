@@ -4,7 +4,7 @@ import Lmonitor
 
 // One part of the picture (its children are drawn in scene coordinates). It fades up into
 // place when the page opens (staggered by `order`), lifts and gets a glow when pointed at,
-// and steps back (dim, a little blurred) while another part is opened.
+// and steps back (dim) while another part is opened.
 Item {
     id: p
     property string part: ""
@@ -42,6 +42,8 @@ Item {
         sourceComponent: Item {
             ShaderEffectSource { id: shape; anchors.fill: parent; sourceItem: content; live: false
                                  sourceRect: Qt.rect(p.box[0], p.box[1], p.box[2], p.box[3]) }
+            Connections { target: Tokens                    // light / dark while a part is lit: a new picture
+                          function onLightChanged() { shape.scheduleUpdate() } }
             MultiEffect {
                 anchors.fill: parent; source: shape
                 shadowEnabled: true; shadowBlur: 0.5; shadowColor: Tokens.accentA(0.75 * p.light)

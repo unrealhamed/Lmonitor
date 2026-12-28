@@ -12,6 +12,8 @@ Item {
     property var vents: []                  // {x, y: where the opening starts, len, dx, dy: the way out, reach, k: the fan's speed 0..1, deep: how much of a wisp the case can hide}
     readonly property color color: tint(shown)
     property real reveal: 1
+    property var reading: null              // the readings `vents` come from: one that failed counts once, however often `vents` is worked out from it
+    property int of: 0                      // which fan this is: the air of another one never stays
     readonly property int each: 13          // wisps a vent can have
     readonly property int kinds: 3
     readonly property real wl: 52           // the longest wisp, and how wide its bend is
@@ -51,22 +53,24 @@ Item {
         var t = level(temps)
         if (t < -2) { if (++q.cold > 4) warmth = shown = -9; return }
         q.cold = 0
-        warmth = warmth < -2 ? t : warmth + (t - warmth) * 0.3
+        warmth = warmth < -2 ? t : warmth + (t - warmth) * 0.4
         if (shown < -2 || Math.abs(warmth - shown) >= 0.1) shown = Math.round(warmth * 10) / 10
     }
     // the part of the full speed fans really work in (25 to 85 %), spread over the whole effect: 2800 and 3600 rpm must look different
     function pace(k) { return Math.max(0, Math.min(1, (k - 0.25) / 0.6)) }
     function high(v) { return v.k <= 0 ? 0 : v.reach * (0.22 + 0.78 * pace(v.k)) }          // how far the haze reaches
     function wanted(v) { return v.k <= 0 ? 0 : Math.max(1, Math.round((4 + (each - 4) * pace(v.k)) * Math.min(1, v.len / 100))) }
+    // by chance; in a picture that stands still always the same, or its wisps would jump about with every reading
+    function some(n, i) { return Motion.reduced || Motion.resting ? (n * 7 + i * 3) % 10 / 10 : Math.random() }
     // a new wisp: where along the opening, how far it gets and how long that takes
     function born(p, v, n, age) {
         var f = pace(v.k)
-        p.u = ((n * 5 + 2) % each + 0.2 + 0.6 * Math.random()) / each - 0.5
-        p.far = high(v) * (0.85 + 0.25 * Math.random())
+        p.u = ((n * 5 + 2) % each + 0.2 + 0.6 * some(n, 0)) / each - 0.5
+        p.far = high(v) * (0.85 + 0.25 * some(n, 1))
         p.v = 12 + 100 * f
-        p.len = Math.min(wl, p.far * (0.55 + 0.2 * Math.random())); p.it.width = p.len
+        p.len = Math.min(wl, p.far * (0.55 + 0.2 * some(n, 2))); p.it.width = p.len
         p.life = p.far / (0.8 * p.v)
-        p.age = age * p.life; p.turn = 6.28 * Math.random(); p.on = true
+        p.age = age * p.life; p.turn = 6.28 * some(n, 3); p.on = true
     }
     // where it is now depends on its age alone: it slows down on its way, leans outwards and sways. Its head starts at the opening
     // (what is still behind it lies under the case) and has gone before it gets to the end of the vent's reach.
@@ -95,7 +99,7 @@ Item {
             some = some || p.on
         }
         if (half === 0 && rise(dt)) some = true
-        if (!some) busy = false
+        if (!some && half === 0) busy = false           // (only this half looks at the haze: it sinks softly, too)
     }
     function look() { return live.map(function (v) { return [v.x, v.y, wanted(v), Math.round(high(v))] }).join() }
     // the haze follows the fan softly; a picture that stands still has it at once
@@ -125,9 +129,14 @@ Item {
     // one reading of the fans that fails is not a fan that stops: the air stays as it was for up to four readings
     property var live: []
     onVentsChanged: {
-        if (!vents.length && live.length && ++q.miss <= 4) return
+        if (!vents.length && live.length) {
+            if (reading === null || q.seen !== reading) ++q.miss
+            q.seen = reading
+            if (q.miss <= 4) return
+        }
         q.miss = 0; live = vents
     }
+    onOfChanged: { q.miss = 4; q.seen = null; if (!vents.length) live = vents }
     onLiveChanged: {                        // new readings: the wisps on their way go on, the next ones follow the new speed
         if (pool.count !== count * each) return
         var was = q.still, now = Motion.reduced || Motion.resting ? look() : ""      // resting: another program is in front, often the one that sets the fans

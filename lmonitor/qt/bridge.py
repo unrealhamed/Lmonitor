@@ -567,9 +567,9 @@ class Bridge(QObject):
                 d.update(info=info, quiet=quiet)         # taken over by the window's thread (_on_update)
         except Exception as e:
             text = self._plain_error(e)
-            text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
             # how far it came and what went wrong: the connection, the file, or something else (said in its own words)
             cause = "file" if isinstance(e, updater.BadFile) else "net" if text.startswith("No internet") else ""
+            text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
             d = self._mandatory_state("error", text=text, download=True, cause=cause, **got) if (mand and download) else {"state": "error", "text": text, "download": download}
         if not quiet or "info" in d:             # quiet: a check that failed says nothing
             self._update_done.emit(d)
