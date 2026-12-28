@@ -186,6 +186,22 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {     // the log says why it e
     if (logf_) { fprintf(logf_, "CRASH %lx at +%llx\n", (unsigned long)e->ExceptionRecord->ExceptionCode, (ULONGLONG)e->ExceptionRecord->ExceptionAddress - (ULONGLONG)GetModuleHandleW(0)); fflush(logf_); }
     return EXCEPTION_EXECUTE_HANDLER;
 }
+// Above the game, as in the app (qt/overlay.py): a full-screen game that is "always on top" too puts itself over the bar when it starts.
+// Looked at 4 times a second; the order of the windows is changed only when something really lies over the bar.
+static bool front_hides() {
+    HWND f = GetForegroundWindow(); RECT a, b; if (!f || f == win || !(GetWindowLongW(f, GWL_EXSTYLE) & WS_EX_TOPMOST)) return false;
+    return GetWindowRect(f, &a) && GetWindowRect(win, &b) && a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom;
+}
+static bool covered() {
+    RECT b, a, x; if (!GetWindowRect(win, &b)) return true; int n = 0;
+    for (HWND w = GetWindow(win, GW_HWNDPREV); w && n < 200; w = GetWindow(w, GW_HWNDPREV), ++n) if (IsWindowVisible(w) && GetWindowRect(w, &a) && IntersectRect(&x, &a, &b)) return true;
+    return false;
+}
+static void stay_on_top() {
+    static double front_ = 0, top = 0; double t = secs(); if (!shown || t - front_ < .25) return; front_ = t;
+    if (t - top < 5 && !front_hides()) return;
+    top = t; if (covered()) SetWindowPos(win, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     static bool k0, m0;
     if (m == WM_APP) { if (shown) draw(); return 0; }
@@ -194,7 +210,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_TIMER && w == 2) { DestroyWindow(h); return 0; }
     if (m == WM_TIMER) {                        // the overlay's key and the player's own mark (Ctrl + Shift + M)
         auto d = [](int v) { return (GetAsyncKeyState(v) & 0x8000) != 0; }; bool ctrl = d(VK_CONTROL), shift = d(VK_SHIFT), k = d(overlayKey) && !ctrl && !shift && !d(VK_MENU), mk = ctrl && shift && d('M');
-        if (k && !k0) show(!shown); if (mk && !m0) { markWanted = true; } k0 = k; m0 = mk; return 0;
+        if (k && !k0) show(!shown); if (mk && !m0) { markWanted = true; } k0 = k; m0 = mk; stay_on_top(); return 0;
     }
     if (m == WM_QUERYENDSESSION) return TRUE;
     if (m == WM_DESTROY || m == WM_ENDSESSION) { if (m == WM_ENDSESSION && !w) return 0; stop_ = true; SetEvent(wake); WaitForSingleObject(worker, 5000); Shell_NotifyIconW(NIM_DELETE, &ic); PostQuitMessage(0); return 0; }

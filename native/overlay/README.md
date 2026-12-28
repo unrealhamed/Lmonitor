@@ -27,3 +27,12 @@ Pass marks, set before: private memory at most a quarter of the app's (with its 
 1. Open Lmonitor, then `start_test.bat` (administrator: once). Two bars are on the screen: the upper one is Lmonitor, the lower one C++.
 2. Play for 10 minutes or more, close the game, wait 10 seconds.
 3. `python compare.py report`
+
+## Result, 2026-12-29 (God of War Ragnarök, 15 minutes, both at the same time, one laptop)
+| | Lmonitor 1.44.0 with PresentMon | C++ | Pass mark |
+|---|---|---|---|
+| private memory | 299 MB | 36 MB (12 %) | at most 25 % |
+| processor, of one core | 8.5 % | 0.84 % (10 %) | at most 50 % |
+
+The averages of all 14 compared readings agree within the tolerances of `compare.py` (processor clock: 2.4 % lower in C++). What the C++ program does not do is listed above, so part of the gap is not the language.
+Found in this test: the bar went behind the game (it never put itself on top again). Added after the test, not tried in a game yet.
