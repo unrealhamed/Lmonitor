@@ -444,6 +444,7 @@ class Bridge(QObject):
         admin: start Lmonitor again as administrator (Windows asks first); pawnio: the official
         PawnIO page in the browser; presentmon: start the frame counter again (off the UI thread)."""
         if fix == "admin":
+            core.tell("End") if core.WINDOW else None      # both start again, with the rights
             if WinApi.relaunch_as_admin():       # the new copy waits until this one has closed
                 QCoreApplication.quit()
         elif fix == "pawnio":
@@ -454,6 +455,7 @@ class Bridge(QObject):
     @Slot()
     def quitApp(self):
         """Close Lmonitor completely (window, overlays, tray): a refused mandatory update."""
+        core.tell("End")
         QCoreApplication.quit()
 
     def _on_update(self, d):
@@ -513,6 +515,7 @@ class Bridge(QObject):
                                                       i.get("version", ""), os.path.dirname(d["path"]))
                 subprocess.Popen([sys32("cmd.exe"), "/d", "/c", script], close_fds=True,
                                  creationflags=updater.START_FLAGS)        # no window (see updater)
+                core.tell("End")                          # the core too: setup does not run beside it
             except Exception as e:                    # nothing was started: stay, say so
                 Logger.error("update install start")
                 text = "The installation could not start: " + (str(e) or type(e).__name__)
@@ -688,13 +691,18 @@ class Bridge(QObject):
         self._ov_wake.set()
         self._wake.set()
 
+    def _aside(self):
+        """1.45.0, beside the core: a full-screen game is in front of the window. The core reads and records; everything here stands still
+        until the game is gone (it read every sensor a second time each second and kept a second PresentMon beside the game)."""
+        return bool(core.WINDOW and self._covered and not self.dark and self._b.cooling_test.state != "running" and self._b.watch.want is None)
+
     def _at_rest(self):
         """Worker threads: nothing to read now?"""
         if self.dark:                            # should Windows' word be missed: somebody at the keyboard sees a screen
             age = screenpower.input_age()
             if age is not None and age + 2.0 < time.monotonic() - self._dark_t and age < 1.0:
                 self._screen_seen.emit(True)
-        rest = self.resting and self._b.cooling_test.state != "running" and not self._b.in_game()
+        rest = self.resting and self._b.cooling_test.state != "running" and not self._b.in_game() or self._aside()
         BackgroundReader.resting = rest
         return rest
 
@@ -720,6 +728,8 @@ class Bridge(QObject):
             if self._at_rest():
                 self._wake.wait(2.0)
                 self._wake.clear()
+                if core.WINDOW and not self.dark:
+                    self._game_check()              # is the game still in front?
                 continue
             started = time.monotonic()
             shown = self._ui_visible
@@ -765,6 +775,8 @@ class Bridge(QObject):
         housekeeping, next_bar, woken = 0.0, 0.0, True
         while not self._stop.is_set():
             if self._at_rest():
+                if self._aside() and self._b.fps.alive:
+                    self._b.fps.stop()
                 self._ov_wake.wait(2.0)
                 self._ov_wake.clear()
                 continue

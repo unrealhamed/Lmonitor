@@ -32,6 +32,9 @@ PawnIO_setup.exe        <- the build script downloads this one for you
 
 These files are listed in `.gitignore`, so Git never uploads them by mistake.
 
+### The C++ part (since 1.45.0)
+`tools/build_core.py` builds `LmonitorCore.exe` (`native/core`) and `LmonitorSensors.exe` (`native/helper`); `scripts/build_app.bat` calls it. It needs Zig's compiler (`python -m pip install ziglang`, or the path of `zig.exe` in `LMONITOR_ZIG`) and `native/core/IntelMSR.bin` (see `native/core/README.md`). The helper is built with the C# compiler that is part of Windows.
+
 ## 2. Run from source (no build)
 
 ```bat

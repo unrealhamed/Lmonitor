@@ -74,6 +74,7 @@ if errorlevel 1 (
 )
 
 rem a running copy (or its PresentMon helper) locks the old build folder
+taskkill /F /IM LmonitorCore.exe >nul 2>&1
 taskkill /F /IM Lmonitor.exe >nul 2>&1
 taskkill /F /IM PresentMon.exe >nul 2>&1
 timeout /t 2 /nobreak >nul
@@ -100,7 +101,7 @@ echo Building. This takes a few minutes...
  --distpath "%BUILD%\dist" --workpath "%BUILD%\work" --specpath "%BUILD%" ^
  --paths "%ROOT%." ^
  --hidden-import PySide6.QtWidgets --hidden-import PySide6.QtQml --hidden-import PySide6.QtQuick --exclude-module tkinter --exclude-module setuptools --exclude-module _distutils_hack --exclude-module packaging ^
- --add-data "%ROOT%lmonitor\qt\qml;lmonitor\qt\qml" --add-data "%ROOT%assets\Lmonitor.ico;." --add-data "%ROOT%lmonitor\data;lmonitor\data" --hidden-import lmonitor.hardware.hardware_layout --hidden-import certifi --collect-data certifi ^
+ --add-data "%ROOT%lmonitor\qt\qml;lmonitor\qt\qml" --add-data "%ROOT%assets\Lmonitor.ico;." --add-data "%ROOT%lmonitor\data;lmonitor\data" --hidden-import lmonitor.hardware.hardware_layout --hidden-import certifi --collect-data certifi --hidden-import lmonitor.launcher --hidden-import lmonitor.jobs ^
  --add-binary "%ROOT%third_party\LibreHardwareMonitorLib.dll;." --add-binary "%ROOT%third_party\HidSharp.dll;." ^
  --add-binary "%ROOT%third_party\System.Memory.dll;." --add-binary "%ROOT%third_party\System.Buffers.dll;." ^
  --add-binary "%ROOT%third_party\System.Numerics.Vectors.dll;." --add-binary "%ROOT%third_party\System.Runtime.CompilerServices.Unsafe.dll;." ^
@@ -110,6 +111,9 @@ echo Building. This takes a few minutes...
 if errorlevel 1 goto :failed
 if not exist "%BUILD%\dist\Lmonitor\Lmonitor.exe" goto :failed
 %PY% tools\trim_build.py "%BUILD%\dist\Lmonitor"
+if errorlevel 1 goto :failed
+rem the part that is always on (C++) and its sensor helper, beside Lmonitor.exe
+%PY% tools\build_core.py "%BUILD%\dist\Lmonitor"
 if errorlevel 1 goto :failed
 rem the license texts of the projects inside
 %PY% tools\collect_licenses.py "%BUILD%\dist\Lmonitor\licenses"

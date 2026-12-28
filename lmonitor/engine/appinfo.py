@@ -62,7 +62,7 @@ class WhatsNew:
 class AppInfo:
     """Name / version shown in the Hardware > System tab."""
     NAME = "Lmonitor"
-    VERSION = "1.44.0"
+    VERSION = "1.45.0"
     PUBLISHER = ""      # put your name or company here (empty = "Not set")
     SITE = "https://unrealhamed.github.io/Lmonitor/"
 

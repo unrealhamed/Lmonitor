@@ -205,6 +205,7 @@ def _run():
     if getattr(sys, "frozen", False):  # MSI Afterburner / RivaTuner: do not hook Lmonitor
         from lmonitor.engine import RivaTuner, Logger
         rt = RivaTuner.exclude(os.path.basename(sys.executable))
+        RivaTuner.exclude("LmonitorCore.exe")
         if rt not in ("excluded", "already", "no rtss"):
             Logger.error("rivatuner profile", rt)
     pipeline_cache()                   # graphics pipelines built once, not at every start

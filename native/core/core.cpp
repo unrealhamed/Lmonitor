@@ -255,9 +255,15 @@ static void menu() {
     POINT p; GetCursorPos(&p); SetForegroundWindow(win); int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | (fa ? TPM_LAYOUTRTL : 0), p.x, p.y, 0, win, 0); DestroyMenu(m);
     if (c == 1) open_window(); if (c == 2) change(false); if (c == 3) open_window(L"PC check"); if (c == 4) DestroyWindow(win);
 }
+static HANDLE oneMutex = 0; static ULONGLONG bornAt = GetTickCount64();
 static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {     // the reason goes into the app's own error file
     wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls\\error.log", dir); if (FILE* f = _wfopen(p, L"a")) { fprintf(f, "core: crash %lx at +%llx\n", (unsigned long)e->ExceptionRecord->ExceptionCode, (ULONGLONG)e->ExceptionRecord->ExceptionAddress - (ULONGLONG)GetModuleHandleW(0)); fclose(f); }
-    ic.uFlags = 0; Shell_NotifyIconW(NIM_DELETE, &ic); return EXCEPTION_EXECUTE_HANDLER;
+    _snwprintf(p, MAX_PATH - 1, L"%ls\\core_crashes.txt", dir); if (FILE* f = _wfopen(p, L"a")) { fprintf(f, "%.0f " CORE_VERSION "\n", epoch()); fclose(f); }      // lmonitor/launcher.py: twice in a day = without the core
+    ic.uFlags = 0; Shell_NotifyIconW(NIM_DELETE, &ic);
+    if (!tests && GetTickCount64() - bornAt > 60000) {      // it ran a while: once more (a game that is recorded goes on, core_last.bin). The name has to be free first
+        if (oneMutex) CloseHandle(oneMutex); wchar_t me[MAX_PATH], c[MAX_PATH + 16]; GetModuleFileNameW(0, me, MAX_PATH); _snwprintf(c, MAX_PATH + 15, L"\"%ls\" --startup", me); STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; CreateProcessW(0, c, 0, 0, FALSE, 0, 0, 0, &si, &pi);
+    }
+    return EXCEPTION_EXECUTE_HANDLER;
 }
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     static bool k0, m0, was, told;
@@ -301,8 +307,12 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     if ((fake || sample) && !tests) return 2;               // made-up numbers never go into the real sessions
     wcscat(dir, L"\\Lmonitor"); CreateDirectoryW(dir, 0); _snwprintf(cfg, MAX_PATH - 1, L"%ls\\settings.json", dir);
     evKey = CreateEventW(0, FALSE, FALSE, named(L"Key")); evShow = CreateEventW(0, FALSE, FALSE, named(L"Show")); evLook = CreateEventW(0, FALSE, FALSE, named(L"Look")); evPlace = CreateEventW(0, FALSE, FALSE, named(L"Place")); evSlow = CreateEventW(0, FALSE, FALSE, named(L"Slow")); evQuit = CreateEventW(0, FALSE, FALSE, named(L"End")); evOpen = CreateEventW(0, FALSE, FALSE, named(L"Open")); evForget = CreateEventW(0, FALSE, FALSE, named(L"Forget")); evChanged = CreateEventW(0, FALSE, FALSE, named(L"Changed")); evBye = CreateEventW(0, FALSE, FALSE, named(L"Quit"));
-    CreateMutexW(0, FALSE, tests ? L"LmonitorCoreDev" : L"LmonitorOverlay");      // the name the app without a core uses: only one of them records and draws
+    oneMutex = CreateMutexW(0, FALSE, tests ? L"LmonitorCoreDev" : L"LmonitorOverlay");      // the name the app without a core uses: only one of them records and draws
     if (GetLastError() == ERROR_ALREADY_EXISTS) { if (quit) SetEvent(evQuit); else if (!startup) SetEvent(evOpen); return 0; }
+    if (!tests && !quit) {                      // opened by hand without administrator: Lmonitor.exe asks for it and starts this again
+        HANDLE tk = 0; TOKEN_ELEVATION el = {}; DWORD z = 0; if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tk)) { GetTokenInformation(tk, TokenElevation, &el, sizeof el, &z); CloseHandle(tk); }
+        wchar_t app[MAX_PATH]; _snwprintf(app, MAX_PATH - 1, L"%ls\\Lmonitor.exe", here); if (!el.TokenIsElevated && GetFileAttributesW(app) != INVALID_FILE_ATTRIBUTES) { CloseHandle(oneMutex); ShellExecuteW(0, L"open", app, startup ? L"--startup" : 0, here, SW_SHOWNORMAL); return 0; }
+    }
     if (quit) return 0;
     SetUnhandledExceptionFilter(crashed); SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     GdiplusStartupInput si; ULONG_PTR tok; GdiplusStartup(&tok, &si, 0); InitializeCriticalSection(&view); wake = CreateEventW(0, FALSE, FALSE, 0); moving = CreateEventW(0, TRUE, FALSE, 0); letters.open();

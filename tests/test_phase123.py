@@ -40,7 +40,7 @@ def fake(game=False, test="idle"):
         _settle=types.SimpleNamespace(start=lambda: f.log.append("wait"), stop=lambda: None), _on_covered=lambda c: f.log.append(("covered", c)),
         screenBack=types.SimpleNamespace(emit=lambda: f.log.append("draw")), _screen_seen=types.SimpleNamespace(emit=lambda on: f.log.append("seen")),
         _ov_wake=threading.Event(), _wake=threading.Event(), _b=types.SimpleNamespace(cooling_test=types.SimpleNamespace(state=test), in_game=lambda: game))
-    for n in ("screenPower", "_place_overlays", "_settled", "_at_rest"):
+    for n in ("screenPower", "_place_overlays", "_settled", "_at_rest", "_aside"):
         setattr(f, n, types.MethodType(getattr(B.Bridge, n), f))
     return f
 age, screenpower.input_age = screenpower.input_age, lambda: None

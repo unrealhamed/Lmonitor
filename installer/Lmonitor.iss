@@ -126,6 +126,7 @@ Type: filesandordirs; Name: "{app}\updates"
 ; (a test build - installed next to the real Lmonitor to check this installer - leaves the real
 ;  program, its "Start with Windows" task and RivaTuner profile alone)
 [UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM LmonitorCore.exe"; Flags: runhidden; RunOnceId: "KillLmonitorCore"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#AppExe}"; Flags: runhidden; RunOnceId: "KillLmonitor"
 ; the "Start with Windows" task (if the user switched it on)
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Lmonitor"" /F"; Flags: runhidden; RunOnceId: "LmonitorTask"
@@ -157,6 +158,8 @@ var
 begin
   if (CurStep = ssPostInstall) and (RtssDir() <> '') and not FileExists(RtssDir() + '\Profiles\{#AppExe}.cfg') then
     SaveStringToFile(RtssDir() + '\Profiles\{#AppExe}.cfg', '[Hooking]' + #13#10 + 'EnableHooking' + #9#9 + '= 0' + #13#10, False);
+  if (CurStep = ssPostInstall) and (RtssDir() <> '') and not FileExists(RtssDir() + '\Profiles\LmonitorCore.exe.cfg') then
+    SaveStringToFile(RtssDir() + '\Profiles\LmonitorCore.exe.cfg', '[Hooking]' + #13#10 + 'EnableHooking' + #9#9 + '= 0' + #13#10, False);
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('pawnio') then
   begin
     WizardForm.StatusLabel.Caption := 'Installing the PawnIO driver...';
@@ -182,8 +185,11 @@ begin
   if CurUninstallStep = usPostUninstall then
   begin
 #ifndef TestBuild
-    if RtssDir() <> '' then                       { the RivaTuner profile made at install }
+    if RtssDir() <> '' then                       { the RivaTuner profiles made at install }
+    begin
       DeleteFile(RtssDir() + '\Profiles\{#AppExe}.cfg');
+      DeleteFile(RtssDir() + '\Profiles\LmonitorCore.exe.cfg');
+    end;
 #endif
     Dir := ExpandConstant('{userappdata}\Lmonitor');
     { default = keep. A silent uninstall never deletes settings. }

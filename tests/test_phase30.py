@@ -98,6 +98,7 @@ class FakeStore:
 
 
 b.fps, b.sessions, b.session_store = FakeFps(), FakeSess(), FakeStore()
+import lmonitor.engine.sessions as _S; _S._RUN_PATHS = {}        # (not what this PC happens to have run: a real game.exe has a name of its own)
 nb = b.now_box()
 chk("right now: the game and its frame rate", nb["game"] == {"name": "game", "fps": 144, "avg": 140, "low": 101})   # 1.21.4: names without .exe (or your own name)
 chk("right now: recording state", nb["recording"] is True and nb["session"] == "Recording game.exe")

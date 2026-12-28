@@ -26,6 +26,7 @@ chk("a note written while it still records is kept", st.list()[0]["summary"]["no
 from lmonitor.backend import Backend
 b = Backend()
 b.session_store = st
+import lmonitor.engine.sessions as _S; _S._RUN_PATHS = {}        # (not what this PC happens to have run: a real game.exe has a name of its own)
 chk("the list shows the program's name", b.tools_sessions()["groups"][0]["name"] == "game")
 b.close()
 

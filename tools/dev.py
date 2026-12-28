@@ -313,8 +313,8 @@ def cmd_release(args):
         if cmd_smoke([]):
             print("== stopped: the window test failed (or use --no-smoke when it cannot run now)")
             return 1
-    running = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Lmonitor.exe", "/NH"], capture_output=True, text=True).stdout
-    if "Lmonitor.exe" in running:
+    running = subprocess.run(["tasklist", "/NH"], capture_output=True, text=True, errors="replace").stdout
+    if "Lmonitor.exe" in running or "LmonitorCore.exe" in running:
         print("== stopped: Lmonitor.exe is running (the build would close it)")
         return 1
     print("== building (about 4 minutes)")

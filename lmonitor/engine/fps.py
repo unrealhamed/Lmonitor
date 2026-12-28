@@ -111,7 +111,7 @@ class PresentQueue:
 
 
 class FpsMonitor:
-    IGNORE = {"dwm.exe", "explorer.exe", "lmonitor.exe", "systemmonitor.exe", "python.exe",
+    IGNORE = {"dwm.exe", "explorer.exe", "lmonitor.exe", "lmonitorcore.exe", "systemmonitor.exe", "python.exe",
               "pythonw.exe", "presentmon.exe"}
     # 1.41.1: the parts of Windows itself (lock screen, taskbar, Start, search, the on-screen keyboard ...): never a
     # game, and an old session one of them left behind is not shown (SessionStore.list)

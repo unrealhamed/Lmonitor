@@ -147,6 +147,70 @@ import sys
 assert not [m for m in sys.modules if m.startswith("PySide6")]
 print("fine")""")
 
+    def test_the_window_stands_still_behind_a_game(self):
+        code = ("import sys; sys.argv += ['--window']\n"
+                "from types import SimpleNamespace as NS\nfrom lmonitor.qt.bridge import Bridge\nfrom lmonitor.engine import BackgroundReader\n"
+                "class F: pass\nf = F(); f._aside = lambda: Bridge._aside(f)\n"
+                "f.dark = f.resting = False; f._covered = True; f._b = NS(cooling_test=NS(state='idle'), watch=NS(want=None), in_game=lambda: True)\n"
+                "assert Bridge._at_rest(f) and BackgroundReader.resting\n"
+                "f._b.watch.want = {}; assert not Bridge._at_rest(f); f._b.watch.want = None\n"          # a program is watched: that is recorded here
+                "f._b.cooling_test.state = 'running'; assert not Bridge._at_rest(f); f._b.cooling_test.state = 'idle'\n"
+                "f._covered = False; assert not Bridge._at_rest(f) and not BackgroundReader.resting\nprint('fine')")
+        for args, word in (([], "fine"),):
+            r = subprocess.run([sys.executable, "-c", code] + args, cwd=ROOT, capture_output=True, text=True, env=dict(os.environ, QT_QPA_PLATFORM="offscreen", APPDATA=self.dir))
+            self.assertIn(word, r.stdout, r.stderr[-1500:])
+
+    def test_the_launcher(self):
+        from lmonitor import launcher as L
+        from lmonitor.engine import AppInfo
+        calls = []
+
+        class P:
+            code = 0
+
+            def __init__(self, cmd, **k):
+                calls.append(cmd)
+
+            def wait(self, t):
+                if self.code is None:
+                    raise subprocess.TimeoutExpired("x", t)
+                return self.code
+        go = lambda *a: L.hand_over(list(a), path=r"C:\x\LmonitorCore.exe", folder=self.dir, start=P, wait=0)
+        old, L.prepare = L.prepare, lambda folder: None
+        try:
+            self.assertFalse(L.hand_over([]))                          # from the source: no core beside it
+            for code, ok in ((None, True), (0, True), (3221225781, False)):      # it runs / one was running / it does not start here
+                P.code = code
+                self.assertEqual(go(), ok)
+            P.code = None
+            self.assertTrue(go("--startup"))
+            self.assertEqual(calls[-1][1:], ["--startup"])
+            n = len(calls)
+            self.assertFalse(go("--window") or go("--one"))
+            now = time.time()
+            with open(os.path.join(self.dir, "core_crashes.txt"), "w") as f:
+                f.write("%d %s\n%d 1.0.0\n%d %s\n" % (now - 90000, AppInfo.VERSION, now - 5, now - 50, AppInfo.VERSION))
+            self.assertTrue(go())                                      # one of today and of this version
+            with open(os.path.join(self.dir, "core_crashes.txt"), "a") as f:
+                f.write("%d %s\n" % (now - 9, AppInfo.VERSION))
+            self.assertFalse(go())
+            self.assertEqual(len(calls), n + 1)
+        finally:
+            L.prepare = old
+
+    def test_older_settings_are_ready_before_the_core_reads_them(self):
+        self.job("""
+from lmonitor import launcher
+os.makedirs(Paths.CFG_DIR, exist_ok=True)
+json.dump({"ov_preset": "full", "graph_off": [], "hotkey_secs": 3}, open(Paths.CFG_FILE, "w"))
+assert launcher.prepare(Paths.CFG_DIR)
+d = json.load(open(Paths.CFG_FILE))
+assert d["ov_preset"] == "custom" and "hotkey_secs" not in d and d["overlay_key"] == "F9"
+assert not launcher.prepare(Paths.CFG_DIR)
+os.remove(Paths.CFG_FILE)
+assert launcher.prepare(Paths.CFG_DIR) and os.path.exists(Paths.CFG_FILE)                 # a new install
+print("fine")""")
+
     def test_a_dragged_overlay(self):
         from lmonitor import core
         p = os.path.join(self.dir, "core_place.json")

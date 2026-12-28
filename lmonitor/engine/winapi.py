@@ -63,7 +63,7 @@ class WinApi:
     def relaunch_as_admin(cls):
         """Ask Windows (UAC prompt) to start this program again as admin."""
         if getattr(sys, "frozen", False):
-            exe, args = sys.executable, sys.argv[1:]
+            exe, args = sys.executable, [a for a in sys.argv[1:] if a != "--window"]      # (1.45.0: the whole Lmonitor, not only its window)
         else:
             exe = sys.executable
             args = [os.path.abspath(sys.argv[0])] + sys.argv[1:]

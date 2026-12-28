@@ -2,6 +2,16 @@
 
 What changed in each version of Lmonitor, newest first, in short.
 
+## 1.45.0
+- The part that is always on (the icon beside the clock, the overlay, FPS, the recording of your games, the warnings) is now a small program of its own, written in C++: about 36 MB of memory instead of about 300 beside a 15-minute game on the author's laptop
+- The window is only in memory while it is open. Closed, it ends completely; the icon beside the clock opens it again
+- Behind a full-screen game an open window now stands still: it read every sensor a second time
+- What limited a game is worked out when you open Lmonitor, not while you play
+- Another look of the overlay comes at once
+- A session goes on when Lmonitor itself was closed for less than five minutes
+- AMD and Intel graphics, AMD processors and the fans of a mainboard are read by a small helper that only runs on PCs that need it (not tried on such a PC yet)
+- If the new part does not start on a PC, or crashes twice in a day, Lmonitor runs as one program, as before
+
 ## 1.44.0
 - Home: the warm air on your PC's map now really comes out of the vents, as a soft haze with rising wisps: further, more and faster with the fans' real speed, and from blue over amber to red with the real temperature. The opened fan shows the same air instead of arrows and dots
 - Home moves more smoothly: the fans turn evenly, twice the real speed is twice as fast on the map, and new numbers no longer hold the picture up
