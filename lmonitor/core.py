@@ -25,16 +25,19 @@ def start_page():
     return a[a.index("--page") + 1] if "--page" in a[:-1] else ""
 
 
+_told = {}                      # an event nobody holds is gone before the core looks: they stay open
+
+
 def tell(what):
-    """An event for the core ("Forget": my history was deleted)."""
+    """An event for the core ("Changed": new settings are in the file; "Forget": my history was deleted)."""
     if WINDOW:
         k = ctypes.WinDLL("kernel32")
         k.CreateEventW.restype = wintypes.HANDLE
         k.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
         k.SetEvent.argtypes = [wintypes.HANDLE]
-        h = k.CreateEventW(None, False, False, _name(what))
+        h = _told[what] = _told.get(what) or k.CreateEventW(None, False, False, _name(what))
         if h:
-            k.SetEvent(h)           # (kept open: an event nobody holds is gone before the core looks)
+            k.SetEvent(h)
 
 
 class Watching:

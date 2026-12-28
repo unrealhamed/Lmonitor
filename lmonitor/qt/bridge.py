@@ -129,8 +129,8 @@ class Bridge(QObject):
             threading.Thread(target=self._overlay_loop, name="overlay", daemon=True)]
         self._save = QTimer(self)
         self._save.setSingleShot(True)
-        self._save.setInterval(400)
-        self._save.timeout.connect(lambda: self._b.save_settings(wait=False))
+        self._save.setInterval(self.SAVE_CORE_MS if core.WINDOW else 400)
+        self._save.timeout.connect(self._save_now)
         self._save_asked.connect(self._save.start)      # from a worker thread: a QTimer starts only on its own
         self._trim_once = QTimer(self)
         self._trim_once.setSingleShot(True)
@@ -142,6 +142,12 @@ class Bridge(QObject):
         self._sweep_timer = QTimer(self)
         self._sweep_timer.setInterval(self.SWEEP_EVERY_MS)
         self._sweep_timer.timeout.connect(self._sweep)
+
+    SAVE_CORE_MS = 60          # beside the core the overlays follow the file: a slider moves them while it is dragged
+
+    def _save_now(self):
+        self._b.save_settings(wait=core.WINDOW)
+        core.tell("Changed")
 
     # ---- lifecycle
     def start(self):
@@ -1502,7 +1508,8 @@ class Bridge(QObject):
         self._overlay_now()
         self._ov_wake.set()                      # an overlay / chart may have been switched on; after _overlay_now: a reading begun before it is thrown away
         self.settingsChanged.emit()
-        self._save.start()
+        if not (core.WINDOW and self._save.isActive()):      # beside the core: at most that long after the first change, not after the last
+            self._save.start()
         if self.host:
             self.host.settingsChanged()
         for h in self.hud_hosts:
