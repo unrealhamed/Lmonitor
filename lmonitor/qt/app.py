@@ -133,6 +133,7 @@ def _make_tray(app, win, bridge, backend, ico):
 def _beside_core(app, win, bridge):
     """1.45.0: the window beside LmonitorCore. Closed, it ends completely; the core's icon opens it again."""
     from PySide6.QtCore import QObject, Signal
+    from lmonitor.engine import Paths
 
     class Calls(QObject):
         said = Signal(str)                      # the waiting thread -> the window's thread
@@ -152,6 +153,12 @@ def _beside_core(app, win, bridge):
     def said(what):
         if what == "Key":
             bridge.setOverlayOn(not bridge.overlayOn)
+        elif what == "Look":
+            bridge.nextOverlayLook()
+        elif what == "Place":                   # an overlay was dragged: its new place belongs to the settings (or to the game's own)
+            place = core.dropped(os.path.join(Paths.CFG_DIR, "core_place.json"))
+            if place and bridge._b.set_many(place):
+                bridge.settingsTouched()
         elif what == "Quit":
             app.quit()
         else:

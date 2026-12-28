@@ -108,7 +108,7 @@ struct Json {
 static void put_top(const char* text, const char* key, const char* value, Buf& out) {
     const char* v = Json{Json::ws(text)}.get(key).s; out.n = 0;
     if (v) { out.add(text, v - text); out.add(value); out.add(Json::skip(v)); }
-    else { const char* b = strchr(text, '{'); if (!b) { out.add(text); return; } out.add(text, b + 1 - text); out.f("\"%s\": %s, ", key, value); out.add(b + 1); }
+    else { const char* b = strchr(text, '{'); if (!b) { out.add(text); return; } out.add(text, b + 1 - text); out.f("\"%s\": ", key); out.add(value); if (*Json::ws(b + 1) != '}') out.add(", "); out.add(b + 1); }
 }
 static char* load(const wchar_t* path) {
     FILE* f = _wfopen(path, L"rb"); if (!f) return 0; fseek(f, 0, SEEK_END); long k = ftell(f); rewind(f); char* t = (char*)calloc(k + 1, 1); size_t n = fread(t, 1, k, f); fclose(f);

@@ -2,41 +2,39 @@
 // the sensors, FPS, the recording of every game and the warnings. The window (Lmonitor.exe --window) is a program of its own: it is
 // started from here and leaves the memory completely when it is closed. Both share the files in %APPDATA%\Lmonitor. Read only: nothing of
 // the PC or of a game is changed.
-//   LmonitorCore.exe [--startup] [/data DIR] [/window "COMMAND"] [/log FILE] [/quiet] [/for N] [/shot FILE] [/fake] [/quit]
+//   LmonitorCore.exe [--startup] [/data DIR] [/window "COMMAND"] [/log FILE] [/quiet] [/for N] [/shot FILE] [/fake] [/sample] [/quit]
 //   started again: the window opens. --startup: started by Windows, no window. The rest is for tests:
 //   /data: that folder instead of %APPDATA%. /window: the command that opens the window. /log: the readings and the program's own cost, once a second.
-//   /quiet: the bar is made and handed to Windows, but invisible. /for: ends after N seconds. /shot: the bar's picture (width, height, pixels).
+//   /quiet: the bar is made and handed to Windows, but invisible. /for: ends after N seconds. /shot: FILE.0 / FILE.1 = the picture of the bar and of the graphs (width, height, pixels).
+//   /sample: always the same readings (the Overlay page's own sample numbers), to compare the pictures with the app's.
 //   /fake: made-up frames of the program in front (without administrator). /quit: ends the one that runs.
+#include <winsock2.h>
 #include <windows.h>
 #include <shellapi.h>
 #include <stdio.h>
-#include "look.h"
+#include "change.h"
 #include <psapi.h>
 
 __asm__(".section .rdata,\"dr\"\n.globl msr_bin\nmsr_bin:\n.incbin \"IntelMSR.bin\"\n.globl msr_end\nmsr_end:\n.byte 0\n.text\n");
 extern "C" const BYTE msr_bin[], msr_end[];
-static Frames frames; static Gpu gpu; static Processor chip; static Fans fans; static Store store; static Alerts alerts; static Look look; static FILE* logf_ = 0;
-static HWND win; static HANDLE wake, worker, uiThread, evKey, evShow, evSlow, evQuit, evOpen, evBye; static CRITICAL_SECTION view;      // view: the look and the bar that is drawn
-static volatile bool shown = false, stop_ = false, markWanted = false; static volatile int warned = -1; static bool quiet, fake, tests; static wchar_t* shotTo = 0; static int lasts = 0;
-static wchar_t dir[MAX_PATH], cfg[MAX_PATH], command[2 * MAX_PATH]; static Bar bars[2]; static int now_ = 0;
-enum { DRAW = WM_APP, WARN, TRAY, SHOW };
+static Frames frames; static Gpu gpu; static Processor chip; static Fans fans; static Net net; static Store store; static Alerts alerts; static Look look; static FILE* logf_ = 0; static char cpuName[80] = ""; static bool laptop;
+static HWND win; static HANDLE wake, worker, pacer, uiThread, moving, evKey, evLook, evPlace, evShow, evSlow, evQuit, evOpen, evBye; static CRITICAL_SECTION view;      // win: takes the messages, never seen; view: the look and the scenes that wait to be drawn
+static volatile bool stop_ = false, markWanted = false; static volatile int warned = -1; static volatile LONG beatWaits = 0; static bool quiet, fake, tests, sample; static wchar_t* shotTo = 0; static int lasts = 0;
+static wchar_t dir[MAX_PATH], cfg[MAX_PATH], command[2 * MAX_PATH], gameNow[MAX_PATH] = L"";
+enum { DRAW = WM_APP, WARN, TRAY, BEAT };
 static double spent(HANDLE t) { FILETIME a, b, k, u; return GetThreadTimes(t, &a, &b, &k, &u) ? (ft(k) + ft(u)) / 1e4 : 0; }
 static const wchar_t* named(const wchar_t* what) { static wchar_t b[4][64]; static int i; wchar_t* s = b[i++ & 3]; _snwprintf(s, 63, L"Local\\Lmonitor%ls%ls", what, tests ? L"Dev" : L""); return s; }
 static bool window_open() { HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, named(L"Window")); if (m) CloseHandle(m); return m != 0; }
 
 // ---- the settings file: read again when it changed; written here only while no window is open (then the window does it)
-static void take_settings(bool first) {
+static void take_settings(bool now) {
     static FILETIME was = {}; WIN32_FILE_ATTRIBUTE_DATA a = {}; GetFileAttributesExW(cfg, GetFileExInfoStandard, &a);
-    if (!first && !CompareFileTime(&a.ftLastWriteTime, &was)) return; was = a.ftLastWriteTime;
-    Look n; n.read(cfg, alerts); EnterCriticalSection(&view); look = n; bars[now_].n = 0; LeaveCriticalSection(&view);
-    if (win) PostMessageW(win, SHOW, n.on && n.mine, 0);
+    if (!now && !CompareFileTime(&a.ftLastWriteTime, &was)) return; was = a.ftLastWriteTime; char* t = load(cfg); if (!t && a.ftLastWriteTime.dwHighDateTime) { Sleep(50); t = load(cfg); }
+    Look n; n.read(t, gameNow, alerts, cpuName, gpu.name); free(t); EnterCriticalSection(&view); look = n; LeaveCriticalSection(&view); SetEvent(wake);
 }
-static void flip_overlay() {                    // as OverlayPresets.switch: off remembers what was on
-    if (window_open()) { SetEvent(evKey); return; }
-    char* t = load(cfg); if (!t) return; Json j{Json::ws(t)}; bool bar = j.get("on").yes(false), hud = j.get("hud_on").yes(false); Buf a, b;
-    if (bar || hud) { put_top(t, "ov_last", bar && hud ? "[\"on\", \"hud_on\"]" : bar ? "[\"on\"]" : "[\"hud_on\"]", a); put_top(a.p, "on", "false", b); put_top(b.p, "hud_on", "false", a); }
-    else { bool lb = false, lh = false; j.get("ov_last").each([&](Json x) { lb = lb || x.is("on"); lh = lh || x.is("hud_on"); }); if (!lb && !lh) { lh = j.get("ov_preset").is("graph"); lb = !lh; } put_top(t, "on", lb ? "true" : "false", b); put_top(b.p, "hud_on", lh ? "true" : "false", a); }
-    write_whole(cfg, a); a.free_(); b.free_(); free(t); SetEvent(wake);
+static void change(bool next) {                 // the overlay's key, or the key of the next look
+    if (window_open()) { SetEvent(next ? evLook : evKey); return; }
+    char* t = load(cfg); Buf b; if (t && Change::make(t, gameNow, next, b)) write_whole(cfg, b); free(t); b.free_(); SetEvent(wake);
 }
 
 // ---- the warnings are kept for the window (the Hardware page shows the last ones)
@@ -46,35 +44,68 @@ static void keep_warning(int i) {
     Buf b; b.add("["); for (int k = 0; k < n; ++k) b.f("%s[\"%s\", %.1f]", k ? ", " : "", key[last[k].i], last[k].t); b.add("]"); wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls\\core_alerts.json", dir); write_whole(p, b); b.free_();
 }
 
-// ---- the worker: the same rhythm as the app had (qt/bridge.py). A game draws and the bar is on: FPS 10 times a second, the graphics card and the load twice, the rest once.
+static volatile LONG beats; static volatile double gapMost;
+// ---- an overlay on the screen: the bar (Simple, Custom, Dashboard) or the graphs
+struct Over {
+    HWND h = 0; Layer lay; Scene *next = 0, *spare = 0; volatile bool want = false, fresh = false; int state = 0, edge = 0; double r = 0, t = 0, born = -1; POINT rest = {}; bool grab = false, drag = false; POINT hold = {}; SIZE size = {1, 1}; int room = 1; Place place; int look = 0;      // state: 0 hidden, 1 comes in, 2 stands, 3 goes out
+};
+static Over over[2];
+
+// ---- the worker: the same rhythm as the app had (qt/bridge.py). A game draws: the bar's FPS 10 times a second, the graphs 8 times; the graphics card 2 - 4 times, the rest once.
+static bool same(const Scene& a, const Scene& b) { return !a.np && !b.np && a.look == b.look && a.turn == b.turn && a.W == b.W && a.H == b.H && a.nt == b.nt && a.ns == b.ns && a.nr == b.nr && a.help == b.help && !memcmp(a.s, b.s, sizeof(Shape) * a.ns) && !memcmp(a.t, b.t, sizeof(Text) * a.nt) && !memcmp(a.r, b.r, sizeof(Ring) * a.nr); }
+static void hand_over(Over& o, const Place& p) {      // the finished scene goes to the window's thread
+    static Scene* sent[2] = {}; int i = &o == &over[1]; if (sent[i] && o.look == o.spare->look && !o.fresh && o.state == 2 && same(*o.spare, *sent[i]) && !memcmp(&p, &o.place, sizeof p)) return;
+    EnterCriticalSection(&view); Scene* s = o.next; o.next = o.spare; o.spare = s; o.look = o.next->look; o.place = p; o.fresh = true; sent[i] = o.next; LeaveCriticalSection(&view);
+    if (WaitForSingleObject(moving, 0) != WAIT_OBJECT_0) PostMessageW(win, DRAW, 0, 0);      // something moves: the next beat takes it
+}
+static double wave(double t, double sh) { return .5 * sin(6.3 * (1.3 * t + sh)) + .28 * sin(6.3 * (3.4 * t + 2.1 * sh)) + .14 * sin(6.3 * (8.7 * t + .7 * sh)) + .08 * sin(6.3 * (19.1 * t + sh)); }
 static DWORD WINAPI work(void*) {
-    Recorder rec(frames, gpu, chip, store); Composer comp{look, gpu, chip, fans}; Load load_, all; Now v = {}; v.fps = v.avg = v.low = v.ms = NAN; load_.read(); all.read();
-    double tGpu = 0, tCpu = 0, tSys = 0, tRec = 0, tLog = 0, tAlert = 0, tLook = 0, tCfg = 0; wchar_t nm[MAX_PATH]; DWORD follow = 0; static Bar next;
+    Recorder& rec = *new Recorder(frames, gpu, chip, store); Looks& looks = *new Looks(look, gpu, chip, fans); Load load_, all, fast; Now v = {}; v.fps = v.avg = v.low = v.ms = v.down = v.up = NAN; load_.read(); all.read(); fast.read(); Calm calm; Points trail; double raw = NAN, fastWas = NAN; bool batt = laptop;
+    double tGpu = 0, tCpu = 0, tSys = 0, tRec = 0, tLog = 0, tAlert = 0, tLook = 0, tCfg = 0, tBar = 0, tHud = 0, tFast = 0, tFan = 0, tHudWas = 0; wchar_t nm[MAX_PATH]; DWORD follow = 0, calmOf = 0;
+    for (auto& o : over) { o.next = (Scene*)calloc(1, sizeof(Scene)); o.spare = (Scene*)calloc(1, sizeof(Scene)); }
     while (!stop_) {
-        double t = secs(); DWORD f = front(); bool game = false;
-        if (t - tCfg >= .45) { tCfg = t; take_settings(false); rec.overlay = look.on; }
+        double t = secs(); DWORD f = front(); bool game = false, rt;
+        if (t - tCfg >= .45) { tCfg = t; const wchar_t* g = rec.pid ? rec.name : L""; bool other = wcscmp(g, gameNow); if (other) wcscpy(gameNow, g); take_settings(other && look.profiles); }
+        Look& L = look; bool bar = L.on, hud = L.hudOn, shown = bar || hud; rt = hud && !L.hudSecs; rec.overlay = shown;
         if (f != follow && t - tLook >= .5) {
             tLook = t; if (rec.game(f, nm)) follow = f;
-            bool ac = look.careful && exe_of(f, nm, MAX_PATH) && listed(nm, ANTICHEAT); if (ac && !rec.safe) { rec.safe = true; chip.close(); }      // safe mode, as in the app: the driver is let go, other programs are not looked at
+            bool ac = L.careful && exe_of(f, nm, MAX_PATH) && listed(nm, ANTICHEAT); if (ac && !rec.safe) { rec.safe = true; chip.close(); }      // safe mode, as in the app: the driver is let go, other programs are not looked at
         }
-        if (follow && frames.on) { if (shown) frames.flush(); game = frames.read(follow, v.fps, v.avg, v.low, v.ms); }
-        if (!game) v.fps = v.avg = v.low = v.ms = NAN;
-        bool busy = game || shown; double slow = busy ? 1.0 : 3.5;
-        if (t - tGpu >= (game && shown ? .5 : slow) - .03) { tGpu = t; gpu.poll(); }
-        if (t - tCpu >= (game && !shown ? 2.0 : slow) - .03) { tCpu = t; chip.poll(); if (shown && look.fans) fans.poll(); }
-        if (t - tSys >= (game && shown ? .5 : slow) - .03) { tSys = t; v.cpu = load_.read(); v.m.dwLength = sizeof v.m; GlobalMemoryStatusEx(&v.m); }
-        if (t - tAlert >= slow - .03) { tAlert = t; int w = alerts.check(epoch(), chip.temp, all.read(), gpu, v.m.dwMemoryLoad, game && f == follow ? v.fps : NAN); if (w >= 0) { warned = w; keep_warning(w); PostMessageW(win, WARN, 0, 0); } }
-        if (t - tRec >= 1.97) { tRec = t; rec.step(); }
+        if (follow && frames.on) { if (shown) frames.flush(); double q[4], ms; game = frames.read(follow, q[0], q[2], q[3], ms); if (game) { q[1] = q[0]; if (follow != calmOf) { calm = Calm{}; calmOf = follow; } calm.read(q, t); raw = q[0]; v.fps = calm.shown[0]; v.avg = calm.shown[2]; v.low = calm.shown[3]; v.ms = 1000 / calm.shown[1]; } }
+        if (!game) { v.fps = v.avg = v.low = v.ms = raw = NAN; calmOf = 0; } v.game = game; v.reads = frames.on;
+        double slow = shown ? 1.0 : game ? 2.0 : 3.5, quick = rt ? .25 : game && bar ? .5 : slow;
+        if (t - tGpu >= quick - .03) { tGpu = t; gpu.poll(); if (hud) { looks.hist[Looks::G_TEMP].add(t, gpu.temp); looks.hist[Looks::G_USE].add(t, gpu.use); looks.hist[Looks::G_POW].add(t, gpu.watt); } }
+        if (t - tCpu >= slow - .03) { tCpu = t; chip.poll(); if (hud) { looks.hist[Looks::C_TEMP].add(t, chip.temp); looks.hist[Looks::C_POW].add(t, chip.watt); } }
+        if (((bar && L.shows("fans") && !L.card) || (hud && L.draws("fans"))) && t - tFan >= .97) { tFan = t; fans.poll(); if (hud) { looks.hist[Looks::FAN1].add(t, fans.cpu); looks.hist[Looks::FAN2].add(t, fans.gpu); } }
+        if (t - tSys >= (game && shown ? .5 : slow) - .03) { tSys = t; v.cpu = load_.read(); v.m.dwLength = sizeof v.m; GlobalMemoryStatusEx(&v.m); if (bar && !L.card && (L.shows("n_down") || L.shows("n_up"))) { net.poll(); v.down = net.down; v.up = net.up; } }
+        if (hud && t - tFast >= (rt ? .22 : .97)) { tFast = t; double x = fast.read(); looks.hist[Looks::C_USE].add(t, isfinite(fastWas) && rt ? (x + fastWas) / 2 : x); fastWas = x; MEMORYSTATUSEX m = {sizeof m}; GlobalMemoryStatusEx(&m); looks.hist[Looks::R_USE].add(t, 100.0 * (m.ullTotalPhys - m.ullAvailPhys) / m.ullTotalPhys); }
+        if (t - tAlert >= (shown ? 1.0 : slow) - .03) { tAlert = t; int w = alerts.check(epoch(), chip.temp, all.read(), gpu, v.m.dwMemoryLoad, game && f == follow ? raw : NAN); if (w >= 0) { warned = w; keep_warning(w); PostMessageW(win, WARN, 0, 0); } }
+        if (t - tRec >= 1.97 && !sample) { tRec = t; rec.step(); }
         if (markWanted) { markWanted = false; rec.mark(); }
-        if (shown) { comp.compose(v, alerts, next); if (memcmp(&next, &bars[now_], sizeof next)) { EnterCriticalSection(&view); bars[now_ ^ 1] = next; now_ ^= 1; LeaveCriticalSection(&view); PostMessageW(win, DRAW, 0, 0); } }      // only when a number changed
+        double every = game ? .1 : fmax(.5, L.refresh);
+        if (sample) {                           // OverlaySample: one moment of a game, always the same
+            v.game = v.reads = true; v.fps = 144; v.avg = 139; v.low = 118; v.ms = 6.9; v.cpu = 35; v.down = 1.2 * 1048576; v.up = 180 * 1024; gpu.use = 62; gpu.temp = 68; gpu.hot = 79; gpu.watt = 115; gpu.clk = 2310; gpu.used = 5.9; gpu.total = 12; chip.temp = 71; chip.watt = 58; chip.clk = 4200; fans.cpu = 2400; fans.gpu = 2700;
+            v.m.ullTotalPhys = 32ull << 30; v.m.ullAvailPhys = ULONG64(22.2 * 1073741824.0); double all_ = 0; static float ms[600]; int n = 0; while (all_ < 2400) { double q = all_ / 2400, x = 6.9 + 1.4 * wave(q * 1.6, .3) + (n % 3 == 0 ? .35 : -.15) + (n == 96 || n == 97 || n == 214 ? 4.2 : 0); ms[n++] = (float)x; all_ += x; } trail.n = 0; double at = t - all_ / 1000; for (int i = 0; i < n; ++i) { at += ms[i] / 1000; trail.add(at, ms[i]); }
+            static const float mid[] = {144, 6.9f, 68, 71, 62, 35, 31, 115, 58, 2400, 2700}, sw[] = {13, 1.1f, 4, 8, 12, 12, 2, 14, 10, 160, 190}, ord[] = {0, 0, 2, 4, 5, 6, 7, 8, 9, 10, 11}; for (int k = 0; k < Looks::SERIES; ++k) { looks.hist[k].n = 0; double sh = .17 * (1 + ord[k]), end = wave(1, sh); for (int i = 0; i < 48; ++i) { double q = i / 47.0, w = wave(q, sh) - end; if (k < 2) w -= 1.6 * exp(-pow((q - .58) / .018, 2)); looks.hist[k].add(t - (47 - i) * .125 - (k == Looks::C_TEMP || k == Looks::C_POW || k >= Looks::FAN1 ? 1.35 : .25), mid[k] + sw[k] * (k == 1 ? -w : w)); } }
+        } else if (game && bar && (L.card || L.graph)) frames.trail(follow, 2.6, trail); else trail.n = 0;
+        if (bar && t - tBar >= every - .02) { tBar = t; if (L.card) looks.card(v, trail, t, *over[0].spare); else looks.bar(v, alerts, trail, t, *over[0].spare); hand_over(over[0], L.bar); }
+        double hp = rt ? game ? .125 : .25 : 1;
+        if (hud && t - tHud >= hp - .02) { if (game && !sample) { looks.hist[Looks::FPS].add(t, raw); looks.hist[Looks::FT].add(t, frames.worst(follow, tHudWas)); } tHudWas = t; tHud = t; looks.hud(v, t, batt, game, *over[1].spare); hand_over(over[1], L.hud); }
+        if (over[0].want != bar || over[1].want != hud) { over[0].want = bar; over[1].want = hud; PostMessageW(win, DRAW, 0, 0); }
         if (logf_ && t - tLog >= .97) {
             tLog = t; PROCESS_MEMORY_COUNTERS_EX m = {}; m.cb = sizeof m; GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&m, sizeof m); FILETIME x, k, u; GetProcessTimes(GetCurrentProcess(), &x, &x, &k, &u);
-            fprintf(logf_, "%.3f fps %.1f low %.1f g_use %.0f g_temp %.0f c_use %.0f c_temp %.0f c_pow %.1f c_clk %.0f ram %u | shown %d private %.1f working %.1f cpu_ms %.1f events %llu etw %u pawn %lx rec %d save_ms %.1f db %d row %lld ui_ms %.0f work_ms %.0f\n", epoch(), v.fps, v.low, gpu.use, gpu.temp, v.cpu, chip.temp, chip.watt, chip.clk,
-                (unsigned)v.m.dwMemoryLoad, shown, m.PrivateUsage / 1048576.0, m.WorkingSetSize / 1048576.0, (ft(k) + ft(u)) / 1e4, frames.events, frames.error, (unsigned long)chip.error, rec.pid ? rec.n : -1, rec.saveMs, store.error, rec.id, spent(uiThread), spent(GetCurrentThread())); fflush(logf_);
+            fprintf(logf_, "%.3f fps %.1f low %.1f g_use %.0f g_temp %.0f c_use %.0f c_temp %.0f c_pow %.1f c_clk %.0f ram %u | bar %d hud %d look %d game %ls private %.1f working %.1f cpu_ms %.1f events %llu etw %u pawn %lx rec %d save_ms %.1f db %d row %lld ui_ms %.0f work_ms %.0f beats %ld gap_ms %.0f\n", epoch(), v.fps, v.low, gpu.use, gpu.temp, v.cpu, chip.temp, chip.watt, chip.clk,
+                (unsigned)v.m.dwMemoryLoad, over[0].state, over[1].state, over[0].look, *gameNow ? gameNow : L"-", m.PrivateUsage / 1048576.0, m.WorkingSetSize / 1048576.0, (ft(k) + ft(u)) / 1e4, frames.events, frames.error, (unsigned long)chip.error, rec.pid ? rec.n : -1, rec.saveMs, store.error, rec.id, spent(uiThread), spent(GetCurrentThread()), (long)InterlockedExchange(&beats, 0), gapMost * 1000); gapMost = 0; fflush(logf_);
         }
-        double left = (game && shown ? .1 : shown ? 1.0 : rec.pid ? 2.0 : .5 * slow) - (secs() - t); WaitForSingleObject(wake, left > .01 ? DWORD(left * 1000) : 10);
+        double due = t + (shown ? .5 : rec.pid ? 2.0 : .5 * slow); if (bar) due = fmin(due, tBar + every); if (hud) due = fmin(due, tHud + hp); double left = due - secs(); WaitForSingleObject(wake, left > .005 ? DWORD(left * 1000) : 5);
     }
     if (rec.pid) rec.finish(epoch());
+    return 0;
+}
+// ---- the beat: while something moves, a picture with every refresh of the screen, 60 a second at most (qt/pace.py)
+static DWORD WINAPI pace(void*) {
+    static auto flush = (HRESULT(WINAPI*)())GetProcAddress(LoadLibraryExW(L"dwmapi.dll", 0, LOAD_LIBRARY_SEARCH_SYSTEM32), "DwmFlush"); double last = 0;
+    while (!stop_) { WaitForSingleObject(moving, INFINITE); if (stop_) break; if (!flush || flush()) Sleep(15); double t = secs(); if (t - last < .0145) continue; last = t; if (!InterlockedExchange(&beatWaits, 1)) PostMessageW(win, BEAT, 0, 0); }
     return 0;
 }
 static DWORD WINAPI pretend(void*) {            // /fake: an uneven 100 FPS of the program in front, a slow picture now and then
@@ -83,19 +114,75 @@ static DWORD WINAPI pretend(void*) {            // /fake: an uneven 100 FPS of t
 
 // Above the game, as in the app (qt/overlay.py): a full-screen game that is "always on top" too puts itself over the bar when it starts.
 // Looked at 4 times a second; the order of the windows is changed only when something really lies over the bar.
-static bool front_hides() {
-    HWND f = GetForegroundWindow(); RECT a, b; if (!f || f == win || !(GetWindowLongW(f, GWL_EXSTYLE) & WS_EX_TOPMOST)) return false;
-    return GetWindowRect(f, &a) && GetWindowRect(win, &b) && a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom;
+static bool front_hides(HWND h) {
+    HWND f = GetForegroundWindow(); RECT a, b; if (!f || f == h || !(GetWindowLongW(f, GWL_EXSTYLE) & WS_EX_TOPMOST)) return false;
+    return GetWindowRect(f, &a) && GetWindowRect(h, &b) && a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom;
 }
-static bool covered() {
-    RECT b, a, x; if (!GetWindowRect(win, &b)) return true; int n = 0;
-    for (HWND w = GetWindow(win, GW_HWNDPREV); w && n < 200; w = GetWindow(w, GW_HWNDPREV), ++n) if (IsWindowVisible(w) && GetWindowRect(w, &a) && IntersectRect(&x, &a, &b)) return true;
+static bool covered(HWND h) {
+    RECT b, a, x; if (!GetWindowRect(h, &b)) return true; int n = 0;
+    for (HWND w = GetWindow(h, GW_HWNDPREV); w && n < 200; w = GetWindow(w, GW_HWNDPREV), ++n) if (w != over[0].h && w != over[1].h && IsWindowVisible(w) && GetWindowRect(w, &a) && IntersectRect(&x, &a, &b)) return true;
     return false;
 }
+static void raise_(HWND h) { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
 static void stay_on_top() {
-    static double front_ = 0, top = 0; double t = secs(); if (!shown || t - front_ < .25) return; front_ = t;
-    if (t - top < 5 && !front_hides()) return;
-    top = t; if (covered()) SetWindowPos(win, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    static double front_ = 0, top[2] = {}; double t = secs(); if (t - front_ < .25) return; front_ = t;
+    for (int i = 0; i < 2; ++i) if (over[i].state) { if (t - top[i] < 5 && !front_hides(over[i].h)) continue; top[i] = t; if (covered(over[i].h)) raise_(over[i].h); }
+}
+
+// ---- drawing and moving the overlays
+static const double SLIDE = .35, SLIDE_OUT = .2;
+static POINT stands(Over& o) {                  // where it is right now: it comes in from the nearest edge of its screen, and leaves there
+    POINT a = o.rest; if (o.r >= 1) return a; RECT s = o.place.scr; int w = o.size.cx, h = o.size.cy, d[4] = {int(a.x - s.left), int(s.right - a.x - w), int(a.y - s.top), int(s.bottom - a.y - h)}, m = 0; for (int i = 1; i < 4; ++i) if (d[i] < d[m]) m = i;
+    POINT e = a; if (m == 0) e.x = s.left - w - 6; else if (m == 1) e.x = s.right + 6; else if (m == 2) e.y = s.top - h - 6; else e.y = s.bottom + 6; double q = 1 - pow(1 - (o.r < 0 ? 0 : o.r), 3); return {LONG(e.x + (a.x - e.x) * q), LONG(e.y + (a.y - e.y) * q)};
+}
+static void frame_of(Over& o, Scene& s) {       // while the mouse can take it: an outline, and the whole window answers the mouse
+    if (!o.grab) return; float x0 = 1e9f, y0 = 1e9f, x1 = 0, y1 = 0; for (int i = 0; i < s.ns; ++i) if (s.s[i].kind == GLASS) { x0 = fminf(x0, s.s[i].x); y0 = fminf(y0, s.s[i].y); x1 = fmaxf(x1, s.s[i].x + s.s[i].w); y1 = fmaxf(y1, s.s[i].y + s.s[i].h); }
+    s.shape(BOX, 0, 0, s.W, s.H, 0, 0x01000000); double h = y1 - y0 + 6; s.shape(FRAME, x0 - 3, y0 - 3, x1 - x0 + 6, h, fmin(h / 2, 20), 0, 0xff4CC0DB, 2);
+}
+// for /log: pictures a second, the longest wait between two while something moved
+static void step(bool beat) {
+    double t = secs(); bool more = false; static double lastBeat = 0; static bool went = false; if (beat) { ++beats; if (went && t - lastBeat > gapMost) gapMost = t - lastBeat; lastBeat = t; }
+    for (int i = 0; i < 2; ++i) {
+        Over& o = over[i]; Over& z = over[1 - i]; bool take = false; static Scene got[2];
+        EnterCriticalSection(&view); if (o.fresh && o.next) { Points keep[12]; memcpy(keep, got[i].pts, sizeof keep); int np = o.next->np; memcpy(&got[i], o.next, sizeof(Scene)); memcpy(got[i].pts, keep, sizeof keep); for (int k = 0; k < np; ++k) { got[i].pts[k].n = 0; for (int q = 0; q < o.next->pts[k].n; ++q) got[i].pts[k].add(o.next->pts[k].t[q], o.next->pts[k].v[q]); } o.fresh = false; take = true; } bool calm = look.calm; Place pl = o.place; LeaveCriticalSection(&view);
+        bool want = o.want && !stop_; RECT x;
+        if (want && take) frame_of(o, got[i]);
+        if (want && (o.state == 0 || o.state == 3) && (take || o.lay.on.nt)) {      // another overlay still leaves this place: one after the other
+            RECT a = {o.rest.x, o.rest.y, o.rest.x + o.size.cx, o.rest.y + o.size.cy}, b = {z.rest.x, z.rest.y, z.rest.x + z.size.cx, z.rest.y + z.size.cy}; if (o.state == 0 && z.state == 3 && IntersectRect(&x, &a, &b)) { if (take) o.fresh = true; more = true; } else { o.state = calm ? 2 : 1; if (calm) o.r = 1; o.t = t; o.born = -1; }
+        } else if (!want && (o.state == 1 || o.state == 2)) { o.state = 3; o.t = t; if (calm) o.r = 0; }
+        if (!o.state) continue; double dt = fmin(.034, t - o.t); o.t = t;
+        if (o.state == 1) { o.r += dt / SLIDE; if (o.r >= 1) { o.r = 1; o.state = 2; } else more = true; } else if (o.state == 3) { o.r -= dt / SLIDE_OUT; if (o.r <= 0) { o.r = 0; o.state = 0; ShowWindow(o.h, SW_HIDE); continue; } more = true; }
+        static double slow[2] = {}; bool creeps = o.lay.on.look == 6 && o.lay.on.np && o.lay.on.p[0].sec > 30 && !take && o.state == 2; if (creeps && t - slow[i] < .1) { more = true; continue; } slow[i] = t;      // a minute in a small plot moves 1.5 px a second: 10 pictures show the same as 60
+        if ((take ? got[i].turn : o.lay.on.turn) != letters.turn) { o.lay.stale = true; more = true; continue; }      // its fonts are gone: the next scene has new ones
+        if (!take && !beat && o.state == 2 && !o.lay.stale && !o.drag) continue;
+        int was = o.lay.on.look; o.lay.draw(take ? &got[i] : 0, t); if (o.lay.on.look != was) o.born = t; int A = 255; if (o.born > 0 && !calm) { double q = (t - o.born) / .18; if (q < 1) { A = rnd(255 * (1 - pow(1 - q, 3))); more = true; } else o.born = -1; }
+        o.size = {o.lay.on.W, o.lay.on.H}; o.room = o.lay.on.glassW > 0 || look.simple ? o.lay.on.rest + int(17 * rnd(rnd(look.text * 1.4) * pl.z)) : o.lay.on.W; if (i) o.room = o.lay.on.W;
+        if (!o.drag) o.rest = pl.at(o.size.cx, o.size.cy, o.room, i ? rnd(4 * pl.z) : 0); POINT at = stands(o); o.lay.push(o.h, at.x, at.y, quiet ? 0 : A); more = more || o.lay.moving;
+        if (!IsWindowVisible(o.h)) { ShowWindow(o.h, SW_SHOWNOACTIVATE); raise_(o.h); }
+        if (shotTo && o.state == 2) { wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls.%d", shotTo, i); o.lay.save(p); }
+    }
+    went = more; if (more) SetEvent(moving); else ResetEvent(moving);
+}
+// ---- dragging: only while Lmonitor's own window is in front. In a game the mouse always goes through.
+static void grab_check() {
+    HWND f = GetForegroundWindow(); wchar_t b[24] = L"", c[8] = L""; bool own = f && GetWindowTextW(f, b, 24) && !wcscmp(b, L"Lmonitor") && GetClassNameW(f, c, 8) && !wcsncmp(c, L"Qt", 2) && window_open(); POINT p; GetCursorPos(&p); bool down = Key::held(VK_LBUTTON) || Key::held(VK_RBUTTON);
+    for (auto& o : over) {
+        RECT r; bool in = o.state == 2 && GetWindowRect(o.h, &r) && PtInRect(&r, p), g = o.drag || (own && in && (o.grab || !down)); if (g == o.grab) continue; o.grab = g; LONG x = GetWindowLongW(o.h, GWL_EXSTYLE); SetWindowLongW(o.h, GWL_EXSTYLE, g ? x & ~WS_EX_TRANSPARENT : x | WS_EX_TRANSPARENT); if (g) raise_(o.h);
+        o.lay.stale = true; EnterCriticalSection(&view); if (o.next && o.next->nt) o.fresh = true; LeaveCriticalSection(&view); step(true);
+    }
+}
+static void dropped(Over& o) {                  // the new place goes to the window, which keeps the settings
+    bool hud = &o == &over[1]; HMONITOR m = MonitorFromPoint({o.rest.x + o.size.cx / 2, o.rest.y + o.size.cy / 2}, 2); MONITORINFO i = {sizeof i}; GetMonitorInfoW(m, &i); wchar_t w[72] = L"primary"; if (!(i.dwFlags & MONITORINFOF_PRIMARY)) Screens::label(m, w, 72); char u[220]; utf8(w, u, sizeof u);
+    int x = o.rest.x - i.rcMonitor.left, y = o.rest.y - i.rcMonitor.top, sw = i.rcMonitor.right - i.rcMonitor.left; double mid = (x + o.size.cx / 2.0) / sw; const char* side = mid < 1 / 3.0 ? "left" : mid > 2 / 3.0 ? "right" : "center"; if (!hud) x = *side == 'l' ? x : *side == 'r' ? x + o.size.cx - o.room : x + (o.size.cx - o.room) / 2; Buf b; const char* pre = hud ? "hud_" : "";
+    b.f("{\"%smonitor\": ", pre); b.str(u); b.f(", \"%sx\": %d, \"%sy\": %d, \"%spos\": \"custom\"", pre, x, pre, y, pre); if (!hud) b.f(", \"ov_side\": \"%s\"", side); b.add("}"); wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls\\core_place.json", dir); write_whole(p, b); b.free_(); SetEvent(evPlace);
+}
+static LRESULT CALLBACK shape(HWND h, UINT m, WPARAM w, LPARAM l) {      // the overlay windows themselves
+    Over& o = h == over[1].h ? over[1] : over[0]; POINT p;
+    if (m == WM_SETCURSOR) { SetCursor(LoadCursorW(0, (LPCWSTR)IDC_SIZEALL)); return TRUE; } if (m == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    if (m == WM_LBUTTONDOWN && o.grab) { GetCursorPos(&p); o.hold = {p.x - o.rest.x, p.y - o.rest.y}; o.drag = true; SetCapture(h); return 0; }
+    if (m == WM_MOUSEMOVE && o.drag) { GetCursorPos(&p); MONITORINFO i = {sizeof i}; GetMonitorInfoW(MonitorFromPoint(p, 2), &i); RECT a = i.rcMonitor; int e = &o == &over[1] ? 4 : 0, x = p.x - o.hold.x, y = p.y - o.hold.y; if (x > a.right - o.size.cx - e) x = a.right - o.size.cx - e; if (y > a.bottom - o.size.cy - e) y = a.bottom - o.size.cy - e; if (x < a.left + e) x = a.left + e; if (y < a.top + e) y = a.top + e; o.rest = {x, y}; SetWindowPos(h, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); return 0; }
+    if ((m == WM_LBUTTONUP || m == WM_CAPTURECHANGED) && o.drag) { o.drag = false; if (m == WM_LBUTTONUP) ReleaseCapture(); dropped(o); return 0; }
+    return DefWindowProcW(h, m, w, l);
 }
 
 // ---- the window
@@ -111,28 +198,27 @@ static NOTIFYICONDATAW ic = {}; static UINT taskbar;
 static void icon() { ic.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; Shell_NotifyIconW(NIM_ADD, &ic); }
 static void balloon(const wchar_t* title, const wchar_t* text, DWORD kind) { ic.uFlags = NIF_INFO; wcsncpy(ic.szInfoTitle, title, 63); wcsncpy(ic.szInfo, text, 255); ic.dwInfoFlags = kind; Shell_NotifyIconW(NIM_MODIFY, &ic); }
 static void menu() {
-    bool fa = look.fa; HMENU m = CreatePopupMenu(); AppendMenuW(m, MF_STRING, 1, fa ? L"باز کردن Lmonitor" : L"Open Lmonitor"); AppendMenuW(m, MF_STRING | (look.on ? MF_CHECKED : 0), 2, fa ? L"نمایش اورلی" : L"Show overlay");
+    bool fa = look.fa; HMENU m = CreatePopupMenu(); AppendMenuW(m, MF_STRING, 1, fa ? L"باز کردن Lmonitor" : L"Open Lmonitor"); AppendMenuW(m, MF_STRING | (look.on || look.hudOn ? MF_CHECKED : 0), 2, fa ? L"نمایش اورلی" : L"Show overlay");
     AppendMenuW(m, MF_STRING, 3, fa ? L"چرا کامپیوترم کند است؟" : L"Why is my PC slow?"); AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, MF_STRING, 4, fa ? L"خروج" : L"Exit"); SetMenuDefaultItem(m, 1, FALSE);
     POINT p; GetCursorPos(&p); SetForegroundWindow(win); int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | (fa ? TPM_LAYOUTRTL : 0), p.x, p.y, 0, win, 0); DestroyMenu(m);
-    if (c == 1) open_window(); if (c == 2) flip_overlay(); if (c == 3) open_window(L"PC check"); if (c == 4) DestroyWindow(win);
+    if (c == 1) open_window(); if (c == 2) change(false); if (c == 3) open_window(L"PC check"); if (c == 4) DestroyWindow(win);
 }
 static LONG WINAPI crashed(EXCEPTION_POINTERS* e) {     // the reason goes into the app's own error file
     wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls\\error.log", dir); if (FILE* f = _wfopen(p, L"a")) { fprintf(f, "core: crash %lx at +%llx\n", (unsigned long)e->ExceptionRecord->ExceptionCode, (ULONGLONG)e->ExceptionRecord->ExceptionAddress - (ULONGLONG)GetModuleHandleW(0)); fclose(f); }
     ic.uFlags = 0; Shell_NotifyIconW(NIM_DELETE, &ic); return EXCEPTION_EXECUTE_HANDLER;
 }
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    static bool k0, m0, was, told; static Painter paint{look};
-    if (m == DRAW) { if (shown) { EnterCriticalSection(&view); paint.draw(h, bars[now_], quiet, shotTo); LeaveCriticalSection(&view); } return 0; }
-    if (m == SHOW) { paint.stale = true; if (shown != (w != 0)) { shown = w != 0; ShowWindow(h, w ? SW_SHOWNOACTIVATE : SW_HIDE); SetEvent(wake); } return 0; }
+    static bool k0, m0, was, told;
+    if (m == DRAW) { step(false); return 0; }
+    if (m == BEAT) { InterlockedExchange(&beatWaits, 0); step(true); return 0; }
     if (m == WARN) { int i = warned; if (i >= 0) balloon(look.fa ? Alerts::rule(i)->title : Alerts::rule(i)->entitle, look.fa ? Alerts::rule(i)->tip : Alerts::rule(i)->entip, NIIF_WARNING); return 0; }
     if (m == TRAY) { if (LOWORD(l) == WM_RBUTTONUP) menu(); else if (LOWORD(l) == WM_LBUTTONUP) open_window(); return 0; }
     if (m == taskbar && taskbar) { icon(); return 0; }      // Explorer was started again
     if (m == WM_DISPLAYCHANGE || m == WM_DPICHANGED) { SetTimer(h, 3, 400, 0); return 0; }
-    if (m == WM_TIMER && w == 3) { KillTimer(h, 3); Look n; n.read(cfg, alerts); EnterCriticalSection(&view); look = n; bars[now_].n = 0; LeaveCriticalSection(&view); paint.stale = true; SetEvent(wake); return 0; }
+    if (m == WM_TIMER && w == 3) { KillTimer(h, 3); take_settings(true); for (auto& o : over) o.lay.stale = true; return 0; }
     if (m == WM_TIMER && w == 2) { DestroyWindow(h); return 0; }
-    if (m == WM_TIMER) {                        // the overlay's key and the player's own mark (Ctrl + Shift + M)
-        auto d = [](int v) { return (GetAsyncKeyState(v) & 0x8000) != 0; }; bool ctrl = d(VK_CONTROL), shift = d(VK_SHIFT), k = d(look.key) && !ctrl && !shift && !d(VK_MENU), mk = ctrl && shift && d('M');
-        if (k && !k0) flip_overlay(); if (mk && !m0) { markWanted = true; } k0 = k; m0 = mk; stay_on_top();
+    if (m == WM_TIMER) {                        // the overlay's key (with Ctrl: the next look) and the player's own mark
+        bool k = look.key.down(), mk = look.mark.down(); if (k && !k0 && !look.key.foreign()) change(look.look.vk && look.look.down()); if (mk && !m0 && !look.mark.foreign()) markWanted = true; k0 = k; m0 = mk; stay_on_top(); grab_check();
         static int beat = 0; if (++beat % 10 == 0) {      // twice a second: someone asked from outside, or the window was just closed
             if (WaitForSingleObject(evQuit, 0) == WAIT_OBJECT_0) { DestroyWindow(h); return 0; }
             if (WaitForSingleObject(evOpen, 0) == WAIT_OBJECT_0) open_window();
@@ -141,7 +227,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     if (m == WM_QUERYENDSESSION) return TRUE;
-    if (m == WM_DESTROY || m == WM_ENDSESSION) { if (m == WM_ENDSESSION && !w) return 0; if (window_open()) SetEvent(evBye); stop_ = true; SetEvent(wake); WaitForSingleObject(worker, 5000); ic.uFlags = 0; Shell_NotifyIconW(NIM_DELETE, &ic); PostQuitMessage(0); return 0; }
+    if (m == WM_DESTROY || m == WM_ENDSESSION) { if (m == WM_ENDSESSION && !w) return 0; if (window_open()) SetEvent(evBye); stop_ = true; SetEvent(wake); SetEvent(moving); WaitForSingleObject(worker, 5000); ic.uFlags = 0; Shell_NotifyIconW(NIM_DELETE, &ic); PostQuitMessage(0); return 0; }
     return DefWindowProcW(h, m, w, l);
 }
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
@@ -149,25 +235,29 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     _snwprintf(command, 2 * MAX_PATH - 1, L"\"%ls\\Lmonitor.exe\" --window", here); DWORD k = GetEnvironmentVariableW(L"APPDATA", dir, MAX_PATH - 40); if (!k) return 1;
     for (int i = 1; i < n; ++i) {
         auto is = [&](const wchar_t* s) { return !wcscmp(arg[i], s); }; bool more = i + 1 < n;
-        if (is(L"--startup")) startup = true; else if (is(L"/quit")) quit = true; else if (is(L"/quiet")) quiet = true; else if (is(L"/fake")) fake = anyGame = true;
+        if (is(L"--startup")) startup = true; else if (is(L"/quit")) quit = true; else if (is(L"/quiet")) quiet = true; else if (is(L"/fake")) fake = anyGame = true; else if (is(L"/sample")) sample = true;
         else if (is(L"/data") && more) { wcsncpy(dir, arg[++i], MAX_PATH - 40); tests = true; SetEnvironmentVariableW(L"APPDATA", dir); } else if (is(L"/window") && more) wcsncpy(command, arg[++i], 2 * MAX_PATH - 1);
         else if (is(L"/log") && more) logf_ = _wfopen(arg[++i], L"w"); else if (is(L"/for") && more) lasts = _wtoi(arg[++i]); else if (is(L"/shot") && more) shotTo = arg[++i];
     }
-    if (fake && !tests) return 2;               // made-up numbers never go into the real sessions
+    if ((fake || sample) && !tests) return 2;               // made-up numbers never go into the real sessions
     wcscat(dir, L"\\Lmonitor"); CreateDirectoryW(dir, 0); _snwprintf(cfg, MAX_PATH - 1, L"%ls\\settings.json", dir);
-    evKey = CreateEventW(0, FALSE, FALSE, named(L"Key")); evShow = CreateEventW(0, FALSE, FALSE, named(L"Show")); evSlow = CreateEventW(0, FALSE, FALSE, named(L"Slow")); evQuit = CreateEventW(0, FALSE, FALSE, named(L"End")); evOpen = CreateEventW(0, FALSE, FALSE, named(L"Open")); evBye = CreateEventW(0, FALSE, FALSE, named(L"Quit"));
+    evKey = CreateEventW(0, FALSE, FALSE, named(L"Key")); evShow = CreateEventW(0, FALSE, FALSE, named(L"Show")); evLook = CreateEventW(0, FALSE, FALSE, named(L"Look")); evPlace = CreateEventW(0, FALSE, FALSE, named(L"Place")); evSlow = CreateEventW(0, FALSE, FALSE, named(L"Slow")); evQuit = CreateEventW(0, FALSE, FALSE, named(L"End")); evOpen = CreateEventW(0, FALSE, FALSE, named(L"Open")); evBye = CreateEventW(0, FALSE, FALSE, named(L"Quit"));
     CreateMutexW(0, FALSE, tests ? L"LmonitorCoreDev" : L"LmonitorOverlay");      // the name the app without a core uses: only one of them records and draws
     if (GetLastError() == ERROR_ALREADY_EXISTS) { if (quit) SetEvent(evQuit); else if (!startup) SetEvent(evOpen); return 0; }
     if (quit) return 0;
     SetUnhandledExceptionFilter(crashed); SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    GdiplusStartupInput si; ULONG_PTR tok; GdiplusStartup(&tok, &si, 0); InitializeCriticalSection(&view); wake = CreateEventW(0, FALSE, FALSE, 0);
+    GdiplusStartupInput si; ULONG_PTR tok; GdiplusStartup(&tok, &si, 0); InitializeCriticalSection(&view); wake = CreateEventW(0, FALSE, FALSE, 0); moving = CreateEventW(0, TRUE, FALSE, 0); letters.open();
+    { DWORD z = sizeof cpuName; RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, 0, cpuName, &z); _strlwr(cpuName); SYSTEM_POWER_STATUS pw = {}; laptop = GetSystemPowerStatus(&pw) && !(pw.BatteryFlag & 128) && pw.BatteryFlag != 255; }
     gpu.open(); fans.open(); chip.open(msr_bin, msr_end - msr_bin); frames.init(); if (fake) frames.on = true; else frames.open();
     wchar_t db[MAX_PATH]; _snwprintf(db, MAX_PATH - 1, L"%ls\\sessions.db", dir); store.init(db); if (GetFileAttributesW(db) != INVALID_FILE_ATTRIBUTES) store.clear_live();
     WNDCLASSW c = {}; c.lpfnWndProc = proc; c.hInstance = hi; c.lpszClassName = L"LmonitorCore"; RegisterClassW(&c); taskbar = RegisterWindowMessageW(L"TaskbarCreated");
-    win = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, c.lpszClassName, L"Lmonitor overlay", WS_POPUP, 0, 0, 1, 1, 0, 0, hi, 0);
+    win = CreateWindowExW(WS_EX_TOOLWINDOW, c.lpszClassName, L"Lmonitor core", WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0);
+    WNDCLASSW k2 = {}; k2.lpfnWndProc = shape; k2.hInstance = hi; k2.lpszClassName = L"LmonitorOverlay"; RegisterClassW(&k2);
+    for (int i = 0; i < 2; ++i) over[i].h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, k2.lpszClassName, i ? L"Lmonitor graph overlay" : L"Lmonitor overlay", WS_POPUP, 0, 0, 1, 1, 0, 0, hi, 0);
     if (taskbar) ChangeWindowMessageFilterEx(win, taskbar, MSGFLT_ALLOW, 0);
     if (lasts) SetTimer(win, 2, lasts * 1000, 0);
     ic.cbSize = sizeof ic; ic.hWnd = win; ic.uID = 1; ic.uCallbackMessage = TRAY; ic.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); wcscpy(ic.szTip, L"Lmonitor"); icon(); SetTimer(win, 1, 50, 0); take_settings(true);
+    pacer = CreateThread(0, 1 << 16, pace, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0);
     uiThread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, GetCurrentThreadId()); worker = CreateThread(0, 1 << 20, work, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0); if (fake) CloseHandle(CreateThread(0, 1 << 18, pretend, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0));
     if (!startup && !lasts) open_window();
     MSG m; while (GetMessageW(&m, 0, 0, 0) > 0) DispatchMessageW(&m);

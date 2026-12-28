@@ -98,6 +98,17 @@ class Core(unittest.TestCase):
         CoreSessions.adopt(self.store)
         self.assertEqual(self.store.every()[0]["summary"]["note"], '"raw": 1')
 
+    def test_a_dragged_overlay(self):
+        from lmonitor import core
+        p = os.path.join(self.dir, "core_place.json")
+        self.assertEqual(core.dropped(p), {})
+        with open(p, "w") as f:
+            json.dump({"hud_x": 5, "hud_y": True, "hud_pos": "custom", "ov_side": "left", "on": True, "language": "xx"}, f)
+        self.assertEqual(core.dropped(p), {"hud_x": 5, "hud_pos": "custom", "ov_side": "left"})      # only a place, only of the right kind
+        with open(p, "w") as f:
+            f.write("[1]")
+        self.assertEqual(core.dropped(p), {})
+
     def test_the_jobs_of_the_core(self):
         code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"
                 "from lmonitor import core; from lmonitor.backend import Backend; from lmonitor.engine import CoreRecorder, WinApi\n"

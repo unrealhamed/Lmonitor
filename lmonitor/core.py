@@ -2,8 +2,8 @@
 
 The part that is always on - the icon beside the clock, the overlay bar, FPS, the recording of games, the warnings - is a small
 program of its own (native/core). It starts this window with "--window"; the window then leaves those jobs to it and ends
-completely when it is closed. Both talk through the files in %APPDATA%\\Lmonitor and four named events (a key was pressed, come to
-the front, "Why is my PC slow?", the core ends). Without "--window" Lmonitor works as it always did, everything in one program."""
+completely when it is closed. Both talk through the files in %APPDATA%\\Lmonitor and six named events (the overlay's key, the key
+of the next look, an overlay was dragged, come to the front, "Why is my PC slow?", the core ends). Without "--window" Lmonitor works as it always did, everything in one program."""
 import ctypes
 import json
 import os
@@ -26,8 +26,8 @@ def start_page():
 
 
 class Calls:
-    """Waits for the core's events on a thread of its own and calls back: said("Key" / "Show" / "Slow" / "Quit")."""
-    NAMES = ("Key", "Show", "Slow", "Quit")
+    """Waits for the core's events on a thread of its own and calls back: said("Key" / "Look" / "Place" / "Show" / "Slow" / "Quit")."""
+    NAMES = ("Key", "Look", "Place", "Show", "Slow", "Quit")
 
     def __init__(self, said):
         self.said, self._stop = said, False
@@ -51,6 +51,20 @@ class Calls:
 
     def stop(self):
         self._stop = True
+
+
+PLACE = {"%s%s" % (p, k): t for p in ("", "hud_") for k, t in (("pos", str), ("x", int), ("y", int), ("monitor", str))}
+PLACE["ov_side"] = str
+
+
+def dropped(path):
+    """Where the mouse left an overlay: the settings to write (core_place.json), or {}."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return {k: v for k, v in d.items() if k in PLACE and type(v) is PLACE[k]}
+    except (OSError, ValueError, AttributeError):
+        return {}
 
 
 def warnings(path):

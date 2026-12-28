@@ -5,15 +5,19 @@ The icon beside the clock, the overlay bar, the sensors, FPS, the recording of e
 
 - Both share `%APPDATA%\Lmonitor`: `settings.json` (the window writes it; the core only while no window is open), `sessions.db`, `core_alerts.json`.
 - The core writes down raw sessions; `lmonitor/engine/coresessions.py` works them out with the app's own code when the window sees them.
-- Named events (`Local\Lmonitor...`): `Key`, `Show`, `Slow`, `Quit` for the window; `Open`, `End` for the core. Mutexes: `LmonitorOverlay` (the core or the app without one), `Local\LmonitorWindow`.
+- Named events (`Local\Lmonitor...`): `Key`, `Look`, `Place` (`core_place.json`), `Show`, `Slow`, `Quit` for the window; `Open`, `End` for the core. Mutexes: `LmonitorOverlay` (the core or the app without one), `Local\LmonitorWindow`.
 
-**Not there yet:** the Dashboard, the graphs, the vertical bar, the frame-time line and the network on the bar; own overlay settings per game; the network count, the update check and the other background jobs;
+All looks are there (Simple, Custom, the strip, Dashboard, Graph), with a game's own settings, the key of the next look, dragging and the slide in and out. Lines and rings move with the screen's own beat, 60 pictures a second at most.
+
+**Not there yet:** the network count, the update check and the other background jobs;
 AMD / Intel graphics, AMD processors, fans other than ASUS; generated frames and PC latency; the installer.
 
 | File | What |
 |---|---|
 | `core.cpp` | the program: icon, key, window, the worker's rhythm, tests' switches |
-| `look.h` | the settings of the bar, its texts and its picture (Simple, Custom) |
+| `draw.h` | how an overlay is drawn: shapes once, only changed texts, lines that slide, rings that glide |
+| `looks.h` | the settings of the overlays and what stands where in each look |
+| `change.h` | the keys while no window is open: on / off, the next look, written into `settings.json` |
 | `sensors.h` | frames (a Windows trace of its own), graphics card, processor (PawnIO), fans |
 | `session.h` | the recording and the warnings |
 | `store.h` | JSON, zlib, SQLite (the copy in Windows) |

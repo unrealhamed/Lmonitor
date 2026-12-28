@@ -1,7 +1,11 @@
 // What the program reads. Read only, and nothing is put into a game: Windows itself says when a program hands over a picture.
 // Frames and the processor's temperature / power / clock need administrator rights; without them they stay unknown (NAN).
 #pragma once
+#include <winsock2.h>
 #include <windows.h>
+#include <ws2ipdef.h>
+#include <iphlpapi.h>
+#include <netioapi.h>
 #include <evntrace.h>
 #include <evntcons.h>
 #include <intrin.h>
@@ -126,6 +130,10 @@ struct Frames {
         }
         LeaveCriticalSection(&cs); return ok;
     }
+    template <class P> void trail(DWORD pid, double span, P& out) {       // the frames of the last `span` seconds, oldest first
+        EnterCriticalSection(&cs); Prog* p = find(pid); out.n = 0; double now = secs(); if (p) { int k = 0; while (k < p->kept && now - p->ring[(p->head - 1 - k + RING) % RING].t <= span) ++k; if (k < p->kept) ++k; for (int i = k; i-- > 0;) { Shot& s = p->ring[(p->head - 1 - i + RING) % RING]; out.add(s.t, s.ms); } } LeaveCriticalSection(&cs);
+    }
+    double worst(DWORD pid, double since) { EnterCriticalSection(&cs); Prog* p = find(pid); double w = NAN; if (p && p->kept) for (int i = 0; i < p->kept; ++i) { Shot& s = p->ring[(p->head - 1 - i + RING) % RING]; if (i && s.t < since) break; if (!(s.ms <= w)) w = s.ms; } LeaveCriticalSection(&cs); return w; }
     struct Totals { unsigned count, sync_on, sync_n; double total; };
     bool totals(DWORD pid, Totals& o, unsigned* hist = 0) {
         EnterCriticalSection(&cs); Prog* p = find(pid);
@@ -238,4 +246,18 @@ struct Fans {
         return (out[0] & 0xffff) * 100;
     }
     void poll() { cpu = one(0x00110013); gpu = one(0x00110014); }
+};
+
+// ---- the internet speed of the PC: every real adapter that is up (NetworkReader in lmonitor/engine/network.py; a VPN's traffic passes a real adapter too)
+struct Net {
+    struct A { wchar_t name[40]; ULONG64 in, out; bool up, real; }; A was[64]; int n = 0; double t = 0, down = NAN, up = NAN;
+    void poll() {
+        MIB_IF_TABLE2* m = 0; double now = secs(); if (now - t < .2 && n) return; if (GetIfTable2(&m)) { down = up = NAN; n = 0; return; } static A a[64]; int k = 0;
+        for (ULONG i = 0; i < m->NumEntries; ++i) {
+            MIB_IF_ROW2& r = m->Table[i]; if (!*r.Alias) continue; wchar_t nm[40]; wcsncpy(nm, r.Alias, 39); nm[39] = 0; wchar_t lo[40]; wcscpy(lo, nm); _wcslwr(lo); if ((!wcsncmp(lo, L"lo", 2) && wcslen(lo) <= 3) || wcsstr(lo, L"loopback")) continue;
+            int j = 0; while (j < k && wcscmp(a[j].name, nm)) ++j; bool real = r.InterfaceAndOperStatusFlags.HardwareInterface; if (j == k) { if (k == 64) continue; ++k; } else if (!((real && !a[j].real) || r.InOctets > a[j].in)) continue; wcscpy(a[j].name, nm); a[j].in = r.InOctets; a[j].out = r.OutOctets; a[j].up = r.OperStatus == IfOperStatusUp; a[j].real = real; }
+        FreeMibTable(m); double dt = now - t; bool some = false; for (int i = 0; i < k; ++i) some = some || (a[i].up && a[i].real); double d = 0, u = 0;
+        for (int i = 0; i < k; ++i) if (a[i].up && (a[i].real || !some)) for (int j = 0; j < n; ++j) if (!wcscmp(a[i].name, was[j].name)) { if (a[i].in > was[j].in) d += (a[i].in - was[j].in) / dt; if (a[i].out > was[j].out) u += (a[i].out - was[j].out) / dt; }
+        if (n) { down = d; up = u; } memcpy(was, a, sizeof(A) * k); n = k; t = now;
+    }
 };
