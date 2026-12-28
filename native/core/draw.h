@@ -108,7 +108,7 @@ struct Scene {
 // ---- one overlay window's picture
 struct Layer {
     struct Strip { unsigned* p = 0; int w = 0, h = 0; double at = -1; float top = 0; };
-    HDC mem = CreateCompatibleDC(0); HBITMAP dib = 0; Pixels px; unsigned* glass = 0; Scene on = {}; Strip strip[12]; bool stale = true, moving = false; float shown[3] = {}, topNow[12] = {}; double tw = 0, w0 = 0, wt = -1, last = 0; int l, r, t, b;
+    HDC mem = CreateCompatibleDC(0); HBITMAP dib = 0; Pixels px; unsigned* glass = 0; Scene on = {}; Strip strip[12]; bool stale = true, moving = false; float shown[3] = {}, topNow[12] = {}; double tw = 0, w0 = 0, wt = -1, last = 0; int l, r, t, b; RECT part[24]; int np = 0;      // part: the pieces that changed (25 = everything)
     static void round(GraphicsPath& p, REAL x, REAL y, REAL w, REAL h, REAL r) { if (r > h / 2) r = h / 2; if (r < .5f) { p.AddRectangle(RectF(x, y, w, h)); return; } REAL d = 2 * r; p.AddArc(x, y, d, d, 180, 90); p.AddArc(x + w - d, y, d, d, 270, 90); p.AddArc(x + w - d, y + h - d, d, d, 0, 90); p.AddArc(x, y + h - d, d, d, 90, 90); p.CloseFigure(); }
     static void setup(Graphics& g) { g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); }
     static void shape(Graphics& g, const Shape& s) {
@@ -121,7 +121,7 @@ struct Layer {
         else if (s.kind == PILL || s.kind == FRAME) { GraphicsPath p; round(p, s.x, s.y, s.w, s.h, s.r); if (s.a) { SolidBrush c((Color)s.a); g.FillPath(&c, &p); } if (s.b) { Pen o((Color)s.b, s.n); g.DrawPath(&o, &p); } }
         else if (s.kind == TRACK) { Pen o((Color)s.a, s.w); g.DrawEllipse(&o, s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r); }
     }
-    void touch(int x0, int y0, int x1, int y1) { if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > on.W) x1 = on.W; if (y1 > on.H) y1 = on.H; if (x0 < l) l = x0; if (y0 < t) t = y0; if (x1 > r) r = x1; if (y1 > b) b = y1; }
+    void touch(int x0, int y0, int x1, int y1) { if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > on.W) x1 = on.W; if (y1 > on.H) y1 = on.H; if (x1 <= x0 || y1 <= y0) return; bool in = np > 24; for (int i = 0; i < np && !in; ++i) in = part[i].left <= x0 && part[i].top <= y0 && part[i].right >= x1 && part[i].bottom >= y1; if (!in) { if (np < 24) part[np++] = {x0, y0, x1, y1}; else np = 25; } if (x0 < l) l = x0; if (y0 < t) t = y0; if (x1 > r) r = x1; if (y1 > b) b = y1; }
     void clean(int x0, int y0, int x1, int y1) { if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > on.W) x1 = on.W; if (y1 > on.H) y1 = on.H; if (x1 <= x0) return; for (int y = y0; y < y1; ++y) memcpy(px.p + y * px.step + x0, glass + y * px.step + x0, (x1 - x0) * 4); touch(x0, y0, x1, y1); }
     void box(const Text& x, int* o) { Face& f = letters.face[x.font]; o[0] = (int)floor(x.x) - 3; o[1] = (int)floor(x.base - f.asc) - 2; o[2] = (int)ceil(x.x + x.w) + 3; o[3] = (int)ceil(x.base + f.desc) + 3; }
     void write(const Text& x) {
@@ -170,7 +170,7 @@ struct Layer {
     }
     // a new scene (or the same one a moment later: s = 0). -> what has to go to the screen is in l, t, r, b
     void draw(const Scene* s, double now) {
-        double dt = now - last; last = now; l = t = 1 << 20; r = b = 0; moving = false; bool fresh[12] = {}, all = stale; static Scene old; int nold = 0;
+        double dt = now - last; last = now; l = t = 1 << 20; r = b = 0; np = 0; moving = false; bool fresh[12] = {}, all = stale; static Scene old; int nold = 0;
         if (s) {
             nold = on.nt; memcpy(old.t, on.t, sizeof on.t); all = all || s->look != on.look || s->W != on.W || s->H != on.H || s->ns != on.ns || memcmp(s->s, on.s, sizeof(Shape) * s->ns) || s->help != on.help || s->np != on.np || s->nr != on.nr;
             bool other = s->look != on.look; Points keep[12]; memcpy(keep, on.pts, sizeof keep); double was = on.glassW; on = *s; memcpy(on.pts, keep, sizeof keep);

@@ -15,6 +15,7 @@
 #include <math.h>
 #include <string.h>
 #include <wchar.h>
+#include <wctype.h>
 
 static inline double secs() { static LARGE_INTEGER f; LARGE_INTEGER q; if (!f.QuadPart) QueryPerformanceFrequency(&f); QueryPerformanceCounter(&q); return double(q.QuadPart) / double(f.QuadPart); }
 static inline ULONGLONG ft(const FILETIME& f) { return ((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime; }
@@ -202,9 +203,10 @@ struct Gpu {
 struct Processor {
     HANDLE h = 0; HRESULT(STDAPICALLTYPE* exec)(HANDLE, PCSTR, const ULONG64*, SIZE_T, PULONG64, SIZE_T, PSIZE_T) = 0;
     int tj = 0, base = 0, cores = 0; DWORD_PTR first[64]; double unit = 0, q0 = 0, t0 = 0; unsigned e0 = 0; ULONGLONG c0 = 0; HRESULT error = 0;
-    double temp = NAN, watt = NAN, clk = NAN;
+    double temp = NAN, watt = NAN, clk = NAN; bool foreign = false;      // foreign: not from Intel, these registers do not exist
     bool msr(ULONG64 r, ULONG64& v) { SIZE_T n = 0; v = 0; return h && exec(h, "ioctl_read_msr", &r, 1, &v, 1, &n) == S_OK && n == 1; }
     void open(const BYTE* blob, SIZE_T size) {
+        int id[4]; __cpuid(id, 0); foreign = id[1] != 0x756e6547; if (foreign) return;
         HMODULE m = LoadLibraryExW(L"C:\\Program Files\\PawnIO\\PawnIOLib.dll", 0, LOAD_WITH_ALTERED_SEARCH_PATH); if (!m) { error = GetLastError(); return; }
         auto op = (HRESULT(STDAPICALLTYPE*)(PHANDLE))GetProcAddress(m, "pawnio_open"); auto ld = (HRESULT(STDAPICALLTYPE*)(HANDLE, const UCHAR*, SIZE_T))GetProcAddress(m, "pawnio_load");
         exec = (decltype(exec))GetProcAddress(m, "pawnio_execute");
@@ -240,15 +242,23 @@ struct Load {
 };
 
 // ---- fans of an ASUS laptop (the same question Lmonitor asks)
-struct Fans {
-    HANDLE h = INVALID_HANDLE_VALUE; double cpu = NAN, gpu = NAN;
-    void open() { h = CreateFileW(L"\\\\.\\ATKACPI", GENERIC_READ | GENERIC_WRITE, 3, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0); }
+struct FanList {
+    struct F { wchar_t name[24]; double rpm; } f[8]; int n = 0;
+    // "CPU Fan" -> "CPU", "Fan #2" -> "#2", "GPU fan 2" -> "GPU 2": short, still telling (OverlayModel.fan_label)
+    void add(const wchar_t* name, double rpm) {
+        if (n == 8) return; wchar_t o[48]; int k = 0; auto word = [](wchar_t c) { return iswalnum(c) || c == '_'; }; for (const wchar_t* p = name; *p && k < 40; ) { if ((p == name || !word(p[-1])) && !_wcsnicmp(p, L"fan", 3)) { int l = (p[3] | 32) == 's' ? 4 : 3; if (!word(p[l])) { p += l; continue; } } if (!(*p == ' ' && (!k || o[k - 1] == ' '))) o[k++] = *p; ++p; }
+        while (k && wcschr(L" :-_", o[k - 1])) --k; o[k] = 0; wchar_t* q = o; while (*q && wcschr(L" :-_", *q)) ++q; F& x = f[n++]; memset(&x, 0, sizeof x); wcsncpy(x.name, *q ? q : name, 23); x.rpm = rpm;
+    }
+};
+struct Fans : FanList {
+    HANDLE h = INVALID_HANDLE_VALUE; bool asus = false;
+    void open() { h = CreateFileW(L"\\\\.\\ATKACPI", GENERIC_READ | GENERIC_WRITE, 3, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0); asus = isfinite(one(0x00110013)) || isfinite(one(0x00110014)); }
     double one(unsigned id) {
         unsigned in[4] = {0x53545344, 8, id, 0}, out[4] = {}; DWORD n = 0;
         if (h == INVALID_HANDLE_VALUE || !DeviceIoControl(h, 0x0022240C, in, 16, out, 16, &n, 0) || !(out[0] & 0x10000)) return NAN;
         return (out[0] & 0xffff) * 100;
     }
-    void poll() { cpu = one(0x00110013); gpu = one(0x00110014); }
+    void poll() { double c = one(0x00110013), g = one(0x00110014); n = 0; if (isfinite(c)) add(L"CPU fan", c); if (isfinite(g)) add(L"GPU fan", g); }
 };
 
 // ---- the internet speed of the PC: every real adapter that is up (NetworkReader in lmonitor/engine/network.py; a VPN's traffic passes a real adapter too)

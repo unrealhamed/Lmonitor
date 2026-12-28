@@ -100,7 +100,7 @@ class CoreSessions:
         cur = {"name": raw["game"], "start": raw["start"], "normal": rec._normal(raw["game"]), "hz": raw.get("hz") or None, "c": c, "approx": False,
                "apps": raw.get("apps") or {}, "scans": raw.get("scans") or 0, "extra": extra, "gaps": raw.get("gaps") or [], "marks": raw.get("marks") or [],
                "shift": raw.get("shift") or 0.0, "sid": None, "n": len(c["t"]), "phist": [0] * 4001, "pcount": 0, "pms": 0.0, "opt": None,
-               "acc": [raw["frames"], raw["total_ms"], cls.full(raw["hist"]), {}], "base": (0, 0.0, [0] * 4001, {}), "last": (0, 0.0), "hist": [0] * 4001}
+               "acc": [raw["frames"], raw["total_ms"], cls.full(raw["hist"]), dict(raw.get("modes") or {})], "base": (0, 0.0, [0] * 4001, {}), "last": (0, 0.0), "hist": [0] * 4001}
         cls.played(cur, frames)
         rec._save(cur, raw["end"], live=bool(raw.get("live")))
         out = keep.out

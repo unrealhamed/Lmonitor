@@ -1,8 +1,18 @@
 // Prints what the C++ program works out from made-up readings; check.py asks Lmonitor's own engine the same questions.
 #include "change.h"
 static unsigned seed = 7; static double rnd01() { seed = seed * 1103515245u + 12345u; return (seed >> 8 & 0xffff) / 65535.0; }
+static const wchar_t* NAMES[] = {L"CPU Fan", L"Fan #2", L"GPU fan 2", L"Pump Fan", L"Chassis Fan #1", L"AIO Pump", L"Fan", L"Fantasy"};
 int main(int argc, char** argv) {
     if (argc == 2 && *argv[1] == 'b') { printf("%.3f\n", battery_health()); return 0; }      // check.exe battery
+    if (argc == 2 && *argv[1] == 'f') {         // check.exe fans: the short names
+        FanList f; for (const wchar_t* n : NAMES) f.add(n, 1); for (int i = 0; i < f.n; ++i) printf("%ls\n", f.f[i].name); return 0;
+    }
+    if (argc == 2 && *argv[1] == 'l') {         // check.exe lines: what comes from the two helpers
+        static Helper h; static const char* in[] = {"name gpu AMD Radeon RX 7800 XT", "name cpu AMD Ryzen 7 7800X3D", "ready", "cpu 61.5 88.25 4825.5", "gpu 97 63.5 251.3 2430 11.2 15.98 81", "fans|CPU Fan=1210|Pump Fan=nan|GPU fan=1555", "error x"}; char b[400]; for (const char* s : in) { strcpy(b, s); Helper::line(&h, b); }
+        Gpu g; Processor p; FanList f; bool a = h.take(g), c = h.take(p), d = h.take(f); printf("%d%d%d [%s] %g %g %g %g %g %g %g | %g %g %g |", a, c, d, g.name, g.use, g.temp, g.watt, g.clk, g.used, g.total, g.hot, p.temp, p.watt, p.clk); for (int i = 0; i < f.n; ++i) printf(" %ls=%g", f.f[i].name, f.f[i].rpm); printf("\n");
+        static Kinds k; strcpy(b, "Application,ProcessID,SwapChainAddress,PresentMode,CPUStartQPCTimeInMs,FrameType,MsPCLatency"); Kinds::line(&k, b); for (int i = 0; i < 100; ++i) { snprintf(b, 400, "g.exe,5,0x1,%s,%.3f,%s,%s", i < 90 ? "Hardware Composed: Independent Flip" : "Composed: Flip", 1000 + i * 8.0, i % 2 ? "NVIDIA DLSS-FG" : "Application", i % 2 ? "NA" : "31.5"); Kinds::line(&k, b); }
+        double gen, rf, la; static float w[1024]; int n = k.take(gen, rf, la, w); printf("gen %.2f rendered %.1f latency %.1f n %d first %.1f | %s %d, %s %d\n", gen, rf, la, n, w[0], k.mode[0].name, k.mode[0].n, k.mode[1].name, k.mode[1].n); n = k.take(gen, rf, la, w); printf("empty %d %d\n", n, isnan(gen)); return 0;
+    }
     if (argc > 3) {                             // check.exe flip|next FILE GAME: the settings after the overlay's key
         wchar_t p[MAX_PATH], g[MAX_PATH]; MultiByteToWideChar(CP_UTF8, 0, argv[2], -1, p, MAX_PATH); MultiByteToWideChar(CP_UTF8, 0, argv[3], -1, g, MAX_PATH); FILE* f = _wfopen(p, L"rb"); static char ln[200000]; Buf b;
         while (fgets(ln, sizeof ln, f)) { Change::make(ln, *g == '-' ? L"" : g, *argv[1] == 'n', b); fwrite(b.p, 1, b.n, stdout); if (!b.n || b.p[b.n - 1] != '\n') printf("\n"); } return 0;

@@ -34,7 +34,7 @@ def session(n=200, menu=(), live=False, start=T0, game="Game.exe", fps=60, note=
     c["fh"] = fh
     s = {"game": game, "start": start, "end": start + 2 * n, "duration": 2.0 * n, "samples": n, "raw": 1, "shift": 0.0, "live": live, "cpu_name": "12th Gen Intel(R) Core(TM) i7-12700H",
          "gpu_name": "nvidia geforce rtx 4070 laptop gpu", "avg_fps": 1000 * count / ms, "low1": 1.0, "low01": None, "frames": count, "total_ms": ms, "scans": 3, "apps": {"x.exe": [30.0, 5 << 20, 0.0]},
-         "marks": [12.0], "gaps": [], "hz": 144, "overlay": True, "mode": "balanced", "plan": "Turbo", "windows": "26100.1", "driver": "617.42", "exe": "",
+         "marks": [12.0], "gaps": [], "hz": 144, "overlay": True, "mode": "balanced", "plan": "Turbo", "windows": "26100.1", "driver": "617.42", "exe": "", "modes": {"Hardware Composed: Independent Flip": 9, "Composed: Flip": 1},
          "hist": [x for i, v in enumerate(hist) if v for x in (i, v)]}
     if note:
         s["note"] = note
@@ -58,6 +58,7 @@ class Core(unittest.TestCase):
         self.assertEqual((s["note"], s["marks"], s["driver"], s["plan"], s["mode"], s["live"]), ("low shadows", [12.0], "617.42", "Turbo", "balanced", False))
         self.assertEqual(s["cpu_name"], "12th gen intel core i7-12700h")      # one name for one processor in every session
         self.assertTrue(s["findings"] and s["smart"])
+        self.assertEqual(s["present_modes"], {"Hardware Composed: Independent Flip": 0.9, "Composed: Flip": 0.1})
         self.assertAlmostEqual(s["avg_fps"], 60, delta=0.5)                    # the pause menu is not played time
         self.assertEqual(sum(p["secs"] for p in s["smart"]["pauses"]), 60)
         c = self.store.samples(x["id"])

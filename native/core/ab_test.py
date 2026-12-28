@@ -1,13 +1,13 @@
 """Does the core cost a game frames, or make the graphics card work more? Asked without the core's own numbers.
 
-ab_test.bat (administrator), then play. While a game is in front, every 45 s another state in a shuffled order: the core closed, the core as
-it is, without its overlay, without its sensors. Lmonitor's own reader of Windows' present queue
+ab_test.bat (administrator), then play. While a game is in front, every 45 s another state in a shuffled order: the core closed, and the
+core with each of its three ways to the screen (present.h). Lmonitor's own reader of Windows' present queue
 (Python, a trace of its own; PresentMon gives no frames on some PCs) writes every frame, nvidia-smi the graphics card.
 18 minutes or until the game is closed; three beeps say that it is over.      python ab_test.py report -> what came out"""
 import ctypes, glob, json, os, random, statistics as st, subprocess, sys, time
 from ctypes import wintypes
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "data", "ab"); CORE = os.path.join(HERE, "LmonitorCore.exe"); DATA = os.path.join(HERE, "data", "try")
-MODES = {"closed": None, "all": [], "no overlay": ["/phase", "1"], "no sensors": ["/phase", "2"]}
+MODES = {"closed": None, "software": [], "card": ["/hard"], "older way": ["/old"]}
 BLOCK, SETTLE, ROUNDS = 45, 8, 6
 NOT = {"explorer.exe", "claude.exe", "chrome.exe", "msedge.exe", "firefox.exe", "python.exe", "pythonw.exe", "windowsterminal.exe", "conhost.exe", "powershell.exe", "cmd.exe", "searchhost.exe", "lockapp.exe"}
 

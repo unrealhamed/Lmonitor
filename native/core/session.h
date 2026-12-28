@@ -2,7 +2,7 @@
 // while it runs. The same columns under the same names, so Lmonitor's own analysis can read the result (lmonitor/engine/coresessions.py works it out when the window opens).
 #pragma once
 #include "sensors.h"
-#include "store.h"
+#include "helpers.h"
 #include <powrprof.h>
 
 static bool listed(const wchar_t* name, const wchar_t* list) {      // list: "|a.exe|b.exe|"
@@ -86,7 +86,7 @@ struct Recorder {
     static const int RESUME = 300;              // s a game may be closed and still go on in the same session
     enum { T, FPS, C_USE, C_TEMP, C_CLK, C_POW, G_USE, G_TEMP, G_CLK, G_POW, VRAM, VRAM_TOTAL, RAM, AVAIL, G_PLIM, G_THERM, CORE, FG, AC, IO, FT_MED, HITCH, FRAMES, SYNC, BG, RFPS, GEN, LAT, JIT, G_HOT, KEYS };
     static const char* key(int i) { static const char* k[] = {"t","fps","c_use","c_temp","c_clk","c_pow","g_use","g_temp","g_clk","g_pow","vram","vram_total","ram","avail","g_plim","g_therm","core","fg","ac","io","ft_med","hitch","frames","sync","bg","rfps","gen","lat","jit","g_hot"}; return k[i]; }
-    Frames& fr; Gpu& gpu; Processor& chip; Store& store; Load load; Cores cores; Apps apps;
+    Frames& fr; Gpu& gpu; Processor& chip; Store& store; Load load; Cores cores; Apps apps; Kinds kinds; bool more = false;      // more: administrator, PresentMon can run
     double* rows = 0; int n = 0, cap = 0; Buf bg, fh; int *bgAt = 0, *fhAt = 0;              // one row per reading; the busy programs and the frame times (steps of 0.25 ms: how many) as text
     DWORD pid = 0, cand = 0; double since = 0, start = 0, lastFrame = 0, win = 0, io0 = 0, ioT = 0; Frames::Totals base = {}, last = {}; unsigned hist[Frames::BINS], hist0[Frames::BINS];
     wchar_t name[MAX_PATH] = L""; long long id = 0; double marks[50]; int nMarks = 0; bool safe = false; double saveMs = 0; HANDLE proc = 0; Facts facts; bool overlay = true; volatile int saved = 0;
@@ -99,8 +99,8 @@ struct Recorder {
     void fold() { for (int i = 0; i < Frames::BINS; ++i) acc[i] += hist[i] - hist0[i]; accN += last.count - base.count; accMs += last.total - base.total; base = last; memcpy(hist0, hist, sizeof hist); }
     void begin(DWORD p, double now) {
         proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, p); pid = p; FILETIME fc, fe, fk, fu; born = proc && GetProcessTimes(proc, &fc, &fe, &fk, &fu) ? ft(fc) : 0; win = secs(); ioT = 0; load.read(); cores.read(); fr.totals(p, base, hist0); last = base; memcpy(hist, hist0, sizeof hist);
-        double gap = since - leftEnd; lastFrame = now;
-        if (leftEnd && n && !wcscmp(leftName, name) && gap <= RESUME) {      // closed and opened again: the same session goes on
+        double gap = since - leftEnd; lastFrame = now; bool goes = leftEnd && n && !wcscmp(leftName, name) && gap <= RESUME; if (more) kinds.start(p, goes);
+        if (goes) {      // closed and opened again: the same session goes on
             if (nGaps < 40) gaps[nGaps++] = {fmax(0, leftEnd - start - shift), fmax(1, gap), born && born == leftBorn};      // the same launch of the game: it was Lmonitor that was closed
             shift += fmax(1, gap); return;
         }
@@ -138,7 +138,8 @@ struct Recorder {
         for (int i = 0; i < k; ++i) ++b[w[i] * 4 < Frames::BINS - 1 ? int(w[i] * 4) : Frames::BINS - 1];
         for (int i = 0; i < Frames::BINS; ++i) if (b[i]) { fh.f("%s%d,%d", one ? "" : ",", i, b[i]); b[i] = 0; one = false; }
         fh.add("]", 2);
-        if (k >= 10) {
+        static float own[1024]; int kr = more ? kinds.take(r[GEN], r[RFPS], r[LAT], own) : 0; if (kr) { k = kr; memcpy(w, own, k * sizeof *w); }      // frame generation is on: pace and hitches are those of the rendered frames
+        if (k >= 10 || (kr && k >= 5)) {
             qsort(w, k, sizeof w[0], [](const void* a, const void* b) { float x = *(float*)a, y = *(float*)b; return x < y ? -1 : x > y; });
             float med = w[k / 2]; int h = 0; for (int i = 0; i < k; ++i) h += w[i] > 2 * med; r[FT_MED] = med; r[HITCH] = h;
             if (med > 0) { int i = k / 2, j = k / 2; double d = 0; for (int c = 0; c <= k / 2; ++c) { double lo = i > 0 ? med - w[i - 1] : 1e9, hi = j < k - 1 ? w[j + 1] - med : 1e9; if (c == k / 2) break; if (lo < hi) { d = lo; --i; } else { d = hi; ++j; } } r[JIT] = d / med; }      // the middle distance from the median
@@ -171,7 +172,8 @@ struct Recorder {
         s.add("}, \"marks\": ["); for (int i = 0; i < nMarks; ++i) s.f("%s%.1f", i ? ", " : "", marks[i]);
         s.add("], \"gaps\": ["); for (int i = 0; i < nGaps; ++i) s.f("%s{\"at\": %.1f, \"secs\": %.0f, \"who\": \"%s\"}", i ? ", " : "", gaps[i].at, gaps[i].secs, gaps[i].app ? "app" : "game");
         s.f("], \"hz\": %d, \"overlay\": %s, \"mode\": \"%s\", \"plan\": ", facts.hz, facts.overlay ? "true" : "false", facts.mode); s.str(facts.plan); s.add(", \"windows\": "); s.str(facts.windows); s.add(", \"driver\": "); s.str(facts.driver); s.add(", \"exe\": "); s.str(facts.exe);
-        s.add(", \"hist\": ["); first = true; for (int i = 0; i < Frames::BINS; ++i) if (d[i]) { s.f("%s%d,%u", first ? "" : ",", i, d[i]); first = false; } s.add("]}");
+        s.add(", \"modes\": {"); for (int i = 0; i < kinds.nm; ++i) { if (i) s.add(", "); s.str(kinds.mode[i].name); s.f(": %d", kinds.mode[i].n); }
+        s.add("}, \"hist\": ["); first = true; for (int i = 0; i < Frames::BINS; ++i) if (d[i]) { s.f("%s%d,%u", first ? "" : ",", i, d[i]); first = false; } s.add("]}");
         id = store.save(id, game8, start, end - start, s, z); j.free_(); z.free_(); s.free_(); saveMs = (secs() - t0) * 1000; saved = saved + 1;
     }
     // ---- everything a session needs to go on, in a file beside the settings (as session_last.json of the app without a core)
@@ -190,7 +192,7 @@ struct Recorder {
     void forget() { leftEnd = 0; id = 0; if (!pid) n = 0; if (*keepAt) DeleteFileW(keepAt); }      // Delete my history: nothing goes on from a session that is gone; one that runs is saved as a new one
     void finish(double end) {
         if (end - start - shift >= 60 && n >= 5) save(end, false); else if (id) { store.drop(id); id = 0; }
-        leftEnd = end; wcscpy(leftName, name); leftBorn = born; if (n >= 5) keep(true); if (proc) CloseHandle(proc); proc = 0; pid = 0;
+        leftEnd = end; wcscpy(leftName, name); leftBorn = born; if (n >= 5) keep(true); if (proc) CloseHandle(proc); proc = 0; pid = 0; kinds.stop();
     }
 };
 

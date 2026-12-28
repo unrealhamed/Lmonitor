@@ -136,15 +136,15 @@ struct History { struct P { double t; float v; }; static const int N = 640; P p[
 static ARGB tone(double v, double y, double r, double d) { if (!isfinite(v)) return WHITE; v = rnd(v); return v >= d ? DARKRED : v >= r ? RED : v >= y ? YELLOW : WHITE; }
 
 struct Looks {
-    enum { FPS, FT, G_TEMP, C_TEMP, G_USE, C_USE, R_USE, G_POW, C_POW, FAN1, FAN2, SERIES };
-    Look& L; Gpu& gpu; Processor& chip; Fans& fans; Watch watch; History hist[SERIES]; Scene* S = 0; double X = 0, base = 0; bool first = true, orange = false; int fb = 0, fr = 0; double held[8] = {}, shorter[8] = {}, K = 1; double calmAt = -1e9; wchar_t calm[12][16] = {};
+    enum { FPS, FT, G_TEMP, C_TEMP, G_USE, C_USE, R_USE, G_POW, C_POW, FAN1, SERIES = FAN1 + 8 };
+    Look& L; Gpu& gpu; Processor& chip; Fans& fans; Watch watch; History hist[SERIES]; Scene* S = 0; double X = 0, base = 0; bool first = true, orange = false; int fb = 0, fr = 0; double held[8] = {}, shorter[8] = {}, K = 1; double calmAt = -1e9; wchar_t calm[SERIES][16] = {};
     Looks(Look& l, Gpu& g, Processor& c, Fans& f) : L(l), gpu(g), chip(c), fans(f) {}
     static double memUse(const Now& v) { return 100.0 * (double)(v.m.ullTotalPhys - v.m.ullAvailPhys) / fmax(1, (double)v.m.ullTotalPhys); }
 
     // ================ the bar
     double put(const wchar_t* s, ARGB c, bool bold) { double w = S->text(bold ? fb : fr, s, X, base, c); X += w; return w; }
     void item(const wchar_t* tag, ARGB c, double v, const wchar_t* f, ...) {
-        wchar_t b[40]; if (isfinite(v)) { va_list a; va_start(a, f); _vsnwprintf(b, 39, f, a); b[39] = 0; va_end(a); } else wcscpy(b, L"\x2014");
+        wchar_t b[44]; if (isfinite(v)) { va_list a; va_start(a, f); _vsnwprintf(b, 43, f, a); b[43] = 0; va_end(a); } else wcscpy(b, L"\x2014");
         if (L.simple) c = orange ? WARM : WHITE; double sp = letters.width(fr, L" "); if (!first) X += sp; first = false;
         if (tag) { put(tag, fade(L.simple ? c : WHITE, .72), false); X += sp; } put(b, c, true);
     }
@@ -161,7 +161,7 @@ struct Looks {
         else if (is("r_use")) item(0, tone(ram, 75, 90, 999), ram, L"%d%%", rnd(ram)); else if (is("r_amt")) item(0, WHITE, 1, L"%.1f/%dGB", G(double(v.m.ullTotalPhys - v.m.ullAvailPhys)), rnd(G((double)v.m.ullTotalPhys)));
         else if (is("r_swap")) { double all = double(v.m.ullTotalPageFile) - double(v.m.ullTotalPhys), used = fmax(0, all - fmax(0, double(v.m.ullAvailPageFile) - double(v.m.ullAvailPhys))); if (all > 0) item(L"swap", tone(100 * used / all, 75, 90, 999), 1, L"%d%% %.1fGB", rnd(100 * used / all), G(used)); else item(0, WHITE, 1, L"Swap off"); }
         else if (is("n_down") || is("n_up")) { wchar_t b[24]; speed(is("n_down") ? v.down : v.up, L.bits, b); item(is("n_down") ? L"\x2193" : L"\x2191", WHITE, 1, L"%ls", b); }
-        else if (is("fans")) { if (!isfinite(fans.cpu) && !isfinite(fans.gpu)) item(0, WHITE, NAN, L""); else { wchar_t b[40]; int k2 = swprintf(b, 40, isfinite(fans.cpu) ? L"CPU %.0f" : L"CPU \x2014", fans.cpu); swprintf(b + k2, 40 - k2, isfinite(fans.gpu) ? L" \x00b7 GPU %.0f rpm" : L" \x00b7 GPU \x2014 rpm", fans.gpu); item(0, WHITE, 1, L"%ls", b); } }
+        else if (is("fans")) { if (!fans.n) item(0, WHITE, NAN, L""); else { wchar_t b[44]; int k2 = 0; b[0] = 0; for (int i = 0; i < fans.n && k2 < 36; ++i) { int q = isfinite(fans.f[i].rpm) ? _snwprintf(b + k2, 43 - k2, L"%ls%ls %.0f", i ? L" \x00b7 " : L"", fans.f[i].name, fans.f[i].rpm) : _snwprintf(b + k2, 43 - k2, L"%ls%ls \x2014", i ? L" \x00b7 " : L"", fans.f[i].name); k2 = q < 0 ? 43 : k2 + q; } b[43] = 0; if (k2 < 39) wcscat(b, L" rpm"); item(0, WHITE, 1, L"%ls", b); } }
     }
     ARGB color(const char* n) { return *n == 'G' ? L.gpu : *n == 'C' ? L.cpu : *n == 'R' ? 0xffb0b0b0 : *n == 'N' ? 0xff5ac8fa : n[1] == 'A' ? 0xff3fd0c2 : WHITE; }
     void line(Plot& p, const Points& f, double at, double mark, bool soft, double lw, ARGB c) {      // the frame time of the last two seconds (FrameGraph.qml)
@@ -228,20 +228,21 @@ struct Looks {
         static const ARGB col[7][6] = {{0x35d6ff, 0xff4fd8, 0x39ff88, 0xffe14d, 0x9b7bff, 0xff8a3d}, {0x7dff3a, 0xd4ff3a, 0x3affb0, 0x3ad7ff, 0xfffb3a, 0xa3ff8a}, {0xff3a4f, 0xff8a3d, 0xffd23a, 0xff5ca8, 0xff6f6f, 0xffb38a}, {0xb06bff, 0xff6bd5, 0x6b8cff, 0x6bf0ff, 0xe0a3ff, 0x8a6bff}, {0x8fd8ff, 0xc8ecff, 0x7fffe0, 0xa8b8ff, 0xe6f6ff, 0x6fc0ff}, {0xffc83a, 0xff9a3a, 0xfff07a, 0xffdf9a, 0xffb35c, 0xe8d27a}, {0xffffff, 0xd0d0d8, 0xa8a8b4, 0xffffff, 0xd0d0d8, 0xa8a8b4}};
         static const wchar_t* title[] = {L"FPS", L"Frame time", L"GPU temp", L"CPU temp", L"GPU usage", L"CPU usage", L"RAM usage", L"GPU power", L"CPU power", L"Fans"}; static const wchar_t* unit[] = {L"", L"ms", L"\x00b0""C", L"\x00b0""C", L"%", L"%", L"%", L"W", L"W", L"rpm"};
         int ft = letters.font(L"Segoe UI Variable Text", P(12), 700), fnum = letters.font(L"Bahnschrift", P(19), 700), fu = letters.font(L"Bahnschrift", P(12), 400); double sec = L.hudSecs ? L.hudSecs : 6, period = L.hudSecs ? 1 : v.game ? .125 : .25;
-        double now[SERIES] = {v.fps, v.ms, gpu.temp, chip.temp, gpu.use, v.cpu, memUse(v), gpu.watt, chip.watt, fans.cpu, fans.gpu}; bool turn = at - calmAt >= .95; if (turn) calmAt = at;      // the numbers once a second, all together; FPS and frame time are the bar's
+        double now[SERIES] = {v.fps, v.ms, gpu.temp, chip.temp, gpu.use, v.cpu, memUse(v), gpu.watt, chip.watt}; for (int i = 0; i < 8; ++i) now[FAN1 + i] = i < fans.n ? fans.f[i].rpm : NAN; bool turn = at - calmAt >= .95; if (turn) calmAt = at;      // the numbers once a second, all together; FPS and frame time are the bar's
         for (int i = 0; i < SERIES; ++i) if (turn || i < 2 || !*calm[i] || !isfinite(now[i])) swprintf(calm[i], 16, !isfinite(now[i]) ? L"\x2014" : i == FT ? L"%.1f" : L"%.0f", now[i]);
         char part[6] = {}; int np = 0; auto kind = [](const char* q) { return !strcmp(q, "fps") || !strcmp(q, "ft") ? 'f' : !strcmp(q, "fans") ? 'x' : *q; }; for (int i = 0; i < L.nh; ++i) if (!strchr(part, kind(L.hi[i]))) part[np++] = kind(L.hi[i]);
         for (int q = 0; q < np; ++q) {
             int rows = 0; for (int i = 0; i < L.nh; ++i) rows += kind(L.hi[i]) == part[q]; if (part[q] == 'x') rows = 2; double h = rows * row + 2 * pad, r = fmin(h / 2, P(18)); s.shape(SHADOW, m, y, w, h, r, fade(0, .05 * edge), 0, k); s.shape(GLASS, m, y, w, h, r, rnd(255 * L.hudA), fade(WHITE, .13 * edge)); double ry = y + pad;
-            bool two = isfinite(fans.cpu) && isfinite(fans.gpu);
             for (int i = 0; i < L.nh; ++i) if (kind(L.hi[i]) == part[q]) {
-                int id = series(L.hi[i]), lines = id == FAN1 ? 2 : 1, tall = id == FAN1 && !two ? 2 * row : row; if (id == FAN1 && !two) lines = 1;
+                int id = series(L.hi[i]); bool each = id == FAN1 && fans.n > 1 && fans.n < 4; int lines = each ? fans.n : 1; double tall = id == FAN1 ? 2.0 * row / lines : row;
                 for (int j = 0; j < lines; ++j) {
-                    int e = id == FAN1 ? (two ? FAN1 + j : isfinite(fans.gpu) ? FAN2 : FAN1) : id; ARGB c = 0xff000000 | col[L.theme][(i + (two ? j : 0)) % 6]; double cy = ry + tall / 2.0; s.text(ft, id == FAN1 && two ? j ? L"Fan GPU" : L"Fan CPU" : title[id], m + P(14), s.middle(ft, cy), fade(WHITE, .62));
-                    const wchar_t* num = calm[e]; bool none = *num == 0x2014; wchar_t un[8]; swprintf(un, 8, none || !*unit[id] ? L"" : id >= 2 && id <= 6 ? L"%ls" : L" %ls", unit[id]); double ue = m + w - P(14), uw = letters.width(fu, un), nb = s.middle(fnum, cy); s.text(fu, un, ue - uw, nb, c); s.text(fnum, num, ue - uw - letters.width(fnum, num), nb, none ? fade(WHITE, .5) : WHITE);
-                    double ph = fmin(P(20), tall - P(4)); Plot& p = s.plot(m + P(102), cy - ph / 2, P(94), ph); Points& pt = s.pts[s.np - 1]; History& H = hist[e]; bool slow = e == C_TEMP || e == C_POW || e >= FAN1; p.sec = sec; p.at = at; p.room = period * 2.5; p.late = L.hudSecs ? 2.5 : period * 1.5 + .06 + (slow ? busy && 0 ? 2.4 : 1.1 : 0); p.inset = 1.5; p.lw = float(1.6 * k); p.soft = true; p.nl = 1;
-                    double top = 0, from = at - sec - p.late - 1.5, joint = L.hudSecs ? 3.5 : 2.5, before = -1; for (int z = H.first(); z < H.n; ++z) { const History::P& a = H.at(z); if (a.t < from) continue; if (before > 0 && a.t - before > joint) pt.add(a.t, NAN); pt.add(a.t, a.v); before = a.t; if (a.t > at - sec && a.v > top) top = a.v; }
-                    p.line[0] = {c, 0, pt.n}; p.top = id == FAN1 ? (float)fmax(laptop ? 6000 : 3000, ceil(top / 1000) * 1000) : id >= G_TEMP && id <= R_USE ? 100 : nice(top, id == FPS ? 60 : id == FT ? 20 : id == G_POW ? 40 : 30); ry += tall;
+                    int e = id + j; ARGB c = 0xff000000 | col[L.theme][(i + j) % 6]; double cy = ry + tall / 2.0; wchar_t fanTitle[32]; if (each) _snwprintf(fanTitle, 31, L"Fan %ls", fans.f[j].name), fanTitle[31] = 0; s.text(ft, each ? fanTitle : title[id], m + P(14), s.middle(ft, cy), fade(WHITE, .62));
+                    const wchar_t* num = calm[e]; if (id == FAN1 && !each) for (int z = 1; z < fans.n; ++z) if (isfinite(fans.f[z].rpm) && !(fans.f[z].rpm <= (isfinite(fans.f[e - FAN1].rpm) ? fans.f[e - FAN1].rpm : -1))) num = calm[e = FAN1 + z];      // many fans: one chart with all of them, the fastest one's speed
+                    bool none = *num == 0x2014; wchar_t un[8]; swprintf(un, 8, none || !*unit[id] ? L"" : id >= 2 && id <= 6 ? L"%ls" : L" %ls", unit[id]); double ue = m + w - P(14), uw = letters.width(fu, un), nb = s.middle(fnum, cy); s.text(fu, un, ue - uw, nb, c); s.text(fnum, num, ue - uw - letters.width(fnum, num), nb, none ? fade(WHITE, .5) : WHITE);
+                    double ph = fmin(P(20), tall - P(4)); Plot& p = s.plot(m + P(102), cy - ph / 2, P(94), ph); Points& pt = s.pts[s.np - 1]; bool slow = e == C_TEMP || e == C_POW || e >= FAN1; p.sec = sec; p.at = at; p.room = period * 2.5; p.late = L.hudSecs ? 2.5 : period * 1.5 + .06 + (slow ? busy && 0 ? 2.4 : 1.1 : 0); p.inset = 1.5; p.lw = float(1.6 * k); p.soft = true; p.nl = 1; int many = id == FAN1 && !each ? fans.n < 4 ? fans.n : 4 : 1;
+                    double top = 0, from = at - sec - p.late - 1.5, joint = L.hudSecs ? 3.5 : 2.5; p.nl = 0;
+                    for (int m2 = 0; m2 < (many ? many : 1); ++m2) { History& H = hist[many > 1 ? FAN1 + m2 : e]; int f0 = pt.n; double before = -1; for (int z = H.first(); z < H.n; ++z) { const History::P& a = H.at(z); if (a.t < from) continue; if (before > 0 && a.t - before > joint) pt.add(a.t, NAN); pt.add(a.t, a.v); before = a.t; if (a.t > at - sec && a.v > top) top = a.v; } p.line[p.nl++] = {many > 1 ? 0xff000000 | col[L.theme][(i + m2) % 6] : c, f0, pt.n - f0}; }
+                    p.top = id == FAN1 ? (float)fmax(laptop ? 6000 : 3000, ceil(top / 1000) * 1000) : id >= G_TEMP && id <= R_USE ? 100 : nice(top, id == FPS ? 60 : id == FT ? 20 : id == G_POW ? 40 : 30); ry += tall;
                 }
             }
             y += h + gap;

@@ -13,8 +13,12 @@ It also counts the internet traffic (`netmeter.db`), warns about a worn battery,
 Rare jobs are done by the app's own code without a window (`Lmonitor.exe --job`, `lmonitor/jobs.py`): the signed update check, the daily check of the PC, the reminder of the cooling test; the core starts it three minutes after itself and every three hours, never while a game runs or a window is open, and tells what it found (`core_news.json`).
 A mandatory update: the overlays go and the window opens; only the window checks the signature and installs.
 
-**Not there yet:**
-AMD / Intel graphics, AMD processors, fans other than ASUS; generated frames and PC latency; the installer.
+**Other hardware:** the core reads NVIDIA cards (NVML), Intel processors and ASUS laptops' fans itself. For everything else it starts `LmonitorSensors.exe` (`native/helper`, C#): the
+app's own sensor library with the app's own rules, only for the missing parts and only while they are wanted; it ends with the core. Tried here with NVIDIA through it (`/helper`), **not** on an AMD or Intel card or an AMD processor.
+**Frames:** FPS is the core's own (Windows' trace). While a game is recorded PresentMon runs beside it for generated frames, the PC latency and how Windows shows the game; where it gets nothing for a minute it is ended.
+**To the screen** (`present.h`): DirectComposition with a flip swap chain on Windows' software driver (35 MB; with the card's driver 85 MB: `/hard`); `UpdateLayeredWindow` (`/old`) only where that fails. Which way costs a game the fewest frames: `ab_test.bat`, still to be run.
+
+**Not there yet:** the installer.
 
 | File | What |
 |---|---|
@@ -24,12 +28,14 @@ AMD / Intel graphics, AMD processors, fans other than ASUS; generated frames and
 | `change.h` | the keys while no window is open: on / off, the next look, written into `settings.json` |
 | `sensors.h` | frames (a Windows trace of its own), graphics card, processor (PawnIO), fans |
 | `session.h` | the recording and the warnings |
+| `present.h` | the finished picture to the screen |
+| `helpers.h` | LmonitorSensors.exe and PresentMon.exe beside the core |
 | `store.h` | JSON, zlib, SQLite (the copy in Windows) |
 | `check.cpp`, `check.py` | the C++ results against Lmonitor's own engine, with made-up readings |
 | `compare.py`, `start_test.bat` | the fair test of 2026-12-29 (with the sample of commit d43e6ad) |
 
 `IntelMSR.bin` is not in git: it is the resource `LibreHardwareMonitor.Resources.PawnIo.IntelMSR.bin` of `third_party/LibreHardwareMonitorLib.dll`.
-Build with Zig's compiler: `sh build.sh path/to/zig.exe` (the version comes from `AppInfo.VERSION`).
+`native/helper/build.sh` builds the helper with the C# compiler that is part of Windows. Build the core with Zig's compiler: `sh build.sh path/to/zig.exe` (the version comes from `AppInfo.VERSION`).
 
 ## The fair test
 Pass marks, set before: private memory at most a quarter of the app's (with its helper PresentMon), processor at most half, the same numbers.
