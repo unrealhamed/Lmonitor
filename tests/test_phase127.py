@@ -98,6 +98,54 @@ class Core(unittest.TestCase):
         CoreSessions.adopt(self.store)
         self.assertEqual(self.store.every()[0]["summary"]["note"], '"raw": 1')
 
+    def job(self, code):
+        """Runs code with the rare jobs of the core on a settings folder of its own."""
+        os.makedirs(os.path.join(self.dir, "Lmonitor"), exist_ok=True)
+        r = subprocess.run([sys.executable, "-c", "import json, os, time\nfrom lmonitor import jobs, updater\nfrom lmonitor.engine import AppInfo, Paths, Settings\n" + code], cwd=ROOT, capture_output=True, text=True,
+                           env=dict(os.environ, APPDATA=self.dir, PYTHONPATH=os.pathsep.join([ROOT, os.path.join(ROOT, "tests", "stubs")])))
+        self.assertIn("fine", r.stdout, r.stderr[-1500:])
+
+    def test_a_new_version_is_told_and_a_mandatory_one_kept(self):
+        self.job("""
+doc = {"payload": "x", "signature": "y"}
+assert jobs.update(lambda v: None) == ""
+assert jobs.update(lambda v: {"version": "9.1", "mandatory": False}) == "9.1" and Settings().data["mandatory_manifest"] is None
+assert jobs.update(lambda v: {"version": "9.2", "mandatory": True, "manifest": doc}) == "9.2" and Settings().data["mandatory_manifest"] == doc
+def gone(v): raise OSError("no internet")
+try: jobs.update(gone)
+except OSError: pass
+assert Settings().data["mandatory_manifest"] == doc          # no connection: what was known stays
+updater.verify_manifest = lambda d, key=None: {"version": "9.2", "mandatory": True}
+assert jobs.update(lambda v: {"version": "9.2"}) == "9.2" and Settings().data["mandatory_manifest"] == doc      # its signed file could not be read this time
+assert jobs.update(lambda v: {"version": "9.3", "mandatory": False, "manifest": doc}) == "9.3" and Settings().data["mandatory_manifest"] is None
+assert jobs.update(lambda v: None) == ""
+print("fine")""")
+
+    def test_reminder_and_daily_check(self):
+        self.job("""
+now = 2e9
+assert not jobs.cooling(now, [])                                # off by default
+jobs.keep(cool_remind=True)
+assert not jobs.cooling(now, [{"when": now - 5}])
+assert jobs.cooling(now, [{"when": now - 100 * 86400}]) and Settings().data["cool_reminded"] == int(now)
+assert not jobs.cooling(now + 60, [])
+class R:
+    when, running, n = None, False, 0
+    def start(self): self.n += 1
+r = R()
+assert jobs.scan(now, r) and r.n == 1 and Settings().data["scan_ver"] == AppInfo.VERSION
+r.when = now
+assert not jobs.scan(now + 3600, r) and jobs.scan(now + 90000, r) and r.n == 2
+jobs.keep(scan_ver="1.0")
+assert jobs.scan(now + 60, r)                                   # once after an update
+print("fine")""")
+
+    def test_a_job_does_not_load_the_window(self):
+        self.job("""
+import sys
+assert not [m for m in sys.modules if m.startswith("PySide6")]
+print("fine")""")
+
     def test_a_dragged_overlay(self):
         from lmonitor import core
         p = os.path.join(self.dir, "core_place.json")

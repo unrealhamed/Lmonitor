@@ -18,10 +18,14 @@
 __asm__(".section .rdata,\"dr\"\n.globl msr_bin\nmsr_bin:\n.incbin \"IntelMSR.bin\"\n.globl msr_end\nmsr_end:\n.byte 0\n.text\n");
 extern "C" const BYTE msr_bin[], msr_end[];
 static Frames frames; static Gpu gpu; static Processor chip; static Fans fans; static Net net; static Store store; static Alerts alerts; static Look look; static FILE* logf_ = 0; static char cpuName[80] = ""; static bool laptop;
-static HWND win; static HANDLE wake, worker, pacer, uiThread, moving, evKey, evLook, evPlace, evShow, evSlow, evQuit, evOpen, evBye; static CRITICAL_SECTION view;      // win: takes the messages, never seen; view: the look and the scenes that wait to be drawn
-static volatile bool stop_ = false, markWanted = false; static volatile int warned = -1; static volatile LONG beatWaits = 0; static bool quiet, fake, tests, sample; static wchar_t* shotTo = 0; static int lasts = 0;
+static HWND win; static HANDLE wake, worker, pacer, uiThread, moving, evKey, evLook, evPlace, evShow, evSlow, evQuit, evOpen, evBye, evForget; static CRITICAL_SECTION view;      // win: takes the messages, never seen; view: the look and the scenes that wait to be drawn
+static volatile bool stop_ = false, markWanted = false, dark = false, resting = false, blocked = false, playing = false;      // dark: the screen is off; resting: and until 1.5 s after it is back; blocked: a mandatory update waits
+#ifndef CORE_VERSION
+#define CORE_VERSION "0"
+#endif
+ static volatile int warned = -1; static volatile LONG beatWaits = 0; static bool quiet, fake, tests, sample; static wchar_t* shotTo = 0; static int lasts = 0;
 static wchar_t dir[MAX_PATH], cfg[MAX_PATH], command[2 * MAX_PATH], gameNow[MAX_PATH] = L"";
-enum { DRAW = WM_APP, WARN, TRAY, BEAT };
+enum { DRAW = WM_APP, WARN, TRAY, BEAT, BLOCK };
 static double spent(HANDLE t) { FILETIME a, b, k, u; return GetThreadTimes(t, &a, &b, &k, &u) ? (ft(k) + ft(u)) / 1e4 : 0; }
 static const wchar_t* named(const wchar_t* what) { static wchar_t b[4][64]; static int i; wchar_t* s = b[i++ & 3]; _snwprintf(s, 63, L"Local\\Lmonitor%ls%ls", what, tests ? L"Dev" : L""); return s; }
 static bool window_open() { HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, named(L"Window")); if (m) CloseHandle(m); return m != 0; }
@@ -30,7 +34,7 @@ static bool window_open() { HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, named(L"Wi
 static void take_settings(bool now) {
     static FILETIME was = {}; WIN32_FILE_ATTRIBUTE_DATA a = {}; GetFileAttributesExW(cfg, GetFileExInfoStandard, &a);
     if (!now && !CompareFileTime(&a.ftLastWriteTime, &was)) return; was = a.ftLastWriteTime; char* t = load(cfg); if (!t && a.ftLastWriteTime.dwHighDateTime) { Sleep(50); t = load(cfg); }
-    Look n; n.read(t, gameNow, alerts, cpuName, gpu.name); free(t); EnterCriticalSection(&view); look = n; LeaveCriticalSection(&view); SetEvent(wake);
+    Look n; n.read(t, gameNow, alerts, cpuName, gpu.name); bool wait = t && update_waits(Json{Json::ws(t)}.get("mandatory_manifest"), CORE_VERSION); free(t); if (wait != blocked) { blocked = wait; if (wait) PostMessageW(win, BLOCK, 0, 0); } EnterCriticalSection(&view); look = n; LeaveCriticalSection(&view); SetEvent(wake);
 }
 static void change(bool next) {                 // the overlay's key, or the key of the next look
     if (window_open()) { SetEvent(next ? evLook : evKey); return; }
@@ -39,7 +43,7 @@ static void change(bool next) {                 // the overlay's key, or the key
 
 // ---- the warnings are kept for the window (the Hardware page shows the last ones)
 static void keep_warning(int i) {
-    static const char* key[] = {"cpu_hot", "gpu_hot", "gpu_throttle", "cpu_jump", "gpu_jump", "vram_full", "ram_full", "disk_full", "fps_drop"}; static struct { int i; double t; } last[20]; static int n = 0;
+    static const char* key[] = {"cpu_hot", "gpu_hot", "gpu_throttle", "cpu_jump", "gpu_jump", "vram_full", "ram_full", "disk_full", "batt_worn", "fps_drop"}; static struct { int i; double t; } last[20]; static int n = 0;
     memmove(last + 1, last, sizeof last - sizeof *last); last[0] = {i, epoch()}; if (n < 20) ++n;
     Buf b; b.add("["); for (int k = 0; k < n; ++k) b.f("%s[\"%s\", %.1f]", k ? ", " : "", key[last[k].i], last[k].t); b.add("]"); wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls\\core_alerts.json", dir); write_whole(p, b); b.free_();
 }
@@ -60,13 +64,19 @@ static void hand_over(Over& o, const Place& p) {      // the finished scene goes
 }
 static double wave(double t, double sh) { return .5 * sin(6.3 * (1.3 * t + sh)) + .28 * sin(6.3 * (3.4 * t + 2.1 * sh)) + .14 * sin(6.3 * (8.7 * t + .7 * sh)) + .08 * sin(6.3 * (19.1 * t + sh)); }
 static DWORD WINAPI work(void*) {
+    static Meter meter; { wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls\\netmeter.db", dir); meter.init(p); } double tNet = 0, tBatt = 0;
     Recorder& rec = *new Recorder(frames, gpu, chip, store); Looks& looks = *new Looks(look, gpu, chip, fans); Load load_, all, fast; Now v = {}; v.fps = v.avg = v.low = v.ms = v.down = v.up = NAN; load_.read(); all.read(); fast.read(); Calm calm; Points trail; double raw = NAN, fastWas = NAN; bool batt = laptop;
+    _snwprintf(rec.keepAt, MAX_PATH - 1, L"%ls\\core_last.bin", dir); rec.keep(false);
     double tGpu = 0, tCpu = 0, tSys = 0, tRec = 0, tLog = 0, tAlert = 0, tLook = 0, tCfg = 0, tBar = 0, tHud = 0, tFast = 0, tFan = 0, tHudWas = 0; wchar_t nm[MAX_PATH]; DWORD follow = 0, calmOf = 0;
     for (auto& o : over) { o.next = (Scene*)calloc(1, sizeof(Scene)); o.spare = (Scene*)calloc(1, sizeof(Scene)); }
     while (!stop_) {
         double t = secs(); DWORD f = front(); bool game = false, rt;
         if (t - tCfg >= .45) { tCfg = t; const wchar_t* g = rec.pid ? rec.name : L""; bool other = wcscmp(g, gameNow); if (other) wcscpy(gameNow, g); take_settings(other && look.profiles); }
-        Look& L = look; bool bar = L.on, hud = L.hudOn, shown = bar || hud; rt = hud && !L.hudSecs; rec.overlay = shown;
+        if (WaitForSingleObject(evForget, 0) == WAIT_OBJECT_0) { rec.forget(); meter.nw = 0; }
+        if (t - tNet >= 60 || !tNet) { tNet = t; meter.tick(epoch(), window_open() ? 60 : 300); }      // (the window reads the file: a minute old at most)
+        if (laptop && (t - tBatt >= 6 * 3600 || !tBatt)) { tBatt = t; alerts.health = battery_health(); }
+        playing = rec.pid != 0; if (resting && !rec.pid) { over[0].want = over[1].want = false; WaitForSingleObject(wake, 2000); continue; }      // a dark screen and no game: nothing is read
+        Look& L = look; bool may = !blocked && !resting, bar = L.on && may, hud = L.hudOn && may, shown = bar || hud; rt = hud && !L.hudSecs; rec.overlay = shown;
         if (f != follow && t - tLook >= .5) {
             tLook = t; if (rec.game(f, nm)) follow = f;
             bool ac = L.careful && exe_of(f, nm, MAX_PATH) && listed(nm, ANTICHEAT); if (ac && !rec.safe) { rec.safe = true; chip.close(); }      // safe mode, as in the app: the driver is let go, other programs are not looked at
@@ -99,7 +109,7 @@ static DWORD WINAPI work(void*) {
         }
         double due = t + (shown ? .5 : rec.pid ? 2.0 : .5 * slow); if (bar) due = fmin(due, tBar + every); if (hud) due = fmin(due, tHud + hp); double left = due - secs(); WaitForSingleObject(wake, left > .005 ? DWORD(left * 1000) : 5);
     }
-    if (rec.pid) rec.finish(epoch());
+    if (rec.pid) rec.finish(epoch()); meter.tick(epoch(), 0);
     return 0;
 }
 // ---- the beat: while something moves, a picture with every refresh of the screen, 60 a second at most (qt/pace.py)
@@ -193,6 +203,20 @@ static void open_window(const wchar_t* page = 0) {
     STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &si, &pi)) { AllowSetForegroundWindow(pi.dwProcessId); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
     else if (logf_) fprintf(logf_, "window: error %lu\n", (unsigned long)GetLastError());
 }
+// ---- rare jobs: the app's own code does them (lmonitor/jobs.py), without a window, for a few seconds: is there a new version, the daily check of the PC,
+// the reminder of the cooling test. Three minutes after the start and then every three hours; never while a game runs or a window is open (it does them itself).
+static HANDLE job = 0;
+static void balloon(const wchar_t* title, const wchar_t* text, DWORD kind);
+static void news() {                            // what the job found out
+    wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls\\core_news.json", dir); char* t = load(p); if (!t) return; DeleteFileW(p); Json j{Json::ws(t)}; wchar_t v[24] = L"", b[200]; static wchar_t told[24] = L""; wide(j.get("update"), v, 24); bool fa = look.fa;
+    if (j.get("cool").yes(false)) balloon(fa ? L"وقت آزمون خنک‌کننده است" : L"Time for a cooling test", fa ? L"سه ماه گذشته است. یک آزمون تازه نشان می‌دهد کامپیوترت هنوز به همان خنکی می‌ماند یا نه." : L"Three months have passed. A new test shows whether this PC still stays as cool.", NIIF_INFO);
+    if (*v && wcscmp(v, told)) { wcscpy(told, v); _snwprintf(b, 199, fa ? L"نسخه‌ی جدید %ls آماده است. برای نصب، Lmonitor را باز کن." : L"The new version %ls is ready. Open Lmonitor to install it.", v); balloon(L"Lmonitor", b, NIIF_INFO); } free(t);
+}
+static void jobs() {                            // twice a second
+    static double due = secs() + (tests ? 8 : 180); if (job) { if (WaitForSingleObject(job, 0) != WAIT_OBJECT_0) return; CloseHandle(job); job = 0; news(); return; }
+    if (secs() < due || playing || dark || window_open()) return; due = secs() + 3 * 3600; wchar_t c[2 * MAX_PATH]; const wchar_t* at = wcsstr(command, L"--window"); if (!at) return; int k = int(at - command); wcsncpy(c, command, k); wcscpy(c + k, L"--job"); wcscat(c, at + 8);
+    STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, 0, 0, &si, &pi)) { CloseHandle(pi.hThread); job = pi.hProcess; }
+}
 // ---- the icon beside the clock
 static NOTIFYICONDATAW ic = {}; static UINT taskbar;
 static void icon() { ic.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; Shell_NotifyIconW(NIM_ADD, &ic); }
@@ -211,6 +235,13 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     static bool k0, m0, was, told;
     if (m == DRAW) { step(false); return 0; }
     if (m == BEAT) { InterlockedExchange(&beatWaits, 0); step(true); return 0; }
+    if (m == BLOCK) { for (auto& o : over) o.want = false; step(true); open_window(); return 0; }
+    if (m == WM_POWERBROADCAST) {               // the screen went off or on again (qt/screenpower.py)
+        auto* p = (POWERBROADCAST_SETTING*)l; static const GUID screen = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
+        if (w == PBT_POWERSETTINGCHANGE && p && !memcmp(&p->PowerSetting, &screen, sizeof screen)) { bool off = *(DWORD*)p->Data == 0; if (off != dark) { dark = off; if (off) { KillTimer(h, 4); resting = true; for (auto& o : over) { o.want = false; o.state = 0; o.r = 0; ShowWindow(o.h, SW_HIDE); } } else SetTimer(h, 4, 1500, 0); SetEvent(wake); } }
+        return TRUE;
+    }
+    if (m == WM_TIMER && w == 4) { KillTimer(h, 4); resting = false; for (auto& o : over) o.lay.stale = true; SetEvent(wake); return 0; }
     if (m == WARN) { int i = warned; if (i >= 0) balloon(look.fa ? Alerts::rule(i)->title : Alerts::rule(i)->entitle, look.fa ? Alerts::rule(i)->tip : Alerts::rule(i)->entip, NIIF_WARNING); return 0; }
     if (m == TRAY) { if (LOWORD(l) == WM_RBUTTONUP) menu(); else if (LOWORD(l) == WM_LBUTTONUP) open_window(); return 0; }
     if (m == taskbar && taskbar) { icon(); return 0; }      // Explorer was started again
@@ -218,10 +249,10 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_TIMER && w == 3) { KillTimer(h, 3); take_settings(true); for (auto& o : over) o.lay.stale = true; return 0; }
     if (m == WM_TIMER && w == 2) { DestroyWindow(h); return 0; }
     if (m == WM_TIMER) {                        // the overlay's key (with Ctrl: the next look) and the player's own mark
-        bool k = look.key.down(), mk = look.mark.down(); if (k && !k0 && !look.key.foreign()) change(look.look.vk && look.look.down()); if (mk && !m0 && !look.mark.foreign()) markWanted = true; k0 = k; m0 = mk; stay_on_top(); grab_check();
+        bool k = look.key.down(), mk = look.mark.down(); if (k && !k0 && !look.key.foreign() && !blocked && !dark) change(look.look.vk && look.look.down()); if (mk && !m0 && !look.mark.foreign()) markWanted = true; k0 = k; m0 = mk; stay_on_top(); grab_check();
         static int beat = 0; if (++beat % 10 == 0) {      // twice a second: someone asked from outside, or the window was just closed
             if (WaitForSingleObject(evQuit, 0) == WAIT_OBJECT_0) { DestroyWindow(h); return 0; }
-            if (WaitForSingleObject(evOpen, 0) == WAIT_OBJECT_0) open_window();
+            jobs(); if (WaitForSingleObject(evOpen, 0) == WAIT_OBJECT_0) open_window();
             bool open = window_open(); if (was && !open && !told) { told = true; balloon(L"Lmonitor", look.fa ? L"Lmonitor همین‌جا روشن است. برای باز کردن روی آیکون بزن و برای خروج راست‌کلیک کن." : L"Lmonitor is still on, here. Click the icon to open it. Right-click to exit.", NIIF_INFO); } was = open;
         }
         return 0;
@@ -241,7 +272,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     }
     if ((fake || sample) && !tests) return 2;               // made-up numbers never go into the real sessions
     wcscat(dir, L"\\Lmonitor"); CreateDirectoryW(dir, 0); _snwprintf(cfg, MAX_PATH - 1, L"%ls\\settings.json", dir);
-    evKey = CreateEventW(0, FALSE, FALSE, named(L"Key")); evShow = CreateEventW(0, FALSE, FALSE, named(L"Show")); evLook = CreateEventW(0, FALSE, FALSE, named(L"Look")); evPlace = CreateEventW(0, FALSE, FALSE, named(L"Place")); evSlow = CreateEventW(0, FALSE, FALSE, named(L"Slow")); evQuit = CreateEventW(0, FALSE, FALSE, named(L"End")); evOpen = CreateEventW(0, FALSE, FALSE, named(L"Open")); evBye = CreateEventW(0, FALSE, FALSE, named(L"Quit"));
+    evKey = CreateEventW(0, FALSE, FALSE, named(L"Key")); evShow = CreateEventW(0, FALSE, FALSE, named(L"Show")); evLook = CreateEventW(0, FALSE, FALSE, named(L"Look")); evPlace = CreateEventW(0, FALSE, FALSE, named(L"Place")); evSlow = CreateEventW(0, FALSE, FALSE, named(L"Slow")); evQuit = CreateEventW(0, FALSE, FALSE, named(L"End")); evOpen = CreateEventW(0, FALSE, FALSE, named(L"Open")); evForget = CreateEventW(0, FALSE, FALSE, named(L"Forget")); evBye = CreateEventW(0, FALSE, FALSE, named(L"Quit"));
     CreateMutexW(0, FALSE, tests ? L"LmonitorCoreDev" : L"LmonitorOverlay");      // the name the app without a core uses: only one of them records and draws
     if (GetLastError() == ERROR_ALREADY_EXISTS) { if (quit) SetEvent(evQuit); else if (!startup) SetEvent(evOpen); return 0; }
     if (quit) return 0;
@@ -256,7 +287,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     for (int i = 0; i < 2; ++i) over[i].h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, k2.lpszClassName, i ? L"Lmonitor graph overlay" : L"Lmonitor overlay", WS_POPUP, 0, 0, 1, 1, 0, 0, hi, 0);
     if (taskbar) ChangeWindowMessageFilterEx(win, taskbar, MSGFLT_ALLOW, 0);
     if (lasts) SetTimer(win, 2, lasts * 1000, 0);
-    ic.cbSize = sizeof ic; ic.hWnd = win; ic.uID = 1; ic.uCallbackMessage = TRAY; ic.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); wcscpy(ic.szTip, L"Lmonitor"); icon(); SetTimer(win, 1, 50, 0); take_settings(true);
+    ic.cbSize = sizeof ic; ic.hWnd = win; ic.uID = 1; ic.uCallbackMessage = TRAY; ic.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); wcscpy(ic.szTip, L"Lmonitor"); icon(); SetTimer(win, 1, 50, 0); { static const GUID screen = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}}; RegisterPowerSettingNotification(win, &screen, DEVICE_NOTIFY_WINDOW_HANDLE); } take_settings(true);
     pacer = CreateThread(0, 1 << 16, pace, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0);
     uiThread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, GetCurrentThreadId()); worker = CreateThread(0, 1 << 20, work, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0); if (fake) CloseHandle(CreateThread(0, 1 << 18, pretend, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0));
     if (!startup && !lasts) open_window();

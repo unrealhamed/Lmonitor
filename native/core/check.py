@@ -31,7 +31,7 @@ lw = FpsMonitor.lows(hist, len(ms))
 same("frames", len(ms), d["count"], 0)
 same("session 1% Low", lw["low1"], d["low1"], 0.15)
 same("session 0.1% Low", lw["low01"], d["low01"], 0.15)
-keys = ["cpu_hot", "gpu_hot", "gpu_throttle", "cpu_jump", "gpu_jump", "vram_full", "ram_full", "disk_full", "fps_drop"]
+keys = ["cpu_hot", "gpu_hot", "gpu_throttle", "cpu_jump", "gpu_jump", "vram_full", "ram_full", "disk_full", "batt_worn", "fps_drop"]
 al, told = Alerts(), []
 for i, (ct, cu, gt, gu, vr, ram, fps, heat) in enumerate(d["in"]):
     for a in al.check({"c_temp": ct, "c_use": cu, "g_temp": gt, "g_use": gu, "g_mem": (vr, 8), "r_use": ram}, fps, now=1e6 + i, thermal=bool(heat)):

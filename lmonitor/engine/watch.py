@@ -10,6 +10,7 @@ from ctypes import wintypes
 
 import psutil
 
+from lmonitor import core
 from lmonitor.engine.base import Logger
 from lmonitor.engine.fps import FpsMonitor
 from lmonitor.engine.readers import process_usage
@@ -97,6 +98,7 @@ class ProgramWatch(SessionRecorder):
     def __init__(self, fps, cpu, gpu, store, main):
         super().__init__(fps, cpu, gpu, store)
         self.main = main
+        self.held = core.Watching()     # 1.45.0: beside the core
         self.want = None                # {"pid", "exe", "name", "since"}
         self.ending = False
         self.programs = None            # the list to pick from; None = not looked yet
@@ -126,6 +128,7 @@ class ProgramWatch(SessionRecorder):
             return False
         self.result, self.ending, self._old = {}, False, None
         self.want = dict(it, since=time.time())
+        self.held.set(it["pid"])
         self.gen += 1
         return True
 
@@ -164,6 +167,7 @@ class ProgramWatch(SessionRecorder):
 
     def _end(self, sid):
         self.want, self.cur, self.ending, self.result = None, None, False, {"sid": sid}
+        self.held.set(None)
         self.gen += 1
 
     def _drawing(self, cur, now):

@@ -2,6 +2,7 @@
 #include "change.h"
 static unsigned seed = 7; static double rnd01() { seed = seed * 1103515245u + 12345u; return (seed >> 8 & 0xffff) / 65535.0; }
 int main(int argc, char** argv) {
+    if (argc == 2 && *argv[1] == 'b') { printf("%.3f\n", battery_health()); return 0; }      // check.exe battery
     if (argc > 3) {                             // check.exe flip|next FILE GAME: the settings after the overlay's key
         wchar_t p[MAX_PATH], g[MAX_PATH]; MultiByteToWideChar(CP_UTF8, 0, argv[2], -1, p, MAX_PATH); MultiByteToWideChar(CP_UTF8, 0, argv[3], -1, g, MAX_PATH); FILE* f = _wfopen(p, L"rb"); static char ln[200000]; Buf b;
         while (fgets(ln, sizeof ln, f)) { Change::make(ln, *g == '-' ? L"" : g, *argv[1] == 'n', b); fwrite(b.p, 1, b.n, stdout); if (!b.n || b.p[b.n - 1] != '\n') printf("\n"); } return 0;

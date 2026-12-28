@@ -25,6 +25,35 @@ def start_page():
     return a[a.index("--page") + 1] if "--page" in a[:-1] else ""
 
 
+def tell(what):
+    """An event for the core ("Forget": my history was deleted)."""
+    if WINDOW:
+        k = ctypes.WinDLL("kernel32")
+        k.CreateEventW.restype = wintypes.HANDLE
+        k.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+        k.SetEvent.argtypes = [wintypes.HANDLE]
+        h = k.CreateEventW(None, False, False, _name(what))
+        if h:
+            k.SetEvent(h)           # (kept open: an event nobody holds is gone before the core looks)
+
+
+class Watching:
+    """While the window watches a program for the person, the core must not record it as a game too: a mutex with its number."""
+    def __init__(self):
+        self._h = None
+
+    def set(self, pid):
+        if not WINDOW:
+            return
+        k = ctypes.WinDLL("kernel32")
+        k.CreateMutexW.restype = wintypes.HANDLE
+        k.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        if self._h:
+            k.CloseHandle(self._h)
+        self._h = k.CreateMutexW(None, False, "Local\\LmonitorWatch%d" % pid) if pid else None
+
+
 class Calls:
     """Waits for the core's events on a thread of its own and calls back: said("Key" / "Look" / "Place" / "Show" / "Slow" / "Quit")."""
     NAMES = ("Key", "Look", "Place", "Show", "Slow", "Quit")

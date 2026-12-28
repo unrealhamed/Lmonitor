@@ -5,11 +5,15 @@ The icon beside the clock, the overlay bar, the sensors, FPS, the recording of e
 
 - Both share `%APPDATA%\Lmonitor`: `settings.json` (the window writes it; the core only while no window is open), `sessions.db`, `core_alerts.json`.
 - The core writes down raw sessions; `lmonitor/engine/coresessions.py` works them out with the app's own code when the window sees them.
-- Named events (`Local\Lmonitor...`): `Key`, `Look`, `Place` (`core_place.json`), `Show`, `Slow`, `Quit` for the window; `Open`, `End` for the core. Mutexes: `LmonitorOverlay` (the core or the app without one), `Local\LmonitorWindow`.
+- Named events (`Local\Lmonitor...`): `Key`, `Look`, `Place` (`core_place.json`), `Show`, `Slow`, `Quit` for the window; `Open`, `Forget`, `End` for the core. While the window watches a program for the person: the mutex `Local\LmonitorWatch<pid>`. Mutexes: `LmonitorOverlay` (the core or the app without one), `Local\LmonitorWindow`.
 
 All looks are there (Simple, Custom, the strip, Dashboard, Graph), with a game's own settings, the key of the next look, dragging and the slide in and out. Lines and rings move with the screen's own beat, 60 pictures a second at most.
 
-**Not there yet:** the network count, the update check and the other background jobs;
+It also counts the internet traffic (`netmeter.db`), warns about a worn battery, rests while the screen is off, and a session goes on when Lmonitor itself was closed for less than five minutes (`core_last.bin`).
+Rare jobs are done by the app's own code without a window (`Lmonitor.exe --job`, `lmonitor/jobs.py`): the signed update check, the daily check of the PC, the reminder of the cooling test; the core starts it three minutes after itself and every three hours, never while a game runs or a window is open, and tells what it found (`core_news.json`).
+A mandatory update: the overlays go and the window opens; only the window checks the signature and installs.
+
+**Not there yet:**
 AMD / Intel graphics, AMD processors, fans other than ASUS; generated frames and PC latency; the installer.
 
 | File | What |
@@ -25,7 +29,7 @@ AMD / Intel graphics, AMD processors, fans other than ASUS; generated frames and
 | `compare.py`, `start_test.bat` | the fair test of 2026-12-29 (with the sample of commit d43e6ad) |
 
 `IntelMSR.bin` is not in git: it is the resource `LibreHardwareMonitor.Resources.PawnIo.IntelMSR.bin` of `third_party/LibreHardwareMonitorLib.dll`.
-Build with Zig's compiler: `sh build.sh path/to/zig.exe`.
+Build with Zig's compiler: `sh build.sh path/to/zig.exe` (the version comes from `AppInfo.VERSION`).
 
 ## The fair test
 Pass marks, set before: private memory at most a quarter of the app's (with its helper PresentMon), processor at most half, the same numbers.

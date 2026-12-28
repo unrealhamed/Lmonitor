@@ -69,11 +69,11 @@ struct Cores {
 
 static bool anyGame = false;                  // a test with made-up frames: whatever is in front counts as a game
 struct Facts {                                  // what explains a difference between two sessions later (Backend.session_extra)
-    char plan[200] = "", windows[40] = "", driver[80] = "", exe[MAX_PATH * 3] = ""; const char* mode = ""; int hz = 0; bool overlay = false;
+    char plan[200] = "", windows[40] = "", driver[80] = "", exe[MAX_PATH * 3] = ""; char mode[12] = ""; int hz = 0; bool overlay = false;
     void read(HANDLE proc) {
         GUID* g = 0; wchar_t w[MAX_PATH] = L""; DWORD n = sizeof w; if (!PowerGetActiveScheme(0, &g) && g) { if (!PowerReadFriendlyName(0, g, 0, 0, (UCHAR*)w, &n)) utf8(w, plan, sizeof plan); LocalFree(g); }
         static auto ov = (DWORD(WINAPI*)(GUID*))GetProcAddress(LoadLibraryW(L"powrprof.dll"), "PowerGetEffectiveOverlayScheme"); GUID o = {};
-        mode = ov && !ov(&o) ? o.Data1 == 0x961CC777 ? "saver" : o.Data1 == 0xDED574B5 ? "best" : o.Data1 ? "" : "balanced" : "";
+        strcpy(mode, ov && !ov(&o) ? o.Data1 == 0x961CC777 ? "saver" : o.Data1 == 0xDED574B5 ? "best" : o.Data1 ? "" : "balanced" : "");
         char b[20] = ""; DWORD k = sizeof b, u = 0, us = 4; const char* key = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
         RegGetValueA(HKEY_LOCAL_MACHINE, key, "CurrentBuild", RRF_RT_REG_SZ, 0, b, &k); bool sub = !RegGetValueA(HKEY_LOCAL_MACHINE, key, "UBR", RRF_RT_REG_DWORD, 0, &u, &us);
         if (sub) snprintf(windows, sizeof windows, "%s.%lu", b, (unsigned long)u); else strcpy(windows, b);
@@ -90,17 +90,19 @@ struct Recorder {
     double* rows = 0; int n = 0, cap = 0; Buf bg, fh; int *bgAt = 0, *fhAt = 0;              // one row per reading; the busy programs and the frame times (steps of 0.25 ms: how many) as text
     DWORD pid = 0, cand = 0; double since = 0, start = 0, lastFrame = 0, win = 0, io0 = 0, ioT = 0; Frames::Totals base = {}, last = {}; unsigned hist[Frames::BINS], hist0[Frames::BINS];
     wchar_t name[MAX_PATH] = L""; long long id = 0; double marks[50]; int nMarks = 0; bool safe = false; double saveMs = 0; HANDLE proc = 0; Facts facts; bool overlay = true; volatile int saved = 0;
-    unsigned acc[Frames::BINS], accN = 0; double accMs = 0, shift = 0, leftEnd = 0; wchar_t leftName[MAX_PATH] = L""; struct Gap { double at, secs; } gaps[40]; int nGaps = 0; char cpuName[80] = "";
+    unsigned acc[Frames::BINS], accN = 0; double accMs = 0, shift = 0, leftEnd = 0; wchar_t leftName[MAX_PATH] = L""; struct Gap { double at, secs; bool app; } gaps[40]; int nGaps = 0; char cpuName[80] = ""; wchar_t keepAt[MAX_PATH] = L""; ULONGLONG born = 0, leftBorn = 0;      // born: when the game's process began
     Recorder(Frames& f, Gpu& g, Processor& c, Store& s) : fr(f), gpu(g), chip(c), store(s) {
         DWORD k = sizeof cpuName; RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, 0, cpuName, &k); _strlwr(cpuName);
     }
-    bool game(DWORD p, wchar_t* nm) { return p && fr.draws(p, 5) && exe_of(p, nm, MAX_PATH) && (anyGame || !listed(nm, NEVER)); }
+    static bool watched(DWORD p) { wchar_t b[48]; _snwprintf(b, 47, L"Local\\LmonitorWatch%lu", (unsigned long)p); HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, b); if (m) CloseHandle(m); return m != 0; }      // the person watches this program in the window: that is recorded there
+    bool game(DWORD p, wchar_t* nm) { return p && fr.draws(p, 5) && !watched(p) && exe_of(p, nm, MAX_PATH) && (anyGame || !listed(nm, NEVER)); }
     void fold() { for (int i = 0; i < Frames::BINS; ++i) acc[i] += hist[i] - hist0[i]; accN += last.count - base.count; accMs += last.total - base.total; base = last; memcpy(hist0, hist, sizeof hist); }
     void begin(DWORD p, double now) {
-        proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, p); pid = p; win = secs(); ioT = 0; load.read(); cores.read(); fr.totals(p, base, hist0); last = base; memcpy(hist, hist0, sizeof hist);
+        proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, p); pid = p; FILETIME fc, fe, fk, fu; born = proc && GetProcessTimes(proc, &fc, &fe, &fk, &fu) ? ft(fc) : 0; win = secs(); ioT = 0; load.read(); cores.read(); fr.totals(p, base, hist0); last = base; memcpy(hist, hist0, sizeof hist);
         double gap = since - leftEnd; lastFrame = now;
         if (leftEnd && n && !wcscmp(leftName, name) && gap <= RESUME) {      // closed and opened again: the same session goes on
-            if (nGaps < 40) gaps[nGaps++] = {fmax(0, leftEnd - start - shift), fmax(1, gap)}; shift += fmax(1, gap); return;
+            if (nGaps < 40) gaps[nGaps++] = {fmax(0, leftEnd - start - shift), fmax(1, gap), born && born == leftBorn};      // the same launch of the game: it was Lmonitor that was closed
+            shift += fmax(1, gap); return;
         }
         start = now; n = 0; id = 0; nMarks = nGaps = 0; shift = accMs = 0; accN = 0; memset(acc, 0, sizeof acc); bg.n = fh.n = 0; apps.reset(); facts.read(proc); facts.overlay = overlay;
     }
@@ -143,7 +145,7 @@ struct Recorder {
         }
         char top[256] = "null"; if (n % 3 == 0 && !safe) apps.scan(pid, top, sizeof top);
         bgAt[n] = (int)bg.n; bg.add(top, strlen(top) + 1); ++n;
-        if (n % 15 == 0 && now - start - shift >= 60) save(now, true);
+        if (n % 15 == 0 && now - start - shift >= 60) { save(now, true); if (n < 1200 || n % 75 == 0) { leftEnd = now; wcscpy(leftName, name); leftBorn = born; keep(true); leftEnd = 0; } }
     }
     void pair(Buf& o, const char* nm, int c) { double sum = 0, top = NAN; int k = 0; for (int i = 0; i < n; ++i) { double v = rows[KEYS * i + c]; if (isfinite(v)) { sum += v; ++k; if (!(v <= top)) top = v; } } o.f(", \"%s\": [", nm); o.num(k ? sum / k : NAN); o.add(", "); o.num(top); o.add("]"); }
     void save(double end, bool live) {
@@ -167,20 +169,34 @@ struct Recorder {
         s.f(", \"scans\": %d, \"apps\": {", apps.scans); bool first = true;
         for (int i = 0; i < apps.n; ++i) { Apps::App& e = apps.a[i]; if (wcscmp(e.name, L"rtss.exe") && e.sum_cpu < .5 * apps.scans && e.top_ws < 300ull << 20 && e.sum_disk < apps.scans) continue; utf8(e.name, u, sizeof u); if (!first) s.add(", "); first = false; s.str(u); s.f(": [%.2f, %llu, %.2f]", e.sum_cpu, e.top_ws, e.sum_disk); }
         s.add("}, \"marks\": ["); for (int i = 0; i < nMarks; ++i) s.f("%s%.1f", i ? ", " : "", marks[i]);
-        s.add("], \"gaps\": ["); for (int i = 0; i < nGaps; ++i) s.f("%s{\"at\": %.1f, \"secs\": %.0f, \"who\": \"game\"}", i ? ", " : "", gaps[i].at, gaps[i].secs);
+        s.add("], \"gaps\": ["); for (int i = 0; i < nGaps; ++i) s.f("%s{\"at\": %.1f, \"secs\": %.0f, \"who\": \"%s\"}", i ? ", " : "", gaps[i].at, gaps[i].secs, gaps[i].app ? "app" : "game");
         s.f("], \"hz\": %d, \"overlay\": %s, \"mode\": \"%s\", \"plan\": ", facts.hz, facts.overlay ? "true" : "false", facts.mode); s.str(facts.plan); s.add(", \"windows\": "); s.str(facts.windows); s.add(", \"driver\": "); s.str(facts.driver); s.add(", \"exe\": "); s.str(facts.exe);
         s.add(", \"hist\": ["); first = true; for (int i = 0; i < Frames::BINS; ++i) if (d[i]) { s.f("%s%d,%u", first ? "" : ",", i, d[i]); first = false; } s.add("]}");
         id = store.save(id, game8, start, end - start, s, z); j.free_(); z.free_(); s.free_(); saveMs = (secs() - t0) * 1000; saved = saved + 1;
     }
+    // ---- everything a session needs to go on, in a file beside the settings (as session_last.json of the app without a core)
+    bool state(FILE* f, bool w) {
+        auto io = [&](void* p, size_t k) { return !k || (w ? fwrite(p, 1, k, f) : fread(p, 1, k, f)) == k; }; char mark_[8] = "LMCORE1"; int h[9] = {KEYS, Frames::BINS, (int)sizeof(Facts), (int)sizeof(Apps::App), n, (int)bg.n, (int)fh.n, apps.n, apps.scans}, g[9]; char m[8]; memcpy(m, mark_, 8); memcpy(g, h, sizeof h);
+        if (!io(m, 8) || !io(g, sizeof g)) return false; if (!w && (memcmp(m, mark_, 8) || memcmp(g, h, 16) || g[4] < 5 || g[4] > 100000 || g[5] < 0 || g[5] > 64 << 20 || g[6] < 0 || g[6] > 256 << 20 || g[7] < 0 || g[7] > 400)) return false;
+        if (!w) { n = 0; cap = g[4] + 512; rows = (double*)realloc(rows, sizeof(double) * KEYS * cap); bgAt = (int*)realloc(bgAt, sizeof(int) * cap); fhAt = (int*)realloc(fhAt, sizeof(int) * cap); bg.n = fh.n = 0; bg.need(g[5]); fh.need(g[6]); }
+        bool ok = io(&start, 8) && io(&shift, 8) && io(&leftEnd, 8) && io(&leftBorn, 8) && io(&accMs, 8) && io(&accN, 4) && io(&id, 8) && io(&nMarks, 4) && io(&nGaps, 4) && io(marks, sizeof marks) && io(gaps, sizeof gaps) && io(leftName, sizeof leftName) && io(&facts, sizeof facts) && io(acc, sizeof acc) && io(apps.a, sizeof(Apps::App) * g[7]) && io(rows, sizeof(double) * KEYS * g[4]) && io(bgAt, 4 * g[4]) && io(fhAt, 4 * g[4]) && io(bg.p, g[5]) && io(fh.p, g[6]);
+        if (!w && ok) { for (int i = 0; i < g[4] && ok; ++i) ok = bgAt[i] >= 0 && bgAt[i] < g[5] && fhAt[i] >= 0 && fhAt[i] < g[6]; ok = ok && nMarks >= 0 && nMarks <= 50 && nGaps >= 0 && nGaps <= 40 && g[5] && g[6] && !bg.p[g[5] - 1] && !fh.p[g[6] - 1]; leftName[MAX_PATH - 1] = 0; facts.plan[199] = facts.windows[39] = facts.driver[79] = facts.exe[sizeof facts.exe - 1] = facts.mode[11] = 0; }
+        if (!w && ok) { n = g[4]; bg.n = g[5]; fh.n = g[6]; apps.n = g[7]; apps.scans = g[8]; } return ok;
+    }
+    void keep(bool w) {
+        if (!*keepAt) return; wchar_t t[MAX_PATH + 8]; _snwprintf(t, MAX_PATH + 7, L"%ls.tmp", keepAt); FILE* f = _wfopen(w ? t : keepAt, w ? L"wb" : L"rb"); if (!f) return; bool ok = state(f, w); ok = !fclose(f) && ok;
+        if (w) { if (ok) MoveFileExW(t, keepAt, MOVEFILE_REPLACE_EXISTING); } else if (!ok || epoch() - leftEnd > RESUME + 60 || leftEnd > epoch() + 5) { leftEnd = 0; n = 0; }
+    }
+    void forget() { leftEnd = 0; id = 0; if (!pid) n = 0; if (*keepAt) DeleteFileW(keepAt); }      // Delete my history: nothing goes on from a session that is gone; one that runs is saved as a new one
     void finish(double end) {
         if (end - start - shift >= 60 && n >= 5) save(end, false); else if (id) { store.drop(id); id = 0; }
-        leftEnd = end; wcscpy(leftName, name); if (proc) CloseHandle(proc); proc = 0; pid = 0;
+        leftEnd = end; wcscpy(leftName, name); leftBorn = born; if (n >= 5) keep(true); if (proc) CloseHandle(proc); proc = 0; pid = 0;
     }
 };
 
 // ---- warnings beside the clock: the rules of lmonitor/engine/sessions.py (class Alerts)
 struct Alerts {
-    enum { CPU_HOT, GPU_HOT, THROTTLE, CPU_JUMP, GPU_JUMP, VRAM, RAM, DISK, DROP, N };
+    enum { CPU_HOT, GPU_HOT, THROTTLE, CPU_JUMP, GPU_JUMP, VRAM, RAM, DISK, BATT, DROP, N };
     struct Rule { double hold; const char* group; const wchar_t *title, *tip, *entitle, *entip; };
     static const Rule* rule(int i) {
         static const Rule r[N] = {
@@ -192,11 +208,12 @@ struct Alerts {
             {30, "gpu", L"حافظه‌ی خود کارت گرافیک (VRAM) تقریباً پر است.", L"شاید بازی گاهی لحظه‌ای مکث کند. در تنظیمات بازی، «کیفیت بافت» (Texture) را پایین بیاور.", L"The graphics card's own memory (VRAM) is almost full.", L"The game may pause for a moment now and then. Lower \"Texture quality\" in its settings."},
             {30, "ram", L"RAM تقریباً پر است.", L"برنامه‌هایی را که لازم نداری ببند، مثلاً مرورگری با تب‌های زیاد.", L"RAM is almost full.", L"Close programs you do not need, like a browser with many tabs."},
             {0, "disk", L"یک درایو تقریباً پر است.", L"کمتر از یک‌دهم آن خالی است. «ذخیره‌سازی» را باز کن تا ببینی چه چیزی را می‌شود پاک کرد.", L"A drive is almost full.", L"Less than a tenth is free. Open Storage to see what you can clean."},
+            {0, "batt", L"باتری‌ات فرسوده شده است.", L"کمتر از 70% شارژ روز اولش را نگه می‌دارد. بعد از چند سال این عادی است.", L"Your battery has worn out.", L"It holds less than 70% of the charge it held when new. That is normal after a few years."},
             {3, "fps", L"FPS خیلی پایین آمد.", L"چیزی بازی را کند کرد. بعد از بازی، «جلسه‌ها» را باز کن تا ببینی چه بود.", L"FPS fell a lot.", L"Something slowed the game down. After playing, open Sessions to see what it was."}};
         return r + i;
     }
     struct H { double t, v[4]; } h[40]; int nh = 0; struct F { double t, fps; } f[120]; int nf = 0;
-    double since[N], gone[N], told[N]; bool active[N] = {}, off[N] = {}; double cpu = 90, gpu = 85, diskFree = 1, diskAt = -1e9;
+    double since[N], gone[N], told[N]; bool active[N] = {}, off[N] = {}; double cpu = 90, gpu = 85, diskFree = 1, diskAt = -1e9, health = NAN;
     Alerts() { for (int i = 0; i < N; ++i) { since[i] = gone[i] = -1; told[i] = -1e12; } }
     bool jump(double now, int k, double end) {
         const H* a = 0; const H* b = 0; for (int i = nh > 40 ? nh - 40 : 0; i < nh; ++i) { const H& x = h[i % 40]; if (now - x.t <= 20 && isfinite(x.v[k])) { if (!a) a = &x; b = &x; } }
@@ -211,12 +228,12 @@ struct Alerts {
         if (now - diskAt > 600) { diskAt = now; diskFree = 1; wchar_t d[] = L"C:\\"; for (DWORD m = GetLogicalDrives(), i = 0; i < 26; ++i) { d[0] = L'A' + i; ULARGE_INTEGER fr, all; if ((m >> i & 1) && GetDriveTypeW(d) == DRIVE_FIXED && GetDiskFreeSpaceExW(d, &fr, &all, 0) && all.QuadPart > 8ull << 30) diskFree = fmin(diskFree, double(fr.QuadPart) / all.QuadPart); } }
         h[nh++ % 40] = {now, {ct, g.temp, cu, g.use}}; bool on[N] = {}; if (isfinite(fps)) f[nf++ % 120] = {now, fps}; else nf = 0;
         on[CPU_HOT] = ct >= cpu; on[GPU_HOT] = g.temp >= gpu; on[THROTTLE] = g.heat == 1 && g.use >= 50; on[CPU_JUMP] = jump(now, 0, 90); on[GPU_JUMP] = jump(now, 1, 80);
-        on[VRAM] = g.used / g.total >= .95; on[RAM] = ram >= 92; on[DISK] = diskFree < .1; on[DROP] = isfinite(fps) && fell(now, fps);
+        on[VRAM] = g.used / g.total >= .95; on[RAM] = ram >= 92; on[DISK] = diskFree < .1; on[BATT] = health < 70; on[DROP] = isfinite(fps) && fell(now, fps);
         int out = -1;
         for (int i = 0; i < N; ++i) {
             if (on[i] && !off[i]) {
                 if (since[i] < 0) since[i] = now; gone[i] = -1;
-                if (!active[i] && now - since[i] >= rule(i)->hold && now - told[i] >= (i == DISK ? 86400 : 900) && out < 0) { active[i] = true; told[i] = now; out = i; }
+                if (!active[i] && now - since[i] >= rule(i)->hold && now - told[i] >= (i == DISK || i == BATT ? 86400 : 900) && out < 0) { active[i] = true; told[i] = now; out = i; }
             } else { since[i] = -1; if (active[i]) { if (gone[i] < 0) gone[i] = now; if (now - gone[i] >= 60) { active[i] = false; gone[i] = -1; } } }
         }
         return out;

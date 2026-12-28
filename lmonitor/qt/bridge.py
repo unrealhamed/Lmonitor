@@ -20,7 +20,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication
 
 from lmonitor.backend import HW_TABS, Backend
-from lmonitor import updater
+from lmonitor import core, updater
 from lmonitor.engine import Alerts, AppInfo, Autostart, BackgroundReader, Hud, Logger, Metrics, Missing, OverlayPresets, Settings, Theme, WinApi, proposals, sys32
 from lmonitor.qt import fullscreen, screenpower
 from lmonitor.qt.tools import Tools
@@ -148,7 +148,8 @@ class Bridge(QObject):
         for t in self._threads:
             t.start()
         self._autostart_job(None)
-        self._b.net_meter.start()               # Network usage: the hours Windows has not written yet
+        if not core.WINDOW:                     # (beside the core: it counts, also while no window is open)
+            self._b.net_meter.start()           # Network usage: the hours Windows has not written yet
         self._trim_timer.start()
         self._sweep_timer.start()
         self._fonts_soon()

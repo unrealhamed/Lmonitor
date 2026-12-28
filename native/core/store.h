@@ -1,6 +1,6 @@
 // Text, zlib and SQLite: just enough to write a session in the same form as Lmonitor's sessions.db (what is still missing there the window adds, coresessions.py).
 #pragma once
-#include <windows.h>
+#include "sensors.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -117,4 +117,27 @@ static char* load(const wchar_t* path) {
 static bool write_whole(const wchar_t* path, const Buf& b) {      // a second file first, then put in its place: never half a file
     wchar_t t[MAX_PATH + 8]; _snwprintf(t, MAX_PATH + 7, L"%ls.core", path); FILE* f = _wfopen(t, L"wb"); if (!f) return false;
     bool ok = fwrite(b.p, 1, b.n, f) == b.n; ok = !fclose(f) && ok; return ok && MoveFileExW(t, path, MOVEFILE_REPLACE_EXISTING);
+}
+
+// ---- the PC's internet traffic in slots of 5 minutes (NetMeter in lmonitor/engine/network.py: the same file, the same rules)
+struct Meter {
+    Store db; Net::A was[64]; int n = -1; struct Slot { long long t, down, up; } wait[40]; int nw = 0; double saved = epoch(); 
+    void init(const wchar_t* file) { db.init(file); }
+    void add(long long t, long long d, long long u) { for (int i = 0; i < nw; ++i) if (wait[i].t == t) { wait[i].down += d; wait[i].up += u; return; } if (nw == 40) { memmove(wait, wait + 1, sizeof(Slot) * 39); --nw; } wait[nw++] = {t, d, u}; }
+    void tick(double now, double every) {
+        static Net::A a[64]; int k = Net::table(a); if (k < 0) return; long long d = 0, u = 0; for (int i = 0; i < k; ++i) if (a[i].real) for (int j = 0; j < n; ++j) if (was[j].real && !wcscmp(a[i].name, was[j].name) && a[i].in >= was[j].in && a[i].out >= was[j].out) { d += a[i].in - was[j].in; u += a[i].out - was[j].out; }
+        memcpy(was, a, sizeof(Net::A) * k); n = k; if (d || u) add((long long)floor(now / 300) * 300, d, u); if (now - saved >= every || now < saved) flush(now);
+    }
+    void flush(double now) {
+        saved = now; void* h; void* q; if (!nw || !db.open(h)) return; db.exec(h, "CREATE TABLE IF NOT EXISTS slots (t INTEGER PRIMARY KEY, down INTEGER, up INTEGER); BEGIN IMMEDIATE", 0, 0, 0); bool ok = true;
+        for (int i = 0; i < nw && ok; ++i) { ok = !db.prep(h, "INSERT INTO slots (t, down, up) VALUES (?1, ?2, ?3) ON CONFLICT(t) DO UPDATE SET down = down + excluded.down, up = up + excluded.up", -1, &q, 0); if (ok) { db.i64(q, 1, wait[i].t); db.i64(q, 2, wait[i].down); db.i64(q, 3, wait[i].up); ok = db.step(q) == 101; db.fin(q); } }
+        char b[80]; snprintf(b, sizeof b, "DELETE FROM slots WHERE t < %lld", (long long)now - 62 * 86400); if (ok) db.exec(h, b, 0, 0, 0); ok = ok && !db.exec(h, "COMMIT", 0, 0, 0); if (!ok) db.exec(h, "ROLLBACK", 0, 0, 0); db.close(h); if (ok) nw = 0;      // else: kept for the next try
+    }
+};
+// ---- the version inside a remembered mandatory update ({"payload": base64 of a JSON, ...}). Only to know that one waits: whether its signature is right the window checks, before anything is installed
+static bool newer(const char* a, const char* b) { for (;;) { long x = strtol(a, (char**)&a, 10), y = strtol(b, (char**)&b, 10); if (x != y) return x > y; if (*a != '.' && *b != '.') return false; if (*a == '.') ++a; if (*b == '.') ++b; } }
+static bool update_waits(Json doc, const char* mine) {
+    Json p = doc.get("payload"); if (!p.s || *p.s != '"') return false; static char out[4096]; int n = 0, bits = 0; unsigned acc = 0;
+    for (const char* c = p.s + 1; *c && *c != '"' && n < 4095; ++c) { int v = *c >= 'A' && *c <= 'Z' ? *c - 'A' : *c >= 'a' && *c <= 'z' ? *c - 'a' + 26 : *c >= '0' && *c <= '9' ? *c - '0' + 52 : *c == '+' ? 62 : *c == '/' ? 63 : -1; if (v < 0) continue; acc = acc << 6 | v; bits += 6; if (bits >= 8) { bits -= 8; out[n++] = char(acc >> bits); } }
+    out[n] = 0; Json v = Json{Json::ws(out)}.get("version"); return v.s && *v.s == '"' && v.s[1] >= '0' && v.s[1] <= '9' && newer(v.s + 1, mine);
 }

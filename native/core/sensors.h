@@ -6,6 +6,9 @@
 #include <ws2ipdef.h>
 #include <iphlpapi.h>
 #include <netioapi.h>
+#include <winioctl.h>
+#include <setupapi.h>
+#include <poclass.h>
 #include <evntrace.h>
 #include <evntcons.h>
 #include <intrin.h>
@@ -251,13 +254,28 @@ struct Fans {
 // ---- the internet speed of the PC: every real adapter that is up (NetworkReader in lmonitor/engine/network.py; a VPN's traffic passes a real adapter too)
 struct Net {
     struct A { wchar_t name[40]; ULONG64 in, out; bool up, real; }; A was[64]; int n = 0; double t = 0, down = NAN, up = NAN;
-    void poll() {
-        MIB_IF_TABLE2* m = 0; double now = secs(); if (now - t < .2 && n) return; if (GetIfTable2(&m)) { down = up = NAN; n = 0; return; } static A a[64]; int k = 0;
+    static int table(A* a) {                    // every adapter once (interface_table there), without the loopback
+        MIB_IF_TABLE2* m = 0; if (GetIfTable2(&m)) return -1; int k = 0;
         for (ULONG i = 0; i < m->NumEntries; ++i) {
             MIB_IF_ROW2& r = m->Table[i]; if (!*r.Alias) continue; wchar_t nm[40]; wcsncpy(nm, r.Alias, 39); nm[39] = 0; wchar_t lo[40]; wcscpy(lo, nm); _wcslwr(lo); if ((!wcsncmp(lo, L"lo", 2) && wcslen(lo) <= 3) || wcsstr(lo, L"loopback")) continue;
             int j = 0; while (j < k && wcscmp(a[j].name, nm)) ++j; bool real = r.InterfaceAndOperStatusFlags.HardwareInterface; if (j == k) { if (k == 64) continue; ++k; } else if (!((real && !a[j].real) || r.InOctets > a[j].in)) continue; wcscpy(a[j].name, nm); a[j].in = r.InOctets; a[j].out = r.OutOctets; a[j].up = r.OperStatus == IfOperStatusUp; a[j].real = real; }
-        FreeMibTable(m); double dt = now - t; bool some = false; for (int i = 0; i < k; ++i) some = some || (a[i].up && a[i].real); double d = 0, u = 0;
+        FreeMibTable(m); return k;
+    }
+    void poll() {
+        double now = secs(); if (now - t < .2 && n) return; static A a[64]; int k = table(a); if (k < 0) { down = up = NAN; n = 0; return; } double dt = now - t; bool some = false; for (int i = 0; i < k; ++i) some = some || (a[i].up && a[i].real); double d = 0, u = 0;
         for (int i = 0; i < k; ++i) if (a[i].up && (a[i].real || !some)) for (int j = 0; j < n; ++j) if (!wcscmp(a[i].name, was[j].name)) { if (a[i].in > was[j].in) d += (a[i].in - was[j].in) / dt; if (a[i].out > was[j].out) u += (a[i].out - was[j].out) / dt; }
         if (n) { down = d; up = u; } memcpy(was, a, sizeof(A) * k); n = k; t = now;
     }
 };
+
+// ---- the battery's charge now against its first one, in % (NAN: none, or it does not say)
+static double battery_health() {
+    static const GUID kind = {0x72631e54, 0x78a4, 0x11d0, {0xbc, 0xf7, 0x00, 0xaa, 0x00, 0xb7, 0xb3, 0x2a}}; HDEVINFO d = SetupDiGetClassDevsW(&kind, 0, 0, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE); if (d == INVALID_HANDLE_VALUE) return NAN; double out = NAN;
+    for (DWORD i = 0; i < 4 && !isfinite(out); ++i) {
+        SP_DEVICE_INTERFACE_DATA f = {}; f.cbSize = sizeof f; if (!SetupDiEnumDeviceInterfaces(d, 0, &kind, i, &f)) break; alignas(8) BYTE b[1024]; auto* p = (SP_DEVICE_INTERFACE_DETAIL_DATA_W*)b; p->cbSize = sizeof *p; if (!SetupDiGetDeviceInterfaceDetailW(d, &f, p, sizeof b, 0, 0)) continue;
+        HANDLE h = CreateFileW(p->DevicePath, GENERIC_READ | GENERIC_WRITE, 3, 0, OPEN_EXISTING, 0, 0); if (h == INVALID_HANDLE_VALUE) continue; BATTERY_QUERY_INFORMATION q = {}; DWORD n = 0, wait = 0; BATTERY_INFORMATION v = {};
+        if (DeviceIoControl(h, IOCTL_BATTERY_QUERY_TAG, &wait, sizeof wait, &q.BatteryTag, 4, &n, 0) && q.BatteryTag) { q.InformationLevel = BatteryInformation; if (DeviceIoControl(h, IOCTL_BATTERY_QUERY_INFORMATION, &q, sizeof q, &v, sizeof v, &n, 0) && (v.Capabilities & BATTERY_SYSTEM_BATTERY) && v.DesignedCapacity > 0 && v.DesignedCapacity != 0xffffffff && v.FullChargedCapacity != 0xffffffff && v.FullChargedCapacity > 0) out = 100.0 * v.FullChargedCapacity / v.DesignedCapacity; }
+        CloseHandle(h);
+    }
+    SetupDiDestroyDeviceInfoList(d); return out;
+}

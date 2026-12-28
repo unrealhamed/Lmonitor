@@ -3224,6 +3224,7 @@ class Backend:
             done.append("scans")
         except Exception:
             Logger.error("clear scans")
+        core.tell("Forget")                     # what the core still holds of it (a session that could go on, bytes not written yet)
         self.reports.report = None
         self.slowdown.result = None
         self._grades = None
