@@ -159,6 +159,7 @@ var strings = {
     " games in the last week, with the same amount of work": " بازی در هفته‌ی گذشته، با همان مقدار کار",
     "Total ": "جمع ",
     "The download did not work. Your current version is still there.": "دانلود انجام نشد. نسخه‌ی فعلی‌ات سر جایش است.",
+    "No internet connection right now. Try again later.": "الان اینترنت وصل نیست. بعداً دوباره امتحان کن.",
     "No internet connection right now. Lmonitor tries again later.": "الان اینترنت وصل نیست. Lmonitor بعداً دوباره امتحان می‌کند.",
     "GitHub did not answer. Try again later.": "GitHub جواب نداد. بعداً دوباره امتحان کن.",
     "The downloaded file was not complete. Try again.": "فایل دانلودشده کامل نبود. دوباره امتحان کن.",

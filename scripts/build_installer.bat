@@ -9,7 +9,7 @@ rem  3) signs it for the updater (tools\sign_release.py)
 rem  Result:  _output\Lmonitor_Setup_<version>.exe  and  _output\lmonitor-update.json
 rem  Both belong together: a release always gets the two files of the same build.
 rem  The update is mandatory; for an optional one:  set LMONITOR_OPTIONAL=1
-rem  Needs Inno Setup 6.3+  (https://jrsoftware.org/isdl.php)
+rem  Needs Inno Setup 6.7+  (https://jrsoftware.org/isdl.php)
 rem ============================================================
 for %%I in ("%~dp0..") do set "ROOT=%%~fI\"
 

@@ -253,6 +253,7 @@ Item {
                 y: holder.height / 2 - camY * camS
                 scale: camS
                 transformOrigin: Item.TopLeft
+                visible: opacity > 0                // behind an opened part: its fans and air rest
                 Behavior on opacity { NumberAnimation { duration: Motion.ms(350) } }
                 onLoaded: page.maybeIntro()
                 Rectangle {

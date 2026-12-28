@@ -7,15 +7,15 @@ Short version: change the version number, run the tests, build the installer, ta
 2. Add a `## X.Y.Z` part at the top of `CHANGELOG.md` and write the release text by [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md).
 3. Add a block for the version to `lmonitor/data/whatsnew.json` (3 to 6 short items, English and Persian; test 103 asks for it).
 4. Put the number in the examples of `.github/ISSUE_TEMPLATE/bug_report.yml` and `docs/BUILD.md` (Status).
-5. Run the tests of the parts you changed: `python tools/dev.py test 83 85` (without numbers: all of them). Every line should say `ok`.
+5. Build the website's pages again, they show the version (test 114 compares them): `python tools/site/build_site.py`. Its texts are in that file; never edit `docs/index.html` or `docs/fa/index.html` by hand.
+6. Run the tests of the parts you changed: `python tools/dev.py test 83 85` (without numbers: all of them). Every line should say `ok`.
 
 ## 2. Build
 1. Run `scripts/build_installer.bat` (see `docs/BUILD.md`). It also writes the signed `_output\lmonitor-update.json` of exactly this installer (mandatory, unless `LMONITOR_OPTIONAL=1` is set). Attach both files; never mix files of two builds.
-   - The website shows the version too: run `python tools/site/build_site.py` and commit `docs/`. Its texts are in that file; never edit `docs/index.html` or `docs/fa/index.html` by hand.
 2. Install the result `_output\Lmonitor_Setup_<version>.exe` on your own PC and check: the program starts, the tray icon appears, the overlay works, Uninstall works. **Do this before publishing.**
 
 ## 3. Publish on GitHub
-1. Upload your changed files to the repository (see the upload guide).
+1. Commit and push your changed files, `docs/` with the website too (in Persian, step by step: [DEVELOPING.fa.md](DEVELOPING.fa.md), part 7).
 2. On GitHub: *Releases > Draft a new release*.
 3. *Choose a tag*: type the bare version, for example `1.44.1` (no `v`, like the earlier tags), and choose *Create new tag on publish*. Target: `main`.
 4. Release title and description: follow [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md) (the title says the main benefit).

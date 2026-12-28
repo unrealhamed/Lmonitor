@@ -1,7 +1,8 @@
 import QtQuick
 import Lmonitor
 
-// The one material of every overlay (1.43.0): dark glass, a thin light edge and, on the dashboard and the graphs, a soft shadow (the bars have none: user, 2026-12-28). alarm: a soft orange
+// The one material of every overlay (1.43.0): dark glass, a thin light edge and, on the dashboard and the graphs, a soft shadow
+// (the bars have none: user, 2026-12-28). alarm: a soft orange
 // glow around it - the only alarm the overlays have. Nothing is blurred: shadow and glow are a few rings that fade
 // outwards, so it costs as much as a plain rectangle. The edge and the shadow go with the background: at 0% nothing
 // is left of it but the numbers (and the glow of what is off).

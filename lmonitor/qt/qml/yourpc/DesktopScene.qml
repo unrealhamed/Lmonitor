@@ -131,8 +131,8 @@ Item {
     readonly property int extraFans: Math.max(0, caseConf.length + caseOpen.length - mounts.length)
     function fanRps(v) { return F.fanRps(v, lv.fan_full || 3000) }
     readonly property real gpuFanRps: {
-        var r = gpuL.fans && gpuL.fans.length ? gpuL.fans[0] : 0
-        if (r) return fanRps(r)
+        var r = gpuL.fans && gpuL.fans.length ? gpuL.fans[0] : null
+        if (F.known(r)) return fanRps(r)             // 0 is a reading, too: it stands still
         return F.known(gpuL.fan_pct) ? F.fanRps(gpuL.fan_pct < 1 ? 0 : gpuL.fan_pct, 100) : fanRps()        // 0% = fans stopped (quiet mode)
     }
     // the power supply: one that reports itself (live, over USB) or the firmware's description
@@ -141,7 +141,8 @@ Item {
     readonly property string psuName: F.psuName(psuL, psuS)
 
     // a pump that turns (or a sensor of the liquid): the processor is cooled with water. Otherwise a general air cooler
-    readonly property bool water: coolerChs.some(function (c) { return c.confirmed && /pump|aio|liquid|water/i.test(c.name || "") })
+    readonly property var pump: coolerChs.filter(function (c) { return c.confirmed && /pump|aio|liquid|water/i.test(c.name || "") })[0] || null
+    readonly property bool water: pump !== null
     readonly property string coolerRpm: cpuCh && cpuCh.confirmed ? F.rpm(cpuCh.rpm) : F.DASH
     readonly property var gpuFanR: { var n = gpuFans, r = Math.min(42, (cardW - 16) / n * 0.475), y = cardR[1] + 47, a = []
                                      if (look.style === "blower") return [[cardR[0] + 47, y, 36]]
@@ -163,7 +164,6 @@ Item {
     readonly property color finC: Tokens.light ? Tokens.ypEdge : Tokens.ypLineHi
     readonly property color ink: Tokens.light ? Tokens.ypDie : Tokens.ypCaps
     readonly property color discC: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole
-    readonly property color rimC: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
     readonly property color wireC: Tokens.light ? "#8E9BAD" : "#05070A"
     readonly property color wireHi: Tokens.light ? "#C3CCD8" : "#2A313B"
     readonly property real ramPart: lv.ram && lv.ram.total ? lv.ram.used / lv.ram.total : 0
@@ -199,7 +199,7 @@ Item {
                            Sketch { fill: sc.finC; d: across ? D.fins(box[0] + 3, box[1] + 4, box[2] - 6, box[3] - 7, 4, 1.3, false) : D.fins(box[0] + 4, box[1] + 3, box[2] - 7, box[3] - 6, 4, 1.3, true) } }
     // the fans of a part, beside it: its glow is made from a picture of it, and a turning fan does not belong in that
     component Beside: Item { property var of; opacity: of.opacity; transform: Translate { x: of.ox; y: 14 * (1 - of.enter) - 4 * of.lift + of.oy } }
-    component Turning: Fan { blades: r >= 34 ? 13 : 9; disc: sc.discC; edge: sc.rimC; hub: Tokens.ypShroudTop }
+    component Turning: Fan { blades: r >= 34 ? 13 : 9 }
 
     Item { id: below }                                      // the piece of the case under an opened part
 
@@ -382,7 +382,7 @@ Item {
             of: coolP
             Turning { visible: !sc.water; r: 47; x: 226 - fr; y: 146 - fr - 30 * sc.rig.rise; hover: coolP.lift
                       rps: !sc.cpuCh || !sc.cpuCh.confirmed ? sc.fanRps() : sc.fanRps(sc.cpuCh.rpm) }
-            Turning { visible: sc.water; r: 26; x: 226 - fr; y: 146 - fr - 21 * sc.rig.rise; rps: 0.8 }
+            Turning { visible: sc.water; r: 26; x: 226 - fr; y: 146 - fr - 21 * sc.rig.rise; rps: sc.fanRps(sc.pump ? sc.pump.rpm : null) }
         }
     }
 

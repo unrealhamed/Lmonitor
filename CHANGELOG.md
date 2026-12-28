@@ -6,7 +6,8 @@ What changed in each version of Lmonitor, newest first, in short.
 - Home: the warm air on your PC's map now really comes out of the vents, as a soft haze with rising wisps: further, more and faster with the fans' real speed, and from blue over amber to red with the real temperature. The opened fan shows the same air instead of arrows and dots
 - Home moves more smoothly: the fans turn evenly, twice the real speed is twice as fast on the map, and new numbers no longer hold the picture up
 - Home: the fans are drawn as finely as the other parts, with lit blades and a round motor cap, on the map and opened
-- Update: a download that breaks off because the connection was lost says so again
+- Update: when GitHub is busy during a download, that is said, not "the new version was not found"
+- Home, desktop: a graphics card whose fans stand still is drawn standing still, and a water pump turns with its real speed
 - Cooling test of both parts: "Before the test" shows the processor and the graphics card
 - PC check and Optimizer: a startup entry another program wrote in its own way no longer empties the whole list of startup programs, with an error each time
 - PC check: the power plan is asked directly, without starting PowerShell first (that took too long on older laptops)

@@ -217,6 +217,8 @@ def download(info, folder, opener=_urlopen, progress=None):
         try:
             r = _get(info["url"], opener, 60)
         except urllib.error.HTTPError as e:
+            if e.code not in (404, 410):
+                raise                       # GitHub is busy or down: not a missing file
             raise UpdateError("The new version was not found on the download page (error %s)." % e.code)
         done, total = 0, info.get("size")
         with r, open(part, "wb") as f:
@@ -228,8 +230,8 @@ def download(info, folder, opener=_urlopen, progress=None):
                     raise BadFile("The downloaded file was not complete. Try again.")
                 if progress:
                     progress(done, total)
-        if info["size"] is not None and os.path.getsize(part) != info["size"]:
-            raise BadFile("The downloaded file was not complete. Try again.")
+        if info["size"] is not None and done < info["size"]:
+            raise ConnectionError("the download ended after %d of %d bytes" % (done, info["size"]))      # a line closed quietly gives no error of its own
         if info["sha256"] and h.hexdigest() != info["sha256"].lower():
             raise BadFile("The downloaded file was not the right one, so it was not installed.")
         os.replace(part, path)

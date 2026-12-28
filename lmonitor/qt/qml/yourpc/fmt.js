@@ -82,8 +82,8 @@ function heatsink(cpuT, cpuW, gpuT, gpuW) {
 }
 // How fast a drawn fan turns, in turns a second: in step with its real speed, twice the rpm = twice as fast (user, 2026-12-28); `full` = the top
 // speed of its kind. Never more than 0.9: with 48 pictures a second a blade then moves a quarter
-// of the way to the next one (13 blades). Faster, the eye loses the blade and sees jumps. Not reported: an even turn; 0 = it really stands still.
-function fanRps(rpm, full) { return !known(rpm) ? 0.4 : rpm <= 0 ? 0 : Math.max(0.08, 0.9 * Math.min(1, rpm / (full || 6000))) }
+// of the way to the next one (13 blades). Faster, the eye loses the blade and sees jumps. Not reported: -1 (parts/Spin.qml); 0 = it really stands still.
+function fanRps(rpm, full) { return !known(rpm) ? -1 : rpm <= 0 ? 0 : Math.max(0.08, 0.9 * Math.min(1, rpm / (full || 6000))) }
 // where the air of the i-th fan leaves, from the laptop's map (chassis.json: fins = at the back, side_fins = at a side);
 // right: the drawing is the mirror image (its closed side is on the left)
 function fanExits(lay, i) {

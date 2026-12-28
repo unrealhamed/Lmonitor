@@ -10,21 +10,19 @@ Item {
     id: f
     property real r: 28
     property int blades: 11
-    property color bladeColor: Tokens.ypBlade
-    property color disc: Tokens.ypHole
-    property color edge: Tokens.ypLine
-    property color hub: Tokens.ypHub
+    property color disc: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole
+    property color edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
+    property color hub: Tokens.ypShroudTop
     property color ring: Tokens.ypLineHi    // on the motor's cap: a graphics card's own colour
     property bool frame: false              // square case fan frame with screw holes
-    property color shade: Tokens.ypDie      // the lower edge of those blades
     property real rps: 0.8
     property real rise: 0                   // the map leans back: how much of its edge is seen (parts/Lift.qml)
     property real high: 3                   // ... of an edge this high
     property real hover: 0                  // 0..1 lit when the part is pointed at
     readonly property real fr: frame ? r * 1.12 : r
     width: 2 * fr; height: 2 * fr
-    property real angle: Math.random() * 360
-    property real cur: 0                    // the speed now (follows rps smoothly)
+    property alias angle: spin.angle
+    readonly property alias cur: spin.cur   // the speed now (follows rps smoothly)
 
     Rectangle { visible: f.rise > 0.001 && f.frame; width: 2 * f.fr; height: width + f.high * f.rise; radius: f.fr * 0.22; color: Tokens.ypUnder }
     Rectangle {
@@ -64,23 +62,13 @@ Item {
         layer.enabled: f.fx; layer.smooth: true
         layer.textureSize: Qt.size(Math.ceil(width * sharp), Math.ceil(height * sharp))
     }
-    readonly property string vanes: D.blades(br, br, br, blades)
     Rotor {                                                 // their lower edge
         y: f.fr - f.br + f.r * 0.05
-        Sketch { d: f.vanes; fill: f.shade }
+        Sketch { d: D.blades(f.br, f.br, f.br, f.blades); fill: Tokens.ypDie }
     }
     Rotor {
         y: f.fr - f.br
-        Sketch {
-            d: f.vanes
-            shade: RadialGradient {
-                centerX: f.br; centerY: f.br; focalX: f.br; focalY: f.br; centerRadius: f.br
-                GradientStop { position: 0.3; color: Qt.darker(f.bladeColor, 1.3) }
-                GradientStop { position: 0.6; color: f.bladeColor }
-                GradientStop { position: 0.95; color: Qt.lighter(f.bladeColor, Tokens.light ? 1.12 : 1.4) }
-            }
-        }
-        Sketch { d: D.bladeEdges(f.br, f.br, f.br, f.blades); stroke: Qt.lighter(f.bladeColor, Tokens.light ? 1.45 : 1.75); sw: Math.max(0.9, f.r * 0.016) }
+        Blades { r: f.br; n: f.blades }
     }
     Rectangle { anchors.centerIn: parent; width: 2 * f.br + 1; height: width; radius: width / 2
                 color: "transparent"; border.width: 1.2; border.color: Qt.lighter(Tokens.ypCaps, 1 + 0.25 * f.hover) }
@@ -107,12 +95,5 @@ Item {
     }
     Rectangle { anchors.centerIn: parent; width: f.r * 0.09; height: width; radius: width / 2; color: Tokens.ypCaps }
 
-    Connections {
-        target: Motion
-        enabled: f.visible
-        function onStepped(dt) {
-            f.cur += (f.rps - f.cur) * Math.min(1, dt * 1.9)        // ~1.6 s to full speed
-            if (f.cur > 0.002) f.angle = (f.angle + dt * 360 * f.cur) % 360
-        }
-    }
+    Spin { id: spin; enabled: f.visible; rps: f.rps; angle: Math.random() * 360 }
 }

@@ -1,7 +1,7 @@
 import QtQuick
 import Lmonitor
 
-// The warm air that leaves the PC (1.44.0, approved picture "2" of docs/PROPOSALS.md P20), drawn under the case: a soft warm haze behind each
+// The warm air that leaves the PC (1.44.0), drawn under the case: a soft warm haze behind each
 // vent and long bent wisps that rise through it. How far, how many and how fast = the fan's real speed; the colour = the real temperature.
 // Cheap on purpose. The haze and three wisps are ready pictures (qt/airart.py); what moves is a fixed set of these
 // small pictures, which Qt draws in one go. No new objects while it runs, and each half of them takes its step on every other beat

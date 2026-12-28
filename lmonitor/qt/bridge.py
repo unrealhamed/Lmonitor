@@ -569,7 +569,8 @@ class Bridge(QObject):
             text = self._plain_error(e)
             # how far it came and what went wrong: the connection, the file, or something else (said in its own words)
             cause = "file" if isinstance(e, updater.BadFile) else "net" if text.startswith("No internet") else ""
-            text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
+            if download:                            # only the check runs again by itself
+                text = "Download failed: " + text.replace("Lmonitor tries again later.", "Try again later.")      # "Could not check: " is added by the page
             d = self._mandatory_state("error", text=text, download=True, cause=cause, **got) if (mand and download) else {"state": "error", "text": text, "download": download}
         if not quiet or "info" in d:             # quiet: a check that failed says nothing
             self._update_done.emit(d)
@@ -1201,7 +1202,7 @@ class Bridge(QObject):
         return self._b.version()
 
     def addQmlError(self, text):
-        """QML load / runtime errors: shown in the window and kept in qt_error.log."""
+        """QML load / runtime errors: shown in the window and kept in error.log."""
         self._qml_errors = (self._qml_errors + [text])[-8:]
         try:
             self.qmlErrorsChanged.emit()

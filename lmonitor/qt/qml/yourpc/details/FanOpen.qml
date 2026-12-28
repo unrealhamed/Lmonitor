@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import QtQuick.Window
 import Lmonitor
 import "../../components"
@@ -172,7 +171,7 @@ Item {
                     id: air; of: dv.idx; reading: dv.lv
                     vents: !dv.lv || !dv.known ? [] : (dv.exits.back ? [{x: -96, y: -140, len: 204, dx: 0, dy: -1, reach: 134, deep: 14, k: dv.share}] : [])
                                             .concat(dv.exits.side ? [{x: -128, y: -104, len: 142, dx: -1, dy: 0, reach: 104, deep: 10, k: dv.share}] : [])
-                    temps: [[(dv.lv.cpu || {}).temp, "cpu"], [(dv.lv.gpu || {}).temp, "gpu"]]; reveal: dv.ringK
+                    temps: [[(dv.lv.cpu || {}).temp, "cpu"], [dv.hasGpu ? (dv.lv.gpu || {}).temp : null, "gpu"]]; reveal: dv.ringK
                 }
             }
             Repeater {                                      // the arms that hold it in the laptop
@@ -220,7 +219,7 @@ Item {
                 Airflow {
                     function at(x, y) { return (300 + 0.866 * (dv.side * x - y)) + "," + (324 + 0.5 * (dv.side * x + y)) }
                     d: "M" + at(modelData[0], modelData[1]) + " L" + at(modelData[2], modelData[3])
-                    reach: 999; count: 3; duration: 1; speed: Math.min(1, 0.35 + dv.rps * 0.48); phase: index * 0.21; reveal: dv.ringK
+                    reach: 999; count: 3; duration: 1; speed: Math.min(1, 0.35 + (dv.rps < 0 ? 0.4 : dv.rps) * 0.48); phase: index * 0.21; reveal: dv.ringK
                 }
             }
         }
@@ -257,26 +256,13 @@ Item {
         Layer {
             id: rotor
             n: 1; z: 4; rest: -5
-            property real angle: 0
-            property real cur: 0
-            Connections {
-                target: Motion
-                enabled: dv.visible
-                function onStepped(dt) {
-                    rotor.cur += (dv.rps - rotor.cur) * Math.min(1, dt * 1.9)
-                    if (rotor.cur > 0.002) rotor.angle = (rotor.angle + dt * 360 * rotor.cur) % 360
-                }
-            }
+            readonly property alias angle: spin.angle
+            Spin { id: spin; enabled: dv.visible; rps: dv.rps }
             Plane { both: true
                     Sketch { d: D.blades(0, 0, 88, 13); fill: Tokens.ypDie; rotation: rotor.angle; transformOrigin: Item.TopLeft }
                     Rectangle { x: -88; y: -88; width: 176; height: 176; radius: 88; color: "transparent"; border.width: 1.4; border.color: Tokens.ypPartHi } }
             Plane { h: 12; both: true
-                    Sketch { d: D.blades(0, 0, 88, 13); rotation: rotor.angle; transformOrigin: Item.TopLeft        // lit like the fans on the map (parts/Fan.qml)
-                             shade: RadialGradient { centerX: 0; centerY: 0; focalX: 0; focalY: 0; centerRadius: 88
-                                 GradientStop { position: 0.3; color: Qt.darker(Tokens.ypBlade, 1.3) }
-                                 GradientStop { position: 0.6; color: Tokens.ypBlade }
-                                 GradientStop { position: 0.95; color: Qt.lighter(Tokens.ypBlade, Tokens.light ? 1.12 : 1.4) } } }
-                    Sketch { d: D.bladeEdges(0, 0, 88, 13); stroke: Qt.lighter(Tokens.ypBlade, Tokens.light ? 1.45 : 1.75); sw: 1.3; rotation: rotor.angle; transformOrigin: Item.TopLeft }
+                    Blades { x: -88; y: -88; r: 88; n: 13; sw: 1.3; rotation: rotor.angle }
                     Rectangle { x: -89; y: -89; width: 178; height: 178; radius: 89; color: "transparent"; border.width: 2.2; border.color: dv.rim } }
             Solid { d: D.circle(0, 0, 31); high: 19; both: true }
             Plane { h: 19; both: true

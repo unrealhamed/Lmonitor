@@ -8,7 +8,7 @@ Everything here is for **Windows 10 / 11, 64-bit**. The author builds every rele
 |---|---|
 | Python 3, 64-bit, added to PATH | https://www.python.org/downloads/ |
 | Python libraries | the build scripts install them (`pip`) |
-| **Inno Setup 6.3+** (only for the installer) | https://jrsoftware.org/isdl.php |
+| **Inno Setup 6.7+** (only for the installer) | https://jrsoftware.org/isdl.php |
 | **Sensor files** (below) | put them in the `third_party` folder |
 
 ### Sensor files (not stored in this repository)
@@ -51,7 +51,7 @@ Keep the **whole** `Lmonitor` folder; the exe needs the files next to it. If an 
 
 ## 4. Build the installer
 
-Install Inno Setup 6.3+, then double-click `scripts/build_installer.bat`. It runs `scripts/build_app.bat`, reads the version from `lmonitor/engine/appinfo.py` (`AppInfo.VERSION`) and creates:
+Install Inno Setup 6.7+, then double-click `scripts/build_installer.bat`. It runs `scripts/build_app.bat`, reads the version from `lmonitor/engine/appinfo.py` (`AppInfo.VERSION`) and creates:
 
 ```
 _output\Lmonitor_Setup_<version>.exe

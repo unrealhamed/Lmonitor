@@ -82,7 +82,7 @@ Item {
     // how warm the tested parts were before it started
     function before(r) {
         var i = r.cond.idle || {}
-        return r.kind === "both" ? Tr.line("CPU " + deg(i.c) + " · GPU " + deg(i.g)) : deg(i[r.kind === "gpu" ? "g" : "c"])
+        return r.kind === "both" ? !F.known(i.c) && !F.known(i.g) ? "—" : Tr.line("CPU " + deg(i.c) + " · GPU " + deg(i.g)) : deg(i[r.kind === "gpu" ? "g" : "c"])
     }
     function mhz(v) { return F.mhz(v) || "—" }
     function sgn(v, u) { return F.known(v) ? Tr.line((v > 0 ? "+" : "") + Math.round(v) + u) : "—" }

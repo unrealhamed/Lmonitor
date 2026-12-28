@@ -134,11 +134,12 @@ chk("... five of them end it", not seen(state()))
 call("set", 0.6); app.processEvents(); call("other", 1); app.processEvents()
 chk("a fan without a speed never shows the air of the fan before", not seen(state()))
 call("set", 0.8); call("run", 300, 1 / 48); call("set", 0); last = 99
-while json.loads(call("state"))["busy"]:
+for _ in range(2000):
+    if not json.loads(call("state"))["busy"]: break
     last = max(i["high"] for i in json.loads(call("hazes"))); call("run", 1, 1 / 48)
 chk("a fan that stops: the haze sinks to nothing, it does not vanish half way (%.1f)" % last, last < 1.5)
 call("still", True); call("set", 0.55); call("set", 0.6); one = seen(state()); call("set", 0.62); call("set", 0.6); two = seen(state())
-chk("animations off: the wisps do not jump about with every reading", one == two)
+chk("animations off: the wisps do not jump about with every reading", one and one == two)
 call("still", False)
 call("set", 0.6)
 a_, b_, c_ = call("temp", 60), call("temp", 80), call("temp", 60)
@@ -162,6 +163,7 @@ chk("no Canvas: painting it for every colour made the fans stutter (user, 2026-1
 fmt = read("yourpc", "fmt.js")
 chk("a blade moves less than a quarter of the way to the next one in a picture (48 a second, 13 blades)", "0.9 * Math.min(1, rpm / (full || 6000))" in fmt and 0.9 * 360 / 48 < 360 / 13 / 4)
 chk("... on a desktop too", "return F.fanRps(v, lv.fan_full || 3000)" in des and "return fanRps(r)" in des and "r / 1500" not in des)
+chk("... a graphics card's fan at 0 stands still, a pump turns with its own speed (2026-12-28)", "if (F.known(r)) return fanRps(r)" in des and "sc.pump ? sc.pump.rpm : null" in des)
 
 # the numbers of the whole window come in turns (Lmonitor/Clock.qml)
 CK = """import QtQuick
@@ -194,6 +196,22 @@ do("on", True); do("go", [0.021] * 40)
 st = [float(x) for x in do("go", [0.018, 0.024, 0.019, 0.023, 0.021, 0.017, 0.025]).split(",")]
 chk("the steps are even though the measured time jitters", max(st) - min(st) < 0.0015 and abs(sum(st) - 0.147) < 0.004)
 chk("no jump after a hiccup", float(do("go", [0.4]).split(",")[-1]) < 0.035)
+# a fan's speed (parts/Spin.qml)
+SP = """import QtQuick
+import Lmonitor
+import "%s"
+Item {
+    Spin { id: sp }
+    function go(rps, sec) { Motion.active = true; Motion.reduced = false; sp.rps = rps; for (var t = 0; t < sec; t += 0.02) sp.onStepped(0.02); return sp.cur }
+}""" % QUrl.fromLocalFile(os.path.abspath(os.path.join(Q, "yourpc", "parts"))).toString()
+v3 = QQuickView(); v3.engine().addImportPath(Q)
+with tempfile.TemporaryDirectory() as d:
+    f = os.path.join(d, "Turn.qml"); open(f, "w", encoding="utf-8").write(SP); v3.setSource(QUrl.fromLocalFile(f))
+spin = lambda rps, sec: round(QMetaObject.invokeMethod(v3.rootObject(), "go", Qt.DirectConnection, Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", rps), Q_ARG("QVariant", sec)), 2)
+chk("a fan that never says its speed turns slowly", spin(-1, 6) == 0.4)
+chk("one reading that fails is no other speed: a slow fan stays slow, one that stands still does not start (2026-12-28)", (spin(0.18, 8), spin(-1, 3)) == (0.18, 0.18) and (spin(0, 8), spin(-1, 3)) == (0, 0))
+chk("... silent for longer: the slow even turn again", spin(-1, 8) == 0.4)
+
 do("on", False)
 chk("no timer or animation of its own", not re.search(r"\b(Timer|FrameAnimation|NumberAnimation|Behavior)\b", pal))
 print("FAILED" if bad else "all ok")

@@ -71,7 +71,6 @@ QtObject {
     readonly property color ypChip: light ? "#C4CBD5" : "#2A303A"
     readonly property color ypSlot: light ? "#EEF1F5" : "#0F1318"
     readonly property color ypBlade: light ? "#8B96A5" : "#3A4250"
-    readonly property color ypHub: light ? "#B3BCC7" : "#1B2028"
     readonly property color ypShroudTop: light ? "#E4E8EE" : "#2A303A"
     readonly property color ypShroudBot: light ? "#D3D9E1" : "#171B22"
     readonly property color ypPcb: light ? "#CFE7DD" : "#0F2620"

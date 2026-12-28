@@ -404,9 +404,7 @@ Item {
                 model: sc.fanList
                 Fan { id: lapFan; visible: sc.fansSure; x: modelData[0] - fr; y: modelData[1] - fr; r: modelData[2]; rise: rig.rise; blades: modelData[2] >= 40 ? 13 : 9
                       rps: sc.fanRps(sc.fanReading(index)); hover: fans.lift; angle: 0
-                      transform: Scale { origin.x: lapFan.fr; xScale: F.fanExits(sc.lay, index).right ? -1 : 1 }      // the right one is the left one's mirror image, as when it is opened
-                      disc: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
-                      hub: Tokens.ypShroudTop }
+                      transform: Scale { origin.x: lapFan.fr; xScale: F.fanExits(sc.lay, index).right ? -1 : 1 } }    // the right one is the left one's mirror image, as when it is opened
             }
         }
 
