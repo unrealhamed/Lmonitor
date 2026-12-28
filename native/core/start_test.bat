@@ -1,6 +1,4 @@
 @echo off
-rem The fair test: open Lmonitor first, then this file, then play. Windows asks once for administrator (the C++ program needs it, as Lmonitor does).
-cd /d "%~dp0"
-if not exist data mkdir data
-powershell -NoProfile -Command "Start-Process -FilePath '%~dp0LmonitorBarSample.exe' -ArgumentList '/y 60 /log \"%~dp0data\cpp.log\"' -Verb RunAs"
-D:\App\Python312\python.exe compare.py watch
+rem Lmonitor 1.45 in work: the C++ core and the window from the source, on a copy of the settings and sessions (%LOCALAPPDATA% is not touched, nor the real data).
+rem Close the installed Lmonitor first (right click on its icon, Exit). Windows asks once for administrator.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0start_test.ps1" %*

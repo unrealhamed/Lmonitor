@@ -40,7 +40,7 @@ def group(name):
 
 def watch(hours=2.0):
     import psutil
-    names = {"python": "lmonitor.exe", "cpp": "lmonitorbarsample.exe"}
+    names = {"python": "lmonitor.exe", "cpp": "lmonitorcore.exe"}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     print("Waiting for both programs ...")
     while not all(group(n) for n in names.values()):
