@@ -1,8 +1,29 @@
-# Overlay bar in C++ (experiment, branch `cpp-overlay`)
+# Lmonitor beside a game, in C++ (experiment, branch `cpp-overlay`)
 
-A small program that shows the Simple bar with real readings, to compare its cost with the Python overlay. Not part of any release.
+The part of Lmonitor that works while you play, without Python and Qt, to measure what a rewrite would really save. Not part of any release.
 
-- `bar.cpp`: the bar, graphics card (NVIDIA), fans (ASUS), memory. `sensors.h`: FPS (a Windows trace session of its own) and the processor (PawnIO).
-- `IntelMSR.bin` is not in git: it is the resource `LibreHardwareMonitor.Resources.PawnIo.IntelMSR.bin` of `third_party/LibreHardwareMonitorLib.dll`.
-- Build (Zig's compiler): `zig c++ -target x86_64-windows-gnu -Oz -s -fno-exceptions -fno-rtti -municode bar.cpp -o LmonitorBarSample.exe -lgdiplus -lgdi32 -luser32 -ladvapi32 -lpsapi`
-- Start = show, start again = close. `/log FILE` writes the readings and its own cost every second.
+**Does the same work as the app:** the overlay bar in the Custom look with the user's own numbers, order, size and background (read from the app's settings, never written); FPS over 0.25 s
+and 1% Low over 3 s, 10 times a second; processor (temperature, power, clock, load, busiest core), NVIDIA card (with hot spot and "slowed by heat / power"), RAM, ASUS fans; every game recorded
+every 2 s and saved every 30 s in the form of the app's `sessions.db`; the busiest other programs every 6 s; warnings beside the clock; the overlay's key, the player's mark; safe mode; the icon beside the clock.
+
+**Does not do it (so the comparison is not complete):** the window; Simple, Dashboard and Graph looks, network speed and frame-time line on the bar; network use per program; the analysis of a session
+(about 60 ms every 30 s after 4.5 hours of play, measured in the app); generated frames, PC latency and how Windows showed the frames (PresentMon); joining a session after a crash; an overlay of its own per game;
+AMD / Intel graphics, AMD processors, other fans; the updater.
+
+| File | What |
+|---|---|
+| `bar.cpp` | the window of the bar, the icon, the worker's rhythm, the settings |
+| `sensors.h` | frames (a Windows trace of its own), graphics card, processor (PawnIO), fans |
+| `session.h` | the recording and the warnings |
+| `store.h` | JSON, zlib, SQLite (the copy in Windows) |
+| `compare.py`, `start_test.bat` | the fair test |
+| `check.cpp`, `check.py` | the C++ results against Lmonitor's own engine, with made-up readings |
+
+`IntelMSR.bin` is not in git: it is the resource `LibreHardwareMonitor.Resources.PawnIo.IntelMSR.bin` of `third_party/LibreHardwareMonitorLib.dll`.
+Build with Zig's compiler: `sh build.sh path/to/zig.exe`. Its own sessions and logs go to `data/` (not in git).
+
+## The fair test
+Pass marks, set before: private memory at most a quarter of the app's (with its helper PresentMon), processor at most half, the same numbers.
+1. Open Lmonitor, then `start_test.bat` (administrator: once). Two bars are on the screen: the upper one is Lmonitor, the lower one C++.
+2. Play for 10 minutes or more, close the game, wait 10 seconds.
+3. `python compare.py report`
