@@ -160,8 +160,8 @@ ico = open(_os.path.join(ROOT, "assets", "Lmonitor.ico"), "rb").read()
 n = int.from_bytes(ico[4:6], "little")
 sizes = sorted({(ico[6 + 16 * k] or 256) for k in range(n)})
 chk("logo: icon has 16..256 px", 16 in sizes and 32 in sizes and 48 in sizes and 256 in sizes)
-iss = read("installer.iss") if exists("installer.iss") else ""
-chk("installer: uses Lmonitor.ico", "Lmonitor.ico" in iss or "Lmonitor.ico" in read("scripts", "build_app.bat"))
+iss = read("installer", "Lmonitor.iss")
+chk("installer: uses Lmonitor.ico", "Lmonitor.ico" in iss and "Lmonitor.ico" in read("scripts", "build_app.bat"))
 
 # ---- 9. desktop fan channels
 def S(kind, name, v, typ="Fan"): return (kind, kind + " chip", typ, name, v)

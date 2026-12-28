@@ -1,7 +1,8 @@
 import QtQuick
 import Lmonitor
 
-// The one material of every overlay (1.43.0): dark glass, a thin light edge and a soft shadow. alarm: a soft orange
+// The one material of every overlay (1.43.0): dark glass, a thin light edge and, on the dashboard and the graphs, a soft shadow
+// (the bars have none: user, 2026-12-28). alarm: a soft orange
 // glow around it - the only alarm the overlays have. Nothing is blurred: shadow and glow are a few rings that fade
 // outwards, so it costs as much as a plain rectangle. The edge and the shadow go with the background: at 0% nothing
 // is left of it but the numbers (and the glow of what is off).
@@ -11,8 +12,9 @@ Item {
     property real radius: 12
     property real k: 1                           // the overlay's size
     property bool alarm: false
+    property bool shadow: true                   // not on the bar, Simple and Custom (user, 2026-12-28)
     property bool still: false                   // a fixed picture: no fading in
-    property color warm: "#ffb14a"               // Theme.OVERLAY_OFF
+    property color warm: "#ffb14a"               // the one alarm colour: what is off right now
     readonly property real edge: Math.min(1, alpha / 0.4)
     // Each layer reaches from the glass outwards, a little further than the one before: no seams between them.
     component Layer: Rectangle {
@@ -22,7 +24,7 @@ Item {
         x: -o; width: g.width + 2 * o; radius: g.radius + o; color: "transparent"; border.width: Math.max(1, o)
     }
     Repeater {                                   // the shadow, falling a little down
-        model: 5
+        model: g.shadow ? 5 : 0
         Layer { n: index + 1; of: 5; y: -o; height: g.height + 2 * o + n * 0.4 * g.k; border.color: Qt.rgba(0, 0, 0, 0.05 * g.edge) }
     }
     Item {

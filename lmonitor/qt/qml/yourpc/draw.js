@@ -7,8 +7,12 @@ function f(v) { return Math.round(v * 10) / 10 }
 // fan blades around (cx, cy): thin swept blades like a real laptop / graphics card fan. Each
 // blade follows a curved center line from the hub to the rim; it is widest near the hub and
 // its leading edge is rounder than its trailing edge.
-function blades(cx, cy, r, n) {
-    var hub = 0.34, tip = 0.95, sweep = 0.62, steps = 9
+function blades(cx, cy, r, n) { return blade(cx, cy, r, n, false) }
+// ... only their leading edges, where the light falls
+function bladeEdges(cx, cy, r, n) { return blade(cx, cy, r, n, true) }
+function blade(cx, cy, r, n, edge) {
+    var hub = 0.34, tip = 0.965, sweep = 0.62, steps = 16
+    function f(v) { return Math.round(v * 100) / 100 }          // finer than elsewhere: these lines turn, a corner in them is seen
     var out = ""
     for (var k = 0; k < n; ++k) {
         var base = k * 2 * Math.PI / n
@@ -24,6 +28,7 @@ function blades(cx, cy, r, n) {
         function pt(q) {                       // angle 0 = straight up, turning clockwise
             return f(cx + Math.sin(q[0]) * q[1] * r) + "," + f(cy - Math.cos(q[0]) * q[1] * r)
         }
+        if (edge) { out += "M" + lead.slice(1, -1).map(pt).join(" L") + " "; continue }
         out += "M" + pt(trail[0])
         for (var a = 0; a < lead.length; ++a) out += " L" + pt(lead[a])
         out += " Q" + pt([base + sweep + 0.02, tip + 0.035]) + " " + pt(trail[trail.length - 1])

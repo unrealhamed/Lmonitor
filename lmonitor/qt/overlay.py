@@ -337,7 +337,7 @@ class _Drag:
             self._guard = None
 
     def inner(self):
-        """What must stay on the screen, inside the window (l, t, r, b, logical px): the glass with its shadow (the smart bar's
+        """What must stay on the screen, inside the window (l, t, r, b, logical px): the glass with its shadow or glow (the smart bar's
         window has empty room beside it)."""
         num = lambda k: float(self.win.property(k) or 0)
         gx, gw, m = num("glassX"), num("glassW"), num("glassMargin")

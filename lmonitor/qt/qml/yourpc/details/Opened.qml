@@ -37,7 +37,6 @@ Item {
     property alias words: tags.data
     function at(i, x, y, h) { return L.pt(end, i, x, y, h || 0) }
     function line(a) { return "M" + a.map(function (p) { return D.f(p[0]) + "," + D.f(p[1]) }).join(" L") }
-    function tone(v, rest) { return v >= 0.93 ? Tokens.ypRed : v >= 0.85 ? Tokens.ypWarm : rest }         // the rule of the overlays for memory
 
     Level {
         parent: op.under; rig: op.rig; n: 4; show: L.io(op.c.z / 0.4)

@@ -48,6 +48,8 @@ host = read(*Q, "yourpc", "DetailHost.qml")
 chk("every detail picture is listed", '["FanOpen"]' in host and 'fans: "FanOpen"' in read(*Q, "yourpc", "YourPcPage.qml"))
 page = read(*Q, "yourpc", "YourPcPage.qml")
 chk("Esc closes a part", "Keys.onEscapePressed: close()" in page)
+_part = open(_os.path.join(ROOT, "lmonitor", "qt", "qml", "yourpc", "parts", "Part.qml"), encoding="utf-8").read()
+chk("a part under the mouse is drawn as it is, only its glow comes from a picture taken once (user, 2026-12-28)", "layer.enabled" not in _part and "live: false" in _part and "brightness" not in _part)
 chk("the zoomed picture is not drawn twice (1.43.0: a live layer asks for every picture again)", "layer.enabled" not in page and page.count("clip: true") >= 2)
 chk("no pointer tilt (1.28.0: a perspective redraw on every mouse move)", "rotX" not in page and "tiltHover" not in page)
 

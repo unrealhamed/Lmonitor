@@ -46,7 +46,6 @@ class Paths:
 # =============================================================== Theme
 class Theme:
     # ---- overlay
-    BG = "#101010"
     WHITE = "#ffffff"
     YELLOW = "#ffd400"
     RED = "#ff3b30"
@@ -67,8 +66,7 @@ class Theme:
 
     # ---- the colours of the overlays' group names
     OVERLAY_GROUPS = {"FPS": "#ffffff", "GPU": "#7ee36a", "CPU": "#5fb0ff", "RAM": "#b0b0b0", "NET": "#5ac8fa",
-                      "FAN": "#3fd0c2"}              # GPU and CPU: when the maker is unknown (BRANDS); none is yellow or orange, that is OVERLAY_OFF's place
-    OVERLAY_OFF = "#ffb14a"                          # the one alarm colour: what is off right now
+                      "FAN": "#3fd0c2"}              # GPU and CPU: when the maker is unknown (BRANDS); none is yellow or orange, that is the glow's place (OverlayGlass.qml)
 
     # ---- main window (colors that do not depend on the GPU vendor)
     SUB = "#9a9aa8"
@@ -288,7 +286,6 @@ class Thresholds:
              "hot": ((105, Theme.DARKRED), (95, Theme.RED), (85, Theme.YELLOW)),
              "drive": ((75, Theme.DARKRED), (65, Theme.RED), (55, Theme.YELLOW)),
              "board": ((95, Theme.DARKRED), (85, Theme.RED), (70, Theme.YELLOW))}
-    TEMP = TEMPS["cpu"]
     # Load (1.43.0, user): red at most, dark red is only for temperatures. mem (RAM, VRAM, swap): half full is normal, so it
     # speaks up only when little is left
     USE = {"cpu": ((80, Theme.RED), (55, Theme.YELLOW)), "gpu": ((85, Theme.RED), (60, Theme.YELLOW))}       # 1.44.0 (user)
@@ -350,8 +347,15 @@ class Logger:
 
     @classmethod
     def error(cls, where="", text=None):
-        """Write an error once to error.log."""
+        """Write an error once to error.log. A Windows program that answers too late (a slow or busy PC) is no fault of
+        Lmonitor: one line in startup.log, and no offer to report it."""
         try:
+            late = sys.exc_info()[1]
+            if text is None and isinstance(late, subprocess.TimeoutExpired):
+                if ("late", where) not in cls._seen:
+                    cls._seen.add(("late", where))
+                    cls.note(where, "Windows did not answer within %s s" % late.timeout)
+                return
             tb = text or traceback.format_exc()
             if tb in cls._seen:
                 return
@@ -517,7 +521,7 @@ class Settings:
                   "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key", "mark_key")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "ov_side", "monitor", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha",
-                    "show", "order", "ov_places")
+                    "show", "order", "ov_places", "ov_preset", "ov_custom", "ov_last")
     MAX_PROFILES = 50
     _save_lock = threading.Lock()
     game = ""               # the game whose own settings are in use (see begin_game)

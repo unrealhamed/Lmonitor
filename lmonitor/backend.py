@@ -237,7 +237,8 @@ class Backend:
         from lmonitor.engine.watch import program_name
         self._ram_t = now
         use = process_usage(True)
-        play = use[self.game[0]][0] if self.game and self.game[0] in use else ""
+        game = self.game                        # (the overlay thread may end it meanwhile)
+        play = use[game[0]][0] if game and game[0] in use else ""
         by = {}
         for pid, (name, _cpu, _ws, _io, own) in use.items():
             if pid > 4 and name:
@@ -517,17 +518,19 @@ class Backend:
             snap = self.telemetry.sample()
         except Exception:
             self.telemetry.snap = {}            # nothing old is shown as if it were read now
+            self.cooling_test.tick({})          # a running test must know that nobody watches the temperature (it ends after a while)
             raise
         game_fps = self._game_fps()
         self.error_check()
         if self.cooling_test.state == "running":          # 1.41.0: the cooling test records every reading
-            try:
+            fans = []
+            try:                                # neither the limits nor the fans may keep the temperature from the test
                 self.cooling_test.limits = self._heat_limits()
                 # (a fan that reads 0 is passed on: the result says so honestly)
-                self.cooling_test.tick(self.telemetry.snap, [(n, float(r)) for n, r in self.fan_list() if r is not None],
-                                       getattr(self.gpu, "thermal", None))
+                fans = [(n, float(r)) for n, r in self.fan_list() if r is not None]
             except Exception:
                 Logger.error("cooling test reading")
+            self.cooling_test.tick(self.telemetry.snap, fans, getattr(self.gpu, "thermal", None))
         elif not self.idle:             # is the PC ready for a fair test? The last minute is kept while something is on screen,
             self.precheck.feed(self.telemetry.snap or {}, time.monotonic())        # so the page knows at once (1.43.0)
             if self.cooling_open:
@@ -688,14 +691,17 @@ class Backend:
             st = self.settings
             size = self.error_report.size()
             if st.data.get("err_seen", -1) < 0:     # first look (a new install or an update): older errors are not offered
-                self._err_mark(size)
+                since = self.error_report.installed()   # (what this copy wrote itself, at its very first start, is)
+                mine = bool(since) and any(when >= since for when, _, _ in self.error_report.entries())
+                self._err_mark(0 if mine else size)
                 return
             if not st.data.get("err_offer", True) or not self.error_report.has_new(st.data["err_seen"]):
                 self.err_new = False
                 return
             if not self.err_new or size != self._err_size:
-                if self.error_report.only_old(st.data["err_seen"], self.error_report.installed()):
-                    self._err_mark(size)            # 1.41.1: an error of the copy that was installed before
+                seen, since = st.data["err_seen"], self.error_report.installed()
+                if self.error_report.only_old(seen, since) or self.error_report.only_known(seen, since):
+                    self._err_mark(size)            # 1.41.1: an error of the copy that was installed before; 1.44.0: or one already answered
                     self.err_new = False
                     return
                 self.err_body = self.error_report.body(self.error_facts(), since=st.data["err_seen"])
@@ -1461,7 +1467,7 @@ class Backend:
                         sm = it["summary"]
                         self._last_sess = {"game": self.game_name(it["game"]), "when": self._when(it["start"]),
                                            "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
-                                           "duration": it.get("duration") or sm.get("duration"), "start": it.get("start")}
+                                           "duration": self._real_secs(sm), "start": it.get("start")}
                         break
             except Exception:
                 Logger.error("now box last session")
@@ -2483,9 +2489,7 @@ class Backend:
         """The summary with its analysis and the played numbers (SessionReport.played)."""
         return SessionReport.played(dict(sm, smart=self._smart_known(sid, sm)))
 
-    def _real_secs(self, sm):
-        """How long a session was, without its pauses (1.43.0)."""
-        return max(0, (sm.get("duration") or 0) - (sm.get("paused") or 0))
+    _real_secs = staticmethod(SessionSmart.real_secs)
 
     def _uncapped(self, pairs):
         """A game's sessions that no cap held: {(graphics card, frame generation): [(id, FPS)]}. pairs: [(id, summary)]."""
@@ -2570,7 +2574,7 @@ class Backend:
                 known = self._smart_known(sid, sm)
                 held, se["tone"] = SessionSmart.held(known), ""
                 # 1.42.0: a dot in the list for a session that was not smooth, by the rule of its report's first sentence
-                se["rough"] = bool(known and known.get("play_fps")) and SessionSmart.level(known, sm.get("duration")) == "warn"
+                se["rough"] = bool(known and known.get("play_fps")) and SessionSmart.level(known, self._real_secs(sm)) == "warn"
                 if held:
                     se["tone"] = "same"
                 elif held is False and se["avg_fps"]:
@@ -2655,7 +2659,7 @@ class Backend:
 
     def session_spark(self, sid, secs):
         """Reads the FPS of a finished session (secs long) in SPARK_POINTS averages, for the small line in the list."""
-        fps = [v for v in ((self.session_store.samples(sid) or {}).get("fps") or [])]
+        fps = self._played_fps(sid, self.session_store.samples(sid) or {})
         if len(fps) >= 40:              # without the start and the closing of the game: every line ended in a "fall"
             fps = fps[5:-10]
         out = []
@@ -2666,6 +2670,15 @@ class Backend:
                 out.append(round(sum(c) / len(c), 1) if c else None)
         self._sparks[sid] = (secs, out)
         return out
+
+    def _played_fps(self, sid, smp, key="fps"):
+        """The readings of a session without its pauses (None there), as in the big chart and in the numbers."""
+        t, v = smp.get("t") or [], smp.get(key) or []
+        smart = (self._summary(sid) or {}).get("smart")
+        off = [(p["at"] - 0.05, p["at"] + p["secs"] - 0.5) for p in (smart.get("pauses") or [])] if isinstance(smart, dict) else []
+        if not off or len(t) != len(v):
+            return v
+        return [None if any(a <= at - t[0] < b for a, b in off) else x for at, x in zip(t, v)]
 
     def _summary(self, sid):
         return next((x["summary"] for x in self._every_session() if x["id"] == sid), None)
@@ -2691,7 +2704,7 @@ class Backend:
             smart = SessionSmart.judge(smart, sm, self.free_runs(sid, sm))
         if smart and smart.get("main") and smart.get("play_low1") is None:      # older sessions: only the whole session's 1% Low is saved
             smart = dict(smart, low1=sm.get("low1"))
-            smart["verdict"] = SessionSmart.verdict(smart, sm.get("duration"))
+            smart["verdict"] = SessionSmart.verdict(smart, self._real_secs(sm))
         # like with like (1.42.0: also frame generation, battery and graphics card; not known = not compared)
         ids = {id(x["summary"]): x["id"] for x in rows}
         me = dict(sm, smart=smart)
@@ -2721,14 +2734,14 @@ class Backend:
         rank = ("good", "notice", "warn")
         tone = "warn" if any(n["sev"] == "warn" for n in noticed) else "notice" if any(n["sev"] == "notice" for n in noticed) else "good"
         if smart and smart.get("play_fps"):
-            tone = max(tone, SessionSmart.level(smart, sm.get("duration")), key=rank.index)
+            tone = max(tone, SessionSmart.level(smart, self._real_secs(sm)), key=rank.index)
         only = self._only_program(sm)
         if only:                                # a watched program that is not a game: what it used; nothing about "the game"
             return {"id": sid, "game": self.game_name(sm["game"]), "exe": sm["game"], "note": sm.get("note") or "", "title": own,
                     "game_name": self.file_name(sm["game"]), "when": self._when(sm["start"]), "live": bool(sm.get("live")), "smart": None,
                     "watch": True, "prog": ProgramReport.build(sm["prog"]), "tiles": [], "heat": SessionReport.heat(sm),
                     "tone": {"light": "good", "busy": "notice"}.get(ProgramReport.level(sm["prog"]), "none"),
-                    "dur": self.total_time(sm.get("duration")), "played": self.total_time(sm.get("duration")),
+                    "dur": self.total_time(sm.get("duration")), "played": self.total_time(self._real_secs(sm)),
                     "c_pow": SessionReport._m(sm.get("c_pow"), 0), "g_pow": SessionReport._m(sm.get("g_pow"), 0),
                     "c_max": SessionReport._m(sm.get("c_temp"), 1), "g_max": SessionReport._m(sm.get("g_temp"), 1),
                     "details": self._program_detail(sid, sm), "chart": self.session_chart(sid)}
@@ -2757,7 +2770,7 @@ class Backend:
                 "smart": smart, "tips": tips,
                 "tone": "none" if sm.get("avg_fps") is None else tone, "dur": self.total_time(sm.get("duration")),
                 "heat": SessionReport.heat(sm), "drop_sum": SessionSmart.drop_sum(smart or {}, sm.get("duration")),
-                "played": self.total_time((smart or {}).get("play_secs") or sm.get("duration")),
+                "played": self.total_time((smart or {}).get("play_secs") or self._real_secs(sm)),
                 "c_max": SessionReport._m(sm.get("c_temp"), 1),
                 "g_max": SessionReport._m(sm.get("g_temp"), 1),
                 "ft": [None if v is None else round(v, 1) for v in (sm.get("ft") or [None] * 3)],
@@ -2802,7 +2815,7 @@ class Backend:
         s = sm.get("smart") if isinstance(sm.get("smart"), dict) else None
         if s and s.get("v") == SessionSmart.VERSION:
             # 1.41.1: the sentence in today's words (saved ones may be older wording)
-            return SessionSmart.today(s, sm.get("duration"))
+            return SessionSmart.today(s, sm.get("duration"), self._real_secs(sm))
         if sid in self._smart and not sm.get("live"):
             return self._smart[sid]
         try:
@@ -2816,7 +2829,7 @@ class Backend:
             else:
                 out = SessionSmart.analyze(smp, SessionSmart.learn(earlier)) if smp else None
             if out or s:
-                out = SessionSmart.today(out or s, sm.get("duration"))
+                out = SessionSmart.today(out or s, sm.get("duration"), self._real_secs(sm))
         except Exception:
             Logger.error("session smart (older)")
             out = None
@@ -2844,7 +2857,7 @@ class Backend:
             m = SessionReport._m
             lt = time.localtime(o["start"])
             out.append({"fps": s["play_fps"], "capped": bool(s.get("cap")) and (s.get("share") or {}).get("cap", 0) >= SessionSmart.FREE_SHARE,
-                        "full": s.get("main") in ("gpu", "cpu", "thermal", "power"), "secs": o.get("duration"), "g_temp": m(o.get("g_temp"), 0), "c_temp": m(o.get("c_temp"), 0),
+                        "full": s.get("main") in ("gpu", "cpu", "thermal", "power"), "secs": self._real_secs(o), "g_temp": m(o.get("g_temp"), 0), "c_temp": m(o.get("c_temp"), 0),
                         "g_pow": m(o.get("g_pow"), 0), "when": [time.strftime("%d %b", lt).lstrip("0"), "%d %s" % (lt.tm_mday, self.FA_MONTHS[lt.tm_mon - 1])]})
         return out
 
@@ -2867,7 +2880,7 @@ class Backend:
             return out
         span = max(1.0, t[-1] - t[0])
         sm = self._summary(sid) or {}
-        smart = self._smart.get(sid) or (SessionSmart.today(sm["smart"], sm.get("duration")) if isinstance(sm.get("smart"), dict) else None)
+        smart = self._smart.get(sid) or (SessionSmart.today(sm["smart"], sm.get("duration"), self._real_secs(sm)) if isinstance(sm.get("smart"), dict) else None)
         parts = self._chart_parts(smart or {}, span)
         # 1.43.0: no line runs through a pause; its low FPS is taken out before the thinning, else the point beside it would show it
         off = [(p["from"] - 1e-4, p["to"] - 1e-4) for p in parts if p["kind"] == "pause"]
@@ -2983,7 +2996,7 @@ class Backend:
         sm = self._played(sid, sm)
         r1, r2 = (lambda v: None if v is None else round(v)), (lambda v: None if v is None else round(v, 1))
         smp = self.session_store.samples(sid) or {}
-        fps = smp.get("fps") or []
+        fps = self._played_fps(sid, smp)
         n = len(fps)
         step = max(1, -(-n // self.SHARE_POINTS))
         ft = []
@@ -2995,7 +3008,7 @@ class Backend:
         every = sorted(1000.0 / x for x in fps if x)
         ft_max = every[-1] if every else None
         # the typical frame, as on the Sessions page: the middle of the seconds' own typical frames
-        meds = sorted(x for x in smp.get("ft_med") or [] if x) or every
+        meds = sorted(x for x in self._played_fps(sid, smp, "ft_med") if x) or every
         ft_typ = meds[len(meds) // 2] if meds else None
         ft_top = every[int(0.995 * (len(every) - 1))] if every else None
         if ft_top is not None:
@@ -3069,7 +3082,7 @@ class Backend:
                 L.append("- %s during the session: %s" % (label, sm[k]))
         L.append("")
         L += (["## Session", "- Game: %s (%s)" % (self.game_name(sm.get("game")), sm.get("game")),
-              "- When: " + self._when(sm.get("start")), "- Length: %.0f min" % ((sm.get("duration") or 0) / 60),
+              "- When: " + self._when(sm.get("start")), "- Played: %.0f min" % (self._real_secs(sm) / 60),
               "- Benchmark run: " + ("yes" if sm.get("benchmark") else "no")]
               + (["- My own note (not measured): " + sm["note"]] if sm.get("note") else []) + [""])
         skip = {"apps", "start", "game", "note"}
@@ -3100,7 +3113,7 @@ class Backend:
                 def f(k):
                     v = es.get(k)
                     return "" if v is None else ("%.0f" % v if isinstance(v, (int, float)) else str(v))
-                L.append("| %s | %.0f | %s | %s | %s | %s | %s |" % (self._when(e["start"]), (e.get("duration") or 0) / 60,
+                L.append("| %s | %.0f | %s | %s | %s | %s | %s |" % (self._when(e["start"]), self._real_secs(es) / 60,
                          f("avg_fps"), f("low1"), f("c_temp_avg") or f("c_temp"), f("g_temp_avg") or f("g_temp"), f("g_use_avg") or f("g_use")))
             L.append("")
         smp = self.session_store.samples(sid)
@@ -3177,7 +3190,7 @@ class Backend:
             return {"ok": False, "note": "One of the sessions no longer exists.", "rows": [], "cols": []}
         sums = [self._played(i, s) for i, s in zip(ids, sums)]
         r = SessionReport.compare_many(sums[0], sums[1:])
-        r["cols"] = [{"id": ids[i], "base": i == 0, "when": self._when(sums[i]["start"]), "dur": self.total_time(sums[i].get("duration")),
+        r["cols"] = [{"id": ids[i], "base": i == 0, "when": self._when(sums[i]["start"]), "dur": self.total_time(self._real_secs(sums[i])),
                       "note": sums[i].get("note") or "", "fair": r["fair"][n], "why": r["why"][n]} for n, i in enumerate(r["order"])]
         return r
 
@@ -3185,7 +3198,7 @@ class Backend:
         """About > Delete my history: game sessions, PC check results and network counts.
         Settings and the Optimizer's undo list stay (the list is needed to undo changes)."""
         done = []
-        for name, fn in (("sessions", self.session_store.clear), ("network", self.net_usage.forget)):
+        for name, fn in (("sessions", self.session_store.clear), ("last session", self.sessions.forget), ("network", self.net_usage.forget)):
             try:
                 fn()
                 done.append(name)

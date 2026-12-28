@@ -7,7 +7,7 @@ import "."                      // components/Text.qml
 // part show while the mouse rests on it. Made for a narrow column: a value stands near its name.
 Card {
     id: root
-    readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
+    readonly property var c: Clock.dash && Clock.dash.cooling ? Clock.dash.cooling : null
     readonly property var parts: c ? [{k: "cpu", t: "Processor"}, {k: "gpu", t: "Graphics card"}].filter(function (x) { return c[x.k] && c[x.k].status && c[x.k].status !== "none" }) : []
     readonly property real clean: c && c.clean ? c.clean : 6
     readonly property int needDays: c && c.need_days ? c.need_days : 8

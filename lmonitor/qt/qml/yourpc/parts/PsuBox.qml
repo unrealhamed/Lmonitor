@@ -24,7 +24,7 @@ Slab {
         property real rps: 0
         readonly property color wire: Tokens.light ? "#F3F6FA" : "#7A8698"
         x: box[0] + 66; y: box[1] + 61
-        Fan { close: true; r: 49; x: -r; y: -r; rps: face.rps; blades: 9; disc: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine; hub: Tokens.ypShroudTop }
+        Fan { r: 49; x: -r; y: -r; rps: face.rps; blades: 9 }
         Sketch { stroke: face.wire; sw: 1.3; d: D.circle(0, 0, 17) + D.circle(0, 0, 27) + D.circle(0, 0, 37) + D.circle(0, 0, 47) }
         Sketch { stroke: face.wire; sw: 1.8; d: "M9,9 L37.5,37.5 M-9,9 L-37.5,37.5 M9,-9 L37.5,-37.5 M-9,-9 L-37.5,-37.5" }
         Sketch { fill: Tokens.light ? "#D5DCE5" : "#8B96A5"; d: D.circle(39, 39, 2.6) + D.circle(-39, 39, 2.6) + D.circle(39, -39, 2.6) + D.circle(-39, -39, 2.6) }

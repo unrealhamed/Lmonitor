@@ -22,7 +22,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 REPO = "unrealhamed/Lmonitor"
-# the list, not /releases/latest: while Lmonitor is in beta its releases are marked as pre-release, and GitHub leaves those out there
+# the list, not /releases/latest: a release marked as pre-release counts too, and GitHub leaves those out there
 API = "https://api.github.com/repos/%s/releases?per_page=20" % REPO
 PAGE = "https://github.com/%s/releases" % REPO
 MANIFEST = "lmonitor-update.json"
@@ -126,13 +126,16 @@ def manifest_info(m, tag=None):
             "reason_en": m.get("reason_en", ""), "reason_fa": m.get("reason_fa", "")}
 
 
-def fetch_manifest(tag, opener=_urlopen):
-    """The release's manifest document ({"payload", "signature"}) or None (none attached / not readable)."""
+def fetch_manifest(tag, opener=_urlopen, sure=False):
+    """The release's manifest document ({"payload", "signature"}) or None (none attached / not readable).
+    sure: a lost connection is raised, it does not mean that there is none."""
     try:
         with _get("https://github.com/%s/releases/download/%s/%s" % (REPO, tag, MANIFEST), opener) as r:
             data = r.read(65536)
         return json.loads(data.decode("utf-8"))
-    except Exception:
+    except Exception as e:
+        if sure and isinstance(e, OSError) and getattr(e, "code", None) != 404:
+            raise
         return None
 
 
@@ -158,7 +161,7 @@ def latest(current, opener=_urlopen):
         return None
     # the signed manifest, when the release has one: exact size / SHA-256, mandatory or not
     tag = rel.get("tag_name", "")
-    doc = fetch_manifest(tag, opener)
+    doc = fetch_manifest(tag, opener, sure=not listed)      # "no update" would lift a required one that was seen before
     m = verify_manifest(doc) if doc else None
     if m and parse_version(m["version"]) == new:
         doc = dict(doc, tag=tag)                     # remembered with it: the download link offline too
@@ -214,6 +217,8 @@ def download(info, folder, opener=_urlopen, progress=None):
         try:
             r = _get(info["url"], opener, 60)
         except urllib.error.HTTPError as e:
+            if e.code not in (404, 410):
+                raise                       # GitHub is busy or down: not a missing file
             raise UpdateError("The new version was not found on the download page (error %s)." % e.code)
         done, total = 0, info.get("size")
         with r, open(part, "wb") as f:
@@ -225,8 +230,8 @@ def download(info, folder, opener=_urlopen, progress=None):
                     raise BadFile("The downloaded file was not complete. Try again.")
                 if progress:
                     progress(done, total)
-        if info["size"] is not None and os.path.getsize(part) != info["size"]:
-            raise BadFile("The downloaded file was not complete. Try again.")
+        if info["size"] is not None and done < info["size"]:
+            raise ConnectionError("the download ended after %d of %d bytes" % (done, info["size"]))      # a line closed quietly gives no error of its own
         if info["sha256"] and h.hexdigest() != info["sha256"].lower():
             raise BadFile("The downloaded file was not the right one, so it was not installed.")
         os.replace(part, path)

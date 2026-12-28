@@ -218,7 +218,7 @@ class CoolingSmart:
             if part == "cpu" and cls.held(rows):        # its clock says nothing then; the watts it could hold do
                 low = [r for r in rows if len(r) > 12 and r[12] < cls.FULL]
                 w = cls._avg([r[pi] for r in rows if r[0] >= secs - 60])
-                out.append({"part": part, "cause": "held", "at": round(low[0][0]), "secs": round(secs - low[0][0]), "share": round(len(low) / len(rows), 2),
+                out.append({"part": part, "cause": "held", "at": round(low[0][0]), "secs": round(secs - low[0][0]),
                             "drop": 0, "watts": None if w is None else round(w), "temp": round(max([r[ti] for r in rows if r[ti] is not None], default=0))})
                 continue
             at = next((r[0] + 1 for r in reversed(rows) if len(r) > 12 and r[12] < cls.FULL), 0) if part == "cpu" else 0
@@ -237,7 +237,7 @@ class CoolingSmart:
                 if e["secs"] < 10 or e["secs"] < secs * 0.05:
                     continue
                 w = cls._avg(e["w"])
-                out.append({"part": part, "cause": cause, "at": round(e["at"]), "secs": round(e["secs"]), "share": round(e["secs"] / secs, 2),
+                out.append({"part": part, "cause": cause, "at": round(e["at"]), "secs": round(e["secs"]),
                             "drop": round((1 - cls._avg(e["clk"]) / ref) * 100), "watts": None if w is None else round(w),
                             "temp": round(max(e["t"]))})
         return sorted(out, key=lambda x: -x["secs"])
@@ -589,8 +589,8 @@ class CoolingSmart:
             out.append(["The cooling is fine. The maker lets it use only this much power. The maker's performance mode may allow more.",
                         "خنک‌کننده خوب است. سازنده فقط همین‌قدر مصرف برق را اجازه داده است. شاید حالت پرقدرت خود سازنده بیشتر اجازه بدهد."])
         if (r.get("spot_gap") or 0) > 20:
-            out.append(["The hottest spot of the graphics card is %d° above the rest of it. Its thermal paste may be old. A service shop can check it." % round(r["spot_gap"]),
-                        "داغ‌ترین نقطه‌ی کارت گرافیک %d درجه از بقیه‌ی آن داغ‌تر است. شاید خمیر سیلیکونش کهنه شده باشد. تعمیرکار می‌تواند نگاهش کند." % round(r["spot_gap"])])
+            out.append(["The Hotspot of the graphics card is %d° above the rest of it. Its thermal paste may be old. A service shop can check it." % round(r["spot_gap"]),
+                        "Hotspot کارت گرافیک %d درجه از بقیه‌ی آن داغ‌تر است. شاید خمیر سیلیکونش کهنه شده باشد. تعمیرکار می‌تواند نگاهش کند." % round(r["spot_gap"])])
         if rec is not None and rec < 50:
             out.append(["It cooled down slowly after the test. Air vents may be blocked or dusty.",
                         "بعد از آزمون آهسته خنک شد. شاید دریچه‌ها بسته یا پر از گرد و خاک باشند."])

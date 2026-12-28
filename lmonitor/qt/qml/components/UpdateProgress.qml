@@ -27,8 +27,8 @@ Item {
         slow = full && st === "downloading" && (stuck || Date.now() - since > 120000 || (known && rest / speed > (slow ? 150 : 180)))
     }
     Timer { interval: 1000; repeat: true; running: up.full && up.st === "downloading"; onTriggered: up.look() }
-    readonly property real k: failed ? Math.max(0, Math.min(1, u.progress || 0)) : st === "downloading" ? Math.max(0, Math.min(1, u.progress || 0)) : 1
-    readonly property bool working: st === "verifying" || st === "ready"
+    readonly property real k: failed || st === "downloading" ? Math.max(0, Math.min(1, u.progress || 0)) : 1
+    readonly property bool working: st === "ready"
     implicitHeight: col.implicitHeight
     implicitWidth: 360
 
@@ -72,7 +72,6 @@ Item {
                 spacing: 2
                 Text { text: up.failed ? Tr.t("The download did not finish") : up.slow ? Tr.t("The download is slow...")
                            : up.st === "downloading" ? Tr.line(Tr.t("Downloading version ") + (up.u.version || ""))
-                           : up.st === "verifying" ? Tr.t("Checking that the file is genuine...")
                            : up.st === "ready" ? Tr.t("Installing. Lmonitor opens again by itself")
                            : ""
                        color: Tokens.text; font.family: Tokens.font; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -115,7 +114,7 @@ Item {
                     // the light running through the bar
                     Item { x: 5; width: parent.width - 10; height: parent.height; clip: true      // short of the round ends: a clip is square
                     Rectangle {
-                        visible: !up.off && !up.stuck            // stopped or stuck: no light stands still in the bar
+                        visible: !up.off && !up.stuck && !Motion.reduced && !Motion.still      // no light stands still in the bar
                         width: 90; height: parent.height
                         gradient: Gradient {
                             orientation: Gradient.Horizontal

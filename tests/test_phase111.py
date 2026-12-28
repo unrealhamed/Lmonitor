@@ -30,7 +30,7 @@ chk("ASUS TUF: both fans blow out at the back and at the side", [kind(e) for e i
 chk("... the right fan is the mirror image of the left one", [e["right"] for e in exits["asus-tuf-f15"]] == [False, True])
 chk("ASUS TUF: both fans sit close to the side of the case, as on the photo", all(min(x - r - 34, 566 - x - r) < 26 for x, y, r in maps["asus-tuf-f15"]["fans"]))
 ls = rd("yourpc", "LaptopScene.qml")
-chk("the map's fans look like the opened one, and light up inside a box of their own", "close: true" in ls and "box: sc.fansBox" in ls)
+chk("the map's fans look like the opened one, and light up inside a box of their own", "box: sc.fansBox" in ls and all("Blades {" in rd("yourpc", *p) for p in (("parts", "Fan.qml"), ("details", "FanOpen.qml"))))
 chk("Victus 15: only at the back", [kind(e) for e in exits["hp-victus-15-fb0"]] == ["back "] * 2)
 chk("VivoBook X515 and Aspire E1: only at the side", kind(exits["asus-vivobook-15-x515"][0]) == kind(exits["acer-aspire-e1-572"][0]) == "side")
 chk("every drawn fan has a way out, and never one its map does not have",
@@ -41,12 +41,13 @@ chk("no map yet: no error", call("fanExits(null, 0)")["back"] is True)
 tuf = lambda model, key="asus-tuf-f15": call("tuf507(%s)" % json.dumps({"system": {"model": model}, "chassis": {"key": key}}))
 chk("the TUF bottom is only for FX507 / FA507", tuf("ASUS TUF Gaming F15 FX507ZI4_FX507ZI") and tuf("ASUS TUF Gaming A15 FA507RM")
     and not tuf("ASUS TUF Gaming F15 FX506HM") and not tuf("ROG Strix FX507", "asus-rog-strix-g15-g513"))
-chk("a fan that says nothing turns slowly, one that stands still does not turn", call("fanRps(undefined)") == 0.55 and call("fanRps(0)") == 0)
+chk("a fan that says nothing is told apart from one that stands still", call("fanRps(undefined)") == -1 and call("fanRps(0)") == 0)
 
 # ================================================================ 3. it loads and works without a warning
 warn = []
 qInstallMessageHandler(lambda t, c, m: warn.append(m) if t != QtMsgType.QtDebugMsg and "QFontDatabase" not in m and "deploy some" not in m else None)
-eng = QQmlEngine(); eng.addImportPath(QML)
+from lmonitor.qt.airart import AirArt
+eng = QQmlEngine(); eng.addImportPath(QML); eng.addImageProvider("air", AirArt())
 for key, speeds in (("asus-tuf-f15", [2500, 2800]), ("hp-victus-15-fb0", [0, 0]), ("asus-vivobook-15-x515", [])):
     hw = {"chassis": {"key": key, "laptop": maps[key], "level": "family"}, "system": {"model": "FX507ZI4"}, "gpu": {"discrete": True}}
     src = """import QtQuick

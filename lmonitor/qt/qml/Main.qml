@@ -119,9 +119,9 @@ Window {
         var it = activeFocusItem
         Motion.keys = Date.now() - pressedAt > 350
         if (!it || !it.activeFocusOnTab) { lastFocus = it; return }
-        if (covered && inside(it, stage)) {
-            if (tourOpen) { tourLoader.item.takeKeys(); return }
-            var box = palette.open ? palette : shareSid >= 0 ? shareLoader : why.visible ? why : errReport.visible ? errReport : null
+        if (covered && (must.visible ? !inside(it, must) : inside(it, stage))) {
+            if (tourOpen && !must.visible) { tourLoader.item.takeKeys(); return }
+            var box = must.visible ? must : palette.open ? palette : shareSid >= 0 ? shareLoader : why.visible ? why : errReport.visible ? errReport : null
             var to = box ? box.nextItemInFocusChain(true) : null
             if (to && inside(to, box)) to.forceActiveFocus()
             else if (lastFocus && lastFocus !== it) lastFocus.forceActiveFocus()
@@ -223,6 +223,7 @@ Window {
     // a full-screen game in front: no animation at all (the window can't be seen anyway)
     readonly property var liveNow: backend.live || ({})
     onLiveNowChanged: Clock.feed(liveNow)
+    Binding { target: Clock; property: "told"; value: backend.dashboard }
     Component.onCompleted: { backend.pace(screenHz); backend.setGraphFast(pages[page].live === true) }
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
@@ -256,7 +257,7 @@ Window {
     // Home waits with its own entrance until the handoff (introHolding)
     readonly property var introPlan: backend.introPlan
     property bool introOn: introPlan.mode === "full" || introPlan.mode === "short"
-    readonly property bool gaming: !!(backend.dashboard && backend.dashboard.now && backend.dashboard.now.game)
+    readonly property bool gaming: !!(Clock.dash && Clock.dash.now && Clock.dash.now.game)
     property bool introHolding: introOn
     property real sideIn: introOn ? 0 : 1           // the sidebar slides in at the handoff
     NumberAnimation { id: sideAnim; target: win; property: "sideIn"; from: 0; to: 1; duration: Motion.ms(650)
@@ -435,7 +436,7 @@ Window {
         readonly property bool on: backend.update.mandatory !== true && backend.update.state === "available" && backend.update.version !== stage.laterVersion
         // a download that failed: say so here too, with a way to try it again
         readonly property bool failed: backend.update.mandatory !== true && backend.update.state === "error" && backend.update.download === true && !stage.laterFail
-        Connections { target: backend; function onUpdateChanged() { if (["downloading", "verifying"].indexOf(backend.update.state) >= 0) stage.laterFail = false } }
+        Connections { target: backend; function onUpdateChanged() { if (backend.update.state === "downloading") stage.laterFail = false } }
         visible: on || failed
         z: 10
         x: toolbar.x; y: stage.height - height - 16
@@ -454,11 +455,11 @@ Window {
     }
     Rectangle {                              // while it downloads (1.31.2: the real progress, size and speed)
         id: updLoad
-        visible: !backend.update.mandatory && ["downloading", "verifying", "ready"].indexOf(backend.update.state) >= 0
+        visible: !backend.update.mandatory && ["downloading", "ready"].indexOf(backend.update.state) >= 0
         z: 10; x: toolbar.x; y: stage.height - height - 16
         width: toolbar.width; height: upg.implicitHeight + 32; radius: Tokens.radius; color: "transparent"
         Glass { anchors.fill: parent; radius: parent.radius; fill: Tokens.menu; line: Tokens.accentA(0.6) }
-        UpdateProgress { id: upg; x: 22; y: 16; width: parent.width - 44; u: backend.update; visible: parent.visible }
+        UpdateProgress { id: upg; x: 22; y: 16; width: parent.width - 44; u: backend.update; visible: parent.visible; live: win.shown && !win.away && !backend.covered }
     }
     Card {                                  // shown instead of a blank page when a page cannot load
         visible: content.status === Loader.Error
@@ -573,10 +574,10 @@ Window {
         sourceComponent: Intro2D {
             plan: win.introPlan
             hw: backend.hardwareLayout
-            live: backend.dashboard && backend.dashboard.yp ? backend.dashboard.yp : null
+            live: Clock.dash && Clock.dash.yp ? Clock.dash.yp : null
             shown: win.shown
             targetRect: function () { var it = content.item; return it && it.schematicRect ? it.schematicRect() : null }
-            appReady: content.status === Loader.Ready && !!backend.dashboard && backend.dashboard.ready === true
+            appReady: content.status === Loader.Ready && !!Clock.dash && Clock.dash.ready === true
             onAppEntrance: win.introHandoff()
             onIntroDone: { backend.introPlayed(win.introPlan.mode); win.introOn = false }
             Component.onCompleted: forceActiveFocus()
@@ -587,7 +588,7 @@ Window {
     readonly property bool introCover: intro2dLoader.item !== null && intro2dLoader.item.covering === true
     // a mandatory update (1.28.1): above everything, nothing behind it can be used
     MandatoryUpdate {
-        z: 300
+        id: must; z: 300
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
         u: backend.update; live: win.shown && !win.away && !backend.covered
@@ -605,7 +606,7 @@ Window {
     property var tourNews: backend.whatsNew      // {version, items} not seen yet
     readonly property bool tourWaits: backend.onboardPending || !!tourNews.items
     readonly property bool tourMay: shown && !introHolding && !covered && !gaming && !backend.covered && content.status === Loader.Ready
-                                    && !!backend.dashboard && backend.dashboard.ready === true
+                                    && !!Clock.dash && Clock.dash.ready === true
     readonly property bool tourOpen: tourLoader.active
     readonly property bool tourReady: content.status === Loader.Ready && content.opacity > 0.3
     readonly property Item pageScroller: content.item && content.item.scroller ? content.item.scroller : null
@@ -615,6 +616,8 @@ Window {
     property var tourFrom: null                  // where the person was: the tour goes back there and leaves no trace in Back
     Timer { interval: 900; running: win.tourMay && win.tourWaits && !win.tourOpen; onTriggered: win.openTour(win.tourNews.items ? "news" : "welcome", win.tourNews, true) }
     onGamingChanged: if (gaming && tourOpen && tourAuto) tourLoader.item.end("wait")
+    readonly property bool mustUpdate: backend.update.mandatory === true
+    onMustUpdateChanged: if (mustUpdate && tourOpen) tourLoader.item.end("wait")         // it would go on, unseen, behind the update
     function openTour(kind, info, auto) {
         if (tourOpen || blocked) return
         closeTop()
@@ -630,7 +633,7 @@ Window {
         tourLoader.active = false
         returning = tourFrom.place.page === page ? null : tourFrom.place
         show(tourFrom.place.page, true); hist = tourFrom.hist; tourFrom = null
-        if (how === "later" && tourAuto) toast("You can see this again any time in Settings.")
+        if (how === "later" && tourAuto) toast("You can see this again any time in About.")
     }
     Loader {                                     // built only while it is open
         id: tourLoader

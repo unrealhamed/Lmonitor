@@ -107,6 +107,17 @@ def undefined_names():
     return bad
 
 
+def broken_qml():
+    """QML files Qt cannot read (a missing bracket): such a page stays empty, and the tests that only read its text do not notice."""
+    import PySide6
+    files = glob.glob(os.path.join(ROOT, "lmonitor", "qt", "qml", "**", "*.qml"), recursive=True)
+    r = subprocess.run([os.path.join(os.path.dirname(PySide6.__file__), "qmllint.exe")] + [os.path.relpath(f, ROOT) for f in files],
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    bad = [ln for ln in (r.stdout + r.stderr).splitlines() if ln.rstrip().endswith("[syntax]")]
+    print("\n".join("QML  " + ln for ln in bad), end="\n" if bad else "")
+    return len(bad)
+
+
 def cmd_check():
     import py_compile
     bad = 0
@@ -127,7 +138,7 @@ def cmd_check():
                     and x.id not in vars(m) and x.id not in local and not x.id.startswith("__"):
                 print("NOT IMPORTED  %s:%d  %s" % (os.path.relpath(m.__file__, ROOT), x.lineno, x.id))
                 bad += 1
-    bad += undefined_names()
+    bad += undefined_names() + broken_qml()
     print("check: %d problem(s)" % bad)
     return 1 if bad else 0
 

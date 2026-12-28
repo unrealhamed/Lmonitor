@@ -1,6 +1,6 @@
 """1.42.0, the full audit: every bug found by reading and measuring the whole app has a check here - broken files, two threads at
 once, a mandatory update whose signed file cannot be read, work that went on while nobody looked, and the overlay's cost."""
-import os, sys, time, json, tempfile, threading, types
+import io, os, sys, time, json, tempfile, threading, types, urllib.error
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 bad = 0
@@ -87,6 +87,24 @@ try:
     seen = []; x = fake("c"); x.host = types.SimpleNamespace(apply=lambda: seen.append(1))
     BR.Bridge._on_update(x, {"state": "none"})
     chk("... withdrawn: the overlays that waited come back", x.blocked is False and seen == [1])
+    def broken(kind):
+        x = fake("d"); x._plain_error = BR.Bridge._plain_error
+        x._sim = {"folder": tempfile.mkdtemp()}
+        def opener(*a, **k):
+            if isinstance(kind, Exception):
+                raise kind
+            return io.BytesIO(kind)
+        x._sim["opener"] = opener
+        x._info.update(signed=True, url="https://example.invalid/a.exe", size=10, sha256="0" * 64, name="Lmonitor_Setup_9.9.9.exe")
+        BR.Bridge._update_job(x, True); return x._update_done.got[-1]
+    said = lambda e: (lambda d: (d["cause"], d["text"]))(broken(e))
+    http = lambda n: urllib.error.HTTPError("https://example.invalid", n, "x", {}, None)
+    chk("every way a download can fail has its own cause and words", [said(e) for e in (TimeoutError(), OSError(28, "full"), b"0123456789", b"0123", http(404), http(503))] == [
+        ("net", "Download failed: No internet connection right now. Try again later."), ("", "Download failed: There is not enough free space on the drive."),
+        ("file", "Download failed: The downloaded file was not the right one, so it was not installed."), ("net", "Download failed: No internet connection right now. Try again later."),
+        ("", "Download failed: The new version was not found on the download page (error 404)."), ("", "Download failed: GitHub did not answer. Try again later.")])
+    got = broken(ConnectionResetError("lost"))
+    chk("a download the internet broke off is told as that (2026-12-28): %r" % got.get("cause"), got["state"] == "error" and got["cause"] == "net" and got["text"].startswith("Download failed: "))
 finally:
     BR.updater.latest = real
 chk("a worker thread asks for the save, the window's thread starts the timer", "self._save_asked.emit()" in br and "self._save_asked.connect(self._save.start)" in br)

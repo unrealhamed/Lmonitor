@@ -17,7 +17,7 @@ Item {
     id: sc
     width: 820; height: 640
     property var hw: ({})                    // backend.hardwareLayout
-    property var live: null                 // backend.dashboard.yp
+    property var live: null                 // Clock.map
     property string hoverPart: ""
     // Areas lie over each other (a chip on the cooler): the new one may say "entered" before the old one
     // says "left", so leaving only clears the light when it is still that part's own.
@@ -172,7 +172,7 @@ Item {
     function driveLive(d) { return d && lv.drives ? lv.drives[d.id] || ({}) : ({}) }
 
     // fan speed: the sensor's RPM -> turns a second (fmt.js); 0 = the fan really stands still
-    function fanRps(rpm) { return F.fanRps(rpm) }
+    function fanRps(rpm) { return F.fanRps(rpm, lv.fan_full) }
     // the i-th drawn fan's reading (as many as reported; fewer readings: the first again)
     function fanReading(i) { return sc.fansL.length > i ? sc.fansL[i] : sc.fansL.length ? sc.fansL[0] : undefined }
     readonly property real fanAvg: F.avg(fansL) || 0
@@ -217,9 +217,9 @@ Item {
         var out = [], c = cs, r = 0.7 * (c[4] || 26), mid = c[0] + c[2] / 2
         function fan(x, y) { var b = 0, d = 1e9; sc.fanList.forEach(function (f, i) { var e = Math.hypot(f[0] - x, f[1] - y); if (e < d) { d = e; b = i } }); return b }
         ;(lay.fins || []).forEach(function (f) { var a = Math.max(c[0] + r, f[0]), b = Math.min(c[0] + c[2] - r, f[0] + f[2])
-            out.push({x: a, y: c[1] - 2, len: b - a, dx: 0, dy: -1, reach: 46, fan: fan((a + b) / 2, f[1])}) })
+            out.push({x: a, y: c[1] + 4, len: b - a, dx: 0, dy: -1, reach: 88, fan: fan((a + b) / 2, f[1])}) })
         ;(lay.side_fins || []).forEach(function (f) { var right = f[0] + f[2] / 2 > mid
-            out.push({x: right ? Math.max(c[0] + c[2], f[0] + f[2] + 7) + 1 : Math.min(c[0], f[0] - 7) - 1, y: f[1], len: f[3], dx: right ? 1 : -1, dy: 0, reach: 25, fan: fan(f[0], f[1] + f[3] / 2)}) })
+            out.push({x: right ? Math.max(c[0] + c[2], f[0] + f[2] + 5.5) - 4 : Math.min(c[0], f[0] - 5.5) + 4, y: f[1], len: f[3], dx: right ? 1 : -1, dy: 0, reach: 36, fan: fan(f[0], f[1] + f[3] / 2)}) })
         return out
     }
     // the same with each fan's own speed, as a part of its full speed
@@ -236,7 +236,7 @@ Item {
         // the warm air comes out from under the case, so it lies over no part and no name. It leans back with the case
         Level {
             rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
-            Wind { vents: sc.wind; color: heat([[sc.cpuL.temp, "cpu"], [sc.hasGpu ? sc.gpuL.temp : null, "gpu"]]); reveal: sc.flowReveal * sc.homeK }
+            Wind { id: air; vents: sc.wind; reading: sc.live; temps: [[(sc.lv.cpu || {}).temp, "cpu"], [sc.hasGpu ? (sc.lv.gpu || {}).temp : null, "gpu"]]; reveal: sc.flowReveal * sc.homeK }
         }
 
         Level {
@@ -261,7 +261,8 @@ Item {
             Repeater { model: sc.lay.feet || []
                        Rectangle { x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; radius: 10; color: "transparent"
                                    border.width: 1; border.color: sc.outline } }
-            Outlets { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1]; axis: sc.axis }
+            Outlets { fins: sc.lay.fins || []; sideFins: sc.lay.side_fins || []; caseTop: sc.cs[1]; axis: sc.axis
+                      ends: [sc.cs[0] + 0.7 * (sc.cs[4] || 26), sc.cs[0] + sc.cs[2] - 0.7 * (sc.cs[4] || 26)] }
         }
 
         // ---- main board with its traces
@@ -402,10 +403,8 @@ Item {
             Repeater {
                 model: sc.fanList
                 Fan { id: lapFan; visible: sc.fansSure; x: modelData[0] - fr; y: modelData[1] - fr; r: modelData[2]; rise: rig.rise; blades: modelData[2] >= 40 ? 13 : 9
-                      rps: sc.fanRps(sc.fanReading(index)); hover: fans.lift; close: true; angle: 0
-                      transform: Scale { origin.x: lapFan.fr; xScale: F.fanExits(sc.lay, index).right ? -1 : 1 }      // the right one is the left one's mirror image, as when it is opened
-                      disc: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole; edge: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
-                      hub: Tokens.ypShroudTop }
+                      rps: sc.fanRps(sc.fanReading(index)); hover: fans.lift; angle: 0
+                      transform: Scale { origin.x: lapFan.fr; xScale: F.fanExits(sc.lay, index).right ? -1 : 1 } }    // the right one is the left one's mirror image, as when it is opened
             }
         }
 
@@ -475,7 +474,7 @@ Item {
         Level {
             rig: rig; n: sc.onCool ? 3 : 4; show: sc.restK
             Repeater {
-                model: sc.fansSure && !sc.fansL.length ? sc.airOut : []
+                model: sc.fansSure && !sc.fansL.length && !air.count ? sc.airOut : []
                 Airflow { d: modelData; reach: 78; count: 3; duration: 1.3; reveal: sc.flowReveal * sc.homeK }
             }
         }

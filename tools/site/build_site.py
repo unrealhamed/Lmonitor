@@ -28,16 +28,16 @@ ICON = {
     "down": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>'}
 svg = lambda inner: '<svg viewBox="0 0 24 24" aria-hidden="true">%s</svg>' % inner
 
-TRUST = [('<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>', "Only reads sensors", "فقط سنسورها را می‌خواند"),
-         ('<path d="M4 4l16 16M9.9 4.2A10 10 0 0 1 22 12a10.4 10.4 0 0 1-2.6 3.6M6.1 6.1A10.4 10.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.4-1"/>', "Sends nothing anywhere", "هیچ اطلاعاتی بیرون نمی‌فرستد"),
+TRUST = [('<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>', "Never changes fans or voltages", "به فن و ولتاژ دست نمی‌زند"),
+         ('<path d="M4 4l16 16M9.9 4.2A10 10 0 0 1 22 12a10.4 10.4 0 0 1-2.6 3.6M6.1 6.1A10.4 10.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.4-1"/>', "Sends nothing about you", "هیچ اطلاعاتی از تو نمی‌فرستد"),
          ('<rect x="3" y="4" width="18" height="14" rx="2"/><path d="m9 9 6 6M15 9l-6 6"/>', "Never touches your game", "به بازی دست نمی‌زند"),
-         ('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', "Light, even on older PCs", "روی کامپیوترهای ضعیف هم سبک است")]
+         ('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', "A Lite mode for older PCs", "حالت سبک برای کامپیوترهای ضعیف")]
 # picture, kicker, title, text, points, what the picture shows - each (English, Persian)
 FEATURES = [
     ("overlay-settings", ("Overlay", "اورلی"), ("Live numbers, right on your game", "عددهای زنده، روی خود بازی"),
      ("Pick one of four looks: a tiny FPS capsule, your own bar, a dashboard or live graphs. Hide it any time with F9.",
       "یکی از چهار ظاهر را انتخاب کن: یک کپسول کوچک FPS، نوار دلخواه، داشبورد یا نمودارهای زنده. با F9 هر وقت خواستی پنهانش کن."),
-     [("FPS, 1% Low and Frame time", "FPS، 1% Low و Frame time"), ("GPU, CPU and RAM temperature and load", "دما و کار کارت گرافیک، پردازنده و RAM"),
+     [("FPS, 1% Low and Frame time", "FPS، 1% Low و Frame time"), ("GPU and CPU temperature and load, RAM in use", "دما و کار کارت گرافیک و پردازنده، و RAM در حال استفاده"),
       ("Clicks go to the game, not the overlay", "کلیک‌ها به بازی می‌رسند، نه به اورلی")],
      ("Lmonitor's Overlay page: four looks of the FPS overlay with sample numbers", "صفحه‌ی اورلی Lmonitor: چهار ظاهر نمایش FPS روی بازی، با عددهای نمونه")),
     ("sessions", ("Sessions", "جلسه‌ها"), ("After every game, know why it slowed down", "بعد از هر بازی، بفهم چرا کند شد"),
@@ -51,7 +51,7 @@ FEATURES = [
      ("The graphics card opened in layers, with its live temperature and load", "کارت گرافیک، لایه‌به‌لایه باز شده، با دما و کار زنده‌اش"))]
 CARDS = [
     ('<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>', ("Cooling test", "آزمون خنک‌کننده"),
-     ("See if your PC still cools like in its first week, or if the fans need a clean.", "ببین کامپیوترت هنوز مثل هفته‌ی اول خنک می‌شود یا وقت تمیز کردن فن‌هاست.")),
+     ("See if your PC still cools as well as in your first test, or if the fans need a clean.", "ببین کامپیوترت هنوز مثل اولین آزمونت خنک می‌شود یا وقت تمیز کردن فن‌هاست.")),
     ('<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>', ("PC check", "بررسی کامپیوتر"),
      ("Every part gets a grade, with the reason, in plain words.", "هر قطعه یک نمره می‌گیرد، با دلیلش، به زبان ساده.")),
     ('<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-6"/>', ("Graphs and network use", "نمودارها و مصرف اینترنت"),

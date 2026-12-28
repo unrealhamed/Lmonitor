@@ -331,7 +331,7 @@ Item {
             Part { groups: [nav.app.footGroup] }
             Item {                               // the game in front (real: the frame-rate reader sees it)
                 id: stat
-                readonly property var g: backend.dashboard && backend.dashboard.now ? backend.dashboard.now.game : null
+                readonly property var g: Clock.dash && Clock.dash.now ? Clock.dash.now.game : null
                 width: parent.width; height: 48
                 Rectangle { x: nav.narrow ? (parent.width - width) / 2 : 16; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4
                             color: stat.g ? Tokens.good : Tokens.lineStrong

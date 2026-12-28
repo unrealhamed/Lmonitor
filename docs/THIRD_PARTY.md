@@ -10,9 +10,9 @@ Lmonitor uses the following projects. **Their files are not stored in this repos
 | [HidSharp](https://github.com/IntergatedCircuits/HidSharp) (`HidSharp.dll`) | companion of LibreHardwareMonitorLib | Apache-2.0 | verified in its License.txt; the text is installed |
 | System.Memory, System.Buffers, System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions (DLLs) | companions of LibreHardwareMonitorLib | MIT ([.NET](https://github.com/dotnet/runtime)) | the text is installed |
 | PySide6, Shiboken6 and Qt 6.12.0 | Qt interface | LGPL-3.0 (used under it; also offered as GPL / commercial) | stated in the package; unchanged, separate and replaceable DLL files, LGPL and GPL texts installed, source links in `docs/licenses/NOTICES.txt`. Only LGPL modules are in the build (no Qt Quick 3D or Qt Shader Tools, which are GPL only) |
-| psutil, nvidia-ml-py (BSD), pythonnet, clr_loader, cffi (MIT), pycparser (BSD), PyInstaller's starter (GPL with an exception for built programs), Python (PSF) | Python and its libraries | see the left column | the texts come from the installed packages and are installed |
+| psutil, nvidia-ml-py (BSD), pythonnet, clr_loader, cffi (MIT), pycparser (BSD), certifi (MPL-2.0), PyInstaller's starter (GPL with an exception for built programs), Python (PSF) | Python and its libraries | see the left column | the texts come from the installed packages and are installed |
 | [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (two woff2 subsets) | the Persian page of the website | OFL-1.1 | text in `docs/assets/fonts/OFL.txt`; not in the installer |
-| Pillow | only to make the installer's pictures | MIT-CMU | not in the installer |
+| Pillow | only to make the logo files and the website's pictures | MIT-CMU | not in the installer |
 
 ## What this means for you (the project owner)
 - Keep this file and a `LICENSE` file in the repository.

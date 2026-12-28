@@ -78,5 +78,5 @@ chk("the website stands in one place", E.AppInfo.SITE == "https://unrealhamed.gi
 chk("slow or failed: the website's card", 'mu.st === "error" || upg.slow' in mu and "backend.openWebsite()" in sc)
 chk("a damaged file is told apart from a lost line", issubclass(updater.BadFile, updater.UpdateError))
 br = read("lmonitor", "qt", "bridge.py")
-chk("the pretended update is for the source only", 'os.environ.get("LMONITOR_UPDATE_SIM") and not getattr(sys, "frozen", False)' in br and "fake_update" not in "".join(read(f) for f in os.listdir(ROOT) if f.endswith(".spec")))
+chk("the pretended update is for the source only", 'os.environ.get("LMONITOR_UPDATE_SIM") and not getattr(sys, "frozen", False)' in br and "fake_update" not in read("scripts", "build_app.bat"))
 sys.exit(1 if bad else 0)

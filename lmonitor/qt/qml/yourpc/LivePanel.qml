@@ -7,7 +7,7 @@ import "../components/scale.js" as Scale
 import "fmt.js" as F
 
 // Next to the picture on Home while nothing is opened (1.40.0): this computer, "Right now" (GPU
-// and CPU tiles in the maker's own color with their last minute) and the system: the latest warning,
+// and CPU tiles in the maker's own color, as on every page, with their last minute) and the system: the latest warning,
 // cooling over time, the last cooling test, network, the last game. 1.41.1: the parts (RAM, SSD, fans, heatsink, battery) are
 // only on the drawing next to it - they were here a second time - so all of it fits at 1280 x 800. Real readings once a second from the existing sensor loop; numbers glide in 300 ms; "—"
 // when a reading is missing. It scrolls when the window is small.
@@ -18,7 +18,7 @@ Item {
     // what the rows need (never from height: the page sets height from this in a small window, and
     // while `wide` was still settling that made a binding loop)
     readonly property real contentHeight: col.height
-    readonly property var cool: backend.dashboard && backend.dashboard.cool_last ? backend.dashboard.cool_last : null
+    readonly property var cool: Clock.dash && Clock.dash.cool_last ? Clock.dash.cool_last : null
     readonly property var lv: page && page.yp ? page.yp : ({})
     readonly property var hw: page ? page.hw || ({}) : ({})
     readonly property var fast: Clock.live.now || ({})      // the newest readings, 4 times a second
@@ -27,17 +27,6 @@ Item {
     readonly property var gpu: lv.gpu || ({})
     readonly property var net: lv.network || ({})
     readonly property var last: page && page.now ? page.now.last || null : null
-    // the maker's own color, only in this panel: NVIDIA green, AMD Radeon red, Intel blue,
-    // Ryzen orange (unknown maker: the page's heat / violet colors)
-    function brand(kind) {
-        var L = Tokens.light
-        return kind === "nvidia" ? (L ? "#5E9400" : "#76B900") : kind === "radeon" ? (L ? "#C8102E" : "#ED1C24")
-             : kind === "intel" ? (L ? "#0068B5" : "#3D9BE9") : kind === "ryzen" ? (L ? "#D9541A" : "#F7731F") : ""
-    }
-    readonly property string cpuMaker: { var c = hw.cpu || {}, n = (c.name || "").toLowerCase()
-        return c.brand === "RYZEN" || n.indexOf("amd") >= 0 ? "ryzen" : n.indexOf("intel") >= 0 || c.brand === "CORE" ? "intel" : "" }
-    readonly property string gpuMaker: { var n = (hw.gpu ? hw.gpu.name || "" : "").toLowerCase()
-        return /nvidia|geforce|rtx|gtx|quadro/.test(n) ? "nvidia" : /radeon|amd/.test(n) ? "radeon" : /intel|arc/.test(n) ? "intel" : "" }
     // the entrance after the launch intro: rows rise one after another (70 ms apart), numbers count up
     property real enterT: 99
     property real countK: 1
@@ -45,8 +34,6 @@ Item {
     function entrance() { enterAnim.restart(); countAnim.restart() }
     NumberAnimation { id: enterAnim; target: lp; property: "enterT"; from: 0; to: 1.4; duration: 1400 }
     NumberAnimation { id: countAnim; target: lp; property: "countK"; from: 0; to: 1; duration: 900; easing.type: Easing.OutCubic }
-    readonly property color cpuC: brand(cpuMaker) !== "" ? brand(cpuMaker) : Tokens.ypHeat
-    readonly property color gpuC: brand(gpuMaker) !== "" ? brand(gpuMaker) : Tokens.ypWrite
 
     // 1.41.1: in the unit that fits (B/s, KB/s, MB/s, or bits), the newest reading itself: "0.0 MB/s" stood still before
     function speed(k, v) { var x = now(k, v); return F.known(x) ? Scale.net(x, backend.settings.net_unit) : F.DASH }
@@ -103,7 +90,7 @@ Item {
         Glass { anchors.fill: parent; radius: 14; fill: tma.containsMouse ? Qt.tint(Tokens.card, Tokens.tint(uc.tone, 0.09)) : Tokens.card }
         Text { x: 12; y: 14; text: uc.name; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 7.8; font.weight: Font.Bold }
         Text { anchors.right: parent.right; anchors.rightMargin: 12; y: 6
-               text: uc.known ? Math.round(gu.v * lp.countK) + "%" : "\u2014"; color: uc.tone
+               text: uc.known ? Math.round(gu.v * lp.countK) + "%" : "\u2014"; color: Tokens.text
                font.family: Tokens.fontDisplay; font.pixelSize: 20; font.weight: Font.Bold }
         Text { x: 12; y: 34; width: uc.width - 24; elide: Text.ElideRight; text: uc.model; color: Tokens.dim
                font.family: Tokens.font; font.pointSize: 7.6 }
@@ -165,11 +152,11 @@ Item {
             Row {
                 width: parent.width; spacing: 8
                 opacity: lp.rowK(1); transform: Rise { i: 1 }
-                Tile { width: (parent.width - 8) / 2; name: "GPU"; tone: lp.gpuC
+                Tile { width: (parent.width - 8) / 2; name: "GPU"; tone: Tokens.gpu
                        model: F.shortGpu(lp.hw.gpu ? lp.hw.gpu.name : "")
                        use: F.known(lp.fast.g_use) ? lp.fast.g_use : lp.gpu.use || 0; known: F.known(lp.fast.g_use) || F.known(lp.gpu.use); key: "g_use"
                        temp: lp.now("g_temp", lp.gpu.temp); kind: "gpu"; clock: lp.now("g_clk", lp.gpu.clock); power: lp.now("g_pow", lp.gpu.power); can: lp.canOpen("gpu"); onClicked: lp.openPart("gpu") }
-                Tile { width: (parent.width - 8) / 2; name: "CPU"; tone: lp.cpuC
+                Tile { width: (parent.width - 8) / 2; name: "CPU"; tone: Tokens.cpu
                        model: F.cpuModel(lp.hw.cpu)
                        use: F.known(lp.fast.c_use) ? lp.fast.c_use : lp.cpu.use || 0; known: F.known(lp.fast.c_use) || F.known(lp.cpu.use); key: "c_use"
                        temp: lp.now("c_temp", lp.cpu.temp); clock: lp.now("c_clk", lp.cpu.clock); about: lp.cpu.approx === true; power: lp.now("c_pow", lp.cpu.power); can: lp.canOpen("cpu"); onClicked: lp.openPart("cpu") }
@@ -185,7 +172,7 @@ Item {
                           Tag { visible: lp.alertsOpen > 0; tone: Tokens.hot; text: Tr.line(lp.alertsOpen + Tr.t(" open")) } }
                 ListRow {                        // 1.41.0: PC cooling (its page has the whole of it)
                     objectName: "homeCooling"
-                    readonly property var c: backend.dashboard && backend.dashboard.cooling ? backend.dashboard.cooling : null
+                    readonly property var c: Clock.dash && Clock.dash.cooling ? Clock.dash.cooling : null
                     readonly property var parts: c ? ["cpu", "gpu"].map(function (k) { return c[k] || ({}) })
                                                        .filter(function (x) { return x.status && x.status !== "none" }) : []
                     readonly property real worst: { var w = -99; for (var i = 0; i < parts.length; ++i) if (parts[i].diff !== undefined && parts[i].status !== "learning") w = Math.max(w, parts[i].diff); return w }

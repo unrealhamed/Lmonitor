@@ -176,6 +176,8 @@ def _run():
         bridge.has_game_icons = True
     except Exception as e:
         bridge.addQmlError("game icons: %s" % e)
+    from lmonitor.qt.airart import AirArt
+    engine.addImageProvider("air", AirArt())                  # Home: the warm air
     engine.rootContext().setContextProperty("backend", bridge)
     engine.rootContext().setContextProperty("tools", bridge.tools)
     engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "Main.qml")))
@@ -246,7 +248,6 @@ def _run():
     power.start()
     app.aboutToQuit.connect(power.stop)
     app.aboutToQuit.connect(bridge.stop)
-    from PySide6.QtCore import Qt
     app.applicationStateChanged.connect(       # focus lost: background mode (see bridge)
         lambda st: bridge.setAppActive(st == Qt.ApplicationState.ApplicationActive))
     if "failed" in gpu_note:

@@ -3,8 +3,32 @@
 What changed in each version of Lmonitor, newest first, in short.
 
 ## 1.44.0
-- Home: the warm air on your PC's map now really comes out of the vents, as short streaks that swirl and fade. The faster the fans, the more, the faster and the further; cool air is teal, warm amber, hot orange. A fan that stands still sends nothing out, and it costs no more than the dots before
+- Home: the warm air on your PC's map now really comes out of the vents, as a soft haze with rising wisps: further, more and faster with the fans' real speed, and from blue over amber to red with the real temperature. The opened fan shows the same air instead of arrows and dots
+- Home moves more smoothly: the fans turn evenly, twice the real speed is twice as fast on the map, and new numbers no longer hold the picture up
+- Home: the fans are drawn as finely as the other parts, with lit blades and a round motor cap, on the map and opened
+- Update: when GitHub is busy during a download, that is said, not "the new version was not found"
+- Home, desktop: a graphics card whose fans stand still is drawn standing still, and a water pump turns with its real speed
+- Cooling test of both parts: "Before the test" shows the processor and the graphics card
+- PC check and Optimizer: a startup entry another program wrote in its own way no longer empties the whole list of startup programs, with an error each time
+- PC check: the power plan is asked directly, without starting PowerShell first (that took too long on older laptops)
+- The offer to report an error comes once for the same error, and not when Windows was only slow to answer
 - Home: the board's name no longer hides under a drive on some laptops
+- Cooling test: if the temperatures cannot be read during a test, or something goes wrong right at its start, the load always stops
+- Sessions: a PC that slept during a game counts that time as a pause, and the length, the small line and the shared picture leave pauses out everywhere
+- Delete my history also removes the file about the last game
+- Update: a check that answers late no longer hides a running download; a full drive is said in plain words; Tab reaches the buttons of a required update
+- Home: a part of the map stays sharp and keeps its colours under the mouse (it became blurred and pale)
+- Home: the warm air follows the fans also while another program is in front (it stood still there)
+- Overlay, Simple and Custom: no dark shadow around the bar any more
+- Overlay: a look picked while a game runs belongs to that game and no longer stays after it
+- RAM on the map turns yellow at 75 % and red at 90 %, as on the overlay
+- Home: the processor and graphics card tiles have the makers' colours of every other page (Ryzen was orange there)
+- Home, Classic: "very hot" is said from the overlay's dark red limits (processor 90 °C, graphics card 80 °C)
+- Home: the vents of the Dell G15 5510 and the Legion 5 (2022) are the same on both sides and stay inside the case
+- Cooling test: the smallest texts are a little larger
+- Home: the numbers of the processor and graphics card tiles are in the text colour (Intel's blue was hard to read on dark); the chart keeps the maker's colour
+- Update: a newer version found while an update downloads no longer spoils that download
+- Sessions: the time a PC slept no longer makes a rough game look smooth, nor a short one long enough to compare
 - Overlay: Simple, Custom and Dashboard each keep their own place (the graph always did). Drag one to a corner, pick another look and come back: it is still there
 - Overlay: picking another look on the Overlay page is smooth: the card answers at once, the old settings fade out and the new ones rise in
 - Much lighter Dashboard overlay, just as smooth: everything on it moves together, in even steps, instead of each part drawing its own picture

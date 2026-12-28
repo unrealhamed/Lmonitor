@@ -74,7 +74,7 @@ chk("every page with live charts gets 4 readings a second", all(re.search(r'labe
 hp = read("lmonitor", "qt", "qml", "pages", "OverlayPage.qml")
 chk("Graph overlay page: two spans", 'model: ["6 s", "1 min"]' in hp and "5 min" not in hp)
 dash = read("lmonitor", "qt", "qml", "pages", "Dashboard.qml")
-chk("Home: no overlay settings in the box any more", "Liquid glass look" not in dash and "Show the overlay in games" not in dash
+chk("Home: no overlay settings in the box any more", "Show the overlay in games" not in dash
     and "Show only when I press F9" not in dash)
 chk("the sidebar has a switch for the graph overlay (1.42.0)", "nav_graph" in read("lmonitor", "qt", "qml", "components", "NavMenu.qml") or '"nav_" +' in read("lmonitor", "qt", "qml", "components", "NavMenu.qml"))
 # 1.40.0 Classic: the game in front is the state line, the last session a row; the chart lives on Graphs

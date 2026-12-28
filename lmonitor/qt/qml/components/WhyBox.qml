@@ -9,7 +9,7 @@ Item {
     property string kind: ""
     property point at: Qt.point(0, 0)            // the dot's place in this item
     property var term: null                      // 1.42.0: or a word explained: [title, one line] (InfoDot)
-    readonly property var info: term ? {text: term[1], fix: ""} : kind ? (backend.dashboard.why || ({}))[kind] || null : null
+    readonly property var info: term ? {text: term[1], fix: ""} : kind ? (Clock.dash.why || ({}))[kind] || null : null
     readonly property var fixLabel: ({admin: "Open again as administrator", pawnio: "Install PawnIO",
                                       presentmon: "Start the FPS counter again"})
     visible: info !== null

@@ -592,6 +592,8 @@ class Autostart:
             return (out or "Windows refused")[-200:]
         except Exception as e:
             Logger.error("autostart")
+            if isinstance(e, subprocess.TimeoutExpired):
+                return "Windows did not answer in time"
             return str(e)[:200] or type(e).__name__
 
 

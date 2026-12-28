@@ -15,7 +15,7 @@ Item {
     readonly property var d: backend.netUsage
     readonly property bool ready: d.state === "ready"
     readonly property var ranges: [7, 15, 30]
-    readonly property var n: backend.dashboard && backend.dashboard.network ? backend.dashboard.network : ({})
+    readonly property var n: Clock.dash && Clock.dash.network ? Clock.dash.network : ({})
     Component.onCompleted: backend.setNetUsageOpen(true)
     Component.onDestruction: backend.setNetUsageOpen(false)
 

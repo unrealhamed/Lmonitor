@@ -4,7 +4,7 @@ Part of lmonitor.engine (split from engine.py in 1.40.4, nothing changed in beha
 No window code lives here."""
 import json
 import os
-import re
+import subprocess
 import threading
 import time
 import psutil
@@ -71,11 +71,9 @@ class DiagCollector:
 
     @staticmethod
     def power():
-        out = SystemInfo._powershell("powercfg /getactivescheme", 8)
-        m = re.search(r"([0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})\s*\(([^)]*)\)", out or "")
-        if not m:
-            return None
-        return {"guid": m.group(1).lower(), "name": m.group(2)}
+        # powercfg itself: starting PowerShell only to start it took more than 8 s on an older laptop
+        from lmonitor.engine.optimizer import PowerManager    # a later part: imported when used
+        return PowerManager.active()
 
     @staticmethod
     def battery():
@@ -171,7 +169,8 @@ class DiagCollector:
                 facts[key] = fn()
             except Exception as e:
                 facts[key] = None
-                errors[key] = (str(e) or type(e).__name__)[:120]
+                # (shown on the PC check page: never the raw text of the error, that is for error.log)
+                errors[key] = "Windows did not answer in time" if isinstance(e, subprocess.TimeoutExpired) else "Lmonitor could not read this"
                 Logger.error(f"diagnostics: {key}")
         facts["errors"] = errors
         return facts

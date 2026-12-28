@@ -74,7 +74,7 @@
 | ![مقایسه](docs/screenshots/compare-fa.png) <br><sub><b>مقایسه‌ی</b> جلسه‌های یک بازی کنار هم</sub> | ![راهنمای شروع](docs/screenshots/tour-fa.png) <br><sub><b>راهنمای کوتاه</b> برای اولین اجرا</sub> |
 | ![مصرف شبکه](docs/screenshots/network-usage-fa.png) <br><sub><b>مصرف شبکه</b> برای هر روز و هر برنامه</sub> | ![حالت روشن](docs/screenshots/home-light-fa.png) <br><sub><b>حالت روشن</b></sub> |
 
-تصاویر از Lmonitor 1.43.0 روی لپ‌تاپ سازنده (ASUS TUF Gaming F15، RTX 4070 Laptop، Core i7-12700H)، با دسترسی مدیر و عددهای واقعی، وقتی لپ‌تاپ به برق وصل بود. نام چند برنامه پوشانده شده است. عددهای صفحه‌ی اورلی و کامپیوتر رومیزی نمونه‌اند. سه تصویر اورلیِ تمام‌صفحه به‌جای بازی یک صحنه‌ی آزمایشی تمام‌صفحه را نشان می‌دهند و FPS آن‌ها مال خود همان صحنه است.
+تصاویر از Lmonitor 1.44.0 (فیلم‌ها، جلسه‌ها، مقایسه، RAM بازشده، کامپیوتر رومیزی و اورلی‌های تمام‌صفحه: 1.43.0) روی لپ‌تاپ سازنده (ASUS TUF Gaming F15، RTX 4070 Laptop، Core i7-12700H)، با دسترسی مدیر و عددهای واقعی، وقتی لپ‌تاپ به برق وصل بود. نام چند برنامه پوشانده شده است. عددهای صفحه‌ی اورلی و کامپیوتر رومیزی نمونه‌اند. سه تصویر اورلیِ تمام‌صفحه به‌جای بازی یک صحنه‌ی آزمایشی تمام‌صفحه را نشان می‌دهند و FPS آن‌ها مال خود همان صحنه است.
 </details>
 
 ## دانلود و نصب
@@ -140,7 +140,7 @@ Lmonitor به هیچ بازی‌ای چیزی تزریق نمی‌کند و حا
 
 ## مشارکت
 
-گزارش باگ و ایده خوش‌آمد است: [یک issue باز کن](https://github.com/unrealhamed/Lmonitor/issues/new/choose). وقتی Lmonitor به خطایی بخورد، یک گزارش آماده (بدون نام کاربری و پوشه‌ها) پیشنهاد می‌دهد - اول خودت می‌خوانی‌اش و خودت می‌فرستی. نقشه‌ی لپ‌تاپ‌ها: [docs/CONTRIBUTING_LAPTOP_MAPS.md](docs/CONTRIBUTING_LAPTOP_MAPS.md). برای برنامه‌نویس‌ها: [CONTRIBUTING.md](CONTRIBUTING.md)، [docs/BUILD.md](docs/BUILD.md) و [CHANGELOG.md](CHANGELOG.md).
+گزارش باگ و ایده خوش‌آمد است: [یک issue باز کن](https://github.com/unrealhamed/Lmonitor/issues/new/choose). وقتی Lmonitor به خطایی بخورد، یک گزارش آماده (بدون نام کاربری و پوشه‌ها) پیشنهاد می‌دهد - اول خودت می‌خوانی‌اش و خودت می‌فرستی. نقشه‌ی لپ‌تاپ‌ها: [docs/CONTRIBUTING_LAPTOP_MAPS.md](docs/CONTRIBUTING_LAPTOP_MAPS.md). راهنمای فارسی تغییر دادن برنامه، برای تازه‌کارها: [docs/DEVELOPING.fa.md](docs/DEVELOPING.fa.md). برای برنامه‌نویس‌ها: [CONTRIBUTING.md](CONTRIBUTING.md)، [docs/BUILD.md](docs/BUILD.md) و [CHANGELOG.md](CHANGELOG.md).
 
 ## مجوز و منابع
 
@@ -148,6 +148,6 @@ Lmonitor رایگان و متن‌باز است، با [مجوز MIT](LICENSE).
 
 ساخته‌شده با [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (حسگرها، MPL-2.0)، [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS، MIT)، [PawnIO](https://pawnio.eu) (درایور، GPL-2.0 با استثنا)، [Qt / PySide6](https://www.qt.io/qt-for-python)، psutil، pythonnet و nvidia-ml-py. جزئیات: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
 
-ساخته‌ی [unrealhamed](https://github.com/unrealhamed)، یک برنامه‌نویس تازه‌کار.
+ساخته‌ی [حامد](https://github.com/unrealhamed)، یک برنامه‌نویس تازه‌کار.
 
 </div>

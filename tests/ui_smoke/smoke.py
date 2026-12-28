@@ -38,8 +38,8 @@ ALTS = {
     "language": ["fa"], "font": ["Consolas"],
     "hud_items": [["fps", "c_use"]], "hud_pos": ["bl", "br", "tl"], "hud_size": ["s", "l"], "bar_open": [True],
     "hud_theme": ["toxic"], "hud_alpha": [30, 100],
-    "hud_motion": ["calm"],
-    "safe_mode": ["on", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "saver"],
+    "hud_motion": ["saver"],
+    "safe_mode": ["always", "off"], "ui_scale": [90, 125], "home_style": ["classic"], "motion": ["full", "saver"],
     "graph_lines": [["c_use", "g_use", "r_use"]], "graph_secs": [60], "intro": ["off"],
     "alerts_off": [["cpu", "fps"]], "alert_cpu": [80, 100], "alert_gpu": [75, 95],
 }

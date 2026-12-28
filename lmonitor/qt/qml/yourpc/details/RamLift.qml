@@ -20,7 +20,7 @@ Opened {
     readonly property var seg: { var a = by.map(function (q) { return q.gb }), s = 0
                                  if (!a.length) return [used, 0, 0]
                                  a = a.map(function (v) { v = Math.min(v, used - s); s += v; return v }); return [a[0], a[1] || 0, Math.max(0, used - s)] }
-    readonly property color full: tone(total ? used / total : 0, Tokens.ram)
+    readonly property color full: Tokens.memTone(total ? used / total : 0, Tokens.ram)
     readonly property var cols: [by.length ? Tokens.accent : full, Tokens.ypRead, Tokens.ram]
     readonly property real cap: total / (n * per)                           // what one chip stands for
     readonly property real apart: L.io((rig.t / 2 - 0.42) / 0.45)            // a desktop's sticks turn their face to you
@@ -118,8 +118,8 @@ Opened {
                   sub: Tr.t(ra.play ? "The biggest other program" : "The second biggest") },
         LiftTag { op: ra; i: 2; dot: ra.spot(ra.seg[0] + ra.seg[1] + ra.seg[2] * 0.6 - (ra.by.length ? 0 : ra.seg[0] * 0.3), 3); name: ra.by.length ? "The rest" : "In use"; value: ra.lv.ram ? F.gb(ra.by.length ? ra.seg[2] : ra.used) : F.DASH
                   valueColor: ra.by.length ? Tokens.ram : ra.full; sub: ra.by.length ? Tr.t("Windows and small programs") : "" },
-        LiftTag { op: ra; i: 3; dot: ra.spot(ra.used + ra.free * 0.75, 0); name: "Free"; value: ra.lv.ram ? F.gb(ra.free) : F.DASH; valueColor: ra.tone(ra.total ? ra.used / ra.total : 0, Tokens.ypText)
-                  sub: !ra.total ? "" : Tr.t(ra.used / ra.total >= 0.85 ? "Little room is left" : "There is enough room") },
+        LiftTag { op: ra; i: 3; dot: ra.spot(ra.used + ra.free * 0.75, 0); name: "Free"; value: ra.lv.ram ? F.gb(ra.free) : F.DASH; valueColor: Tokens.memTone(ra.total ? ra.used / ra.total : 0, Tokens.ypText)
+                  sub: !ra.total ? "" : Tr.t(ra.used / ra.total >= Tokens.memLimits[1] ? "Little room is left" : "There is enough room") },
         LiftTag { op: ra; i: 4; dot: ra.laptop ? ra.at(4, ra.box[0] + 108, ra.box[1] + 34, 0) : ra.at(4, ra.scene.slotX(ra.scene.slots - 1) + 8, 190, 3); name: "RAM slots"
                   value: Tr.line(ra.spots.length + " / " + ra.scene.slots + Tr.t(" used"))
                   sub: { var e = ra.scene.slots - ra.spots.length; return e > 0 ? Tr.line(e + Tr.t(e === 1 ? " empty slot" : " empty slots")) : Tr.t("No empty slot") } }

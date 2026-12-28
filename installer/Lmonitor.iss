@@ -1,4 +1,4 @@
-; Inno Setup script for Lmonitor (Inno Setup 6.3 or newer)
+; Inno Setup script for Lmonitor (Inno Setup 6.7 or newer)
 ; Built by scripts/build_installer.bat:
 ;   ISCC /DAppVersion=x.y.z [/DSourceDir=...] installer\Lmonitor.iss
 ;

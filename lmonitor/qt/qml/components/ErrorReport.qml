@@ -8,7 +8,7 @@ import "."                      // components/Text.qml
 // where the person sends it or not. Nothing is ever sent by Lmonitor. Settings > Offer to report errors.
 Item {
     id: root
-    readonly property bool offered: backend.dashboard.err_new === true
+    readonly property bool offered: Clock.dash.err_new === true
     property bool reading: false
     property string text: ""
     visible: offered || reading

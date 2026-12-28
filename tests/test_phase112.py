@@ -33,7 +33,7 @@ lap, des, page, lift = rd("yourpc", "LaptopScene.qml"), rd("yourpc", "DesktopSce
 chk("the layers are only made while something is lifted", all('setSource("details/" + f + ".qml"' in s and '"%s"' % n in s and 'if (!wanted) { source = ""; return }' in s for n, s in (("LaptopLift", lap), ("DesktopLift", des))))
 chk("with animations off it is there at once", "if (Motion.reduced || t === to) { t = to; arrived(to); return }" in lift)
 chk("no moving dash has a program of its own", all("PathInterpolator" not in rd("yourpc", "parts", f) for f in ("HeatDash.qml", "Airflow.qml")))
-chk("the warm air lies on the case and leans back with it", all(re.search(r"Level \{[^{}]*show: sc\.restK\s+Repeater \{[^{}]*(\{[^{}]*\}[^{}]*)*Airflow", s) for s in (lap, des)))
+chk("the warm air lies on the case and leans back with it", re.search(r"Level \{[^{}]*show: sc\.restK\s+Repeater \{[^{}]*(\{[^{}]*\}[^{}]*)*Airflow", lap) and all(re.search(r"Level \{[^{}]*show: sc\.restK\s+Wind \{", s) for s in (lap, des)))
 chk("the names come back once the parts lie in their places", all("(1 - focusK) * (1 - L.cl(" in s for s in (lap, des)))
 chk("a reading beside a layer is right from its first moment", "count" not in rd("yourpc", "parts", "DLabel.qml"))
 chk("the old pictures are gone", not [f for f in ("LaptopChips", "GpuExploded", "CpuCores", "Iso") if glob.glob(_os.path.join(QML, "yourpc", "*", f + ".qml"))])

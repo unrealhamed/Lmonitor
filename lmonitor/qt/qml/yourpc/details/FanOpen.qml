@@ -26,7 +26,7 @@ Item {
     readonly property var rpm: fans[idx]                    // undefined = this fan says nothing
     readonly property bool known: F.known(rpm)
     readonly property bool stopped: known && rpm <= 0
-    readonly property real rps: F.fanRps(known ? rpm : fans[0])
+    readonly property real rps: F.fanRps(known ? rpm : fans[0], lv.fan_full)
     readonly property real share: known && lv.fan_full ? Math.min(1, rpm / lv.fan_full) : 0
 
     readonly property var exits: F.fanExits(lay, idx)
@@ -165,6 +165,15 @@ Item {
         Layer {
             id: housing
             n: 3; rest: 6
+            Plane {                                         // the warm air, only out of the ways this fan has: the same as on the map (parts/Wind.qml)
+                h: 10
+                Wind {
+                    id: air; of: dv.idx; reading: dv.lv
+                    vents: !dv.lv || !dv.known ? [] : (dv.exits.back ? [{x: -96, y: -140, len: 204, dx: 0, dy: -1, reach: 134, deep: 14, k: dv.share}] : [])
+                                            .concat(dv.exits.side ? [{x: -128, y: -104, len: 142, dx: -1, dy: 0, reach: 104, deep: 10, k: dv.share}] : [])
+                    temps: [[(dv.lv.cpu || {}).temp, "cpu"], [dv.hasGpu ? (dv.lv.gpu || {}).temp : null, "gpu"]]; reveal: dv.ringK
+                }
+            }
             Repeater {                                      // the arms that hold it in the laptop
                 model: dv.frame.arms
                 Item {
@@ -188,8 +197,6 @@ Item {
             Plane { h: 17; Sketch { d: dv.frame.wall; stroke: Tokens.ypWall; sw: 5 } }
             Plane {
                 h: 1
-                Sketch { visible: dv.exits.back; d: "M56 -80V-98M50 -92L56 -98L62 -92"; stroke: dv.rim; sw: 1.6 }       // pressed in: this way out
-                Sketch { visible: dv.exits.side; d: "M-72 26H-86M-80 20L-86 26L-80 32"; stroke: dv.rim; sw: 1.6 }
                 Repeater {                                  // the wires, from the motor to a small plug
                     model: ["#D9534B", "#D8B23A", "#5A8FD0"]
                     Sketch { readonly property int i: index
@@ -206,13 +213,13 @@ Item {
             Plane { h: 11; both: true
                     Rectangle { x: -12; y: -12; width: 24; height: 24; radius: 12; color: Tokens.ypWall }
                     Rectangle { x: -5; y: -5; width: 10; height: 10; radius: 5; color: Tokens.ypHole } }
-            Repeater {                                      // the warm air, only out of the ways this fan has
-                model: dv.stopped ? [] : (dv.exits.back ? [-66, -20, 26, 72].map(function (v) { return [v, -152, v, -232] }) : [])
+            Repeater {                                      // a fan that does not say how fast it turns: plain specks at an even pace
+                model: dv.known || air.count ? [] : (dv.exits.back ? [-66, -20, 26, 72].map(function (v) { return [v, -152, v, -232] }) : [])
                                          .concat(dv.exits.side ? [-86, -36, 14].map(function (v) { return [-140, v, -200, v] }) : [])
                 Airflow {
                     function at(x, y) { return (300 + 0.866 * (dv.side * x - y)) + "," + (324 + 0.5 * (dv.side * x + y)) }
                     d: "M" + at(modelData[0], modelData[1]) + " L" + at(modelData[2], modelData[3])
-                    reach: 999; count: 3; duration: 1; speed: Math.min(1, 0.35 + dv.rps * 0.35); phase: index * 0.21; reveal: dv.ringK
+                    reach: 999; count: 3; duration: 1; speed: Math.min(1, 0.35 + (dv.rps < 0 ? 0.4 : dv.rps) * 0.48); phase: index * 0.21; reveal: dv.ringK
                 }
             }
         }
@@ -249,21 +256,13 @@ Item {
         Layer {
             id: rotor
             n: 1; z: 4; rest: -5
-            property real angle: 0
-            property real cur: 0
-            Connections {
-                target: Motion
-                enabled: dv.visible
-                function onStepped(dt) {
-                    rotor.cur += (dv.rps - rotor.cur) * Math.min(1, dt * 1.9)
-                    if (rotor.cur > 0.002) rotor.angle = (rotor.angle + dt * 360 * rotor.cur) % 360
-                }
-            }
+            readonly property alias angle: spin.angle
+            Spin { id: spin; enabled: dv.visible; rps: dv.rps }
             Plane { both: true
                     Sketch { d: D.blades(0, 0, 88, 13); fill: Tokens.ypDie; rotation: rotor.angle; transformOrigin: Item.TopLeft }
                     Rectangle { x: -88; y: -88; width: 176; height: 176; radius: 88; color: "transparent"; border.width: 1.4; border.color: Tokens.ypPartHi } }
             Plane { h: 12; both: true
-                    Sketch { d: D.blades(0, 0, 88, 13); fill: Tokens.ypBlade; rotation: rotor.angle; transformOrigin: Item.TopLeft }
+                    Blades { x: -88; y: -88; r: 88; n: 13; sw: 1.3; rotation: rotor.angle }
                     Rectangle { x: -89; y: -89; width: 178; height: 178; radius: 89; color: "transparent"; border.width: 2.2; border.color: dv.rim } }
             Solid { d: D.circle(0, 0, 31); high: 19; both: true }
             Plane { h: 19; both: true

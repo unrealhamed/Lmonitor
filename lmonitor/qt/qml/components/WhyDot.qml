@@ -5,12 +5,12 @@ import "."                      // components/Text.qml
 
 // A small "i" next to a reading that shows "--" (1.41.0). A click opens the reason in plain words
 // and the fix when there is one (Main.qml's WhyBox; the cause comes from engine.Missing through
-// backend.dashboard.why). Nothing shows while the reading is there. Never used in the game overlays.
+// Clock.dash.why). Nothing shows while the reading is there. Never used in the game overlays.
 Item {
     id: root
     property string kind: "cpu"                  // cpu / fan / gpu / fps
     property bool missing: false                 // the reading shows "--" right now
-    readonly property var info: (backend.dashboard.why || ({}))[kind] || null
+    readonly property var info: (Clock.dash.why || ({}))[kind] || null
     visible: missing && info !== null
     width: visible ? 16 : 0; height: 16
     Rectangle {

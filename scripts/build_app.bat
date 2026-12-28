@@ -99,7 +99,7 @@ echo Building. This takes a few minutes...
  --name Lmonitor --icon "%ROOT%assets\Lmonitor.ico" --version-file "%BUILD%\version_info.txt" ^
  --distpath "%BUILD%\dist" --workpath "%BUILD%\work" --specpath "%BUILD%" ^
  --paths "%ROOT%." ^
- --hidden-import PySide6.QtWidgets --hidden-import PySide6.QtQml --hidden-import PySide6.QtQuick --exclude-module tkinter ^
+ --hidden-import PySide6.QtWidgets --hidden-import PySide6.QtQml --hidden-import PySide6.QtQuick --exclude-module tkinter --exclude-module setuptools --exclude-module _distutils_hack --exclude-module packaging ^
  --add-data "%ROOT%lmonitor\qt\qml;lmonitor\qt\qml" --add-data "%ROOT%assets\Lmonitor.ico;." --add-data "%ROOT%lmonitor\data;lmonitor\data" --hidden-import lmonitor.hardware.hardware_layout --hidden-import certifi --collect-data certifi ^
  --add-binary "%ROOT%third_party\LibreHardwareMonitorLib.dll;." --add-binary "%ROOT%third_party\HidSharp.dll;." ^
  --add-binary "%ROOT%third_party\System.Memory.dll;." --add-binary "%ROOT%third_party\System.Buffers.dll;." ^

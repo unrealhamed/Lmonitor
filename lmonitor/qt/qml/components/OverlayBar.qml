@@ -37,7 +37,7 @@ Item {
     readonly property string fontName: style.font_resolved || "Consolas"
     component Tx: OverlayText { font.family: bar.fontName; glass: bar.a }
     readonly property int px: Math.round((style.text || 11) * 1.4)
-    readonly property int margin: Math.round(12 * k)      // room for the shadow and the glow
+    readonly property int margin: Math.round(12 * k)      // room for the glow
     readonly property int padX: Math.round((horizontal ? 13 : 0) * k)
     readonly property int padY: Math.round((horizontal ? 5 : 0) * k)
     readonly property bool alarm: simple && (model.groups || []).some(function (g) { return bar.isOff(g) })
@@ -115,7 +115,7 @@ Item {
         id: glass
         x: bar.glassX; y: bar.margin; width: bar.glassW; height: bar.glassH; k: bar.k; still: bar.still
         radius: bar.horizontal ? height / 2 : Math.round(12 * bar.k)
-        alpha: bar.a; alarm: bar.alarm
+        alpha: bar.a; alarm: bar.alarm; shadow: false
     }
 
     Item {                                       // ---- the capsule

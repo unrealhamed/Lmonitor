@@ -4,8 +4,8 @@ How to write a GitHub Release and the in-app *What's new* for a new version of L
 
 ## The GitHub Release
 
-- **Tag:** the bare version, e.g. `1.40.5` (no `v`). Target `main`.
-- **Title:** `Lmonitor 1.40.5 - <the main benefit in a few words>`, e.g. *Lmonitor 1.40.4 - know when your cooling needs a service*.
+- **Tag:** the bare version, e.g. `1.44.1` (no `v`). Target `main`.
+- **Title:** `Lmonitor X.Y.Z beta - <the main benefit in a few words>`, e.g. *Lmonitor 1.40.4 beta - know when your cooling needs a service*.
 - **Body** (English first, then the same in Persian inside `<div dir="rtl">`):
 
 ```markdown
@@ -32,7 +32,7 @@ Rules:
 - 3 - 6 bullets per section, **one line each**, plain words. Leave out an empty section.
 - Write about what the user can **see or feel**. Internals (refactors, timers, binding loops, file names, packages, tests) go only in *For developers* or in `CHANGELOG.md`; mention them in the main text only by their effect ("the window opens faster").
 - Every claim must exist in the released code; every number must be measured. If unsure, leave it out.
-- Attach **both** `Lmonitor_Setup_X.Y.Z.exe` and `lmonitor-update.json` of the same build. While Lmonitor is in beta, tick *Pre-release* (see [RELEASING.md](RELEASING.md), section 3, for the one exception).
+- Attach **both** `Lmonitor_Setup_X.Y.Z.exe` and `lmonitor-update.json` of the same build. Publish it as the *latest release*, not as a pre-release (the website's download button opens the latest one), with "beta" in the title while Lmonitor is in beta (see [RELEASING.md](RELEASING.md), section 3).
 - Add a short `## X.Y.Z` part at the top of `CHANGELOG.md` (`tools/dev.py release` checks for it).
 
 ## The in-app *What's new* (`lmonitor/data/whatsnew.json`)
@@ -43,6 +43,6 @@ Rules:
   `spot` (the part the tour points at; several names = the first one on screen).
 - A part without a name yet: put `Spot { name: "my.part" }` inside it in its QML file.
 - Never mention internals, refactors, tests, timers, file names or version numbering.
-- An update with nothing the user can see gets **no** What's new entry - it just updates quietly.
-- It is shown once after the update, can be skipped, and stays reachable from *Settings > What's new in this version* and *About*.
+- An update with nothing the user can see still needs a block (test 103 asks for one for the current version): name real improvements of this version only, the ones a user is most likely to notice. Fewer than 3? Then wait with the release.
+- It is shown once after the update, can be skipped, and stays reachable from *About*.
 - Test 103 checks the pages, parts, icons, both languages and the order (newest first).

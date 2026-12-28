@@ -1,6 +1,6 @@
 # Screenshots
 
-Taken from Lmonitor 1.43.0 on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), run with
+Taken from Lmonitor 1.44.0 (`hero-intro`, `look-inside`, `sessions-*`, `compare-*`, `part-ram-*`, `home-desktop-*` and `overlay-*-game`: 1.43.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), run with
 administrator rights and plugged in, so every number is a real reading. The window is 1600 x 1000, captured from inside the app (no desktop
 around it); the three `overlay-*-game.png` pictures are the whole 1920 x 1080 screen.
 

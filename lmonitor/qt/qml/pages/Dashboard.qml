@@ -12,7 +12,7 @@ import "../yourpc/fmt.js" as F
 Item {
     id: page
     readonly property Item scroller: flick       // Back returns to the same place (Main.qml)
-    readonly property var d: backend.dashboard
+    readonly property var d: Clock.dash
     readonly property bool ready: d && d.ready === true
     readonly property var cards: ready && d.cards ? d.cards : ({})
     // the newest readings over the once-a-second ones, as on Your PC
@@ -42,7 +42,7 @@ Item {
         var gm = page.now.game
         if (gm) return {tone: Tokens.good, icon: "game", title: Tr.line(Tr.t("Playing ") + gm.name),
                         sub: Tr.line(F.join([gm.fps + " FPS", "CPU " + F.deg(page.cpuC.temp), "GPU " + F.deg(page.gpuC.temp)]))}
-        if ((F.known(page.cpuC.temp) && page.cpuC.temp >= 90) || (F.known(page.gpuC.temp) && page.gpuC.temp >= 88))
+        if ((F.known(page.cpuC.temp) && Math.round(page.cpuC.temp) >= Tokens.tempLimits.cpu[0]) || (F.known(page.gpuC.temp) && Math.round(page.gpuC.temp) >= Tokens.tempLimits.gpu[0]))
             return {tone: Tokens.danger, icon: "flame", title: Tr.t("Your PC is running very hot"),
                     sub: Tr.t("Check that the fans turn and the air vents are not blocked.")}
         var parts = []
@@ -140,11 +140,11 @@ Item {
                 width: parent.width; spacing: 14
                 readonly property real w: (width - 28) / 3
                 Tile { width: parent.w; name: "CPU"; tone: Tokens.cpu; part: "cpu"
-                       rtext: F.deg(page.cpuC.temp); rightColor: F.known(page.cpuC.temp) && page.cpuC.temp < 75 ? Tokens.good : Tokens.ypTemp(page.cpuC.temp, "cpu")
+                       rtext: F.deg(page.cpuC.temp); rightColor: F.known(page.cpuC.temp) && Math.round(page.cpuC.temp) < Tokens.tempLimits.cpu[2] ? Tokens.good : Tokens.ypTemp(page.cpuC.temp, "cpu")
                        big: page.num(page.cpuC.use); unit: "%"; key: "c_use"
                        sides: [F.known(page.cpuC.power_w) ? Math.round(page.cpuC.power_w) + " W" : "", F.mhz(page.cpuC.clock_mhz, page.cpuC.approx)] }
                 Tile { width: parent.w; name: "GPU"; tone: Tokens.gpu; part: "gpu"
-                       rtext: F.deg(page.gpuC.temp); rightColor: F.known(page.gpuC.temp) && page.gpuC.temp < 72 ? Tokens.good : Tokens.ypTemp(page.gpuC.temp, "gpu")
+                       rtext: F.deg(page.gpuC.temp); rightColor: F.known(page.gpuC.temp) && Math.round(page.gpuC.temp) < Tokens.tempLimits.gpu[2] ? Tokens.good : Tokens.ypTemp(page.gpuC.temp, "gpu")
                        big: page.num(page.gpuC.use); unit: "%"; key: "g_use"
                        sides: [F.known(page.gpuC.power_w) ? Math.round(page.gpuC.power_w) + " W" : "", F.mhz(page.gpuC.clock_mhz)] }
                 Tile { width: parent.w; name: "RAM"; tone: Tokens.ram; part: "ram"; strong: false

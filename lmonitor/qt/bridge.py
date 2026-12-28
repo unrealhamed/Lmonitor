@@ -6,7 +6,9 @@ signals. Settings are validated by the engine and saved (debounced) through
 the same Settings class as the classic window, so both windows share
 %APPDATA%\\Lmonitor\\settings.json.
 """
+import http.client
 import os
+import ssl
 import subprocess
 import sys
 import threading
@@ -379,6 +381,7 @@ class Bridge(QObject):
                 pass
             return
         Logger.note("update", "install of %s failed: setup exit code %s, still %s" % (ver, rc, AppInfo.VERSION))
+        self._failed_version = ver
         self._install_failed = rc          # 0 = setup said fine, yet this is still the old version
         if self._upd.get("mandatory"):
             self._upd = self._mandatory_state("available")        # -> the error, with setup's code
@@ -386,7 +389,7 @@ class Bridge(QObject):
             self._upd = {"state": "error", "known": True, "text": self._failed_text() + " (setup code %s)" % self._install_failed}
             self._keep_error = True             # the check at the start does not wipe it (checkUpdate)
 
-    _install_failed = None
+    _install_failed, _failed_version = None, ""
     MAX_TRIES = 3
     _sim = None                 # a pretended download (tools/fake_update.py), only from source
 
@@ -395,14 +398,14 @@ class Bridge(QObject):
             return "The installation finished, but Lmonitor is still the old version."
         return "The update could not be installed."
 
-    def _mandatory_state(self, state, **extra):
-        i = self._info or {}
+    def _mandatory_state(self, state, info=None, **extra):
+        i = info or self._info or {}
         tries = self._b.settings.get("mandatory_tries") or {}
         n = (tries.get("count") or 0) if tries.get("version") == i.get("version") else 0
         d = {"state": state, "version": i.get("version", ""), "mandatory": True, "current": AppInfo.VERSION,
              "reason_en": i.get("reason_en", ""), "reason_fa": i.get("reason_fa", ""),
              "retried": n > 0, "manual": n >= self.MAX_TRIES, "page": i.get("page", "")}
-        if self._install_failed is not None and state == "available":     # the last install did not work
+        if self._install_failed is not None and state == "available" and i.get("version") == self._failed_version:     # the last install did not work
             d.update(state="error", text=self._failed_text(), code=self._install_failed or None)
         d.update(extra)
         return d
@@ -447,6 +450,15 @@ class Bridge(QObject):
         QCoreApplication.quit()
 
     def _on_update(self, d):
+        if self._upd.get("state") in ("downloading", "ready") and (d.get("state") in ("available", "none") or d.get("download") is False):
+            return                               # the answer of a check that began before the download: it must not hide it
+        if "info" in d:                          # a check's answer counts from here on, never while something is downloaded by the old one
+            d = dict(d)
+            info, quiet = d.pop("info"), d.pop("quiet", False)
+            self._info = info
+            self._remember_mandatory(info)
+            if quiet and (info is None or not info.get("mandatory") and info.get("version") == self._failed_version):
+                return                           # nothing newer than the one that could not be installed: that stays said
         if self._upd.get("mandatory") and not d.get("mandatory"):
             if d.get("state") in ("none", "available"):      # checked: withdrawn, or a newer one that nobody has to install
                 self.blocked = False
@@ -510,8 +522,14 @@ class Bridge(QObject):
             return "Windows could not make a safe connection to GitHub."
         if isinstance(e, urllib.error.HTTPError):
             return "GitHub did not answer. Try again later."
-        if isinstance(e, OSError) and (isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError))):
+        if getattr(e, "errno", None) == 28:
+            return "There is not enough free space on the drive."
+        if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, ssl.SSLError)) or getattr(e, "errno", None) in (10050, 10051, 10064, 10065):
             return "No internet connection right now. Lmonitor tries again later."
+        if isinstance(e, (ValueError, http.client.HTTPException)):    # half an answer
+            return "GitHub did not answer. Try again later."
+        if isinstance(e, (PermissionError, FileNotFoundError)) or getattr(e, "winerror", None) in (225, 226):       # (a virus scanner took it)
+            return "Windows did not let Lmonitor save the file."
         return str(e) or type(e).__name__
 
     def _update_job(self, download, quiet=False):
@@ -535,28 +553,26 @@ class Bridge(QObject):
                 sim = self._sim or {}
                 path = updater.download(self._info, sim.get("folder") or self._updates_folder(), progress=progress,
                                         **({"opener": sim["opener"]} if sim else {}))
-                d = dict(self._mandatory_state("verifying") if mand else {"version": (self._info or {}).get("version", "")},
+                d = dict(self._mandatory_state("ready") if mand else {"version": (self._info or {}).get("version", "")},
                          state="ready", path=path)
             else:
                 info = updater.latest(AppInfo.VERSION)
                 if mand and info is not None and not info.get("mandatory") and not info.get("manifest"):
                     info = self._info           # its signed file could not be read this time: still the same mandatory update
                 if info is None:
-                    self._remember_mandatory(None)
                     d = {"state": "none"}
                 else:
-                    self._info = info
-                    self._remember_mandatory(info)
-                    d = (self._mandatory_state("available") if info.get("mandatory")
+                    d = (self._mandatory_state("available", info=info) if info.get("mandatory")
                          else {"state": "available", "version": info["version"], "notes": info.get("notes", "")})
+                d.update(info=info, quiet=quiet)         # taken over by the window's thread (_on_update)
         except Exception as e:
             text = self._plain_error(e)
-            text = ("Download failed: " + text) if download else text      # "Could not check: " is added by the page
             # how far it came and what went wrong: the connection, the file, or something else (said in its own words)
-            cause = "file" if isinstance(e, updater.BadFile) else "net" if isinstance(e, OSError) and not isinstance(e, (PermissionError, urllib.error.HTTPError)) \
-                and not (getattr(e, "errno", None) == 28) else ""
+            cause = "file" if isinstance(e, updater.BadFile) else "net" if text.startswith("No internet") else ""
+            if download:                            # only the check runs again by itself
+                text = "Download failed: " + text.replace("Lmonitor tries again later.", "Try again later.")      # "Could not check: " is added by the page
             d = self._mandatory_state("error", text=text, download=True, cause=cause, **got) if (mand and download) else {"state": "error", "text": text, "download": download}
-        if not (quiet and d["state"] in ("none", "error")):
+        if not quiet or "info" in d:             # quiet: a check that failed says nothing
             self._update_done.emit(d)
 
     @Slot()
@@ -590,7 +606,7 @@ class Bridge(QObject):
             QDesktopServices.openUrl(QUrl(self._info["page"]))
         elif self._upd["state"] in ("available", "error") and self._info:
             self._install_failed = None
-            self._upd = dict(self._upd, state="downloading", progress=0)
+            self._upd = dict(self._upd, state="downloading", progress=0, done=0, total=0)
             self.updateChanged.emit()
             threading.Thread(target=self._update_job, args=(True,), daemon=True).start()
 
@@ -1186,7 +1202,7 @@ class Bridge(QObject):
         return self._b.version()
 
     def addQmlError(self, text):
-        """QML load / runtime errors: shown in the window and kept in qt_error.log."""
+        """QML load / runtime errors: shown in the window and kept in error.log."""
         self._qml_errors = (self._qml_errors + [text])[-8:]
         try:
             self.qmlErrorsChanged.emit()
@@ -1453,8 +1469,6 @@ class Bridge(QObject):
 
     def hurry(self):
         """A click, a key, the wheel in the window: what moves now moves in shorter steps, then the usual ones come back."""
-        if self._quick >= self._usual:
-            return
         if self._calm_down is None:
             self._calm_down = QTimer(self)
             self._calm_down.setSingleShot(True)
@@ -1462,7 +1476,7 @@ class Bridge(QObject):
         if not self._calm_down.isActive():       # (from the first one: turning the wheel for long does not hold the numbers back)
             self._hurry_t = time.monotonic()
         self._calm_down.start(self.QUICK_FOR)
-        if self._step != self._quick:
+        if self._quick < self._usual and self._step != self._quick:
             self._set_step(self._quick)
 
     gate = None                                  # qt/gate.py, set by qt/app.py: one picture for each beat

@@ -124,36 +124,34 @@ Item {
     readonly property var caseChs: chs.filter(function (c) { return !sc.isCooler(c.name) })
     readonly property var caseConf: caseChs.filter(function (c) { return c.confirmed })
     readonly property var caseOpen: caseChs.filter(function (c) { return !c.confirmed })
-    readonly property var caseFans: caseConf.map(function (c) { return c.rpm || 0 })      // speeds of the confirmed case fans
+    readonly property var caseFans: caseConf.map(function (c) { return c.rpm }).filter(F.known)      // speeds of the confirmed case fans (one that cannot be read is no 0)
     // what each mount shows: a confirmed fan, then a channel without a speed (dashed), else nothing
     readonly property var mountCh: caseConf.concat(caseOpen).slice(0, mounts.length)
     readonly property int mountN: mountCh.length        // (a number of its own: the click areas are not made anew with every reading)
     readonly property int extraFans: Math.max(0, caseConf.length + caseOpen.length - mounts.length)
-    function fanRps(v) { return v === undefined || v === null ? 0.55 : v <= 0 ? 0 : Math.min(2, 0.5 + v / 3000 * 1.5) }
+    function fanRps(v) { return F.fanRps(v, lv.fan_full || 3000) }
     readonly property real gpuFanRps: {
-        var r = gpuL.fans && gpuL.fans.length ? gpuL.fans[0] : 0
-        if (r) return Math.max(0.3, Math.min(2, r / 1500))
-        if (F.known(gpuL.fan_pct)) return gpuL.fan_pct < 1 ? 0 : Math.max(0.3, gpuL.fan_pct / 50)   // 0% = fans stopped (quiet mode)
-        return 0.55
+        var r = gpuL.fans && gpuL.fans.length ? gpuL.fans[0] : null
+        if (F.known(r)) return fanRps(r)             // 0 is a reading, too: it stands still
+        return F.known(gpuL.fan_pct) ? F.fanRps(gpuL.fan_pct < 1 ? 0 : gpuL.fan_pct, 100) : fanRps()        // 0% = fans stopped (quiet mode)
     }
     // the power supply: one that reports itself (live, over USB) or the firmware's description
     readonly property var psuL: lv.psu || null
     readonly property var psuS: hw.psu || null
     readonly property string psuName: F.psuName(psuL, psuS)
 
-    readonly property var sinkT: F.heatsink(cpuL.temp, cpuL.power, null, null)
     // a pump that turns (or a sensor of the liquid): the processor is cooled with water. Otherwise a general air cooler
-    readonly property bool water: coolerChs.some(function (c) { return c.confirmed && /pump|aio|liquid|water/i.test(c.name || "") })
+    readonly property var pump: coolerChs.filter(function (c) { return c.confirmed && /pump|aio|liquid|water/i.test(c.name || "") })[0] || null
+    readonly property bool water: pump !== null
     readonly property string coolerRpm: cpuCh && cpuCh.confirmed ? F.rpm(cpuCh.rpm) : F.DASH
     readonly property var gpuFanR: { var n = gpuFans, r = Math.min(42, (cardW - 16) / n * 0.475), y = cardR[1] + 47, a = []
                                      if (look.style === "blower") return [[cardR[0] + 47, y, 36]]
                                      if (n === 1) return [[cardR[0] + cardW / 2, y, 42]]
                                      for (var i = 0; i < n; ++i) a.push([cardR[0] + 8 + r + i * (cardW - 16 - 2 * r) / (n - 1), y, r]); return a }
     readonly property real psuRps: psuL && F.known(psuL.fan) ? fanRps(psuL.fan) : 0
-    readonly property bool airOut: caseFans.length > 0 && F.avg(caseFans) > 0
     // the opening behind the back fan (1.44.0): that fan's speed, or all case fans together when none is known to sit there
-    readonly property var wind: { var b = mountCh[3], rpm = b && b.confirmed ? b.rpm : F.avg(caseFans)
-                                  return caseFans.length ? [{x: 562, y: 92, len: 60, dx: 1, dy: 0, reach: 25, k: Math.max(0, Math.min(1, (rpm || 0) / (lv.fan_full || 3000)))}] : [] }
+    readonly property var wind: { var b = mountCh[3], rpm = b && b.confirmed && F.known(b.rpm) ? b.rpm : F.avg(caseFans)
+                                  return caseFans.length ? [{x: 556, y: 82, len: 82, dx: 1, dy: 0, reach: 38, k: Math.max(0, Math.min(1, (rpm || 0) / (lv.fan_full || 3000)))}] : [] }
 
     // the same strong colours as on the laptop's map
     readonly property color outline: Tokens.light ? "#7C899C" : Tokens.ypLine
@@ -166,7 +164,6 @@ Item {
     readonly property color finC: Tokens.light ? Tokens.ypEdge : Tokens.ypLineHi
     readonly property color ink: Tokens.light ? Tokens.ypDie : Tokens.ypCaps
     readonly property color discC: Tokens.light ? Tokens.ypPartHi : Tokens.ypHole
-    readonly property color rimC: Tokens.light ? Tokens.ypEdge : Tokens.ypLine
     readonly property color wireC: Tokens.light ? "#8E9BAD" : "#05070A"
     readonly property color wireHi: Tokens.light ? "#C3CCD8" : "#2A313B"
     readonly property real ramPart: lv.ram && lv.ram.total ? lv.ram.used / lv.ram.total : 0
@@ -200,16 +197,16 @@ Item {
     component Print: Text { color: sc.ink; font.family: Tokens.font; font.pixelSize: 11; font.weight: Font.Bold }
     component Sink: Slab { property bool across: false; rig: sc.rig; z0: 2.4; high: 7; r: 4; fill: sc.face; line: Tokens.ypEdge
                            Sketch { fill: sc.finC; d: across ? D.fins(box[0] + 3, box[1] + 4, box[2] - 6, box[3] - 7, 4, 1.3, false) : D.fins(box[0] + 4, box[1] + 3, box[2] - 7, box[3] - 6, 4, 1.3, true) } }
-    // the fans of a part, beside it: it lights up as one picture, and a fan turning inside that picture made the window draw everything twice
+    // the fans of a part, beside it: its glow is made from a picture of it, and a turning fan does not belong in that
     component Beside: Item { property var of; opacity: of.opacity; transform: Translate { x: of.ox; y: 14 * (1 - of.enter) - 4 * of.lift + of.oy } }
-    component Turning: Fan { close: true; blades: r >= 34 ? 13 : 9; disc: sc.discC; edge: sc.rimC; hub: Tokens.ypShroudTop }
+    component Turning: Fan { blades: r >= 34 ? 13 : 9 }
 
     Item { id: below }                                      // the piece of the case under an opened part
 
     // the warm air comes out from under the case, so it lies over no part and no name. It leans back with the case
     Level {
         rig: sc.rig; n: 4; show: sc.restK
-        Wind { vents: sc.wind; color: heat([[sc.cpuL.temp, "cpu"], [sc.hasGpu ? sc.gpuL.temp : null, "gpu"]]); reveal: sc.flowReveal * sc.homeK }
+        Wind { vents: sc.wind; reading: sc.live; temps: [[(sc.lv.cpu || {}).temp, "cpu"], [sc.hasGpu ? (sc.lv.gpu || {}).temp : null, "gpu"]]; reveal: sc.flowReveal * sc.homeK }
     }
 
     // ================================================================ what stays in the case
@@ -271,7 +268,7 @@ Item {
                             Sketch { fill: Tokens.light ? Tokens.ypPartHi : Tokens.ypLineHi; d: D.rect(slot.xx + 1.5, 70, 9, 6) + D.rect(slot.xx + 1.5, 214, 9, 6) }
                         }
                         RamEdge { rig: sc.rig; visible: slot.on && !(sc.rig.part === "ram" && !sc.rig.resting && inside.item); xx: slot.xx; part: sc.ramPart
-                                  tone: sc.ramPart >= 0.93 ? Tokens.ypRed : sc.ramPart >= 0.85 ? Tokens.ypWarm : Tokens.ram }
+                                  tone: Tokens.memTone(sc.ramPart, Tokens.ram) }
                     }
                 }
             }
@@ -336,15 +333,6 @@ Item {
         }
     }
 
-    // ---- the warm air on its way out at the back (only with confirmed case fans that turn); it lies on the case and leans back with it
-    Level {
-        rig: sc.rig; n: 4; show: sc.restK
-        Repeater {
-            model: sc.airOut && !sc.wind.length ? ["M500,106 L580,102", "M500,136 L580,140"] : []
-            Airflow { d: modelData; reach: 46; count: 2; duration: 1.5; reveal: sc.flowReveal * sc.homeK }
-        }
-    }
-
     Item { id: underC }                                     // what the cooler leaves behind: paste, chip, socket
 
     // ================================================================ the processor's cooler: a general shape, Windows does not say which one it is
@@ -393,8 +381,8 @@ Item {
         Beside {
             of: coolP
             Turning { visible: !sc.water; r: 47; x: 226 - fr; y: 146 - fr - 30 * sc.rig.rise; hover: coolP.lift
-                      rps: !sc.cpuCh || !sc.cpuCh.confirmed ? 0.55 : sc.fanRps(sc.cpuCh.rpm) }
-            Turning { visible: sc.water; r: 26; x: 226 - fr; y: 146 - fr - 21 * sc.rig.rise; rps: 0.8 }
+                      rps: !sc.cpuCh || !sc.cpuCh.confirmed ? sc.fanRps() : sc.fanRps(sc.cpuCh.rpm) }
+            Turning { visible: sc.water; r: 26; x: 226 - fr; y: 146 - fr - 21 * sc.rig.rise; rps: sc.fanRps(sc.pump ? sc.pump.rpm : null) }
         }
     }
 

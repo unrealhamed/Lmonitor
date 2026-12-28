@@ -116,7 +116,7 @@ class ReportBuilder:
         for s in sorted(sessions, key=lambda s: -s["start"])[:cls.SESSIONS_SHOWN]:
             sm = s["summary"]
             rep["sessions"].append({
-                "game": s["game"], "start": s["start"], "duration": s["duration"],
+                "game": s["game"], "start": s["start"], "duration": max(0, s["duration"] - (sm.get("paused") or 0)),
                 "avg_fps": sm.get("avg_fps"), "low1": sm.get("low1"),
                 "low01": sm.get("low01"),
                 "findings": [f for f in sm.get("findings", [])
@@ -347,6 +347,14 @@ class ErrorReport:
         """Every new entry is from before this copy was installed: another build wrote it, it says nothing about this one."""
         ent = self.entries(since) if installed else []
         return bool(ent) and all(when < installed for when, _, _ in ent)
+
+    def only_known(self, since, installed=""):
+        """Every new entry was already there before `since` (written by this copy): offered once and answered, not again."""
+        new = self.entries(since) if since > 0 else []
+        if not new or self.size() < since:
+            return False
+        old = {(where, text) for when, where, text in self.entries()[:-len(new)] if when >= installed}
+        return all((where, text) in old for _, where, text in new)
 
     def entries(self, since=0):
         """[(time, where, text)] of the file, oldest first; since: only what came after that byte size
