@@ -324,13 +324,32 @@ class SessionStore:
                 continue
             try:
                 known = old.get(sid)
-                read[sid] = known = known if known and known[0] == text else (text, self.played(json.loads(text)))
+                if not (known and known[0] == text):
+                    s = json.loads(text)
+                    if s.get("raw"):                 # 1.45.0: the core recorded it (and it still runs, or the window just opened)
+                        s = self._raw(sid, s, rows)
+                        if s is None:
+                            continue
+                    known = (text, self.played(s))
+                read[sid] = known
                 out.append({"id": sid, "game": game, "start": start,
                             "duration": dur, "summary": dict(known[1])})
             except ValueError:
                 continue
         self._read = read
         return out
+
+    def _raw(self, sid, summary, rows):
+        """A session as the core wrote it down, worked out for showing (coresessions.py); its row in the file stays."""
+        from lmonitor.engine.coresessions import CoreSessions      # a later part: imported when used
+        try:
+            earlier = [{"game": g, "start": t, "summary": json.loads(x)} for _i, g, t, _d, x in reversed(rows)
+                       if t < summary["start"] and (g or "").lower() == summary["game"].lower()]
+            c = self.samples(sid)
+            return CoreSessions.finish(summary, c, [x for x in earlier if not x["summary"].get("raw")]) if c else None
+        except Exception:
+            Logger.error("core session shown")
+            return None
 
     def clear(self):
         con = self._con()

@@ -1,0 +1,116 @@
+"""1.45.0: the window beside LmonitorCore: sessions the core recorded come out as if the app had recorded them itself; the window
+leaves the always-on jobs to the core. (native/core/check.py tests the C++ side.)"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import zlib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests", "stubs")]
+import lmonitor.engine as E
+from lmonitor.engine import CoreRecorder, CoreSessions, SessionStore
+
+T0 = 1798480000.0
+
+
+def session(n=200, menu=(), live=False, start=T0, game="Game.exe", fps=60, note=None):
+    """What the core writes: n readings; in `menu` the game stands in a pause menu (half the FPS, the card nearly idle)."""
+    keys = E.SessionRecorder.KEYS
+    c = {k: [None] * n for k in keys}
+    hist, fh, count, ms = [0] * 4001, [], 0, 0.0
+    for i in range(n):
+        f = 30 if i in menu else fps
+        for k, v in dict(t=start + 2 * i, fps=float(f), c_use=30, c_temp=60, c_clk=3000, c_pow=30, g_use=15 if i in menu else 80, g_temp=65, g_clk=2200, g_pow=90, vram=5.0, vram_total=8.0,
+                         ram=50, avail=8.0, g_plim=False, g_therm=False, core=50, fg=True, ac=True, io=1.0, ft_med=1000.0 / f, hitch=0, frames=2 * f, sync=0.0, bg="", jit=0.05, g_hot=75).items():
+            c[k][i] = v
+        b = int(1000.0 / f * 4)
+        hist[b] += 2 * f
+        fh.append([b, 2 * f])
+        count, ms = count + 2 * f, ms + 2000.0
+    c["fh"] = fh
+    s = {"game": game, "start": start, "end": start + 2 * n, "duration": 2.0 * n, "samples": n, "raw": 1, "shift": 0.0, "live": live, "cpu_name": "12th Gen Intel(R) Core(TM) i7-12700H",
+         "gpu_name": "nvidia geforce rtx 4070 laptop gpu", "avg_fps": 1000 * count / ms, "low1": 1.0, "low01": None, "frames": count, "total_ms": ms, "scans": 3, "apps": {"x.exe": [30.0, 5 << 20, 0.0]},
+         "marks": [12.0], "gaps": [], "hz": 144, "overlay": True, "mode": "balanced", "plan": "Turbo", "windows": "26100.1", "driver": "617.42", "exe": "",
+         "hist": [x for i, v in enumerate(hist) if v for x in (i, v)]}
+    if note:
+        s["note"] = note
+    return s, c
+
+
+class Core(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.store = SessionStore(os.path.join(self.dir, "s.db"))
+
+    def put(self, s, c):
+        return self.store.save(s, c)
+
+    def test_taken_over(self):
+        self.put(*session(menu=range(80, 110), note="low shadows"))
+        self.assertEqual(CoreSessions.adopt(self.store), 1)
+        x = self.store.list()[0]
+        s = x["summary"]
+        self.assertNotIn("raw", s)
+        self.assertEqual((s["note"], s["marks"], s["driver"], s["plan"], s["mode"], s["live"]), ("low shadows", [12.0], "617.42", "Turbo", "balanced", False))
+        self.assertEqual(s["cpu_name"], "12th gen intel core i7-12700h")      # one name for one processor in every session
+        self.assertTrue(s["findings"] and s["smart"])
+        self.assertAlmostEqual(s["avg_fps"], 60, delta=0.5)                    # the pause menu is not played time
+        self.assertEqual(sum(p["secs"] for p in s["smart"]["pauses"]), 60)
+        c = self.store.samples(x["id"])
+        self.assertEqual((set(c), len(c["t"])), (set(E.SessionRecorder.KEYS), 200))
+        self.assertEqual(CoreSessions.adopt(self.store), 0)                    # once
+
+    def test_running_session_is_shown_and_left_alone(self):
+        self.put(*session(live=True))
+        self.assertEqual(CoreSessions.adopt(self.store), 0)
+        x = self.store.every()[0]["summary"]
+        self.assertTrue(x["live"] and x["findings"])
+        self.assertIn('"raw"', self.store._con().execute("SELECT summary FROM sessions").fetchone()[0])      # the core writes it again
+        r = CoreRecorder(None, None, None, self.store)
+        r.step(0)
+        self.assertTrue(r.status()[1])
+        self.assertIn("Game.exe", r.status()[0])
+        self.assertEqual(r.version, 1)
+        r.step(0)
+        self.assertEqual(r.version, 1)
+
+    def test_only_a_menu_is_no_session(self):
+        s, c = session(n=60)
+        c["fg"] = [False] * 60
+        self.put(s, c)
+        CoreSessions.adopt(self.store)
+        self.assertEqual(self.store.every(), [])
+
+    def test_closed_and_opened_again(self):
+        s, c = session()
+        s["gaps"], s["shift"], s["end"] = [{"at": 100.0, "secs": 40, "who": "game"}], 40.0, s["end"] + 40
+        self.put(s, c)
+        CoreSessions.adopt(self.store)
+        x = self.store.list()[0]["summary"]
+        self.assertEqual((x["gaps"], round(x["duration"])), (s["gaps"], 400))
+
+    def test_other_sessions_are_not_touched(self):
+        self.store.save({"game": "a.exe", "start": T0 - 9999, "duration": 60, "live": False, "note": '"raw": 1'}, {"t": [1]})
+        CoreSessions.adopt(self.store)
+        self.assertEqual(self.store.every()[0]["summary"]["note"], '"raw": 1')
+
+    def test_the_jobs_of_the_core(self):
+        code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"
+                "from lmonitor import core; from lmonitor.backend import Backend; from lmonitor.engine import CoreRecorder, WinApi\n"
+                "b = Backend(); assert isinstance(b.sessions, CoreRecorder) and core.start_page() == 'PC check'\n"
+                "assert [a['key'] for a in b.alerts.recent] == ['cpu_hot', 'ram_full'], b.alerts.recent\n"
+                "assert WinApi._instance() == 'Local\\\\LmonitorWindow'\nprint('fine')")
+        os.makedirs(os.path.join(self.dir, "Lmonitor"))
+        with open(os.path.join(self.dir, "Lmonitor", "core_alerts.json"), "w") as f:
+            json.dump([["cpu_hot", time.time()], ["ram_full", time.time() - 60], ["unknown", 1]], f)
+        env = {k: v for k, v in os.environ.items() if k != "LMONITOR_DEV_CTL"}
+        r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, env=dict(env, APPDATA=self.dir, PYTHONPATH=os.pathsep.join([ROOT, os.path.join(ROOT, "tests", "stubs")])))
+        self.assertIn("fine", r.stdout, r.stderr[-1500:])
+
+
+if __name__ == "__main__":
+    unittest.main()

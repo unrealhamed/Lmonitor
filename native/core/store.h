@@ -1,4 +1,4 @@
-// Text, zlib and SQLite: just enough to write a session in the same form as Lmonitor's sessions.db (a file of its own, never the app's).
+// Text, zlib and SQLite: just enough to write a session in the same form as Lmonitor's sessions.db (what is still missing there the window adds, coresessions.py).
 #pragma once
 #include <windows.h>
 #include <math.h>
@@ -64,16 +64,22 @@ struct Store {
         #undef G
         ok = true;
     }
+    bool open(void*& db) { db = 0; if (!ok) return false; if ((error = open_(path, &db, 6, 0))) { if (db) close(db); return false; } wait(db, 3000); return true; }
+    void run(const char* sql) { void* db; if (open(db)) { error = exec(db, sql, 0, 0, 0); close(db); } }
+    void drop(long long id) { char q[80]; snprintf(q, sizeof q, "DELETE FROM sessions WHERE id=%lld", id); run(q); }
+    // a session that was running when the program died is not running any more
+    void clear_live() { run("UPDATE sessions SET summary=json_set(summary,'$.live',json('false')) WHERE json_extract(summary,'$.live')=1 AND json_extract(summary,'$.raw')=1"); }
     // a new row (id 0) or the same one again; -> its id, 0 = not saved
     long long save(long long id, const char* game, double start, double secs_, const Buf& summary, const Buf& samples) {
-        void* db = 0; void* q = 0; if (!ok) return 0;
-        if ((error = open_(path, &db, 6, 0))) { if (db) close(db); return 0; }
-        wait(db, 3000); exec(db, "CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT, start REAL, duration REAL, summary TEXT, samples BLOB)", 0, 0, 0);
-        error = prep(db, id ? "UPDATE sessions SET game=?1, start=?2, duration=?3, summary=?4, samples=?5 WHERE id=?6" : "INSERT INTO sessions (game, start, duration, summary, samples) VALUES (?1,?2,?3,?4,?5)", -1, &q, 0);
+        void* db = 0; void* q = 0; if (!open(db)) return 0; bool fresh = !id;
+        exec(db, "CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT, start REAL, duration REAL, summary TEXT, samples BLOB)", 0, 0, 0);
+        error = prep(db, id ? "UPDATE sessions SET game=?1, start=?2, duration=?3, summary=CASE WHEN json_extract(summary,'$.note') IS NULL THEN ?4 ELSE json_set(?4,'$.note',json_extract(summary,'$.note')) END, samples=?5 WHERE id=?6" : "INSERT INTO sessions (game, start, duration, summary, samples) VALUES (?1,?2,?3,?4,?5)", -1, &q, 0);
         if (!error) {
             text(q, 1, game, -1, 0); real(q, 2, start); real(q, 3, secs_); text(q, 4, summary.p, (int)summary.n, 0); blob(q, 5, samples.p, (int)samples.n, 0); if (id) i64(q, 6, id);
             error = step(q) == 101 ? 0 : 1; fin(q); if (!error && !id) id = row(db);
         }
+        if (fresh && !error) exec(db, "DELETE FROM sessions WHERE id NOT IN (SELECT id FROM sessions ORDER BY start DESC LIMIT 200);"      // SessionStore.KEEP / KEEP_SAMPLES
+            "UPDATE sessions SET samples=NULL WHERE samples IS NOT NULL AND id NOT IN (SELECT id FROM sessions ORDER BY start DESC LIMIT 60)", 0, 0, 0);
         close(db); return error ? 0 : id;
     }
 };
@@ -97,3 +103,18 @@ struct Json {
     bool yes(bool d) const { return !s ? d : *s == 't' ? true : *s == 'f' ? false : d; }
     bool is(const char* v) const { size_t k = strlen(v); return s && *s == '"' && !strncmp(s + 1, v, k) && s[k + 1] == '"'; }
 };
+
+// one value of the first level replaced in the text of settings.json, everything else stays as it was
+static void put_top(const char* text, const char* key, const char* value, Buf& out) {
+    const char* v = Json{Json::ws(text)}.get(key).s; out.n = 0;
+    if (v) { out.add(text, v - text); out.add(value); out.add(Json::skip(v)); }
+    else { const char* b = strchr(text, '{'); if (!b) { out.add(text); return; } out.add(text, b + 1 - text); out.f("\"%s\": %s, ", key, value); out.add(b + 1); }
+}
+static char* load(const wchar_t* path) {
+    FILE* f = _wfopen(path, L"rb"); if (!f) return 0; fseek(f, 0, SEEK_END); long k = ftell(f); rewind(f); char* t = (char*)calloc(k + 1, 1); size_t n = fread(t, 1, k, f); fclose(f);
+    if (n != (size_t)k || *Json::ws(t) != '{') { free(t); return 0; } return t;
+}
+static bool write_whole(const wchar_t* path, const Buf& b) {      // a second file first, then put in its place: never half a file
+    wchar_t t[MAX_PATH + 8]; _snwprintf(t, MAX_PATH + 7, L"%ls.core", path); FILE* f = _wfopen(t, L"wb"); if (!f) return false;
+    bool ok = fwrite(b.p, 1, b.n, f) == b.n; ok = !fclose(f) && ok; return ok && MoveFileExW(t, path, MOVEFILE_REPLACE_EXISTING);
+}

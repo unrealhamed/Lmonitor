@@ -16,9 +16,10 @@ import zlib
 import psutil
 from copy import deepcopy
 
+from lmonitor import core
 from lmonitor.graphs import GraphHistory
 from lmonitor.hardware.hw_ident import gpu_vendor
-from lmonitor.engine import (AppInfo, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, CoolingMarks, CoolingView, CoolingWhy, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
+from lmonitor.engine import (AppInfo, CoreRecorder, ProgramReport, ProgramWatch, never_game, GameOptions, Missing, CoolingTest, CoolingSmart, CoolingMarks, CoolingView, CoolingWhy, Precheck, power_mode, process_usage, FmaKernel, on_battery, PartGrades, PartsHistory, BatteryReader, ErrorReport, battery_pct, interface_table, SlowdownCheck, BackgroundReader, ChangeLog, CpuLoad, Hud, SafeMode, Optimizer, Reports, SessionRecorder,
                              SessionStore, SessionView, Storage, fmt_size, pretty_name, Metrics, OverlayModel, CpuReader, DiagAnalyzer,
                              DiagRunner, FpsMonitor, GpuReader, LibreHardwareHost,
                              Logger, MemoryReader,
@@ -52,18 +53,21 @@ class Backend:
         self._fl_memo = {}
         self._graph_fan_t = 0.0             # read time of the fan speeds last put in the history
         self.session_store = SessionStore()
-        self.session_store.clear_live()
+        if not core.WINDOW:                 # (beside the core: a session that runs now is its own)
+            self.session_store.clear_live()
         self.change_log = ChangeLog()
         self.optimizer = Optimizer(self.change_log)
         self.storage = Storage(self.change_log)
         self.reports = Reports(self.scanner.store, self.session_store, self.change_log)
         self.reports.system = self.report_system
-        self.sessions = SessionRecorder(self.fps, self.cpu, self.gpu, self.session_store)
+        self.sessions = (CoreRecorder if core.WINDOW else SessionRecorder)(self.fps, self.cpu, self.gpu, self.session_store)
         self.sessions.extra = self.session_extra
         self.sessions.on_title = self.learn_title       # 1.41.1: the game's own name from its file
         self.watch = ProgramWatch(self.fps, self.cpu, self.gpu, self.session_store, self.sessions)      # 1.42.0: a program the person picked
         self.watch.extra, self.watch.on_title = self.session_extra, self.learn_title
         self.alerts = Alerts()
+        if core.WINDOW:
+            self._core_warnings()
         self.slowdown = SlowdownCheck()     # PC check: "is something slowing my PC right now?"
         self.baseline = Baseline()
         self.cooling_trend = CoolingTrend()          # 1.40.4: cooling.json, see engine.CoolingTrend
@@ -80,6 +84,14 @@ class Backend:
         # with counters of its own, read 4 a second in real time - both class defaults below)
         self.net_meter = NetMeter()         # own count, once a minute (started by the UI)
         self.net_usage = NetUsage(self.net_meter)   # Windows' records: read only when its view is open
+
+    def _core_warnings(self):
+        """Beside the core: the warnings it gave while no window was open belong to the list of the last ones; it gives new ones too."""
+        a = self.alerts
+        for k, t in reversed(core.warnings(os.path.join(Paths.CFG_DIR, "core_alerts.json"))):
+            if k in a.RULES:
+                a.recent.appendleft({"key": k, "title": a.RULES[k][1], "tip": a.RULES[k][2], "t": t})
+                a.last[k] = max(t, a.last.get(k, 0))
 
     # ---- "Your PC" Home page: which parts this computer has (hardware_layout.py)
     _layout, _layout_busy = None, False

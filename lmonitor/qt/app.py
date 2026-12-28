@@ -8,6 +8,8 @@ from PySide6.QtGui import QAction, QIcon, QWindow
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from PySide6.QtQml import QQmlApplicationEngine
 
+from lmonitor import core
+
 
 def qml_dir():
     if getattr(sys, "frozen", False):              # PyInstaller build
@@ -126,6 +128,57 @@ def _make_tray(app, win, bridge, backend, ico):
                              "Lmonitor is still on, here. Click the icon to open it. Right-click to exit.", QSystemTrayIcon.MessageIcon.Information, 4000)
     win.visibleChanged.connect(on_visibility)
     return tray
+
+
+def _beside_core(app, win, bridge):
+    """1.45.0: the window beside LmonitorCore. Closed, it ends completely; the core's icon opens it again."""
+    from PySide6.QtCore import QObject, Signal
+
+    class Calls(QObject):
+        said = Signal(str)                      # the waiting thread -> the window's thread
+
+    def front():
+        if win.visibility() == QWindow.Visibility.Minimized:
+            win.setWindowStates(win.windowStates() & ~Qt.WindowState.WindowMinimized)
+        else:
+            win.show()
+        win.raise_()
+        win.requestActivate()
+
+    def slow():
+        bridge.pageRequested.emit("PC check")
+        bridge.tools.pcCheck()
+
+    def said(what):
+        if what == "Key":
+            bridge.setOverlayOn(not bridge.overlayOn)
+        elif what == "Quit":
+            app.quit()
+        else:
+            front()
+            if what == "Slow":
+                slow()
+    app._core = Calls()
+    app._core.said.connect(said)
+    calls = app._core_calls = core.Calls(app._core.said.emit)
+    calls.start()
+    app.aboutToQuit.connect(calls.stop)
+    b = bridge._b
+    later = QTimer(app)
+    later.setInterval(2000)
+
+    def closed(_v=None):
+        """The window was closed: the end - unless something the person started still works (it is brought to its end first)."""
+        if win.isVisible():
+            later.stop()
+        elif b.cooling_test.state == "running" or b.watch.cur is not None or b.watch.want or b.optimizer.busy or b.storage.busy:
+            later.start()
+        else:
+            app.quit()
+    later.timeout.connect(closed)
+    win.visibleChanged.connect(closed)
+    if core.start_page() == "PC check":
+        QTimer.singleShot(600, slow)
 
 
 def _run():
@@ -284,8 +337,10 @@ def _run():
     # icon at all and Lmonitor ran invisibly ("it does not start with Windows"). Now it
     # tries again every 2 s for 3 minutes; if there is still no taskbar, the window opens.
     bridge.window_id = int(win.winId())
-    tray = _make_tray(app, win, bridge, backend, ico)
-    if tray is not None:
+    tray = None if core.WINDOW else _make_tray(app, win, bridge, backend, ico)
+    if core.WINDOW:                              # 1.45.0: the icon belongs to the core
+        pass
+    elif tray is not None:
         hook_tray(tray)
     else:
         from lmonitor.engine import Logger
@@ -314,6 +369,8 @@ def _run():
         AppInfo.VERSION, "by Windows at sign-in" if "--startup" in sys.argv else "by hand",
         "" if WinApi.is_admin() else " (no administrator rights)"))
     ctl = os.environ.get("LMONITOR_DEV_CTL")
+    if core.WINDOW:
+        _beside_core(app, win, bridge)
     if ctl and "--no-admin" in sys.argv and not getattr(sys, "frozen", False):
         _dev_control(app, engine, win, ctl)     # tools/dev.py run: drive the window from a file
     bridge.start()

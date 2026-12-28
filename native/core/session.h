@@ -1,13 +1,14 @@
 // Records every game as lmonitor/engine/sessions.py does: a reading every 2 s, the busiest other programs every 6 s, saved every 30 s
-// while it runs. The same columns under the same names, so Lmonitor's own analysis can read the result (tools: compare.py).
+// while it runs. The same columns under the same names, so Lmonitor's own analysis can read the result (lmonitor/engine/coresessions.py works it out when the window opens).
 #pragma once
 #include "sensors.h"
 #include "store.h"
+#include <powrprof.h>
 
 static bool listed(const wchar_t* name, const wchar_t* list) {      // list: "|a.exe|b.exe|"
-    wchar_t k[140]; _snwprintf(k, 139, L"|%ls|", name); k[139] = 0; return wcsstr(list, k) != 0;
+    wchar_t k[140]; _snwprintf(k, 139, L"|%ls|", name); k[139] = 0; _wcslwr(k); return wcsstr(list, k) != 0;
 }
-static const wchar_t* NEVER = L"|lmonitor.exe|python.exe|pythonw.exe|lmonitorbarsample.exe|presentmon.exe|systemmonitor.exe|chrome.exe|msedge.exe|firefox.exe|brave.exe|opera.exe|vivaldi.exe|vlc.exe|mpv.exe|wmplayer.exe|"
+static const wchar_t* NEVER = L"|lmonitor.exe|python.exe|pythonw.exe|lmonitorcore.exe|presentmon.exe|systemmonitor.exe|chrome.exe|msedge.exe|firefox.exe|brave.exe|opera.exe|vivaldi.exe|vlc.exe|mpv.exe|wmplayer.exe|"
     L"spotify.exe|discord.exe|steamwebhelper.exe|steam.exe|obs64.exe|obs32.exe|teams.exe|ms-teams.exe|slack.exe|code.exe|devenv.exe|notepad.exe|mspaint.exe|surfshark.exe|nordvpn.exe|expressvpn.exe|protonvpn.exe|protonvpn.client.exe|"
     L"windscribe.exe|hotspotshield.exe|cyberghost.exe|openvpn-gui.exe|warp.exe|cloudflare warp.exe|telegram.exe|whatsapp.exe|signal.exe|zoom.exe|skype.exe|potplayermini64.exe|potplayermini.exe|mpc-hc64.exe|mpc-hc.exe|mpc-be64.exe|"
     L"kmplayer.exe|gom.exe|streamlabs obs.exe|medal.exe|nvidia app.exe|nvidia share.exe|nvcontainer.exe|nvidia overlay.exe|msiafterburner.exe|rtss.exe|epicgameslauncher.exe|eadesktop.exe|battle.net.exe|galaxyclient.exe|"
@@ -15,7 +16,7 @@ static const wchar_t* NEVER = L"|lmonitor.exe|python.exe|pythonw.exe|lmonitorbar
     L"claude.exe|windowsterminal.exe|lockapp.exe|logonui.exe|explorer.exe|dwm.exe|shellexperiencehost.exe|shellhost.exe|startmenuexperiencehost.exe|startmenu.exe|searchhost.exe|searchapp.exe|searchui.exe|textinputhost.exe|"
     L"applicationframehost.exe|systemsettings.exe|sihost.exe|ctfmon.exe|widgets.exe|widgetboard.exe|widgetservice.exe|gamebar.exe|gamebarftserver.exe|gamebarpresencewriter.exe|peopleexperiencehost.exe|screenclippinghost.exe|"
     L"snippingtool.exe|screensketch.exe|consent.exe|credentialuibroker.exe|useroobebroker.exe|lockscreen.exe|taskmgr.exe|winlogon.exe|csrss.exe|windowsinternal.composableshell.experiences.textinput.inputapp.exe|";
-static const wchar_t* SKIP = L"|system idle process|system|registry|memcompression|memory compression|secure system|presentmon.exe|lmonitor.exe|lmonitorbarsample.exe|python.exe|pythonw.exe|searchindexer.exe|msmpeng.exe|";
+static const wchar_t* SKIP = L"|system idle process|system|registry|memcompression|memory compression|secure system|presentmon.exe|lmonitor.exe|lmonitorcore.exe|python.exe|pythonw.exe|searchindexer.exe|msmpeng.exe|";
 static const wchar_t* ANTICHEAT = L"|cod.exe|codhq.exe|modernwarfare.exe|blackopscoldwar.exe|vanguard.exe|valorant.exe|valorant-win64-shipping.exe|fortniteclient-win64-shipping.exe|r5apex.exe|r5apex_dx12.exe|tslgame.exe|rainbowsix.exe|";
 
 typedef LONG(NTAPI* NtQuery)(ULONG, void*, ULONG, ULONG*);
@@ -67,22 +68,43 @@ struct Cores {
 };
 
 static bool anyGame = false;                  // a test with made-up frames: whatever is in front counts as a game
+struct Facts {                                  // what explains a difference between two sessions later (Backend.session_extra)
+    char plan[200] = "", windows[40] = "", driver[80] = "", exe[MAX_PATH * 3] = ""; const char* mode = ""; int hz = 0; bool overlay = false;
+    void read(HANDLE proc) {
+        GUID* g = 0; wchar_t w[MAX_PATH] = L""; DWORD n = sizeof w; if (!PowerGetActiveScheme(0, &g) && g) { if (!PowerReadFriendlyName(0, g, 0, 0, (UCHAR*)w, &n)) utf8(w, plan, sizeof plan); LocalFree(g); }
+        static auto ov = (DWORD(WINAPI*)(GUID*))GetProcAddress(LoadLibraryW(L"powrprof.dll"), "PowerGetEffectiveOverlayScheme"); GUID o = {};
+        mode = ov && !ov(&o) ? o.Data1 == 0x961CC777 ? "saver" : o.Data1 == 0xDED574B5 ? "best" : o.Data1 ? "" : "balanced" : "";
+        char b[20] = ""; DWORD k = sizeof b, u = 0, us = 4; const char* key = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+        RegGetValueA(HKEY_LOCAL_MACHINE, key, "CurrentBuild", RRF_RT_REG_SZ, 0, b, &k); bool sub = !RegGetValueA(HKEY_LOCAL_MACHINE, key, "UBR", RRF_RT_REG_DWORD, 0, &u, &us);
+        if (sub) snprintf(windows, sizeof windows, "%s.%lu", b, (unsigned long)u); else strcpy(windows, b);
+        if (HMODULE m = GetModuleHandleW(L"nvml.dll")) if (auto f = (int (*)(char*, unsigned))GetProcAddress(m, "nvmlSystemGetDriverVersion")) f(driver, sizeof driver);
+        n = MAX_PATH; exe[0] = 0; if (proc && QueryFullProcessImageNameW(proc, 0, w, &n)) utf8(w, exe, sizeof exe);
+        MONITORINFOEXW mi; mi.cbSize = sizeof mi; DEVMODEW dm = {}; dm.dmSize = sizeof dm; hz = 0; if (GetMonitorInfoW(MonitorFromWindow(GetForegroundWindow(), 2), &mi) && EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm)) hz = dm.dmDisplayFrequency;
+    }
+};
 struct Recorder {
+    static const int RESUME = 300;              // s a game may be closed and still go on in the same session
     enum { T, FPS, C_USE, C_TEMP, C_CLK, C_POW, G_USE, G_TEMP, G_CLK, G_POW, VRAM, VRAM_TOTAL, RAM, AVAIL, G_PLIM, G_THERM, CORE, FG, AC, IO, FT_MED, HITCH, FRAMES, SYNC, BG, RFPS, GEN, LAT, JIT, G_HOT, KEYS };
     static const char* key(int i) { static const char* k[] = {"t","fps","c_use","c_temp","c_clk","c_pow","g_use","g_temp","g_clk","g_pow","vram","vram_total","ram","avail","g_plim","g_therm","core","fg","ac","io","ft_med","hitch","frames","sync","bg","rfps","gen","lat","jit","g_hot"}; return k[i]; }
     Frames& fr; Gpu& gpu; Processor& chip; Store& store; Load load; Cores cores; Apps apps;
-    double* rows = 0; int n = 0, cap = 0; Buf bg; int* bgAt = 0;              // one row per reading; the busy programs as text
+    double* rows = 0; int n = 0, cap = 0; Buf bg, fh; int *bgAt = 0, *fhAt = 0;              // one row per reading; the busy programs and the frame times (steps of 0.25 ms: how many) as text
     DWORD pid = 0, cand = 0; double since = 0, start = 0, lastFrame = 0, win = 0, io0 = 0, ioT = 0; Frames::Totals base = {}, last = {}; unsigned hist[Frames::BINS], hist0[Frames::BINS];
-    wchar_t name[MAX_PATH] = L""; long long id = 0; double marks[50]; int nMarks = 0; bool safe = false; double saveMs = 0; HANDLE proc = 0; char cpuName[80] = "";
+    wchar_t name[MAX_PATH] = L""; long long id = 0; double marks[50]; int nMarks = 0; bool safe = false; double saveMs = 0; HANDLE proc = 0; Facts facts; bool overlay = true; volatile int saved = 0;
+    unsigned acc[Frames::BINS], accN = 0; double accMs = 0, shift = 0, leftEnd = 0; wchar_t leftName[MAX_PATH] = L""; struct Gap { double at, secs; } gaps[40]; int nGaps = 0; char cpuName[80] = "";
     Recorder(Frames& f, Gpu& g, Processor& c, Store& s) : fr(f), gpu(g), chip(c), store(s) {
         DWORD k = sizeof cpuName; RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, 0, cpuName, &k); _strlwr(cpuName);
     }
     bool game(DWORD p, wchar_t* nm) { return p && fr.draws(p, 5) && exe_of(p, nm, MAX_PATH) && (anyGame || !listed(nm, NEVER)); }
+    void fold() { for (int i = 0; i < Frames::BINS; ++i) acc[i] += hist[i] - hist0[i]; accN += last.count - base.count; accMs += last.total - base.total; base = last; memcpy(hist0, hist, sizeof hist); }
     void begin(DWORD p, double now) {
-        pid = p; start = now; lastFrame = now; n = 0; id = 0; nMarks = 0; bg.n = 0; apps.reset(); win = secs(); ioT = 0; load.read(); cores.read(); fr.totals(p, base, hist0); last = base; memcpy(hist, hist0, sizeof hist);
-        proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, p);
+        proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, p); pid = p; win = secs(); ioT = 0; load.read(); cores.read(); fr.totals(p, base, hist0); last = base; memcpy(hist, hist0, sizeof hist);
+        double gap = since - leftEnd; lastFrame = now;
+        if (leftEnd && n && !wcscmp(leftName, name) && gap <= RESUME) {      // closed and opened again: the same session goes on
+            if (nGaps < 40) gaps[nGaps++] = {fmax(0, leftEnd - start - shift), fmax(1, gap)}; shift += fmax(1, gap); return;
+        }
+        start = now; n = 0; id = 0; nMarks = nGaps = 0; shift = accMs = 0; accN = 0; memset(acc, 0, sizeof acc); bg.n = fh.n = 0; apps.reset(); facts.read(proc); facts.overlay = overlay;
     }
-    void mark() { if (pid && nMarks < 50) marks[nMarks++] = epoch() - start; }
+    void mark() { if (pid && nMarks < 50) marks[nMarks++] = epoch() - start - shift; }
     bool alive() { return proc && WaitForSingleObject(proc, 0) == WAIT_TIMEOUT; }
     void step() {                              // every 2 s
         double now = epoch();
@@ -95,11 +117,11 @@ struct Recorder {
         }
         if (!alive() && !fr.draws(pid, 4)) { finish(lastFrame); return; }
         if (!fr.draws(pid, 20)) { if (!alive() || now - lastFrame > 1800) finish(lastFrame); return; }      // minimized: it goes on when the game draws again
-        if (n == cap) { cap = cap ? cap * 2 : 512; rows = (double*)realloc(rows, sizeof(double) * KEYS * cap); bgAt = (int*)realloc(bgAt, sizeof(int) * cap); }
+        if (n == cap) { cap = cap ? cap * 2 : 512; rows = (double*)realloc(rows, sizeof(double) * KEYS * cap); bgAt = (int*)realloc(bgAt, sizeof(int) * cap); fhAt = (int*)realloc(fhAt, sizeof(int) * cap); }
         double* r = rows + KEYS * n; for (int i = 0; i < KEYS; ++i) r[i] = NAN;
-        r[T] = now; Frames::Totals t = last;
+        r[T] = now - shift; Frames::Totals t = last; static unsigned was[Frames::BINS]; memcpy(was, hist, sizeof was);
         if (fr.totals(pid, t, hist)) {
-            if (t.count < last.count) { base = last = {}; memset(hist0, 0, sizeof hist0); }      // forgotten and counted from 0 again
+            if (t.count < last.count) { static unsigned h[Frames::BINS]; memcpy(h, hist, sizeof h); memcpy(hist, was, sizeof hist); fold(); memcpy(hist, h, sizeof h); base = last = {}; memset(hist0, 0, sizeof hist0); }      // forgotten and counted from 0 again
             if (t.count > last.count && t.total > last.total) { r[FPS] = 1000.0 * (t.count - last.count) / (t.total - last.total); lastFrame = now; }
             if (t.sync_n > last.sync_n) r[SYNC] = double(t.sync_on - last.sync_on) / (t.sync_n - last.sync_n);
             last = t;
@@ -110,6 +132,10 @@ struct Recorder {
         r[CORE] = cores.read(); r[FG] = front() == pid; r[AC] = pw.ACLineStatus > 1 ? NAN : pw.ACLineStatus;
         IO_COUNTERS io; if (proc && GetProcessIoCounters(proc, &io)) { if (ioT) r[IO] = fmax(0, io.ReadTransferCount - io0) / fmax(.5, now - ioT) / 1048576; io0 = (double)io.ReadTransferCount; ioT = now; }
         static float w[Frames::RING]; int k = fr.since(pid, win, w, Frames::RING); r[FRAMES] = k;
+        static unsigned short b[Frames::BINS]; fhAt[n] = (int)fh.n; fh.add("["); bool one = true;
+        for (int i = 0; i < k; ++i) ++b[w[i] * 4 < Frames::BINS - 1 ? int(w[i] * 4) : Frames::BINS - 1];
+        for (int i = 0; i < Frames::BINS; ++i) if (b[i]) { fh.f("%s%d,%d", one ? "" : ",", i, b[i]); b[i] = 0; one = false; }
+        fh.add("]", 2);
         if (k >= 10) {
             qsort(w, k, sizeof w[0], [](const void* a, const void* b) { float x = *(float*)a, y = *(float*)b; return x < y ? -1 : x > y; });
             float med = w[k / 2]; int h = 0; for (int i = 0; i < k; ++i) h += w[i] > 2 * med; r[FT_MED] = med; r[HITCH] = h;
@@ -117,7 +143,7 @@ struct Recorder {
         }
         char top[256] = "null"; if (n % 3 == 0 && !safe) apps.scan(pid, top, sizeof top);
         bgAt[n] = (int)bg.n; bg.add(top, strlen(top) + 1); ++n;
-        if (n % 15 == 0 && now - start >= 60) save(now, true);
+        if (n % 15 == 0 && now - start - shift >= 60) save(now, true);
     }
     void pair(Buf& o, const char* nm, int c) { double sum = 0, top = NAN; int k = 0; for (int i = 0; i < n; ++i) { double v = rows[KEYS * i + c]; if (isfinite(v)) { sum += v; ++k; if (!(v <= top)) top = v; } } o.f(", \"%s\": [", nm); o.num(k ? sum / k : NAN); o.add(", "); o.num(top); o.add("]"); }
     void save(double end, bool live) {
@@ -131,38 +157,42 @@ struct Recorder {
             }
             j.add("]");
         }
-        j.add("}"); Deflate::run(j.p, j.n, z);
-        unsigned count = last.count - base.count; double total = last.total - base.total; static unsigned d[Frames::BINS]; for (int i = 0; i < Frames::BINS; ++i) d[i] = hist[i] - hist0[i];
+        j.add(", \"fh\": ["); for (int i = 0; i < n; ++i) { if (i) j.add(", "); j.add(fh.p + fhAt[i]); }
+        j.add("]}"); Deflate::run(j.p, j.n, z);
+        fold(); unsigned count = accN; double total = accMs; const unsigned* d = acc; end -= shift;
         double avg = total > 0 ? 1000 * count / total : NAN, l1 = count >= 1000 ? lows(d, count, .01) : NAN, l01 = count >= 10000 ? lows(d, count, .001) : NAN;
-        char game8[MAX_PATH * 3]; utf8(name, game8, sizeof game8); strcpy(u, game8); s.add("{\"game\": "); s.str(u); s.f(", \"start\": %.3f, \"end\": %.3f, \"duration\": %.3f, \"samples\": %d, \"live\": %s, \"cpu_name\": ", start, end, end - start, n, live ? "true" : "false"); s.str(cpuName); s.add(", \"gpu_name\": "); s.str(gpu.name);
+        char game8[MAX_PATH * 3]; utf8(name, game8, sizeof game8); strcpy(u, game8); s.add("{\"game\": "); s.str(u); s.f(", \"start\": %.3f, \"end\": %.3f, \"duration\": %.3f, \"samples\": %d, \"raw\": 1, \"shift\": %.3f, \"live\": %s, \"cpu_name\": ", start, end, end - start, n, shift, live ? "true" : "false"); s.str(cpuName); s.add(", \"gpu_name\": "); s.str(gpu.name);
         s.add(", \"avg_fps\": "); s.num(avg); s.add(", \"low1\": "); s.num(l1); s.add(", \"low01\": "); s.num(l01); s.f(", \"frames\": %u, \"total_ms\": %.3f, \"ft\": [", count, total); s.num(1000 / avg); s.add(", "); s.num(1000 / l1); s.add(", "); s.num(1000 / l01); s.add("]");
         static const int two[] = {C_POW, G_POW, C_USE, G_USE, RAM, C_TEMP, G_TEMP, G_HOT, C_CLK, G_CLK, VRAM}; for (int c : two) pair(s, key(c), c);
         s.f(", \"scans\": %d, \"apps\": {", apps.scans); bool first = true;
-        for (int i = 0; i < apps.n; ++i) { Apps::App& e = apps.a[i]; if (e.sum_cpu < .5 * apps.scans && e.top_ws < 300ull << 20 && e.sum_disk < apps.scans) continue; utf8(e.name, u, sizeof u); if (!first) s.add(", "); first = false; s.str(u); s.f(": [%.2f, %llu, %.2f]", e.sum_cpu, e.top_ws, e.sum_disk); }
-        s.add("}, \"marks\": ["); for (int i = 0; i < nMarks; ++i) s.f("%s%.1f", i ? ", " : "", marks[i]); s.add("]}");
-        id = store.save(id, game8, start, end - start, s, z); j.free_(); z.free_(); s.free_(); saveMs = (secs() - t0) * 1000;
+        for (int i = 0; i < apps.n; ++i) { Apps::App& e = apps.a[i]; if (wcscmp(e.name, L"rtss.exe") && e.sum_cpu < .5 * apps.scans && e.top_ws < 300ull << 20 && e.sum_disk < apps.scans) continue; utf8(e.name, u, sizeof u); if (!first) s.add(", "); first = false; s.str(u); s.f(": [%.2f, %llu, %.2f]", e.sum_cpu, e.top_ws, e.sum_disk); }
+        s.add("}, \"marks\": ["); for (int i = 0; i < nMarks; ++i) s.f("%s%.1f", i ? ", " : "", marks[i]);
+        s.add("], \"gaps\": ["); for (int i = 0; i < nGaps; ++i) s.f("%s{\"at\": %.1f, \"secs\": %.0f, \"who\": \"game\"}", i ? ", " : "", gaps[i].at, gaps[i].secs);
+        s.f("], \"hz\": %d, \"overlay\": %s, \"mode\": \"%s\", \"plan\": ", facts.hz, facts.overlay ? "true" : "false", facts.mode); s.str(facts.plan); s.add(", \"windows\": "); s.str(facts.windows); s.add(", \"driver\": "); s.str(facts.driver); s.add(", \"exe\": "); s.str(facts.exe);
+        s.add(", \"hist\": ["); first = true; for (int i = 0; i < Frames::BINS; ++i) if (d[i]) { s.f("%s%d,%u", first ? "" : ",", i, d[i]); first = false; } s.add("]}");
+        id = store.save(id, game8, start, end - start, s, z); j.free_(); z.free_(); s.free_(); saveMs = (secs() - t0) * 1000; saved = saved + 1;
     }
     void finish(double end) {
-        if (end - start >= 60 && n >= 5) save(end, false);
-        if (proc) CloseHandle(proc); proc = 0; pid = 0;
+        if (end - start - shift >= 60 && n >= 5) save(end, false); else if (id) { store.drop(id); id = 0; }
+        leftEnd = end; wcscpy(leftName, name); if (proc) CloseHandle(proc); proc = 0; pid = 0;
     }
 };
 
 // ---- warnings beside the clock: the rules of lmonitor/engine/sessions.py (class Alerts)
 struct Alerts {
     enum { CPU_HOT, GPU_HOT, THROTTLE, CPU_JUMP, GPU_JUMP, VRAM, RAM, DISK, DROP, N };
-    struct Rule { double hold; const char* group; const wchar_t *title, *tip; };
+    struct Rule { double hold; const char* group; const wchar_t *title, *tip, *entitle, *entip; };
     static const Rule* rule(int i) {
-        static const wchar_t* vents = L"شاید یک فن ایستاده یا جلوی دریچه‌ی هوا بسته است. ببین فن‌ها می‌چرخند یا نه.";
         static const Rule r[N] = {
-            {30, "cpu", L"پردازنده خیلی داغ شده است.", L"ببین جلوی دریچه‌های هوا باز و فن‌ها تمیز باشند. لپ‌تاپ روی سطح سفت خنک‌تر می‌ماند."},
-            {30, "gpu", L"کارت گرافیک خیلی داغ شده است.", L"ببین جلوی دریچه‌های هوا باز و فن‌ها تمیز باشند. می‌توانی تنظیمات گرافیک بازی را هم کمی پایین بیاوری."},
-            {5, "gpu", L"کارت گرافیک داغ شد و خودش را کند کرد.", L"تا خنک شود شاید بازی‌ها کندتر باشند. فن‌ها و دریچه‌ها را تمیز کن و برای هوا جا بگذار."},
-            {0, "cpu", L"پردازنده خیلی سریع داغ شد، بدون اینکه کارش بیشتر شود.", vents}, {0, "gpu", L"کارت گرافیک خیلی سریع داغ شد، بدون اینکه کارش بیشتر شود.", vents},
-            {30, "gpu", L"حافظه‌ی خود کارت گرافیک (VRAM) تقریباً پر است.", L"شاید بازی گاهی لحظه‌ای مکث کند. در تنظیمات بازی، «کیفیت بافت» (Texture) را پایین بیاور."},
-            {30, "ram", L"RAM تقریباً پر است.", L"برنامه‌هایی را که لازم نداری ببند، مثلاً مرورگری با تب‌های زیاد."},
-            {0, "disk", L"یک درایو تقریباً پر است.", L"کمتر از یک‌دهم آن خالی است. «ذخیره‌سازی» را باز کن تا ببینی چه چیزی را می‌شود پاک کرد."},
-            {3, "fps", L"FPS خیلی پایین آمد.", L"چیزی بازی را کند کرد. بعد از بازی، «جلسه‌ها» را باز کن تا ببینی چه بود."}};
+            {30, "cpu", L"پردازنده خیلی داغ شده است.", L"ببین جلوی دریچه‌های هوا باز و فن‌ها تمیز باشند. لپ‌تاپ روی سطح سفت خنک‌تر می‌ماند.", L"The processor is very hot.", L"Check that the air vents are not blocked and the fans are clean. A laptop stays cooler on a hard surface."},
+            {30, "gpu", L"کارت گرافیک خیلی داغ شده است.", L"ببین جلوی دریچه‌های هوا باز و فن‌ها تمیز باشند. می‌توانی تنظیمات گرافیک بازی را هم کمی پایین بیاوری.", L"The graphics card is very hot.", L"Check that the air vents are not blocked and the fans are clean. You can also lower the game's graphics settings a little."},
+            {5, "gpu", L"کارت گرافیک داغ شد و خودش را کند کرد.", L"تا خنک شود شاید بازی‌ها کندتر باشند. فن‌ها و دریچه‌ها را تمیز کن و برای هوا جا بگذار.", L"The graphics card got hot and slowed itself down.", L"Games may run slower until it cools down. Clean the fans and vents and leave room for the air."},
+            {0, "cpu", L"پردازنده خیلی سریع داغ شد، بدون اینکه کارش بیشتر شود.", L"شاید یک فن ایستاده یا جلوی دریچه‌ی هوا بسته است. ببین فن‌ها می‌چرخند یا نه.", L"The processor got hot very fast, without more work to do.", L"A fan may have stopped, or an air vent is blocked. Check that the fans turn."},
+            {0, "gpu", L"کارت گرافیک خیلی سریع داغ شد، بدون اینکه کارش بیشتر شود.", L"شاید یک فن ایستاده یا جلوی دریچه‌ی هوا بسته است. ببین فن‌ها می‌چرخند یا نه.", L"The graphics card got hot very fast, without more work to do.", L"A fan may have stopped, or an air vent is blocked. Check that the fans turn."},
+            {30, "gpu", L"حافظه‌ی خود کارت گرافیک (VRAM) تقریباً پر است.", L"شاید بازی گاهی لحظه‌ای مکث کند. در تنظیمات بازی، «کیفیت بافت» (Texture) را پایین بیاور.", L"The graphics card's own memory (VRAM) is almost full.", L"The game may pause for a moment now and then. Lower \"Texture quality\" in its settings."},
+            {30, "ram", L"RAM تقریباً پر است.", L"برنامه‌هایی را که لازم نداری ببند، مثلاً مرورگری با تب‌های زیاد.", L"RAM is almost full.", L"Close programs you do not need, like a browser with many tabs."},
+            {0, "disk", L"یک درایو تقریباً پر است.", L"کمتر از یک‌دهم آن خالی است. «ذخیره‌سازی» را باز کن تا ببینی چه چیزی را می‌شود پاک کرد.", L"A drive is almost full.", L"Less than a tenth is free. Open Storage to see what you can clean."},
+            {3, "fps", L"FPS خیلی پایین آمد.", L"چیزی بازی را کند کرد. بعد از بازی، «جلسه‌ها» را باز کن تا ببینی چه بود.", L"FPS fell a lot.", L"Something slowed the game down. After playing, open Sessions to see what it was."}};
         return r + i;
     }
     struct H { double t, v[4]; } h[40]; int nh = 0; struct F { double t, fps; } f[120]; int nf = 0;

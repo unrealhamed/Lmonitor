@@ -78,6 +78,13 @@ class WinApi:
                 and cls.relaunch_as_admin()):
             sys.exit(0)  # the elevated copy takes over
 
+    @staticmethod
+    def _instance():
+        dev = bool(os.environ.get("LMONITOR_DEV_CTL"))
+        if "--window" in sys.argv:              # 1.45.0: the window beside the core, which holds the other name
+            return "Local\\LmonitorWindow" + ("Dev" if dev else "")
+        return "LmonitorDev" if dev else "LmonitorOverlay"
+
     @classmethod
     def single_instance(cls):
         """Exit if this program is already running."""
@@ -89,7 +96,7 @@ class WinApi:
         for _ in range(tries):
             # a run from the source (tools/dev.py) may stand beside the installed app: it has its own settings
             cls._mutex = cls.kernel32.CreateMutexW(None, False,
-                                                   "LmonitorDev" if os.environ.get("LMONITOR_DEV_CTL") else "LmonitorOverlay")
+                                                   cls._instance())
             if cls.kernel32.GetLastError() != 183:  # 183 = already running
                 return
             if cls._mutex:                      # let go of it: held here it would live on after the old copy closed

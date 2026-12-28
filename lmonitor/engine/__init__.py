@@ -13,6 +13,7 @@ Dependency rule: the engine never imports a UI module.
   network.py Drive activity, network adapters and Windows' network usage database (ESE).
   sensors.py Drive temperatures, ASUS fans, the battery and the sensor reader.
   gameoptions.py The graphics settings of an offline game, read from its own settings file (1.42.0).
+  coresessions.py  Sessions the C++ core recorded: worked out when the window sees them (1.45.0).
   sessions.py Game sessions: store, analyzer, recorder, view, alerts, baseline, insights, report.
   diag.py    Diagnostics: scans, collector, analyzer, runner.
   optimizer.py Registry, startup, power plans, game settings, cleaning, the optimizer and storage.
@@ -73,6 +74,7 @@ from lmonitor.engine.gameoptions import GameOptions
 from lmonitor.engine.sessions import (
     CoolingTrend, Alerts, Baseline, Insights, SessionAnalyzer, SessionRecorder, SessionReport, SessionSmart, screen_hz,
     SessionStore, SessionView, never_game, windows_build)
+from lmonitor.engine.coresessions import CoreRecorder, CoreSessions
 from lmonitor.engine.watch import ProgramReport, ProgramWatch
 from lmonitor.engine.diag import (
     DiagAnalyzer, DiagCollector, DiagRunner, Missing, ScanStore)
@@ -90,10 +92,10 @@ from lmonitor.engine.coolingview import CoolingView, CoolingWhy
 from lmonitor.engine.coolingmarks import CoolingMarks
 from lmonitor.engine.coolingtest import (
     CoolingTest, CpuLoad5, FmaKernel, GpuLoad, on_battery)
-from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry,
+from lmonitor.engine import (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, coresessions, watch, diag, optimizer, reports, telemetry,
                              overlaysample, overlaywatch, coolingsmart, coolingmarks, coolingview, coolingtest)
 
-_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, watch, diag, optimizer, reports, telemetry, overlaysample, overlaywatch, coolingsmart, coolingmarks, coolingview, coolingtest,)
+_PARTS = (base, winapi, readers, fps, appinfo, network, sensors, gameoptions, sessions, coresessions, watch, diag, optimizer, reports, telemetry, overlaysample, overlaywatch, coolingsmart, coolingmarks, coolingview, coolingtest,)
 
 
 def _patch(name, value):

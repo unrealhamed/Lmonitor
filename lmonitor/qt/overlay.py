@@ -14,6 +14,7 @@ from ctypes import wintypes
 from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication
 
+from lmonitor import core
 from lmonitor.qt import displays
 from lmonitor.engine import Logger, OverlayPresets, Settings, WinApi
 from lmonitor.engine.hotkey import Hotkey
@@ -55,7 +56,7 @@ class _Place:
     def _not_now(self):
         """A mandatory update waits, or the screen is off (1.44.0: a window that stands above everything while the screen goes off and
         comes back is in the way of the first picture): nothing runs."""
-        return getattr(self.bridge, "blocked", False) or getattr(self.bridge, "resting", False)
+        return core.WINDOW or getattr(self.bridge, "blocked", False) or getattr(self.bridge, "resting", False)      # 1.45.0: beside the core the bar is its
 
     def rel_place(self):
         """Where it rests now, as fractions of its screen's free room (the preview shows it there)."""
@@ -481,6 +482,8 @@ class OverlayHost(QObject, _Place, _Slide, _Drag, _Top):
 
     # ---- the key (F9 by default): the overlay on / off (1.41.0)
     def _poll(self):
+        if core.WINDOW:                         # the core watches the keys, also while no window is open
+            return
         key = self.b.settings["overlay_key"]
         d = Hotkey.down(key, WinApi.key_down)
         pick = getattr(self.bridge, "_key_picker", None)

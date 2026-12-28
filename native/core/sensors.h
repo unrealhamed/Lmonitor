@@ -13,11 +13,11 @@ static inline double secs() { static LARGE_INTEGER f; LARGE_INTEGER q; if (!f.Qu
 static inline ULONGLONG ft(const FILETIME& f) { return ((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime; }
 static inline double epoch() { FILETIME f; GetSystemTimePreciseAsFileTime(&f); return ft(f) / 1e7 - 11644473600.0; }
 static inline DWORD front() { DWORD p = 0; GetWindowThreadProcessId(GetForegroundWindow(), &p); return p; }
-static inline bool exe_of(DWORD pid, wchar_t* name, int n) {             // "game.exe", lower case
+static inline bool exe_of(DWORD pid, wchar_t* name, int n) {             // "Game.exe", as the file is written
     wchar_t path[MAX_PATH]; DWORD k = MAX_PATH; name[0] = 0;
     HANDLE h = pid ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) : 0; if (!h) return false;
     bool ok = QueryFullProcessImageNameW(h, 0, path, &k); CloseHandle(h); if (!ok) return false;
-    const wchar_t* s = wcsrchr(path, L'\\'); wcsncpy(name, s ? s + 1 : path, n - 1); name[n - 1] = 0; _wcslwr(name); return true;
+    const wchar_t* s = wcsrchr(path, L'\\'); wcsncpy(name, s ? s + 1 : path, n - 1); name[n - 1] = 0; return true;
 }
 
 // ---- frames. The numbers follow lmonitor/engine/fps.py: FPS over the newest 0.25 s, 1% Low = the 99th percentile frame time of
@@ -34,7 +34,7 @@ struct Frames {
     CRITICAL_SECTION cs; double freq = 1; TRACEHANDLE session = 0, trace = 0; bool on = false; unsigned error = 0; unsigned long long events = 0;
     DWORD target = 0;                           // the program whose frames the bar shows
     struct Props { EVENT_TRACE_PROPERTIES p; wchar_t name[64]; };
-    static const wchar_t* name() { return L"LmonitorCppSample"; }
+    static const wchar_t* name() { return L"LmonitorCoreFrames"; }
 
     Prog* find(DWORD pid) { for (auto& p : prog) if (p.pid == pid && pid) return &p; return 0; }
     // one picture was handed over. dxgi: the game's own call (what PresentMon measures); else the graphics kernel's queue (Vulkan, OpenGL ...)

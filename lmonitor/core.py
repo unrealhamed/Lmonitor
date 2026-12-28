@@ -1,0 +1,62 @@
+"""The window beside LmonitorCore (1.45.0).
+
+The part that is always on - the icon beside the clock, the overlay bar, FPS, the recording of games, the warnings - is a small
+program of its own (native/core). It starts this window with "--window"; the window then leaves those jobs to it and ends
+completely when it is closed. Both talk through the files in %APPDATA%\\Lmonitor and four named events (a key was pressed, come to
+the front, "Why is my PC slow?", the core ends). Without "--window" Lmonitor works as it always did, everything in one program."""
+import ctypes
+import json
+import os
+import sys
+import threading
+from ctypes import wintypes
+
+WINDOW = "--window" in sys.argv
+
+
+def _name(what):
+    # (a run from the source beside the installed app: names of its own, like WinApi.single_instance)
+    return "Local\\Lmonitor" + what + ("Dev" if os.environ.get("LMONITOR_DEV_CTL") else "")
+
+
+def start_page():
+    """The page the core asked for ("--page X"), or ""."""
+    a = sys.argv
+    return a[a.index("--page") + 1] if "--page" in a[:-1] else ""
+
+
+class Calls:
+    """Waits for the core's events on a thread of its own and calls back: said("Key" / "Show" / "Slow" / "Quit")."""
+    NAMES = ("Key", "Show", "Slow", "Quit")
+
+    def __init__(self, said):
+        self.said, self._stop = said, False
+        self._thread = threading.Thread(target=self._run, name="core calls", daemon=True)
+
+    def start(self):
+        self._thread.start()
+
+    def _run(self):
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateEventW.restype = wintypes.HANDLE
+        k.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+        k.WaitForMultipleObjects.argtypes = [wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE), wintypes.BOOL, wintypes.DWORD]
+        hs = (wintypes.HANDLE * len(self.NAMES))(*[k.CreateEventW(None, False, False, _name(n)) for n in self.NAMES])
+        if not all(hs):
+            return
+        while not self._stop:
+            i = k.WaitForMultipleObjects(len(hs), hs, False, 1000)
+            if i < len(hs) and not self._stop:
+                self.said(self.NAMES[i])
+
+    def stop(self):
+        self._stop = True
+
+
+def warnings(path):
+    """What the core warned about lately, newest first: [(key, time)]."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [(str(k), float(t)) for k, t in json.load(f)]
+    except (OSError, ValueError, TypeError):
+        return []
