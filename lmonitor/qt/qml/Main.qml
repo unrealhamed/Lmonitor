@@ -140,6 +140,8 @@ Window {
     // what lies over the page, and closing it: the same for Back and Esc (Esc never leaves a page)
     readonly property bool blocked: introOn || tourOpen || backend.update.mandatory === true      // they have buttons of their own
     readonly property bool covered: blocked || palette.open || why.visible || shareSid >= 0 || errReport.visible
+    readonly property bool building: content.status === Loader.Loading       // qt/app.py: the first page is still being built
+    readonly property bool onOverlay: pages[page].label === "Overlay"
     readonly property bool partOpen: !!content.item && content.item.objectName === "ypPage" && content.item.openPart !== ""
     readonly property bool innerOpen: !!content.item && content.item.inner === true
     property bool partDirect: false          // opened from another page ("Show on the map"): Back returns there
@@ -395,8 +397,12 @@ Window {
         property bool kept: false            // the page on screen is the one that stays
         readonly property Item item: kept ? stay.item : once.item
         readonly property int status: kept ? stay.status : once.status
+        // 1.45.0: the window comes back with its sidebar at once and the page follows in small steps (qt/app.py `piecewise`): built in one
+        // go, the window was there only after the last piece of Home
+        property bool begun: false
         function open() {
             var p = win.pages[win.page]
+            once.asynchronous = !begun && win.backPage >= 0 && !win.introOn; begun = true
             if (once.item && once.item.leaving) once.item.leaving()
             if (p.label === "Sessions" && stay.status === Loader.Loading) stay.asynchronous = false      // wanted now: the rest at once
             kept = p.label === "Sessions" && stay.status === Loader.Ready
@@ -407,7 +413,8 @@ Window {
         Component.onCompleted: open()
         Loader { id: once; anchors.fill: parent; onLoaded: content.came() }
         Loader { id: stay; anchors.fill: parent; visible: content.kept; asynchronous: true; active: false; source: "pages/SessionsPage.qml" }
-        Timer { interval: 700; running: win.visible && !win.introHolding && !stay.active; onTriggered: stay.active = true }
+        Timer { interval: 700; running: win.visible && !win.introHolding && !stay.active && !win.beside && content.status === Loader.Ready     // (1.45.0: not while a game runs beside it)
+                onTriggered: stay.active = true }
         // a page grows with the window up to 1560 wide (1.41.1: was 1120 - a wide window kept a third of it empty),
         // in the middle; pages lay out in more columns when wide. The drawing of the PC takes all.
         width: win.page === 0 ? toolbar.width : Math.min(1560, toolbar.width)
@@ -415,6 +422,7 @@ Window {
         x: (parent.width - width) / 2; y: 8 + dy; height: parent.height - 8 - (win.page === 0 ? 14 : 0)
         opacity: 0
         function came() {
+            once.asynchronous = false
             fadeIn.stop()
             if (Motion.still || win.introHolding) { opacity = 0; settle.stop(); fadeIn.start() }
             else { opacity = 0.01; dy = 14 * win.dir; settle.restart() }

@@ -9,7 +9,7 @@
 //   /sample: always the same readings (the Overlay page's own sample numbers), to compare the pictures with the app's.
 //   /old: the older way to the screen (UpdateLayeredWindow). /hard: with the graphics card's own driver (50 MB more) instead of Windows' software one.
 //   /helper: everything through LmonitorSensors.exe, as on a PC with other hardware.
-//   /rate MS: how often the bar is read while a game draws. /nostream: over a game only the pictures that changed. /only60: the stream at 60 a second at most. /steady: /fake with even 60 FPS.
+//   /rate MS: how often the bar is read while a game draws. /nostream: over a game only the pictures that changed. /stream: a bar too sends one with every beat of the display. /only60: the stream at 60 a second at most. /steady: /fake with even 60 FPS.
 //   /parts: every 30 s another part of the program rests, in a shuffled order: 0 none, 1 the overlay, 2 the sensors, 3 both, 4 also the recording. With /log: which one costs a game frames? /phase N: only that one, all the time.
 //   /fans N: the sample with N fans.
 //   /fake: made-up frames of the program in front (without administrator). /quit: ends the one that runs.
@@ -29,7 +29,7 @@ static volatile bool stop_ = false, markWanted = false, dark = false, resting = 
 #ifndef CORE_VERSION
 #define CORE_VERSION "0"
 #endif
- static volatile int warned = -1; static volatile LONG beatWaits = 0; static bool quiet, fake, tests, sample, parts; static int only = -1, sampleFans = 2, rate = 0; static bool steady, stream = true, full = true; static volatile LONG pictures = 0; /* rate: ms between two readings of the bar in a game; pictures: sent to the screen since the last line of /log */ static wchar_t* shotTo = 0; static int lasts = 0;
+ static volatile int warned = -1; static volatile LONG beatWaits = 0; static bool quiet, fake, tests, sample, parts; static int only = -1, sampleFans = 2, rate = 0; static bool steady, stream = true, full = true, always = false; static volatile bool lines = false;      /* lines: a look with a sliding line is on */ static volatile LONG pictures = 0; /* rate: ms between two readings of the bar in a game; pictures: sent to the screen since the last line of /log */ static wchar_t* shotTo = 0; static int lasts = 0;
 static wchar_t dir[MAX_PATH], cfg[MAX_PATH], command[2 * MAX_PATH], gameNow[MAX_PATH] = L"";
 enum { DRAW = WM_APP, WARN, TRAY, BEAT, BLOCK };
 static double spent(HANDLE t) { FILETIME a, b, k, u; return GetThreadTimes(t, &a, &b, &k, &u) ? (ft(k) + ft(u)) / 1e4 : 0; }
@@ -112,8 +112,10 @@ static DWORD WINAPI work(void*) {
         if (markWanted) { markWanted = false; rec.mark(); }
         // Each new picture of an overlay makes a display with a variable refresh rate (G-SYNC, FreeSync) show a frame of the game too early or too late: the game says
         // 60 even FPS and looks laggy (measured, screen_test.py; seen in God of War). A picture now and then does it; an even stream with the display's beat does not.
-        // So over a game step() sends one with every beat, and where that is not possible (/old) all numbers change together, once a second.
-        bool line = L.card || L.graph; double every = game ? rate ? rate / 1000.0 : line || (stream && !oldWay) ? .1 : 1.0 : fmax(.5, L.refresh);
+        // But every such picture makes Windows put the game and the overlay together anew: 20 % of a processor core in dwm.exe beside God of War, and the game drops
+        // frames where a scene changes (2026-12-29; without the stream 0.3 %, as without an overlay). So a bar changes all its numbers together, once a second, and sends
+        // nothing in between. Only the looks with a line that slides anyway (dashboard, graphs) go with the beat.
+        bool line = L.card || L.graph; lines = (bar && line) || hud; double every = game ? rate ? rate / 1000.0 : line || (always && !oldWay) ? .1 : 1.0 : fmax(.5, L.refresh);
         if (sample) {                           // OverlaySample: one moment of a game, always the same
             v.game = v.reads = true; v.fps = 144; v.avg = 139; v.low = 118; v.ms = 6.9; v.cpu = 35; v.down = 1.2 * 1048576; v.up = 180 * 1024; gpu.use = 62; gpu.temp = 68; gpu.hot = 79; gpu.watt = 115; gpu.clk = 2310; gpu.used = 5.9; gpu.total = 12; chip.temp = 71; chip.watt = 58; chip.clk = 4200; fans.n = 0; fans.add(L"CPU fan", 2400); fans.add(L"GPU fan", 2700); for (int i = 2; i < sampleFans; ++i) { wchar_t nm[24]; _snwprintf(nm, 23, L"Fan #%d", i); fans.add(nm, 900 + 150 * i); } if (sampleFans == 1) fans.n = 1;
             v.m.ullTotalPhys = 32ull << 30; v.m.ullAvailPhys = ULONG64(22.2 * 1073741824.0); double all_ = 0; static float ms[600]; int n = 0; while (all_ < 2400) { double q = all_ / 2400, x = 6.9 + 1.4 * wave(q * 1.6, .3) + (n % 3 == 0 ? .35 : -.15) + (n == 96 || n == 97 || n == 214 ? 4.2 : 0); ms[n++] = (float)x; all_ += x; } trail.n = 0; double at = t - all_ / 1000; for (int i = 0; i < n; ++i) { at += ms[i] / 1000; trail.add(at, ms[i]); }
@@ -144,7 +146,7 @@ static DWORD WINAPI work(void*) {
 // ---- the beat: while something moves, a picture with every refresh of the screen, 60 a second at most (qt/pace.py)
 static DWORD WINAPI pace(void*) {
     static auto flush = (HRESULT(WINAPI*)())GetProcAddress(LoadLibraryExW(L"dwmapi.dll", 0, LOAD_LIBRARY_SEARCH_SYSTEM32), "DwmFlush"); double last = 0;
-    while (!stop_) { WaitForSingleObject(moving, INFINITE); if (stop_) break; if (!flush || flush()) Sleep(15); double t = secs(); bool light = t - last < .0145; if (light && !(stream && full && drawing)) continue; if (!light) last = t; if (!InterlockedExchange(&beatWaits, 1)) PostMessageW(win, BEAT, light, 0); }      // light: a beat of a faster game: nothing is drawn, only the stream goes on
+    while (!stop_) { WaitForSingleObject(moving, INFINITE); if (stop_) break; if (!flush || flush()) Sleep(15); double t = secs(); bool light = t - last < .0145; if (light && !(stream && full && drawing && (lines || always))) continue; if (!light) last = t; if (!InterlockedExchange(&beatWaits, 1)) PostMessageW(win, BEAT, light, 0); }      // light: a beat of a faster game: nothing is drawn, only the stream goes on
     return 0;
 }
 static DWORD WINAPI pretend(void*) {            // /fake: an uneven 100 FPS of the program in front, a slow picture now and then
@@ -196,7 +198,7 @@ static void step(bool beat) {
         if (!take && !beat && o.state == 2 && !o.lay.stale && !o.drag) continue;
         int was = o.lay.on.look; o.lay.draw(take ? &got[i] : 0, t); if (o.lay.on.look != was) o.born = t; int A = 255; if (o.born > 0 && !calm) { double q = (t - o.born) / .18; if (q < 1) { A = rnd(255 * (1 - pow(1 - q, 3))); more = true; } else o.born = -1; }
         o.size = {o.lay.on.W, o.lay.on.H}; o.room = o.lay.on.glassW > 0 || look.simple ? o.lay.on.rest + int(17 * rnd(rnd(look.text * 1.4) * pl.z)) : o.lay.on.W; if (i) o.room = o.lay.on.W;
-        if (!o.drag) o.rest = pl.at(o.size.cx, o.size.cy, o.room, i ? rnd(4 * pl.z) : 0); POINT at = stands(o); int alpha = quiet ? 0 : A; if (stream && drawing && !quiet && o.out.direct && o.state == 2) {      // over a game: a picture with every beat of the display, one pixel when nothing changed (see `every` above)
+        if (!o.drag) o.rest = pl.at(o.size.cx, o.size.cy, o.room, i ? rnd(4 * pl.z) : 0); POINT at = stands(o); int alpha = quiet ? 0 : A; if (stream && (lines || always) && drawing && !quiet && o.out.direct && o.state == 2) {      // over a game, beside a sliding line: a picture with every beat of the display, one pixel when nothing changed (see `every` above)
             more = true; if (!o.lay.np) { o.lay.part[0] = {0, 0, 1, 1}; o.lay.np = 1; }
         }
         if (o.lay.np) InterlockedIncrement(&pictures);
@@ -352,7 +354,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     _snwprintf(command, 2 * MAX_PATH - 1, L"\"%ls\\Lmonitor.exe\" --window", here); DWORD k = GetEnvironmentVariableW(L"APPDATA", dir, MAX_PATH - 40); if (!k) return 1;
     for (int i = 1; i < n; ++i) {
         auto is = [&](const wchar_t* s) { return !wcscmp(arg[i], s); }; bool more = i + 1 < n;
-        if (is(L"--startup")) startup = true; else if (is(L"/quit")) quit = true; else if (is(L"/quiet")) quiet = true; else if (is(L"/fake")) fake = anyGame = true; else if (is(L"/sample")) sample = true; else if (is(L"/fans") && more) sampleFans = _wtoi(arg[++i]); else if (is(L"/old")) oldWay = true; else if (is(L"/steady")) steady = true; else if (is(L"/nostream")) stream = false; else if (is(L"/only60")) full = false; else if (is(L"/rate") && more) rate = _wtoi(arg[++i]); else if (is(L"/helper")) helperAll = true; else if (is(L"/hard")) gfx.warp = false; else if (is(L"/parts")) parts = true; else if (is(L"/phase") && more) only = _wtoi(arg[++i]);
+        if (is(L"--startup")) startup = true; else if (is(L"/quit")) quit = true; else if (is(L"/quiet")) quiet = true; else if (is(L"/fake")) fake = anyGame = true; else if (is(L"/sample")) sample = true; else if (is(L"/fans") && more) sampleFans = _wtoi(arg[++i]); else if (is(L"/old")) oldWay = true; else if (is(L"/steady")) steady = true; else if (is(L"/nostream")) stream = false; else if (is(L"/stream")) always = true; else if (is(L"/only60")) full = false; else if (is(L"/rate") && more) rate = _wtoi(arg[++i]); else if (is(L"/helper")) helperAll = true; else if (is(L"/hard")) gfx.warp = false; else if (is(L"/parts")) parts = true; else if (is(L"/phase") && more) only = _wtoi(arg[++i]);
         else if (is(L"/data") && more) { wcsncpy(dir, arg[++i], MAX_PATH - 40); tests = true; SetEnvironmentVariableW(L"APPDATA", dir); wchar_t ctl[MAX_PATH]; _snwprintf(ctl, MAX_PATH - 1, L"%ls\\ctl.txt", dir); if (!GetEnvironmentVariableW(L"LMONITOR_DEV_CTL", 0, 0)) SetEnvironmentVariableW(L"LMONITOR_DEV_CTL", ctl); } else if (is(L"/window") && more) wcsncpy(command, arg[++i], 2 * MAX_PATH - 1);
         else if (is(L"/log") && more) logf_ = _wfopen(arg[++i], L"w"); else if (is(L"/for") && more) lasts = _wtoi(arg[++i]); else if (is(L"/shot") && more) shotTo = arg[++i];
     }

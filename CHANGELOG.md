@@ -7,13 +7,13 @@ What changed in each version of Lmonitor, newest first, in short.
 - The window is only in memory while it is open. Closed, it ends completely; the icon beside the clock opens it again
 - A game started while Lmonitor was minimized no longer runs with a slow graphics card. The unseen window still held the card, and NVIDIA's driver left the game at a third of its clock (780 instead of 2355 MHz in God of War). Made small, the window now ends after 3 seconds; its button stays in the taskbar and opens the same page again, scrolled the same. A click on it shows the window's frame at once, its content follows when it is loaded
 - The overlay's numbers no longer stand still, or show a far too low FPS for a moment, when a game keeps the processor cores busy
-- The window comes up faster and with less work: what is rarely needed is made when it is needed
+- The window comes up faster and with less work: its frame and sidebar first, the page right after, and what is rarely needed only when it is needed
 - Home stands still while a game runs behind it (its numbers go on), so it takes less from the game
 - PC check and "Why is my PC slow?" say when Windows' Energy saver is on. It can stay on with the charger in, and then holds the processor back in games
 - A closed window ends at once instead of waiting for its sensors, so it can be opened again right away
 - Behind a full-screen game an open window now stands still: it read every sensor a second time
 - What limited a game is worked out when you open Lmonitor, not while you play
-- Overlay on a display with G-SYNC or FreeSync: a game's pictures reach the display as evenly as without an overlay (tested with a stand-in game at 60, 80 and 110 FPS); when the graphics card is completely busy this costs about 2 % of the FPS
+- Simple and Custom overlay over a game: the numbers change together, once a second, and nothing is drawn in between. Windows' own work for showing the game stays as low as without an overlay (measured beside God of War). The dashboard and the graphs, whose lines slide, still send a picture with every refresh of the display, which costs Windows about a fifth of a processor core
 - Another look of the overlay comes at once
 - The overlay no longer flashes in strong blue and green while it appears
 - A session goes on when Lmonitor itself was closed for less than five minutes

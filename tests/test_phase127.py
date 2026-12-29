@@ -340,6 +340,56 @@ print("fine")""")
         finally:
             core.WINDOW, T.QTimer = was, timer
 
+    def test_a_bar_sends_nothing_between_its_numbers(self):
+        core = open(os.path.join(ROOT, "native", "core", "core.cpp"), encoding="utf-8").read()
+        self.assertIn("lines = (bar && line) || hud;", core)            # only a sliding line goes with the display's beat (dwm.exe: 19 % of a core beside a game)
+        self.assertIn("if (stream && (lines || always) && drawing", core)
+        self.assertIn("always = false;", core)
+
+    def test_the_first_page_comes_in_steps(self):
+        read = lambda *p: open(os.path.join(ROOT, "lmonitor", "qt", *p), encoding="utf-8").read()
+        main, app = read("qml", "Main.qml"), read("app.py")
+        self.assertIn("once.asynchronous = !begun && win.backPage >= 0 && !win.introOn; begun = true", main)     # only the first page of a window that comes back
+        self.assertIn("function came() {\n            once.asynchronous = false", main)
+        self.assertIn("!stay.active && !win.beside && content.status === Loader.Ready", main)    # Sessions is not built ahead beside a game
+        self.assertIn("QTimer.singleShot(4000, app, overlays_later)", app)                       # the core draws the overlays
+        from lmonitor.qt import app as A
+        steps, visible, building = [], [False], [True]
+
+        class T:
+            def __init__(self, parent=None):
+                self.timeout, self.on = self, False
+
+            def setInterval(self, ms):
+                pass
+
+            def connect(self, f):
+                self.f = f
+
+            def start(self):
+                self.on = True
+
+            def stop(self):
+                self.on = False
+        W = type("W", (), {"property": lambda s, n: building[0], "isVisible": lambda s: visible[0]})()
+        C = type("C", (), {"incubateFor": lambda s, ms: steps.append(ms)})()
+        E = type("E", (), {"rootObjects": lambda s: [W], "incubationController": lambda s: C})()
+        was, A.QTimer = A.QTimer, T
+        try:
+            holder = type("App", (), {})()
+            A.piecewise(holder, E)
+            t = holder._pieces
+            t.f()
+            self.assertEqual((steps, t.on), ([], True))         # not shown yet
+            visible[0] = True
+            t.f()
+            self.assertEqual((steps, t.on), ([10], True))
+            building[0] = False
+            t.f()
+            self.assertEqual((steps, t.on), ([10], False))      # the page is there: it ends
+        finally:
+            A.QTimer = was
+
     def test_the_jobs_of_the_core(self):
         code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"
                 "from lmonitor import core; from lmonitor.backend import Backend; from lmonitor.engine import CoreRecorder, WinApi\n"

@@ -3,6 +3,7 @@ import ctypes
 import json
 import os
 import sys
+import time
 from ctypes import wintypes
 
 from PySide6.QtCore import Qt, QUrl
@@ -163,6 +164,24 @@ def _cloak(hwnd, on):
         ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), 13, ctypes.byref(v), 4)      # DWMWA_CLOAK
     except Exception:
         pass
+
+
+def piecewise(app, engine):
+    """1.45.0: the first page of a window that comes back is built in steps of 10 ms, and between two of them the window draws. Left to
+    itself Qt takes 5 ms of every picture for it, and the page would be there late."""
+    win = engine.rootObjects()[0]
+    t = app._pieces = QTimer(app)
+    t.setInterval(0)
+    began = time.monotonic()
+
+    def step():
+        c = engine.incubationController()
+        if c is None or not win.property("building") or time.monotonic() - began > 10:
+            t.stop()
+        elif win.isVisible():
+            c.incubateFor(10)
+    t.timeout.connect(step)
+    t.start()
 
 
 def _beside_core(app, win, bridge):
@@ -357,29 +376,41 @@ def _run():
     app.aboutToQuit.connect(bridge.gate.off)
     host = OverlayHost(bridge, backend)
     bridge.host = host
-    engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "OverlayWindow.qml")))
-    if len(engine.rootObjects()) < 2:
-        _fail("The overlay window failed to load (see the QML errors above). "
-              "The main window still works.")
-    else:
-        host.attach(engine.rootObjects()[1])
-        bridge.ov_gate = Gate(engine.rootObjects()[1])
-        bridge._gate_step()
-        app.aboutToQuit.connect(bridge.ov_gate.off)
-    from lmonitor.qt.overlay import HudHost      # the graph overlay
-    for i in range(1):
-        hud = HudHost(bridge, backend, i)
-        before = len(engine.rootObjects())
-        engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "HudWindow.qml")))
-        if len(engine.rootObjects()) > before:
-            win = engine.rootObjects()[-1]
-            win.setProperty("slot", i)
-            bridge.hud_hosts.append(hud)
-            hud.attach(win)
-        else:
-            _fail("The graph overlay failed to load (see the QML errors above). "
+
+    def overlays():
+        engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "OverlayWindow.qml")))
+        if len(engine.rootObjects()) < 2:
+            _fail("The overlay window failed to load (see the QML errors above). "
                   "The main window still works.")
-            break
+        else:
+            host.attach(engine.rootObjects()[1])
+            bridge.ov_gate = Gate(engine.rootObjects()[1])
+            bridge._gate_step()
+            app.aboutToQuit.connect(bridge.ov_gate.off)
+        from lmonitor.qt.overlay import HudHost      # the graph overlay
+        for i in range(1):
+            hud = HudHost(bridge, backend, i)
+            before = len(engine.rootObjects())
+            engine.load(QUrl.fromLocalFile(os.path.join(qml_dir(), "HudWindow.qml")))
+            if len(engine.rootObjects()) > before:
+                win = engine.rootObjects()[-1]
+                win.setProperty("slot", i)
+                bridge.hud_hosts.append(hud)
+                hud.attach(win)
+            else:
+                _fail("The graph overlay failed to load (see the QML errors above). "
+                      "The main window still works.")
+                break
+    if core.WINDOW:                              # 1.45.0: the core draws the overlays; here only the preview asks for their size, a moment later
+        def overlays_later():
+            overlays()
+            if engine.rootObjects()[0].property("onOverlay"):
+                bridge.settingsChanged.emit()
+                bridge.hudStateChanged.emit()
+        QTimer.singleShot(4000, app, overlays_later)
+        piecewise(app, engine)
+    else:
+        overlays()
     # a display added, removed or with another resolution: the overlays go back to their places on the screen
     known, later = [], QTimer(app)
     later.setSingleShot(True)
