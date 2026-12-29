@@ -289,6 +289,19 @@ print("fine")""")
             E.BackgroundReader.stopped, E.Logger.error = was, error
         self.assertEqual(done, ["watch", "sessions", "net", "fps"])      # one that fails does not keep the others (PresentMon would stay)
 
+    def test_the_sensor_library_does_not_wait_behind_a_game(self):
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32")
+        k.GetCurrentThread.restype, k.GetThreadPriority.argtypes = wintypes.HANDLE, [wintypes.HANDLE]
+        now = lambda: k.GetThreadPriority(k.GetCurrentThread())
+        was = now()
+        with self.assertRaises(ValueError):
+            with E.WinApi.first():
+                self.assertEqual(now(), 15)
+                raise ValueError
+        self.assertEqual(now(), was)                           # also after a reading that failed
+
     def test_the_jobs_of_the_core(self):
         code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"
                 "from lmonitor import core; from lmonitor.backend import Backend; from lmonitor.engine import CoreRecorder, WinApi\n"

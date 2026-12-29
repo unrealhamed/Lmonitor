@@ -105,7 +105,8 @@ struct Frames {
         CloseHandle(CreateThread(0, 1 << 20, run, this, STACK_SIZE_PARAM_IS_A_RESERVATION, 0)); return on = true;
     }
     void close() { Props p; fill(p); if (session) ControlTraceW(session, 0, &p.p, EVENT_TRACE_CONTROL_STOP); if (trace) CloseTrace(trace); session = trace = 0; on = false; }
-    void flush() { Props p; fill(p); if (session) ControlTraceW(session, 0, &p.p, EVENT_TRACE_CONTROL_FLUSH); }      // Windows hands over what it has: the number is not a second late
+    double asked = 0, sure = 0;                 // when Windows was asked for its frames: now, and the time before. What was drawn before `sure` has arrived
+    void flush() { sure = asked; asked = secs(); Props p; fill(p); if (session) ControlTraceW(session, 0, &p.p, EVENT_TRACE_CONTROL_FLUSH); }      // Windows hands over what it has: the number is not a second late
 
     bool draws(DWORD pid, double within) { EnterCriticalSection(&cs); Prog* p = find(pid); bool ok = p && secs() - p->last <= within; LeaveCriticalSection(&cs); return ok; }
     // the bar's numbers of one program: false = it draws nothing. low / avg may be NAN
@@ -121,7 +122,9 @@ struct Frames {
                 if (newest - s.t > 3 || all >= 3000) break;
                 w[m++] = s.ms; all += s.ms;
             }
-            if (now - newest > 0.5) sum += (now - newest) * 1000;          // stuck on a picture: the number falls at once
+            // stuck on a picture: the number falls at once. Only as far as Windows' word reaches: when this program itself had to wait, or nothing asks for
+            // the frames (they come once a second then), the newest one is old without the game being slow - the bar said 8 FPS in a game that drew 60.
+            double known = on && session ? asked && now - asked < 1 ? sure : now - 1.5 : now; if (known - newest > 0.5) sum += (known - newest) * 1000;
             fps = 1000.0 * n / sum; ms = sum / n; if (all > 0) avg = 1000.0 * m / all;
             if (m >= 30) {                                                // the slowest 1 % are above it
                 int k = m / 100 + 1; if (k > 63) k = 63; int have = 0;
@@ -204,6 +207,21 @@ struct Processor {
     HANDLE h = 0; HRESULT(STDAPICALLTYPE* exec)(HANDLE, PCSTR, const ULONG64*, SIZE_T, PULONG64, SIZE_T, PSIZE_T) = 0;
     int tj = 0, base = 0, cores = 0; DWORD_PTR first[64]; double unit = 0, q0 = 0, t0 = 0; unsigned e0 = 0; ULONGLONG c0 = 0; HRESULT error = 0;
     double temp = NAN, watt = NAN, clk = NAN; bool foreign = false;      // foreign: not from Intel, these registers do not exist
+    // The clock is read on every core in turn, so its thread has to run there. A game's threads stand above a normal one: tied to a core the game works on, it
+    // waited up to 4 s (measured beside God of War: 150 ms a round, now and then more than a second) and the bar's FPS stood still that long. So it has a
+    // thread of its own, which goes first for the few microseconds it needs: 16 ms a round.
+    HANDLE go = 0; SRWLOCK lock = SRWLOCK_INIT;
+    static DWORD WINAPI clocks(void* a) {
+        Processor& p = *(Processor*)a; SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+        while (WaitForSingleObject(p.go, INFINITE) == WAIT_OBJECT_0) { AcquireSRWLockExclusive(&p.lock); if (p.h) p.clock_(); ReleaseSRWLockExclusive(&p.lock); }
+        return 0;
+    }
+    void clock_() {                             // each core's own multiplier times the bus clock, as the sensor library does it
+        ULONG64 v; double bus = (__rdtsc() - c0) / (secs() - q0) / 1e6 / base, sum = 0; int n = 0; DWORD_PTR was = 0;
+        for (int i = 0; i < cores; ++i) { DWORD_PTR o = SetThreadAffinityMask(GetCurrentThread(), first[i]); if (!o) continue; if (!was) was = o; if (msr(0x198, v)) { sum += ((v >> 8) & 0xff) * bus; ++n; } }
+        if (was) SetThreadAffinityMask(GetCurrentThread(), was);
+        clk = n ? sum / n : NAN;
+    }
     bool msr(ULONG64 r, ULONG64& v) { SIZE_T n = 0; v = 0; return h && exec(h, "ioctl_read_msr", &r, 1, &v, 1, &n) == S_OK && n == 1; }
     void open(const BYTE* blob, SIZE_T size) {
         int id[4]; __cpuid(id, 0); foreign = id[1] != 0x756e6547; if (foreign) return;
@@ -216,18 +234,14 @@ struct Processor {
         if (GetLogicalProcessorInformation(li, &n)) for (DWORD i = 0; i < n / sizeof li[0]; ++i)
             if (li[i].Relationship == RelationProcessorCore && cores < 64) first[cores++] = li[i].ProcessorMask & (~li[i].ProcessorMask + 1);
         c0 = __rdtsc(); q0 = secs();
+        if (base && cores && (go = CreateEventW(0, FALSE, FALSE, 0))) CloseHandle(CreateThread(0, 1 << 16, clocks, this, STACK_SIZE_PARAM_IS_A_RESERVATION, 0));
     }
-    void close() { if (h) if (HMODULE m = GetModuleHandleW(L"PawnIOLib.dll")) if (auto c = (HRESULT(STDAPICALLTYPE*)(HANDLE))GetProcAddress(m, "pawnio_close")) c(h); h = 0; temp = watt = clk = NAN; }
+    void close() { AcquireSRWLockExclusive(&lock); if (h) if (HMODULE m = GetModuleHandleW(L"PawnIOLib.dll")) if (auto c = (HRESULT(STDAPICALLTYPE*)(HANDLE))GetProcAddress(m, "pawnio_close")) c(h); h = 0; temp = watt = clk = NAN; ReleaseSRWLockExclusive(&lock); }
     void poll() {
         ULONG64 v; double t = secs(); if (!h) return;
         temp = tj && msr(0x1B1, v) ? tj - int((v >> 16) & 0x7f) : NAN;
         if (unit && msr(0x611, v)) { unsigned e = (unsigned)v; if (t0 && t > t0) watt = (e - e0) * unit / (t - t0); e0 = e; t0 = t; }
-        if (base && cores && t - q0 > 0.5) {    // each core's own multiplier times the bus clock, as the sensor library does it
-            double bus = (__rdtsc() - c0) / (t - q0) / 1e6 / base, sum = 0; int n = 0; DWORD_PTR was = 0;
-            for (int i = 0; i < cores; ++i) { DWORD_PTR o = SetThreadAffinityMask(GetCurrentThread(), first[i]); if (!o) continue; if (!was) was = o; if (msr(0x198, v)) { sum += ((v >> 8) & 0xff) * bus; ++n; } }
-            if (was) SetThreadAffinityMask(GetCurrentThread(), was);
-            clk = n ? sum / n : NAN;
-        }
+        if (go && t - q0 > 0.5) SetEvent(go);
     }
 };
 

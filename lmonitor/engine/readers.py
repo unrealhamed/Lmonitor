@@ -143,7 +143,8 @@ class CpuReader:
         with HW_LOCK:
             hw = self.host.cpu_hw
             if hw is not None:
-                hw.Update()
+                with WinApi.first():
+                    hw.Update()
 
     def read(self, want_t, want_p, want_c):
         """-> (temp C, power W, clock MHz, clock_is_approximate). Never waits for the

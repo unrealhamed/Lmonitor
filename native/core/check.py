@@ -44,6 +44,11 @@ ok = zlib.decompress(packed) == plain
 bad += not ok
 print("packing: %d -> %d bytes, Python's own %d: %s" % (len(plain), len(packed), len(zlib.compress(plain)), "same content" if ok else "BROKEN"))
 
+waited, stuck, unasked = (int(x) for x in subprocess.run([os.path.join(HERE, "check.exe"), "wait"], cwd=HERE, capture_output=True, text=True, check=True).stdout.split())
+ok = 59 <= waited <= 61 and stuck < 15 and 59 <= unasked <= 61
+bad += not ok
+print("an old picture: this program waited %d FPS, the game is stuck %d FPS, nobody asked %d FPS: %s" % (waited, stuck, unasked, "right" if ok else "WRONG"))
+
 # the overlay's key and the key of the next look, on 400 made-up settings: the same file afterwards?
 import copy, random, tempfile
 from lmonitor.engine import Metrics, OverlayPresets as O, Settings

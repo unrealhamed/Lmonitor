@@ -729,6 +729,8 @@ class Bridge(QObject):
         covered = self.dark or WinApi.fullscreen_app(over=self.window_id)
         if covered != self._covered:
             self._covered = covered            # read by this thread right away
+            if core.WINDOW:
+                WinApi.above_normal(not covered)      # the overlays are not here: a game goes first
             self._covered_seen.emit(covered)   # the QML side on the UI thread
         saver = WinApi.power_saver()
         if saver != self._saver:

@@ -294,8 +294,7 @@ def _run():
     from lmonitor.qt.bridge import Bridge
     from lmonitor.qt.overlay import OverlayHost
     WinApi.setup()
-    if not core.WINDOW:                # (beside the core the overlays are not here: a game goes first)
-        WinApi.above_normal()          # see WinApi.above_normal: FurMark froze the overlays
+    WinApi.above_normal()              # see WinApi.above_normal: FurMark froze the overlays (beside the core: until a game is in front, bridge._game_check)
     if "--no-admin" in sys.argv:       # dev run: UI only, no CPU temperature
         WinApi.admin = WinApi.is_admin()
     else:

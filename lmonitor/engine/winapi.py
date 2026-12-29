@@ -232,16 +232,38 @@ class WinApi:
 
     # --- by window handle (HWND): used by any UI (Tk, Qt)
 
+    class first:
+        """`with WinApi.first():` this thread goes before others for a moment. The sensor library visits every CPU core; tied to a core
+        a game works on, a normal thread waited there up to 4 s, each time (measured beside a game, 1.45.0)."""
+
+        def __enter__(self):
+            try:
+                k = self.k = ctypes.WinDLL("kernel32")
+                k.GetCurrentThread.restype = wintypes.HANDLE
+                k.SetThreadPriority.argtypes = [wintypes.HANDLE, ctypes.c_int]
+                k.GetThreadPriority.argtypes = [wintypes.HANDLE]
+                was = k.GetThreadPriority(k.GetCurrentThread())
+                self.was = was if -15 <= was <= 15 else 0
+                k.SetThreadPriority(k.GetCurrentThread(), 15)      # TIME_CRITICAL
+            except Exception:
+                self.k = None
+            return self
+
+        def __exit__(self, *_):
+            if self.k is not None:
+                self.k.SetThreadPriority(self.k.GetCurrentThread(), self.was)
+            return False
+
     @classmethod
-    def above_normal(cls):
+    def above_normal(cls, on=True):
         """Run Lmonitor at "above normal" priority. It uses about 1 % of the CPU, so this
         takes nothing away from a game; but when a benchmark or game keeps every core busy
         (FurMark's CPU burner), a normal-priority Lmonitor got almost no CPU time and its
-        overlays froze for seconds."""
+        overlays froze for seconds. on=False: normal again (1.45.0, the window beside the core while a game is in front)."""
         try:
             k = cls.kernel32
             k.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-            return bool(k.SetPriorityClass(wintypes.HANDLE(-1), 0x8000))   # ABOVE_NORMAL
+            return bool(k.SetPriorityClass(wintypes.HANDLE(-1), 0x8000 if on else 0x20))   # ABOVE_NORMAL / NORMAL
         except Exception:
             return False
 
@@ -439,7 +461,8 @@ class LibreHardwareHost:
         try:
             with HW_LOCK:
                 if not self.suspended:
-                    self._open()
+                    with WinApi.first():
+                        self._open()
         except Exception:
             Logger.error("init LibreHardwareMonitor")
         finally:
@@ -585,7 +608,8 @@ class LibreHardwareHost:
             return
         self.suspended = False
         try:
-            self._open()
+            with WinApi.first():
+                self._open()
         except Exception:
             Logger.error("sensor library reopen")
 
