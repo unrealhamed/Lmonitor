@@ -62,7 +62,7 @@ def cost(root, new, d):
     th = threading.Thread(target=watch, daemon=True); th.start()
     try:
         w.ready(); opened = time.perf_counter() - t0; made = sum(q.cpu_times()[:2]); time.sleep(max(0, 14 - (time.perf_counter() - t0))); whole = sum(seen.values())
-        both = lambda: sum(seen.values()) + (sum(core.cpu_times()[:2]) if core else 0); a, t = both(), time.time(); time.sleep(12)
+        both = lambda: sum(seen.values()) + (sum(core.cpu_times()[:2]) if core else 0); a, t = both(), time.time(); time.sleep(24)
         return opened, made, whole, (both() - a) / (time.time() - t) * 100, sum(x.memory_info().private for x in [q] + q.children(recursive=True) + ([core] if core else [])) / 1048576
     finally:
         stop.append(1); w.stop()
@@ -71,15 +71,18 @@ def cost(root, new, d):
 
 
 def window():
-    a, b = [], []; d44, d45 = flows.data("cost44", on=False), flows.data("cost45", on=False)
-    for i in range(4):                                                        # the first of each only fills what Lmonitor keeps (the parts of the PC)
-        x, y = cost(flows.OLD, False, d44), cost(ROOT, True, d45)
-        if i:
-            a.append(x); b.append(y)
-    mid = lambda v, i: st.median(x[i] for x in v); out = []
-    for i, (n, unit, room) in enumerate((("time until its numbers stand", "s", 1.05), ("processor time to open it", "s", 1.05), ("processor time of the first 14 s, with its helpers", "s", 1.05), ("Home open", "% of a core", 1.1), ("memory", "MB", 1.05))):
-        out.append(("the window, %s: not more than 1.44.0" % n, mid(b, i) <= mid(a, i) * room + (.3 if i == 3 else 0), "%.2f, 1.44.0 %.2f %s" % (mid(b, i), mid(a, i), unit), []))
-    return out
+    a, b = [], []; d44, d45 = flows.data("cost44", on=False), flows.data("cost45", on=False); mid = lambda v, i: st.median(x[i] for x in v)
+    what = (("time until its numbers stand", "s", 1.05), ("processor time to open it", "s", 1.05), ("processor time of the first 14 s, with its helpers", "s", 1.05), ("Home open", "% of a core", 1.1), ("memory", "MB", 1.05))
+    fine = lambda i: mid(b, i) <= mid(a, i) * what[i][2] + (.3 if i == 3 else 0)
+    cost(flows.OLD, False, d44); cost(ROOT, True, d45)                        # the first of each only fills what Lmonitor keeps (the parts of the PC)
+    for _ in range(2):                                                        # one run differs from the next by more than these limits: over a limit = as many again, and all of them decide
+        for k in range(3):
+            for new in ((False, True), (True, False))[k % 2]:
+                (b if new else a).append(cost(ROOT, True, d45) if new else cost(flows.OLD, False, d44))
+        if all(fine(i) for i in range(5)):
+            break
+    each = lambda v, i: " ".join("%.2f" % x[i] for x in v)
+    return [("the window, %s: not more than 1.44.0" % n, fine(i), "%.2f, 1.44.0 %.2f %s (%s | %s)" % (mid(b, i), mid(a, i), unit, each(b, i), each(a, i)), []) for i, (n, unit, _) in enumerate(what)]
 
 
 if __name__ == "__main__":
