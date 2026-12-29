@@ -19,6 +19,7 @@ STATES = collections.OrderedDict([
     ("1.45 graph", (dict(BAR, ov_preset="graph", on=False, hud_on=True), [])),
     ("1.45 bar, every beat", (BAR, ["/stream"])),                          # known to be bad: the test has to see it
     ("1.44.0 bar", (BAR, None))])
+WINDOW = "+window"                                                         # among the flags: Lmonitor's window is open when the game starts, and stays open behind it
 WARM, SECS = 14, 24                                                        # the load has its size, 1.44.0 is open; then two scene changes are measured
 
 
@@ -38,6 +39,20 @@ def free():
         time.sleep(5)
 
 
+def undisturbed(measure, say=print, minutes=240):
+    """measure() until nobody touched the PC meanwhile: it gives None when somebody came back, that piece is then measured anew once the PC was left alone for a minute.
+    None: not in so many minutes."""
+    end = time.time() + minutes * 60
+    while time.time() < end:
+        x = measure()
+        if x is not None:
+            return x
+        say("somebody is back at the PC: this piece again, later")
+        time.sleep(3)
+        while (names() & {"gowr.exe", "cod.exe", "lmonitor.exe"} or idle() < 60000) and time.time() < end:
+            time.sleep(3)
+
+
 def card():
     import pynvml as n
     n.nvmlInit(); d = n.nvmlDeviceGetHandleByIndex(0)
@@ -50,14 +65,26 @@ def start(what, n):
         return None, None, None
     sets, flags = what
     d = os.path.join(OUT, "app%d" % n); os.makedirs(os.path.join(d, "Lmonitor"), exist_ok=True)
-    s = json.load(open(os.path.join(os.environ["APPDATA"], "Lmonitor", "settings.json"), encoding="utf-8")); s.update(sets)
+    s = json.load(open(os.path.join(os.environ["APPDATA"], "Lmonitor", "settings.json"), encoding="utf-8")); s.update(dict(intro="off", seen_version="9", scan_ver="9", intro_version="9"), **sets)
     json.dump(s, open(os.path.join(d, "Lmonitor", "settings.json"), "w", encoding="utf-8"))
     if flags is None:
         p = subprocess.Popen([sys.executable, "-c", FEED], cwd=OLD, env=dict(os.environ, APPDATA=d, LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt"), PYTHONPATH=OLD))
         return p, p.kill, None
-    log = os.path.join(d, "core.log")
-    p = subprocess.Popen([CORE, "--startup", "/fake", "/steady", "/data", d, "/window", "none --window", "/log", log] + flags)
-    return p, lambda: subprocess.run([CORE, "/quit", "/data", d], timeout=10), log
+    log = os.path.join(d, "core.log"); seen = WINDOW in flags; flags = [x for x in flags if x != WINDOW]
+    cmd = [CORE, "/fake", "/steady", "/data", d, "/log", log, "/window", '"%s" -m lmonitor.qt --window --no-admin' % sys.executable if seen else "none --window"] + ([] if seen else ["--startup"]) + flags
+    p = subprocess.Popen(cmd, cwd=ROOT, env=dict(os.environ, APPDATA=d, LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt")))
+
+    def end():
+        subprocess.run([CORE, "/quit", "/data", d], timeout=10)
+        if seen:
+            import flows
+            p.wait(15)
+            for q in flows.windows():
+                q.kill()
+    if seen:
+        import flows
+        flows.Win(d).ready(); time.sleep(3)
+    return p, end, log
 
 
 def family(p):
@@ -85,11 +112,15 @@ def on_screen(rows):
     return 100 * sum(abs(x - 1000 / 60) > 4 for x in ms) / len(ms) if ms else 0.0
 
 
-def one(name, n, gpu, dwm):
+def one(name, n, gpu, dwm, what=None, load=(), keep=None):
     f = os.path.join(OUT, "frames_%d.txt" % n)
-    g = subprocess.Popen([GAME, str(WARM + SECS + 3), f]); p = end = None
+    p = end = g = None; what = what or STATES[name]; first = bool(what and what[1] and WINDOW in what[1])      # first: the window stands there already, the game opens over it
+    if first:
+        p, end, log = start(what, n)
     try:
-        time.sleep(2); p, end, log = start(STATES[name], n)
+        g = subprocess.Popen([GAME, str(WARM + SECS + 3), f, *load]); time.sleep(2)
+        if not first:
+            p, end, log = start(what, n)
         time.sleep(WARM - 2)
         t = lambda: sum(dwm.cpu_times()[:2])
         a, d0, own0, w0, cards = time.perf_counter() * 1000, t(), dict(family(p)[0]) if p else {}, time.time(), []
@@ -110,18 +141,23 @@ def one(name, n, gpu, dwm):
                 end(); p.wait(8)
             except Exception:
                 p.kill()
-        g.wait()
+        if g:
+            g.wait()
     rows = [r for r in ([float(x) for x in ln.split()] for ln in open(f)) if len(r) == 9 and a <= r[0] <= b]
+    if keep is not None:
+        keep[:] = rows
     calm, change = [r[1] for r in rows if not r[2]], [r[1] for r in rows if r[2]]
-    pics = None
+    pics = rec = None
     if log:                                                                # was it really on the screen?
         lines = [ln for ln in open(log, errors="replace") if " pics " in ln][-8:]
+        rec = int(lines[-1].split(" rec ")[1].split()[0]) if lines else None
         pics = st.mean(int(ln.rsplit("pics ", 1)[1]) for ln in lines) if lines else 0
-        if not any("bar 2" in ln or "hud 2" in ln for ln in lines):
+        sets = what[0]
+        if (sets["on"] or sets["hud_on"]) and not any("bar 2" in ln or "hud 2" in ln for ln in lines):
             raise RuntimeError(name + ": the overlay was not on the screen")
     return {"dwm": (d1 - d0) / dt * 100, "own": own / dt * 100, "MB": mem, "use": st.mean(c[0] for c in cards), "clock": st.mean(c[1] for c in cards), "watt": st.mean(c[2] for c in cards),
             "fps": 1000 * len(rows) / sum(r[1] for r in rows), "low": 1000 / st.mean(sorted(r[1] for r in rows)[-max(1, len(rows) // 100):]), "late_calm": sum(x > 25 for x in calm), "late_change": sum(x > 25 for x in change), "lost_change": sum(max(0, x - 16.7) for x in change),
-            "uneven": on_screen([r for r in rows if not r[2]]), "pics": pics, "direct": 100 * sum(r[3] == 1 for r in rows) / len(rows)}
+            "uneven": on_screen([r for r in rows if not r[2]]), "pics": pics, "rec": rec, "direct": 100 * sum(r[3] == 1 for r in rows) / len(rows)}
 
 
 DWM = 2.0                    # % of a core Windows may work more for the picture than without an overlay (1.44.0 beside God of War: 1.0)
@@ -168,7 +204,7 @@ def main(rounds):
     for r in range(rounds):
         order = list(STATES); random.shuffle(order)
         for name in order:
-            n += 1; x = one(name, n, gpu, dwm)
+            n += 1; x = undisturbed(lambda: one(name, n, gpu, dwm), say)
             if x is None:
                 return say("stopped: somebody is back at the PC")
             res[name].append(x); say("%-22s" % name + " ".join("%s %s" % (a, "-" if b is None else "%.1f" % b) for a, b in x.items()))

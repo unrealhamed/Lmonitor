@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import zlib
@@ -340,11 +341,32 @@ print("fine")""")
         finally:
             core.WINDOW, T.QTimer = was, timer
 
-    def test_a_bar_sends_nothing_between_its_numbers(self):
+    def test_no_look_sends_anything_between_its_numbers(self):
         core = open(os.path.join(ROOT, "native", "core", "core.cpp"), encoding="utf-8").read()
-        self.assertIn("lines = (bar && line) || hud;", core)            # only a sliding line goes with the display's beat (dwm.exe: 19 % of a core beside a game)
-        self.assertIn("if (stream && (lines || always) && drawing", core)
+        self.assertIn("lines = game && always &&", core)                # a picture with the display's beat only when a test asks for it (dwm.exe: 19 % of a core beside a game)
+        self.assertIn("bool slides = !beside || sample || always;", core)
+        self.assertIn("bool beside = game || (follow && f == follow);", core)      # also while it loads
+        self.assertEqual(core.count("if (!slides) over["), 2)                      # the bar / dashboard and the graphs
         self.assertIn("always = false;", core)
+
+    def test_no_nvidia_card_is_no_error(self):
+        # every AMD / Intel PC was offered an error report at its first start (found with made-up PCs, 2026-12-29)
+        import lmonitor.engine.readers as R
+
+        class NVMLError_LibraryNotFound(Exception):
+            pass
+
+        def none():
+            raise NVMLError_LibraryNotFound("NVML Shared Library Not Found")
+        said, notes = [], []
+        was = R.pynvml, R.Logger
+        R.pynvml = type("N", (), {"nvmlInit": staticmethod(none)})
+        R.Logger = type("L", (), {"error": staticmethod(lambda *a, **k: said.append(a)), "note": staticmethod(lambda *a: notes.append(a))})
+        try:
+            self.assertFalse(R.GpuReader(None).available)
+        finally:
+            R.pynvml, R.Logger = was
+        self.assertEqual((said, len(notes)), ([], 1))
 
     def test_the_first_page_comes_in_steps(self):
         read = lambda *p: open(os.path.join(ROOT, "lmonitor", "qt", *p), encoding="utf-8").read()
@@ -352,7 +374,7 @@ print("fine")""")
         self.assertIn("once.asynchronous = !begun && win.backPage >= 0 && !win.introOn; begun = true", main)     # only the first page of a window that comes back
         self.assertIn("function came() {\n            once.asynchronous = false", main)
         self.assertIn("!stay.active && !win.beside && content.status === Loader.Ready", main)    # Sessions is not built ahead beside a game
-        self.assertIn("QTimer.singleShot(4000, app, overlays_later)", app)                       # the core draws the overlays
+        self.assertIn('if bridge.hud_hosts or not engine.rootObjects()[0].property("onOverlay"):', app)      # the core draws the overlays: only the Overlay page asks for them
         from lmonitor.qt import app as A
         steps, visible, building = [], [False], [True]
 
@@ -389,6 +411,99 @@ print("fine")""")
             self.assertEqual((steps, t.on), ([10], False))      # the page is there: it ends
         finally:
             A.QTimer = was
+
+    def test_the_window_takes_the_processor_from_the_core(self):
+        """Opening the sensor library cost the opening window 0.7 s of processor time: the core's readings come first, the library later or when a page needs it."""
+        code = ("import sys, time, ctypes, threading; sys.argv += ['--window']\n"
+                "from ctypes import wintypes\nfrom lmonitor import core\nimport lmonitor.engine as E\nfrom lmonitor.engine import winapi as W\n"
+                "core._name = lambda w: 'Local\\\\LmonitorTest127' + w\nassert core.processor() is None\n"
+                "k = ctypes.WinDLL('kernel32'); k.CreateFileMappingW.restype = wintypes.HANDLE; k.CreateFileMappingW.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.LPCWSTR]\n"
+                "k.MapViewOfFile.restype = ctypes.c_void_p; k.MapViewOfFile.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_size_t]\n"
+                "v = (ctypes.c_double * 4).from_address(k.MapViewOfFile(k.CreateFileMappingW(wintypes.HANDLE(-1), None, 4, 0, 32, core._name('Read')), 2, 0, 0, 32))\n"
+                "v[1], v[2], v[3], v[0] = 71.0, float('nan'), 3500.0, time.time()\n"
+                "assert core.processor() == (71.0, None, 3500.0), core.processor()\n"
+                "opened = []; W.LibreHardwareHost._open = lambda s: opened.append(time.time())\n"
+                "h = W.LibreHardwareHost(); r = E.CpuReader(h).read(True, True, True); assert r[:3] == (71.0, None, 3500.0), r\n"
+                "h.enable_extras(soon=False); time.sleep(.3); assert not opened and h.loading\n"
+                "h.enable_extras(); time.sleep(.8); assert opened and not h.loading\n"
+                "opened.clear(); W.LibreHardwareHost.LATER = .2; W.LibreHardwareHost.spare = staticmethod(lambda: True); h = W.LibreHardwareHost(); time.sleep(1.2); assert not opened\n"        # nothing on Home needs it
+                "v[1] = float('nan'); time.sleep(.8); assert opened\n"                                  # no temperature from the core: the library may know why
+                "v[0] = time.time() - 30; assert core.processor() is None\nprint('fine')")
+        r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, env=dict(os.environ, APPDATA=self.dir, LMONITOR_DEV_CTL="x", PYTHONPATH=os.pathsep.join([ROOT, os.path.join(ROOT, "tests", "stubs")])))
+        self.assertIn("fine", r.stdout, r.stderr[-1500:])
+
+    def test_the_battery_from_windows(self):
+        from lmonitor.hardware import battery_native as B
+        i = B._Info(caps=0x80000000, designed=90005, full=65834); st = B._Status(state=1, capacity=52668, voltage=15951, rate=-12500)
+        d = {x[3]: x[4] for x in B.words("B", i, st)}
+        self.assertEqual((d["Designed Capacity"], d["Fully-Charged Capacity"], d["Remaining Capacity"], d["Voltage"], d["Discharge Rate"], round(d["Degradation Level"], 2)), (90005, 65834, 52668, 15.951, 12.5, 26.86))
+        none = B._Status(state=1, capacity=B.UNKNOWN, voltage=B.UNKNOWN, rate=B.UNKNOWN_RATE)
+        self.assertEqual(B.words("B", B._Info(caps=0, designed=B.UNKNOWN, full=0), none), [])        # what it does not know is left out, never 0
+        self.assertEqual([x[3] for x in B.words("B", B._Info(caps=B.RELATIVE, designed=100, full=90), st)], ["Degradation Level", "Voltage"])
+        self.assertIsInstance(B.rows(), list)
+
+    def test_an_nvidia_card_is_left_out_of_the_library(self):
+        """23 MB for readings NVIDIA's own driver gives; the library reads the card only when the driver leaves something out."""
+        import lmonitor.engine as E
+        class Host:
+            gpu_wanted, gpu_known, needed, gpu_hw, loading, added = True, threading.Event(), threading.Event(), None, False, 0
+
+            def add_gpu(self):
+                self.added += 1; self.gpu_wanted = True
+        h = Host(); g = E.GpuReader(h)
+        self.assertTrue(h.gpu_known.is_set())
+        self.assertEqual(h.gpu_wanted, not g.available)
+        g.available, h.gpu_wanted = True, False
+        g._bg = type("B", (), {"runs": 9, "poke": lambda s, *a: None, "stale": lambda s: False})(); g._reader = lambda: g._bg
+        want = dict.fromkeys(("g_use", "g_temp", "g_pow", "g_clk", "g_mem"), True)
+        g._cache = (5, 40, 20.0, 900, (1, 8), 0)
+        for _ in range(9): g.read(want)
+        self.assertEqual(h.added, 0)
+        g._cache = (5, 40, None, 900, (1, 8), 0)
+        for _ in range(9): g.read(want)
+        self.assertEqual(h.added, 1)
+
+    def test_what_windows_says_is_kept(self):
+        """Every opened window asked PowerShell twice for facts that do not change."""
+        import lmonitor.engine as E
+        from lmonitor.engine import appinfo as AI
+        asked = []
+        old = AI.Paths.CFG_DIR
+        AI.Paths.CFG_DIR = self.dir
+
+        class S(E.SystemInfo):
+            @staticmethod
+            def _powershell(script, timeout=12, strict=False):
+                asked.append("PhysicalDisk" in script)
+                return json.dumps([{"DeviceId": "0", "FriendlyName": "D", "Health": "Healthy", "State": "OK", "Media": "SSD", "Bus": "NVMe"}] if asked[-1] else
+                                  {"video": [{"Name": "Card", "DriverVersion": "1", "PNPDeviceID": "P"}], "bdes": [90], "bful": [80]})
+
+        def one(disk="D"):
+            i = S(None, type("G", (), {"available": False})())
+            i.disks = [{"id": "0", "name": disk, "size": 5}]
+            o = i._kept("inventory", i.KEEP)
+            if not o:
+                o = json.loads(i._powershell("x")); i._keep("inventory", o)
+            i._apply_wmi(o); i._physical_disks()
+            return i
+        try:
+            a, b = one(), one()
+            self.assertEqual(asked, [False, True])                                   # the second start asked nothing
+            self.assertEqual((b.gpu_drivers, b.battery_wmi, b.disks[0]["health"]), (a.gpu_drivers, (90.0, 80.0), "Healthy"))
+            one("another drive")
+            self.assertEqual(asked, [False, True] * 2)
+            p = os.path.join(self.dir, S.KEPT_FILE)
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+            d["health"]["t"] -= 3700
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            one("another drive")
+            self.assertEqual(asked, [False, True] * 2 + [True])                      # the health is an hour old at most
+            open(p, "w").write("broken"); one()
+            self.assertEqual(len(asked), 7)
+        finally:
+            AI.Paths.CFG_DIR = old
 
     def test_the_jobs_of_the_core(self):
         code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"

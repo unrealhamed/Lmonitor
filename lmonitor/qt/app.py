@@ -402,12 +402,15 @@ def _run():
                       "The main window still works.")
                 break
     if core.WINDOW:                              # 1.45.0: the core draws the overlays; here only the preview asks for their size, a moment later
-        def overlays_later():
+        def overlays_later():                    # (only the Overlay page needs them)
+            if bridge.hud_hosts or not engine.rootObjects()[0].property("onOverlay"):
+                return
             overlays()
-            if engine.rootObjects()[0].property("onOverlay"):
-                bridge.settingsChanged.emit()
-                bridge.hudStateChanged.emit()
-        QTimer.singleShot(4000, app, overlays_later)
+            bridge.settingsChanged.emit()
+            bridge.hudStateChanged.emit()
+        page = lambda: QTimer.singleShot(1000, app, overlays_later)
+        engine.rootObjects()[0].onOverlayChanged.connect(page)
+        page()
         piecewise(app, engine)
     else:
         overlays()

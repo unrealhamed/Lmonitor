@@ -60,3 +60,4 @@ tools/review/
 docs/history/MIGRATION_PLAN.md
 docs/**/QA_REPORT*.md
 archive/claude-notes/
+_verify/

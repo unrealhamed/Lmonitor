@@ -11,7 +11,7 @@
 //   /helper: everything through LmonitorSensors.exe, as on a PC with other hardware.
 //   /rate MS: how often the bar is read while a game draws. /stream: the older way over a game: lines slide and a picture goes out with every beat of the display (/nostream: slides, no extra pictures). /only60: the stream at 60 a second at most. /steady: /fake with even 60 FPS.
 //   /parts: every 30 s another part of the program rests, in a shuffled order: 0 none, 1 the overlay, 2 the sensors, 3 both, 4 also the recording. With /log: which one costs a game frames? /phase N: only that one, all the time.
-//   /fans N: the sample with N fans.
+//   /fans N: the sample with N fans. /replay FILE: readings from a file instead of the hardware (struct Replay); The game is then always this program, whatever window is in front. /name X: several of them side by side. /texts FILE: writes what each picture of an overlay says (tools/verify).
 //   /fake: made-up frames of the program in front (without administrator). /quit: ends the one that runs.
 #include <winsock2.h>
 #include <windows.h>
@@ -30,10 +30,27 @@ static volatile bool stop_ = false, markWanted = false, dark = false, resting = 
 #define CORE_VERSION "0"
 #endif
  static volatile int warned = -1; static volatile LONG beatWaits = 0; static bool quiet, fake, tests, sample, parts; static int only = -1, sampleFans = 2, rate = 0; static bool steady, stream = true, full = true, always = false; static volatile bool lines = false;      /* lines: a look with a sliding line is on */ static volatile LONG pictures = 0; /* rate: ms between two readings of the bar in a game; pictures: sent to the screen since the last line of /log */ static wchar_t* shotTo = 0; static int lasts = 0;
-static wchar_t dir[MAX_PATH], cfg[MAX_PATH], command[2 * MAX_PATH], gameNow[MAX_PATH] = L"";
+static wchar_t devName[24] = L"Dev"; static wchar_t dir[MAX_PATH], cfg[MAX_PATH], command[2 * MAX_PATH], gameNow[MAX_PATH] = L"";
 enum { DRAW = WM_APP, WARN, TRAY, BEAT, BLOCK };
+// /replay FILE: made-up or recorded readings instead of the hardware's, a line a second, the last one stays ("-" = that sensor gives nothing). Only for tests (/data).
+struct Replay {
+    enum { C_USE, C_TEMP, C_POW, C_CLK, G_USE, G_TEMP, G_HOT, G_POW, G_CLK, VRAM, VRAM_TOTAL, RAM, FAN1, FAN2, MS, N }; float (*row)[N] = 0; int n = 0; double t0 = 0;
+    bool open(const wchar_t* path) { FILE* f = _wfopen(path, L"r"); if (!f) return false; char ln[600]; row = (float(*)[N])calloc(20000, sizeof *row); while (n < 20000 && fgets(ln, sizeof ln, f)) { char* p = strtok(ln, " \r\n"); int i = 0; for (; p && i < N; ++i, p = strtok(0, " \r\n")) row[n][i] = *p == '-' ? NAN : (float)atof(p); if (i == N) ++n; } fclose(f); t0 = secs(); return n > 0; }
+    const float* now() const { int i = int(secs() - t0); return row[i < n ? i : n - 1]; }
+    void take(Gpu& g) const { const float* q = now(); g.use = q[G_USE]; g.temp = q[G_TEMP]; g.hot = q[G_HOT]; g.watt = q[G_POW]; g.clk = q[G_CLK]; g.used = q[VRAM]; g.total = q[VRAM_TOTAL]; }
+    void take(Processor& c) const { const float* q = now(); c.temp = q[C_TEMP]; c.watt = q[C_POW]; c.clk = q[C_CLK]; }
+    void take(FanList& f) const { const float* q = now(); f.n = 0; if (isfinite(q[FAN1])) f.add(L"CPU fan", q[FAN1]); if (isfinite(q[FAN2])) f.add(L"GPU fan", q[FAN2]); }
+    void take(MEMORYSTATUSEX& m) const { m.dwMemoryLoad = DWORD(now()[RAM] + .5); m.ullAvailPhys = ULONG64(m.ullTotalPhys * (1 - now()[RAM] / 100.0)); }
+} static replay; static bool norec = false;      // /norec: no recording, to measure what it costs
+static FILE* textsTo = 0;      // /texts FILE: what each new picture of an overlay says
+static const wchar_t* named(const wchar_t* what) { static wchar_t b[4][64]; static int i; wchar_t* s = b[i++ & 3]; _snwprintf(s, 63, L"Local\\Lmonitor%ls%ls", what, tests ? devName : L""); return s; }
+// the processor's readings for the window (lmonitor/core.py processor()): it need not open the sensor library before its first picture
+static void publish(const Processor& c) {
+    static double* p = 0; static bool tried = false;
+    if (!tried) { tried = true; if (HANDLE m = CreateFileMappingW(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, 32, named(L"Read"))) p = (double*)MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, 32); }
+    if (p) { p[1] = c.temp; p[2] = c.watt; p[3] = c.clk; p[0] = epoch(); }
+}
 static double spent(HANDLE t) { FILETIME a, b, k, u; return GetThreadTimes(t, &a, &b, &k, &u) ? (ft(k) + ft(u)) / 1e4 : 0; }
-static const wchar_t* named(const wchar_t* what) { static wchar_t b[4][64]; static int i; wchar_t* s = b[i++ & 3]; _snwprintf(s, 63, L"Local\\Lmonitor%ls%ls", what, tests ? L"Dev" : L""); return s; }
 static bool window_open() { HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, named(L"Window")); if (m) CloseHandle(m); return m != 0; }
 
 // ---- the settings file: read again when it changed; written here only while no window is open (then the window does it)
@@ -72,6 +89,7 @@ static bool picture_rect(Over& o, RECT* r) { *r = {o.rest.x, o.rest.y, o.rest.x 
 static bool same(const Scene& a, const Scene& b) { return !a.np && !b.np && a.look == b.look && a.turn == b.turn && a.W == b.W && a.H == b.H && a.nt == b.nt && a.ns == b.ns && a.nr == b.nr && a.help == b.help && !memcmp(a.s, b.s, sizeof(Shape) * a.ns) && !memcmp(a.t, b.t, sizeof(Text) * a.nt) && !memcmp(a.r, b.r, sizeof(Ring) * a.nr); }
 static void hand_over(Over& o, const Place& p) {      // the finished scene goes to the window's thread
     static Scene* sent[2] = {}; int i = &o == &over[1]; if (sent[i] && o.look == o.spare->look && !o.fresh && o.state == 2 && same(*o.spare, *sent[i]) && !memcmp(&p, &o.place, sizeof p)) return;
+    if (textsTo) { const Scene& z = *o.spare; fprintf(textsTo, "%.3f %d %d", replay.row ? secs() - replay.t0 : secs(), i, z.look); for (int k = 0; k < z.nt; ++k) { char b[180]; b[WideCharToMultiByte(CP_UTF8, 0, z.t[k].s, -1, b, 179, 0, 0)] = 0; fprintf(textsTo, "|%s", b); } fprintf(textsTo, "\n"); fflush(textsTo); }
     EnterCriticalSection(&view); Scene* s = o.next; o.next = o.spare; o.spare = s; o.look = o.next->look; o.place = p; o.fresh = true; sent[i] = o.next; LeaveCriticalSection(&view);
     if (WaitForSingleObject(moving, 0) != WAIT_OBJECT_0) PostMessageW(win, DRAW, 0, 0);      // something moves: the next beat takes it
 }
@@ -99,23 +117,24 @@ static DWORD WINAPI work(void*) {
         }
         if (follow && frames.on) { if (shown) frames.flush(); double q[4], ms; game = frames.read(follow, q[0], q[2], q[3], ms); if (game) { q[1] = q[0]; if (follow != calmOf) { calm = Calm{}; calmOf = follow; } calm.read(q, t); raw = q[0]; v.fps = calm.shown[0]; v.avg = calm.shown[2]; v.low = calm.shown[3]; v.ms = 1000 / calm.shown[1]; } }
         if (!game) { v.fps = v.avg = v.low = v.ms = raw = NAN; calmOf = 0; } v.game = game; v.reads = frames.on; if (game && !drawing) SetEvent(moving); drawing = game;
-        double slow = shown ? 1.0 : game ? 2.0 : 3.5, quick = rt ? .25 : game && bar ? .5 : slow;
+        bool page = !game && window_open(); double slow = shown || page ? 1.0 : game ? 2.0 : 3.5, quick = rt ? .25 : game && bar ? .5 : slow;
         // the parts the core cannot read itself: the helper, only for those and only while they are wanted
-        bool fansOn = (bar && L.shows("fans") && !L.card) || (hud && L.draws("fans")); static double asked = 0; if (t - asked >= .9) { asked = t; int w = 0; if (!rec.safe && !sample) { if (!gpu.dev || helperAll) w |= Helper::GPU; if ((chip.foreign && rec.more) || helperAll) w |= Helper::CPU; if (fansOn && (!(fans.asus && laptop) || helperAll)) w |= Helper::FANS; } helper.want(w, rt ? .25 : game && bar ? .5 : slow); if (helper.named) { helper.named = false; helper.take(gpu); take_settings(true); } }
-        if (!rests && t - tGpu >= quick - .03) { tGpu = t; if (helper.has & Helper::GPU) helper.take(gpu); else gpu.poll(); if (hud) { looks.hist[Looks::G_TEMP].add(t, gpu.temp); looks.hist[Looks::G_USE].add(t, gpu.use); looks.hist[Looks::G_POW].add(t, gpu.watt); } }
-        if (!rests && t - tCpu >= slow - .03) { tCpu = t; if (helper.has & Helper::CPU) helper.take(chip); else chip.poll(); if (hud) { looks.hist[Looks::C_TEMP].add(t, chip.temp); looks.hist[Looks::C_POW].add(t, chip.watt); } }
-        if (((bar && L.shows("fans") && !L.card) || (hud && L.draws("fans"))) && !rests && t - tFan >= .97) { tFan = t; if (!(helper.has & Helper::FANS) || (!helper.take((FanList&)fans) && t - helper.began > 10)) fans.poll(); if (hud) for (int i = 0; i < fans.n; ++i) looks.hist[Looks::FAN1 + i].add(t, fans.f[i].rpm); }
-        if (t - tSys >= (game && shown ? .5 : slow) - .03) { tSys = t; v.cpu = load_.read(); v.m.dwLength = sizeof v.m; GlobalMemoryStatusEx(&v.m); if (bar && !L.card && (L.shows("n_down") || L.shows("n_up"))) { net.poll(); v.down = net.down; v.up = net.up; } }
-        if (hud && t - tFast >= (rt ? .22 : .97)) { tFast = t; double x = fast.read(); looks.hist[Looks::C_USE].add(t, isfinite(fastWas) && rt ? (x + fastWas) / 2 : x); fastWas = x; MEMORYSTATUSEX m = {sizeof m}; GlobalMemoryStatusEx(&m); looks.hist[Looks::R_USE].add(t, 100.0 * (m.ullTotalPhys - m.ullAvailPhys) / m.ullTotalPhys); }
-        if (t - tAlert >= (shown ? 1.0 : slow) - .03) { tAlert = t; int w = alerts.check(epoch(), chip.temp, all.read(), gpu, v.m.dwMemoryLoad, game && f == follow ? raw : NAN); if (w >= 0) { warned = w; keep_warning(w); PostMessageW(win, WARN, 0, 0); } }
-        if (t - tRec >= 1.97 && !sample && (phase != 4 || !rec.pid)) { tRec = t; rec.step(); }
+        bool fansOn = (bar && L.shows("fans") && !L.card) || (hud && L.draws("fans")); static double asked = 0; if (t - asked >= .9) { asked = t; int w = 0; if (!rec.safe && !sample && !replay.row) { if (!gpu.dev || helperAll) w |= Helper::GPU; if ((chip.foreign && rec.more) || helperAll) w |= Helper::CPU; if (fansOn && (!(fans.asus && laptop) || helperAll)) w |= Helper::FANS; } helper.want(w, rt ? .25 : game && bar ? .5 : slow); if (helper.named) { helper.named = false; helper.take(gpu); take_settings(true); } }
+        if (!rests && t - tGpu >= quick - .03) { tGpu = t; if (replay.row) replay.take(gpu); else if (helper.has & Helper::GPU) helper.take(gpu); else gpu.poll(); if (hud) { looks.hist[Looks::G_TEMP].add(t, gpu.temp); looks.hist[Looks::G_USE].add(t, gpu.use); looks.hist[Looks::G_POW].add(t, gpu.watt); } }
+        if (!rests && t - tCpu >= slow - .03) { tCpu = t; if (replay.row) replay.take(chip); else if (helper.has & Helper::CPU) helper.take(chip); else chip.poll(); publish(chip); if (hud) { looks.hist[Looks::C_TEMP].add(t, chip.temp); looks.hist[Looks::C_POW].add(t, chip.watt); } }
+        if (((bar && L.shows("fans") && !L.card) || (hud && L.draws("fans"))) && !rests && t - tFan >= .97) { tFan = t; if (replay.row) replay.take((FanList&)fans); else if (!(helper.has & Helper::FANS) || (!helper.take((FanList&)fans) && t - helper.began > 10)) fans.poll(); if (hud) for (int i = 0; i < fans.n; ++i) looks.hist[Looks::FAN1 + i].add(t, fans.f[i].rpm); }
+        if (t - tSys >= (game && shown ? .5 : slow) - .03) { tSys = t; v.cpu = load_.read(); v.m.dwLength = sizeof v.m; GlobalMemoryStatusEx(&v.m); if (replay.row) { v.cpu = replay.now()[Replay::C_USE]; replay.take(v.m); } if (bar && !L.card && (L.shows("n_down") || L.shows("n_up"))) { net.poll(); v.down = net.down; v.up = net.up; } }
+        if (hud && t - tFast >= (rt ? .22 : .97)) { tFast = t; double x = fast.read(); if (replay.row) x = replay.now()[Replay::C_USE]; looks.hist[Looks::C_USE].add(t, isfinite(fastWas) && rt ? (x + fastWas) / 2 : x); fastWas = x; MEMORYSTATUSEX m = {sizeof m}; GlobalMemoryStatusEx(&m); if (replay.row) replay.take(m); looks.hist[Looks::R_USE].add(t, 100.0 * (m.ullTotalPhys - m.ullAvailPhys) / m.ullTotalPhys); }
+        if (t - tAlert >= (shown ? 1.0 : slow) - .03) { tAlert = t; int w = alerts.check(epoch(), chip.temp, replay.row ? replay.now()[Replay::C_USE] : all.read(), gpu, v.m.dwMemoryLoad, game && f == follow ? raw : NAN); if (w >= 0) { warned = w; keep_warning(w); PostMessageW(win, WARN, 0, 0); } }
+        if (t - tRec >= 1.97 && !sample && !norec && (phase != 4 || !rec.pid)) { tRec = t; rec.step(); }
         if (markWanted) { markWanted = false; rec.mark(); }
         // Each new picture of an overlay makes a display with a variable refresh rate (G-SYNC, FreeSync) show a frame of the game too early or too late: the game says
         // 60 even FPS and looks laggy (measured, screen_test.py; seen in God of War). A picture now and then does it; an even stream with the display's beat does not.
         // But every such picture makes Windows put the game and the overlay together anew: 20 % of a processor core in dwm.exe beside God of War, and the game drops
         // frames where a scene changes (2026-12-29; without the stream 0.3 %, as without an overlay). So over a game every look changes all it shows together, once a second,
         // and sends nothing in between: the lines and rings of the dashboard and the graphs are read as finely as before, but step instead of slide (Scene::calm).
-        bool slides = !game || sample || always; lines = game && always && ((bar && (L.card || L.graph)) || hud); double every = game ? rate ? rate / 1000.0 : always && !oldWay ? .1 : 1.0 : fmax(.5, L.refresh);
+        bool beside = game || (follow && f == follow);      // also while the game stands on one picture (loading): that is no reason for more pictures
+        bool slides = !beside || sample || always; lines = game && always && ((bar && (L.card || L.graph)) || hud); double every = beside ? rate ? rate / 1000.0 : always && !oldWay ? .1 : 1.0 : fmax(.5, L.refresh);
         if (sample) {                           // OverlaySample: one moment of a game, always the same
             v.game = v.reads = true; v.fps = 144; v.avg = 139; v.low = 118; v.ms = 6.9; v.cpu = 35; v.down = 1.2 * 1048576; v.up = 180 * 1024; gpu.use = 62; gpu.temp = 68; gpu.hot = 79; gpu.watt = 115; gpu.clk = 2310; gpu.used = 5.9; gpu.total = 12; chip.temp = 71; chip.watt = 58; chip.clk = 4200; fans.n = 0; fans.add(L"CPU fan", 2400); fans.add(L"GPU fan", 2700); for (int i = 2; i < sampleFans; ++i) { wchar_t nm[24]; _snwprintf(nm, 23, L"Fan #%d", i); fans.add(nm, 900 + 150 * i); } if (sampleFans == 1) fans.n = 1;
             v.m.ullTotalPhys = 32ull << 30; v.m.ullAvailPhys = ULONG64(22.2 * 1073741824.0); double all_ = 0; static float ms[600]; int n = 0; while (all_ < 2400) { double q = all_ / 2400, x = 6.9 + 1.4 * wave(q * 1.6, .3) + (n % 3 == 0 ? .35 : -.15) + (n == 96 || n == 97 || n == 214 ? 4.2 : 0); ms[n++] = (float)x; all_ += x; } trail.n = 0; double at = t - all_ / 1000; for (int i = 0; i < n; ++i) { at += ms[i] / 1000; trail.add(at, ms[i]); }
@@ -134,8 +153,8 @@ static DWORD WINAPI work(void*) {
             tLog = t; PROCESS_MEMORY_COUNTERS_EX m = {}; m.cb = sizeof m; GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&m, sizeof m); FILETIME x, k, u; GetProcessTimes(GetCurrentProcess(), &x, &x, &k, &u);
             static double seen = 0; static float w[Frames::RING]; int nw = follow ? frames.since(follow, seen, w, Frames::RING) : 0, late = 0; float slowest = 0; if (nw > 10) { static float o[Frames::RING]; memcpy(o, w, nw * sizeof *w); qsort(o, nw, sizeof *o, [](const void* a, const void* b) { float x = *(float*)a, y = *(float*)b; return x < y ? -1 : x > y; }); for (int i = 0; i < nw; ++i) late += w[i] > 1.5f * o[nw / 2]; slowest = o[nw - 1]; }
             fprintf(logf_, "phase %d late %d of %d slowest %.1f ", phase, late, nw, slowest);
-            fprintf(logf_, "%.3f fps %.1f low %.1f g_use %.0f g_temp %.0f c_use %.0f c_temp %.0f c_pow %.1f c_clk %.0f ram %u | bar %d hud %d look %d game %ls private %.1f working %.1f cpu_ms %.1f events %llu etw %u pawn %lx rec %d save_ms %.1f db %d row %lld ui_ms %.0f work_ms %.0f beats %ld gap_ms %.0f way %d gfx %lx pics %ld\n", epoch(), v.fps, v.low, gpu.use, gpu.temp, v.cpu, chip.temp, chip.watt, chip.clk,
-                (unsigned)v.m.dwMemoryLoad, over[0].state, over[1].state, over[0].look, *gameNow ? gameNow : L"-", m.PrivateUsage / 1048576.0, m.WorkingSetSize / 1048576.0, (ft(k) + ft(u)) / 1e4, frames.events, frames.error, (unsigned long)chip.error, rec.pid ? rec.n : -1, rec.saveMs, store.error, rec.id, spent(uiThread), spent(GetCurrentThread()), (long)InterlockedExchange(&beats, 0), gapMost * 1000, over[0].out.direct, (unsigned long)gfx.error, (long)InterlockedExchange(&pictures, 0)); gapMost = 0; if (tests) fflush(logf_);
+            fprintf(logf_, "%.3f fps %.1f low %.1f g_use %.0f g_temp %.0f c_use %.0f c_temp %.0f c_pow %.1f c_clk %.0f ram %u | bar %d hud %d look %d game %ls private %.1f working %.1f cpu_ms %.1f events %llu etw %u pawn %lx rec %d save_ms %.1f db %d row %lld ui_ms %.0f work_ms %.0f beats %ld gap_ms %.0f way %d gfx %lx sent %.3f pics %ld\n", epoch(), v.fps, v.low, gpu.use, gpu.temp, v.cpu, chip.temp, chip.watt, chip.clk,
+                (unsigned)v.m.dwMemoryLoad, over[0].state, over[1].state, over[0].look, *gameNow ? gameNow : L"-", m.PrivateUsage / 1048576.0, m.WorkingSetSize / 1048576.0, (ft(k) + ft(u)) / 1e4, frames.events, frames.error, (unsigned long)chip.error, rec.pid ? rec.n : -1, rec.saveMs, store.error, rec.id, spent(uiThread), spent(GetCurrentThread()), (long)InterlockedExchange(&beats, 0), gapMost * 1000, over[0].out.direct, (unsigned long)gfx.error, sentAt, (long)InterlockedExchange(&pictures, 0)); gapMost = 0; if (tests) fflush(logf_);
         }
         double due = t + (shown ? .5 : rec.pid ? 2.0 : .5 * slow); if (bar) due = fmin(due, game && every > .9 ? t + .25 : tBar + every);      // (the FPS is still read 4 times a second: the number is their average)
         if (hud) due = fmin(due, tHud + hp); double left = due - secs(); HANDLE both[2] = {wake, evChanged}; if (WaitForMultipleObjects(2, both, FALSE, left > .005 ? DWORD(left * 1000) : 5) == WAIT_OBJECT_0 + 1) tCfg = -1e9;      // (the window has written new settings)
@@ -150,7 +169,7 @@ static DWORD WINAPI pace(void*) {
     return 0;
 }
 static DWORD WINAPI pretend(void*) {            // /fake: an uneven 100 FPS of the program in front, a slow picture now and then
-    double t = secs(); int i = 0; while (!stop_) { double ms = steady ? 16.667 : 10 + 2 * sin(i * .11) + (i % 97 == 0 ? 25 : 0); ++i; t += ms / 1000; double w = t - secs(); if (w > 0) Sleep(DWORD(w * 1000)); if (DWORD f = front()) frames.present(f, 1, t, true, 0); } return 0;
+    double t = secs(); int i = 0; while (!stop_) { if (replay.row && !(replay.now()[Replay::MS] > 0)) { Sleep(20); t = secs(); continue; } double ms = replay.row ? replay.now()[Replay::MS] : steady ? 16.667 : 10 + 2 * sin(i * .11) + (i % 97 == 0 ? 25 : 0); ++i; t += ms / 1000; double w = t - secs(); if (w > 0) Sleep(DWORD(w * 1000)); if (DWORD f = front()) frames.present(f, 1, t, true, 0); } return 0;
 }
 
 // Above the game, as in the app (qt/overlay.py): a full-screen game that is "always on top" too puts itself over the bar when it starts.
@@ -181,8 +200,11 @@ static void frame_of(Over& o, Scene& s) {       // while the mouse can take it: 
     s.shape(BOX, 0, 0, s.W, s.H, 0, 0x01000000); double h = y1 - y0 + 6; s.shape(FRAME, x0 - 3, y0 - 3, x1 - x0 + 6, h, fmin(h / 2, 20), 0, 0xff4CC0DB, 2);
 }
 // for /log: pictures a second, the longest wait between two while something moved
+static void lost() {                            // the graphics driver was started again, or there is none: once more, then the older way
+    for (auto& q : over) q.out.close(); gfx.close(); if (logf_) fprintf(logf_, "present: %lx\n", (unsigned long)gfx.error); if (++gfx.fails > 3) { for (auto& q : over) make_window(q, false); } for (auto& q : over) { q.lay.stale = true; q.out.at = q.out.box = {}; }
+}
 static void step(bool beat) {
-    double t = secs(); bool more = false; static double lastBeat = 0; static bool went = false; if (beat) { ++beats; if (went && t - lastBeat > gapMost) gapMost = t - lastBeat; lastBeat = t; }
+    double t = secs(); bool more = false; HMONITOR held = 0; static double lastBeat = 0; static bool went = false; if (beat) { ++beats; if (went && t - lastBeat > gapMost) gapMost = t - lastBeat; lastBeat = t; }
     for (int i = 0; i < 2; ++i) {
         Over& o = over[i]; Over& z = over[1 - i]; bool take = false; static Scene got[2];
         EnterCriticalSection(&view); if (o.fresh && o.next) { Points keep[12]; memcpy(keep, got[i].pts, sizeof keep); int np = o.next->np; memcpy(&got[i], o.next, sizeof(Scene)); memcpy(got[i].pts, keep, sizeof keep); for (int k = 0; k < np; ++k) { got[i].pts[k].n = 0; for (int q = 0; q < o.next->pts[k].n; ++q) got[i].pts[k].add(o.next->pts[k].t[q], o.next->pts[k].v[q]); } o.fresh = false; take = true; } bool calm = look.calm; Place pl = o.place; LeaveCriticalSection(&view);
@@ -204,13 +226,16 @@ static void step(bool beat) {
         if (o.lay.np) InterlockedIncrement(&pictures);
         if (o.out.direct) {
             Layer& y = o.lay; HMONITOR mon = MonitorFromRect(&pl.scr, 2);
-            if (!o.out.show(y.px.p, y.px.step, y.on.W, y.on.H, y.part, y.np, at.x, at.y, alpha, o.state != 2 || o.drag, mon)) {      // the graphics driver was started again, or there is none: once more, then the older way
-                for (auto& q : over) q.out.close(); gfx.close(); if (logf_) fprintf(logf_, "present: %lx\n", (unsigned long)gfx.error); if (++gfx.fails > 3) { for (auto& q : over) make_window(q, false); } for (auto& q : over) { q.lay.stale = true; q.out.at = q.out.box = {}; } more = true;
+            bool later = drawing && y.on.calm && o.state == 2 && !o.drag; if (later) held = mon;
+            if (!o.out.show(y.px.p, y.px.step, y.on.W, y.on.H, y.part, y.np, at.x, at.y, alpha, o.state != 2 || o.drag, mon, later)) { lost(); more = true;
             } else if (gfx.fails && t - o.t < 1 && o.state == 2) gfx.fails = 0;
         } else o.lay.push(o.h, at.x, at.y, alpha); more = more || o.lay.moving;
         if (!IsWindowVisible(o.h)) { ShowWindow(o.h, SW_SHOWNOACTIVATE); raise_(o.h); }
         if (shotTo && o.state == 2) { wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls.%d", shotTo, i); o.lay.save(p); }
     }
+    // Over a game both pictures go out together, at the moment the screen begins a frame of the game: there is room for them until its next one. At any other moment they
+    // take that frame's place on a G-SYNC / FreeSync display (2026-12-29: 22 % of the frames within .1 s of a picture stood too short or long, now 8 %; bench: tools/verify/effect.py)
+    if (held && (over[0].out.waits || over[1].out.waits)) { refresh.wait(held); for (auto& o : over) if (!o.out.send()) { lost(); more = true; break; } }
     went = more; if (more) SetEvent(moving); else ResetEvent(moving);
 }
 // ---- dragging: only while Lmonitor's own window is in front. In a game the mouse always goes through.
@@ -354,14 +379,15 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     _snwprintf(command, 2 * MAX_PATH - 1, L"\"%ls\\Lmonitor.exe\" --window", here); DWORD k = GetEnvironmentVariableW(L"APPDATA", dir, MAX_PATH - 40); if (!k) return 1;
     for (int i = 1; i < n; ++i) {
         auto is = [&](const wchar_t* s) { return !wcscmp(arg[i], s); }; bool more = i + 1 < n;
-        if (is(L"--startup")) startup = true; else if (is(L"/quit")) quit = true; else if (is(L"/quiet")) quiet = true; else if (is(L"/fake")) fake = anyGame = true; else if (is(L"/sample")) sample = true; else if (is(L"/fans") && more) sampleFans = _wtoi(arg[++i]); else if (is(L"/old")) oldWay = true; else if (is(L"/steady")) steady = true; else if (is(L"/nostream")) { stream = false; always = true; } else if (is(L"/stream")) always = true; else if (is(L"/only60")) full = false; else if (is(L"/rate") && more) rate = _wtoi(arg[++i]); else if (is(L"/helper")) helperAll = true; else if (is(L"/hard")) gfx.warp = false; else if (is(L"/parts")) parts = true; else if (is(L"/phase") && more) only = _wtoi(arg[++i]);
+        if (is(L"--startup")) startup = true; else if (is(L"/quit")) quit = true; else if (is(L"/quiet")) quiet = true; else if (is(L"/fake")) fake = anyGame = true; else if (is(L"/sample")) sample = true; else if (is(L"/fans") && more) sampleFans = _wtoi(arg[++i]); else if (is(L"/old")) oldWay = true; else if (is(L"/steady")) steady = true; else if (is(L"/norec")) norec = true; else if (is(L"/nostream")) { stream = false; always = true; } else if (is(L"/stream")) always = true; else if (is(L"/only60")) full = false; else if (is(L"/rate") && more) rate = _wtoi(arg[++i]); else if (is(L"/helper")) helperAll = true; else if (is(L"/hard")) gfx.warp = false; else if (is(L"/parts")) parts = true; else if (is(L"/phase") && more) only = _wtoi(arg[++i]);
         else if (is(L"/data") && more) { wcsncpy(dir, arg[++i], MAX_PATH - 40); tests = true; SetEnvironmentVariableW(L"APPDATA", dir); wchar_t ctl[MAX_PATH]; _snwprintf(ctl, MAX_PATH - 1, L"%ls\\ctl.txt", dir); if (!GetEnvironmentVariableW(L"LMONITOR_DEV_CTL", 0, 0)) SetEnvironmentVariableW(L"LMONITOR_DEV_CTL", ctl); } else if (is(L"/window") && more) wcsncpy(command, arg[++i], 2 * MAX_PATH - 1);
+        else if (is(L"/replay") && more) { if (!replay.open(arg[++i])) return 3; pinned = GetCurrentProcessId(); } else if (is(L"/name") && more) wcsncpy(devName, arg[++i], 23); else if (is(L"/texts") && more) textsTo = _wfopen(arg[++i], L"w");
         else if (is(L"/log") && more) logf_ = _wfopen(arg[++i], L"w"); else if (is(L"/for") && more) lasts = _wtoi(arg[++i]); else if (is(L"/shot") && more) shotTo = arg[++i];
     }
-    if ((fake || sample) && !tests) return 2;               // made-up numbers never go into the real sessions
+    if ((fake || sample || replay.row) && !tests) return 2;               // made-up numbers never go into the real sessions
     wcscat(dir, L"\\Lmonitor"); CreateDirectoryW(dir, 0); _snwprintf(cfg, MAX_PATH - 1, L"%ls\\settings.json", dir);
     evKey = CreateEventW(0, FALSE, FALSE, named(L"Key")); evSmall = CreateEventW(0, FALSE, FALSE, named(L"Small")); evShow = CreateEventW(0, FALSE, FALSE, named(L"Show")); evLook = CreateEventW(0, FALSE, FALSE, named(L"Look")); evPlace = CreateEventW(0, FALSE, FALSE, named(L"Place")); evSlow = CreateEventW(0, FALSE, FALSE, named(L"Slow")); evQuit = CreateEventW(0, FALSE, FALSE, named(L"End")); evOpen = CreateEventW(0, FALSE, FALSE, named(L"Open")); evForget = CreateEventW(0, FALSE, FALSE, named(L"Forget")); evChanged = CreateEventW(0, FALSE, FALSE, named(L"Changed")); evBye = CreateEventW(0, FALSE, FALSE, named(L"Quit"));
-    oneMutex = CreateMutexW(0, FALSE, tests ? L"LmonitorCoreDev" : L"LmonitorOverlay");      // the name the app without a core uses: only one of them records and draws
+    wchar_t one[48]; _snwprintf(one, 47, L"LmonitorCore%ls", devName); oneMutex = CreateMutexW(0, FALSE, tests ? one : L"LmonitorOverlay");      // the name the app without a core uses: only one of them records and draws
     if (GetLastError() == ERROR_ALREADY_EXISTS) { if (quit) SetEvent(evQuit); else if (!startup) SetEvent(evOpen); return 0; }
     if (!tests && !quit) {                      // opened by hand without administrator: Lmonitor.exe asks for it and starts this again
         HANDLE tk = 0; TOKEN_ELEVATION el = {}; DWORD z = 0; if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tk)) { GetTokenInformation(tk, TokenElevation, &el, sizeof el, &z); CloseHandle(tk); }

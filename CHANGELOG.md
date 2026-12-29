@@ -8,12 +8,14 @@ What changed in each version of Lmonitor, newest first, in short.
 - A game started while Lmonitor was minimized no longer runs with a slow graphics card. The unseen window still held the card, and NVIDIA's driver left the game at a third of its clock (780 instead of 2355 MHz in God of War). Made small, the window now ends after 3 seconds; its button stays in the taskbar and opens the same page again, scrolled the same. A click on it shows the window's frame at once, its content follows when it is loaded
 - The overlay's numbers no longer stand still, or show a far too low FPS for a moment, when a game keeps the processor cores busy
 - The window comes up faster and with less work: its frame and sidebar first, the page right after, and what is rarely needed only when it is needed
+- Opening the window takes less from the processor than in 1.44.0: it takes the processor's readings from the part that is always on, and no longer opens the sensor library or asks Windows for the same facts at every start. Together with the part that is always on it needs about as much memory as 1.44.0 while it is open
 - Home stands still while a game runs behind it (its numbers go on), so it takes less from the game
 - PC check and "Why is my PC slow?" say when Windows' Energy saver is on. It can stay on with the charger in, and then holds the processor back in games
 - A closed window ends at once instead of waiting for its sensors, so it can be opened again right away
 - Behind a full-screen game an open window now stands still: it read every sensor a second time
 - What limited a game is worked out when you open Lmonitor, not while you play
-- Simple and Custom overlay over a game: the numbers change together, once a second, and nothing is drawn in between. Windows' own work for showing the game stays as low as without an overlay (measured beside God of War). The dashboard and the graphs, whose lines slide, still send a picture with every refresh of the display, which costs Windows about a fifth of a processor core
+- Every overlay over a game, also the dashboard and the graphs: all of it changes together, once a second, and nothing is drawn in between, also while the game loads. Windows' own work for showing the game stays about as low as without an overlay (the bar measured beside God of War, all looks beside a stand-in game). On a G-SYNC / FreeSync display an overlay's new picture now goes out at the moment the display begins a frame, so it no longer takes the place of a frame of the game (measured beside a stand-in game). Outside a game lines and rings still slide
+- On a PC without an NVIDIA card Lmonitor no longer offers to report an error: a missing NVIDIA driver is normal there
 - Another look of the overlay comes at once
 - The overlay no longer flashes in strong blue and green while it appears
 - A session goes on when Lmonitor itself was closed for less than five minutes

@@ -37,6 +37,8 @@ class Backend:
     def __init__(self):
         self.settings = Settings()
         self.host = LibreHardwareHost()
+        # Home needs the library for a mainboard's fans; an ASUS laptop's come from its own driver, its battery and drives from Windows
+        self.host.spare = lambda: (self._layout or {}).get("kind") == "laptop" and bool(Backend._asus_fans)
         self.cpu = CpuReader(self.host)
         self.gpu = GpuReader(self.host)
         self.memory = MemoryReader()
@@ -281,7 +283,7 @@ class Backend:
         Runs on the sampler thread (the sensor library may be loaded here the first time)."""
         tel, s = self.telemetry, self.telemetry.snap
         try:
-            self.host.enable_extras()               # drive / board / battery sensors
+            self.host.enable_extras(soon=False)     # drive / board / battery sensors
         except Exception:
             Logger.error("your pc: extras")
         sens = tel.sensors.read()
@@ -779,6 +781,7 @@ class Backend:
 
     def cooling_start(self, name, kind, endless=False, tags=()):
         """A new test with the conditions of this moment (1.41.1: it ends by itself, or `endless`)."""
+        self.host.needed.set()                  # the parts' own heat limits
         return self.cooling_test.start(name, kind, endless=endless, smart=not endless, cond=self.precheck.state(), tags=tags)
 
     def cooling_due(self, now=None):

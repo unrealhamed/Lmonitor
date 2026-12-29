@@ -6,11 +6,13 @@ import json
 import os
 import threading
 import time
+
+import psutil
 try:
     import pynvml
 except Exception:
     pynvml = None
-from lmonitor.engine.base import Logger, powershell
+from lmonitor.engine.base import Logger, Paths, powershell
 
 
 class WhatsNew:
@@ -181,7 +183,8 @@ class SystemInfo:
         # 1.40.4: one PowerShell for the rest (graphics drivers, drive paths, battery capacity)
         # instead of six one after another - each one starts PowerShell again (seconds on older PCs)
         try:
-            out = self._powershell(
+            o = self._kept("inventory", self.KEEP)
+            out = None if o else self._powershell(
                 "$o=@{};"
                 "$o.video=@(Get-CimInstance Win32_VideoController -EA SilentlyContinue | Select-Object Name,DriverVersion,PNPDeviceID);"
                 "$o.dd=@(Get-CimInstance Win32_DiskDrive -EA SilentlyContinue | Select-Object Index,PNPDeviceID);"
@@ -196,17 +199,50 @@ class SystemInfo:
                 "if($b){$o.bdes=@([double]$b.DesignCapacity);$o.bful=@([double]$b.FullChargeCapacity)};"
                 "Remove-Item $f -Force -EA SilentlyContinue}};"
                 "$o | ConvertTo-Json -Compress -Depth 3", 40)
-            self._apply_wmi(json.loads(out) if out else {})
+            if out:
+                o = json.loads(out)
+                self._keep("inventory", o)
+            self._apply_wmi(o or {})
         except Exception:
             Logger.error("system info: windows inventory")
         self.ready = True
         # the health Windows reports (and the drives themselves when the drivers did not answer):
         # after the window has what it needs, with time for the storage service to start
         try:
-            time.sleep(0 if not self.disks else 8)
+            time.sleep(0 if not self.disks or self._kept("health", self.KEEP_HEALTH) else 8)
             self._physical_disks()
         except Exception:
             Logger.error("system info: physical disks")
+
+    # 1.45.0: the window opens and ends often, and each start asked PowerShell for the same facts (two starts of it, 1 s of processor time). They are kept
+    # until Windows starts again, a drive or the graphics driver changes, or they are too old: the parts for a day, the drives' health for an hour.
+    KEEP, KEEP_HEALTH, KEPT_FILE = 86400, 3600, "windows_facts.json"
+
+    def _mark(self):
+        return [round(psutil.boot_time() / 300), self.nvidia_driver, self.windows, [[str(d.get("id")), str(d.get("name")), d.get("size")] for d in self.disks]]
+
+    def _kept(self, what, secs):
+        try:
+            with open(os.path.join(Paths.CFG_DIR, self.KEPT_FILE), encoding="utf-8") as f:
+                d = json.load(f)[what]
+            return d["facts"] if d["mark"] == self._mark() and 0 <= time.time() - d["t"] < secs else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _keep(self, what, facts):
+        p = os.path.join(Paths.CFG_DIR, self.KEPT_FILE)
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            d = {}
+        try:
+            d = dict(d if isinstance(d, dict) else {}, **{what: {"t": time.time(), "mark": self._mark(), "facts": facts}})
+            with open(p + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            os.replace(p + ".tmp", p)
+        except (OSError, TypeError):
+            pass
 
     def _apply_wmi(self, o):
         def lst(x):
@@ -228,8 +264,8 @@ class SystemInfo:
     def _physical_disks(self):
         """Get-PhysicalDisk: health and state for the drives the drivers gave; when they gave none,
         the drives themselves (and their letters), as before 1.40.4."""
-        rows = []
-        for d in self._json_t(
+        rows, kept = [], self._kept("health", self.KEEP_HEALTH) if self.disks else None
+        for d in kept or self._json_t(
                 "Get-PhysicalDisk | Select-Object DeviceId,FriendlyName,"
                 "@{n='Media';e={\"$($_.MediaType)\"}},"
                 "@{n='Bus';e={\"$($_.BusType)\"}},"
@@ -245,6 +281,9 @@ class SystemInfo:
                 "health": str(d.get("Health") or ""), "state": str(d.get("State") or ""),
                 "size": d.get("Size"), "spindle": d.get("SpindleSpeed"), "wear": d.get("Wear"),
                 "pnp": getattr(self, "_pnp", {}).get(str(d.get("DeviceId")), "")})
+        if rows and not kept:
+            self._keep("health", [{"DeviceId": r["id"], "FriendlyName": r["name"], "Media": r["media"], "Bus": r["bus"], "Health": r["health"], "State": r["state"],
+                                   "Size": r["size"], "SpindleSpeed": r["spindle"], "Wear": r["wear"]} for r in rows])
         if not self.disks:
             self.disks = rows
             if not self.letter_disk:

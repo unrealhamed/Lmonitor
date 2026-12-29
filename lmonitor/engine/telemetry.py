@@ -302,6 +302,7 @@ class Telemetry:
         return "n/a" if self.info.ready else "reading..."
 
     def rows_system(self):
+        self.host.enable_extras()               # the mainboard's name
         inf, h = self.info, self.host
         gpus = inf.gpu_drivers or ([(pretty_name(self.gpu.display_name()), "")]
                                    if self.gpu.display_name() else [])

@@ -20,7 +20,8 @@
 static inline double secs() { static LARGE_INTEGER f; LARGE_INTEGER q; if (!f.QuadPart) QueryPerformanceFrequency(&f); QueryPerformanceCounter(&q); return double(q.QuadPart) / double(f.QuadPart); }
 static inline ULONGLONG ft(const FILETIME& f) { return ((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime; }
 static inline double epoch() { FILETIME f; GetSystemTimePreciseAsFileTime(&f); return ft(f) / 1e7 - 11644473600.0; }
-static inline DWORD front() { DWORD p = 0; GetWindowThreadProcessId(GetForegroundWindow(), &p); return p; }
+static DWORD pinned = 0;      // (tests: always this program)
+static inline DWORD front() { if (pinned) return pinned; DWORD p = 0; GetWindowThreadProcessId(GetForegroundWindow(), &p); return p; }
 static inline bool exe_of(DWORD pid, wchar_t* name, int n) {             // "Game.exe", as the file is written
     wchar_t path[MAX_PATH]; DWORD k = MAX_PATH; name[0] = 0;
     HANDLE h = pid ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) : 0; if (!h) return false;

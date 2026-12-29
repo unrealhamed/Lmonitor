@@ -212,6 +212,12 @@ class SensorReader:
             rpms = getattr(self.gpu, "fan_rpms", ()) or ()
             for i, r in enumerate(rpms):
                 out.append(("GpuNvidia", name, "Fan", "GPU Fan" + (" %d" % (i + 1) if len(rpms) > 1 else ""), float(r)))
+        if not hardware and getattr(h, "loading", False):       # the library is not open (yet): the battery from Windows itself
+            try:
+                from lmonitor.hardware import battery_native
+                out += battery_native.rows()
+            except Exception:
+                Logger.error("battery")
         for hw in hardware:
             try:
                 hw.Update()

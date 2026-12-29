@@ -16,6 +16,7 @@ try:
     import pynvml
 except Exception:
     pynvml = None
+from lmonitor import core
 from lmonitor.engine.base import Hud, Logger, OEM, Paths, sys32
 from lmonitor.engine.winapi import HW_LOCK, WinApi
 
@@ -167,6 +168,9 @@ class CpuReader:
                     c = sum(vals) / len(vals) if vals else None
             except Exception:                        # the library was just closed (safe mode)
                 t = p = c = None
+        if h.cpu_hw is None and getattr(h, "loading", False):      # the library is not open yet: the core beside the window knows them
+            ct, cp, cc = core.processor() or (None, None, None)
+            t, p, c = ct if want_t else None, cp if want_p else None, cc if want_c else None
         if t is not None or p is not None:
             self.seen = True
         if want_c and c is None:  # no sensor: use what Windows reports
@@ -195,8 +199,17 @@ class GpuReader:
                 self.name = (n.decode() if isinstance(n, bytes) else str(n)).lower()
                 self.available = True
                 atexit.register(lambda: pynvml.nvmlShutdown())
-            except Exception:
-                Logger.error("init NVML")
+            except Exception as e:
+                # no NVIDIA card or driver: normal on an AMD / Intel PC, no fault to report (1.45.0; before, everybody there was offered an error report)
+                if type(e).__name__ in ("NVMLError_LibraryNotFound", "NVMLError_DriverNotLoaded", "NVMLError_GpuNotFound", "NVMLError_NotFound"):
+                    Logger.note("graphics card", "no NVIDIA driver here")
+                else:
+                    Logger.error("init NVML")
+        if hasattr(host, "gpu_known"):
+            host.gpu_wanted = not self.available
+            if not self.available:
+                host.needed.set()           # this card is read through the sensor library: at once
+            host.gpu_known.set()
 
     def _q(self, fn, *args):
         try:
@@ -261,6 +274,7 @@ class GpuReader:
     THERMAL_BITS = 0x20 | 0x40                        # SW / HW thermal slowdown (NVML)
     power_limit = None      # NVIDIA: the clock is held down by the power limit (None = unknown)
     POWER_BITS = 0x04 | 0x80                          # SW power cap / HW power brake (NVML)
+    _gaps = 0
     _lhm = False                                      # the sensor library is needed too
     fan_rpms = ()                                     # NVIDIA: each fan's RPM (NVML), () = none reported
 
@@ -373,6 +387,12 @@ class GpuReader:
             clk = c if want["g_clk"] else None
             mem = m if want["g_mem"] else None
         h = self.host
+        if self.available and h.gpu_hw is None and not getattr(h, "gpu_wanted", True):       # what the driver leaves out for a while: the library may know it
+            lost = not self.stale and self._bg.runs > 3 and (use is None and want["g_use"] or temp is None and want["g_temp"] or pw is None and want["g_pow"]
+                                                             or clk is None and want["g_clk"] or mem is None and want["g_mem"])
+            self._gaps = self._gaps + 1 if lost else 0
+            if self._gaps > 5:
+                h.add_gpu()
         if h.gpu_hw is not None and not (nvml_only and self.available):
             gaps = ((want["g_use"] and use is None)
                     or (want["g_temp"] and temp is None)

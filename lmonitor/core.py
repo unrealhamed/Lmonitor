@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import threading
+import time
 from ctypes import wintypes
 
 WINDOW = "--window" in sys.argv
@@ -76,6 +77,31 @@ def tell(what):
         h = _told[what] = _told.get(what) or k.CreateEventW(None, False, False, _name(what))
         if h:
             k.SetEvent(h)
+
+
+_read = [None, None]              # what processor() keeps open
+
+
+def processor(fresh=6.0):
+    """The processor's readings the core took last: (°C, W, MHz), each None when it has none; None = no core, or nothing new for so many seconds."""
+    if not WINDOW:
+        return None
+    try:
+        if _read[1] is None:
+            k = ctypes.WinDLL("kernel32")
+            k.OpenFileMappingW.restype = wintypes.HANDLE
+            k.OpenFileMappingW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+            k.MapViewOfFile.restype = ctypes.c_void_p
+            k.MapViewOfFile.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_size_t]
+            _read[0] = _read[0] or k.OpenFileMappingW(4, False, _name("Read"))
+            at = k.MapViewOfFile(_read[0], 4, 0, 0, 32) if _read[0] else None
+            if not at:
+                return None
+            _read[1] = (ctypes.c_double * 4).from_address(at)
+        t, *v = _read[1]
+        return tuple(x if x > 0 else None for x in v) if 0 <= time.time() - t + 1 <= fresh + 1 else None      # (not a number: x > 0 is False)
+    except OSError:
+        return None
 
 
 class Watching:

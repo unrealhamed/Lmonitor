@@ -4,6 +4,7 @@ signed installer quickly and the same way every time.
 usage (from the project folder):
   python tools/dev.py test [test_phase79.py ...]   run some tests (or all), with a throw-away settings
                                                    folder - never the real %APPDATA%\\Lmonitor
+  python tools/dev.py verify [--quick]             everything a program can check + an HTML report (tools/verify/README.md)
   python tools/dev.py check                        compile every file + look for names an engine part
                                                    uses but does not import (they fail only when run)
   python tools/dev.py run [--fa]                   open Lmonitor from the source, without admin rights,
@@ -346,7 +347,8 @@ def main(argv):
         return 2
     cmd, args = argv[0], argv[1:]
     return {"test": lambda: cmd_test(args), "check": cmd_check, "run": lambda: cmd_run(args),
-            "shot": lambda: cmd_shot(args), "ui": lambda: cmd_ui(args), "smoke": lambda: cmd_smoke(args), "release": lambda: cmd_release(args)}.get(cmd, lambda: (print(__doc__), 2)[1])()
+            "shot": lambda: cmd_shot(args), "ui": lambda: cmd_ui(args), "smoke": lambda: cmd_smoke(args), "release": lambda: cmd_release(args),
+            "verify": lambda: subprocess.call([PY, os.path.join(ROOT, "tools", "verify", "run.py")] + args, cwd=ROOT)}.get(cmd, lambda: (print(__doc__), 2)[1])()
 
 
 if __name__ == "__main__":

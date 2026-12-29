@@ -25,9 +25,22 @@ struct Gfx {                                    // one device for both overlays,
 };
 static Gfx gfx;
 
+struct Refresh {                                // when the screen begins a new picture: asked from Windows' kernel, no graphics driver is loaded for it
+    struct Open { HDC dc; UINT card; LUID id; UINT out; } o = {}; struct Wait { UINT card, dev, out; }; HMONITOR on = 0;
+    template <class F> static F fn(const char* n) { return (F)GetProcAddress(GetModuleHandleW(L"gdi32.dll"), n); }
+    void close() { static auto f = fn<LONG(APIENTRY*)(const UINT*)>("D3DKMTCloseAdapter"); if (o.card && f) f(&o.card); o = {}; on = 0; }
+    bool wait(HMONITOR mon) {
+        static auto open = fn<LONG(APIENTRY*)(Open*)>("D3DKMTOpenAdapterFromHdc"); static auto next = fn<LONG(APIENTRY*)(const Wait*)>("D3DKMTWaitForVerticalBlankEvent"); if (!open || !next) return false;
+        if (on != mon) { close(); MONITORINFOEXW i = {}; i.cbSize = sizeof i; if (!GetMonitorInfoW(mon, &i)) return false; o.dc = CreateDCW(i.szDevice, i.szDevice, 0, 0); bool ok = o.dc && open(&o) >= 0; if (o.dc) DeleteDC(o.dc); if (!ok) { o = {}; return false; } on = mon; }
+        Wait w = {o.card, 0, o.out}; if (next(&w) >= 0) return true; close(); return false;
+    }
+};
+static Refresh refresh; static double sentAt = 0;
+static double qpc_ms() { static LARGE_INTEGER f; if (!f.QuadPart) QueryPerformanceFrequency(&f); LARGE_INTEGER q; QueryPerformanceCounter(&q); return q.QuadPart * 1000.0 / f.QuadPart; }
+
 struct Screen {                                 // one overlay window's way to the screen
-    HWND h = 0; bool direct = false; IDXGISwapChain1* chain = 0; IDCompositionTarget* target = 0; IDCompositionVisual* visual = 0; int W = 0, H = 0; RECT at = {}, box = {}, was[24] = {}; int nw = 0;      // at: the window; box: the picture inside it; W, H: the chain
-    void close() { Gfx::drop(visual); Gfx::drop(target); Gfx::drop(chain); W = H = 0; }
+    HWND h = 0; bool direct = false; IDXGISwapChain1* chain = 0; IDCompositionTarget* target = 0; IDCompositionVisual* visual = 0; int W = 0, H = 0; RECT at = {}, box = {}, was[24] = {}; int nw = 0; bool waits = false, whole = false;      // at: the window; box: the picture inside it; W, H: the chain
+    void close() { Gfx::drop(visual); Gfx::drop(target); Gfx::drop(chain); W = H = 0; waits = false; }
     bool room(int w, int k, HMONITOR mon) {
         if (!gfx.open(mon)) return false; if (chain && w <= W && k <= H) return true;
         if (chain) { gfx.ctx->ClearState(); W = w > W ? w : W; H = k > H ? k : H; return SUCCEEDED(gfx.error = chain->ResizeBuffers(0, W, H, DXGI_FORMAT_UNKNOWN, 0)); }
@@ -45,8 +58,8 @@ struct Screen {                                 // one overlay window's way to t
         }
         gfx.ctx->UpdateSubresource(t, 0, &to, from, row * 4, 0);
     }
-    // px: premultiplied pixels of w x k, `step` in a row; d[nd]: the pieces that changed; (x, y): its place on the screen; alpha: 0..255 of the whole. false: this way does not work any more
-    bool show(const unsigned* px, int step, int w, int k, const RECT* d, int nd, int x, int y, int alpha, bool travels, HMONITOR mon) {
+    // px: premultiplied pixels of w x k, `step` in a row; d[nd]: the pieces that changed; (x, y): its place on the screen; alpha: 0..255 of the whole; later: it goes out with send(). false: this way does not work any more
+    bool show(const unsigned* px, int step, int w, int k, const RECT* d, int nd, int x, int y, int alpha, bool travels, HMONITOR mon, bool later = false) {
         // The window is a little wider than the picture. A picture that grows by a digit then moves inside it, in one piece with its pixels; moving and resizing a window comes a refresh earlier or later than its picture.
         RECT want = {x, y, x + w, y + k}; bool fits = want.left >= at.left && want.right <= at.right && want.top >= at.top && want.bottom <= at.bottom && at.right - at.left <= w + 320 && at.bottom - at.top <= k + 40, fresh = !chain, all = fresh;
         if (travels && box.right - box.left == w && box.bottom - box.top == k && at.right > at.left) { OffsetRect(&at, x - box.left - at.left, y - box.top - at.top); SetWindowPos(h, 0, at.left, at.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER); }
@@ -59,6 +72,10 @@ struct Screen {                                 // one overlay window's way to t
         RECT now[24]; int nn = 0; if (all || nd > 24) { now[nn++] = {0, 0, W, H}; all = true; } else for (int i = 0; i < nd; ++i) { RECT q = {d[i].left + ox, d[i].top + oy, d[i].right + ox, d[i].bottom + oy}; if (q.right > W) q.right = W; if (q.bottom > H) q.bottom = H; if (q.left < 0) q.left = 0; if (q.top < 0) q.top = 0; if (q.right > q.left && q.bottom > q.top) now[nn++] = q; }
         for (int i = 0; i < nn; ++i) put(t, now[i], px, step, w, k, ox, oy, alpha); if (!all) for (int i = 0; i < nw; ++i) { bool in = false; for (int j = 0; j < nn; ++j) in = in || (now[j].left <= was[i].left && now[j].top <= was[i].top && now[j].right >= was[i].right && now[j].bottom >= was[i].bottom); if (!in) put(t, was[i], px, step, w, k, ox, oy, alpha); }
         memcpy(was, now, sizeof(RECT) * nn); nw = nn; t->Release(); if (!nn) return true;
-        DXGI_PRESENT_PARAMETERS p = {}; p.DirtyRectsCount = all ? 0 : nn; p.pDirtyRects = all ? 0 : now; gfx.error = chain->Present1(0, 0, &p); if (FAILED(gfx.error)) return false; return true;
+        whole = all; waits = true; if (later) { gfx.ctx->Flush(); return true; } return send();
+    }
+    bool send() {
+        if (!waits) return true; waits = false; DXGI_PRESENT_PARAMETERS p = {}; p.DirtyRectsCount = whole ? 0 : nw; p.pDirtyRects = whole ? 0 : was;
+        sentAt = qpc_ms(); return SUCCEEDED(gfx.error = chain->Present1(0, 0, &p));
     }
 };

@@ -13,6 +13,7 @@ import time
 import uuid
 from ctypes import wintypes
 import psutil
+from lmonitor import core
 from lmonitor.engine.base import Logger, Paths, sys32
 
 
@@ -450,6 +451,9 @@ class LibreHardwareHost:
         # took ~0.55 s on the window's thread before the window could appear; until it is open
         # every reader sees "not loaded yet" - the same state as anti-cheat safe mode.
         self.loading = True
+        self.needed = threading.Event()
+        # 1.45.0: a card that NVIDIA's driver reads itself is left out of the library (23 MB, and never asked): GpuReader says so, or calls add_gpu() later
+        self.gpu_wanted, self.gpu_known = True, threading.Event()
         if getattr(LibreHardwareHost, "SYNC", False):
             self._open_now()
         else:
@@ -457,7 +461,20 @@ class LibreHardwareHost:
 
     SYNC = False            # tests: open on the calling thread
 
+    loading, gpu_wanted, gpu_known, needed = False, True, None, threading.Event()
+    LATER = 5.0             # s
+    spare = staticmethod(lambda: False)
+
     def _open_now(self):
+        # 1.45.0, the window beside the core: opening the library takes 0.7 s of processor time, just while the window is being made. The core has the
+        # processor's readings (CpuReader.read takes them), so the library comes when the page stands, or as soon as somebody needs it - and where it
+        # has nothing for Home that is not read without it (spare), only then: it takes 30 MB.
+        began = time.monotonic()
+        while core.WINDOW and core.processor() and not self.needed.wait(.5):
+            if time.monotonic() - began > self.LATER and not (core.processor() or (None,))[0]:
+                break                       # (no temperature from the core either: the library may say why)
+            if time.monotonic() - began > self.LATER and not self.spare():
+                break
         try:
             with HW_LOCK:
                 if not self.suspended:
@@ -510,22 +527,46 @@ class LibreHardwareHost:
         self.computer = Computer()
         # The library looks for Intel graphics only when the processor is on already. Beside an AMD / NVIDIA card nobody reads
         # those, and their driver takes 28 MB: so the graphics card first, then the processor (1.44.0).
-        self.computer.IsGpuEnabled = True
+        if self.gpu_known is not None and not self.SYNC:
+            self.gpu_known.wait(3)
+        self.computer.IsGpuEnabled = self.gpu_wanted
         self.computer.Open()
         self.computer.IsCpuEnabled = True
-        if not any(hw.HardwareType.ToString().startswith("Gpu") for hw in self.computer.Hardware):
+        if self.gpu_wanted and not any(hw.HardwareType.ToString().startswith("Gpu") for hw in self.computer.Hardware):
             self.computer.IsGpuEnabled = False           # only Intel graphics, or none: look again, now with the processor on
             self.computer.IsGpuEnabled = True
         for hw in self.computer.Hardware:
             kind = hw.HardwareType.ToString()
             if kind == "Cpu" and self.cpu_hw is None:
                 self._map_cpu(hw)
-            elif kind.startswith("Gpu"):  # prefer a discrete GPU over Intel iGPU
+        self._find_gpu()
+
+    def _find_gpu(self):
+        for hw in self.computer.Hardware:
+            kind = hw.HardwareType.ToString()
+            if kind.startswith("Gpu"):  # prefer a discrete GPU over Intel iGPU
                 if self.gpu_hw is None or (self.gpu_type.endswith("Intel")
                                            and not kind.endswith("Intel")):
                     self.gpu_hw, self.gpu_type = hw, kind
         if self.gpu_hw is not None:
             self._map_gpu(self.gpu_hw)
+
+    def add_gpu(self):
+        """NVIDIA's driver does not give everything: the library reads the card too, from now on (on a thread of its own)."""
+        if self.gpu_wanted:
+            return
+        self.gpu_wanted = True
+
+        def work():
+            try:
+                with HW_LOCK:
+                    if self.computer is not None:
+                        self.computer.IsGpuEnabled = True
+                        self._find_gpu()
+            except Exception:
+                Logger.error("gpu sensor library")
+        self.needed.set()
+        threading.Thread(target=work, name="sensor library card", daemon=True).start()
 
     ROOM = " Distance to TjMax"
     cpu_room = None
@@ -607,20 +648,25 @@ class LibreHardwareHost:
         if not self.suspended:
             return
         self.suspended = False
+        if self.loading:                    # it was never open: _open_now does that
+            return
         try:
             with WinApi.first():
                 self._open()
         except Exception:
             Logger.error("sensor library reopen")
 
-    def enable_extras(self):
+    def enable_extras(self, soon=True):
         """Load motherboard / drive / battery sensors (first time only).
 
         Done on demand, so start-up stays as fast as before and nothing
         extra runs unless the Hardware page asks for it. The Hardware page calls this on
         the window's thread every second: after the first time it returns at once, without
         waiting for the sensor lock (a CPU sensor update holds it ~0.5 s under full load).
+        soon: a page that shows them is open; False: they may come when the library is there.
         """
+        if soon:
+            self.needed.set()
         if self._extras_on or self.computer is None or self.suspended:
             return
         with HW_LOCK:
