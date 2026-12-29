@@ -302,6 +302,12 @@ print("fine")""")
                 raise ValueError
         self.assertEqual(now(), was)                           # also after a reading that failed
 
+    def test_home_rests_beside_a_running_game(self):
+        with open(os.path.join(ROOT, "lmonitor", "qt", "qml", "Main.qml"), encoding="utf-8") as f:
+            main = f.read()
+        self.assertIn('property: "away"; value: win.away || win.beside && win.page === 0', main)
+        self.assertIn("Clock.dash.now.recording === true : backPage >= 0", main)      # opened again: at rest until the first numbers say
+
     def test_the_jobs_of_the_core(self):
         code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"
                 "from lmonitor import core; from lmonitor.backend import Backend; from lmonitor.engine import CoreRecorder, WinApi\n"

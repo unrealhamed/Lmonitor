@@ -243,7 +243,10 @@ Window {
     function here() { away = false; if (active) leave.stop(); else leave.restart() }
     onActiveChanged: here()
     Timer { id: leave; interval: 1500; onTriggered: win.away = !win.active }
-    Binding { target: Clock; property: "away"; value: win.away }
+    // 1.45.0: a game still runs behind this window (it was left with Alt+Tab): Home rests as well, its numbers go on once a second. Its fans,
+    // air and lines took 30 - 45 % of a processor core beside the game. Opened again from the taskbar it starts at rest, until the first numbers say.
+    readonly property bool beside: Clock.dash.ready === true ? Clock.dash.now.recording === true : backPage >= 0
+    Binding { target: Clock; property: "away"; value: win.away || win.beside && win.page === 0 }
     onAwayChanged: backend.setAway(away)
     Connections { target: backend; function onTouched() { win.here() } }
     // one step for every movement of the program (qt/pace.py)
