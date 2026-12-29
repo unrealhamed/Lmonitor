@@ -251,6 +251,7 @@ print("fine")""")
         for part in ("busy()", "core.alive()", 'core.tell("Small")', "win.hide()"):
             self.assertIn(part, rest)
         self.assertIn("win.visibilityChanged.connect(sized)", s)
+        self.assertIn("win.frameSwapped.disconnect(drew)", s)      # else the window that came back would draw without an end
         with open(os.path.join(ROOT, "native", "core", "core.cpp"), encoding="utf-8") as f:
             c = f.read()
         self.assertTrue('named(L"Small")' in c and 'L" --back"' in c)

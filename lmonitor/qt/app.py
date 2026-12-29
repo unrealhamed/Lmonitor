@@ -274,10 +274,11 @@ def _beside_core(app, win, bridge):
 
         def drew():                             # the second picture: the first one is only on its way to the screen
             pictures.append(1)
-            if len(pictures) == 2:
-                _cloak(hwnd, False)
-            else:
+            if len(pictures) == 1:
                 win.update()
+            else:
+                win.frameSwapped.disconnect(drew)
+                _cloak(hwnd, False)
         win.frameSwapped.connect(drew)
         QTimer.singleShot(3000, lambda: _cloak(hwnd, False))      # whatever happens
         front()
