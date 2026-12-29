@@ -224,6 +224,37 @@ print("fine")""")
             f.write("[1]")
         self.assertEqual(core.dropped(p), {})
 
+    def test_a_window_made_small_comes_back_where_it_was(self):
+        from lmonitor import core
+        p, was = os.path.join(self.dir, "core_back.json"), core.BACK
+        try:
+            core.BACK = True
+            self.assertEqual(core.kept_place(p), {})
+            self.assertTrue(core.keep_place(p, {"page": "Settings", "y": 418.0, "keep": None, "hist": [], "window": [1, 5, 6, 1300, 800]}))
+            self.assertEqual(core.kept_place(p)["y"], 418.0)
+            self.assertFalse(os.path.exists(p))                        # only once: a later start begins on Home
+            for bad in ("[1]", "{", ""):
+                with open(p, "w") as f:
+                    f.write(bad)
+                self.assertEqual(core.kept_place(p), {})
+            core.keep_place(p, {"page": "Settings"})
+            core.BACK = False                                          # opened by the icon: not a return
+            self.assertEqual(core.kept_place(p), {})
+        finally:
+            core.BACK = was
+
+    def test_a_window_made_small_ends(self):
+        # it has to end: hidden or minimized, it keeps the graphics card and NVIDIA's driver holds the next game at a low clock
+        with open(os.path.join(ROOT, "lmonitor", "qt", "app.py"), encoding="utf-8") as f:
+            s = f.read()
+        rest = s[s.index("    def rest():"):s.index("    small.timeout.connect(rest)")]
+        for part in ("busy()", "core.alive()", 'core.tell("Small")', "win.hide()"):
+            self.assertIn(part, rest)
+        self.assertIn("win.visibilityChanged.connect(sized)", s)
+        with open(os.path.join(ROOT, "native", "core", "core.cpp"), encoding="utf-8") as f:
+            c = f.read()
+        self.assertTrue('named(L"Small")' in c and 'L" --back"' in c)
+
     def test_the_jobs_of_the_core(self):
         code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"
                 "from lmonitor import core; from lmonitor.backend import Backend; from lmonitor.engine import CoreRecorder, WinApi\n"

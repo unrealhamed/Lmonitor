@@ -65,10 +65,13 @@ Window {
         for (var i = 0; i < pages.length; ++i) if (pages[i].label === name) return i
         return -1
     }
-    property int page: classicHome ? 1 : 0
+    // 1.45.0: made small beside the core, the window ends (qt/app.py); opened again it is back on the same page, scrolled the same
+    readonly property int backPage: backend.back.page ? indexOfLabel(backend.back.page) : -1
+    property int page: backPage >= 0 ? backPage : classicHome ? 1 : 0
+    function leaving() { return JSON.stringify(Object.assign(place(), {page: pages[page].label, hist: hist})) }
     // Back (the button, Alt + Left, the mouse's back button): the places before, {page, y, keep}. 1.42.0: a page
     // comes back scrolled where it was left (`scroller`) and with what it wants to keep (`keep` / `restore`).
-    property var hist: []
+    property var hist: backPage >= 0 && backend.back.hist ? backend.back.hist : []
     property int dir: 1                      // where the new page lies in the sidebar: under (1) or above (-1) the last one
     function show(i, back) {
         if (i < 0 || i === page) return
@@ -97,7 +100,7 @@ Window {
         var it = content.item
         return {page: page, y: it && it.scroller ? it.scroller.contentY : 0, keep: it && it.keep ? it.keep() : null}
     }
-    property var returning: null
+    property var returning: backPage >= 0 ? backend.back : null
     Timer {                                  // the content can come a moment later: until it is long enough (or the user scrolls)
         id: scrollBack
         property real y: 0; property real last: 0; property int tries: 0
@@ -224,7 +227,7 @@ Window {
     readonly property var liveNow: backend.live || ({})
     onLiveNowChanged: Clock.feed(liveNow)
     Binding { target: Clock; property: "told"; value: backend.dashboard }
-    Component.onCompleted: { backend.pace(screenHz); backend.setGraphFast(pages[page].live === true) }
+    Component.onCompleted: { if (backPage >= 0) tools.setPage(pages[page].tool || ""); backend.pace(screenHz); backend.setGraphFast(pages[page].live === true) }
     Binding { target: Clock; property: "active"; value: win.shown && !backend.covered && win.pages[win.page].live === true }
     // the Your PC home page: its fans, air and heat move only while it is on screen
     // 1.42.0: menus, folds and page changes move only when nothing says no: Lite mode, Animations > Power saver, or

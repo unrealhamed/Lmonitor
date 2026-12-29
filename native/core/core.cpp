@@ -24,7 +24,7 @@
 __asm__(".section .rdata,\"dr\"\n.globl msr_bin\nmsr_bin:\n.incbin \"IntelMSR.bin\"\n.globl msr_end\nmsr_end:\n.byte 0\n.text\n");
 extern "C" const BYTE msr_bin[], msr_end[];
 static Frames frames; static Gpu gpu; static Processor chip; static Fans fans; static Net net; static Helper helper; static Store store; static bool helperAll = false; static Alerts alerts; static Look look; static FILE* logf_ = 0; static char cpuName[80] = ""; static bool laptop;
-static HWND win; static HANDLE wake, worker, pacer, uiThread, moving, evKey, evLook, evPlace, evShow, evSlow, evQuit, evOpen, evBye, evForget, evChanged; static CRITICAL_SECTION view;      // win: takes the messages, never seen; view: the look and the scenes that wait to be drawn
+static HWND win; static HANDLE wake, worker, pacer, uiThread, moving, evKey, evLook, evPlace, evShow, evSlow, evQuit, evOpen, evBye, evForget, evChanged, evSmall; static CRITICAL_SECTION view;      // win: takes the messages, never seen; view: the look and the scenes that wait to be drawn
 static volatile bool stop_ = false, markWanted = false, dark = false, resting = false, blocked = false, playing = false, drawing = false;      // dark: the screen is off; drawing: the program in front draws as a game does; resting: and until 1.5 s after it is back; blocked: a mandatory update waits
 #ifndef CORE_VERSION
 #define CORE_VERSION "0"
@@ -236,12 +236,36 @@ static LRESULT CALLBACK shape(HWND h, UINT m, WPARAM w, LPARAM l) {      // the 
 }
 
 // ---- the window
+// Made small, it ends too (lmonitor/qt/app.py): a window that has drawn and then waits unseen keeps its hold on the graphics card, and NVIDIA's driver
+// then left the next game at a third of its clock (780 instead of 2355 MHz in God of War). An empty window of the core keeps its button in the taskbar.
+static HWND small_ = 0; static double opening = 0; static bool wantBack = false;      // opening: the real one was started for the button and is not on the screen yet
+static void small_gone() { HWND h = small_; small_ = 0; opening = 0; wantBack = false; if (h) DestroyWindow(h); }
 static void open_window(const wchar_t* page = 0) {
+    if (small_ && !opening && window_open()) { wantBack = true; return; }      // the old one is still on its way out
+    bool back = small_ && !page;
     if (window_open()) { AllowSetForegroundWindow(ASFW_ANY); SetEvent(page ? evSlow : evShow); return; }
-    static double last = -1e9; if (secs() - last < 4) return; last = secs();      // it is starting: a second click does not start another one
-    wchar_t c[3 * MAX_PATH]; _snwprintf(c, 3 * MAX_PATH - 1, L"%ls%ls%ls%ls", command, page ? L" --page \"" : L"", page ? page : L"", page ? L"\"" : L""); c[3 * MAX_PATH - 1] = 0;
-    STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &si, &pi)) { AllowSetForegroundWindow(pi.dwProcessId); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+    static double last = -1e9; if (small_ ? opening != 0 : secs() - last < 4) return; last = secs(); if (small_) opening = last;      // it is starting: a second click does not start another one
+    wchar_t c[3 * MAX_PATH]; _snwprintf(c, 3 * MAX_PATH - 1, L"%ls%ls%ls%ls", command, back ? L" --back" : page ? L" --page \"" : L"", page ? page : L"", page ? L"\"" : L""); c[3 * MAX_PATH - 1] = 0;
+    STARTUPINFOW si = {}; si.cb = sizeof si; if (back) si.dwFlags = STARTF_FORCEONFEEDBACK; PROCESS_INFORMATION pi; if (CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &si, &pi)) { AllowSetForegroundWindow(pi.dwProcessId); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
     else if (logf_) fprintf(logf_, "window: error %lu\n", (unsigned long)GetLastError());
+}
+static LRESULT CALLBACK button(HWND h, UINT m, WPARAM w, LPARAM l) {      // the window that is only a button
+    if (m == WM_QUERYOPEN) { PostMessageW(h, WM_APP, 0, 0); return FALSE; }
+    if (m == WM_SYSCOMMAND && ((w & 0xfff0) == SC_RESTORE || (w & 0xfff0) == SC_MAXIMIZE)) { PostMessageW(h, WM_APP, 0, 0); return 0; }
+    if (m == WM_APP) { open_window(); return 0; }
+    if (m == WM_CLOSE) { small_gone(); return 0; }
+    return DefWindowProcW(h, m, w, l);
+}
+static void make_small() {
+    static bool made = false; HINSTANCE hi = GetModuleHandleW(0); if (small_) return;
+    if (!made) { WNDCLASSW c = {}; c.lpfnWndProc = button; c.hInstance = hi; c.lpszClassName = L"LmonitorSmall"; c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); made = RegisterClassW(&c) != 0; }
+    small_ = CreateWindowExW(WS_EX_APPWINDOW, L"LmonitorSmall", L"Lmonitor", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, 0, 400, 300, 0, 0, hi, 0); if (small_) ShowWindow(small_, SW_SHOWMINNOACTIVE);
+}
+static BOOL CALLBACK seen(HWND h, LPARAM l) { wchar_t b[24] = L"", c[8] = L""; if (IsWindowVisible(h) && GetWindowTextW(h, b, 24) && !wcscmp(b, L"Lmonitor") && GetClassNameW(h, c, 8) && !wcsncmp(c, L"Qt", 2)) { *(bool*)l = true; return FALSE; } return TRUE; }
+static void small_check() {                     // 20 times a second
+    if (WaitForSingleObject(evSmall, 0) == WAIT_OBJECT_0) make_small(); if (!small_) return;
+    if (wantBack && !window_open()) { wantBack = false; open_window(); }
+    if (opening) { bool on = false; if (window_open()) EnumWindows(seen, (LPARAM)&on); if (on) small_gone(); else if (secs() - opening > 20) opening = 0; }      // it did not come: the button can be used again
 }
 // ---- rare jobs: the app's own code does them (lmonitor/jobs.py), without a window, for a few seconds: is there a new version, the daily check of the PC,
 // the reminder of the cooling test. Three minutes after the start and then every three hours; never while a game runs or a window is open (it does them itself).
@@ -299,11 +323,11 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_TIMER && w == 3) { KillTimer(h, 3); take_settings(true); for (auto& o : over) o.lay.stale = true; return 0; }
     if (m == WM_TIMER && w == 2) { DestroyWindow(h); return 0; }
     if (m == WM_TIMER) {                        // the overlay's key (with Ctrl: the next look) and the player's own mark
-        bool k = look.key.down(), mk = look.mark.down(); if (k && !k0 && !look.key.foreign() && !blocked && !dark) change(look.look.vk && look.look.down()); if (mk && !m0 && !look.mark.foreign()) markWanted = true; k0 = k; m0 = mk; stay_on_top(); grab_check();
+        bool k = look.key.down(), mk = look.mark.down(); if (k && !k0 && !look.key.foreign() && !blocked && !dark) change(look.look.vk && look.look.down()); if (mk && !m0 && !look.mark.foreign()) markWanted = true; k0 = k; m0 = mk; stay_on_top(); grab_check(); small_check();
         static int beat = 0; if (++beat % 10 == 0) {      // twice a second: someone asked from outside, or the window was just closed
             if (WaitForSingleObject(evQuit, 0) == WAIT_OBJECT_0) { DestroyWindow(h); return 0; }
             jobs(); if (WaitForSingleObject(evOpen, 0) == WAIT_OBJECT_0) open_window();
-            bool open = window_open(); if (was && !open && !told) { told = true; balloon(L"Lmonitor", look.fa ? L"Lmonitor همین‌جا روشن است. برای باز کردن روی آیکون بزن و برای خروج راست‌کلیک کن." : L"Lmonitor is still on, here. Click the icon to open it. Right-click to exit.", NIIF_INFO); } was = open;
+            bool open = window_open(); if (was && !open && !told && !small_) { told = true; balloon(L"Lmonitor", look.fa ? L"Lmonitor همین‌جا روشن است. برای باز کردن روی آیکون بزن و برای خروج راست‌کلیک کن." : L"Lmonitor is still on, here. Click the icon to open it. Right-click to exit.", NIIF_INFO); } was = open;
         }
         return 0;
     }
@@ -322,7 +346,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     }
     if ((fake || sample) && !tests) return 2;               // made-up numbers never go into the real sessions
     wcscat(dir, L"\\Lmonitor"); CreateDirectoryW(dir, 0); _snwprintf(cfg, MAX_PATH - 1, L"%ls\\settings.json", dir);
-    evKey = CreateEventW(0, FALSE, FALSE, named(L"Key")); evShow = CreateEventW(0, FALSE, FALSE, named(L"Show")); evLook = CreateEventW(0, FALSE, FALSE, named(L"Look")); evPlace = CreateEventW(0, FALSE, FALSE, named(L"Place")); evSlow = CreateEventW(0, FALSE, FALSE, named(L"Slow")); evQuit = CreateEventW(0, FALSE, FALSE, named(L"End")); evOpen = CreateEventW(0, FALSE, FALSE, named(L"Open")); evForget = CreateEventW(0, FALSE, FALSE, named(L"Forget")); evChanged = CreateEventW(0, FALSE, FALSE, named(L"Changed")); evBye = CreateEventW(0, FALSE, FALSE, named(L"Quit"));
+    evKey = CreateEventW(0, FALSE, FALSE, named(L"Key")); evSmall = CreateEventW(0, FALSE, FALSE, named(L"Small")); evShow = CreateEventW(0, FALSE, FALSE, named(L"Show")); evLook = CreateEventW(0, FALSE, FALSE, named(L"Look")); evPlace = CreateEventW(0, FALSE, FALSE, named(L"Place")); evSlow = CreateEventW(0, FALSE, FALSE, named(L"Slow")); evQuit = CreateEventW(0, FALSE, FALSE, named(L"End")); evOpen = CreateEventW(0, FALSE, FALSE, named(L"Open")); evForget = CreateEventW(0, FALSE, FALSE, named(L"Forget")); evChanged = CreateEventW(0, FALSE, FALSE, named(L"Changed")); evBye = CreateEventW(0, FALSE, FALSE, named(L"Quit"));
     oneMutex = CreateMutexW(0, FALSE, tests ? L"LmonitorCoreDev" : L"LmonitorOverlay");      // the name the app without a core uses: only one of them records and draws
     if (GetLastError() == ERROR_ALREADY_EXISTS) { if (quit) SetEvent(evQuit); else if (!startup) SetEvent(evOpen); return 0; }
     if (!tests && !quit) {                      // opened by hand without administrator: Lmonitor.exe asks for it and starts this again

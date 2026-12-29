@@ -1,6 +1,9 @@
 """Starts the Qt window. Dev run:  python -m lmonitor.qt"""
+import ctypes
+import json
 import os
 import sys
+from ctypes import wintypes
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtCore import QTimer
@@ -130,6 +133,29 @@ def _make_tray(app, win, bridge, backend, ico):
     return tray
 
 
+SMALL_MS = 3000                    # so long the window waits after it was made small (a slip of the hand costs nothing)
+
+
+class _Placement(ctypes.Structure):
+    _fields_ = [("length", wintypes.UINT), ("flags", wintypes.UINT), ("show", wintypes.UINT), ("small", wintypes.POINT),
+                ("big", wintypes.POINT), ("rect", wintypes.RECT)]
+
+
+def _placement(hwnd):
+    """[1 = it was maximized, left, top, right, bottom] of a window made small: where Windows would put it back."""
+    p = _Placement(length=ctypes.sizeof(_Placement))
+    if not ctypes.windll.user32.GetWindowPlacement(wintypes.HWND(hwnd), ctypes.byref(p)):
+        return None
+    return [1 if p.flags & 2 else 0, p.rect.left, p.rect.top, p.rect.right, p.rect.bottom]
+
+
+def _place(hwnd, w):
+    """That place again, still unseen. (A screen that is gone meanwhile: Windows moves the window onto one that is there.)"""
+    if isinstance(w, list) and len(w) == 5 and all(type(v) is int for v in w) and w[3] - w[1] > 200 and w[4] - w[2] > 200:
+        p = _Placement(length=ctypes.sizeof(_Placement), rect=wintypes.RECT(*w[1:]))
+        ctypes.windll.user32.SetWindowPlacement(wintypes.HWND(hwnd), ctypes.byref(p))
+
+
 def _beside_core(app, win, bridge):
     """1.45.0: the window beside LmonitorCore. Closed, it ends completely; the core's icon opens it again."""
     from PySide6.QtCore import QObject, Signal
@@ -174,16 +200,54 @@ def _beside_core(app, win, bridge):
     later = QTimer(app)
     later.setInterval(2000)
 
+    def busy():
+        """Something the person started still works."""
+        return bool(b.cooling_test.state == "running" or b.watch.cur is not None or b.watch.want or b.optimizer.busy or b.storage.busy)
+
     def closed(_v=None):
-        """The window was closed: the end - unless something the person started still works (it is brought to its end first)."""
+        """The window was closed: the end - unless something still works (it is brought to its end first)."""
         if win.isVisible():
             later.stop()
-        elif b.cooling_test.state == "running" or b.watch.cur is not None or b.watch.want or b.optimizer.busy or b.storage.busy:
+        elif busy():
             later.start()
         else:
             app.quit()
     later.timeout.connect(closed)
     win.visibleChanged.connect(closed)
+
+    # Made small, it ends as well, a moment later. A window that has drawn and then waits unseen keeps its hold on the graphics card
+    # (Qt's simple drawing loop never lets go of it), and NVIDIA's driver then kept the next game at a third of its clock. The core
+    # keeps the button in the taskbar; a click opens the window again where it was (core.keep_place, Main.qml `backPage`).
+    small = QTimer(app)
+    small.setSingleShot(True)
+
+    def sized(_v=None):
+        if win.visibility() == QWindow.Visibility.Minimized:
+            small.start(SMALL_MS)
+        else:
+            small.stop()
+
+    def rest():
+        if win.visibility() != QWindow.Visibility.Minimized:
+            return
+        if busy() or b.reports.busy or bridge.update["state"] in ("checking", "downloading", "ready") or bridge.blocked or not core.alive():
+            small.start(2000)
+            return
+        try:
+            d = json.loads(win.leaving())
+        except Exception:
+            d = {}
+        d["window"] = _placement(int(win.winId()))
+        if core.keep_place(os.path.join(Paths.CFG_DIR, "core_back.json"), d):
+            core.tell("Small")
+            win.hide()                          # -> closed() -> the end
+    small.timeout.connect(rest)
+    win.visibilityChanged.connect(sized)
+    if bridge.back:
+        _place(int(win.winId()), bridge.back.get("window"))
+        front()
+        if (bridge.back.get("window") or [0])[0]:
+            win.showMaximized()
     if core.start_page() == "PC check":
         QTimer.singleShot(600, slow)
 

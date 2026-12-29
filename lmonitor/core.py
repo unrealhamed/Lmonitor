@@ -2,8 +2,8 @@
 
 The part that is always on - the icon beside the clock, the overlay bar, FPS, the recording of games, the warnings - is a small
 program of its own (native/core). It starts this window with "--window"; the window then leaves those jobs to it and ends
-completely when it is closed. Both talk through the files in %APPDATA%\\Lmonitor and six named events (the overlay's key, the key
-of the next look, an overlay was dragged, come to the front, "Why is my PC slow?", the core ends). Without "--window" Lmonitor works as it always did, everything in one program."""
+completely when it is closed. Both talk through the files in %APPDATA%\\Lmonitor and named events (the overlay's key, the key
+of the next look, an overlay was dragged, come to the front, "Why is my PC slow?", the core ends; back: "Changed", "Forget", "Small"). Without "--window" Lmonitor works as it always did, everything in one program."""
 import ctypes
 import json
 import os
@@ -25,11 +25,49 @@ def start_page():
     return a[a.index("--page") + 1] if "--page" in a[:-1] else ""
 
 
+BACK = "--back" in sys.argv       # opened again from the taskbar button of a window that was made small
+
+
+def keep_place(path, d):
+    """The window was made small and ends: where the person was, for the window that comes back. -> written?"""
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def kept_place(path):
+    """What keep_place() wrote, once; {} when this start is not such a return or the file cannot be used."""
+    if not BACK:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        os.remove(path)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def alive():
+    """Does the core run? (the mutex it holds)"""
+    k = ctypes.WinDLL("kernel32")
+    k.OpenMutexW.restype = wintypes.HANDLE
+    k.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    h = k.OpenMutexW(0x100000, False, "LmonitorCoreDev" if os.environ.get("LMONITOR_DEV_CTL") else "LmonitorOverlay")
+    if h:
+        k.CloseHandle(h)
+    return bool(h)
+
+
 _told = {}                      # an event nobody holds is gone before the core looks: they stay open
 
 
 def tell(what):
-    """An event for the core ("Changed": new settings are in the file; "Forget": my history was deleted)."""
+    """An event for the core ("Changed": new settings are in the file; "Forget": my history was deleted; "Small": I was made small and end now)."""
     if WINDOW:
         k = ctypes.WinDLL("kernel32")
         k.CreateEventW.restype = wintypes.HANDLE

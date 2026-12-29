@@ -235,7 +235,7 @@ class Bridge(QObject):
         """The launch intro to play now (qml/intro2d/Intro2D.qml); decided once per start."""
         if self._intro is None:
             try:
-                self._intro = self._b.intro_plan("--startup" in sys.argv)
+                self._intro = self._b.intro_plan("--startup" in sys.argv or core.BACK)
             except Exception:
                 Logger.error("intro plan")
                 self._intro = {"mode": "none"}
@@ -280,8 +280,18 @@ class Bridge(QObject):
 
     @Property(bool, constant=True)
     def startHidden(self):
-        """Started by Windows at sign-in: stay in the tray, no window."""
-        return "--startup" in sys.argv
+        """Started by Windows at sign-in: stay in the tray, no window. (1.45.0, back from the taskbar: qt/app.py shows it at its old place)"""
+        return "--startup" in sys.argv or bool(self.back)
+
+    _back = None
+
+    @Property("QVariant", constant=True)
+    def back(self):
+        """1.45.0: the page (and how far it was scrolled) of the window that was made small and is opened again now, or {}."""
+        if self._back is None:
+            from lmonitor.engine import Paths
+            self._back = core.kept_place(os.path.join(Paths.CFG_DIR, "core_back.json"))
+        return self._back
 
     @Property(bool, notify=autostartChanged)
     def autostart(self):

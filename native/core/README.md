@@ -5,6 +5,8 @@ The icon beside the clock, the overlay bar, the sensors, FPS, the recording of e
 
 - Both share `%APPDATA%\Lmonitor`: `settings.json` (the window writes it; the core only while no window is open), `sessions.db`, `core_alerts.json`.
 - The core writes down raw sessions; `lmonitor/engine/coresessions.py` works them out with the app's own code when the window sees them.
+- A window that is made small ends after 3 s and writes `core_back.json`; the core shows an empty minimized window for its button in the taskbar and opens it with `--back` (event `Small`). Why: a window
+  that has drawn and waits unseen keeps its Direct3D device, and NVIDIA's driver then keeps the next game at a low clock.
 - Named events (`Local\Lmonitor...`): `Key`, `Look`, `Place` (`core_place.json`), `Show`, `Slow`, `Quit` for the window; `Open`, `Forget`, `End` for the core. While the window watches a program for the person: the mutex `Local\LmonitorWatch<pid>`. Mutexes: `LmonitorOverlay` (the core or the app without one), `Local\LmonitorWindow`.
 
 All looks are there (Simple, Custom, the strip, Dashboard, Graph), with a game's own settings, the key of the next look, dragging and the slide in and out. Lines and rings move with the screen's own beat, 60 pictures a second at most.
