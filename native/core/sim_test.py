@@ -1,0 +1,164 @@
+"""Lmonitor beside a game, tested without anybody: sim_game.exe plays the game (scene changes too), Lmonitor's versions come and go beside it in a shuffled order.
+Measured from outside, for each: Windows' own work for the picture (dwm.exe), Lmonitor's programs, the card's use and clock, the game's late frames (while a scene changes and
+between), frames that stood too short or long on the screen. First it proves itself: what is known from the real God of War (2026-12-29) has to come out again
+(a picture with every beat costs dwm.exe much, 1.44.0 and a bar once a second nearly nothing), else its verdict does not count.
+   sim_test.py [ROUNDS] [free]    free: waits until no game and no Lmonitor is open and nobody touched the PC for 2 minutes. Touching the mouse stops it. -> data/sim/result.txt
+No administrator: made-up frames, no processor temperature."""
+import collections, ctypes, json, os, random, shutil, statistics as st, subprocess, sys, time, traceback
+import psutil
+from screen_test import FEED
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); OUT = os.path.join(HERE, "data", "sim"); GAME = os.path.join(HERE, "sim_game.exe"); CORE = os.path.join(OUT, "LmonitorCore.exe")
+OLD = os.environ.get("LMONITOR_144") or r"D:\Desktop\Lmonitor"            # the source of 1.44.0
+sys.path.insert(0, ROOT)
+u, k = ctypes.windll.user32, ctypes.windll.kernel32
+BAR = dict(on=True, hud_on=False, profiles_on=False, motion="full", ov_preset="custom", ov_design="bar")
+STATES = collections.OrderedDict([
+    ("nothing", None),
+    ("1.45 bar", (BAR, [])),
+    ("1.45 dashboard", (dict(BAR, ov_preset="card", ov_design="card"), [])),
+    ("1.45 graph", (dict(BAR, ov_preset="graph", on=False, hud_on=True), [])),
+    ("1.45 bar, every beat", (BAR, ["/stream"])),                          # known to be bad: the test has to see it
+    ("1.44.0 bar", (BAR, None))])
+WARM, SECS = 14, 24                                                        # the load has its size, 1.44.0 is open; then two scene changes are measured
+
+
+def names():
+    return {(p.info["name"] or "").lower() for p in psutil.process_iter(["name"])}
+
+
+def idle():
+    class L(ctypes.Structure):
+        _fields_ = [("s", ctypes.c_uint), ("t", ctypes.c_uint)]
+    x = L(8); u.GetLastInputInfo(ctypes.byref(x))
+    return (k.GetTickCount() & 0xffffffff) - x.t & 0xffffffff
+
+
+def free():
+    while names() & {"gowr.exe", "cod.exe", "lmonitor.exe", "lmonitorcore.exe"} or idle() < 120000:
+        time.sleep(5)
+
+
+def card():
+    import pynvml as n
+    n.nvmlInit(); d = n.nvmlDeviceGetHandleByIndex(0)
+    return lambda: (n.nvmlDeviceGetUtilizationRates(d).gpu, n.nvmlDeviceGetClockInfo(d, 0), n.nvmlDeviceGetPowerUsage(d) / 1000)
+
+
+def start(what, n):
+    """Lmonitor in this state, on its own copy of the settings: (process, how to end it, log)"""
+    if what is None:
+        return None, None, None
+    sets, flags = what
+    d = os.path.join(OUT, "app%d" % n); os.makedirs(os.path.join(d, "Lmonitor"), exist_ok=True)
+    s = json.load(open(os.path.join(os.environ["APPDATA"], "Lmonitor", "settings.json"), encoding="utf-8")); s.update(sets)
+    json.dump(s, open(os.path.join(d, "Lmonitor", "settings.json"), "w", encoding="utf-8"))
+    if flags is None:
+        p = subprocess.Popen([sys.executable, "-c", FEED], cwd=OLD, env=dict(os.environ, APPDATA=d, LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt"), PYTHONPATH=OLD))
+        return p, p.kill, None
+    log = os.path.join(d, "core.log")
+    p = subprocess.Popen([CORE, "--startup", "/fake", "/steady", "/data", d, "/window", "none --window", "/log", log] + flags)
+    return p, lambda: subprocess.run([CORE, "/quit", "/data", d], timeout=10), log
+
+
+def family(p):
+    """The program and what it started; the seconds of processor time and the MB."""
+    cpu = mem = 0
+    try:
+        for q in [psutil.Process(p.pid)] + psutil.Process(p.pid).children(recursive=True):
+            t = q.cpu_times(); cpu += t.user + t.system; mem += q.memory_info().private / 1048576
+    except psutil.Error:
+        pass
+    return cpu, mem
+
+
+def on_screen(rows):
+    """Percent of the frames that stood more than 4 ms too short or too long."""
+    s, last = [], 0
+    for r in rows:
+        if r[5] > last:
+            s.append((r[5], r[7])); last = r[5]
+    ms = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(s, s[1:]) if b[1] > a[1]]
+    return 100 * sum(abs(x - 1000 / 60) > 4 for x in ms) / len(ms) if ms else 0.0
+
+
+def one(name, n, gpu, dwm):
+    f = os.path.join(OUT, "frames_%d.txt" % n)
+    g = subprocess.Popen([GAME, str(WARM + SECS + 3), f]); p = end = None
+    try:
+        time.sleep(2); p, end, log = start(STATES[name], n)
+        time.sleep(WARM - 2)
+        t = lambda: sum(dwm.cpu_times()[:2])
+        a, d0, own0, w0, cards = time.perf_counter() * 1000, t(), family(p)[0] if p else 0, time.time(), []
+        while time.time() - w0 < SECS:
+            if g.poll() is not None:
+                return None                                                # somebody is back
+            cards.append(gpu()); time.sleep(.5)
+        b, d1, (own1, mem), dt = time.perf_counter() * 1000, t(), family(p) if p else (0, 0), time.time() - w0
+        if p and p.poll() is not None:
+            raise RuntimeError(name + " ended by itself")
+    finally:
+        if p:
+            try:
+                end(); p.wait(8)
+            except Exception:
+                p.kill()
+        g.wait()
+    rows = [r for r in ([float(x) for x in ln.split()] for ln in open(f)) if len(r) == 9 and a <= r[0] <= b]
+    calm, change = [r[1] for r in rows if not r[2]], [r[1] for r in rows if r[2]]
+    pics = None
+    if log:                                                                # was it really on the screen?
+        lines = [ln for ln in open(log, errors="replace") if " pics " in ln][-8:]
+        pics = st.mean(int(ln.rsplit("pics ", 1)[1]) for ln in lines) if lines else 0
+        if not any("bar 2" in ln or "hud 2" in ln for ln in lines):
+            raise RuntimeError(name + ": the overlay was not on the screen")
+    return {"dwm": (d1 - d0) / dt * 100, "own": (own1 - own0) / dt * 100, "MB": mem, "use": st.mean(c[0] for c in cards), "clock": st.mean(c[1] for c in cards), "watt": st.mean(c[2] for c in cards),
+            "fps": 1000 * len(rows) / sum(r[1] for r in rows), "late_calm": sum(x > 25 for x in calm), "late_change": sum(x > 25 for x in change), "lost_change": sum(max(0, x - 16.7) for x in change),
+            "uneven": on_screen([r for r in rows if not r[2]]), "pics": pics, "composed": 100 * sum(r[3] == 1 for r in rows) / len(rows)}
+
+
+def verdict(m, say):
+    base = m["nothing"]
+    ok = m["1.45 bar, every beat"]["dwm"] > base["dwm"] + 6 and m["1.44.0 bar"]["dwm"] < base["dwm"] + 4
+    say("the simulator shows what the real game showed: %s" % ("yes" if ok else "NO - its verdict does not count"))
+    for name in STATES:
+        if name.startswith("1.45") and "beat" not in name:
+            x, old, bad = m[name], m["1.44.0 bar"], []
+            if x["dwm"] > base["dwm"] + 4: bad.append("Windows works %.1f %% more for the picture" % (x["dwm"] - base["dwm"]))
+            if x["own"] > old["own"]: bad.append("more processor than 1.44.0")
+            if x["clock"] < base["clock"] * .97: bad.append("lower clock")
+            if x["late_change"] > max(base["late_change"], old["late_change"]) + 2: bad.append("more late frames while the scene changes")
+            if x["late_calm"] > max(base["late_calm"], old["late_calm"]) + 2: bad.append("more late frames")
+            if x["uneven"] > max(base["uneven"], old["uneven"]) + 2: bad.append("less even on the screen")
+            say("%-16s %s" % (name, "PASSED" if not bad else "FAILED: " + ", ".join(bad)))
+
+
+def main(rounds):
+    os.makedirs(OUT, exist_ok=True); log = open(os.path.join(OUT, "result.txt"), "w", encoding="utf-8")
+    def say(x):
+        print(x, flush=True); print(x, file=log, flush=True)
+    if "free" in sys.argv:
+        free()
+    if names() & {"lmonitor.exe", "lmonitorcore.exe"}:
+        return say("Lmonitor is open: not tested")
+    shutil.copy2(os.path.join(HERE, "LmonitorCore.exe"), CORE)
+    u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)); k.SetThreadExecutionState(0x80000003)      # the screen stays on meanwhile
+    gpu, dwm, res, n = card(), next(p for p in psutil.process_iter(["name"]) if p.info["name"] == "dwm.exe"), collections.OrderedDict((s, []) for s in STATES), 0
+    for r in range(rounds):
+        order = list(STATES); random.shuffle(order)
+        for name in order:
+            n += 1; x = one(name, n, gpu, dwm)
+            if x is None:
+                return say("stopped: somebody is back at the PC")
+            res[name].append(x); say("%-22s" % name + " ".join("%s %s" % (a, "-" if b is None else "%.1f" % b) for a, b in x.items()))
+    m = {s: {a: st.median(q[a] for q in v) for a in v[0] if a != "pics"} for s, v in res.items()}
+    say("--- the middle of %d rounds" % rounds)
+    for s, x in m.items():
+        say("%-22s" % s + " ".join("%s %.1f" % z for z in x.items()))
+    verdict(m, say); say("over")
+
+
+if __name__ == "__main__":
+    try:
+        main(int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 3)
+    except Exception:
+        os.makedirs(OUT, exist_ok=True); open(os.path.join(OUT, "failed.txt"), "w").write(traceback.format_exc()); raise
