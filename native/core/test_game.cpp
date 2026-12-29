@@ -1,4 +1,4 @@
-// A stand-in for a game: full screen, flip model, a pixel shader that keeps the graphics card busy. Writes: time (QPC ms), frame ms, composition mode.
+// A stand-in for a game: full screen, flip model, a pixel shader that keeps the graphics card busy. Writes: time (QPC ms), frame ms, composition mode, number of this present, and of the newest one that was shown: its number, the refresh it was shown at, that refresh's time.
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi1_3.h>
@@ -29,7 +29,7 @@ int main(int c, char** v) {      // SECONDS LOAD OUT CAP THREADS TOP VRAM: the t
         if (top == 2 && t - said > 1000) { said = t; SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
         x->RSSetViewports(1, &vp); x->OMSetRenderTargets(1, &rt, 0); x->VSSetShader(vs, 0, 0); x->PSSetShader(ps, 0, 0); x->PSSetConstantBuffers(0, 1, &cb); x->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST); x->Draw(3, 0); rt->Release(); bb->Release();
         if (cap > 0) { due += 1000 / cap; double w = due - now(); if (w > 2) Sleep(DWORD(w - 1.5)); while (now() < due) YieldProcessor(); if (now() - due > 50) due = now(); }
-        s->Present(0, DXGI_PRESENT_ALLOW_TEARING); double p = now(); DXGI_FRAME_STATISTICS_MEDIA st = {}; int mode = -1; if (med && SUCCEEDED(med->GetFrameStatisticsMedia(&st))) mode = st.CompositionMode; fprintf(out, "%.3f %.3f %d\n", p, p - last, mode); last = p;
+        s->Present(0, DXGI_PRESENT_ALLOW_TEARING); double p = now(); DXGI_FRAME_STATISTICS_MEDIA st = {}; int mode = -1; if (med && SUCCEEDED(med->GetFrameStatisticsMedia(&st))) mode = st.CompositionMode; UINT mine = 0; s->GetLastPresentCount(&mine); fprintf(out, "%.3f %.3f %d %u %u %u %.3f\n", p, p - last, mode, mine, st.PresentCount, st.PresentRefreshCount, st.SyncQPCTime.QuadPart * 1000.0 / f.QuadPart); last = p;
     }
 end: over = true; fclose(out); return 0;
 }
