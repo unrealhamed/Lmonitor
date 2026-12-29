@@ -255,6 +255,39 @@ print("fine")""")
             c = f.read()
         self.assertTrue('named(L"Small")' in c and 'L" --back"' in c)
 
+    def test_a_closed_window_ends_at_once(self):
+        # waiting for the threads, the sensor library and Qt kept the window's name taken: a click could not open it again for seconds
+        def read(*p):
+            with open(os.path.join(ROOT, *p), encoding="utf-8") as f:
+                return f.read()
+        s = read("lmonitor", "qt", "app.py")
+        end = s[s.index("    def end():"):s.index("    def closed(_v=None):")]
+        self.assertTrue("bridge.leave" in end and "TerminateProcess(" in end)
+        b = read("lmonitor", "qt", "bridge.py")
+        leave = b[b.index("    def leave(self):"):b.index("    def stop(self):")]
+        self.assertIn("save_settings()", leave)                # what the person has comes first
+        self.assertNotIn(".join(", leave)
+        done = []
+
+        class Part:
+            def __init__(self, name, bad=False):
+                self.name, self.bad = name, bad
+
+            def stop(self):
+                done.append(self.name)
+                if self.bad:
+                    raise OSError("test")
+        from lmonitor.backend import Backend
+        x = Backend.__new__(Backend)
+        x.watch, x.sessions, x.net_meter, x.fps = Part("watch"), Part("sessions", True), Part("net"), Part("fps")
+        was, error = E.BackgroundReader.stopped, E.Logger.error
+        E.Logger.error = lambda *a, **k: None
+        try:
+            x.leave()
+        finally:
+            E.BackgroundReader.stopped, E.Logger.error = was, error
+        self.assertEqual(done, ["watch", "sessions", "net", "fps"])      # one that fails does not keep the others (PresentMon would stay)
+
     def test_the_jobs_of_the_core(self):
         code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"
                 "from lmonitor import core; from lmonitor.backend import Backend; from lmonitor.engine import CoreRecorder, WinApi\n"

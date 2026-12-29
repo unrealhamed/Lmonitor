@@ -5,7 +5,8 @@ What changed in each version of Lmonitor, newest first, in short.
 ## 1.45.0
 - The part that is always on (the icon beside the clock, the overlay, FPS, the recording of your games, the warnings) is now a small program of its own, written in C++: about 36 MB of memory instead of about 300 beside a 15-minute game on the author's laptop
 - The window is only in memory while it is open. Closed, it ends completely; the icon beside the clock opens it again
-- A game started while Lmonitor was minimized no longer runs with a slow graphics card. The unseen window still held the card, and NVIDIA's driver left the game at a third of its clock (780 instead of 2355 MHz in God of War). Made small, the window now ends after 3 seconds; its button stays in the taskbar and opens the same page again, scrolled the same
+- A game started while Lmonitor was minimized no longer runs with a slow graphics card. The unseen window still held the card, and NVIDIA's driver left the game at a third of its clock (780 instead of 2355 MHz in God of War). Made small, the window now ends after 3 seconds; its button stays in the taskbar and opens the same page again, scrolled the same. A click on it shows the window's frame at once, its content follows when it is loaded
+- A closed window ends at once instead of waiting for its sensors, so it can be opened again right away
 - Behind a full-screen game an open window now stands still: it read every sensor a second time
 - What limited a game is worked out when you open Lmonitor, not while you play
 - Overlay on a display with G-SYNC or FreeSync: a game's pictures reach the display as evenly as without an overlay (tested with a stand-in game at 60, 80 and 110 FPS); when the graphics card is completely busy this costs about 2 % of the FPS

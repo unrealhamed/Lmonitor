@@ -156,6 +156,15 @@ def _place(hwnd, w):
         ctypes.windll.user32.SetWindowPlacement(wintypes.HWND(hwnd), ctypes.byref(p))
 
 
+def _cloak(hwnd, on):
+    """The window is there but Windows does not show it yet (it is white until Qt has drawn its first picture)."""
+    try:
+        v = wintypes.BOOL(on)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), 13, ctypes.byref(v), 4)      # DWMWA_CLOAK
+    except Exception:
+        pass
+
+
 def _beside_core(app, win, bridge):
     """1.45.0: the window beside LmonitorCore. Closed, it ends completely; the core's icon opens it again."""
     from PySide6.QtCore import QObject, Signal
@@ -204,6 +213,19 @@ def _beside_core(app, win, bridge):
         """Something the person started still works."""
         return bool(b.cooling_test.state == "running" or b.watch.cur is not None or b.watch.want or b.optimizer.busy or b.storage.busy)
 
+    def end():
+        """At once: what the person has is saved, the programs and trace sessions of the window are ended. Waiting for the threads, the
+        sensor library and Qt took seconds, and until then a click could not open the window again. Windows takes back the rest."""
+        for step in (bridge.leave, calls.stop):
+            try:
+                step()
+            except Exception:
+                from lmonitor.engine import Logger
+                Logger.error("window end")
+        k = ctypes.WinDLL("kernel32")
+        k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.TerminateProcess(wintypes.HANDLE(-1), 0)
+
     def closed(_v=None):
         """The window was closed: the end - unless something still works (it is brought to its end first)."""
         if win.isVisible():
@@ -211,7 +233,7 @@ def _beside_core(app, win, bridge):
         elif busy():
             later.start()
         else:
-            app.quit()
+            end()
     later.timeout.connect(closed)
     win.visibleChanged.connect(closed)
 
@@ -230,21 +252,34 @@ def _beside_core(app, win, bridge):
     def rest():
         if win.visibility() != QWindow.Visibility.Minimized:
             return
-        if busy() or b.reports.busy or bridge.update["state"] in ("checking", "downloading", "ready") or bridge.blocked or not core.alive():
+        if busy() or b.reports.busy or bridge.update["state"] in ("downloading", "ready") or bridge.blocked or not core.alive():
             small.start(2000)
             return
         try:
             d = json.loads(win.leaving())
         except Exception:
             d = {}
-        d["window"] = _placement(int(win.winId()))
+        d["window"] = w = _placement(int(win.winId()))
+        d.update(zip(("max", "left", "top", "right", "bottom"), w or ()))      # for the core: it stands in until the new window has drawn
+        d["colour"] = win.color().rgb() & 0xFFFFFF
         if core.keep_place(os.path.join(Paths.CFG_DIR, "core_back.json"), d):
             core.tell("Small")
             win.hide()                          # -> closed() -> the end
     small.timeout.connect(rest)
     win.visibilityChanged.connect(sized)
     if bridge.back:
-        _place(int(win.winId()), bridge.back.get("window"))
+        hwnd, pictures = int(win.winId()), []
+        _place(hwnd, bridge.back.get("window"))
+        _cloak(hwnd, True)
+
+        def drew():                             # the second picture: the first one is only on its way to the screen
+            pictures.append(1)
+            if len(pictures) == 2:
+                _cloak(hwnd, False)
+            else:
+                win.update()
+        win.frameSwapped.connect(drew)
+        QTimer.singleShot(3000, lambda: _cloak(hwnd, False))      # whatever happens
         front()
         if (bridge.back.get("window") or [0])[0]:
             win.showMaximized()
@@ -258,7 +293,8 @@ def _run():
     from lmonitor.qt.bridge import Bridge
     from lmonitor.qt.overlay import OverlayHost
     WinApi.setup()
-    WinApi.above_normal()              # see WinApi.above_normal: FurMark froze the overlays
+    if not core.WINDOW:                # (beside the core the overlays are not here: a game goes first)
+        WinApi.above_normal()          # see WinApi.above_normal: FurMark froze the overlays
     if "--no-admin" in sys.argv:       # dev run: UI only, no CPU temperature
         WinApi.admin = WinApi.is_admin()
     else:

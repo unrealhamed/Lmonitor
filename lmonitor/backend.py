@@ -3382,6 +3382,17 @@ class Backend:
                         "frac": (p["down"] + p["up"]) / pmax} for p in progs[:10]]
         return out
 
+    def leave(self):
+        """1.45.0: the short close() of the window beside the core. The core records; here only PresentMon and the trace sessions would
+        live on without the window. The sensor library is not closed: its driver handle goes with the program."""
+        BackgroundReader.stopped = True
+        self._fps_try = time.monotonic() + 1e6      # a thread in the middle of its round does not start PresentMon again
+        for what, step in (("watch", self.watch.stop), ("sessions", self.sessions.stop), ("network meter", self.net_meter.stop), ("fps", self.fps.stop)):
+            try:
+                step()
+            except Exception:
+                Logger.error("%s at the window's end" % what)
+
     def close(self):
         """Stop what the engine started (readers, PresentMon, sensor library).
 

@@ -630,6 +630,14 @@ class Bridge(QObject):
             self.updateChanged.emit()
             threading.Thread(target=self._update_job, args=(True,), daemon=True).start()
 
+    def leave(self):
+        """1.45.0, the window beside the core ends: everything that would be lost or go on without it, and nothing that waits (app.py `end`)."""
+        self._stop.set()
+        self._ov_wake.set()
+        self._wake.set()
+        self._b.save_settings()
+        self._b.leave()
+
     def stop(self):
         try:
             self._b.cooling_test.stop("closed")     # the load ends with Lmonitor
