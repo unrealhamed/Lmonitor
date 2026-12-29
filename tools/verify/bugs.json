@@ -26,6 +26,7 @@
  ["Comparing sessions did not work", "unit", "test_phase119"],
  ["Pauses and loading counted as slow frames", "records", "stands still"],
  ["The cooling test stopped after 5 s with the score 0", "unit", "test_phase110"],
+ ["... and in the real window it runs to its end", "cooling", "it ends by itself"],
  ["A user's error report: startup entry, slow PowerShell, the same offer again and again", "unit", "test_phase125"],
  ["The update download stood without a word, or began anew", "upgrade", "updater, stall"],
  ["Fans on Home stood or turned unevenly", "unit", "test_phase124"],

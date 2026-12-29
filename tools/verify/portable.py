@@ -17,8 +17,8 @@ INSTALLED = r"D:\App\Lmonitor"
 
 
 def main():
-    p = os.path.join(run.V, "passes.json"); last = [x for x in (json.load(open(p, encoding="utf-8")) if os.path.exists(p) else []) if x["full"] and x["soak"] >= 120][-2:]; mark = run.source_mark()
-    green = len(last) == 2 and all(x["ok"] and x["source"] == mark for x in last)
+    p = os.path.join(run.V, "passes.json"); last = [x for x in (json.load(open(p, encoding="utf-8")) if os.path.exists(p) else []) if x["full"]][-2:]; mark = run.source_mark()
+    green = len(last) == 2 and all(x["ok"] and x["source"] == mark and x["soak"] >= 30 for x in last) and max(x["soak"] for x in last) >= 120      # (one of the two with the two hours: the user, 2026-12-29)
     if not green and "--try" not in sys.argv:
         print("not built: the full suite has not passed twice in a row with this source"); return 1
     if "lmonitor" in subprocess.run(["tasklist", "/NH"], capture_output=True, text=True, errors="replace").stdout.lower():

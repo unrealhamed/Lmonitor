@@ -16,6 +16,7 @@ The end is 0 only when every part ran and passed. Never make a limit softer to g
 | settings, flows | every setting; open, look change, made small, back to the same page, dragging | `tests/ui_smoke/smoke.py`, `flows.py` |
 | clock, window | the card's clock after the window; what opening the window costs, against 1.44.0 | `perf.py` |
 | smooth, idle | no page of the window stutters; nothing works while nothing is seen | `smooth.py` |
+| cooling | a whole cooling test in the real window: load, standstill, cool-down, saved result; stopped by hand (the card's readings real, the processor's made up) | `cooling.py` |
 | beside, full | **zero effect on the game**: average FPS, 1% low, frame times and evenness stay inside what they differ by without Lmonitor; every look, recording on / off, the window left open behind the game; the card with room (60 FPS) and full. Also Windows' work, clock and memory against 1.44.0 | `effect.py`, `native/core/sim_test.py` |
 | upgrade | settings, sessions and history of 1.44.0 survive, forwards and back; slow, lost and wrong downloads | `upgrade.py` |
 | soak | two hours: no growth of memory or handles, no crash, clean logs | `soak.py` |
