@@ -35,6 +35,24 @@ def crashed(folder, now=None):
     return n >= CRASHES
 
 
+KEEP = ("settings.json", "sessions.db", "cooling_tests.json", "scans.json", "netmeter.db", "cooling.json", "parts_history.json", "baseline.json")
+
+
+def keep(folder):
+    """A copy of everything the person has, before 1.45 touches it for the first time: "before_1.45" beside it. Made once."""
+    import shutil
+    to = os.path.join(folder, "before_1.45")
+    if os.path.exists(to) or not os.path.exists(os.path.join(folder, "settings.json")):
+        return False
+    os.makedirs(to + ".tmp", exist_ok=True)
+    for name in KEEP:
+        p = os.path.join(folder, name)
+        if os.path.exists(p):
+            shutil.copy2(p, os.path.join(to + ".tmp", name))
+    os.replace(to + ".tmp", to)
+    return True
+
+
 def prepare(folder):
     """Once for each version: settings.json as this version writes it (the core reads the file as it is, it knows no older ones)."""
     from lmonitor.engine import AppInfo, Paths, Settings, write_file
@@ -45,6 +63,7 @@ def prepare(folder):
                 return False
     except OSError:
         pass
+    keep(folder)
     Settings().save()
     write_file(mark, AppInfo.VERSION)
     return True

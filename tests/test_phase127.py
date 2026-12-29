@@ -206,6 +206,8 @@ json.dump({"ov_preset": "full", "graph_off": [], "hotkey_secs": 3}, open(Paths.C
 assert launcher.prepare(Paths.CFG_DIR)
 d = json.load(open(Paths.CFG_FILE))
 assert d["ov_preset"] == "custom" and "hotkey_secs" not in d and d["overlay_key"] == "F9"
+old = json.load(open(os.path.join(Paths.CFG_DIR, "before_1.45", "settings.json")))
+assert old["ov_preset"] == "full"                               # what was there before stays beside it
 assert not launcher.prepare(Paths.CFG_DIR)
 os.remove(Paths.CFG_FILE)
 assert launcher.prepare(Paths.CFG_DIR) and os.path.exists(Paths.CFG_FILE)                 # a new install

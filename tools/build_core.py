@@ -2,6 +2,8 @@
 
     python tools/build_core.py [folder]       -> both beside Lmonitor.exe in that folder
 
+LMONITOR_LAGLOG=1: a build that writes core.log beside the settings while a game is recorded (native/core/f9_report.py reads it). Never for a release.
+
 Zig: the LMONITOR_ZIG variable, "zig" on the PATH, or the "ziglang" Python package. Without it an exe that is newer than every source
 file is taken as it is; an older one is refused."""
 import glob
@@ -43,14 +45,15 @@ def rc(name, text, ver):
 def core(ver):
     exe = os.path.join(CORE, "LmonitorCore.exe")
     src = [f for p in ("*.h", "core.cpp", "IntelMSR.bin") for f in glob.glob(os.path.join(CORE, p))] + [os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), os.path.join(ROOT, "tools", "build_core.py")]
-    if fresh(exe, src):
+    lag = bool(os.environ.get("LMONITOR_LAGLOG"))
+    if fresh(exe, src) and (b"core_before.log".decode().encode("utf-16-le") in open(exe, "rb").read()) == lag:
         return exe
     z = zig()
     if not z:
         raise SystemExit("LmonitorCore.exe is older than its source and there is no compiler: python -m pip install ziglang, or set LMONITOR_ZIG")
     with open(os.path.join(CORE, "app.rc"), "w", encoding="ascii", newline="\n") as f:
         f.write(rc("LmonitorCore.exe", "Lmonitor", ver))
-    subprocess.run(z + ["c++", '-DCORE_VERSION="%s"' % ver, "-target", "x86_64-windows-gnu", "-O2", "-s", "-fno-exceptions", "-fno-rtti", "-municode", "-Wl,--subsystem,windows", "core.cpp", "app.rc",
+    subprocess.run(z + ["c++", '-DCORE_VERSION="%s"' % ver] + ["-DLAG_LOG"] * lag + [ "-target", "x86_64-windows-gnu", "-O2", "-s", "-fno-exceptions", "-fno-rtti", "-municode", "-Wl,--subsystem,windows", "core.cpp", "app.rc",
                         "-o", "LmonitorCore.exe"] + ["-l" + x for x in LIBS], cwd=CORE, check=True)
     return exe
 
