@@ -563,12 +563,16 @@ class PartGrades:
         if iid == "win_settings":
             ev = " ".join(str(x) for x in i.get("evidence") or [])
             iid = "game_mode" if "Game Mode is off" in ev else "game_rec"
+        if iid == "power" and str(i.get("title") or "").startswith("Energy saver"):
+            iid = "energy"
         return PartGrades.PLAIN.get(iid)
 
     # "Good to know": one plain sentence each (1.41.1; the title and technical lines are behind "More")
     PLAIN = {
         "power": ["Windows is saving power, so games get less FPS.",
                   "ویندوز در حال صرفه‌جویی در برق است، برای همین FPS بازی‌ها کمتر می‌شود."],
+        "energy": ["Windows' Energy saver is on, also with the charger in. The processor runs slower then.",
+                   "Energy saver ویندوز روشن است، حتی وقتی شارژر وصل است. پردازنده با آن کندتر کار می‌کند."],
         "game_mode": ["Windows' Game Mode is off. When it is on, Windows gives your game priority.",
                       "«حالت بازی» ویندوز خاموش است. وقتی روشن باشد، ویندوز به بازی‌ات اولویت می‌دهد."],
         "game_rec": ["Windows records your games all the time in the background. That can cost a little FPS.",

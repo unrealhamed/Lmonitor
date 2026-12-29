@@ -10,6 +10,7 @@ import time
 import psutil
 from lmonitor.engine.base import Logger, Paths
 from lmonitor.engine.appinfo import SystemInfo
+from lmonitor.engine.winapi import WinApi
 
 
 class ScanStore:
@@ -73,7 +74,8 @@ class DiagCollector:
     def power():
         # powercfg itself: starting PowerShell only to start it took more than 8 s on an older laptop
         from lmonitor.engine.optimizer import PowerManager    # a later part: imported when used
-        return PowerManager.active()
+        p = PowerManager.active()
+        return p and dict(p, energy=WinApi.energy_saver())
 
     @staticmethod
     def battery():
@@ -254,6 +256,12 @@ class DiagAnalyzer:
         ev = [f"Power mode now: {p['name']}"]
         if laptop:
             ev.append("Laptop, " + ("plugged in" if plugged else "on battery"))
+        if p.get("energy") and not (laptop and not plugged):       # any plan: it lies over the maker's "Turbo" too
+            return [cls.issue(
+                "power", "Power", "Energy saver slows your PC down", "notice", ev,
+                "Windows holds the processor back to save electricity, also when the charger is in.",
+                "Switch Energy saver off in Windows Settings > System > Power & battery.",
+                "ms-settings:powersleep")]
         if kind == "saver" and not (laptop and not plugged):
             return [cls.issue(
                 "power", "Power", "The power mode slows your PC down", "notice", ev,

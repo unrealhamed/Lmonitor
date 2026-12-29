@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from ctypes import wintypes
 import psutil
 from lmonitor.engine.base import Logger, Paths, sys32
@@ -252,6 +253,33 @@ class WinApi:
             return bool(ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(st))) and st[3] == 1
         except Exception:
             return False
+
+    @classmethod
+    def energy_saver(cls):
+        """Windows 11's Energy saver: True / False, None = not known (older Windows). It can stay on with the charger in, and then holds
+        the processor back (measured: 2.8 instead of 3.9 GHz in the same game); power_saver() above does not see that."""
+        class Subscribe(ctypes.Structure):
+            _fields_ = [("call", ctypes.c_void_p), ("context", ctypes.c_void_p)]
+        found, answered = [], threading.Event()
+
+        def said(_context, _kind, setting):         # POWERBROADCAST_SETTING: which one (16 bytes), length, value; comes at once with today's value
+            if setting:
+                found.append(int.from_bytes(ctypes.string_at(setting, 24)[20:24], "little"))
+                answered.set()
+            return 0
+        try:
+            pp = ctypes.WinDLL("powrprof")
+            call = ctypes.WINFUNCTYPE(wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG, ctypes.c_void_p)(said)
+            which = (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID("550e8400-e29b-41d4-a716-446655440000").bytes_le)      # GUID_ENERGY_SAVER_STATUS
+            ask, handle = Subscribe(ctypes.cast(call, ctypes.c_void_p), None), ctypes.c_void_p()
+            pp.PowerSettingUnregisterNotification.argtypes = [ctypes.c_void_p]
+            if pp.PowerSettingRegisterNotification(ctypes.byref(which), 2, ctypes.byref(ask), ctypes.byref(handle)):
+                return None
+            answered.wait(0.5)
+            pp.PowerSettingUnregisterNotification(handle)      # (waits for a call that still runs)
+            return found[-1] > 0 if found else None            # 0 off, 1 standard, 2 high savings
+        except Exception:
+            return None
 
     @classmethod
     def memory_mb(cls):

@@ -1169,7 +1169,7 @@ class SlowdownCheck:
             Logger.error("slowdown sensors")
         return {"cpu": cpu, "procs": procs, "ram_pct": vm.percent, "ram_avail_gb": vm.available / 2**30,
                 "ram_total_gb": vm.total / 2**30, "commit_pct": self._commit(), "disk_mb": disk_mb,
-                "on_battery": on_batt, "saver": saver, "seconds": dt, **s}
+                "on_battery": on_batt, "saver": saver, "energy": WinApi.energy_saver(), "seconds": dt, **s}
 
     # ---- explaining
     @classmethod
@@ -1248,6 +1248,11 @@ class SlowdownCheck:
                       "items": [],
                       "explain": "Windows slows the PC down so the battery lasts longer.",
                       "fix": "Plug in the charger, or switch Battery saver off in Windows Settings > System > Power & battery."})
+        elif m.get("energy"):
+            f.append({"sev": "notice", "kind": "energy", "title": "Energy saver is on",
+                      "items": [],
+                      "explain": "Windows holds the processor back to save electricity, also when the charger is in.",
+                      "fix": "Switch Energy saver off in Windows Settings > System > Power & battery."})
         elif m.get("on_battery"):
             f.append({"sev": "info", "kind": "battery", "title": "The laptop is on its battery",
                       "items": [],

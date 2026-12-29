@@ -24,6 +24,10 @@ print("      ", got)
 chk("a startup entry with text in it does not take the list away", got == {"Text": True, "Empty": True, "Number": True, "Off": False, "On": True})
 
 p = D.DiagCollector.power()
+_pw = lambda energy, plugged, guid="6fecc5ae-f350-48a5-b669-b472cb895ccf": D.DiagAnalyzer.power({"power": {"guid": guid, "name": "Turbo", "energy": energy}, "battery": {"present": True, "plugged": plugged}})[0]
+chk("Energy saver with the charger in: said, also over the maker's own power mode", _pw(True, True)["sev"] == "notice" and "Energy saver" in _pw(True, True)["title"] and _pw(True, True)["open"] == "ms-settings:powersleep")
+chk("... not on the battery, not when it is off or not known", [_pw(e, pl)["sev"] for e, pl in ((True, False), (False, True), (None, True))] == ["info"] * 3)
+chk("... Windows answers or says it does not know", O.WinApi.energy_saver() in (True, False, None))
 chk("the power plan is read without PowerShell", bool(p and p["guid"]))
 
 tmp = tempfile.mkdtemp()

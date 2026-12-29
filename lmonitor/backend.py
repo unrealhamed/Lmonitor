@@ -2247,6 +2247,7 @@ class Backend:
 
     OPEN_TEXT = {"ms-settings:startupapps": "Open startup programs",
                  "control powercfg.cpl": "Open power settings",
+                 "ms-settings:powersleep": "Open power settings",
                  "ms-settings:storagesense": "Open Storage Sense",
                  "devmgmt.msc": "Open Device Manager",
                  "eventvwr.msc": "Open Event Viewer",
