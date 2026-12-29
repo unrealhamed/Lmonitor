@@ -7,6 +7,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - The window is only in memory while it is open. Closed, it ends completely; the icon beside the clock opens it again
 - Behind a full-screen game an open window now stands still: it read every sensor a second time
 - What limited a game is worked out when you open Lmonitor, not while you play
+- Overlay on a display with G-SYNC or FreeSync: a game's pictures reach the display as evenly as without an overlay (tested with a stand-in game at 60, 80 and 110 FPS); when the graphics card is completely busy this costs about 2 % of the FPS
 - Another look of the overlay comes at once
 - A session goes on when Lmonitor itself was closed for less than five minutes
 - AMD and Intel graphics, AMD processors and the fans of a mainboard are read by a small helper that only runs on PCs that need it (not tried on such a PC yet)

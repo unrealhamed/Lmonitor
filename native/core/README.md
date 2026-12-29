@@ -16,7 +16,7 @@ A mandatory update: the overlays go and the window opens; only the window checks
 **Other hardware:** the core reads NVIDIA cards (NVML), Intel processors and ASUS laptops' fans itself. For everything else it starts `LmonitorSensors.exe` (`native/helper`, C#): the
 app's own sensor library with the app's own rules, only for the missing parts and only while they are wanted; it ends with the core. Tried here with NVIDIA through it (`/helper`), **not** on an AMD or Intel card or an AMD processor.
 **Frames:** FPS is the core's own (Windows' trace). While a game is recorded PresentMon runs beside it for generated frames, the PC latency and how Windows shows the game; where it gets nothing for a minute it is ended.
-**To the screen** (`present.h`): DirectComposition with a flip swap chain on Windows' software driver (35 MB; with the card's driver 85 MB: `/hard`); `UpdateLayeredWindow` (`/old`) only where that fails. Which way costs a game the fewest frames: `ab_test.bat`, still to be run.
+**To the screen** (`present.h`): DirectComposition with a flip swap chain on Windows' software driver (35 MB; with the card's driver 85 MB: `/hard`); `UpdateLayeredWindow` (`/old`) only where that fails. The way does not matter for a game; **when** the pictures come does: on a display with a variable refresh rate (G-SYNC, FreeSync) a picture now and then shows a frame of the game too early or late (60 even FPS that look laggy). So over a game one picture goes out with every beat of the display, a single pixel when nothing changed (`pace`, `BEAT`, `stream` in `core.cpp`). `screen_test.py` measures it without a real game: 0 % of the frames off, 4 - 12 % before, 3 - 5 % in 1.44.0.
 
 **Not there yet:** the installer.
 
