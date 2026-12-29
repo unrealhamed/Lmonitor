@@ -128,6 +128,43 @@ def apply():
     return "gpu pick: adapter %d" % i
 
 
+def ready(index):
+    """Load the graphics driver of this adapter: Direct3D is started on it and let go of at once (a program that keeps such a hold
+    slows the next game). True when it worked."""
+    factory, ad, dev, ctx = (ctypes.c_void_p() for _ in range(4))
+    if ctypes.windll.dxgi.CreateDXGIFactory1(ctypes.byref(_IID_FACTORY1), ctypes.byref(factory)) != 0:
+        return False
+    try:
+        if _method(factory, 12, ctypes.c_long, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p))(factory, index, ctypes.byref(ad)) != 0:
+            return False
+        make = ctypes.WinDLL("d3d11").D3D11CreateDevice
+        make.restype = ctypes.c_long
+        make.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, wintypes.UINT, wintypes.UINT,
+                         ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        return make(ad, 0, None, 0x20, None, 0, 7, ctypes.byref(dev), None, ctypes.byref(ctx)) == 0
+    finally:
+        for x in (ctx, dev, ad, factory):
+            _release(x)
+
+
+def ready_ahead():
+    """1.45.0: the driver takes about 0.2 s to load (0.5 s beside a game). It does so while the window is being built, not after it:
+    the first picture came 0.4 s earlier (measured beside God of War)."""
+    import threading
+    i = os.environ.get("QT_D3D_ADAPTER_INDEX", "")
+    if not i.isdigit():
+        return None
+
+    def work():
+        try:
+            ready(int(i))
+        except Exception:                               # Qt does it itself then
+            pass
+    t = threading.Thread(target=work, name="graphics driver", daemon=True)
+    t.start()
+    return t
+
+
 def real_gpu():
     """False when Qt would draw on no real graphics card: only Microsoft's software adapter
     ("Microsoft Basic Render Driver", WARP: a PC without a working GPU driver, some virtual

@@ -13,6 +13,7 @@ import time
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from lmonitor import core
 from lmonitor.engine import Logger, WinApi
 
 PAGES = ("diag", "opt", "storage", "reports", "sessions", "cooling")
@@ -35,13 +36,16 @@ class Tools(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(self.EVERY_MS)
         self._timer.timeout.connect(self._poll)
-        QTimer.singleShot(2000, self, self._warm)      # after the opening: the first visit to Sessions finds its list ready
+        QTimer.singleShot(5000 if core.BACK else 2000, self, self._warm)      # after the opening: the first visit to Sessions finds its list ready
 
     _warm_due = False
 
     def _warm(self):
         if self.paused:                         # started with Windows, only the tray: worked out when the window opens
             self._warm_due = True
+            return
+        if core.WINDOW and getattr(self._b.sessions, "live", None):      # 1.45.0: a game runs beside the window: nothing is worked out ahead (the page itself still asks)
+            QTimer.singleShot(5000, self, self._warm)
             return
         try:
             self._b.smart_warm()

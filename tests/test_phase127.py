@@ -308,6 +308,38 @@ print("fine")""")
         self.assertIn('property: "away"; value: win.away || win.beside && win.page === 0', main)
         self.assertIn("Clock.dash.now.recording === true : backPage >= 0", main)      # opened again: at rest until the first numbers say
 
+    def test_the_window_opens_lighter(self):
+        read = lambda *p: open(os.path.join(ROOT, "lmonitor", "qt", *p), encoding="utf-8").read()
+        from lmonitor.qt import gpu_pick
+        real = [a[0] for a in gpu_pick.adapters() if not a[4]]
+        if real:
+            self.assertTrue(gpu_pick.ready(real[0]))
+        self.assertFalse(gpu_pick.ready(99))                    # no such card
+        main = read("qml", "Main.qml")
+        self.assertIn("sourceComponent: ErrorReport {}", main)  # the two rare boxes are made when they are needed
+        self.assertIn("sourceComponent: MandatoryUpdate {", main)
+        from lmonitor.qt.tools import Tools
+        from lmonitor import core
+        done, later = [], []
+
+        class B:
+            sessions = type("S", (), {"live": ("Game.exe", 1, 0, 2)})()
+
+            def smart_warm(self):
+                done.append(1)
+        import lmonitor.qt.tools as T
+        was, timer = core.WINDOW, T.QTimer
+        t = type("X", (), {"paused": False, "_b": B(), "_fill": lambda s: None, "_warm": Tools._warm})()
+        core.WINDOW, T.QTimer = True, type("Q", (), {"singleShot": staticmethod(lambda ms, *a: later.append(ms))})
+        try:
+            t._warm()
+            self.assertEqual((done, later), ([], [5000]))       # a game runs beside the window: later
+            t._b.sessions.live = None
+            t._warm()
+            self.assertEqual(done, [1])
+        finally:
+            core.WINDOW, T.QTimer = was, timer
+
     def test_the_jobs_of_the_core(self):
         code = ("import sys; sys.argv += ['--window', '--page', 'PC check']\n"
                 "from lmonitor import core; from lmonitor.backend import Backend; from lmonitor.engine import CoreRecorder, WinApi\n"

@@ -7,6 +7,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - The window is only in memory while it is open. Closed, it ends completely; the icon beside the clock opens it again
 - A game started while Lmonitor was minimized no longer runs with a slow graphics card. The unseen window still held the card, and NVIDIA's driver left the game at a third of its clock (780 instead of 2355 MHz in God of War). Made small, the window now ends after 3 seconds; its button stays in the taskbar and opens the same page again, scrolled the same. A click on it shows the window's frame at once, its content follows when it is loaded
 - The overlay's numbers no longer stand still, or show a far too low FPS for a moment, when a game keeps the processor cores busy
+- The window comes up faster and with less work: what is rarely needed is made when it is needed
 - Home stands still while a game runs behind it (its numbers go on), so it takes less from the game
 - PC check and "Why is my PC slow?" say when Windows' Energy saver is on. It can stay on with the charger in, and then holds the processor back in games
 - A closed window ends at once instead of waiting for its sensors, so it can be opened again right away

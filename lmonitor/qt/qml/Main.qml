@@ -544,10 +544,13 @@ Window {
     function openShare(sid) { hint.owner = null; shareCool = 0; shareSid = sid }
     property real shareCool: 0                  // 1.41.1: or a cooling test (its "when")
     function openCoolShare(when) { hint.owner = null; shareCool = when; shareSid = 0 }
-    ErrorReport {                               // 1.41.0: a new error can be reported (never by itself)
+    Connections { target: Clock; function onDashChanged() { if (Clock.dash.err_new === true) errReport.active = true } }
+    Loader {                                    // 1.41.0: a new error can be reported (never by itself). 1.45.0: made with the first one, not at every start
         id: errReport
-        z: 54
-        visible: win.shown && !win.introOn && !win.tourOpen && (offered || reading)
+        z: 54; active: false
+        visible: item !== null && win.shown && !win.introOn && !win.tourOpen && (item.offered || item.reading)
+        function close() { if (item) item.close() }
+        sourceComponent: ErrorReport {}
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
     }
@@ -593,11 +596,12 @@ Window {
     // laid out, so the intro can find Home's stage)
     readonly property bool introCover: intro2dLoader.item !== null && intro2dLoader.item.covering === true
     // a mandatory update (1.28.1): above everything, nothing behind it can be used
-    MandatoryUpdate {
+    Loader {                                    // 1.45.0: made when there is one
         id: must; z: 300
+        active: backend.update.mandatory === true; visible: item !== null; focus: visible
         width: win.width / win.zoom; height: win.height / win.zoom
         transform: Scale { xScale: win.zoom; yScale: win.zoom }
-        u: backend.update; live: win.shown && !win.away && !backend.covered
+        sourceComponent: MandatoryUpdate { u: backend.update; live: win.shown && !win.away && !backend.covered }
     }
     // closing the window while a mandatory update waits closes Lmonitor (not just to the tray)
     onClosing: function (close) { if (backend.update.mandatory === true) backend.quitApp() }
