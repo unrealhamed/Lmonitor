@@ -61,13 +61,17 @@ def start(what, n):
 
 
 def family(p):
-    """The program and what it started; the seconds of processor time and the MB."""
-    cpu = mem = 0
+    """The program and what it started: {pid: seconds of processor time}, all their private MB."""
+    cpu, mem = {}, 0
     try:
-        for q in [psutil.Process(p.pid)] + psutil.Process(p.pid).children(recursive=True):
-            t = q.cpu_times(); cpu += t.user + t.system; mem += q.memory_info().private / 1048576
+        every = [psutil.Process(p.pid)] + psutil.Process(p.pid).children(recursive=True)
     except psutil.Error:
-        pass
+        return cpu, mem
+    for q in every:
+        try:
+            t = q.cpu_times(); cpu[q.pid] = t.user + t.system; mem += q.memory_info().private / 1048576
+        except psutil.Error:
+            pass
     return cpu, mem
 
 
@@ -88,12 +92,16 @@ def one(name, n, gpu, dwm):
         time.sleep(2); p, end, log = start(STATES[name], n)
         time.sleep(WARM - 2)
         t = lambda: sum(dwm.cpu_times()[:2])
-        a, d0, own0, w0, cards = time.perf_counter() * 1000, t(), family(p)[0] if p else 0, time.time(), []
+        a, d0, own0, w0, cards = time.perf_counter() * 1000, t(), dict(family(p)[0]) if p else {}, time.time(), []
+        most = dict(own0)                                                  # a helper that starts or ends meanwhile counts with what it was last seen with
         while time.time() - w0 < SECS:
             if g.poll() is not None:
                 return None                                                # somebody is back
             cards.append(gpu()); time.sleep(.5)
-        b, d1, (own1, mem), dt = time.perf_counter() * 1000, t(), family(p) if p else (0, 0), time.time() - w0
+            if p:
+                most.update(family(p)[0])
+        b, d1, (own1, mem), dt = time.perf_counter() * 1000, t(), family(p) if p else ({}, 0), time.time() - w0
+        most.update(own1); own = sum(v - own0.get(q, 0) for q, v in most.items())
         if p and p.poll() is not None:
             raise RuntimeError(name + " ended by itself")
     finally:
@@ -111,25 +119,39 @@ def one(name, n, gpu, dwm):
         pics = st.mean(int(ln.rsplit("pics ", 1)[1]) for ln in lines) if lines else 0
         if not any("bar 2" in ln or "hud 2" in ln for ln in lines):
             raise RuntimeError(name + ": the overlay was not on the screen")
-    return {"dwm": (d1 - d0) / dt * 100, "own": (own1 - own0) / dt * 100, "MB": mem, "use": st.mean(c[0] for c in cards), "clock": st.mean(c[1] for c in cards), "watt": st.mean(c[2] for c in cards),
-            "fps": 1000 * len(rows) / sum(r[1] for r in rows), "late_calm": sum(x > 25 for x in calm), "late_change": sum(x > 25 for x in change), "lost_change": sum(max(0, x - 16.7) for x in change),
-            "uneven": on_screen([r for r in rows if not r[2]]), "pics": pics, "composed": 100 * sum(r[3] == 1 for r in rows) / len(rows)}
+    return {"dwm": (d1 - d0) / dt * 100, "own": own / dt * 100, "MB": mem, "use": st.mean(c[0] for c in cards), "clock": st.mean(c[1] for c in cards), "watt": st.mean(c[2] for c in cards),
+            "fps": 1000 * len(rows) / sum(r[1] for r in rows), "low": 1000 / st.mean(sorted(r[1] for r in rows)[-max(1, len(rows) // 100):]), "late_calm": sum(x > 25 for x in calm), "late_change": sum(x > 25 for x in change), "lost_change": sum(max(0, x - 16.7) for x in change),
+            "uneven": on_screen([r for r in rows if not r[2]]), "pics": pics, "direct": 100 * sum(r[3] == 1 for r in rows) / len(rows)}
+
+
+DWM = 2.0                    # % of a core Windows may work more for the picture than without an overlay (1.44.0 beside God of War: 1.0)
+
+
+def wrong(x, base, old):
+    """What is worse than it may be, in words. old: 1.44.0's bar, the best Lmonitor there was beside a game."""
+    bad = []
+    if x["dwm"] > base["dwm"] + DWM: bad.append("Windows works %.1f %% more for the picture (at most %.0f)" % (x["dwm"] - base["dwm"], DWM))
+    if x["own"] > old["own"]: bad.append("more processor than 1.44.0 (%.1f, %.1f %%)" % (x["own"], old["own"]))
+    if x["MB"] > old["MB"] / 4: bad.append("more than a quarter of 1.44.0's memory")
+    if x["clock"] < base["clock"] * .97: bad.append("lower clock of the card")
+    if x["late_change"] > max(base["late_change"], old["late_change"]) + 2: bad.append("more late frames while the scene changes")
+    if x["late_calm"] > max(base["late_calm"], old["late_calm"]) + 2: bad.append("more late frames")
+    if x["low"] < min(base["low"], old["low"]) * .95: bad.append("lower 1% low (%.1f)" % x["low"])
+    if x["uneven"] > max(base["uneven"], old["uneven"]) + 2: bad.append("less even on the screen")
+    return bad
 
 
 def verdict(m, say):
-    base = m["nothing"]
-    ok = m["1.45 bar, every beat"]["dwm"] > base["dwm"] + 6 and m["1.44.0 bar"]["dwm"] < base["dwm"] + 4
-    say("the simulator shows what the real game showed: %s" % ("yes" if ok else "NO - its verdict does not count"))
+    """-> [(what, passed, words)]. The test itself first: the way that is known to be bad from the real game has to fail on Windows' work, 1.44.0 has to pass there."""
+    base, old, out = m["nothing"], m["1.44.0 bar"], []
+    knows = any("Windows works" in b for b in wrong(m["1.45 bar, every beat"], base, old)) and old["dwm"] <= base["dwm"] + DWM
+    out.append(("the test sees the known bad way", knows, "every beat %.1f %%, 1.44.0 %.1f %%, nothing %.1f %% (dwm.exe)" % (m["1.45 bar, every beat"]["dwm"], old["dwm"], base["dwm"])))
     for name in STATES:
         if name.startswith("1.45") and "beat" not in name:
-            x, old, bad = m[name], m["1.44.0 bar"], []
-            if x["dwm"] > base["dwm"] + 4: bad.append("Windows works %.1f %% more for the picture" % (x["dwm"] - base["dwm"]))
-            if x["own"] > old["own"]: bad.append("more processor than 1.44.0")
-            if x["clock"] < base["clock"] * .97: bad.append("lower clock")
-            if x["late_change"] > max(base["late_change"], old["late_change"]) + 2: bad.append("more late frames while the scene changes")
-            if x["late_calm"] > max(base["late_calm"], old["late_calm"]) + 2: bad.append("more late frames")
-            if x["uneven"] > max(base["uneven"], old["uneven"]) + 2: bad.append("less even on the screen")
-            say("%-16s %s" % (name, "PASSED" if not bad else "FAILED: " + ", ".join(bad)))
+            bad = wrong(m[name], base, old); out.append((name, not bad, ", ".join(bad) or "dwm %.1f, own %.1f %%, %.0f MB, 1%% low %.1f" % tuple(m[name][q] for q in ("dwm", "own", "MB", "low"))))
+    for name, ok, words in out:
+        say("%-32s %s  %s" % (name, "PASSED" if ok else "FAILED", words))
+    return out
 
 
 def main(rounds):
@@ -154,7 +176,7 @@ def main(rounds):
     say("--- the middle of %d rounds" % rounds)
     for s, x in m.items():
         say("%-22s" % s + " ".join("%s %.1f" % z for z in x.items()))
-    verdict(m, say); say("over")
+    v = verdict(m, say); json.dump({"middle": m, "verdict": v}, open(os.path.join(OUT, "result.json"), "w"), indent=1); say("over")
 
 
 if __name__ == "__main__":
