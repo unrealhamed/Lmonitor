@@ -31,7 +31,7 @@ chk("both are saved", "home_style" in E.Settings.EXTRA_KEYS and "motion" in E.Se
 main = read(*Q, "Main.qml")
 # 1.40.0: both are pages of the Home group; the setting picks the one that opens first
 chk("Home loads Your PC or Classic", 'src: "yourpc/YourPcPage.qml", group: "home"' in main and 'src: "pages/Dashboard.qml", group: "home"' in main
-    and 'property int page: classicHome ? 1 : 0' in main)
+    and 'property int page: backPage >= 0 ? backPage : classicHome ? 1 : 0' in main)
 chk("motion clock only while Home is on screen", 'target: Motion; property: "active"' in main and "win.shown && !backend.covered && win.page === 0" in main)
 pers = read(*Q, "pages", "PersonalizePage.qml")
 chk("Personalize: Home page switch", 'backend.setSetting("home_style"' in pers)
