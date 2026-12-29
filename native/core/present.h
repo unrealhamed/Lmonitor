@@ -41,7 +41,7 @@ struct Screen {                                 // one overlay window's way to t
         else {
             if (cap < bw * bh) { cap = bw * bh; b = (unsigned*)realloc(b, cap * 4); } from = b; row = bw;
             for (int r = 0; r < bh; ++r) { int sy = both.top + r - oy, sx = both.left - ox; unsigned* o = b + r * bw; if (sy < 0 || sy >= k) { memset(o, 0, bw * 4); continue; } int l = sx < 0 ? -sx : 0, n = w - sx < bw ? w - sx : bw; if (l > bw) l = bw; if (n < l) n = l; memset(o, 0, l * 4); memcpy(o + l, px + sy * step + sx + l, (n - l) * 4); memset(o + n, 0, (bw - n) * 4);
-                if (alpha < 255) for (int c = l; c < n; ++c) { unsigned v = o[c]; o[c] = (((v & 0xff00ff) * alpha / 255) & 0xff00ff) | ((((v >> 8) & 0xff00ff) * alpha / 255 & 0xff00ff) << 8); } }
+                if (alpha < 255) for (int c = l; c < n; ++c) { unsigned v = o[c], rb = (v & 0xff00ff) * alpha + 0x800080, ag = (v >> 8 & 0xff00ff) * alpha + 0x800080; o[c] = ((rb + (rb >> 8 & 0xff00ff)) >> 8 & 0xff00ff) | ((ag + (ag >> 8 & 0xff00ff)) & 0xff00ff00); }      /* two colours at once: a plain / 255 lets the rest of one run into the other */ }
         }
         gfx.ctx->UpdateSubresource(t, 0, &to, from, row * 4, 0);
     }
