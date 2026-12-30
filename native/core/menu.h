@@ -4,6 +4,7 @@
 #pragma once
 #include "draw.h"
 #include "looks.h"
+#include "logo.h"
 
 struct Menu {
     struct Item { int id; const wchar_t* text; const char* icon; bool line, sw, on; };      // line: a thin line above it; sw: a switch, `on` its state
@@ -33,8 +34,9 @@ struct Menu {
         ARGB back = dark ? 0xff1E2025 : 0xffF8F9FB, edge = dark ? 0xff35383F : 0xffCDD3DC, text = dark ? 0xffF2F2F5 : 0xff1D1D1F, sub_ = dark ? 0xffA7A7AE : 0xff5F5F66, line = dark ? 0xff2D3036 : 0xffE0E4EA, hot = dark ? 0xff2B2E35 : 0xffE9EDF3; float q = float(k);
         { Graphics g(dc); g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.Clear(Color(0, 0, 0, 0)); box(g, .5f, .5f, W - 1.f, H - 1.f, 12 * q, back, edge);
         auto side = [&](double x, double w) { return float((fa ? WIDE - x - w : x) * k); };
-        { PointF a(side(14, 22), 12 * q), z(a.X + 22 * q, 34 * q); LinearGradientBrush b(a, z, Color(0xff2DD4A0), Color(0xff3AB0FF)); b.SetWrapMode(WrapModeTileFlipXY); GraphicsPath p; rounded(p, a.X, a.Y, 22 * q, 22 * q, 6 * q); g.FillPath(&b, &p);      // the mark: a line that rises and falls, as in the icon
-          Pen e(Color(0xff0E1014), 2 * q); e.SetLineCap(LineCapRound, LineCapRound, DashCapRound); e.SetLineJoin(LineJoinRound); PointF l[] = {{a.X + 4.5f * q, a.Y + 13 * q}, {a.X + 8 * q, a.Y + 13 * q}, {a.X + 10.5f * q, a.Y + 6 * q}, {a.X + 13.5f * q, a.Y + 16.5f * q}, {a.X + 15 * q, a.Y + 11 * q}, {a.X + 17.8f * q, a.Y + 11 * q}}; g.DrawLines(&e, l, 6); }
+        { PointF a(side(13, 24), 11 * q), z(a.X + 24 * q, 35 * q); LinearGradientBrush b(a, z, Color(Logo::from), Color(Logo::to)); b.SetWrapMode(WrapModeTileFlipXY); GraphicsPath p; rounded(p, a.X, a.Y, 24 * q, 24 * q, 24 * Logo::corner * q); g.FillPath(&b, &p);      // the logo; small, its mark is a little larger and ends on whole pixels, as in the sidebar
+          float u = q < 1.9f ? 8 * q / (Logo::R + Logo::W / 2) : q * Logo::size, x = a.X + 12 * q, y = a.Y + 12 * q, R = Logo::R * u, r = Logo::r * u, d = Logo::dot * u; Pen e(Color(Logo::ink), Logo::W * u), f(Color(Logo::ink & 0xffffff | Logo::inner << 24), Logo::w * u); e.SetLineJoin(LineJoinRound); f.SetLineCap(LineCapRound, LineCapRound, DashCapRound);
+          GraphicsPath o; o.AddArc(x - R, y - R, 2 * R, 2 * R, 180, 270); o.AddLine(x, y + R, x - R, y + R); o.CloseFigure(); g.DrawPath(&e, &o); g.DrawArc(&f, x - r, y - r, 2 * r, 2 * r, 270, 270); SolidBrush k2((Color)Logo::ink); g.FillEllipse(&k2, x - d, y - d, 2 * d, 2 * d); }
         SolidBrush lb((Color)line); float thin = float(fmax(1, floor(k))); g.FillRectangle(&lb, 1.f, HEAD * q, W - 2.f, thin); for (int i = 0; i < n; ++i) if (it[i].line) g.FillRectangle(&lb, 14 * q, (top(i) - GAP / 2.f) * q, W - 28 * q, thin);
         for (int i = 0; i < n; ++i) {
             float y = top(i) * q; if (i == sel) box(g, PAD * q, y, W - 2 * PAD * q, ROW * q, 8 * q, hot, keys ? accent : 0); glyph(g, it[i].icon, side(18, 17), y + (ROW - 17) / 2.f * q, 17 * q, i == sel ? accent : sub_);

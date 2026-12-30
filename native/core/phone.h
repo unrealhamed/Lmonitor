@@ -96,7 +96,7 @@ struct Phone {
     void send_(Conn& c) { while (c.sent < c.out.n) { int k = ::send(c.s, c.out.p + c.sent, int(c.out.n - c.sent), 0); if (k <= 0) { if (WSAGetLastError() != WSAEWOULDBLOCK) c.close = true; return; } c.sent += k; c.at = secs(); } c.out.n = c.sent = 0; if (c.close) return; }
     void answer(Conn& c, const char* code, const char* type, const void* body, size_t n) {
         c.out.f("HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %llu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n", code, type, (unsigned long long)n);
-        c.out.add("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n\r\n"); c.out.add((const char*)body, n);
+        c.out.add("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n\r\n"); c.out.add((const char*)body, n);
     }
     // sealed: nonce + box. The first letter of what is inside says who wrote it: '>' a phone, '<' the PC (an answer can never be sent back as a question)
     static bool open_(const BYTE* p, int n, const BYTE* key, Buf& o) {
@@ -150,7 +150,8 @@ struct Phone {
         sealed(c, b, d->key); b.free_(); in.free_();
     }
     void page(Conn& c, const char* path, int n) {
-        static const struct { const char *path, *type; int id; } all[] = {{"/", "text/html; charset=utf-8", 50}, {"/app.css", "text/css; charset=utf-8", 51}, {"/app.js", "text/javascript; charset=utf-8", 52}, {"/nacl.js", "text/javascript; charset=utf-8", 53}, {"/icon.png", "image/png", 54}, {"/words.js", "text/javascript; charset=utf-8", 55}, {"/map.js", "text/javascript; charset=utf-8", 56}};
+        static const struct { const char *path, *type; int id; } all[] = {{"/", "text/html; charset=utf-8", 50}, {"/app.css", "text/css; charset=utf-8", 51}, {"/app.js", "text/javascript; charset=utf-8", 52}, {"/nacl.js", "text/javascript; charset=utf-8", 53}, {"/icon.png", "image/png", 54}, {"/words.js", "text/javascript; charset=utf-8", 55}, {"/map.js", "text/javascript; charset=utf-8", 56},
+            {"/manifest.json", "application/manifest+json", 57}, {"/icon-180.png", "image/png", 58}, {"/icon-192.png", "image/png", 59}, {"/icon-512.png", "image/png", 60}, {"/mask-192.png", "image/png", 61}, {"/mask-512.png", "image/png", 62}};
         for (auto& a : all) if (int(strlen(a.path)) == n && !strncmp(a.path, path, n)) { HRSRC r = FindResourceW(0, MAKEINTRESOURCEW(a.id), (LPCWSTR)RT_RCDATA); if (r) { answer(c, "200 OK", a.type, LockResource(LoadResource(0, r)), SizeofResource(0, r)); return; } }
         answer(c, "404 Not Found", "text/plain", "", 0);
     }

@@ -75,7 +75,9 @@ def _make_tray(app, win, bridge, backend, ico):
     """Icon next to the clock: open the window, switch the overlay, exit."""
     if not QSystemTrayIcon.isSystemTrayAvailable():
         return None
-    tray = QSystemTrayIcon(ico, app)
+    from lmonitor.engine import Paths, Theme
+    own = QIcon(os.path.join(Paths.ICON_DIR, "tray_light.ico" if Theme.windows_light("SystemUsesLightTheme") else "tray_dark.ico"))
+    tray = QSystemTrayIcon(ico if own.isNull() else own, app)
     tray.setToolTip("Lmonitor")
     menu = QMenu()
     a_open = QAction("Open Lmonitor", menu)

@@ -365,6 +365,12 @@ static void jobs() {                            // twice a second
 }
 // ---- the icon beside the clock
 static NOTIFYICONDATAW ic = {}; static UINT taskbar;
+static bool dressed() {                         // the mark in white on a dark taskbar, dark on a light one (Windows' own switch, apart from the one for apps), at the size this screen's scale asks for
+    static int had = -1; DWORD light = 0, n = sizeof light; RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", RRF_RT_REG_DWORD, 0, &light, &n);
+    HWND bar = FindWindowW(L"Shell_TrayWnd", 0); int k = MulDiv(16, bar ? int(GetDpiForWindow(bar)) : int(GetDpiForSystem()), 96), now = k * 2 + (light ? 1 : 0); if (now == had) return false;
+    HICON i = (HICON)LoadImageW(GetModuleHandleW(0), MAKEINTRESOURCEW(light ? 3 : 2), IMAGE_ICON, k, k, 0); if (!i) return false; if (ic.hIcon) DestroyIcon(ic.hIcon); ic.hIcon = i; had = now; return true;
+}
+static void redress() { if (dressed()) { ic.uFlags = NIF_ICON; Shell_NotifyIconW(NIM_MODIFY, &ic); } }
 static void icon() { ic.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; Shell_NotifyIconW(NIM_ADD, &ic); }
 static void balloon(const wchar_t* title, const wchar_t* text, DWORD kind) { ic.uFlags = NIF_INFO; wcsncpy(ic.szInfoTitle, title, 63); wcsncpy(ic.szInfo, text, 255); ic.dwInfoFlags = kind; Shell_NotifyIconW(NIM_MODIFY, &ic); }
 static int menuWords(Menu::Item* all, bool fa, bool on) {
@@ -409,9 +415,10 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WARN) { int i = warned; if (i >= 0) balloon(look.fa ? Alerts::rule(i)->title : Alerts::rule(i)->entitle, look.fa ? Alerts::rule(i)->tip : Alerts::rule(i)->entip, NIIF_WARNING); return 0; }
     if (m == STEER) { change(w ? Change::WEAR + int(l) : l ? Change::ON : Change::OFF); return 0; }
     if (m == TRAY) { if (LOWORD(l) == WM_RBUTTONUP) menu(); else if (LOWORD(l) == WM_LBUTTONUP) open_window(); return 0; }
-    if (m == taskbar && taskbar) { icon(); return 0; }      // Explorer was started again
+    if (m == taskbar && taskbar) { dressed(); icon(); return 0; }      // Explorer was started again
+    if (m == WM_SETTINGCHANGE && l && !wcscmp((const wchar_t*)l, L"ImmersiveColorSet")) { redress(); return 0; }
     if (m == WM_DISPLAYCHANGE || m == WM_DPICHANGED) { SetTimer(h, 3, 400, 0); return 0; }
-    if (m == WM_TIMER && w == 3) { KillTimer(h, 3); take_settings(true); for (auto& o : over) o.lay.stale = true; return 0; }
+    if (m == WM_TIMER && w == 3) { KillTimer(h, 3); redress(); take_settings(true); for (auto& o : over) o.lay.stale = true; return 0; }
     if (m == WM_TIMER && w == 2) { DestroyWindow(h); return 0; }
     if (m == WM_TIMER) {                        // the overlay's key (with Ctrl: the next look) and the player's own mark
         bool k = look.key.down(), mk = look.mark.down(); if (k && !k0 && !look.key.foreign() && !blocked && !dark) change(look.look.vk && look.look.down() ? Change::NEXT : Change::FLIP); if (mk && !m0 && !look.mark.foreign()) markWanted = true; k0 = k; m0 = mk; stay_on_top(); grab_check(); small_check();
@@ -459,7 +466,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     for (auto& o : over) make_window(o, !oldWay);
     if (taskbar) ChangeWindowMessageFilterEx(win, taskbar, MSGFLT_ALLOW, 0);
     if (lasts) SetTimer(win, 2, lasts * 1000, 0);
-    ic.cbSize = sizeof ic; ic.hWnd = win; ic.uID = 1; ic.uCallbackMessage = TRAY; ic.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); wcscpy(ic.szTip, L"Lmonitor"); icon(); SetTimer(win, 1, 50, 0); { static const GUID screen = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}}; RegisterPowerSettingNotification(win, &screen, DEVICE_NOTIFY_WINDOW_HANDLE); } take_settings(true);
+    ic.cbSize = sizeof ic; ic.hWnd = win; ic.uID = 1; ic.uCallbackMessage = TRAY; dressed(); wcscpy(ic.szTip, L"Lmonitor"); icon(); SetTimer(win, 1, 50, 0); { static const GUID screen = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}}; RegisterPowerSettingNotification(win, &screen, DEVICE_NOTIFY_WINDOW_HANDLE); } take_settings(true);
     pacer = CreateThread(0, 1 << 16, pace, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0);
     uiThread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, GetCurrentThreadId()); worker = CreateThread(0, 1 << 20, work, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0); if (fake) CloseHandle(CreateThread(0, 1 << 18, pretend, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0));
     if (!startup && !lasts) open_window();

@@ -1,11 +1,13 @@
-"""Writes the website (docs/index.html, docs/fa/index.html, 404, sitemap, robots, manifest) from this one file.
+"""Writes the website (docs/index.html, docs/fa/index.html, the guides, 404, sitemap, robots, manifest) from this file and guides.py.
 
     python tools/site/build_site.py              the pages (after a new version: run it again, the version comes from AppInfo.VERSION)
-    python tools/site/build_site.py --images     also the WebP pictures, icons and share cards (needs Pillow and Chrome)
+    python tools/site/build_site.py --images     also the WebP pictures, the share cards and GitHub's social preview (the icons: tools/make_logo.py) (needs Pillow and Chrome)
 """
-import datetime, json, os, re, subprocess, sys, tempfile
+import datetime, html, json, os, re, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DOCS = os.path.join(ROOT, "docs")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from guides import GUIDES                             # noqa: E402
 REPO = "https://github.com/unrealhamed/Lmonitor"
 MAIL = "unrealhamed@gmail.com"
 _INFO = open(os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), encoding="utf-8").read()
@@ -62,6 +64,12 @@ FAQ = [
     (("Is it safe with anti-cheat games?", "با بازی‌های دارای ضد تقلب مشکل ندارد؟"),
      ("Lmonitor never touches a game; it only reads sensors. It also has a Safe mode for games like Valorant. Still, no program can promise what every anti-cheat will accept.",
       "Lmonitor هیچ‌وقت به بازی دست نمی‌زند و فقط سنسورها را می‌خواند. برای بازی‌هایی مثل Valorant یک «حالت امن» هم دارد. با این حال هیچ برنامه‌ای نمی‌تواند قول قطعی بدهد که هر ضد تقلبی چه چیزی را قبول می‌کند.")),
+    (("Does it work with my graphics card and on a laptop?", "با کارت گرافیک من و روی لپ‌تاپ کار می‌کند؟"),
+     ("It works with NVIDIA, AMD and Intel graphics, on laptops and desktops. Not every PC reports every temperature or fan; where a number is missing, Lmonitor says why.",
+      "با کارت گرافیک‌های NVIDIA، AMD و Intel کار می‌کند، هم روی لپ‌تاپ و هم کامپیوتر رومیزی. همه‌ی کامپیوترها همه‌ی دماها و فن‌ها را گزارش نمی‌کنند؛ هر جا عددی نباشد، Lmonitor دلیلش را می‌گوید.")),
+    (("How is it different from MSI Afterburner?", "فرقش با MSI Afterburner چیست؟"),
+     ("Afterburner is made for changing your graphics card: speed, voltage, fans. Lmonitor changes nothing. It shows the numbers and explains them in plain words, with a report after every game.",
+      "Afterburner برای تغییر دادن کارت گرافیک ساخته شده: سرعت، ولتاژ و فن. Lmonitor چیزی را تغییر نمی‌دهد؛ عددها را نشان می‌دهد و ساده توضیح می‌دهد، با یک گزارش بعد از هر بازی.")),
     (("Why does Windows warn me on install?", "چرا ویندوز موقع نصب هشدار می‌دهد؟"),
      ("Because the app isn't digitally signed yet. This is normal for new apps; Lmonitor's full code is on GitHub for anyone to check.",
       "چون برنامه هنوز امضای دیجیتال ندارد. این هشدار برای برنامه‌های تازه عادی است؛ کد Lmonitor کامل در GitHub است و هر کسی می‌تواند بررسی‌اش کند.")),
@@ -70,18 +78,33 @@ FAQ = [
       "یعنی برنامه هنوز در حال کامل شدن است و ممکن است آپدیت‌های زیاد و ناگهانی برایش بیاید. تنظیمات و تاریخچه‌ی بازی‌هایت با هر آپدیت حفظ می‌شود."))]
 
 
-def head(lang, up):
-    m, url = META[lang], SITE + ("fa/" if lang == "fa" else "")
-    data = {"@context": "https://schema.org", "@graph": [
-        {"@type": "WebSite", "@id": SITE + "#website", "url": SITE, "name": "Lmonitor", "inLanguage": ["en", "fa"], "publisher": {"@id": SITE + "#hamed"}},
-        {"@type": "Person", "@id": SITE + "#hamed", "name": "Hamed", "email": "mailto:" + MAIL, "url": "https://github.com/unrealhamed"},
-        {"@type": "SoftwareApplication", "@id": SITE + "#app", "name": "Lmonitor", "url": url, "description": m["desc"], "inLanguage": ["en", "fa"],
-         "applicationCategory": "UtilitiesApplication", "applicationSubCategory": "FPS overlay and hardware monitor", "operatingSystem": "Windows 10, Windows 11",
-         "softwareVersion": VERSION, "downloadUrl": REPO + "/releases/latest", "releaseNotes": REPO + "/releases/latest", "license": "https://opensource.org/license/mit",
-         "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@id": SITE + "#hamed"},
-         "image": SITE + "assets/og-%s.png" % lang, "screenshot": [SITE + "screenshots/%s-%s.png" % (n, lang) for n in ("home", "overlay-settings", "sessions")],
-         "sameAs": REPO}]}
+def where(lang, g=None):
+    """The address of a page: the home page or a guide."""
+    return SITE + ("fa/" if lang == "fa" else "") + ("guides/%s/" % g["slug"] if g else "")
+
+
+def head(lang, up, g=None):
+    m, url = META[lang], where(lang, g)
+    if g:
+        x = g[lang]
+        m = {"title": x["title"], "desc": x["desc"], "og": x["h1"], "alt": m["alt"]}
+        data = {"@context": "https://schema.org", "@graph": [
+            {"@type": "Article", "@id": url + "#article", "headline": x["h1"], "description": x["desc"], "inLanguage": lang, "datePublished": g["day"], "dateModified": g.get("changed", g["day"]),
+             "mainEntityOfPage": url, "image": SITE + "assets/og-%s.png" % lang, "author": {"@type": "Person", "name": "Hamed", "url": "https://github.com/unrealhamed"},
+             "publisher": {"@type": "Organization", "name": "Lmonitor", "url": SITE, "logo": SITE + "assets/icon-512.png"}},
+            {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Lmonitor", "item": where(lang)}, {"@type": "ListItem", "position": 2, "name": x["h1"], "item": url}]}]}
+    else:
+        data = {"@context": "https://schema.org", "@graph": [
+            {"@type": "WebSite", "@id": SITE + "#website", "url": SITE, "name": "Lmonitor", "inLanguage": ["en", "fa"], "publisher": {"@id": SITE + "#hamed"}},
+            {"@type": "Person", "@id": SITE + "#hamed", "name": "Hamed", "email": "mailto:" + MAIL, "url": "https://github.com/unrealhamed"},
+            {"@type": "SoftwareApplication", "@id": SITE + "#app", "name": "Lmonitor", "url": url, "description": m["desc"], "inLanguage": ["en", "fa"],
+             "applicationCategory": "UtilitiesApplication", "applicationSubCategory": "FPS overlay and hardware monitor", "operatingSystem": "Windows 10, Windows 11",
+             "softwareVersion": VERSION, "downloadUrl": REPO + "/releases/latest", "releaseNotes": REPO + "/releases/latest", "license": "https://opensource.org/license/mit",
+             "featureList": [f[2][lang == "fa"] for f in FEATURES] + [c[1][lang == "fa"] for c in CARDS], "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@id": SITE + "#hamed"},
+             "image": SITE + "assets/og-%s.png" % lang, "screenshot": [SITE + "screenshots/%s-%s.png" % (n, lang) for n in ("home", "overlay-settings", "sessions")],
+             "sameAs": REPO}]}
     e = lambda s: s.replace("&", "&amp;").replace('"', "&quot;")
+    first = "" if g else '<link rel="preload" href="%sassets/img/home-%s-1280.webp" as="image" type="image/webp" fetchpriority="high">\n' % (up, lang)
     font = '<link rel="preload" href="%sassets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>\n' % up if lang == "fa" else ""
     return f"""<!DOCTYPE html>
 <html lang="{lang}" dir="{'rtl' if lang == 'fa' else 'ltr'}">
@@ -91,14 +114,14 @@ def head(lang, up):
 <title>{e(m['title'])}</title>
 <meta name="description" content="{e(m['desc'])}">
 <link rel="canonical" href="{url}">
-<link rel="alternate" hreflang="en" href="{SITE}">
-<link rel="alternate" hreflang="fa" href="{SITE}fa/">
-<link rel="alternate" hreflang="x-default" href="{SITE}">
+<link rel="alternate" hreflang="en" href="{where('en', g)}">
+<link rel="alternate" hreflang="fa" href="{where('fa', g)}">
+<link rel="alternate" hreflang="x-default" href="{where('en', g)}">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="author" content="Hamed">
 <meta name="theme-color" content="#0B0F14">
 <meta name="color-scheme" content="dark">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{'article' if g else 'website'}">
 <meta property="og:site_name" content="Lmonitor">
 <meta property="og:title" content="{e(m['og'])}">
 <meta property="og:description" content="{e(m['desc'])}">
@@ -119,10 +142,56 @@ def head(lang, up):
 <link rel="icon" href="{up}brand/lmonitor-logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{up}assets/apple-touch-icon.png">
 <link rel="manifest" href="{up}site.webmanifest">
-{font}<link rel="stylesheet" href="{up}assets/site.css">
+{font}{first}<link rel="stylesheet" href="{up}assets/site.css">
 <script src="{up}assets/site.js" defer></script>
 <script type="application/ld+json">{json.dumps(data, ensure_ascii=False, separators=(",", ":"))}</script>
 </head>
+"""
+
+
+def rich(text, lang, g=None):
+    """A text of guides.py as HTML: **bold**, [words](link); English pieces inside Persian keep their own direction."""
+    x = html.escape(text, quote=False)
+    if lang == "fa":
+        x = re.sub(r"((?:0\.)?1% Low)", r'<bdi dir="ltr">\1</bdi>', x)
+    x = re.sub(r"\*\*(.+?)\*\*", lambda m: "<strong%s>%s</strong>" % (' dir="ltr"' if lang == "fa" and not re.search("[\u0600-\u06ff]", m[1]) and "<" not in m[1] else "", m[1]), x)
+
+    def link(m):
+        kind, _, rest = m[2].partition(":")
+        return '<a href="%s">%s</a>' % ({"guide": "../%s/" % rest, "home": "../../", "download": REPO + "/releases/latest"}[kind], m[1])
+    return re.sub(r"\[(.+?)\]\(([^)]+)\)", link, x)
+
+
+def top(lang, up, g=None):
+    fa = lang == "fa"
+    t = lambda en, per: per if fa else en
+    cur = ' aria-current="page"'
+    home = "../../" if g else "./"                        # both guides/x/ and fa/guides/x/ lie two folders under their home page
+    here = home if g else ""
+    to_en, to_fa = ("../../../guides/%s/" % g["slug"] if fa else "./", "./" if fa else "../../fa/guides/%s/" % g["slug"]) if g else ("../" if fa else "./", "./" if fa else "fa/")
+    return f"""<body>
+<a class="skip" href="#main">{t("Skip to the page", "رفتن به متن صفحه")}</a>
+<div class="bgfx"></div>
+<nav aria-label="{t("Main", "اصلی")}"><div class="wrap">
+ <a class="brand" href="{home}"><img src="{up}brand/lmonitor-logo.svg" width="30" height="30" alt="">Lmonitor <span class="beta">{t("Beta", "بتا")}</span></a>
+ <div class="links"><a href="{here}#features">{t("Features", "امکانات")}</a><a href="{here}#trust">{t("Safety", "امنیت")}</a><a href="{here}#guides">{t("Guides", "راهنماها")}</a><a href="{here}#faq">{t("FAQ", "سؤال‌ها")}</a></div>
+ <div class="lang"><a href="{to_fa}" lang="fa" hreflang="fa" aria-label="فا، فارسی"{cur if fa else ''}>فا</a><a href="{to_en}" lang="en" hreflang="en" aria-label="EN, English"{'' if fa else cur}>EN</a></div>
+ <a class="gh" href="{REPO}" aria-label="{t("Lmonitor on GitHub", "Lmonitor در GitHub")}">{ICON['gh']}<span>GitHub</span></a>
+</div></nav>
+"""
+
+
+def bottom(lang, g):
+    fa = lang == "fa"
+    t = lambda en, per: per if fa else en
+    more = " · ".join('<a href="%s">%s</a>' % (("../%s/" if g else "guides/%s/") % x["slug"], rich(x[lang]["h1"], lang)) for x in GUIDES if x is not g)
+    return f"""<footer><div class="wrap">
+ <p class="more">{more}</p>
+ <p>{t("Made by Hamed, with help from Claude AI · Open source under the MIT license", "ساخته‌شده توسط حامد، با کمک هوش مصنوعی Claude · متن‌باز با لایسنس MIT")} · <a href="mailto:{MAIL}">{MAIL}</a></p>
+ <p><a href="{REPO}">GitHub</a> · <a href="{REPO}/issues">{t("Report a problem", "گزارش مشکل")}</a></p>
+</div></footer>
+</body>
+</html>
 """
 
 
@@ -152,18 +221,8 @@ def page(lang):
     trust = "\n".join("  <li>%s%s</li>" % (svg(i), t(en, per)) for i, en, per in TRUST)
     cards = "\n".join('  <article class="card rv"><div class="ic">%s</div><h3>%s</h3><p>%s</p></article>' % (svg(i), p(h), p(x)) for i, h, x in CARDS)
     faq = "\n".join('  <details class="rv"><summary>%s</summary><p>%s</p></details>' % (p(q), p(a)) for q, a in FAQ)
-    cur = ' aria-current="page"'
-    return head(lang, up) + f"""<body>
-<a class="skip" href="#main">{t("Skip to the page", "رفتن به متن صفحه")}</a>
-<div class="bgfx"></div>
-<nav aria-label="{t("Main", "اصلی")}"><div class="wrap">
- <a class="brand" href="./"><img src="{up}brand/lmonitor-logo.svg" width="30" height="30" alt="">Lmonitor <span class="beta">{t("Beta", "بتا")}</span></a>
- <div class="links"><a href="#features">{t("Features", "امکانات")}</a><a href="#trust">{t("Safety", "امنیت")}</a><a href="#faq">{t("FAQ", "سؤال‌ها")}</a></div>
- <div class="lang"><a href="{'./' if fa else 'fa/'}" lang="fa" hreflang="fa" aria-label="فا، فارسی"{cur if fa else ''}>فا</a><a href="{'../' if fa else './'}" lang="en" hreflang="en" aria-label="EN, English"{'' if fa else cur}>EN</a></div>
- <a class="gh" href="{REPO}" aria-label="{t("Lmonitor on GitHub", "Lmonitor در GitHub")}">{ICON['gh']}<span>GitHub</span></a>
-</div></nav>
-
-<main id="main">
+    guides = "\n".join(guide_card(g, lang, "guides/") for g in GUIDES)
+    return head(lang, up) + top(lang, up) + f"""<main id="main">
 <header class="hero"><div class="wrap">
  <p class="pill"><b>{t("New", "تازه")}</b><span>{t(f"Version {short} · free and open source", f"نسخه‌ی {short} · رایگان و متن‌باز")}</span></p>
  <h1>{t("See how your PC <em>really feels</em> while you play", "ببین کامپیوترت موقع بازی <em>چه حالی دارد</em>")}</h1>
@@ -189,6 +248,15 @@ def page(lang):
  </div>
 </div></section>
 
+<section id="guides"><div class="wrap">
+ <div class="sh rv"><div class="kicker">{t("Guides", "راهنماها")}</div>
+  <h2>{t("Better games, explained simply", "بازی روان‌تر، به زبان ساده")}</h2>
+  <p>{t("Short answers to what players ask most. You don't need Lmonitor to use them.", "جواب کوتاه به چیزهایی که گیمرها بیشتر از همه می‌پرسند. برای استفاده از آن‌ها لازم نیست Lmonitor داشته باشی.")}</p></div>
+ <div class="cards two">
+{guides}
+ </div>
+</div></section>
+
 <section id="faq"><div class="wrap">
  <div class="sh rv"><div class="kicker">{t("FAQ", "سؤال‌ها")}</div><h2>{t("A few common questions", "چند سؤال رایج")}</h2></div>
  <div class="faq">
@@ -202,13 +270,56 @@ def page(lang):
 </div></section>
 </main>
 
-<footer><div class="wrap">
- <p>{t("Made by Hamed, with help from Claude AI · Open source under the MIT license", "ساخته‌شده توسط حامد، با کمک هوش مصنوعی Claude · متن‌باز با لایسنس MIT")} · <a href="mailto:{MAIL}">{MAIL}</a></p>
- <p><a href="{REPO}">GitHub</a> · <a href="{REPO}/issues">{t("Report a problem", "گزارش مشکل")}</a></p>
-</div></footer>
-</body>
-</html>
-"""
+""" + bottom(lang, g=None)
+
+
+def guide(lang, g):
+    fa = lang == "fa"
+    up = "../../../" if fa else "../../"
+    t = lambda en, per: per if fa else en
+    x, out = g[lang], []
+    for b in x["body"]:
+        kind, rest = ("p", b) if isinstance(b, str) else (b[0], b[1])
+        if kind in ("p", "tip"):
+            out.append("<p%s>%s</p>" % (' class="tip"' if kind == "tip" else "", rich(rest, lang)))
+        elif kind == "h":
+            out.append("<h2>%s</h2>" % rich(rest, lang))
+        elif kind in ("ul", "ol"):
+            out.append("<%s>\n%s\n</%s>" % (kind, "\n".join(" <li>%s</li>" % rich(i, lang) for i in rest), kind))
+        elif kind == "table":
+            row = lambda r, c: "<tr>%s</tr>" % "".join("<%s>%s</%s>" % (c, rich(i, lang), c) for i in r)
+            out.append('<div class="scroll" tabindex="0"><table>\n<thead>%s</thead>\n<tbody>%s</tbody>\n</table></div>' % (row(rest[0], "th"), "\n".join(row(r, "td") for r in rest[1:])))
+        elif kind == "pic":
+            base = up + "assets/img/%s-%s-" % (rest, lang)
+            out.append('<div class="frame"><img src="%s960.webp" srcset="%s" sizes="(max-width:800px) calc(100vw - 50px), 740px" width="1280" height="800" alt="%s" loading="lazy" decoding="async"></div>'
+                       % (base, ", ".join("%s%d.webp %dw" % (base, w, w) for w in WIDTHS), b[2]))
+    day = datetime.date.fromisoformat(g.get("changed", g["day"]))
+    more = "\n".join(guide_card(y, lang, "../") for y in GUIDES if y is not g)
+    body = "\n".join(out)
+    return head(lang, up, g) + top(lang, up, g) + f"""<main id="main">
+<article class="guide"><div class="wrap">
+ <p class="crumb"><a href="../../">Lmonitor</a> <span aria-hidden="true">/</span> <a href="../../#guides">{t("Guides", "راهنماها")}</a></p>
+ <h1>{rich(x["h1"], lang)}</h1>
+ <p class="lead">{rich(x["lead"], lang)}</p>
+ <p class="meta">{t("Updated", "به‌روز شده در")} <time datetime="{day}" dir="ltr">{day}</time></p>
+{body}
+ <div class="final">
+  <h2>{t("See it on your own PC", "روی کامپیوتر خودت ببین")}</h2>
+  <p>{t("Lmonitor is free and open source, for Windows 10 and 11.", "Lmonitor رایگان و متن‌باز است، برای ویندوز ۱۰ و ۱۱.")}</p>
+  <div class="cta"><a class="btn main" href="{REPO}/releases/latest">{ICON['down']}<span>{t("Free download", "دانلود رایگان")}</span></a><a class="btn ghost" href="../../">{t("See what it does", "ببین چه کار می‌کند")}</a></div>
+ </div>
+ <h2>{t("More guides", "راهنماهای دیگر")}</h2>
+ <div class="cards">
+{more}
+ </div>
+</div></article>
+</main>
+
+""" + bottom(lang, g)
+
+
+def guide_card(g, lang, to):
+    return '  <a class="card" href="%s%s/"><div class="ic">%s</div><h3>%s</h3><p>%s</p></a>' % (to, g["slug"], svg(g["icon"]), rich(g[lang]["h1"], lang), rich(g[lang]["card"], lang))
 
 
 def lost():                                      # GitHub shows it at any address, so its links start at the root
@@ -247,15 +358,16 @@ def write(name, text):
 
 def pages():
     """Every text file of the site: {name in docs: text}."""
-    alt = "".join('\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (h, u) for h, u in (("en", SITE), ("fa", SITE + "fa/"), ("x-default", SITE)))
     day = datetime.date.today().isoformat()
-    return {"index.html": page("en"), "fa/index.html": page("fa"), "404.html": lost(), ".nojekyll": "",
+    entry = lambda lang, g=None: "  <url>\n    <loc>%s</loc>\n    <lastmod>%s</lastmod>%s\n  </url>\n" % (where(lang, g), g.get("changed", g["day"]) if g else day, "".join(
+        '\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (h, where(l, g)) for h, l in (("en", "en"), ("fa", "fa"), ("x-default", "en"))))
+    return {"index.html": page("en"), "fa/index.html": page("fa"), **{"%sguides/%s/index.html" % ("fa/" if l == "fa" else "", g["slug"]): guide(l, g) for g in GUIDES for l in ("en", "fa")}, "404.html": lost(), ".nojekyll": "",
             "robots.txt": "User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n" % SITE,
             "sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
-                           + "".join("  <url>\n    <loc>%s</loc>\n    <lastmod>%s</lastmod>%s\n  </url>\n" % (u, day, alt) for u in (SITE, SITE + "fa/")) + "</urlset>\n",
+                           + "".join(entry(l, g) for g in [None] + GUIDES for l in ("en", "fa")) + "</urlset>\n",
             "site.webmanifest": json.dumps({"name": "Lmonitor", "short_name": "Lmonitor", "description": META["en"]["desc"], "start_url": "./", "scope": "./", "display": "browser",
                                             "background_color": "#0B0F14", "theme_color": "#0B0F14",
-                                            "icons": [{"src": "assets/icon-%d.png" % s, "sizes": "%dx%d" % (s, s), "type": "image/png"} for s in (192, 512)]}, indent=2) + "\n"}
+                                            "icons": [{"src": "assets/icon-%d.png" % s, "sizes": "%dx%d" % (s, s), "type": "image/png"} for s in (192, 512)] + [{"src": "assets/mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, indent=2) + "\n"}
 
 
 CARD = """<!DOCTYPE html><html lang="{lang}"><meta charset="utf-8"><link rel="stylesheet" href="{docs}/assets/site.css"><style>
@@ -266,6 +378,18 @@ body{{margin:0}} .c{{width:1200px;height:630px;overflow:hidden;position:relative
 .shot{{position:absolute;z-index:1;margin:0;max-width:none;width:860px;top:96px;inset-inline-start:580px}}</style>
 <body><div class="c" dir="{dir}"><div class="bgfx"></div><div class="l"><div class="brand"><img src="{docs}/brand/lmonitor-logo.svg" alt="">Lmonitor <span class="beta">{beta}</span></div><h1>{h1}</h1><p>{sub}</p></div>
 <div class="shot"><img src="{docs}/screenshots/home-{lang}.png" alt=""></div></div></body></html>"""
+
+
+SOCIAL = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><link rel="stylesheet" href="{docs}/assets/site.css"><style>
+body{{margin:0}} .c{{width:1280px;height:640px;overflow:hidden;position:relative}} .bgfx{{position:absolute;z-index:0}}
+.l{{position:absolute;z-index:2;left:64px;top:0;bottom:0;width:450px;display:flex;flex-direction:column;justify-content:center;gap:24px}}
+.n{{display:flex;align-items:center;gap:20px;font-size:52px;font-weight:700;letter-spacing:-.8px}} .n img{{width:84px;height:84px}}
+.l p{{margin:0;font-size:29px;line-height:1.45}} .l ul{{margin:0;padding:0;list-style:none;color:var(--sub);font-size:21px;line-height:1.85}}
+.shot{{position:absolute;z-index:1;margin:0;max-width:none;width:900px;top:78px;left:560px}}</style>
+<body><div class="c"><div class="bgfx"></div><div class="l"><div class="n"><img src="{docs}/brand/lmonitor-logo.svg" alt="">Lmonitor</div>
+<p>Your gaming laptop or PC, drawn part by part with live numbers, and over your games.</p>
+<ul><li>FPS overlay, 1% Low, frame time</li><li>Why is my PC slow?</li><li>Game reports and cooling over time</li><li>Free and open source, Windows 10 and 11</li></ul></div>
+<div class="shot"><img src="{docs}/screenshots/home-en.png" alt=""></div></div></body></html>"""
 
 
 def images():
@@ -293,16 +417,10 @@ def images():
                               h1="ببین کامپیوترت موقع بازی <em>چه حالی دارد</em>" if fa else "See how your PC <em>really feels</em> while you play",
                               sub="FPS و دما روی خود بازی · رایگان برای ویندوز" if fa else "FPS and temperatures on your game. Free for Windows."), png, 1200, 630)
             Image.open(png).convert("RGB").save(png, optimize=True)
-        logo = os.path.join(tmp, "logo.png")
-        shoot('<style>*{margin:0}img{display:block;width:512px;height:512px}</style><img src="%s/brand/lmonitor-logo.svg">' % docs, logo, 512, 512)
-        im = Image.open(logo).convert("RGBA")
-        for s in (192, 512):
-            im.resize((s, s), Image.LANCZOS).save(os.path.join(DOCS, "assets", "icon-%d.png" % s), optimize=True)
-        solid = Image.new("RGBA", (512, 512), "#0B0F14")
-        solid.alpha_composite(im)
-        solid.convert("RGB").resize((180, 180), Image.LANCZOS).save(os.path.join(DOCS, "assets", "apple-touch-icon.png"), optimize=True)
-        im.resize((48, 48), Image.LANCZOS).save(os.path.join(DOCS, "favicon.ico"), sizes=[(16, 16), (32, 32), (48, 48)])
-    print("pictures, icons and share cards made")
+        png = os.path.join(DOCS, "brand", "social-preview.png")       # GitHub: Settings > General > Social preview (by hand)
+        shoot(SOCIAL.format(docs=docs), png, 1280, 640)
+        Image.open(png).convert("RGB").save(png, optimize=True)
+    print("pictures and share cards made")
 
 
 if __name__ == "__main__":

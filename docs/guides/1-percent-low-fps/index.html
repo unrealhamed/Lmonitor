@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What Is 1% Low FPS? Frame Time in Plain Words | Lmonitor</title>
+<meta name="description" content="1% Low FPS and frame time explained in plain words: what the numbers mean, what a good 1% Low is, and why a game at 100 FPS can still feel choppy.">
+<link rel="canonical" href="https://unrealhamed.github.io/Lmonitor/guides/1-percent-low-fps/">
+<link rel="alternate" hreflang="en" href="https://unrealhamed.github.io/Lmonitor/guides/1-percent-low-fps/">
+<link rel="alternate" hreflang="fa" href="https://unrealhamed.github.io/Lmonitor/fa/guides/1-percent-low-fps/">
+<link rel="alternate" hreflang="x-default" href="https://unrealhamed.github.io/Lmonitor/guides/1-percent-low-fps/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="Hamed">
+<meta name="theme-color" content="#0B0F14">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Lmonitor">
+<meta property="og:title" content="What is 1% Low FPS?">
+<meta property="og:description" content="1% Low FPS and frame time explained in plain words: what the numbers mean, what a good 1% Low is, and why a game at 100 FPS can still feel choppy.">
+<meta property="og:url" content="https://unrealhamed.github.io/Lmonitor/guides/1-percent-low-fps/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fa_IR">
+<meta property="og:image" content="https://unrealhamed.github.io/Lmonitor/assets/og-en.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lmonitor: a laptop drawn with live temperatures and fan speeds">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What is 1% Low FPS?">
+<meta name="twitter:description" content="1% Low FPS and frame time explained in plain words: what the numbers mean, what a good 1% Low is, and why a game at 100 FPS can still feel choppy.">
+<meta name="twitter:image" content="https://unrealhamed.github.io/Lmonitor/assets/og-en.png">
+<meta name="twitter:image:alt" content="Lmonitor: a laptop drawn with live temperatures and fan speeds">
+<link rel="icon" href="../../favicon.ico" sizes="48x48">
+<link rel="icon" href="../../brand/lmonitor-logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../site.webmanifest">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","@id":"https://unrealhamed.github.io/Lmonitor/guides/1-percent-low-fps/#article","headline":"What is 1% Low FPS?","description":"1% Low FPS and frame time explained in plain words: what the numbers mean, what a good 1% Low is, and why a game at 100 FPS can still feel choppy.","inLanguage":"en","datePublished":"2026-12-30","dateModified":"2026-12-30","mainEntityOfPage":"https://unrealhamed.github.io/Lmonitor/guides/1-percent-low-fps/","image":"https://unrealhamed.github.io/Lmonitor/assets/og-en.png","author":{"@type":"Person","name":"Hamed","url":"https://github.com/unrealhamed"},"publisher":{"@type":"Organization","name":"Lmonitor","url":"https://unrealhamed.github.io/Lmonitor/","logo":"https://unrealhamed.github.io/Lmonitor/assets/icon-512.png"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Lmonitor","item":"https://unrealhamed.github.io/Lmonitor/"},{"@type":"ListItem","position":2,"name":"What is 1% Low FPS?","item":"https://unrealhamed.github.io/Lmonitor/guides/1-percent-low-fps/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="bgfx"></div>
+<nav aria-label="Main"><div class="wrap">
+ <a class="brand" href="../../"><img src="../../brand/lmonitor-logo.svg" width="30" height="30" alt="">Lmonitor <span class="beta">Beta</span></a>
+ <div class="links"><a href="../../#features">Features</a><a href="../../#trust">Safety</a><a href="../../#guides">Guides</a><a href="../../#faq">FAQ</a></div>
+ <div class="lang"><a href="../../fa/guides/1-percent-low-fps/" lang="fa" hreflang="fa" aria-label="فا، فارسی">فا</a><a href="./" lang="en" hreflang="en" aria-label="EN, English" aria-current="page">EN</a></div>
+ <a class="gh" href="https://github.com/unrealhamed/Lmonitor" aria-label="Lmonitor on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+</div></nav>
+<main id="main">
+<article class="guide"><div class="wrap">
+ <p class="crumb"><a href="../../">Lmonitor</a> <span aria-hidden="true">/</span> <a href="../../#guides">Guides</a></p>
+ <h1>What is 1% Low FPS?</h1>
+ <p class="lead">1% Low is the FPS in the slowest moments of your game. The average tells you how fast the game is. The 1% Low tells you how smooth it feels.</p>
+ <p class="meta">Updated <time datetime="2026-12-30" dir="ltr">2026-12-30</time></p>
+<h2>An example</h2>
+<p>Two PCs run the same game:</p>
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th></th><th>Average FPS</th><th>1% Low</th><th>How it feels</th></tr></thead>
+<tbody><tr><td>PC A</td><td>100</td><td>35</td><td>Fast, but it catches again and again</td></tr>
+<tr><td>PC B</td><td>80</td><td>68</td><td>Smooth all the time</td></tr></tbody>
+</table></div>
+<p>Most people would rather play on PC B, although its average is lower.</p>
+<h2>What is frame time?</h2>
+<p>Frame time is how long your PC needs for one picture, in thousandths of a second (ms). It is the same thing as FPS, seen from the other side:</p>
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th>FPS</th><th>Frame time</th></tr></thead>
+<tbody><tr><td>30</td><td>33.3 ms</td></tr>
+<tr><td>60</td><td>16.7 ms</td></tr>
+<tr><td>120</td><td>8.3 ms</td></tr>
+<tr><td>144</td><td>6.9 ms</td></tr></tbody>
+</table></div>
+<p>At 60 FPS every picture should take about 17 ms. If one of them takes 80 ms, you see a short stop. That is a <strong>stutter</strong>. In the average it disappears, because it is one slow picture among hundreds of fast ones. In the 1% Low it shows.</p>
+<h2>How is it worked out?</h2>
+<p>A program writes down the time of every picture and looks at the slowest 1 %. Some programs take the average of those pictures, others the point at which they begin. That is why two programs can show different numbers for the same game. Compare only numbers from the same program.</p>
+<h2>What is a good 1% Low?</h2>
+<ul>
+ <li><strong>Two thirds of the average or more:</strong> the game feels even.</li>
+ <li><strong>About half:</strong> you notice it in busy scenes.</li>
+ <li><strong>Less than half:</strong> the game stutters. The FPS on paper does not help you.</li>
+</ul>
+<p class="tip">This is a rule of thumb. Loading screens, menus and scene changes pull the number down, so look at a part where you really play.</p>
+<h2>And 0.1% Low?</h2>
+<p>It is the same for the slowest picture in a thousand. It shows single long stops. It needs many pictures to mean something, so play for a few minutes first.</p>
+<h2>How to make it better</h2>
+<ul>
+ <li>Lock the FPS a little below what your PC reaches on average. It is the simplest way to a smooth game.</li>
+ <li>Lower the texture quality if your graphics memory is full.</li>
+ <li>Close what runs in the background.</li>
+ <li>Find the real cause with <a href="../why-games-stutter/">the seven reasons why games stutter</a>.</li>
+</ul>
+<h2>How to see it</h2>
+<p>The <a href="../../">Lmonitor overlay</a> shows FPS, 1% Low and frame time on top of your game. After the game, its report shows them for the whole time you played and leaves out loading and menus. It is free. There are <a href="../show-fps-in-games/">other ways to show FPS</a> too.</p>
+<div class="frame"><img src="../../assets/img/sessions-en-960.webp" srcset="../../assets/img/sessions-en-640.webp 640w, ../../assets/img/sessions-en-960.webp 960w, ../../assets/img/sessions-en-1280.webp 1280w" sizes="(max-width:800px) calc(100vw - 50px), 740px" width="1280" height="800" alt="A game report in Lmonitor with the average FPS and the lows" loading="lazy" decoding="async"></div>
+ <div class="final">
+  <h2>See it on your own PC</h2>
+  <p>Lmonitor is free and open source, for Windows 10 and 11.</p>
+  <div class="cta"><a class="btn main" href="https://github.com/unrealhamed/Lmonitor/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Free download</span></a><a class="btn ghost" href="../../">See what it does</a></div>
+ </div>
+ <h2>More guides</h2>
+ <div class="cards">
+  <a class="card" href="../show-fps-in-games/"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 18 0"/><path d="m12 12 4-4"/><path d="M4 18h16"/></svg></div><h3>How to show FPS in games on Windows</h3><p>Five free ways, with the exact keys to press.</p></a>
+  <a class="card" href="../normal-gpu-cpu-temperature/"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg></div><h3>What is a normal GPU and CPU temperature while gaming?</h3><p>What is fine, what is too hot, and how to cool down.</p></a>
+  <a class="card" href="../why-games-stutter/"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 13 3-9 1.5 2H21"/></svg></div><h3>Why do my games stutter or suddenly drop FPS?</h3><p>The seven usual causes, and how to find yours.</p></a>
+ </div>
+</div></article>
+</main>
+
+<footer><div class="wrap">
+ <p class="more"><a href="../show-fps-in-games/">How to show FPS in games on Windows</a> · <a href="../normal-gpu-cpu-temperature/">What is a normal GPU and CPU temperature while gaming?</a> · <a href="../why-games-stutter/">Why do my games stutter or suddenly drop FPS?</a></p>
+ <p>Made by Hamed, with help from Claude AI · Open source under the MIT license · <a href="mailto:unrealhamed@gmail.com">unrealhamed@gmail.com</a></p>
+ <p><a href="https://github.com/unrealhamed/Lmonitor">GitHub</a> · <a href="https://github.com/unrealhamed/Lmonitor/issues">Report a problem</a></p>
+</div></footer>
+</body>
+</html>

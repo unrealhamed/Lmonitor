@@ -16,7 +16,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE, HELPER = (os.path.join(ROOT, "native", d) for d in ("core", "helper"))
 CSC = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), r"Microsoft.NET\Framework64\v4.0.30319\csc.exe")
-PHONE = ("index.html", "app.css", "app.js", "nacl.js", "icon.png", "words.js", "map.js")      # the phone's page, inside the program (native/core/phone.h)
+PHONE = ("index.html", "app.css", "app.js", "nacl.js", "icon.png", "words.js", "map.js", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png", "mask-192.png", "mask-512.png")      # the phone's page, inside the program (native/core/phone.h)
 LIBS = "gdiplus gdi32 user32 advapi32 psapi shell32 powrprof iphlpapi setupapi ws2_32 ole32 oleaut32 uuid".split()
 
 
@@ -38,14 +38,14 @@ def zig():
 
 def rc(name, text, ver):
     n = ",".join((ver.split(".") + ["0"] * 4)[:4])
-    return ('1 ICON "%s"\n' + ("".join('%d RCDATA "phone/%s"\n' % (50 + i, f) for i, f in enumerate(PHONE)) if name.startswith("LmonitorCore") else "") + '1 VERSIONINFO\nFILEVERSION %s\nPRODUCTVERSION %s\nFILEOS 0x40004\nFILETYPE 1\n{\nBLOCK "StringFileInfo" {\nBLOCK "040904B0" {\nVALUE "CompanyName", "Lmonitor"\n'
+    return ('1 ICON "%s"\n' + ('2 ICON "../../assets/tray_dark.ico"\n3 ICON "../../assets/tray_light.ico"\n' + "".join('%d RCDATA "phone/%s"\n' % (50 + i, f) for i, f in enumerate(PHONE)) if name.startswith("LmonitorCore") else "") + '1 VERSIONINFO\nFILEVERSION %s\nPRODUCTVERSION %s\nFILEOS 0x40004\nFILETYPE 1\n{\nBLOCK "StringFileInfo" {\nBLOCK "040904B0" {\nVALUE "CompanyName", "Lmonitor"\n'
             'VALUE "FileDescription", "%s"\nVALUE "FileVersion", "%s"\nVALUE "ProductName", "Lmonitor"\nVALUE "ProductVersion", "%s"\nVALUE "OriginalFilename", "%s"\nVALUE "LegalCopyright", "MIT License"\n}\n}\n'
             'BLOCK "VarFileInfo" {\nVALUE "Translation", 0x409, 1200\n}\n}\n') % ("../../assets/Lmonitor.ico", n, n, text, ver, ver, name)
 
 
 def core(ver):
     exe = os.path.join(CORE, "LmonitorCore.exe")
-    src = [f for p in ("*.h", "core.cpp", "IntelMSR.bin", "nacl/*", "phone/*") for f in glob.glob(os.path.join(CORE, p))] + [os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), os.path.join(ROOT, "tools", "build_core.py")]
+    src = [f for p in ("*.h", "core.cpp", "IntelMSR.bin", "nacl/*", "phone/*") for f in glob.glob(os.path.join(CORE, p))] + [os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), os.path.join(ROOT, "tools", "build_core.py")] + glob.glob(os.path.join(ROOT, "assets", "*.ico"))
     lag = bool(os.environ.get("LMONITOR_LAGLOG"))
     if fresh(exe, src) and (b"core_before.log".decode().encode("utf-16-le") in open(exe, "rb").read()) == lag:
         return exe

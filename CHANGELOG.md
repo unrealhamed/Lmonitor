@@ -3,6 +3,7 @@
 What changed in each version of Lmonitor, newest first, in short.
 
 ## 1.45.0
+- New logo, everywhere. Beside the clock it is a clear one-colour mark, white on a dark taskbar and dark on a light one, sharp at every display scale
 - New: Lmonitor on your phone (Settings > Phone, off until you turn it on). Scan the QR code and see FPS, temperatures, charts and the moving map of your own PC in the phone's browser, over the same Wi-Fi: no app, no account, no internet
 - On the phone: "I just had lag" puts a mark on the session without Alt+Tab, and the summary after the game says what happened at that moment. Also: pause or end the recording, switch the overlay and its look, warnings with vibration (not on iPhone), a second screen on its side, and the summary as a picture
 - The phone page is encrypted and only for phones you let in: a code works once and for five minutes, access can be taken away, "Allow control" can be switched off, and it closes itself on public networks. The page itself comes over plain HTTP, so use it on a Wi-Fi you trust

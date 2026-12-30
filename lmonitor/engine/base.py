@@ -113,13 +113,13 @@ class Theme:
         return "#FFFFFF" if 1.05 / (a + 0.05) >= 2.8 else "#0B1015"
 
     @staticmethod
-    def windows_light():
-        """Windows' own choice for apps (Settings > Personalization > Colors): True = light."""
+    def windows_light(which="AppsUseLightTheme"):
+        """Windows' own choice for apps (Settings > Personalization > Colors), or for the taskbar ("SystemUsesLightTheme"): True = light."""
         try:
             import winreg
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
                                 r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
-                return bool(winreg.QueryValueEx(k, "AppsUseLightTheme")[0])
+                return bool(winreg.QueryValueEx(k, which)[0])
         except Exception:
             return True
 

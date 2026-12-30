@@ -16,7 +16,7 @@ Rule: the engine never imports a UI module; the Qt UI talks to it through
 
 ```
 lmonitor/       the program: engine, hardware, data, qt (window, pages, overlays)
-assets/         the program's icon
+assets/         the program's icons (made by tools/make_logo.py from docs/brand, the only source of the logo)
 scripts/        build the program / the installer, run from source (.bat)
 third_party/    sensor DLLs, PresentMon, PawnIO setup (not in the repository, see docs/BUILD.md)
 installer/      the Inno Setup script

@@ -160,6 +160,7 @@ def driver(app, engine, win, _ctl):
         js("leave.stop()"); win.setProperty("away", False)                    # (as if the window stood in front: behind another program its lines take no new numbers)
         yield 1500
         S, page = ns["S"], ns["page"]
+        js("win.page = win.page; 1")          # until somebody goes to a page, the kind of Home chooses it by itself: Classic came with or without the button back
         for p in PASSES:
             lang, mode, w = p.split("-")
             js("backend.setOverlayPreset('custom'); backend.setOverlayOn(false); 1"); page("Your PC"); yield 500; js("win.hist = []; 1")      # every pass begins the same

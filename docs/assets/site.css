@@ -105,3 +105,35 @@ footer a:hover{color:var(--text)}
 section,.trust{scroll-margin-top:64px}
 @media (max-width:480px){.wrap{padding:0 18px}nav .wrap{gap:10px}.gh{padding:6px 10px}.lang{margin-inline-start:auto}.gh span{display:none}}
 .lost{min-height:70vh;display:grid;place-content:center;text-align:center;padding:40px 24px}
+/* guides */
+.cards.two{grid-template-columns:repeat(2,1fr)}
+a.card{display:block}
+footer .more{flex-basis:100%;line-height:2}
+.guide{padding:44px 0 0}
+.guide>.wrap{max-width:808px}
+.guide .crumb{font-size:13.5px;color:var(--dim)}
+.guide .crumb a:hover{color:var(--text)}
+.guide h1{font-size:clamp(28px,4.4vw,44px);line-height:1.25;margin:14px 0 14px}
+html[lang=en] .guide h1{letter-spacing:-.8px}
+.guide .lead{margin:0 0 10px;max-width:none}
+.guide h2{font-size:clamp(21px,2.5vw,27px);line-height:1.4;margin:44px 0 12px}
+.guide h2+.cards{margin-top:18px}
+.guide .wrap>p:not([class]){margin:0 0 14px}
+.guide .wrap>p a,.guide li a{color:var(--g1);text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(45,212,160,.4)}
+.guide .crumb a{color:inherit!important;text-decoration:none!important}
+.guide ul,.guide ol{margin:0 0 16px;padding-inline-start:24px;display:grid;gap:10px}
+.guide li::marker{color:var(--g1);font-weight:700}
+html[lang=fa] .guide ol{list-style-type:persian}
+.guide .tip{margin:16px 0;padding:14px 18px;border-radius:14px;background:rgba(45,212,160,.07);border:1px solid rgba(45,212,160,.22);color:var(--sub);font-size:15px}
+.guide .frame{margin:24px 0}
+.scroll{overflow-x:auto;margin:0 0 18px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.guide table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.6}
+.guide th,.guide td{padding:11px 16px;text-align:start;vertical-align:top}
+.guide th{color:var(--sub);font-weight:600;font-size:13.5px}
+.guide tr+tr td,.guide tbody tr:first-child td{border-top:1px solid var(--line)}
+.guide td:first-child{font-weight:600}
+.guide .final{margin-top:64px;padding:40px 24px}
+.guide .final h2{margin:0 0 6px}
+.guide .final p{color:var(--sub)}
+.guide .final .cta{margin-top:20px}
+@media (max-width:860px){.cards.two{grid-template-columns:1fr}}
