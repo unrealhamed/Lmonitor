@@ -129,7 +129,7 @@ def files():
             qml + "logo.png": png(render(master("logo"), 256)), qml + "logo_small.png": png(render(of("logo", 24), 96)), qml + "logo_light.png": png(white),
             page + "icon.png": png(render(master("logo"), 64)), page + "icon-180.png": png(solid(square(1), 180)), page + "icon-192.png": png(render(master("logo"), 192)), page + "icon-512.png": png(big),
             page + "mask-192.png": png(solid(square(.86), 192)), page + "mask-512.png": png(solid(square(.86), 512)),
-            page + "manifest.json": (json.dumps({"name": "Lmonitor", "short_name": "Lmonitor", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#0E1014", "theme_color": "#0E1014",
+            page + "manifest.json": (json.dumps({"name": "Lmonitor", "short_name": "Lmonitor", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#0B0D11", "theme_color": "#0B0D11",
                                                  "icons": [{"src": "/%s-%d.png" % (a, n), "sizes": "%dx%d" % (n, n), "type": "image/png", "purpose": b} for a, b in (("icon", "any"), ("mask", "maskable")) for n in (192, 512)]}, indent=1) + "\n").encode(),
             "native/core/logo.h": head.encode(),
             site + "favicon.ico": ico([at(n) for n in (16, 32, 48)]), site + "assets/apple-touch-icon.png": png(solid(square(1), 180)), site + "assets/icon-192.png": png(render(master("logo"), 192)), site + "assets/icon-512.png": png(big),

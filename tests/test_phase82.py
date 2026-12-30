@@ -103,4 +103,5 @@ miss = [k for k in need if ('"%s":' % k) not in fa]
 chk("Persian texts %s" % (miss or ""), not miss)
 
 print("\n%d passed, %d failed" % (ok, bad))
-sys.exit(1 if bad else 0)
+sys.stdout.flush()
+_os._exit(1 if bad else 0)      # at once: the Backend above may still be opening the .NET sensor library, and that one ends a closing Python with an error now and then
