@@ -130,6 +130,8 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM LmonitorCore.exe"; Flags: ru
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#AppExe}"; Flags: runhidden; RunOnceId: "KillLmonitor"
 ; the "Start with Windows" task (if the user switched it on)
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Lmonitor"" /F"; Flags: runhidden; RunOnceId: "LmonitorTask"
+; the firewall rule of "Lmonitor on your phone" (native/core/phone.h; only there while the phone page is switched on)
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Lmonitor phone"""; Flags: runhidden; RunOnceId: "LmonitorPhone"
 #endif
 
 [Code]

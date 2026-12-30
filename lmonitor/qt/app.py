@@ -213,6 +213,13 @@ def _beside_core(app, win, bridge):
             place = core.dropped(os.path.join(Paths.CFG_DIR, "core_place.json"))
             if place and bridge._b.set_many(place):
                 bridge.settingsTouched()
+        elif what == "Wish":                    # a phone changed the overlay (phone.h): the settings are this window's while it is open
+            from lmonitor.qt import phonelink
+            wish = phonelink.wish()
+            if "look" in wish:
+                bridge.setOverlayPreset(wish["look"])
+            if "on" in wish:
+                bridge.setOverlayOn(wish["on"])
         elif what == "Quit":
             app.quit()
         else:

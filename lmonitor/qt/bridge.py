@@ -1006,6 +1006,16 @@ class Bridge(QObject):
             self._key_picker = KeyPicker(self, self._b)
         return self._key_picker
 
+    _phone = None
+
+    @Property(QObject, constant=True)
+    def phone(self):
+        """Settings > Phone (qt/phonelink.py)."""
+        if self._phone is None:
+            from lmonitor.qt.phonelink import PhoneLink
+            self._phone = PhoneLink(self._b, self)
+        return self._phone
+
     @Property("QVariantMap", notify=settingsChanged)
     def overlayPlace(self):
         """Where the game bar rests on its screen (0..1 across and down), for the preview."""

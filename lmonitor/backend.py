@@ -2988,14 +2988,16 @@ class Backend:
             out.append({"at": a, "kind": "heat", "n": -1, "text": [en, fa]})
         for g in sm.get("gaps") or []:
             out.append({"at": min(1.0, g["at"] / span), "kind": "gap", "n": -1, "text": SessionRecorder.gap_text(g)})
-        for m in sm.get("marks") or []:
+        why = SessionSmart.moments(smp, sm.get("marks") or [], sm.get("hz"), [(smp["t"][0] or 0) + g["at"] for g in sm.get("gaps") or []] if smp.get("t") else ())
+        for q, m in enumerate(sm.get("marks") or []):
             i, en, fa = near(m), ["Your own mark"], ["علامت خودت"]
             for a, b, u, h in (("graphics card", "کارت گرافیک", "g_use", "g_temp"), ("processor", "پردازنده", "c_use", "c_temp")):
                 vals = " ".join(x for x in ("%.0f%%" % num(u, i) if num(u, i) is not None else "", "%.0f°" % num(h, i) if num(h, i) is not None else "") if x)
                 if vals:
                     en.append(a + " " + vals)
                     fa.append(b + " " + iso(vals))
-            out.append({"at": min(1.0, max(0.0, m / span)), "kind": "mark", "n": -1, "text": [" · ".join(en), " · ".join(fa)]})
+            said = why[q]["text"] if q < len(why) else ["", ""]         # 1.45.0: what the readings say about this moment
+            out.append({"at": min(1.0, max(0.0, m / span)), "kind": "mark", "n": -1, "text": [("%s\n%s" % (" · ".join(x), y)).strip() for x, y in zip((en, fa), said)]})
         return sorted(out, key=lambda e: e["at"])
 
     # ---- the share card of one session (1.41.0, share/ShareCard.qml): only measured numbers

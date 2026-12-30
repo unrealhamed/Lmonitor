@@ -501,6 +501,8 @@ class Settings:
                 # Settings > Lite mode for older PCs (1.41.0; was "Reduce transparency", same key): opaque
                 # panels, no ambient motion (fans, air), 30 steps a second
                 "ui_solid": False,
+                # "Lmonitor on your phone" (1.45.0, native/core/phone.h): off until the person turns it on; may a phone steer Lmonitor?
+                "phone_on": False, "phone_control": True,
                 # launch intro: "full" every time, "short" (the full one once after an update or
                 # the first start, then about one second), "off"; the version that played it in full
                 "intro": "short", "intro_version": "",
@@ -518,7 +520,7 @@ class Settings:
                   "game_profiles", "autostart_on", "game_names", "game_titles", "home_style", "motion", "intro", "intro_version",
                   "mandatory_manifest", "mandatory_tries", "graph_lines", "graph_secs", "ui_solid",
                   "alerts_off", "alert_cpu", "alert_gpu", "alert_v", "ov_preset", "ov_custom", "ov_places", "ov_last", "onboard",
-                  "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key", "mark_key")
+                  "err_offer", "err_seen", "cool_remind", "cool_reminded", "overlay_key", "mark_key", "phone_on", "phone_control")
     # what a game's own settings may hold: how the overlays look and what they show
     PROFILE_KEYS = ("on", "pos", "x", "y", "ov_side", "monitor", "layout", "ov_design", "card_size", "card_alpha", "bar_open", "text", "graph", "alpha",
                     "show", "order", "ov_places", "ov_preset", "ov_custom", "ov_last")
@@ -722,6 +724,8 @@ class Settings:
         if cfg.get("onboard") not in ("pending", "done"):
             cfg["onboard"] = "done"
         cfg["cool_remind"] = cfg.get("cool_remind") is True
+        cfg["phone_on"] = cfg.get("phone_on") is True
+        cfg["phone_control"] = cfg.get("phone_control") is not False
         if not isinstance(cfg.get("cool_reminded"), (int, float)) or isinstance(cfg["cool_reminded"], bool) or cfg["cool_reminded"] < 0:
             cfg["cool_reminded"] = 0
         if not isinstance(cfg.get("err_offer"), bool):

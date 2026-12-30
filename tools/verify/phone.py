@@ -1,0 +1,84 @@
+"""The phone's page in a real browser (tests/phone/pages.mjs) against the built core. python tools/verify/phone.py [--quick] [--out FOLDER] -> exit 0 = all good"""
+import json
+import os
+import subprocess
+import sys
+import time
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+import test_phase130 as t                                       # noqa: E402  (how a core is started and ended)
+
+
+def cost():
+    """What the phone page takes from the PC: off, on without a phone, with a phone that asks once a second; and the memory after thousands of letters."""
+    import psutil
+    secs, out = 15, []
+
+    def used(pr, wait):
+        a, t0 = pr.cpu_times(), time.time()
+        time.sleep(wait)
+        b = pr.cpu_times()
+        return 100 * (b.user + b.system - a.user - a.system) / (time.time() - t0)
+    both = [t.start({"phone_on": on}, "Cost130%d" % on) for on in (False, True)]       # side by side: the same busy or quiet PC for both
+    try:
+        time.sleep(6)
+        pr = [psutil.Process(x[1].pid) for x in both]
+        a = [x.cpu_times() for x in pr]
+        time.sleep(secs)
+        off, on = [100 * (y.cpu_times().user + y.cpu_times().system - x.user - x.system) / secs for x, y in zip(a, pr)]
+        thr = [x.num_threads() for x in pr]
+        load = lambda s, *m: subprocess.Popen([t.NODE, os.path.join(ROOT, "tests", "phone", "load.mjs"), both[1][0], "Cost1301", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), str(s), *m], stdout=subprocess.PIPE, text=True, creationflags=t.HIDE)
+        q = load(secs + 6)
+        time.sleep(4)
+        base = pr[0].cpu_times()
+        w = used(pr[1], secs)
+        b = pr[0].cpu_times()
+        beside = 100 * (b.user + b.system - base.user - base.system) / secs
+        q.communicate()
+        m0 = pr[1].memory_info().private / 2**20
+        n = json.loads(load(8, "fast").communicate()[0])
+        m1 = pr[1].memory_info().private / 2**20
+        n2 = json.loads(load(8, "fast").communicate()[0])
+        m2 = pr[1].memory_info().private / 2**20
+        out = [("on without a phone costs nothing", on - off < 0.15, "%.2f %% -> %.2f %% of one core, threads %s" % (off, on, thr)),
+               ("a phone costs next to nothing", w - beside < 0.6, "%.2f %% -> %.2f %% of one core" % (beside, w)),
+               ("no memory growth with a phone", m2 - m1 < 0.7 and n["ok"] == n["asked"] and n2["ok"] == n2["asked"] and n["ok"] + n2["ok"] > 2000, "%.1f -> %.1f -> %.1f MB after %d letters" % (m0, m1, m2, n["ok"] + n2["ok"]))]
+    finally:
+        for i, x in enumerate(both):
+            t.stop(x[0], x[1], "Cost130%d" % i)
+    for name, ok, words in out:
+        print("%s %s | %s" % ("ok  " if ok else "FAIL", name, words))
+    return 0 if out and all(x[1] for x in out) else 1
+
+
+def main():
+    if "cost" in sys.argv:
+        return cost()
+    out = os.path.abspath(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else os.path.join(ROOT, "_verify", "phone")
+    d, p = t.start({"phone_on": True, "game_names": {"gowr.exe": "God of War Ragnar\u00f6k"}}, "Page130", "/window", '"%s" -m lmonitor.qt --window --no-admin' % sys.executable)
+    cfg, bad = os.path.join(d, "Lmonitor"), 0
+    env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8")
+    code = ("import json,os,sys;sys.path[:0]=[%r,%r];import mapout;from lmonitor.engine import SessionStore,Paths;from test_phase130 import session;"
+            "json.dump({'layout':mapout.sample('laptop')},open(os.path.join(Paths.CFG_DIR,'hardware_layout.json'),'w',encoding='utf-8'));f=[60.0]*300;f[100]=f[101]=22.0;f[200]=41.0;st=SessionStore();"
+            "[st.save({'game':'GoWR.exe','start':%f-86400*(5-i),'duration':600.0,'avg_fps':a,'low1':a-13.0,'c_temp':[78,91],'g_temp':[66,71],'gpu_name':'X','smart':{'main':'gpu','verdict':['The game was smooth the whole time.','\\u0628\\u0627\\u0632\\u06cc \\u06a9\\u0644 \\u0645\\u062f\\u062a \\u0631\\u0648\\u0627\\u0646 \\u0628\\u0648\\u062f.']},'marks':[204.0]},session(f)) for i,a in enumerate((60.0,58.0,61.0,59.0,52.0))]") % (ROOT, os.path.join(ROOT, "tests"), time.time())
+    code = code.replace("import mapout", "sys.path.insert(0,%r);import mapout" % os.path.join(ROOT, "tests", "phone"))
+    subprocess.run([sys.executable, "-c", code], env=env, check=True, creationflags=t.HIDE)
+    for job in ("phone-map", "phone-last"):                      # as the core asks for them
+        subprocess.run([sys.executable, "-m", "lmonitor.qt", "--job", job, "--no-admin"], env=env, cwd=ROOT, check=True, creationflags=t.HIDE)
+    try:
+        r = subprocess.run([t.NODE, os.path.join(ROOT, "tests", "phone", "pages.mjs"), d, "Page130", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), out] + (["quick"] if "--quick" in sys.argv else []),
+                           capture_output=True, text=True, encoding="utf-8", timeout=420, creationflags=t.HIDE)
+        got = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
+        for g in got:
+            if not g["ok"]:
+                bad += 1
+                print("FAIL %s | %s" % (g["name"], str(g.get("more"))[:700]))
+        print("%s the phone page in a browser | %d checks, %d bad" % ("FAIL" if bad or not got or r.returncode else "ok  ", len(got), bad))
+        print("phone page: %d checks, %d bad -> %s" % (len(got), bad, out))
+        return 1 if bad or not got or r.returncode else 0
+    finally:
+        t.stop(d, p, "Page130")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

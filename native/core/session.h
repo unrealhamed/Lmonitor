@@ -90,7 +90,7 @@ struct Recorder {
     float* rows = 0; double* at = 0; int n = 0, cap = 0; Buf bg, fh; int *bgAt = 0, *fhAt = 0;              // one row per reading (its moment apart: that needs a double); the busy programs and the frame times (steps of 0.25 ms: how many) as text
     DWORD pid = 0, cand = 0; double since = 0, start = 0, lastFrame = 0, win = 0, io0 = 0, ioT = 0; Frames::Totals base = {}, last = {}; unsigned hist[Frames::BINS], hist0[Frames::BINS];
     wchar_t name[MAX_PATH] = L""; long long id = 0; double marks[50]; int nMarks = 0; bool safe = false; double saveMs = 0; HANDLE proc = 0; Facts facts; bool overlay = true; volatile int saved = 0;
-    unsigned acc[Frames::BINS], accN = 0; double accMs = 0, shift = 0, leftEnd = 0; wchar_t leftName[MAX_PATH] = L""; struct Gap { double at, secs; bool app; } gaps[40]; int nGaps = 0; char cpuName[80] = ""; wchar_t keepAt[MAX_PATH] = L""; ULONGLONG born = 0, leftBorn = 0;      // born: when the game's process began
+    unsigned acc[Frames::BINS], accN = 0; double accMs = 0, shift = 0, leftEnd = 0; wchar_t leftName[MAX_PATH] = L""; struct Gap { double at, secs; char who; } gaps[40]; int nGaps = 0; char cpuName[80] = ""; wchar_t keepAt[MAX_PATH] = L""; ULONGLONG born = 0, leftBorn = 0;      // born: when the game's process began
     Recorder(Frames& f, Gpu& g, Processor& c, Store& s) : fr(f), gpu(g), chip(c), store(s) {
         DWORD k = sizeof cpuName; RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, 0, cpuName, &k); _strlwr(cpuName);
     }
@@ -101,23 +101,31 @@ struct Recorder {
         proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, p); pid = p; FILETIME fc, fe, fk, fu; born = proc && GetProcessTimes(proc, &fc, &fe, &fk, &fu) ? ft(fc) : 0; win = secs(); ioT = 0; load.read(); cores.read(); fr.totals(p, base, hist0); last = base; memcpy(hist, hist0, sizeof hist);
         double gap = since - leftEnd; lastFrame = now; bool goes = leftEnd && n && !wcscmp(leftName, name) && gap <= RESUME; if (more) kinds.start(p, goes);
         if (goes) {      // closed and opened again: the same session goes on
-            if (nGaps < 40) gaps[nGaps++] = {fmax(0, leftEnd - start - shift), fmax(1, gap), born && born == leftBorn};      // the same launch of the game: it was Lmonitor that was closed
+            if (nGaps < 40) gaps[nGaps++] = {fmax(0, leftEnd - start - shift), fmax(1, gap), char(born && born == leftBorn)};      // the same launch of the game: it was Lmonitor that was closed
             shift += fmax(1, gap); return;
         }
         start = now; n = 0; id = 0; nMarks = nGaps = 0; shift = accMs = 0; accN = 0; memset(acc, 0, sizeof acc); bg.n = fh.n = 0; apps.reset(); facts.read(proc); facts.overlay = overlay;
     }
-    void mark() { if (pid && nMarks < 50) marks[nMarks++] = epoch() - start - shift; }
+    // the person's own word from the phone: a pause leaves a gap, an end holds until the game is closed (or until they start again)
+    double paused = 0; DWORD skip = 0; HANDLE skipped = 0;
+    void pause() { if (pid && !paused) { paused = epoch(); } }
+    void resume() { if (!pid) { again(); return; } if (!paused) return; double now = epoch(), gap = fmax(1, now - paused); if (nGaps < 40) gaps[nGaps++] = {fmax(0, paused - start - shift), gap, 2}; shift += gap; paused = 0; fr.totals(pid, base, hist0); last = base; memcpy(hist, hist0, sizeof hist); win = secs(); ioT = 0; lastFrame = now; }
+    void again() { if (skipped) CloseHandle(skipped); skipped = 0; skip = 0; }
+    bool stopped() { if (skipped && WaitForSingleObject(skipped, 0) != WAIT_TIMEOUT) again(); return skip != 0; }
+    void stop() { if (!pid) return; double end = paused ? paused : epoch(); again(); skip = pid; skipped = OpenProcess(SYNCHRONIZE, FALSE, pid); if (!skipped) skip = 0; finish(end); leftEnd = 0; if (*keepAt) DeleteFileW(keepAt); }
+    void mark() { if (pid && !paused && nMarks < 50) marks[nMarks++] = epoch() - start - shift; }
     bool alive() { return proc && WaitForSingleObject(proc, 0) == WAIT_TIMEOUT; }
     void room(int k) { cap = k; rows = (float*)realloc(rows, sizeof(float) * KEYS * k); at = (double*)realloc(at, sizeof(double) * k); bgAt = (int*)realloc(bgAt, sizeof(int) * k); fhAt = (int*)realloc(fhAt, sizeof(int) * k); }      // (512 readings are 70 KB: a long game takes no more than it needs)
     void step() {                              // every 2 s
         double now = epoch();
         if (!pid) {
             DWORD p = front(); wchar_t nm[MAX_PATH];
-            if (!game(p, nm)) { cand = 0; return; }
+            if (!game(p, nm) || (stopped() && p == skip)) { cand = 0; return; }
             if (cand != p) { cand = p; since = now; return; }
             if (now - since >= 6) { wcscpy(name, nm); cand = 0; begin(p, now); }
             return;
         }
+        if (paused) { if (!alive()) finish(paused); return; }
         if (!alive() && !fr.draws(pid, 4)) { finish(lastFrame); return; }
         if (!fr.draws(pid, 20)) { if (!alive() || now - lastFrame > 1800) finish(lastFrame); return; }      // minimized: it goes on when the game draws again
         if (n == cap) room(cap + 512);
@@ -172,7 +180,7 @@ struct Recorder {
         s.f(", \"scans\": %d, \"apps\": {", apps.scans); bool first = true;
         for (int i = 0; i < apps.n; ++i) { Apps::App& e = apps.a[i]; if (wcscmp(e.name, L"rtss.exe") && e.sum_cpu < .5 * apps.scans && e.top_ws < 300ull << 20 && e.sum_disk < apps.scans) continue; utf8(e.name, u, sizeof u); if (!first) s.add(", "); first = false; s.str(u); s.f(": [%.2f, %llu, %.2f]", e.sum_cpu, e.top_ws, e.sum_disk); }
         s.add("}, \"marks\": ["); for (int i = 0; i < nMarks; ++i) s.f("%s%.1f", i ? ", " : "", marks[i]);
-        s.add("], \"gaps\": ["); for (int i = 0; i < nGaps; ++i) s.f("%s{\"at\": %.1f, \"secs\": %.0f, \"who\": \"%s\"}", i ? ", " : "", gaps[i].at, gaps[i].secs, gaps[i].app ? "app" : "game");
+        s.add("], \"gaps\": ["); for (int i = 0; i < nGaps; ++i) s.f("%s{\"at\": %.1f, \"secs\": %.0f, \"who\": \"%s\"}", i ? ", " : "", gaps[i].at, gaps[i].secs, gaps[i].who == 2 ? "you" : gaps[i].who ? "app" : "game");
         s.f("], \"hz\": %d, \"overlay\": %s, \"mode\": \"%s\", \"plan\": ", facts.hz, facts.overlay ? "true" : "false", facts.mode); s.str(facts.plan); s.add(", \"windows\": "); s.str(facts.windows); s.add(", \"driver\": "); s.str(facts.driver); s.add(", \"exe\": "); s.str(facts.exe);
         s.add(", \"modes\": {"); for (int i = 0; i < kinds.nm; ++i) { if (i) s.add(", "); s.str(kinds.mode[i].name); s.f(": %d", kinds.mode[i].n); }
         s.add("}, \"hist\": ["); first = true; for (int i = 0; i < Frames::BINS; ++i) if (d[i]) { s.f("%s%d,%u", first ? "" : ",", i, d[i]); first = false; } s.add("]}");
@@ -194,7 +202,7 @@ struct Recorder {
     void forget() { leftEnd = 0; id = 0; if (!pid) n = 0; if (*keepAt) DeleteFileW(keepAt); }      // Delete my history: nothing goes on from a session that is gone; one that runs is saved as a new one
     void finish(double end) {
         if (end - start - shift >= 60 && n >= 5) save(end, false); else if (id) { store.drop(id); id = 0; }
-        leftEnd = end; wcscpy(leftName, name); leftBorn = born; if (n >= 5) keep(true); if (proc) CloseHandle(proc); proc = 0; pid = 0; kinds.stop();
+        leftEnd = end; wcscpy(leftName, name); leftBorn = born; if (n >= 5) keep(true); if (proc) CloseHandle(proc); proc = 0; pid = 0; paused = 0; kinds.stop();
     }
 };
 

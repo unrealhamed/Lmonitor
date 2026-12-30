@@ -26,7 +26,7 @@ BASE = json.load(open(os.path.join(PROFILE, "when.json")))["t"]
 FAKE = replay.Fake(replay.PCS[PCNAME], stand=0)
 E = FAKE.install(BASE)
 ctypes.windll.user32.MessageBoxW = lambda *a: print("BOX", a[1]) or 1
-from PySide6.QtCore import QEvent, QObject, QRectF, Qt, QTimer, QMetaObject, Q_ARG      # noqa: E402
+from PySide6.QtCore import Slot, QEvent, QObject, QRectF, Qt, QTimer, QMetaObject, Q_ARG      # noqa: E402
 from PySide6.QtGui import QImage, QKeyEvent                                                       # noqa: E402
 from PySide6.QtQml import QQmlEngine, QQmlExpression                                      # noqa: E402
 from PySide6.QtQuick import QQuickWindow                                                  # noqa: E402
@@ -55,8 +55,23 @@ import lmonitor.qt.app as A                                                   # 
 import lmonitor.qt.overlay as OV                                              # noqa: E402
 for K in (OV.OverlayHost, OV.HudHost):
     K.wanted = lambda s: False
+PHONE = {}                                                                     # what the core would say about the phones; empty: it is not running
+
+
+def phone_look(s):
+    out = dict({"here": False, "on": bool(s.b.settings["phone_on"]), "state": "off", "net": "", "address": "", "phones": [], "live": 0, "code": "", "left": 0, "slow": False, "came": ""}, **PHONE)
+    if out != s._now:
+        s._now = out; s.changed.emit()
+
+
+try:                                                                          # (1.44.0 has no phone page)
+    from lmonitor.qt import phonelink as PL
+    from lmonitor.engine.qr import Qr
+    PL.PhoneLink.look = Slot()(phone_look)
+except ImportError:
+    PL = None
 PAGES = [("Your PC", "home"), ("Classic", "classic"), ("Hardware", "hardware"), ("Overlay", "overlay"), ("Graphs", "graphs"), ("Sessions", "sessions"), ("PC check", "pccheck"),
-         ("Network usage", "netusage"), ("Storage", "storage"), ("Optimizer", "optimizer"), ("Cooling test", "cooling"), ("Settings", "settings"), ("About", "about")]
+         ("Network usage", "netusage"), ("Storage", "storage"), ("Optimizer", "optimizer"), ("Cooling test", "cooling"), ("Settings", "settings"), ("Phone", "phone"), ("About", "about")]
 
 
 WALK = """(function () {
@@ -123,6 +138,7 @@ def driver(app, engine, win, _ctl):
               page=lambda p: QMetaObject.invokeMethod(win, "goTo", Q_ARG("QVariant", p)))
 
     def steps():
+        br = engine.rootContext().contextProperty("backend")
         yield 1200; key(Qt.Key_Escape)
         for _ in range(60):
             if js("!!(backend.dashboard && backend.dashboard.ready)") and js("!win.introOn"):
@@ -149,6 +165,8 @@ def driver(app, engine, win, _ctl):
             js("backend.setOverlayPreset('custom'); backend.setOverlayOn(false); 1"); page("Your PC"); yield 500; js("win.hist = []; 1")      # every pass begins the same
             S("language", lang); S("ui_mode", mode); win.showNormal(); win.setGeometry(X0, 0, int(w), 1080 if w == "1920" else 800); yield 700
             for label, n in PAGES:
+                if n == "phone" and not PL:
+                    continue
                 if ONLY and n not in ONLY:
                     continue
                 if n in ("home", "classic"):
@@ -158,6 +176,15 @@ def driver(app, engine, win, _ctl):
                     yield 1500
                 print("page", n, "status", js("content.status"))
                 yield from snap("%s_%s" % (p, n))
+                if n == "phone":
+                    import base64
+                    two = [{"id": "a1", "name": "Android phone", "live": True, "seen": ""}, {"id": "b2", "name": "iPhone", "live": False, "seen": b._when(HELD - 86400)}]
+                    on = {"here": True, "state": "on", "net": "Home", "address": "http://192.168.1.20:47600", "phones": two, "live": 1}
+                    png = "data:image/png;base64," + base64.b64encode(Qr.png("http://192.168.1.20:47600/#p=" + "9f3ac07be1d45826" * 4)).decode()
+                    S("phone_on", True)
+                    for q, st in (("on", on), ("code", dict(on, code=png, left=287)), ("slow", dict(on, code=png, left=231, slow=True, phones=[], live=0)), ("public", dict(on, state="public", phones=[], live=0))):
+                        PHONE.clear(); PHONE.update(st); br.phone.look(); yield 500; yield from snap("%s_phone_%s" % (p, q))
+                    PHONE.clear(); S("phone_on", False)
                 if n == "overlay":
                     for look in ("minimal", "custom", "card", "graph"):
                         js("backend.setOverlayPreset('%s'); backend.setOverlayOn(false); 1" % look); yield 500; yield from snap("%s_overlay_%s" % (p, look))

@@ -938,6 +938,8 @@ class SessionRecorder:
         """[en, fa] of the small mark where a session was joined."""
         s = int(g["secs"])
         en, fa = ("%d s" % s, "\u2066%d\u2069 ثانیه" % s) if s < 90 else ("%d min" % round(s / 60), "\u2066%d\u2069 دقیقه" % round(s / 60))
+        if g["who"] == "you":               # 1.45.0: from the phone
+            return ["You paused the recording for %s" % en, "%s ضبط را مکث کردی" % fa]
         return (["The game was closed for %s and opened again" % en, "بازی %s بسته بود و دوباره باز شد" % fa] if g["who"] == "game"
                 else ["Lmonitor was closed for %s, the game went on" % en, "Lmonitor %s بسته بود و بازی ادامه داشت" % fa])
 
@@ -2352,6 +2354,61 @@ class SessionSmart:
         out["lim"] = cls.limiter(out, play, state, gu, core, out["by_core"], ct, ck, c_base, ac, therm, bg)
         out["verdict"] = cls.verdict(out, (t[-1] or t0) - t0)
         return out
+
+    # ---- "I just had lag" (1.45.0): what the readings say about the moments the player marked
+    MARK_BACK, MARK_ON = 14.0, 3.0      # s around a mark that belong to it: one presses after it happened
+    MARK_FELL = 0.85                    # under this share of the usual FPS it was a drop
+
+    @classmethod
+    def moments(cls, c, marks, hz=None, joints=()):
+        """[{at, kind: "fps" / "pause" / "none", low, ref, text: [en, fa]}], one for each mark. Only what was measured then; when the PC did
+        nothing unusual it says so (then it was the connection or the game itself, which Lmonitor cannot see)."""
+        n, state = len(c.get("t") or []), []
+        if n < 3 or not marks:
+            return []
+        out = cls.analyze(c, None, hz, joints=joints, states=state)
+        col = lambda k: cls.col(c, k, n)
+        t, shown, rfps, hitch, gu, cu, ck = col("t"), col("fps"), col("rfps"), col("hitch"), col("g_use"), col("c_use"), col("c_clk")
+        fps = [r if out["fgen"] and r else f for f, r in zip(shown, rfps)]
+        core = [k if k is not None else u for k, u in zip(col("core"), cu)]
+        loaded = sorted(k for k, u in zip(ck, cu) if k is not None and u is not None and u >= 50)
+        base = loaded[int(len(loaded) * 0.9)] if len(loaded) >= 8 else None
+        ref, t0, res = out["ref"] or cls._med([f for f in fps if f]), t[0] or 0, []
+        for m in marks:
+            win = [i for i in range(n) if t[i] is not None and -cls.MARK_BACK <= t[i] - t0 - m <= cls.MARK_ON]
+            seen = [i for i in win if fps[i]]
+            x = {"at": m, "kind": "none", "low": None, "ref": None}
+            low = min(seen, key=lambda i: fps[i], default=None)
+            if low is None:
+                x["text"] = ["FPS was not measured at this moment.", "در این لحظه FPS اندازه گرفته نشد."]
+                res.append(x)
+                continue
+            fell = bool(ref) and fps[low] < ref * cls.MARK_FELL
+            jerk = [i for i in win if hitch[i]]
+            if not fell and not jerk:
+                x["text"] = ["The PC worked as usual at this moment. The lag may have come from the internet or from the game itself.",
+                             "کامپیوتر در این لحظه مثل همیشه کار می‌کرد. شاید لگ از اینترنت یا خود بازی بوده."]
+                res.append(x)
+                continue
+            at = [i for i in win if fps[i] and fps[i] < ref * cls.MARK_FELL] if fell else jerk
+            a, b = at[0], at[-1]
+            why, _conf, extra = cls.cause(range(max(0, a - 1), b + 1), a, b, state, gu, core, col("ac"), col("g_plim"), col("g_therm"), col("c_temp"), ck,
+                                          base, col("ram"), col("avail"), col("vram"), col("vram_total"), col("io"), col("bg"))
+            if why == "bg" and extra["name"].lower() in cls.WIN_APPS:
+                why = "win"
+            en, fa = cls.T[why]
+            if why == "bg":
+                en, fa = en % (extra["name"], extra["what_en"]), fa % (extra["name"], extra["what_fa"])
+            iso = lambda v: "\u2066%d\u2069" % round(v)
+            if fell:
+                x.update(kind="fps", low=round(fps[low]), ref=round(ref))
+                en, fa = "FPS fell from %d to %d. %s" % (round(ref), round(fps[low]), en), "FPS از %s به %s افتاد. %s" % (iso(ref), iso(fps[low]), fa)
+            else:
+                x["kind"] = "pause"
+                en, fa = "The picture paused for a moment (Stutter). " + en, "تصویر یک لحظه مکث کرد (Stutter). " + fa
+            x["text"] = [en, fa]
+            res.append(x)
+        return res
 
     @classmethod
     def cap_source(cls, cap, jit, rtss=False):

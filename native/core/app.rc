@@ -1,4 +1,11 @@
 1 ICON "../../assets/Lmonitor.ico"
+50 RCDATA "phone/index.html"
+51 RCDATA "phone/app.css"
+52 RCDATA "phone/app.js"
+53 RCDATA "phone/nacl.js"
+54 RCDATA "phone/icon.png"
+55 RCDATA "phone/words.js"
+56 RCDATA "phone/map.js"
 1 VERSIONINFO
 FILEVERSION 1,45,0,0
 PRODUCTVERSION 1,45,0,0

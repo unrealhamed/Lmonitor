@@ -500,6 +500,7 @@ Item {
 
         // ---- 1.40.4: a model that is not in the list says its exact name, to send for a drawing
         Row {
+            objectName: "beside"                 // not a part of the drawing (phone/MapOut.qml leaves it out)
             x: sc.cs[0]; y: sureT.y + sureT.height + 6; spacing: 8
             visible: sc.neutral && !!sc.modelLabel
             opacity: sc.labelReveal * sc.homeK

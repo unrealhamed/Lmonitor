@@ -1,0 +1,119 @@
+import QtQuick
+import Lmonitor
+import "../components"
+
+// Settings > Phone (1.45.0): "Lmonitor on your phone". Left: turn it on, connect a phone (the QR code beside its three steps). Right: the phones that
+// may look, what they may do, and what this is and is not. The server is in the part that is always on (native/core/phone.h).
+Item {
+    id: page
+    readonly property Item scroller: flick
+    readonly property var s: backend.settings
+    readonly property var link: backend.phone
+    readonly property var st: link.state
+    readonly property bool on: s.phone_on === true
+    readonly property bool ready: on && st.here === true && st.state === "on"
+    readonly property bool code: ready && !!st.code
+    Timer { interval: 1000; running: page.visible && Qt.application.state !== Qt.ApplicationHidden; repeat: true; triggeredOnStart: true; onTriggered: page.link.look() }
+    onVisibleChanged: if (!visible) link.hideCode()
+    Component.onDestruction: link.hideCode()
+    component Txt: Text { width: parent ? parent.width : 0; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; lineHeight: 1.12 }
+    component Step: Row {
+        id: step
+        property string n: ""
+        property string text: ""
+        width: parent ? parent.width : 0; spacing: 10
+        Rectangle { width: 22; height: 22; radius: 11; color: Tokens.accentA(0.16)
+                    Text { anchors.centerIn: parent; text: step.n; color: Tokens.accent; font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } }
+        Txt { width: parent.width - 32; text: step.text; color: Tokens.text; font.pointSize: 9.4 }
+    }
+    Flickable {
+        id: flick
+        anchors.fill: parent
+        contentHeight: col.height + 32
+        boundsBehavior: Flickable.StopAtBounds
+        Item {
+            id: col
+            readonly property bool two: parent.width >= 1000
+            readonly property real cw: two ? (width - 24) / 2 : width
+            width: two ? Math.min(parent.width, 1560) : Math.min(parent.width, 760); x: (parent.width - width) / 2
+            height: two ? Math.max(colA.height, colB.height) : colA.height + 28 + colB.height
+            Column {
+                id: colA
+                width: col.cw; spacing: 28
+                Spot { name: "phone"; part: onGroup }
+                ListGroup {
+                    id: onGroup
+                    width: parent.width; title: "Lmonitor on your phone"
+                    ListRow { objectName: "phoneOn"; icon: "phone"; title: "Show Lmonitor on your phone"; noteLines: 4
+                              note: "See FPS, temperatures and the map of your PC on your phone. No app and no internet needed, only the same Wi-Fi."
+                              ToggleSwitch { checked: page.on; onToggled: function (v) { if (!v) page.link.hideCode(); backend.setSetting("phone_on", v) } } }
+                    ListRow { visible: page.on
+                              readonly property bool wait: page.st.here === true && page.st.state === "off"
+                              icon: page.ready ? "check" : wait ? "refresh" : "alert"; iconTint: page.ready ? Tokens.goodText : wait ? "transparent" : Tokens.warnText; noteLines: 6
+                              title: !page.st.here ? "The part of Lmonitor beside the clock is not running" : page.ready ? (page.st.live > 0 ? "A phone is connected" : "Ready") : wait ? "One moment..."
+                                     : page.st.state === "public" ? "Off, because this network is public" : page.st.state === "busy" ? "It could not start" : "No Wi-Fi or network cable"
+                              note: !page.st.here ? "Close Lmonitor and open it again." : page.ready ? (page.st.net ? Tr.t("Network:") + " \u2068" + page.st.net + "\u2069" : "Only phones on the same network can connect.") : wait ? ""
+                                    : page.st.state === "public" ? "Windows calls this network \"public\", like the Wi-Fi of a café, so Lmonitor stays closed there. Is it your home network? Then choose \"Private network\" in Windows and it starts by itself."
+                                    : page.st.state === "busy" ? "Another program uses the ports it needs. Restart the PC and try again." : "Connect the PC to the network your phone uses. It starts by itself."
+                              Pill { visible: page.on && page.st.state === "public"; small: true; label: "Open network settings"; onClicked: page.link.openNetwork() } }
+                }
+                Column {
+                    width: parent.width; spacing: 10; visible: page.ready
+                    Item { width: parent.width; height: 16
+                           Text { x: 6; text: Tr.t("Connect a phone"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold } }
+                    Card {
+                        width: parent.width; height: Math.max(steps.height, qr.visible ? qr.height : 0) + 36
+                        Rectangle {                        // always white: a phone's camera reads dark on light best
+                            id: qr; objectName: "phoneQr"
+                            x: 18; y: 18; width: 220; height: 220; radius: 12; color: "white"; visible: page.code
+                            Accessible.role: Accessible.Graphic; Accessible.name: Tr.t("QR code")
+                            Image { id: pic; anchors.centerIn: parent; source: page.st.code || ""; smooth: false; fillMode: Image.PreserveAspectFit
+                                    width: sourceSize.width * Math.max(1, Math.floor(212 / Math.max(1, sourceSize.width))); height: width }
+                        }
+                        Column {
+                            id: steps
+                            x: qr.visible ? 258 : 18; y: 18; width: parent.width - x - 18; spacing: 12
+                            Step { n: "1"; text: Tr.t("Connect the phone to the same Wi-Fi as this PC.") }
+                            Step { n: "2"; text: Tr.t(page.code ? "Open the phone's camera and point it at the code." : "Press \"Show the QR code\" and point the phone's camera at it.") }
+                            Step { n: "3"; text: Tr.t("Tap the link that appears. Then add the page to the Home Screen to open it like an app.") }
+                            Txt { visible: page.code; text: Tr.t("Works once, for this long:") + " \u2066" + Math.floor(page.st.left / 60) + ":" + ("0" + page.st.left % 60).slice(-2) + "\u2069" }
+                            Txt { visible: page.code && page.st.slow === true; color: Tokens.warnText
+                                  text: Tr.t("No phone has reached this PC yet. Check that the phone is not on mobile data or a guest Wi-Fi, and that no VPN is on. Some routers keep devices apart: look for \"AP isolation\" or \"Client isolation\" in the router's settings and turn it off.") }
+                            Row { visible: !page.code && !!page.st.came; spacing: 8
+                                  Icon { name: "check"; color: Tokens.goodText; anchors.verticalCenter: parent.verticalCenter }
+                                  Text { text: Tr.t("Connected:") + " \u2068" + (page.st.came || "") + "\u2069"; color: Tokens.goodText; font.family: Tokens.font; font.pointSize: 9.4; font.weight: Font.DemiBold } }
+                            Row { spacing: 8
+                                  Pill { objectName: "phoneCode"; primary: !page.code; small: page.code; label: page.code ? "New code" : page.st.came ? "Connect another phone" : "Show the QR code"; onClicked: page.link.newCode() }
+                                  Pill { visible: page.code; small: true; label: "Close"; onClicked: page.link.hideCode() } }
+                        }
+                    }
+                }
+            }
+            Column {
+                id: colB
+                x: col.two ? col.cw + 24 : 0; y: col.two ? 0 : colA.height + 28
+                width: col.cw; spacing: 28
+                ListGroup {
+                    width: parent.width; title: "Phones with access"; visible: page.on || (page.st.phones || []).length > 0
+                    ListRow { visible: (page.st.phones || []).length === 0; icon: "phone"; title: "No phone yet"; note: page.on ? "A phone appears here after it scanned the code." : "Turn it on first, then connect your phone." }
+                    Repeater {
+                        model: page.st.phones || []
+                        ListRow { icon: "phone"; iconTint: modelData.live ? Tokens.goodText : "transparent"; title: "\u2068" + modelData.name + "\u2069"
+                                  note: modelData.live ? Tr.t("Connected now") : Tr.t("Last seen:") + " " + Tr.t(modelData.seen)
+                                  ConfirmButton { small: true; danger: true; label: "Remove access"; onConfirmed: page.link.revoke(modelData.id) } }
+                    }
+                    ListRow { objectName: "phoneControl"; icon: "sliders"; title: "Allow control"; noteLines: 4
+                              note: page.s.phone_control !== false ? "Phones may mark a moment, pause or end the recording, and change the overlay. Nothing else on your PC."
+                                                                   : "Phones may only look."
+                              ToggleSwitch { checked: page.s.phone_control !== false; onToggled: function (v) { backend.setSetting("phone_control", v) } } }
+                }
+                ListGroup {
+                    width: parent.width; title: "Good to know"
+                    ListRow { icon: "check"; title: "Only with your QR code"; note: "Each phone gets a key of its own. You can take it back here at any time." }
+                    ListRow { icon: "wifi"; title: "Stays inside your home"; noteLines: 5; note: "The numbers go straight from the PC to the phone and are encrypted. The page itself comes over plain HTTP, so use it on a Wi-Fi you trust." }
+                    ListRow { icon: "game"; title: "Light for your games"; note: "Without a phone it does nothing. With one, it sends the numbers once a second." }
+                }
+            }
+        }
+    }
+}

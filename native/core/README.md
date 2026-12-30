@@ -23,7 +23,10 @@ app's own sensor library with the app's own rules, only for the missing parts an
 **Frames:** FPS is the core's own (Windows' trace). While a game is recorded PresentMon runs beside it for generated frames, the PC latency and how Windows shows the game; where it gets nothing for a minute it is ended.
 **To the screen** (`present.h`): DirectComposition with a flip swap chain on Windows' software driver (35 MB; with the card's driver 85 MB: `/hard`); `UpdateLayeredWindow` (`/old`) only where that fails. The way does not matter for a game; **when** the pictures come does: on a display with a variable refresh rate (G-SYNC, FreeSync) a picture now and then shows a frame of the game too early or late (60 even FPS that look laggy). A picture with every beat of the display, a single pixel when nothing changed (`pace`, `BEAT`, `stream` in `core.cpp`), brings that to 0 % with a stand-in game (`screen_test.py`; 4 - 12 % before, 3 - 5 % in 1.44.0), but beside the real God of War it kept Windows' `dwm.exe` at 19 % of a core (1 % without it) and the user saw the game drop frames. So over a game every look, also the dashboard and the graphs, changes all it shows together, once a second, and sends nothing in between (`Scene::calm`); lines and rings slide only outside a game. `/stream` brings the old way back for a test. So over a game the once-a-second picture waits for the display's next frame (`Refresh`, asked from Windows' kernel) and both overlays go out together: of 100 pictures at any moment 14 disturb a frame of the stand-in game, at that moment 1 or 2 (2026-12-30). Those are counted with the moment each frame really came to the screen (`shown()` in `sim_test.py`): Windows' own answer, asked once a frame, called 2 - 5 % of the frames uneven without any overlay, half of them "shown" before they were made.
 
-**Not there yet:** the installer.
+**On the phone** (`phone.h`): off by default. Off: no thread, no port. On without a phone: one thread that sleeps. The page and its scripts are inside the exe. Everything on `/api` is sealed (XSalsa20-Poly1305)
+with a key only that phone and the PC have; the first key travels in the QR code, never over the network. The number of each message only rises, so a copied message does nothing. The address in `Host` must be the PC's own.
+**Trade-off, on purpose:** the page itself comes over plain HTTP, because phones accept no certificate of a PC at home without warnings. Somebody inside the same Wi-Fi could change the page on its way. It is meant for a home Wi-Fi and
+closes itself on networks Windows calls public. Files shared with the window: `phone_state.json`, `phones.json`, `phone_ask.json` (event `Phone`), `phone_wish.json` (event `Wish`), `phone_map.json`, `phone_last.json`.
 
 | File | What |
 |---|---|
@@ -36,6 +39,8 @@ app's own sensor library with the app's own rules, only for the missing parts an
 | `present.h` | the finished picture to the screen |
 | `helpers.h` | LmonitorSensors.exe and PresentMon.exe beside the core |
 | `store.h` | JSON, zlib, SQLite (the copy in Windows) |
+| `menu.h` | the menu of the icon beside the clock, in the app's own look |
+| `phone.h`, `phone/`, `nacl/` | "Lmonitor on your phone": a small HTTP server for the home network, the page, TweetNaCl |
 | `check.cpp`, `check.py` | the C++ results against Lmonitor's own engine, with made-up readings |
 | `compare.py`, `start_test.bat` | the fair test of 2026-12-29 (with the sample of commit d43e6ad) |
 

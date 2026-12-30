@@ -3,6 +3,10 @@
 What changed in each version of Lmonitor, newest first, in short.
 
 ## 1.45.0
+- New: Lmonitor on your phone (Settings > Phone, off until you turn it on). Scan the QR code and see FPS, temperatures, charts and the moving map of your own PC in the phone's browser, over the same Wi-Fi: no app, no account, no internet
+- On the phone: "I just had lag" puts a mark on the session without Alt+Tab, and the summary after the game says what happened at that moment. Also: pause or end the recording, switch the overlay and its look, warnings with vibration (not on iPhone), a second screen on its side, and the summary as a picture
+- The phone page is encrypted and only for phones you let in: a code works once and for five minutes, access can be taken away, "Allow control" can be switched off, and it closes itself on public networks. The page itself comes over plain HTTP, so use it on a Wi-Fi you trust
+- The menu of the icon beside the clock has the app's own look: light or dark, your colour, Persian from the right
 - The part that is always on (the icon beside the clock, the overlay, FPS, the recording of your games, the warnings) is now a small program of its own, written in C++: about 36 MB of memory instead of about 300 beside a 15-minute game on the author's laptop
 - The window is only in memory while it is open. Closed, it ends completely; the icon beside the clock opens it again
 - A game started while Lmonitor was minimized no longer runs with a slow graphics card. The unseen window still held the card, and NVIDIA's driver left the game at a third of its clock (780 instead of 2355 MHz in God of War). Made small, the window now ends after 3 seconds; its button stays in the taskbar and opens the same page again, scrolled the same. A click on it shows the window's frame at once, its content follows when it is loaded

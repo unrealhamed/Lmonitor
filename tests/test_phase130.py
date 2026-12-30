@@ -1,0 +1,220 @@
+"""1.45.0: "Lmonitor on your phone": the talk with the core, the QR code, the map, the marks, the settings; the menu beside the clock."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+CORE = os.path.join(ROOT, "native", "core", "LmonitorCore.exe")
+PAGE = os.path.join(ROOT, "native", "core", "phone")
+NODE = shutil.which("node")
+HIDE = 0x08000000
+rd = lambda *p: open(os.path.join(ROOT, *p), encoding="utf-8").read()
+
+
+def start(settings, name, *more):
+    """The built core on a folder of its own, without icon and overlay -> (folder, process)."""
+    d = tempfile.mkdtemp(prefix="lm_phone_")
+    os.makedirs(os.path.join(d, "Lmonitor"))
+    with open(os.path.join(d, "Lmonitor", "settings.json"), "w", encoding="utf-8") as f:
+        json.dump(dict({"on": False, "hud_on": False, "language": "en", "err_offer": False, "safe_mode": "off"}, **settings), f)
+    rows = os.path.join(d, "rows.txt")              # made-up readings: the game is then this program itself, whatever window is in front
+    with open(rows, "w") as f:
+        f.write("30 78 45 3100 60 67 72 90 2400 3.2 8 44 3100 3300 16.7\n")
+    return d, subprocess.Popen([CORE, "--startup", "/quiet", "/fake", "/data", d, "/replay", rows, "/name", name, *more], creationflags=HIDE)
+
+
+def stop(d, p, name):
+    subprocess.run([CORE, "/quit", "/data", d, "/name", name], creationflags=HIDE, timeout=15)
+    try:
+        p.wait(8)
+    except subprocess.TimeoutExpired:
+        p.kill()
+    shutil.rmtree(d, ignore_errors=True)
+
+
+@unittest.skipUnless(NODE and os.path.exists(CORE), "needs node and the built core")
+class Talk(unittest.TestCase):
+    def test_talk(self):
+        d, p = start({}, "Talk130")
+        try:
+            time.sleep(1.5)
+            r = subprocess.run([NODE, os.path.join(ROOT, "tests", "phone", "talk.mjs"), d, "Talk130", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py")],
+                               capture_output=True, text=True, encoding="utf-8", timeout=120, creationflags=HIDE)
+            got = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
+            for g in got:
+                with self.subTest(g["name"]):
+                    self.assertTrue(g["ok"], g.get("more"))
+            self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+            self.assertGreater(len(got), 45)
+            # the core ends and starts again: the phone is still known (its keys come back from the file)
+            subprocess.run([CORE, "/quit", "/data", d, "/name", "Talk130"], creationflags=HIDE, timeout=15)
+            p.wait(10)
+            keys = json.loads(open(os.path.join(d, "Lmonitor", "phones.json"), encoding="utf-8").read())["phones"]
+            self.assertEqual([k["name"] for k in keys], ["Second"])
+            s = os.path.join(d, "Lmonitor", "settings.json")
+            c = dict(json.load(open(s, encoding="utf-8")), phone_on=True)
+            json.dump(c, open(s, "w", encoding="utf-8"))
+            p = subprocess.Popen(p.args, creationflags=HIDE)
+            t, st = time.time(), {}
+            while time.time() - t < 8 and st.get("state") != "on":
+                time.sleep(0.2)
+                try:
+                    st = json.load(open(os.path.join(d, "Lmonitor", "phone_state.json"), encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
+            self.assertEqual([x["name"] for x in st.get("phones", [])], ["Second"])
+        finally:
+            stop(d, p, "Talk130")
+
+
+class Code(unittest.TestCase):
+    def test_a_real_reader_reads_it(self):
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            self.skipTest("no OpenCV")
+        from lmonitor.engine.qr import Qr
+        for url in ("http://10.0.0.2:47600/#p=" + "9f3ac07be1d45826" * 4, "http://192.168.100.100:47609/#p=" + "04c1b7e2a95d3f68" * 4):
+            a = cv2.imdecode(np.frombuffer(Qr.png(url), np.uint8), 0)
+            self.assertIn(url, [cv2.QRCodeDetector().detectAndDecode(np.kron(a, np.ones((z, z), np.uint8)))[0] for z in (4, 5, 7)])
+        with self.assertRaises(ValueError):
+            Qr.rows("x" * 107)
+
+
+def session(fps, **more):
+    """Samples every 2 s with these FPS."""
+    n = len(fps)
+    c = {"t": [2.0 * i for i in range(n)], "fps": list(fps), "g_use": [70] * n, "c_use": [30] * n, "fg": [True] * n, "ac": [True] * n, "g_temp": [60] * n, "c_temp": [70] * n}
+    return dict(c, **more)
+
+
+class Marks(unittest.TestCase):
+    def test_what_happened_at_a_mark(self):
+        from lmonitor.engine import SessionSmart
+        fps, bg = [60.0] * 120, [None] * 120
+        fps[50] = fps[51] = 24.0
+        bg[50] = ["OneDrive.exe", 45, 3]
+        got = SessionSmart.moments(session(fps, bg=bg), [106.0, 200.0])
+        self.assertEqual([m["kind"] for m in got], ["fps", "none"])
+        self.assertEqual((got[0]["low"], got[0]["ref"]), (24, 60))
+        self.assertIn("OneDrive.exe", got[0]["text"][0])
+        self.assertIn("OneDrive.exe", got[0]["text"][1])
+        self.assertIn("internet", got[1]["text"][0])
+
+    def test_a_short_pause_and_no_fps(self):
+        from lmonitor.engine import SessionSmart
+        hitch = [0] * 60
+        hitch[30] = 2
+        self.assertEqual(SessionSmart.moments(session([60.0] * 60, hitch=hitch), [64.0])[0]["kind"], "pause")
+        self.assertEqual(SessionSmart.moments(session([None] * 60), [64.0])[0]["kind"], "none")
+        self.assertEqual(SessionSmart.moments(session([60.0] * 60), []), [])
+
+    def test_the_players_own_pause(self):
+        from lmonitor.engine import SessionRecorder
+        en, fa = SessionRecorder.gap_text({"secs": 30, "who": "you"})
+        self.assertEqual(en, "You paused the recording for 30 s")
+        self.assertIn("ضبط را مکث کردی", fa)
+
+    def test_the_summary_for_the_phone(self):
+        from lmonitor.engine import SessionStore
+        from lmonitor.jobs import last_session
+        d = tempfile.mkdtemp()
+        st = SessionStore(os.path.join(d, "s.db"))
+        self.assertNotIn("game", last_session(st, {}))
+        fps = [60.0] * 120
+        fps[50] = 24.0
+        for i, avg in enumerate((60, 62, 58, 50)):
+            s = {"game": "Game.exe", "start": 1e9 + 1e4 * i, "duration": 240.0, "avg_fps": avg, "low1": 41.4, "c_temp": [70, 88.6], "g_temp": [60, 71], "gpu_name": "X", "smart": {"main": "gpu"}}
+            st.save(dict(s, marks=[102.0]) if i == 3 else s, session(fps))
+        x = last_session(st, {"game_titles": {"game.exe": "The Game"}})
+        self.assertEqual((x["game"], x["avg"], x["low"], x["top"], x["topKind"], x["marks"], x["usual"]), ("Game.exe", 50, 41, 89, "cpu", [102.0], 60))
+        self.assertEqual((x["vs"], x["names"]["game.exe"], x["usuals"]["game.exe"]), (-17, "The Game", 60))
+        self.assertTrue(x["why"][0]["en"].startswith("FPS fell from 60 to 24"))
+        self.assertLessEqual(len(x["chart"]), 200)
+        shutil.rmtree(d, ignore_errors=True)
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Map(unittest.TestCase):
+    """The phone draws the same map: the shapes come from the app's own QML, the rules are those of fmt.js and Tokens.qml."""
+    def test_every_part_is_there(self):
+        for name in ("laptop", "desktop"):
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "phone", "mapout.py"), name], capture_output=True, text=True, encoding="utf-8", timeout=60, creationflags=HIDE,
+                               env=dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8"))
+            self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+            m = json.loads(r.stdout)
+            self.assertGreater(len(m["n"]), 50)
+            self.assertGreaterEqual(len(m["fans"]), 2)
+            self.assertTrue(all(any(x.get("r") for x in f["n"]) for f in m["fans"]), "a fan without turning blades")
+            self.assertTrue({"cpu", "gpu", "ram"} <= set(m["can"]))
+            self.assertTrue(m["glows"])
+            self.assertTrue(m["vents"])
+            self.assertGreaterEqual(len(m["fans"]), 2 if name == "laptop" else 6)      # a desktop: the case fans the core reads are drawn, too
+            drawn = {x.get("p") for x in m["n"]}
+            self.assertLessEqual(set(m["can"]) - drawn, {"cpu"} if name == "desktop" else set())      # a desktop's processor lies under its cooler: choosing it lights the cooler
+            self.assertTrue(all(f.get("p") for f in m["fans"]), "a fan that belongs to no part turns with the wrong speed")
+            if name == "desktop":
+                self.assertTrue({"gpu", "pipes", "fans"} <= {f["p"] for f in m["fans"]})
+            for x in m["n"] + [y for f in m["fans"] for y in f["n"]]:
+                for k in ("f", "s"):
+                    for c in str(x.get(k) or "").split("|"):
+                        self.assertRegex(c, r"^$|^(@|#[0-9a-f]{6})([0-9a-f]{2})?$")
+
+    def test_the_same_rules(self):
+        js = r"""const fs=require("fs"),vm=require("vm");const a={Math,isFinite,isNaN,parseFloat,String,RegExp};vm.createContext(a);vm.runInContext(fs.readFileSync(process.argv[1],"utf8").replace(/^\.pragma.*$|^\.import.*$/mg,""),a);
+const b=vm.runInNewContext(fs.readFileSync(process.argv[2],"utf8")+";({Rules,Air})",{Math,isNaN});const bad=[];
+for(const [r,f] of [[0,6000],[900,6000],[3000,6000],[9000,6000],[1500,0],[null,6000]]) if(Math.abs(a.fanRps(r,f)-b.Rules.fanRps(r,f))>1e-9) bad.push(["fan",r,f,a.fanRps(r,f),b.Rules.fanRps(r,f)]);
+for(const v of [[80,60,70,100],[80,null,null,null],[null,null,70,90],[null,null,null,null]]) if(a.heatsink(...v)!==b.Rules.heatsink(...v)) bad.push(["sink",v,a.heatsink(...v),b.Rules.heatsink(...v)]);
+console.log(JSON.stringify(bad))"""
+        r = subprocess.run([NODE, "-e", js, os.path.join(ROOT, "lmonitor", "qt", "qml", "yourpc", "fmt.js"), os.path.join(PAGE, "map.js")], capture_output=True, text=True, encoding="utf-8", timeout=20)
+        self.assertEqual(r.stdout.strip(), "[]", r.stderr[-800:])
+        from lmonitor.engine import Thresholds
+        for k, want in (("cpu", (90, 85, 70)), ("gpu", (80, 75, 65)), ("hot", (105, 95, 85))):
+            self.assertIn("%s: [%d, %d, %d]" % ((k,) + want), rd("native", "core", "phone", "map.js"))
+            self.assertIn("%s: [%d, %d, %d]" % ((k,) + want), rd("lmonitor", "qt", "qml", "Lmonitor", "Tokens.qml"))
+        self.assertTrue(Thresholds)
+
+    def test_colours_and_words(self):
+        from lmonitor.engine import Theme
+        app, menu = rd("native", "core", "phone", "app.js"), rd("native", "core", "menu.h")
+        for key, _n, dark, light in Theme.UI_ACCENTS:
+            self.assertIn('%s: ["%s", "%s"]' % (key, dark, light), app)
+            self.assertIn('{"%s", 0xff%s, 0xff%s}' % (key, dark[1:], light[1:]), menu)
+        words = dict(re.findall(r'(\w+): \["((?:[^"\\]|\\.)*)", "(?:[^"\\]|\\.)*"\]', rd("native", "core", "phone", "words.js")))
+        used = set(re.findall(r'\bT\("(\w+)"', app))
+        self.assertGreater(len(used), 60)
+        self.assertEqual(used - set(words), set())
+        for f in ("index.html", "app.css", "app.js", "map.js"):
+            self.assertNotRegex(rd("native", "core", "phone", f), r"https?://(?!www\.w3\.org)", f)     # nothing from the internet
+
+
+class Window(unittest.TestCase):
+    def test_settings(self):
+        from copy import deepcopy
+        from lmonitor.engine import Settings
+        self.assertFalse(Settings.DEFAULTS["phone_on"])
+        c = Settings._clean(dict(deepcopy(Settings.DEFAULTS), phone_on="yes", phone_control=None))
+        self.assertEqual((c["phone_on"], c["phone_control"]), (False, True))
+        self.assertTrue({"phone_on", "phone_control"} <= set(Settings.EXTRA_KEYS))
+
+    def test_a_wish_of_the_phone(self):
+        from lmonitor.engine import Paths
+        from lmonitor.qt import phonelink
+        os.makedirs(Paths.CFG_DIR, exist_ok=True)
+        p = os.path.join(Paths.CFG_DIR, "phone_wish.json")
+        for text, want in (('{"look": "card"}', {"look": "card"}), ('{"on": false}', {"on": False}), ('{"look": "../x", "on": 1}', {}), ("[", {})):
+            with open(p, "w") as f:
+                f.write(text)
+            self.assertEqual(phonelink.wish(), want)
+            self.assertFalse(os.path.exists(p))
+
+
+if __name__ == "__main__":
+    unittest.main()

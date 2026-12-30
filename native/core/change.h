@@ -37,10 +37,13 @@ struct Change {
     void next() {
         if (!on("on") && !on("hud_on")) { flip(); return; } const char* cur = current(); static const char* all[] = {"minimal", "custom", "card", "graph"}; int m = on("on") && on("hud_on") ? 3 : 4, i = 0; while (i < m && strcmp(all[i], cur)) ++i; look(all[i < m ? (i + 1) % m : 0]);
     }
+    void turn(bool yes) { if (yes != (on("on") || on("hud_on"))) flip(); }
+    void wear(int i) { static const char* all[] = {"minimal", "custom", "card", "graph"}; look(all[i & 3]); if (!on("on") && !on("hud_on")) { flag("on", i != 3); flag("hud_on", i == 3); } }
     // text: the whole settings file; -> the new one in `to`
-    static bool make(const char* text, const wchar_t* game, bool nextLook, Buf& to) {
+    enum { FLIP, NEXT, ON, OFF, WEAR };         // WEAR + 0..3: that look, and shown (the phone asks for it)
+    static bool make(const char* text, const wchar_t* game, int what, Buf& to) {
         Json all{Json::ws(text)}; if (!all.s || *all.s != '{') return false; Change c; c.s.base = all; bool mine = false; if (*game && all.get("profiles_on").yes(true)) { wchar_t low[MAX_PATH]; wcsncpy(low, game, MAX_PATH - 1); low[MAX_PATH - 1] = 0; _wcslwr(low); utf8(low, c.game, sizeof c.game); c.s.own = all.get("game_profiles").get(c.game); mine = true; }
-        nextLook ? c.next() : c.flip(); Buf a, b; char* o = mine ? raw(c.s.own, "{}") : 0; a.add(mine ? o : text); free(o);
+        what == FLIP ? c.flip() : what == NEXT ? c.next() : what == ON || what == OFF ? c.turn(what == ON) : c.wear(what - WEAR); Buf a, b; char* o = mine ? raw(c.s.own, "{}") : 0; a.add(mine ? o : text); free(o);
         for (int i = 0; i < c.n; ++i) { put_top(a.p, c.out[i].k, c.out[i].v, b); Buf t = a; a = b; b = t; free(c.out[i].v); }
         if (mine) { char* p = raw(all.get("game_profiles"), "{}"); put_top(p, c.game, a.p, b); free(p); put_top(text, "game_profiles", b.p, to); } else { to.n = 0; to.add(a.p); }
         a.free_(); b.free_(); return true;

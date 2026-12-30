@@ -25,7 +25,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 PAGES = ["Your PC", "Classic", "Sessions", "Overlay", "Graph overlay", "Hardware", "Graphs", "Network usage",
-         "Optimizer", "Storage", "PC check", "Settings", "About"]           # 1.41.0: the sidebar's order
+         "Optimizer", "Storage", "PC check", "Settings", "Phone", "About"]           # 1.41.0: the sidebar's order
 # every setting a person can change, with its other values (the first one of each is not the default)
 from lmonitor.engine import Settings as _S, Theme as _T                       # noqa: E402
 ALTS = {

@@ -35,6 +35,7 @@ Window {
         {label: "Optimizer", src: "pages/OptimizerPage.qml", group: "tools", tool: "opt"},
         {label: "Storage", src: "pages/StoragePage.qml", group: "tools", tool: "storage"},
         {label: "Settings", src: "pages/PersonalizePage.qml", group: "set"},
+        {label: "Phone", src: "pages/PhonePage.qml", group: "set"},
         {label: "About", src: "pages/About.qml", group: "set"}
     ]
     readonly property var groups: [

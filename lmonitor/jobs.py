@@ -8,7 +8,8 @@ import os
 import time
 
 from lmonitor import updater
-from lmonitor.engine import AppInfo, CoolingSmart, CoolingTest, DiagRunner, Logger, Paths, ScanStore, Settings, write_file
+from lmonitor.engine import (AppInfo, CoolingSmart, CoolingTest, CoreSessions, DiagRunner, Logger, Paths, ScanStore, SessionReport, SessionSmart,
+                             SessionStore, Settings, write_file)
 
 SCAN_EVERY = 24 * 3600          # as Backend.AUTO_SCAN_EVERY
 SCAN_MOST = 300                 # s a check of the PC may take
@@ -60,7 +61,61 @@ def scan(now=None, runner=None):
     return True
 
 
-def run():
+CHART = 200                     # points of the phone's chart at most
+
+
+def last_session(store=None, data=None):
+    """The last finished game for the phone: its numbers, the player's marks and why it was like this. {} = there is none yet."""
+    store, data = store or SessionStore(), Settings().data if data is None else data
+    CoreSessions.adopt(store)
+    rows = [x for x in store.list() if not x["summary"].get("live") and x["summary"].get("avg_fps")]
+    fps = {}
+    for x in rows:
+        if not x["summary"].get("benchmark"):
+            fps.setdefault((x["game"] or "").lower(), []).append(x["summary"]["avg_fps"])
+    out = {"usuals": {g: round(sorted(v[:5])[len(v[:5]) // 2]) for g, v in fps.items() if len(v) >= SessionReport.NEED_USUAL},
+           "names": dict(data.get("game_titles") or {}, **(data.get("game_names") or {}))}
+    if not rows:
+        return out
+    x = rows[0]
+    sm, c = SessionReport.played(x["summary"]), store.samples(x["id"]) or {}
+    past = [SessionReport.played(y["summary"]) for y in reversed(rows[1:]) if y["game"] == x["game"]]
+    v = SessionReport.versus(sm, [y for y in past if SessionReport.kin(sm, y)], past)["fps"]
+    t, smart = c.get("t") or [], sm.get("smart") or {}
+    t0, joints = (t[0] or 0) if t else 0, []
+    joints = [t0 + g["at"] for g in sm.get("gaps") or []] if t else ()
+    why = [dict(en=m["text"][0], fa=m["text"][1], at=m["at"]) for m in SessionSmart.moments(c, (sm.get("marks") or [])[:6], sm.get("hz"), joints)]
+    if smart.get("verdict"):
+        why.append(dict(zip(("en", "fa"), smart["verdict"])))
+        why += [dict(zip(("en", "fa"), tip)) for tip in SessionSmart.tips(smart)[:1]]
+    step, chart = max(1, -(-len(t) // CHART)), []
+    for i in range(0, len(t), step):
+        got = [y for y in (c.get("fps") or [])[i:i + step] if y]
+        chart.append([round((t[i] or t0) - t0), round(min(got), 1) if got else None])
+    hot = [(sm[k][1], kind) for k, kind in (("c_temp", "cpu"), ("g_temp", "gpu")) if (sm.get(k) or [None, None])[1] is not None]
+    top = max(hot, default=(None, "cpu"))
+    r = lambda n: None if n is None else round(n)
+    return dict(out, game=x["game"], end=sm["start"] + sm["duration"], secs=round(sm["duration"]), avg=r(sm.get("avg_fps")), low=r(sm.get("low1")), top=r(top[0]), topKind=top[1],
+                vs=round(100 * v["diff"] / v["usual"]) if v else None, usual=v["usual"] if v else None, marks=sm.get("marks") or [], why=why, chart=chart)
+
+
+def phone(what):
+    """--job phone-map / phone-last: one file for the page on the phone (native/core/phone.h asks for it)."""
+    if what == "phone-map":
+        from lmonitor.qt import phonemap            # the only job that loads Qt: it reads the drawing back from its QML
+        return phonemap.run()
+    write_file(os.path.join(Paths.CFG_DIR, "phone_last.json"), json.dumps(last_session(), ensure_ascii=False, separators=(",", ":")))
+    return 0
+
+
+def run(argv=()):
+    what = argv[argv.index("--job") + 1] if "--job" in argv[:-1] else ""
+    if what.startswith("phone-"):
+        try:
+            return phone(what)
+        except Exception:
+            Logger.error("job " + what)
+            return 1
     news = {}
     for name, fn in (("update", update), ("cool", cooling), ("scan", scan)):
         try:

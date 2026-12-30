@@ -2,6 +2,9 @@
  "_": "What each version added. After an update the window shows the titles of every version the person has not seen, and \"Show me\" walks through them. For a new version add ONE block at the top of \"versions\" - nothing else. Every item: icon (a name of icons.js), title and one plain line ([English, Persian]), page (its label in Main.qml) and spot (a name given to a part of that page with components/Spot.qml; several = the first one on screen). 3 to 6 items, only what people can see. An item whose spot is not there is left out quietly. A version without a block shows nothing.",
  "versions": [
   {"version": "1.45.0", "items": [
+   {"page": "Phone", "spot": ["phone"], "icon": "phone",
+    "title": ["Lmonitor on your phone", "Lmonitor روی گوشی"],
+    "text": ["Scan a QR code and see FPS and temperatures there.", "یک کیوآر اسکن کن و FPS و دماها را آنجا ببین."]},
    {"page": "Overlay", "spot": ["looks"], "icon": "game",
     "title": ["Much lighter while you play", "موقع بازی خیلی سبک‌تر"],
     "text": ["The overlay and the recording are a small program of their own now.", "اورلی و ضبط بازی حالا یک برنامه‌ی کوچک جدا هستند."]},

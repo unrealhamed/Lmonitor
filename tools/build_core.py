@@ -16,7 +16,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE, HELPER = (os.path.join(ROOT, "native", d) for d in ("core", "helper"))
 CSC = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), r"Microsoft.NET\Framework64\v4.0.30319\csc.exe")
-LIBS = "gdiplus gdi32 user32 advapi32 psapi shell32 powrprof iphlpapi setupapi".split()
+PHONE = ("index.html", "app.css", "app.js", "nacl.js", "icon.png", "words.js", "map.js")      # the phone's page, inside the program (native/core/phone.h)
+LIBS = "gdiplus gdi32 user32 advapi32 psapi shell32 powrprof iphlpapi setupapi ws2_32 ole32 oleaut32 uuid".split()
 
 
 def version():
@@ -37,14 +38,14 @@ def zig():
 
 def rc(name, text, ver):
     n = ",".join((ver.split(".") + ["0"] * 4)[:4])
-    return ('1 ICON "%s"\n1 VERSIONINFO\nFILEVERSION %s\nPRODUCTVERSION %s\nFILEOS 0x40004\nFILETYPE 1\n{\nBLOCK "StringFileInfo" {\nBLOCK "040904B0" {\nVALUE "CompanyName", "Lmonitor"\n'
+    return ('1 ICON "%s"\n' + ("".join('%d RCDATA "phone/%s"\n' % (50 + i, f) for i, f in enumerate(PHONE)) if name.startswith("LmonitorCore") else "") + '1 VERSIONINFO\nFILEVERSION %s\nPRODUCTVERSION %s\nFILEOS 0x40004\nFILETYPE 1\n{\nBLOCK "StringFileInfo" {\nBLOCK "040904B0" {\nVALUE "CompanyName", "Lmonitor"\n'
             'VALUE "FileDescription", "%s"\nVALUE "FileVersion", "%s"\nVALUE "ProductName", "Lmonitor"\nVALUE "ProductVersion", "%s"\nVALUE "OriginalFilename", "%s"\nVALUE "LegalCopyright", "MIT License"\n}\n}\n'
             'BLOCK "VarFileInfo" {\nVALUE "Translation", 0x409, 1200\n}\n}\n') % ("../../assets/Lmonitor.ico", n, n, text, ver, ver, name)
 
 
 def core(ver):
     exe = os.path.join(CORE, "LmonitorCore.exe")
-    src = [f for p in ("*.h", "core.cpp", "IntelMSR.bin") for f in glob.glob(os.path.join(CORE, p))] + [os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), os.path.join(ROOT, "tools", "build_core.py")]
+    src = [f for p in ("*.h", "core.cpp", "IntelMSR.bin", "nacl/*", "phone/*") for f in glob.glob(os.path.join(CORE, p))] + [os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), os.path.join(ROOT, "tools", "build_core.py")]
     lag = bool(os.environ.get("LMONITOR_LAGLOG"))
     if fresh(exe, src) and (b"core_before.log".decode().encode("utf-16-le") in open(exe, "rb").read()) == lag:
         return exe
@@ -53,7 +54,7 @@ def core(ver):
         raise SystemExit("LmonitorCore.exe is older than its source and there is no compiler: python -m pip install ziglang, or set LMONITOR_ZIG")
     with open(os.path.join(CORE, "app.rc"), "w", encoding="ascii", newline="\n") as f:
         f.write(rc("LmonitorCore.exe", "Lmonitor", ver))
-    subprocess.run(z + ["c++", '-DCORE_VERSION="%s"' % ver] + ["-DLAG_LOG"] * lag + [ "-target", "x86_64-windows-gnu", "-O2", "-s", "-fno-exceptions", "-fno-rtti", "-municode", "-Wl,--subsystem,windows", "core.cpp", "app.rc",
+    subprocess.run(z + ["c++", '-DCORE_VERSION="%s"' % ver] + ["-DLAG_LOG"] * lag + [ "-target", "x86_64-windows-gnu", "-O2", "-s", "-fno-exceptions", "-fno-rtti", "-municode", "-Wl,--subsystem,windows", "-ffunction-sections", "-Wl,--gc-sections", "core.cpp", "app.rc", "-x", "c", "nacl/tweetnacl.c",
                         "-o", "LmonitorCore.exe"] + ["-l" + x for x in LIBS], cwd=CORE, check=True)
     return exe
 

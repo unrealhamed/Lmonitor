@@ -14,6 +14,7 @@ Dependency rule: the engine never imports a UI module.
   sensors.py Drive temperatures, ASUS fans, the battery and the sensor reader.
   gameoptions.py The graphics settings of an offline game, read from its own settings file (1.42.0).
   coresessions.py  Sessions the C++ core recorded: worked out when the window sees them (1.45.0).
+  qr.py      The QR code of "Lmonitor on your phone" (1.45.0).
   sessions.py Game sessions: store, analyzer, recorder, view, alerts, baseline, insights, report.
   diag.py    Diagnostics: scans, collector, analyzer, runner.
   optimizer.py Registry, startup, power plans, game settings, cleaning, the optimizer and storage.
