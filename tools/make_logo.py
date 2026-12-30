@@ -1,15 +1,14 @@
-"""Makes every logo file of Lmonitor from the three masters in docs/brand. Change a master, run this once, build: nothing else to do.
+"""Makes every logo file of Lmonitor from the masters in docs/brand. Change a master, run this once, build: nothing else to do.
 
 usage:  python tools/make_logo.py [--check]        (dev only: needs PySide6 with QtSvg and Pillow)
         --check: writes nothing, says which files are not what the masters give (exit 1)
 
 Masters (drawn by hand, never written here):
-  docs/brand/lmonitor-logo.svg       the gradient tile
-  docs/brand/lmonitor-glyph.svg      the mark alone, one colour (currentColor)
-  docs/brand/lmonitor-wordmark.svg   tile + name
+  docs/brand/lmonitor-logo.svg, lmonitor-glyph.svg               32 px and more: the gradient tile; the mark alone, one colour (currentColor)
+  docs/brand/lmonitor-logo-small.svg, lmonitor-glyph-small.svg   below 32 px: a simpler pulse, a thicker line
+  docs/brand/lmonitor-wordmark.svg                               tile + name
 
-Up to 32 px a ring of 1.07 px lies between two rows of pixels and turns grey. There the mark is drawn with the masters' own radii and widths moved to
-whole and half pixels (fit()); from 40 px on the master itself is used.
+Beside the clock the mark fills the whole picture, its straight left side and its base on the edge of a pixel (fill()).
 
 Writes:
   assets/Lmonitor.ico                       16 - 256 px: the programs, window, taskbar, installer, shortcuts, Apps & features
@@ -38,52 +37,36 @@ def master(name):
         return re.sub(r"<metadata>.*?</metadata>", "", f.read(), flags=re.S)
 
 
-def numbers():
-    """What fit() and the core's menu need, read from the masters: radii and widths on the 24 x 24 field, where the mark stands in the tile, colours."""
-    g, t = master("glyph"), master("logo")
-    ring, inner = re.findall(r'd="M([\d.]+) 12A([\d.]+) .*?stroke-width="([\d.]+)"', g)[0], re.findall(r'd="M12 [\d.]+A([\d.]+) .*?stroke-width="([\d.]+)".*?opacity="([\d.]+)"', g)[0]
+BIG = 32                                        # px: from here on the large masters
+
+
+def of(kind, n):
+    """The master ("logo" / "glyph") for n pixels."""
+    return master(kind if n >= BIG else kind + "-small")
+
+
+def numbers(small=False):
+    """What fill(), square() and the core's menu need, read from the masters: the line on its 24 x 24 field, where it stands in the tile, colours."""
+    g, t = master("glyph-small" if small else "glyph"), master("logo-small" if small else "logo")
+    pts, x, y = [], 0.0, 0.0
+    for c, a in re.findall(r"([MLHV])([\d. ]+)", re.search(r'<path d="([^"]+)"', g)[1]):
+        v = [float(q) for q in a.split()]
+        x, y = (v[0], y) if c == "H" else (x, v[0]) if c == "V" else v
+        pts.append((x, y))
     at, k = re.search(r'translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)', t).groups()
-    return {"R": float(ring[1]), "W": float(ring[2]), "r": float(inner[0]), "w": float(inner[1]), "a": float(inner[2]), "dot": float(re.search(r'<circle[^>]* r="([\d.]+)"', g)[1]),
-            "tile": float(re.search(r'viewBox="0 0 (\d+)', t)[1]), "round": float(re.search(r' rx="([\d.]+)"', t)[1]), "at": float(at), "k": float(k),
-            "stops": re.findall(r'stop-color="(#\w+)"', t), "ink": re.search(r'<g [^>]*color="(#\w+)"', t)[1]}
+    return {"pts": pts, "w": float(re.search(r'stroke-width="([\d.]+)"', g)[1]), "tile": float(re.search(r'viewBox="0 0 (\d+)', t)[1]), "round": float(re.search(r' rx="([\d.]+)"', t)[1]),
+            "at": float(at), "k": float(k), "stops": re.findall(r'stop-color="(#\w+)"', t), "ink": re.search(r'<g [^>]*color="(#\w+)"', t)[1]}
 
 
-def mark(cx, R, W, r, w, dot, a, ink):
-    """The master's three shapes with other numbers, around (cx, cx)."""
-    return ('<path d="M%g %gA%g %g 0 1 1 %g %gH%gZ" fill="none" stroke="%s" stroke-width="%g" stroke-linejoin="round"/>' % (cx - R, cx, R, R, cx, cx + R, cx - R, ink, W)
-            + ('<path d="M%g %gA%g %g 0 1 1 %g %g" fill="none" stroke="%s" stroke-width="%g" stroke-linecap="round" opacity="%g"/>' % (cx, cx - r, r, r, cx - r, cx, ink, w, a) if r else "")
-            + '<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (cx, cx, dot, ink))
-
-
-def fit(n, room, ink):
-    """The mark for a picture of n pixels, `room` of it wide: the outer edge on a whole pixel, widths on half pixels, at least a pixel between two shapes."""
-    m, snap = numbers(), lambda v, s=2: max(1, round(v * s)) / s
-    edge = max(0, round(n * (1 - room) / 2))    # free pixels around it
-    out = n / 2 - edge
-    k = out / (m["R"] + m["W"] / 2)
-    W = round(m["W"] * k) if m["W"] * k >= 1.7 else 1.5
-    R = out - W / 2
-    free = out - W                              # inside the outer ring
-    gap = max(1.0, snap((m["R"] - m["W"] / 2 - m["r"] - m["w"] / 2) * k))
-    w = max(snap(m["w"] * k), 1.0)
-    r = free - gap - w / 2
-    dot = min(max(m["dot"] * k, .75), r - w / 2 - .75) if r - w / 2 > 1.4 else 0
-    if not dot:                                 # no room for both: the dot alone, a little larger
-        r, w, dot = 0, 0, min(max(1.5, m["dot"] * k * 1.35), free - 1.25)
-    return mark(n / 2, R, W, r, w, dot, 1 if ink in (LIGHT, DARK) and n < 24 else m["a"], ink)
-
-
-def tile(n):
-    """The gradient tile at n pixels."""
-    if n >= 40:
-        return master("logo")
-    m = numbers()
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs>'
-            '<rect width="%d" height="%d" rx="%g" fill="url(#g)"/>%s</svg>' % (n, n, *m["stops"], n, n, n * m["round"] / m["tile"], fit(n, {16: .75, 20: .7, 24: .67, 32: .63}[n], m["ink"])))
-
-
-def tray(n, ink):
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">%s</svg>' % (n, n, fit(n, 1, ink))
+def fill(n, ink):
+    """The mark alone, as large as a picture of n pixels allows; its left side and its base on the picture's edge."""
+    m = numbers(n < BIG)
+    e = m["w"] / 2
+    x0, x1 = min(p[0] for p in m["pts"]) - e, max(p[0] for p in m["pts"]) + e
+    y0, y1 = min(p[1] for p in m["pts"]) - e, max(p[1] for p in m["pts"]) + e
+    k = n / max(x1 - x0, y1 - y0)
+    inner = re.search(r"<path .*?/>", of("glyph", n))[0].replace("currentColor", ink)
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d"><g transform="translate(%.5f %.5f) scale(%.5f)">%s</g></svg>' % (n, n, -x0 * k, n - y1 * k, k, inner))
 
 
 def square(share):
@@ -130,19 +113,20 @@ def files():
     """{path: bytes} of everything made here."""
     from PIL import Image
     big = render(master("logo"), 512)
-    at = lambda n: render(tile(n), n)
+    at = lambda n: render(of("logo", n), n)
     solid = lambda svg, n: render(svg, n).convert("RGB")
     white = Image.new("RGBA", (256, 256), "#FFFFFF")
     white.putalpha(render(master("logo"), 256).getchannel("A"))
-    m = numbers()
+    m, l = numbers(), numbers(True)
     qml, page, site = "lmonitor/qt/qml/Lmonitor/", "native/core/phone/", "docs/"
-    head = ("// Made by tools/make_logo.py from docs/brand - do not edit. The mark on its 24 x 24 field: radius and width of the outer ring (its lower left corner is square), of the inner ring (open at the\n"
-            "// upper left), the dot; the tile's corner and the mark's size as parts of the tile's side; colours.\n#pragma once\n"
-            "namespace Logo { const float R = %gf, W = %gf, r = %gf, w = %gf, dot = %gf, corner = %.4ff, size = %.4ff; const unsigned inner = 0x%02x, from = 0xff%s, to = 0xff%s, ink = 0xff%s; }\n"
-            % (m["R"], m["W"], m["r"], m["w"], m["dot"], m["round"] / m["tile"], 24 * m["k"] / m["tile"], round(255 * m["a"]), *(c[1:] for c in m["stops"]), m["ink"][1:]))
+    line = lambda a: ", ".join("{%sf, %sf}" % q for q in a["pts"])
+    head = ("// Made by tools/make_logo.py from docs/brand - do not edit. The mark: one line on a 24 x 24 field and its width, from 32 px on and (l...) below; the tile's corner and the mark's field as\n"
+            "// parts of the tile's side; colours.\n#pragma once\n"
+            "namespace Logo { const Gdiplus::PointF line[] = {%s}, lline[] = {%s}; const float w = %sf, lw = %sf, corner = %.4ff, size = %.4ff; const unsigned from = 0xff%s, to = 0xff%s, ink = 0xff%s; }\n"
+            % (line(m), line(l), m["w"], l["w"], m["round"] / m["tile"], 24 * m["k"] / m["tile"], *(c[1:] for c in m["stops"]), m["ink"][1:]))
     return {"assets/Lmonitor.ico": ico([at(n) for n in SIZES]),
-            "assets/tray_dark.ico": ico([render(tray(n, LIGHT), n) for n in TRAY]), "assets/tray_light.ico": ico([render(tray(n, DARK), n) for n in TRAY]),
-            qml + "logo.png": png(render(master("logo"), 256)), qml + "logo_small.png": png(render(tile(24), 96)), qml + "logo_light.png": png(white),
+            "assets/tray_dark.ico": ico([render(fill(n, LIGHT), n) for n in TRAY]), "assets/tray_light.ico": ico([render(fill(n, DARK), n) for n in TRAY]),
+            qml + "logo.png": png(render(master("logo"), 256)), qml + "logo_small.png": png(render(of("logo", 24), 96)), qml + "logo_light.png": png(white),
             page + "icon.png": png(render(master("logo"), 64)), page + "icon-180.png": png(solid(square(1), 180)), page + "icon-192.png": png(render(master("logo"), 192)), page + "icon-512.png": png(big),
             page + "mask-192.png": png(solid(square(.86), 192)), page + "mask-512.png": png(solid(square(.86), 512)),
             page + "manifest.json": (json.dumps({"name": "Lmonitor", "short_name": "Lmonitor", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#0E1014", "theme_color": "#0E1014",

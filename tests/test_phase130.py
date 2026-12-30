@@ -17,7 +17,7 @@ HIDE = 0x08000000
 rd = lambda *p: open(os.path.join(ROOT, *p), encoding="utf-8").read()
 
 
-def start(settings, name, *more):
+def start(settings, name, *more, game=True):
     """The built core on a folder of its own, without icon and overlay -> (folder, process)."""
     d = tempfile.mkdtemp(prefix="lm_phone_")
     os.makedirs(os.path.join(d, "Lmonitor"))
@@ -26,7 +26,7 @@ def start(settings, name, *more):
     rows = os.path.join(d, "rows.txt")              # made-up readings: the game is then this program itself, whatever window is in front
     with open(rows, "w") as f:
         f.write("30 78 45 3100 60 67 72 90 2400 3.2 8 44 3100 3300 16.7\n")
-    return d, subprocess.Popen([CORE, "--startup", "/quiet", "/fake", "/data", d, "/replay", rows, "/name", name, *more], creationflags=HIDE)
+    return d, subprocess.Popen([CORE, "--startup", "/quiet", "/data", d, "/name", name, *(["/fake", "/replay", rows] if game else []), *more], creationflags=HIDE)
 
 
 def stop(d, p, name):
@@ -71,6 +71,37 @@ class Talk(unittest.TestCase):
             self.assertEqual([x["name"] for x in st.get("phones", [])], ["Second"])
         finally:
             stop(d, p, "Talk130")
+
+
+@unittest.skipUnless(NODE and os.path.exists(CORE), "needs node and the built core")
+class Stuck(unittest.TestCase):
+    """A job that hangs or fails: the first 1.45.0 left the phone at "The map is being made" for ever, the summary too."""
+    def test_the_phone_is_told(self):
+        job = os.path.join(tempfile.mkdtemp(prefix="lm_job_"), "job.py")
+        with open(job, "w") as f:
+            f.write("import sys, time\ntime.sleep(300 if 'phone-map' in sys.argv else 0)\nsys.exit(1)\n")
+        d, p = start({"phone_on": True}, "Stuck130", "/window", '"%s" "%s" --window' % (sys.executable, job), game=False)       # (beside a game no job is started at all)
+        try:
+            with open(os.path.join(d, "Lmonitor", "hardware_layout.json"), "w") as f:
+                f.write("{}")
+            r = subprocess.run([NODE, os.path.join(ROOT, "tests", "phone", "stuck.mjs"), d, "Stuck130", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py")],
+                               capture_output=True, text=True, encoding="utf-8", timeout=90, creationflags=HIDE)
+            got = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
+            self.assertEqual([g for g in got if not g["ok"]], [], r.stderr[-1500:])
+            self.assertEqual(len(got), 4, r.stderr[-1500:])
+        finally:
+            stop(d, p, "Stuck130")
+            shutil.rmtree(os.path.dirname(job), ignore_errors=True)
+
+    def test_every_answer_has_its_words(self):
+        app, words = rd("native", "core", "phone", "app.js"), rd("native", "core", "phone", "words.js")
+        for k in ("failed", "later"):
+            self.assertIn("a.%s" % k, app)
+            self.assertRegex(words, r"\b%s: \[\"" % k)
+
+    def test_the_map_needs_no_part_of_qt_that_is_not_installed(self):
+        self.assertNotIn("offscreen", rd("lmonitor", "qt", "phonemap.py"))
+        self.assertIn("phonemap.draw", rd("tools", "trim_build.py"))          # each build makes the map with what is left in its folder
 
 
 class Code(unittest.TestCase):
@@ -147,7 +178,7 @@ class Map(unittest.TestCase):
     def test_every_part_is_there(self):
         for name in ("laptop", "desktop"):
             r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "phone", "mapout.py"), name], capture_output=True, text=True, encoding="utf-8", timeout=60, creationflags=HIDE,
-                               env=dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8"))
+                               env=dict({k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}, PYTHONIOENCODING="utf-8"))      # as the installed program
             self.assertEqual(r.returncode, 0, r.stderr[-1500:])
             m = json.loads(r.stdout)
             self.assertGreater(len(m["n"]), 50)

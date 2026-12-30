@@ -359,9 +359,9 @@ static void news() {                            // what the job found out
     if (*v && wcscmp(v, told)) { wcscpy(told, v); _snwprintf(b, 199, fa ? L"نسخه‌ی جدید %ls آماده است. برای نصب، Lmonitor را باز کن." : L"The new version %ls is ready. Open Lmonitor to install it.", v); balloon(L"Lmonitor", b, NIIF_INFO); } free(t);
 }
 static void jobs() {                            // twice a second
-    static double due = secs() + (tests ? 8 : 180); if (job) { if (WaitForSingleObject(job, 0) != WAIT_OBJECT_0) return; CloseHandle(job); job = 0; news(); return; }
+    static double due = secs() + (tests ? 8 : 180); static double began = 0; if (job) { if (WaitForSingleObject(job, 0) != WAIT_OBJECT_0) { if (secs() - began > 900) TerminateProcess(job, 9); return; } CloseHandle(job); job = 0; news(); return; }
     if (secs() < due || playing || dark || window_open()) return; due = secs() + 3 * 3600; wchar_t c[2 * MAX_PATH]; const wchar_t* at = wcsstr(command, L"--window"); if (!at) return; int k = int(at - command); wcsncpy(c, command, k); wcscpy(c + k, L"--job"); wcscat(c, at + 8);
-    STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, 0, 0, &si, &pi)) { CloseHandle(pi.hThread); job = pi.hProcess; }
+    STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, 0, 0, &si, &pi)) { CloseHandle(pi.hThread); job = pi.hProcess; began = secs(); }
 }
 // ---- the icon beside the clock
 static NOTIFYICONDATAW ic = {}; static UINT taskbar;

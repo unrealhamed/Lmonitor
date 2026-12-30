@@ -45,9 +45,8 @@ def facts(hw):
 
 
 def draw(hw, live=None):
-    """The map of this hardware as one dict (needs no window and no screen)."""
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    os.environ.setdefault("QT_QUICK_BACKEND", "software")
+    """The map of this hardware as one dict. Shows no window: the scene is only read. (Qt runs on Windows' own platform here, as in the
+    window: the installed program has no other, see KEEP_PLUGINS in tools/trim_build.py.)"""
     from PySide6.QtCore import QMetaObject, QObject, Qt, QUrl, Q_ARG, Q_RETURN_ARG, Slot
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlComponent, QQmlEngine

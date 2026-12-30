@@ -154,7 +154,7 @@ chk("tools: sign_release never ships the secret key", "release_ed25519.key" in r
 
 # ---- 8. logo assets
 for p in (("assets", "Lmonitor.ico"), ("lmonitor", "qt", "qml", "Lmonitor", "logo.png"), ("lmonitor", "qt", "qml", "Lmonitor", "logo_small.png"),
-          ("docs", "brand", "lmonitor-logo.svg"), ("docs", "brand", "lmonitor-glyph.svg"), ("docs", "brand", "lmonitor-wordmark.svg"), ("docs", "brand", "lmonitor-logo-256.png"),
+          ("docs", "brand", "lmonitor-logo.svg"), ("docs", "brand", "lmonitor-glyph.svg"), ("docs", "brand", "lmonitor-logo-small.svg"), ("docs", "brand", "lmonitor-glyph-small.svg"), ("docs", "brand", "lmonitor-wordmark.svg"), ("docs", "brand", "lmonitor-logo-256.png"),
           ("assets", "tray_dark.ico"), ("assets", "tray_light.ico")):
     chk("logo: " + "/".join(p), exists(*p))
 ico = open(_os.path.join(ROOT, "assets", "Lmonitor.ico"), "rb").read()

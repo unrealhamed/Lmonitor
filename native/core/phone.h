@@ -24,7 +24,7 @@ struct Phone {
     enum State { OFF, ON, PUBLIC, NONET, BUSY }; enum { MOST = 8, CONNS = 16, PORT = 47600 }; enum Do { MARK = 1, PAUSE = 2, RESUME = 4, STOP = 8 };
     struct Dev { BYTE id[8], key[32]; char name[40]; double added, seen; BYTE sid[2][16]; double last[2]; int turn; bool live; } dev[MOST] = {}; int nd = 0;
     struct Conn { SOCKET s; char in[16384]; int n; Buf out; size_t sent; double at; bool known, close; } con[CONNS] = {};
-    HANDLE thread = 0, poke = 0, net = 0, addr = 0, reg = 0, job = 0; OVERLAPPED over = {}; HKEY key = 0; CRITICAL_SECTION cs; bool tests = false, want = false, control = true, ruled = false; volatile bool stop = false; bool reached = false; State state = OFF;
+    HANDLE thread = 0, poke = 0, net = 0, addr = 0, reg = 0, job = 0; OVERLAPPED over = {}; HKEY key = 0; CRITICAL_SECTION cs; bool tests = false, want = false, control = true, ruled = false; volatile bool stop = false; bool reached = false; State state = OFF; int kind = 0; double jobAt = 0, failed[2] = {-1e9, -1e9};
     BYTE pair[32]; double until = 0; wchar_t dir[MAX_PATH] = L"", netName[80] = L""; const wchar_t* command = L""; ULONG ip = 0, mask = 0; int port = 0; SOCKET ear = INVALID_SOCKET;
     volatile double asked = -1e9;               // the last time a phone wanted the readings (secs)
     volatile double chartAsk = -1e9;            // and the last time one looked at the chart of the session
@@ -107,7 +107,7 @@ struct Phone {
     }
     bool start(const wchar_t* what) {           // the app's own code does it (lmonitor/jobs.py), without a window, in a second or two; never beside a game
         if (job || playing) return false; const wchar_t* at = wcsstr(command, L"--window"); if (!at) return false; wchar_t c[2 * MAX_PATH + 32]; _snwprintf(c, 2 * MAX_PATH + 31, L"%.*ls--job %ls%ls", int(at - command), command, what, at + 8);
-        STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (!CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, 0, 0, &si, &pi)) return false; CloseHandle(pi.hThread); job = pi.hProcess; return true;
+        STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (!CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, 0, 0, &si, &pi)) return false; CloseHandle(pi.hThread); job = pi.hProcess; jobAt = secs(); return true;
     }
     // a desktop's map draws the fans that turn: their names go to the job with the readings, and the map is made again when more of them were found since
     bool more_fans(const wchar_t* map) {
@@ -116,8 +116,8 @@ struct Phone {
     }
     double told = -1e9;
     void sheet(const wchar_t* name, const wchar_t* from, const wchar_t* what, Buf& b) {      // a file such a job writes; made again when `from` is newer
-        wchar_t p[MAX_PATH], q[MAX_PATH]; file(name, p); file(from, q); double is = changed_at(p); static double tried[2] = {}; bool map = wcsstr(what, L"map") != 0; double& t = tried[map ? 0 : 1]; bool old = is < changed_at(q) || (map && more_fans(p)); if (old && secs() - t > 20 && start(what)) t = secs();
-        if (old && job) { b.add(", \"wait\": true"); return; } if (char* s = load(p)) { b.add(", \"file\": "); b.add(s); free(s); } else b.add(", \"none\": true");
+        wchar_t p[MAX_PATH], q[MAX_PATH]; file(name, p); file(from, q); double is = changed_at(p); static double tried[2] = {}; bool map = wcsstr(what, L"map") != 0; int i = map ? 0 : 1; double& t = tried[i]; bool old = is < changed_at(q) || (map && more_fans(p)), bad = secs() - failed[i] < 300; if (old && !bad && secs() - t > 20 && start(what)) t = secs(), kind = i;
+        if (old && !bad && job) { b.add(", \"wait\": true"); return; } if (is <= 0 && (bad || playing)) { b.add(bad ? ", \"failed\": true" : ", \"later\": true"); return; } if (char* s = load(p)) { b.add(", \"file\": "); b.add(s); free(s); } else b.add(", \"none\": true");
     }
     void talk(Conn& c, const BYTE* p, int n) {
         Buf in, b; double e = epoch();
@@ -184,12 +184,13 @@ struct Phone {
         CoInitializeEx(0, COINIT_MULTITHREADED); WSADATA w; WSAStartup(0x202, &w); addr = CreateEventW(0, FALSE, FALSE, 0); reg = CreateEventW(0, FALSE, FALSE, 0); if (!tests) RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles", 0, KEY_NOTIFY | KEY_WOW64_64KEY, &key);
         recall(); orders(); settle(); listen_net(); double look[3] = {}; int nl = 0;
         while (!stop) {
-            HANDLE h[] = {poke, net, addr, reg, job}; bool busy = false; for (auto& c : con) busy = busy || c.s; for (int i = 0; i < nd; ++i) busy = busy || dev[i].live; double t = secs(); DWORD ms = busy ? 1000 : INFINITE; if (nl) { double d = look[nl - 1] - t; DWORD k = d > 0 ? DWORD(d * 1000) + 1 : 1; if (k < ms) ms = k; } if (until > 0) { double d = until - epoch(); DWORD k = d > 0 ? DWORD(d * 1000) + 1 : 1; if (k < ms) ms = k; }
+            HANDLE h[] = {poke, net, addr, reg, job}; bool busy = false; for (auto& c : con) busy = busy || c.s; for (int i = 0; i < nd; ++i) busy = busy || dev[i].live; double t = secs(); DWORD ms = busy || job ? 1000 : INFINITE; if (nl) { double d = look[nl - 1] - t; DWORD k = d > 0 ? DWORD(d * 1000) + 1 : 1; if (k < ms) ms = k; } if (until > 0) { double d = until - epoch(); DWORD k = d > 0 ? DWORD(d * 1000) + 1 : 1; if (k < ms) ms = k; }
             DWORD r = WaitForMultipleObjects(job ? 5 : 4, h, FALSE, ms); if (stop) break; t = secs();
             if (r == 0) { orders(); settle(); if (!want) break; }
             if (r == 1) { ResetEvent(net); if (ear != INVALID_SOCKET) welcome(); for (auto& c : con) if (c.s) { send_(c); read(c); if (c.close && (c.sent >= c.out.n)) drop(c); } }
             if (r == 2 || r == 3) { if (r == 2) CancelIPChangeNotify(&over); listen_net(); settle(); look[0] = t + 12; look[1] = t + 4; look[2] = t + 1; nl = 3; }      // Windows needs a moment to call a new network by its name
-            if (r == 4) { CloseHandle(job); job = 0; }
+            if (job && t - jobAt > (tests ? 12 : 45)) TerminateProcess(job, 9);      // one that hangs must not keep the phone (and the next job) waiting for ever
+            if (r == 4) { DWORD e = 0; GetExitCodeProcess(job, &e); failed[kind] = e ? t : -1e9; CloseHandle(job); job = 0; }
             if (nl && t >= look[nl - 1]) { --nl; settle(); }
             if (until > 0 && epoch() >= until) { until = 0; SecureZeroMemory(pair, 32); tell(); }
             for (auto& c : con) if (c.s && t - c.at > (c.known ? 30 : 10)) drop(c);

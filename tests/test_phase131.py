@@ -44,6 +44,14 @@ class Logo(unittest.TestCase):
                 col = [im.getpixel((x, n - 4))[3] for x in range(3)]        # the straight left side: full, not half
                 self.assertGreater(min(col[:1 if n < 20 else 2]), 240, "%s %d: its edge is not on a pixel" % (name, n))
 
+    def test_small_sizes_use_the_small_master(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import make_logo as m
+        self.assertEqual([m.of("logo", n) == m.master("logo-small") for n in (16, 20, 24, 32, 48)], [True] * 3 + [False] * 2)
+        self.assertEqual([len(m.numbers(x)["pts"]) for x in (True, False)], [6, 7])
+        for f in (("docs", "index.html"), ("docs", "fa", "index.html"), ("docs", "404.html")):
+            self.assertRegex(rd(*f), r'rel="icon" href="[^"]*lmonitor-logo-small\.svg"')
+
     def test_the_programs_carry_it(self):
         rc, core, bat = rd("tools", "build_core.py"), rd("native", "core", "core.cpp"), rd("scripts", "build_app.bat")
         for f in ("tray_dark.ico", "tray_light.ico"):
@@ -65,7 +73,7 @@ class Logo(unittest.TestCase):
 
     def test_nothing_of_the_old_one(self):
         self.assertFalse(os.path.exists(os.path.join(ROOT, "docs", "brand", "lmonitor-mark-small.svg")))
-        old = re.compile(r"mark-small|M96,86 V164|M78,62 V178|#17222E")
+        old = re.compile(r"mark-small|M96,86 V164|M78,62 V178|#17222E|A8\.4 8\.4|A4\.4 4\.4")
         for d, _s, files in os.walk(ROOT):
             if re.search(r"[\\/](\.git|_\w+|archive|third_party|node_modules|\.claude|reference|design|history)([\\/]|$)", d[len(ROOT):]):
                 continue

@@ -99,6 +99,13 @@ Type: filesandordirs; Name: "{app}\_internal\lmonitor\qt\qml"
 ; Qt parts that only older versions used (Qt Quick 3D), and their license files
 Type: filesandordirs; Name: "{app}\_internal\PySide6"
 Type: filesandordirs; Name: "{app}\licenses"
+; small leftovers of older versions
+Type: files; Name: "{app}\_internal\_asyncio.pyd"
+Type: files; Name: "{app}\_internal\_multiprocessing.pyd"
+Type: files; Name: "{app}\_internal\_overlapped.pyd"
+Type: files; Name: "{app}\_internal\_queue.pyd"
+Type: files; Name: "{app}\_internal\pythonnet\runtime\*.xml"
+Type: filesandordirs; Name: "{app}\_internal\setuptools"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -152,6 +159,18 @@ begin
   if (Result <> '') and not DirExists(Result + '\Profiles') then
     Result := '';
 end;
+
+#ifndef TestBuild
+{ The program itself is closed here (AppMutex). What is left of Lmonitor.exe is a job without a window that hangs
+  (the first 1.45.0 could leave one): it would keep its files locked. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+#endif
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var

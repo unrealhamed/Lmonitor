@@ -139,7 +139,7 @@ def head(lang, up, g=None):
 <meta name="twitter:image" content="{SITE}assets/og-{lang}.png">
 <meta name="twitter:image:alt" content="{e(m['alt'])}">
 <link rel="icon" href="{up}favicon.ico" sizes="48x48">
-<link rel="icon" href="{up}brand/lmonitor-logo.svg" type="image/svg+xml">
+<link rel="icon" href="{up}brand/lmonitor-logo-small.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{up}assets/apple-touch-icon.png">
 <link rel="manifest" href="{up}site.webmanifest">
 {font}{first}<link rel="stylesheet" href="{up}assets/site.css">
@@ -173,7 +173,7 @@ def top(lang, up, g=None):
 <a class="skip" href="#main">{t("Skip to the page", "رفتن به متن صفحه")}</a>
 <div class="bgfx"></div>
 <nav aria-label="{t("Main", "اصلی")}"><div class="wrap">
- <a class="brand" href="{home}"><img src="{up}brand/lmonitor-logo.svg" width="30" height="30" alt="">Lmonitor <span class="beta">{t("Beta", "بتا")}</span></a>
+ <a class="brand" href="{home}"><img src="{up}brand/lmonitor-logo.svg" width="32" height="32" alt="">Lmonitor <span class="beta">{t("Beta", "بتا")}</span></a>
  <div class="links"><a href="{here}#features">{t("Features", "امکانات")}</a><a href="{here}#trust">{t("Safety", "امنیت")}</a><a href="{here}#guides">{t("Guides", "راهنماها")}</a><a href="{here}#faq">{t("FAQ", "سؤال‌ها")}</a></div>
  <div class="lang"><a href="{to_fa}" lang="fa" hreflang="fa" aria-label="فا، فارسی"{cur if fa else ''}>فا</a><a href="{to_en}" lang="en" hreflang="en" aria-label="EN, English"{'' if fa else cur}>EN</a></div>
  <a class="gh" href="{REPO}" aria-label="{t("Lmonitor on GitHub", "Lmonitor در GitHub")}">{ICON['gh']}<span>GitHub</span></a>
@@ -332,7 +332,7 @@ def lost():                                      # GitHub shows it at any addres
 <title>Page not found | Lmonitor</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0B0F14">
-<link rel="icon" href="{b}brand/lmonitor-logo.svg" type="image/svg+xml">
+<link rel="icon" href="{b}brand/lmonitor-logo-small.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{b}assets/site.css">
 </head>
 <body>

@@ -144,11 +144,11 @@ const PAGES = {
             const n = now, r = n.rec; dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(sub, r ? T(r.paused ? "paused" : "recording") : n.stopped ? T("stopped") : n.game ? "" : T("nogameS")); put(time, r ? clock(r.secs) : "")
             fpsCard.hidden = !n.game; fpsBox.hidden = !n.fps.reads; noFps.hidden = n.fps.reads; put(fps, show(n.fps.now)); put(low, show(n.fps.low)); if (n.game) plot(cv, {bare: true, t0: n.t - 60, t1: n.t, gap: 5, lines: [{c: css("--fps"), p: past.filter(p => p[0] > n.t - 61).map(p => [p[0], p[1]])}]})
             for (const [q, v, k] of [[C, n.cpu, "cpu"], [G, n.gpu, "gpu"]]) { put(q.t, show(v.temp, "°")); tone(q.t.parentNode, v.temp, k); put(q.u, show(v.use, "%")); put(q.w, show(v.pow, " W")) }
-            put(fan, topFan() || ""); box.hidden = !mapData || !!mapData.unknown; wait.hidden = !!mapData && !mapData.unknown; put(wait, T(mapState === "none" || (mapData && mapData.unknown) ? "noMapS" : "noMap"))
+            put(fan, topFan() || ""); box.hidden = !mapData || !!mapData.unknown; wait.hidden = !!mapData && !mapData.unknown; put(wait, T(mapWord()))
         }}
     },
     map() {
-        if (!mapData || mapData.unknown) return {e: $("div", {className: "col"}, card($("div", {className: "note"}, T(mapState === "none" || mapData ? "noMapS" : "noMap")))), up() {}}
+        if (!mapData || mapData.unknown) return {e: $("div", {className: "col"}, card($("div", {className: "note"}, T(mapWord())))), up() {}}
         const box = $("div", {className: "mapbox full"}), rows = {}, list = $("section", {className: "card tight parts"}), order = ["pipes", "fans", "cpu", "gpu", "nvme", "m2sata", "ssd", "hdd", "drive", "ram", "battery", "board", "psu"].filter(p => mapData.can.indexOf(p) >= 0 && partInfo(p))
         for (const p of order) { const d = $("i"), b = $("span", {}), s = $("small", {className: "cut"}), v = $("b", {className: "end"}); rows[p] = {e: $("button", {className: "part", on: () => pick(sheetPart === p ? null : p)}, d, $("div", {className: "grow"}, b, s), v), b, s, v, d}; list.append(rows[p].e) }
         const z = (s, v, l) => $("button", {on: () => pcMap && pcMap.step(v), "aria-label": l}, s)
@@ -185,6 +185,7 @@ const PAGES = {
 function summary() {                            // the last finished session
     const wait = s => $("div", {className: "col"}, card($("div", {className: "note"}, s))), s = last, fresh = ended && Date.now() - ended < 60000 && !(s && s.end * 1000 > ended - 15000)
     if (lastState === "wait" || fresh || !lastState) return {e: wait(T("working")), up() {}}
+    if (lastState === "failed") return {e: wait(T("failed")), up() {}}
     if (!s || !s.game) return {e: wait(T("noLast")), up() {}}
     const cv = $("canvas"), cell = (l, v, c) => $("div", {}, l, $("b", {className: c || ""}, v)), vs = s.vs, L = fa ? "fa" : "en"
     const e = $("div", {className: "col"}, $("div", {className: "note"}, T("summary")), $("section", {className: "card sumcard"}, $("div", {className: "row"}, $("h2", {className: "cut"}, un(gameName(s.game))), $("span", {className: "end n sub"}, clock(s.secs))), $("div", {className: "grid"}, cell(T("avgFps"), show(s.avg)), cell(un("1% Low"), show(s.low)), cell(T("vs"), !known(vs) ? "—" : un((vs > 0 ? "+" : "") + vs + "%"), known(vs) && Math.abs(vs) >= 5 ? vs > 0 ? "good" : "bad" : ""), cell(T("top"), show(s.top, "°C"), Rules.level(s.top, s.topKind || "cpu"))), s.chart && s.chart.length > 2 ? $("div", {className: "plot", style: "margin-top:12px"}, cv) : null, s.marks.length ? $("div", {className: "sub"}, "⚑ ", T("marks"), ": ", un(s.marks.length)) : null),
@@ -224,11 +225,13 @@ function frame() {
     if (pcMap) { pcMap.end(); pcMap = null } for (const e of app.querySelectorAll(".top,main,.tabs,.sheet,.full")) e.remove(); app.classList.toggle("map-on", tab === "map"); view = PAGES[tab](); frame.live = !!now.rec; frame.sum = lastState + (last ? last.end : "") + now.stopped
     app.prepend($("header", {className: "top"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, tab === "sess" && now.rec ? T("live") : T(tab)), $("div", {className: "who"}, $("i"), $("span", {}, un(now.pc || "")))), $("main", {}, view.e), $("nav", {className: "tabs"}, Object.keys(ICONS).map(k => $("button", {className: k === tab ? "on" : "", on: () => go(k), "aria-current": k === tab ? "page" : "false"}, SVG(ICONS[k]), T(k))))); view.up(); if (glance) { const h = glance.byHand; glance.e.remove(); glance = null; openGlance(h) }
 }
+const mapWord = () => mapState === "failed" || mapState === "later" ? mapState : mapState === "none" || mapData ? "noMapS" : "noMap"
 function go(k) { sheetPart = null; tab = k; chartN = -1; frame(); if (k === "sess") want("last"); tick(true) }
 function full(title, text, note, spin) { if (full.is === title + text && app.querySelector(".full")) return; full.is = title + text; if (glance) closeGlance(); if (pcMap) { pcMap.end(); pcMap = null } view = null; const v = Awake.v; app.replaceChildren($("div", {className: "full"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, title), text ? $("p", {}, text) : null, note ? $("p", {className: "note"}, note) : null, spin ? $("div", {className: "wait"}) : null)); if (v) app.append(v) }
 async function order(c, more) { try { const a = await Link.ask(c, more); if (a.no) { toast(T("viewOnly")); return false } setTimeout(() => tick(true), 250); return !!a.ok } catch (_) { return false } }
+const again = {}                                // when to ask once more for what the PC could not make
 async function want(c) {                        // the map and the last session: files the PC may have to make first
-    if (want[c]) return; want[c] = true; try { for (let i = 0; i < 40; ++i) { const a = await Link.ask(c); if (a.wait) { if (c === "map") mapState = "wait"; else lastState = "wait"; await new Promise(r => setTimeout(r, 1500)); continue } if (c === "map") { mapData = a.file || null; mapState = a.file ? "file" : "none"; dress() } else { last = a.file || null; lastState = a.file ? "file" : "none" } if (view && (c === "map" ? tab === "home" || tab === "map" : tab === "sess" && !now.rec)) frame(); break } } catch (_) {} want[c] = false
+    if (want[c]) return; want[c] = true; try { for (let i = 0; i < 40; ++i) { const a = await Link.ask(c); if (a.wait) { if (c === "map") mapState = "wait"; else lastState = "wait"; await new Promise(r => setTimeout(r, 1500)); continue } if (c === "map") { mapData = a.file || null; mapState = a.file ? "file" : a.failed ? "failed" : a.later ? "later" : "none"; dress() } else { last = a.file || null; lastState = a.file ? "file" : a.failed ? "failed" : "none" } again[c] = a.failed || a.later ? Date.now() + 60000 : 0; if (view && (c === "map" ? tab === "home" || tab === "map" : tab === "sess" && !now.rec)) frame(); break } } catch (_) {} want[c] = false
 }
 let timer = 0, busy = false, dead = false
 async function tick(soon) {
@@ -238,7 +241,7 @@ async function tick(soon) {
         if (a.now) {
             const first = !now || bad, was = now; bad = 0; now = a.now; full.is = ""; if (!was || now.t !== was.t) past.push([now.t, now.game ? now.fps.now : null, now.fps.low, now.cpu.temp, now.gpu.temp, now.cpu.use, now.gpu.use]); while (past.length && past[0][0] < now.t - 300) past.shift()
             if (was && was.rec && !now.rec) { ended = Date.now(); setTimeout(() => want("last"), 2500) } if (dress() || first || !view || (tab === "sess" && (frame.live !== !!now.rec || (!now.rec && frame.sum !== lastState + (last ? last.end : "") + now.stopped)))) { if (first) app.replaceChildren(...(Awake.v ? [Awake.v] : [])); frame(); if (first) turned() } else { view.up(); if (glance) glance.up() }
-            if (pcMap) pcMap.set(now, theme(), calm); Watch.look(); if (!mapData && mapState !== "none") want("map"); if (!lastState) want("last")
+            if (pcMap) pcMap.set(now, theme(), calm); Watch.look(); if (!mapData && mapState !== "none" && !(Date.now() < again.map)) want("map"); if (!lastState || (lastState === "failed" && Date.now() > again.last)) want("last")
         }
     } catch (e) {
         if (e.message === "no") { dead = true; store.drop("k"); try { history.replaceState(null, "", "/") } catch (_) {} full(T("removed"), T("removedS")) } else if (++bad >= 3 || !now) { Link.sid = null; full(T("lost"), T("lostS"), T("lostN"), true) } else { const w = app.querySelector(".who"); if (w) w.classList.add("bad") }
