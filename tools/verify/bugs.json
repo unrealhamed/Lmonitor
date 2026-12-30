@@ -40,5 +40,6 @@
  ["A PC without an NVIDIA card was offered an error report", "hardware", "amd: nothing in the error log"],
  ["Settings and pages that fail in the real window", "settings", "every setting changed"],
  ["The QR code was mirrored in Persian", "pictures", "the QR codes are whole"],
- ["The app on the phone said at once that the PC does not answer while a VPN was on", "android", "VPN on: it pairs all the same"]
+ ["The app on the phone said at once that the PC does not answer while a VPN was on", "android", "VPN on: it pairs all the same"],
+ ["The Phone page stayed at \"One moment...\" for ever when the core did not run or did not answer", "unit", "test_phase130.py"]
 ]

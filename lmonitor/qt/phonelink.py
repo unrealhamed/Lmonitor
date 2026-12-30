@@ -4,12 +4,14 @@ import base64
 import json
 import os
 import secrets
+import sys
 import time
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QObject, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
 
-from lmonitor import core
-from lmonitor.engine import Logger, Paths, write_file
+from lmonitor import core, launcher, updater
+from lmonitor.engine import Logger, Paths, WinApi, write_file
 from lmonitor.engine.qr import Qr
 
 
@@ -19,7 +21,7 @@ def _file(name):
 
 def _json(name):
     try:
-        with open(_file(name), encoding="utf-8") as f:
+        with open(_file(name), encoding="utf-8", errors="replace") as f:
             d = json.load(f)
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
@@ -41,11 +43,13 @@ class PhoneLink(QObject):
     changed = Signal()
     LIFE = 300                  # s a QR code can be used
     SLOW = 45                   # s without any phone knocking: then the page explains what usually is in the way
+    WAIT = 25                   # s the core may take to start it (the firewall's two commands: 16 at most)
 
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.b = backend
         self._now, self._code = {}, {}          # what the page shows; the code on the screen: {secret, until, png, url, known, at}
+        self._since = None                      # since when the page waits for the core
         self._new = ""                          # the phone that came in with it
         self._app = ("", "")                    # the small code: (address, picture) of the page that gives the app for Android
 
@@ -55,7 +59,7 @@ class PhoneLink(QObject):
 
     @Property("QVariantMap", notify=changed)
     def state(self):
-        """{here, on, state, net, address, phones: [{id, name, live, seen}], code: png, left: s, slow, came: name}"""
+        """{here, why ("" / "missing" / "alone" / "gone" / "late"), on, state, net, address, phones: [{id, name, live, seen}], code: png, left: s, slow, came: name}"""
         return self._now
 
     @Slot()
@@ -76,13 +80,45 @@ class PhoneLink(QObject):
         app = url[:-3] + "app" if url and self.b.settings["phone_on"] else ""
         if app != self._app[0]:
             self._app = (app, "data:image/png;base64," + base64.b64encode(Qr.png(app)).decode() if app else "")
-        out = {"here": core.alive(), "on": bool(self.b.settings["phone_on"]), "state": s.get("state") or "off", "net": s.get("net") or "", "address": url[7:-4],
+        here = core.alive()
+        out = {"here": here, "why": self._why(here, s), "on": bool(self.b.settings["phone_on"]), "state": s.get("state") or "off", "net": s.get("net") or "", "address": url[7:-4],
                "phones": [{"id": p["id"], "name": p.get("name") or "Phone", "live": bool(p.get("live")), "seen": self.b._when(p.get("seen")) if p.get("seen") else ""} for p in phones],
                "live": sum(bool(p.get("live")) for p in phones), "code": c.get("png", ""), "app": self._app[1], "left": max(0, int(c["until"] - now)) if c else 0,
                "slow": bool(c) and now - c["at"] > self.SLOW and not s.get("reached"), "came": self._new}
         if out != self._now:
             self._now = out
             self.changed.emit()
+
+    def _why(self, here, s):
+        """What keeps the phone page from starting: "missing" (LmonitorCore.exe is not there), "alone" (Lmonitor runs as one program, launcher.py),
+        "gone" (the core ended), "late" (it runs and does not answer). "One moment..." must never stay for ever."""
+        if not here:
+            return "gone" if core.WINDOW else "missing" if getattr(sys, "frozen", False) and not launcher.core_path() else "alone"
+        if not self.b.settings["phone_on"] or s.get("state") not in (None, "off", "start"):
+            self._since = None
+            return ""
+        now = time.monotonic()
+        self._since = self._since or now
+        if now - self._since < self.WAIT:
+            return ""
+        if self._now.get("why") != "late":
+            Logger.note("phone", "no answer from the core for %d s (%s %s)" % (self.WAIT, s.get("state") or "nothing written", s.get("step") or ""))
+        return "late"
+
+    @Slot()
+    def startAgain(self):
+        """The button: all of Lmonitor starts again, with the part beside the clock (and it is tried again even if it crashed today)."""
+        try:
+            os.remove(_file("core_crashes.txt"))
+        except OSError:
+            pass
+        if WinApi.relaunch_as_admin("--again"):
+            core.tell("End")
+            QCoreApplication.quit()
+
+    @Slot()
+    def openDownload(self):
+        QDesktopServices.openUrl(QUrl(updater.PAGE))
 
     @Slot()
     def newCode(self):

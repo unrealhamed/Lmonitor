@@ -454,8 +454,8 @@ class Bridge(QObject):
         admin: start Lmonitor again as administrator (Windows asks first); pawnio: the official
         PawnIO page in the browser; presentmon: start the frame counter again (off the UI thread)."""
         if fix == "admin":
-            core.tell("End") if core.WINDOW else None      # both start again, with the rights
-            if WinApi.relaunch_as_admin():       # the new copy waits until this one has closed
+            if WinApi.relaunch_as_admin("--again"):       # the new copy waits until this one has closed
+                core.tell("End")                 # both start again, with the rights
                 QCoreApplication.quit()
         elif fix == "pawnio":
             QDesktopServices.openUrl(QUrl(Missing.PAWNIO_URL))

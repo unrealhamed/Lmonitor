@@ -53,7 +53,9 @@ def kept_place(path):
 
 
 def alive():
-    """Does the core run? (the mutex it holds)"""
+    """Does the core run? (the mutex it holds; Lmonitor as one program holds the same one itself, so there it says nothing)"""
+    if not WINDOW:
+        return False
     k = ctypes.WinDLL("kernel32")
     k.OpenMutexW.restype = wintypes.HANDLE
     k.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]

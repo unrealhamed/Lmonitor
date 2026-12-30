@@ -126,6 +126,88 @@ class Stuck(unittest.TestCase):
         self.assertIn("PATHKEEP", rd("scripts", "build_app.bat"))
 
 
+class Waiting(unittest.TestCase):
+    """1.45.0 left the Phone page at "One moment..." for ever on PCs where the core did not run: Lmonitor then runs as one program and holds the core's name itself."""
+    def page(self, code, *switch):
+        d = tempfile.mkdtemp(prefix="lm_wait_")
+        try:
+            env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8", PYTHONPATH=ROOT, LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt"))
+            pre = """
+import ctypes, json, os, sys, time
+sys.argv += %r
+from types import SimpleNamespace as NS
+from lmonitor import core
+from lmonitor.engine import Paths
+from lmonitor.qt import phonelink
+os.makedirs(Paths.CFG_DIR, exist_ok=True)
+name = ctypes.WinDLL("kernel32").CreateMutexW(None, False, "LmonitorCoreDev")      # held, by the core or by Lmonitor as one program
+link = phonelink.PhoneLink(NS(settings={"phone_on": True}, _when=str))
+def tell(**d): json.dump(dict({"ip": "", "port": 0, "net": "", "phones": []}, **d), open(os.path.join(Paths.CFG_DIR, "phone_state.json"), "w"))
+""" % (list(switch),)
+            r = subprocess.run([sys.executable, "-c", pre + code], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=60, creationflags=HIDE)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr[-1500:])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_as_one_program_it_says_that_the_core_is_missing(self):
+        self.page("link.look(); assert not link.state['here'] and link.state['why'] == 'alone', link.state")
+
+    def test_a_core_that_does_not_answer_is_not_waited_for_for_ever(self):
+        self.page("""
+link.look(); assert link.state["here"] and link.state["why"] == "", link.state
+link.WAIT = 0.3; time.sleep(.4); link.look(); assert link.state["why"] == "late", link.state
+assert "no answer" in open(os.path.join(Paths.CFG_DIR, "startup.log"), encoding="utf-8").read()
+tell(state="start", step="firewall"); link.look(); assert link.state["why"] == "late", link.state
+tell(state="on", ip="10.0.0.2", port=47600); link.look(); assert link.state["why"] == "" and link.state["state"] == "on", link.state
+tell(state="start", step="network"); link.look(); assert link.state["why"] == "", link.state       # a new wait counts from its own beginning
+""", "--window")
+
+    def test_a_name_cut_in_the_middle_of_a_letter(self):
+        self.page("""
+open(os.path.join(Paths.CFG_DIR, "phone_state.json"), "wb").write(b'{"state": "on", "ip": "10.0.0.2", "port": 47600, "net": "\\xda\\xaf\\xd9", "phones": []}')
+link.look(); assert link.state["state"] == "on", link.state
+""", "--window")
+
+    @unittest.skipUnless(os.path.exists(CORE), "needs the built core")
+    def test_the_core_says_at_once_that_it_starts(self):
+        """Windows' answer about the network never comes: the window still learns that it starts, and with what it is busy."""
+        d, p = start({}, "Wait130", game=False)
+        f, st = os.path.join(d, "Lmonitor"), {}
+        try:
+            with open(os.path.join(f, "phone_net.txt"), "w") as x:
+                x.write('{"net": "hangs"}')
+            time.sleep(1)
+            c = json.load(open(os.path.join(f, "settings.json"), encoding="utf-8"))
+            json.dump(dict(c, phone_on=True), open(os.path.join(f, "settings.json"), "w", encoding="utf-8"))
+            t = time.time()
+            while time.time() - t < 5 and st.get("state") != "start":
+                time.sleep(0.1)
+                try:
+                    st = json.load(open(os.path.join(f, "phone_state.json"), encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
+            self.assertEqual((st.get("state"), st.get("step")), ("start", "network"))
+        finally:
+            p.kill()                                     # (its thread sleeps on purpose)
+            p.wait(5)
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_start_again_waits_for_the_old_one(self):
+        import ctypes
+        import threading
+        from lmonitor import launcher
+        k, name = ctypes.WinDLL("kernel32"), "LmonitorTest130"
+        k.CreateMutexW.restype = ctypes.c_void_p
+        h = ctypes.c_void_p(k.CreateMutexW(None, False, name))
+        self.assertFalse(launcher.wait_free(name, most=0.5, kill_after=99))
+        threading.Timer(0.5, k.CloseHandle, (h,)).start()
+        t = time.monotonic()
+        self.assertTrue(launcher.wait_free(name, most=5, kill_after=99))
+        self.assertGreater(time.monotonic() - t, 0.3)
+        self.assertIn('relaunch_as_admin("--again")', rd("lmonitor", "qt", "phonelink.py"))
+        self.assertIn('relaunch_as_admin("--again")', rd("lmonitor", "qt", "bridge.py"))
+
+
 class Code(unittest.TestCase):
     def test_a_real_reader_reads_it(self):
         try:

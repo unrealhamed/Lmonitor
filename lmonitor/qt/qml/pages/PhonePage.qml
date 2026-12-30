@@ -54,14 +54,20 @@ Item {
                               note: "See FPS, temperatures and the map of your PC on your phone. No internet needed, only the same Wi-Fi."
                               ToggleSwitch { checked: page.on; onToggled: function (v) { if (!v) page.link.hideCode(); backend.setSetting("phone_on", v) } } }
                     ListRow { visible: page.on
-                              readonly property bool wait: page.st.here === true && page.st.state === "off"
+                              readonly property string why: page.st.why || ""          // never an endless "One moment...": phonelink.py
+                              readonly property bool wait: page.st.here === true && !why && (page.st.state === "off" || page.st.state === "start")
                               icon: page.ready ? "check" : wait ? "refresh" : "alert"; iconTint: page.ready ? Tokens.goodText : wait ? "transparent" : Tokens.warnText; noteLines: 6
-                              title: !page.st.here ? "The part of Lmonitor beside the clock is not running" : page.ready ? (page.st.live > 0 ? "A phone is connected" : "Ready") : wait ? "One moment..."
+                              title: why === "missing" ? "A file of Lmonitor is missing" : why === "late" ? "It does not start" : !page.st.here ? "The part of Lmonitor beside the clock is not running" : page.ready ? (page.st.live > 0 ? "A phone is connected" : "Ready") : wait ? "One moment..."
                                      : page.st.state === "public" ? "Off, because this network is public" : page.st.state === "busy" ? "It could not start" : "No Wi-Fi or network cable"
-                              note: !page.st.here ? "Close Lmonitor and open it again." : page.ready ? (page.st.net ? Tr.t("Network:") + " \u2068" + page.st.net + "\u2069" : "Only phones on the same network can connect.") : wait ? ""
+                              note: why === "missing" ? "LmonitorCore.exe is not in Lmonitor's folder. An antivirus program may have taken it away. Allow Lmonitor there, then install it again."
+                                    : why === "late" ? "Something on this PC holds it back, maybe an antivirus or firewall program. Start Lmonitor again. If that does not help, restart the PC."
+                                    : !page.st.here ? "The phone needs it. Start Lmonitor again. If this comes back, an antivirus program may be blocking LmonitorCore.exe." : page.ready ? (page.st.net ? Tr.t("Network:") + " \u2068" + page.st.net + "\u2069" : "Only phones on the same network can connect.") : wait ? ""
                                     : page.st.state === "public" ? "Windows calls this network \"public\", like the Wi-Fi of a café, so Lmonitor stays closed there. Is it your home network? Then choose \"Private network\" in Windows and it starts by itself."
                                     : page.st.state === "busy" ? "Another program uses the ports it needs. Restart the PC and try again." : "Connect the PC to the network your phone uses. It starts by itself."
-                              Pill { visible: page.on && page.st.state === "public"; small: true; label: "Open network settings"; onClicked: page.link.openNetwork() } }
+                              // one button, not one for each case: a hidden one kept its place at the edge
+                              Pill { objectName: "phoneAgain"; readonly property string why: page.st.why || ""; readonly property bool net: !why && page.st.state === "public"
+                                     visible: page.on && (net || why !== ""); small: true; label: why === "" ? "Open network settings" : why === "missing" ? "Open the download page" : "Start again"
+                                     onClicked: net ? page.link.openNetwork() : why === "missing" ? page.link.openDownload() : page.link.startAgain() } }
                 }
                 Column {
                     width: parent.width; spacing: 10; visible: page.ready

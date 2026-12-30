@@ -69,6 +69,27 @@ def prepare(folder):
     return True
 
 
+def wait_free(name="LmonitorOverlay", most=20, kill_after=12):
+    """"--again": the Lmonitor that asked for this start still ends. The core started beside it would see its name, take it for a running one and
+    be gone: then nothing would open. A core that hangs is ended after a while. -> free?"""
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32")
+    k.OpenMutexW.restype, k.OpenMutexW.argtypes = wintypes.HANDLE, [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    t0, killed = time.monotonic(), False
+    while time.monotonic() - t0 < most:
+        h = k.OpenMutexW(0x100000, False, name)
+        if not h:
+            return True
+        k.CloseHandle(h)
+        if not killed and time.monotonic() - t0 >= kill_after:
+            killed = True
+            subprocess.run([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe"), "/F", "/IM", "LmonitorCore.exe"], capture_output=True, creationflags=0x08000000)
+        time.sleep(0.2)
+    return False
+
+
 def hand_over(argv, path=None, folder=None, start=subprocess.Popen, wait=1.5):
     """-> True: the core runs (or ran already and opens the window)."""
     if any(a in argv for a in ("--window", "--one", "--no-admin")):
@@ -79,6 +100,8 @@ def hand_over(argv, path=None, folder=None, start=subprocess.Popen, wait=1.5):
     from lmonitor.engine import Logger, Paths
     folder = folder or Paths.CFG_DIR
     try:
+        if "--again" in argv:
+            wait_free()
         if crashed(folder):
             Logger.note("core", "it crashed %d times today - Lmonitor runs as one program" % CRASHES)
             return False

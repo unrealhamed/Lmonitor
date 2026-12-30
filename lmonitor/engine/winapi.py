@@ -62,14 +62,14 @@ class WinApi:
             return False
 
     @classmethod
-    def relaunch_as_admin(cls):
-        """Ask Windows (UAC prompt) to start this program again as admin."""
+    def relaunch_as_admin(cls, *more):
+        """Ask Windows (UAC prompt) to start this program again as admin. more: "--again" = wait until this Lmonitor has ended (launcher.wait_free)."""
         if getattr(sys, "frozen", False):
             exe, args = sys.executable, [a for a in sys.argv[1:] if a != "--window"]      # (1.45.0: the whole Lmonitor, not only its window)
         else:
             exe = sys.executable
             args = [os.path.abspath(sys.argv[0])] + sys.argv[1:]
-        params = " ".join(f'"{a}"' for a in args + ["--elevated"])
+        params = " ".join(f'"{a}"' for a in args + ["--elevated", *more])
         rc = cls.shell32.ShellExecuteW(None, "runas", exe, params, None, 1)
         return (rc or 0) > 32  # <= 32: the user said no / it failed
 

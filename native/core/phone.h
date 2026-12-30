@@ -36,10 +36,10 @@ struct Past {                                   // the last five minutes, one re
     }
 };
 struct Phone {
-    enum State { OFF, ON, PUBLIC, NONET, BUSY }; enum { MOST = 8, CONNS = 16, PORT = 47600 }; enum Do { MARK = 1, PAUSE = 2, RESUME = 4, STOP = 8 };
+    enum State { OFF, ON, PUBLIC, NONET, BUSY, START }; enum { MOST = 8, CONNS = 16, PORT = 47600 }; enum Do { MARK = 1, PAUSE = 2, RESUME = 4, STOP = 8 };
     struct Dev { BYTE id[8], key[32]; char name[40]; double added, seen; BYTE sid[2][16]; double last[2]; int turn; bool live; } dev[MOST] = {}; int nd = 0;
     struct Conn { SOCKET s; char in[16384]; int n; Buf out; size_t sent; double at; bool known, close; HANDLE map; const char* tail; size_t tailN; double hold, hn; int want; long long seen; BYTE hid[8], hkey[32]; char hsid[9]; } con[CONNS] = {};
-    HANDLE thread = 0, poke = 0, net = 0, addr = 0, reg = 0, job = 0; OVERLAPPED over = {}; HKEY key = 0; CRITICAL_SECTION cs; bool tests = false, want = false, control = true, ruled = false; volatile bool stop = false; bool reached = false; State state = OFF; int kind = 0; double jobAt = 0, failed[2] = {-1e9, -1e9};
+    HANDLE thread = 0, poke = 0, net = 0, addr = 0, reg = 0, job = 0; OVERLAPPED over = {}; HKEY key = 0; CRITICAL_SECTION cs; bool tests = false, want = false, control = true, ruled = false; volatile bool stop = false; bool reached = false; State state = OFF; const char* step = ""; int kind = 0; double jobAt = 0, failed[2] = {-1e9, -1e9};
     BYTE pair[32]; double until = 0; wchar_t dir[MAX_PATH] = L"", netName[80] = L""; const wchar_t* command = L""; ULONG ip = 0, mask = 0; int port = 0; SOCKET ear = INVALID_SOCKET;
     volatile double asked = -1e9;               // the last time a phone wanted the readings (secs)
     volatile LONG todo = 0; void (*steer)(int what, int arg) = 0; HANDLE wake = 0; volatile bool playing = false;      // todo: for the worker; steer: the overlay (0: on / off, 1: which look)
@@ -54,9 +54,9 @@ struct Phone {
     // ---- which network: the one real adapter with a gateway and a private address, and what Windows calls that network
     static bool home(ULONG a) { a = ntohl(a); return a >> 24 == 10 || a >> 20 == 0xac1 || a >> 16 == 0xc0a8; }
     State network() {
-        ip = mask = 0; *netName = 0; wchar_t p[MAX_PATH];
-        if (tests) { char* t = load(file(L"phone_net.txt", p)); State s = !t || strstr(t, "private") ? ON : strstr(t, "public") ? PUBLIC : NONET; free(t); ip = htonl(0x7f000001); mask = 0xffffffff; wcscpy(netName, L"HOME-WIFI"); return s; }
-        ULONG z = 32768; IP_ADAPTER_ADDRESSES* a = (IP_ADAPTER_ADDRESSES*)malloc(z); if (GetAdaptersAddresses(AF_INET, GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, 0, a, &z)) { free(a); return NONET; }
+        ip = mask = 0; *netName = 0; wchar_t p[MAX_PATH]; at("network");
+        if (tests) { char* t = load(file(L"phone_net.txt", p)); if (t && strstr(t, "hangs")) Sleep(60000); State s = !t || strstr(t, "private") ? ON : strstr(t, "public") ? PUBLIC : NONET; free(t); ip = htonl(0x7f000001); mask = 0xffffffff; wcscpy(netName, L"HOME-WIFI"); return s; }
+        ULONG z = 32768, r = ERROR_BUFFER_OVERFLOW; IP_ADAPTER_ADDRESSES* a = 0; for (int i = 0; i < 4 && r == ERROR_BUFFER_OVERFLOW; ++i) { free(a); a = (IP_ADAPTER_ADDRESSES*)malloc(z); r = GetAdaptersAddresses(AF_INET, GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, 0, a, &z); } if (r) { free(a); return NONET; }      // (many adapters: it says how much it needs)
         ULONG best = ~0u; GUID id = {}; for (auto* q = a; q; q = q->Next) {
             if (q->OperStatus != IfOperStatusUp || (q->IfType != 6 && q->IfType != 71) || !q->FirstGatewayAddress) continue; bool other = false; for (const wchar_t* w : {L"Virtual", L"VPN", L"TAP-", L"Hyper-V", L"Wintun", L"WireGuard", L"Tunnel"}) other = other || wcsstr(q->Description, w); if (other) continue;
             for (auto* u = q->FirstUnicastAddress; u; u = u->Next) { ULONG v = ((sockaddr_in*)u->Address.lpSockaddr)->sin_addr.s_addr; if (home(v) && q->Ipv4Metric < best) { best = q->Ipv4Metric; ip = v; mask = u->OnLinkPrefixLength ? htonl(~0u << (32 - u->OnLinkPrefixLength)) : 0xffffffff; wchar_t g[48]; MultiByteToWideChar(CP_ACP, 0, q->AdapterName, -1, g, 48); IIDFromString(g, &id); } }
@@ -70,10 +70,10 @@ struct Phone {
     }
     // Windows' firewall: let in only this program, only on this port, only on private networks, only from the same subnet. Needs administrator, which the core has
     void firewall(bool on) {
-        if (tests || on == ruled) return; ruled = on; wchar_t me[MAX_PATH], c[1200], sys[MAX_PATH]; GetModuleFileNameW(0, me, MAX_PATH); GetSystemDirectoryW(sys, MAX_PATH);
+        if (tests || on == ruled) return; ruled = on; at("firewall"); wchar_t me[MAX_PATH], c[1200], sys[MAX_PATH]; GetModuleFileNameW(0, me, MAX_PATH); GetSystemDirectoryW(sys, MAX_PATH);
         for (int i = 0; i < (on ? 2 : 1); ++i) {
             if (i) _snwprintf(c, 1199, L"\"%ls\\netsh.exe\" advfirewall firewall add rule name=\"Lmonitor phone\" dir=in action=allow enable=yes profile=private protocol=TCP localport=%d-%d remoteip=localsubnet program=\"%ls\"", sys, (int)PORT, (int)PORT + 9, me); else _snwprintf(c, 1199, L"\"%ls\\netsh.exe\" advfirewall firewall delete rule name=\"Lmonitor phone\"", sys);
-            STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &si, &pi)) { WaitForSingleObject(pi.hProcess, 8000); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+            STARTUPINFOW si = {}; si.cb = sizeof si; PROCESS_INFORMATION pi; if (CreateProcessW(0, c, 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &si, &pi)) { if (WaitForSingleObject(pi.hProcess, 8000) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 1); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
         }
     }
 
@@ -85,9 +85,10 @@ struct Phone {
     }
     void recall() { wchar_t p[MAX_PATH]; nd = 0; if (char* t = load(file(L"phones.json", p))) { Json{Json::ws(t)}.get("phones").each([&](Json j) { char d[17], k[65]; if (nd == MOST || !text_of(j.get("id"), d, 17) || !text_of(j.get("key"), k, 65)) return; Dev x = {}; if (!unhex(d, x.id, 8) || !unhex(k, x.key, 32)) return; text_of(j.get("name"), x.name, 40); x.added = j.get("added").num(0); x.seen = j.get("seen").num(0); fresh(x); dev[nd++] = x; }); free(t); } }
     void tell() {                               // for the window's page
-        static const char* w[] = {"off", "on", "public", "nonet", "busy"}; in_addr a; a.s_addr = ip; char u[240]; utf8(netName, u, sizeof u); Buf b; b.f("{\"state\": \"%s\", \"ip\": \"%s\", \"port\": %d, \"until\": %.0f, \"reached\": %s, \"net\": ", w[state], ip ? inet_ntoa(a) : "", port, until, reached ? "true" : "false"); b.str(u); b.add(", \"phones\": [");
+        static const char* w[] = {"off", "on", "public", "nonet", "busy", "start"}; in_addr a; a.s_addr = ip; char u[240]; utf8(netName, u, sizeof u); Buf b; b.f("{\"state\": \"%s\", \"step\": \"%s\", \"ip\": \"%s\", \"port\": %d, \"until\": %.0f, \"reached\": %s, \"net\": ", w[state], state == START ? step : "", ip ? inet_ntoa(a) : "", port, until, reached ? "true" : "false"); b.str(u); b.add(", \"phones\": [");
         for (int i = 0; i < nd; ++i) { char d[17]; hex(dev[i].id, 8, d); b.f("%s{\"id\": \"%s\", \"added\": %.0f, \"seen\": %.0f, \"live\": %s, \"name\": ", i ? ", " : "", d, dev[i].added, dev[i].seen, dev[i].live ? "true" : "false"); b.str(dev[i].name); b.add("}"); } b.add("]}"); wchar_t p[MAX_PATH]; write_whole(file(L"phone_state.json", p), b); b.free_();
     }
+    void at(const char* s) { step = s; if (state == START) tell(); }      // while it starts: what it is busy with. If that never ends, the window knows where (phonelink.py)
     void orders() {                             // what the window asks for: {"pair": hex, "until": s} or {"revoke": id}; read once and gone
         wchar_t p[MAX_PATH]; char* t = load(file(L"phone_ask.json", p)); if (!t) return; DeleteFileW(p); Json j{Json::ws(t)}; char k[65];
         if (text_of(j.get("pair"), k, 65) && unhex(k, pair, 32)) { until = fmin(j.get("until").num(0), epoch() + 300); reached = false; }
@@ -229,7 +230,7 @@ struct Phone {
     void listen_net() { static HANDLE h; h = 0; over.hEvent = addr; NotifyAddrChange(&h, &over); if (key) RegNotifyChangeKeyValue(key, TRUE, REG_NOTIFY_CHANGE_LAST_SET | REG_NOTIFY_CHANGE_NAME, reg, TRUE); }
     void run() {
         CoInitializeEx(0, COINIT_MULTITHREADED); WSADATA w; WSAStartup(0x202, &w); addr = CreateEventW(0, FALSE, FALSE, 0); reg = CreateEventW(0, FALSE, FALSE, 0); if (!tests) RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles", 0, KEY_NOTIFY | KEY_WOW64_64KEY, &key);
-        recall(); orders(); settle(); listen_net(); double look[3] = {}; int nl = 0;
+        recall(); state = START; tell(); orders(); settle(); listen_net(); double look[3] = {}; int nl = 0;
         while (!stop) {
             HANDLE h[] = {poke, net, addr, reg, job}; bool busy = false; for (auto& c : con) busy = busy || c.s; for (int i = 0; i < nd; ++i) busy = busy || dev[i].live; double t = secs(); DWORD ms = busy || job ? 1000 : INFINITE; if (nl) { double d = look[nl - 1] - t; DWORD k = d > 0 ? DWORD(d * 1000) + 1 : 1; if (k < ms) ms = k; } if (until > 0) { double d = until - epoch(); DWORD k = d > 0 ? DWORD(d * 1000) + 1 : 1; if (k < ms) ms = k; }
             DWORD r = WaitForMultipleObjects(job ? 5 : 4, h, FALSE, ms); if (stop) break; t = secs();
@@ -250,7 +251,7 @@ struct Phone {
     void init(const wchar_t* d, const wchar_t* cmd, bool t, HANDLE wake_, void (*s)(int, int)) { InitializeCriticalSection(&cs); wcscpy(dir, d); command = cmd; tests = t; wake = wake_; steer = s; poke = CreateEventW(0, FALSE, FALSE, 0); net = CreateEventW(0, TRUE, FALSE, 0); }
     void set(bool on, bool ctl) {
         control = ctl; if (thread && WaitForSingleObject(thread, 0) == WAIT_OBJECT_0) { CloseHandle(thread); thread = 0; } if (on == want && (on == (thread != 0))) return; want = on;
-        if (on) { if (thread) { SetEvent(poke); return; } stop = false; ResetEvent(poke); thread = CreateThread(0, 1 << 17, main_, this, STACK_SIZE_PARAM_IS_A_RESERVATION, 0); } else if (thread) SetEvent(poke);
+        if (on) { if (thread) { SetEvent(poke); return; } stop = false; ResetEvent(poke); thread = CreateThread(0, 1 << 20, main_, this, STACK_SIZE_PARAM_IS_A_RESERVATION, 0); } else if (thread) SetEvent(poke);
     }
     void end() { if (thread) { stop = true; SetEvent(poke); WaitForSingleObject(thread, 3000); } }
     int live() const { int n = 0; for (int i = 0; i < nd; ++i) n += dev[i].live; return n; }

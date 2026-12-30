@@ -32,6 +32,8 @@ from PySide6.QtQml import QQmlEngine, QQmlExpression                            
 from PySide6.QtQuick import QQuickWindow                                                  # noqa: E402
 E.Autostart.set = classmethod(lambda c, on: "")
 E.WinApi.single_instance = staticmethod(lambda *a, **k: True)
+import lmonitor.updater as UP                                                 # noqa: E402
+UP.latest = lambda *a, **k: None                                              # (the public version is newer than the still copy: its window lay on every picture)
 E.WinApi.fullscreen_app = classmethod(lambda c, *a, **k: False)
 E.NetUsage._load = lambda s: None                                             # (Windows' own records need administrator rights and change every minute)
 E.Storage.cache_locations = staticmethod(lambda: [])
@@ -60,7 +62,7 @@ PHONE = {}                                                                     #
 
 
 def phone_look(s):
-    out = dict({"here": False, "on": bool(s.b.settings["phone_on"]), "state": "off", "net": "", "address": "", "phones": [], "live": 0, "code": "", "app": "", "left": 0, "slow": False, "came": ""}, **PHONE)
+    out = dict({"here": False, "why": "", "on": bool(s.b.settings["phone_on"]), "state": "off", "net": "", "address": "", "phones": [], "live": 0, "code": "", "app": "", "left": 0, "slow": False, "came": ""}, **PHONE)
     if out != s._now:
         s._now = out; s.changed.emit()
 
@@ -185,7 +187,8 @@ def driver(app, engine, win, _ctl):
                     png = "data:image/png;base64," + base64.b64encode(Qr.png("http://192.168.1.20:47600/#p=" + "9f3ac07be1d45826" * 4)).decode()
                     on["app"] = "data:image/png;base64," + base64.b64encode(Qr.png("http://192.168.1.20:47600/app")).decode()
                     S("phone_on", True)
-                    for q, st in (("on", on), ("code", dict(on, code=png, left=287)), ("iphone", dict(on, code=png, left=287)), ("slow", dict(on, code=png, left=231, slow=True, phones=[], live=0)), ("public", dict(on, state="public", phones=[], live=0))):
+                    for q, st in (("on", on), ("code", dict(on, code=png, left=287)), ("iphone", dict(on, code=png, left=287)), ("slow", dict(on, code=png, left=231, slow=True, phones=[], live=0)), ("public", dict(on, state="public", phones=[], live=0)),
+                                  ("alone", {"why": "alone"}), ("missing", {"why": "missing"}), ("late", {"here": True, "why": "late"})):
                         PHONE.clear(); PHONE.update(st); br.phone.look(); js("content.item.iphone = %s; 1" % str(q == "iphone").lower()); yield 500; yield from snap("%s_phone_%s" % (p, q))
                     PHONE.clear(); S("phone_on", False)
                 if n == "overlay":

@@ -26,7 +26,7 @@ app's own sensor library with the app's own rules, only for the missing parts an
 **On the phone** (`phone.h`): off by default. Off: no thread, no port. On without a phone: one thread that sleeps. The page and its scripts are inside the exe. Everything on `/api` is sealed (XSalsa20-Poly1305)
 with a key only that phone and the PC have; the first key travels in the QR code, never over the network. The number of each message only rises, so a copied message does nothing. The address in `Host` must be the PC's own.
 **Trade-off, on purpose:** the page itself comes over plain HTTP, because phones accept no certificate of a PC at home without warnings. Somebody inside the same Wi-Fi could change the page on its way. It is meant for a home Wi-Fi and
-closes itself on networks Windows calls public. Files shared with the window: `phone_state.json`, `phones.json`, `phone_ask.json` (event `Phone`), `phone_wish.json` (event `Wish`), `phone_map.json`, `phone_last.json`.
+closes itself on networks Windows calls public. While it starts, `phone_state.json` says `start` and the step it is busy with; the window never waits longer than 25 s for it (`phonelink.py`, `why`). Files shared with the window: `phone_state.json`, `phones.json`, `phone_ask.json` (event `Phone`), `phone_wish.json` (event `Wish`), `phone_map.json`, `phone_last.json`.
 
 | File | What |
 |---|---|
