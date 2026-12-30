@@ -122,6 +122,29 @@ def check(folder):
     print("the phone's map is made with the trimmed folder")
 
 
+def strangers(toc, roots):
+    """Files PyInstaller took from somewhere else on this PC: it looks for a missing library along the PATH, and a 1.45.0 build got OpenSSL out of Git's folder."""
+    import ast
+    roots = [os.path.normcase(os.path.abspath(r)) + os.sep for r in roots if r]
+    with open(toc, encoding="utf-8") as f:
+        rows = ast.literal_eval(f.read())
+    flat = [x for part in rows if isinstance(part, (list, tuple)) for x in part if isinstance(x, tuple) and len(x) == 3]
+    return [src for _name, src, kind in flat if kind in ("BINARY", "EXTENSION") and os.path.isabs(src) and not os.path.normcase(os.path.abspath(src)).startswith(tuple(roots))]
+
+
+def origins(folder):
+    import site
+    toc = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(folder))), "work", "Lmonitor", "COLLECT-00.toc")
+    if not os.path.exists(toc):
+        raise SystemExit("PyInstaller's list is missing: " + toc)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bad = strangers(toc, [sys.base_prefix, sys.prefix, site.getusersitepackages(), root, os.environ.get("SystemRoot")])
+    if bad:
+        raise SystemExit("Files of other programs on this PC came into the build:\n" + "\n".join(bad))
+    print("every library comes from Python, Windows or this folder")
+
+
 if __name__ == "__main__":
+    origins(sys.argv[1])
     trim(sys.argv[1])
     check(sys.argv[1])

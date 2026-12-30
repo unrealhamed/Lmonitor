@@ -97,6 +97,10 @@ if errorlevel 1 (
 )
 
 echo Building. This takes a few minutes...
+rem PyInstaller looks for missing libraries along the PATH: only Python's own and Windows' folders, so no file of another program comes in
+set "PATHKEEP=%PATH%"
+for /f "delims=" %%P in ('%PY% -c "import sys; print(sys.base_prefix)"') do set "PYHOME=%%P"
+set "PATH=%PYHOME%;%PYHOME%\Scripts;%SystemRoot%\System32;%SystemRoot%;%LocalAppData%\Programs\Python\Launcher"
 %PY% -m PyInstaller --noconfirm --clean --onedir --noconsole --uac-admin ^
  --name Lmonitor --icon "%ROOT%assets\Lmonitor.ico" --version-file "%BUILD%\version_info.txt" ^
  --distpath "%BUILD%\dist" --workpath "%BUILD%\work" --specpath "%BUILD%" ^
@@ -110,6 +114,7 @@ echo Building. This takes a few minutes...
  --add-binary "%ROOT%third_party\PresentMon.exe;." ^
  "%ROOT%lmonitor\qt\__main__.py"
 if errorlevel 1 goto :failed
+set "PATH=%PATHKEEP%"
 if not exist "%BUILD%\dist\Lmonitor\Lmonitor.exe" goto :failed
 %PY% tools\trim_build.py "%BUILD%\dist\Lmonitor"
 if errorlevel 1 goto :failed

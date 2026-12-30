@@ -115,6 +115,16 @@ class Stuck(unittest.TestCase):
         self.assertNotIn("offscreen", rd("lmonitor", "qt", "phonemap.py"))
         self.assertIn("phonemap.draw", rd("tools", "trim_build.py"))          # each build makes the map with what is left in its folder
 
+    def test_no_library_of_another_program_comes_into_the_build(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import trim_build
+        with tempfile.TemporaryDirectory() as d:
+            toc, git, own = os.path.join(d, "COLLECT-00.toc"), r"D:\App\Git\bin\libssl-3-x64.dll", os.path.join(sys.base_prefix, "DLLs", "libssl-3.dll")
+            with open(toc, "w", encoding="utf-8") as f:
+                f.write(repr(([("a.dll", git, "BINARY"), ("b.dll", own, "BINARY"), ("c.json", git, "DATA")], "x", True)))
+            self.assertEqual(trim_build.strangers(toc, [sys.base_prefix]), [git])
+        self.assertIn("PATHKEEP", rd("scripts", "build_app.bat"))
+
 
 class Code(unittest.TestCase):
     def test_a_real_reader_reads_it(self):
