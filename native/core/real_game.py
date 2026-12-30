@@ -10,6 +10,11 @@ u, k = ctypes.windll.user32, ctypes.windll.kernel32; HIDE = 0x08000000; WARM, SE
 STATES = ["بدون Lmonitor", "1.45", "1.44"]
 
 
+def box(text):
+    """Persian for the person: a Windows message (the black console window turns Persian letters around and cuts them apart, so it only gets plain English)."""
+    u.MessageBoxW(None, text, "Lmonitor", 0x40 | 0x10000 | 0x80000 | 0x100000)
+
+
 def tasks():
     r = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, errors="replace", creationflags=HIDE).stdout
     return [(x[0].lower(), int(x[1])) for x in csv.reader(r.splitlines()) if len(x) > 1]
@@ -81,6 +86,10 @@ def end(p, before):
             subprocess.run(["taskkill", "/F", "/PID", str(q)], capture_output=True, creationflags=HIDE)
 
 
+def state_en(s):
+    return "nothing" if s == STATES[0] else s
+
+
 def piece(state, game, say):
     before = {q for _, q in tasks()}; p = start(state); f = os.path.join(OUT, "frames_%s_%s.csv" % (time.strftime("%H%M%S"), {STATES[0]: "none"}.get(state, state))); pm = next((os.path.join(r, n) for d in (os.path.join(NEW, "_internal"), NEW, OLD) for r, _, fs in os.walk(d) for n in fs if n.lower().startswith("presentmon")), None)
     try:
@@ -95,9 +104,9 @@ def piece(state, game, say):
     finally:
         end(p, before)
     if touched() != touch or not stayed:
-        say("%s: ماوس، کلید یا پنجره عوض شد؛ این تکه دوباره گرفته می‌شود" % state); return None
+        say("%s: ماوس، کلید یا پنجره عوض شد؛ این تکه دوباره گرفته می‌شود" % state, state_en(state) + ": something was touched, this piece is measured again"); return None
     if not os.path.exists(f) or os.path.getsize(f) < 5000:
-        say("%s: ابزار ضبط فریم‌ها چیزی ننوشت؛ این تکه دوباره گرفته می‌شود. %s" % (state, told[-300:])); return None
+        say("%s: ابزار ضبط فریم‌ها چیزی ننوشت؛ این تکه دوباره گرفته می‌شود. %s" % (state, told[-300:]), state_en(state) + ": nothing was recorded, this piece is measured again"); return None
     rows = list(csv.DictReader(open(f, encoding="utf-8", errors="replace"))); col = lambda *names: next((c for c in rows[0] if c.lower() in names), None)
     ft, shown = col("msbetweenpresents", "frametime", "msbetweenappstart"), col("msbetweendisplaychange", "displayedtime"); num = lambda c: [float(r[c]) for r in rows if c and r[c] not in ("", "NA")]
     m, s = num(ft)[5:], [x for x in num(shown)[5:] if x > 0]; mid = st.median(m); ds = st.median(s) if s else 0; cards = [c for c in cards if c]
@@ -130,11 +139,11 @@ def still():
 def main():
     os.makedirs(OUT, exist_ok=True); log, notes = open(os.path.join(OUT, "log.txt"), "w", encoding="utf-8"), []
 
-    def say(x):
-        notes.append(x); print(x, flush=True); print(time.strftime("%H:%M:%S"), x, file=log, flush=True)
+    def say(x, en):
+        notes.append(x); print(time.strftime("%H:%M:%S"), en, flush=True); print(time.strftime("%H:%M:%S"), x, file=log, flush=True)
     if any(n in OURS for n, _ in tasks()):
-        say("اول Lmonitor را از آیکون کنار ساعت ببند (خروج)، بعد دوباره اجرا کن."); return
-    print("یک بازی باز کن، وارد بازی شو و یک جا بایست. ماوس و کیبورد را رها کن. دو بوق یعنی تمام.", flush=True)
+        say("اول Lmonitor را از آیکون کنار ساعت ببند (خروج)، بعد دوباره اجرا کن.", "Lmonitor is open: close it first"); box(notes[-1]); return
+    box("بعد از زدن OK به بازی برو، یک جا بایست و ماوس و کیبورد را رها کن.\n\nیک بوق: شروع شد.\nدو بوق، حدود 7 دقیقه بعد: تمام شد. نتیجه خودش باز می‌شود."); print("Waiting for a game in full screen that nobody touches ...", flush=True)
     game, since = 0, 0
     while True:                                                            # a program in front, over the whole screen, that keeps the card busy for 25 s, and nobody touches anything
         p, h = front(), u.GetForegroundWindow(); r = (ctypes.c_long * 4)(); u.GetWindowRect(ctypes.c_void_p(h), r); c = card(); big = r[2] - r[0] >= u.GetSystemMetrics(0) and r[3] - r[1] >= u.GetSystemMetrics(1)
@@ -144,22 +153,22 @@ def main():
         if ok and time.time() - since > 25:
             break
         time.sleep(2)
-    name = next(n for n, q in tasks() if q == game); say("بازی: " + name); k.Beep(880, 250); res = {s: [] for s in STATES}
+    name = next(n for n, q in tasks() if q == game); say("بازی: " + name, "game: " + name); k.Beep(880, 250); res = {s: [] for s in STATES}
     for _ in range(ROUNDS):
         order = STATES[:]; random.shuffle(order)
         for s in order:
             for _again in range(4):
                 if game not in {q for _, q in tasks()}:
-                    say("بازی بسته شد؛ ناتمام ماند."); return
+                    say("بازی بسته شد؛ ناتمام ماند.", "the game was closed: not finished"); box(notes[-1]); return
                 x = piece(s, game, say)
                 if x:
-                    res[s].append(x); print(s, {a: None if b is None else round(b, 1) for a, b in x.items()}, file=log, flush=True); break
+                    res[s].append(x); print(time.strftime("%H:%M:%S"), "piece %d of %d done" % (sum(map(len, res.values())), ROUNDS * len(STATES)), flush=True); print(s, {a: None if b is None else round(b, 1) for a, b in x.items()}, file=log, flush=True); break
                 while (k.GetTickCount() - touched()) & 0xffffffff < 5000 or front() != game:
                     time.sleep(1)
                     if game not in {q for _, q in tasks()}:
                         break
             else:
-                say("هر بار چیزی عوض شد؛ ناتمام ماند."); return
+                say("چهار بار پشت سر هم یک تکه درست گرفته نشد؛ ناتمام ماند.", "a piece failed four times: not finished"); box(notes[-1]); return
     m = {s: {q: None if any(x[q] is None for x in v) else st.median(x[q] for x in v) for q in v[0]} for s, v in res.items()}; json.dump(dict(game=name, middle=m, every=res), open(os.path.join(OUT, "result.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     f = page(m, name, notes[1:]); k.Beep(880, 200); k.Beep(1100, 300); os.startfile(f)
 
@@ -168,5 +177,5 @@ if __name__ == "__main__":
     try:
         u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)); k.SetThreadExecutionState(0x80000003); still(); main()
     except Exception:
-        t = traceback.format_exc(); print(t); os.makedirs(OUT, exist_ok=True); open(os.path.join(OUT, "failed.txt"), "w", encoding="utf-8").write(t)
-    input("Enter = بستن این پنجره")
+        t = traceback.format_exc(); print(t); os.makedirs(OUT, exist_ok=True); open(os.path.join(OUT, "failed.txt"), "w", encoding="utf-8").write(t); box("آزمون ناتمام ماند: خطایی در خود آزمون پیش آمد. لازم نیست کاری بکنی، Claude متن خطا را در پوشه‌ی نتیجه دارد.")
+    input("Enter = close this window")
