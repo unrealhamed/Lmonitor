@@ -1,12 +1,12 @@
 """The real game check: 1.44 against 1.45 beside a game that is really played, measured without anybody.
 Start it with a double click ("Real game check.bat", administrator), open a game, stand still in one place. It notices the game by itself, waits 25 s, then
 nothing / 1.45 / 1.44 come and go in a shuffled order, three rounds, 25 s each (about 7 minutes). One beep = begins, two = over: the comparison opens by itself.
-Frames and how they reach the screen: PresentMon, a part of Lmonitor. Nothing touches the game. Moving the mouse, a key or a game that is left is noted: that piece is measured again.
+Frames: real_frames.exe beside this file (the way the core itself listens; PresentMon got nothing on 2026-12-30, "events were lost"). Nothing touches the game. Moving the mouse, a key or a game that is left is noted: that piece is measured again.
    real_game.py APP145_FOLDER APP144_FOLDER OUT_FOLDER"""
 import ctypes, csv, html, json, os, random, shutil, statistics as st, subprocess, sys, time, traceback
 import psutil
 NEW, OLD, OUT = sys.argv[1:4]
-u, k = ctypes.windll.user32, ctypes.windll.kernel32; HIDE = 0x08000000; WARM, SECS, ROUNDS = 9, 25, 3
+u, k = ctypes.windll.user32, ctypes.windll.kernel32; HIDE = 0x08000000; WARM, SECS, ROUNDS = 9, 25, 3; REC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "real_frames.exe")
 STATES = ["بدون Lmonitor", "1.45", "1.44"]
 
 
@@ -90,27 +90,39 @@ def state_en(s):
     return "nothing" if s == STATES[0] else s
 
 
+def frames(game, secs):
+    """Starts the recording -> a function that waits for it and gives (the times between the game's frames in ms, what the recorder said)."""
+    f = os.path.join(OUT, "frames_%s.csv" % time.strftime("%H%M%S")); rec = subprocess.Popen([REC, str(game), str(secs), f], creationflags=HIDE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    def done():
+        told = rec.communicate(timeout=secs + 30)[0].decode(errors="replace").strip(); chains = {}
+        if os.path.exists(f):
+            for x in csv.DictReader(open(f, encoding="utf-8")):
+                chains.setdefault((x["source"], x["chain"]), []).append(float(x["ms"]))
+        own = {c: t for c, t in chains.items() if c[0] == "42" and len(t) > 10 * secs}                 # the game's own call; else the graphics kernel's queue
+        t = sorted(max((own or chains).values(), key=len)) if chains else []; return [b - a for a, b in zip(t, t[1:])], told
+    return done
+
+
 def piece(state, game, say):
-    before = {q for _, q in tasks()}; p = start(state); f = os.path.join(OUT, "frames_%s_%s.csv" % (time.strftime("%H%M%S"), {STATES[0]: "none"}.get(state, state))); pm = next((os.path.join(r, n) for d in (os.path.join(NEW, "_internal"), NEW, OLD) for r, _, fs in os.walk(d) for n in fs if n.lower().startswith("presentmon")), None)
+    before = {q for _, q in tasks()}; p = start(state)
     try:
         time.sleep(WARM); touch = touched(); dwm = next(q for n, q in tasks() if n == "dwm.exe"); mine = [q for n, q in tasks() if q not in before and n in OURS + ("presentmon.exe",)]
         if state != STATES[0] and not mine:
             raise RuntimeError(state + " did not start")
-        rec = subprocess.Popen([pm, "--v1_metrics", "--process_id", str(game), "--output_file", f, "--timed", str(SECS), "--terminate_after_timed", "--session_name", "LmonitorRealGame%d" % (time.time() % 1e6), "--stop_existing_session", "--no_console_stats"], creationflags=HIDE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        done = frames(game, SECS)
         t0, d0, o0, cards, stayed = time.time(), cpu(dwm), work(mine), [], True
         while time.time() - t0 < SECS:
             cards.append(card()); stayed = stayed and front() == game; time.sleep(1)
-        dt, d1, o1 = time.time() - t0, cpu(dwm), work(mine); told = rec.communicate(timeout=20)[0].decode(errors="replace").strip()
+        dt, d1, o1 = time.time() - t0, cpu(dwm), work(mine); m, told = done()
     finally:
         end(p, before)
     if touched() != touch or not stayed:
         say("%s: ماوس، کلید یا پنجره عوض شد؛ این تکه دوباره گرفته می‌شود" % state, state_en(state) + ": something was touched, this piece is measured again"); return None
-    if not os.path.exists(f) or os.path.getsize(f) < 5000:
-        say("%s: ابزار ضبط فریم‌ها چیزی ننوشت؛ این تکه دوباره گرفته می‌شود. %s" % (state, told[-300:]), state_en(state) + ": nothing was recorded, this piece is measured again"); return None
-    rows = list(csv.DictReader(open(f, encoding="utf-8", errors="replace"))); col = lambda *names: next((c for c in rows[0] if c.lower() in names), None)
-    ft, shown = col("msbetweenpresents", "frametime", "msbetweenappstart"), col("msbetweendisplaychange", "displayedtime"); num = lambda c: [float(r[c]) for r in rows if c and r[c] not in ("", "NA")]
-    m, s = num(ft)[5:], [x for x in num(shown)[5:] if x > 0]; mid = st.median(m); ds = st.median(s) if s else 0; cards = [c for c in cards if c]
-    return {"FPS": 1000 / st.mean(m), "1% Low": 1000 / st.mean(sorted(m)[-max(1, len(m) // 100):]), "فریم دیر در دقیقه": sum(x > 1.5 * mid for x in m) / sum(m) * 60000, "ناهمواری روی صفحه (٪)": 100 * sum(abs(x - ds) > 4 for x in s) / len(s) if s else None,
+    if len(m) < 10 * SECS:
+        say("%s: فریم‌ها ضبط نشد؛ این تکه دوباره گرفته می‌شود. %s" % (state, told[-300:]), state_en(state) + ": nothing was recorded, this piece is measured again"); return None
+    mid = st.median(m); cards = [c for c in cards if c]
+    return {"FPS": 1000 / st.mean(m), "1% Low": 1000 / st.mean(sorted(m)[-max(1, len(m) // 100):]), "فریم دیر در دقیقه": sum(x > 1.5 * mid for x in m) / sum(m) * 60000, 
             "کار ویندوز dwm (٪ هسته)": None if None in (d0, d1) else (d1 - d0) / dt * 100, "کار خود Lmonitor (٪ هسته)": None if None in (o0, o1) else (o1 - o0) / dt * 100, "GPU MHz": st.median(c[0] for c in cards) if cards else 0, "GPU ٪": st.median(c[1] for c in cards) if cards else 0, "GPU °C": st.median(c[2] for c in cards) if cards else 0}
 
 
@@ -119,7 +131,7 @@ UP = ("FPS", "1% Low", "GPU MHz")       # more is better
 
 def page(m, name, notes):
     base, keys, rows = m[STATES[0]], list(m[STATES[0]]), []
-    room = {"FPS": .5, "1% Low": 1.5, "فریم دیر در دقیقه": 3, "ناهمواری روی صفحه (٪)": 2, "کار ویندوز dwm (٪ هسته)": 1, "کار خود Lmonitor (٪ هسته)": .5, "GPU MHz": 60}; worse, lost = [], []
+    room = {"FPS": .5, "1% Low": 1.5, "فریم دیر در دقیقه": 3, "کار ویندوز dwm (٪ هسته)": 1, "کار خود Lmonitor (٪ هسته)": .5, "GPU MHz": 60}; worse, lost = [], []
     for q in keys:
         a, b = m["1.45"][q], m["1.44"][q]; judged = q in room and None not in (a, b); lost += [q] if q in room and not judged else []; bad = judged and (b - a if q in UP else a - b) > room[q]; good = judged and (a - b if q in UP else b - a) > room[q]
         worse += [q] if bad else []; rows.append("<tr><td>%s</td>%s<td>%s</td></tr>" % (html.escape(q), "".join("<td dir=ltr>%s</td>" % ("—" if m[s][q] is None else "%.1f" % m[s][q]) for s in STATES), "1.45 بدتر ❌️" if bad else "1.45 بهتر ✅️" if good else "برابر" if judged else "اندازه گرفته نشد" if q in room else ""))
@@ -153,7 +165,10 @@ def main():
         if ok and time.time() - since > 25:
             break
         time.sleep(2)
-    name = next(n for n, q in tasks() if q == game); say("بازی: " + name, "game: " + name); k.Beep(880, 250); res = {s: [] for s in STATES}
+    name = next(n for n, q in tasks() if q == game); say("بازی: " + name, "game: " + name); m, told = frames(game, 3)(); print(time.strftime("%H:%M:%S"), "trial: %d frames in 3 s, %s" % (len(m), told), file=log, flush=True)
+    if len(m) < 30:                                                        # said at once, not after minutes of standing still
+        say("ضبط فریم‌های این بازی ممکن نشد؛ آزمون شروع نشد. " + told, "the frames of this game cannot be recorded: not started"); box("ضبط فریم‌های این بازی ممکن نشد، پس آزمون شروع نشد. لازم نیست منتظر بمانی."); return
+    k.Beep(880, 250); res = {s: [] for s in STATES}
     for _ in range(ROUNDS):
         order = STATES[:]; random.shuffle(order)
         for s in order:

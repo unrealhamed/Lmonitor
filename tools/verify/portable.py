@@ -43,7 +43,7 @@ def main():
         bad.append("LmonitorCore.exe")
     if bad:
         print("the build does not hold this source:", bad[:8]); return 1
-    tests = os.path.join(OUT, "test"); os.makedirs(tests, exist_ok=True); shutil.copy2(os.path.join(ROOT, "native", "core", "real_game.py"), tests)
+    tests = os.path.join(OUT, "test"); os.makedirs(tests, exist_ok=True); [shutil.copy2(os.path.join(ROOT, "native", "core", f), tests) for f in ("real_game.py", "real_frames.exe")]      # (the exe: see the first lines of real_frames.cpp)
     open(os.path.join(OUT, "Real game check.cmd"), "w", encoding="ascii", newline="\r\n").write("""@echo off
 rem Close Lmonitor first, say Yes to Windows, open a game and stand still. Two beeps = over; the comparison opens by itself.
 net session >nul 2>&1 || (powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs" & exit /b)
