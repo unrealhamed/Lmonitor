@@ -9,7 +9,7 @@
 
 struct Buf {
     char* p = 0; size_t n = 0, cap = 0;
-    void need(size_t k) { if (n + k + 1 > cap) { cap = (n + k + 1) * 3 / 2 + 256; p = (char*)realloc(p, cap); } }
+    void need(size_t k) { if (n + k + 1 > cap) { size_t m = n + k + 1; cap = m + (m / 2 < 65536 ? m / 2 : 65536) + 256; p = (char*)realloc(p, cap); } }
     void add(const char* s, size_t k) { need(k); memcpy(p + n, s, k); n += k; p[n] = 0; }
     void add(const char* s) { add(s, strlen(s)); }
     void f(const char* fmt, ...) { need(512); va_list a; va_start(a, fmt); int k = vsnprintf(p + n, 512, fmt, a); va_end(a); if (k > 0) n += k < 511 ? k : 511; }
