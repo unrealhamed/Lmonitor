@@ -25,7 +25,7 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun info(): String = JSONObject().put("ver", BuildConfig.VERSION_NAME).put("model", Build.MODEL).put("pcs", store.pcs).put("timer", store.timer).put("notes", Notes.may(a)).put("sdk", Build.VERSION.SDK_INT).put("saver", a.saver()).toString()
     @JavascriptInterface fun keep(pcs: String) { store.pcs = JSONArray(pcs) }
     @JavascriptInterface fun post(id: Int, base: String, body: String) = pool.execute {
-        try { a.say("Shell.got", id, 200, Base64.encodeToString(Lan.post(a, base, Base64.decode(body, Base64.DEFAULT)), Base64.NO_WRAP)) } catch (e: Lan.Refused) { a.say("Shell.got", id, 403, if (e.old) "old" else "no") } catch (_: Lan.Away) { a.say("Shell.got", id, 0, "away") } catch (_: Exception) { a.say("Shell.got", id, 0, "net") }
+        try { a.say("Shell.got", id, 200, Base64.encodeToString(Lan.post(a, base, Base64.decode(body, Base64.DEFAULT)), Base64.NO_WRAP)) } catch (e: Lan.Refused) { a.say("Shell.got", id, 403, if (e.old) "old" else "no") } catch (_: Lan.Away) { a.say("Shell.got", id, 0, "away") } catch (_: Lan.Vpn) { a.say("Shell.got", id, 0, "vpn") } catch (_: Exception) { a.say("Shell.got", id, 0, "net") }
     }
     /** For the list of PCs: is it there, and what does it play? */
     @JavascriptInterface fun look(k: String) = pool.execute { val pc = store.pc(k) ?: return@execute; try { val n = talks.getOrPut(k + pc.base) { Talk(a, pc) }.ask("now", 2500).getJSONObject("now"); a.say("Shell.seen", k, JSONObject().put("game", n.opt("game")).put("fps", n.optJSONObject("fps")?.opt("now")).put("names", n.opt("name")).toString()) } catch (_: Exception) { a.say("Shell.seen", k, null) } }

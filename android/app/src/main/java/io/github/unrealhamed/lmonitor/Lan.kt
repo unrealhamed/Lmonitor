@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import org.json.JSONObject
 import java.io.IOException
+import java.net.DatagramSocket
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -14,12 +15,14 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.SocketFactory
 
 /** The only door to the network. It opens nothing but http://<private address>:<port>/ on the Wi-Fi (or cable) this phone is on, never over mobile data and never through a VPN. */
 object Lan {
     @Volatile private var kept: Network? = null
     class Refused(val old: Boolean) : IOException("refused")
     class Away : IOException("not on this Wi-Fi")
+    class Vpn : IOException("the VPN takes the home network too")
 
     fun number(ip: String): Int? { val p = ip.split("."); if (p.size != 4) return null; var v = 0; for (s in p) { val n = s.toIntOrNull() ?: return null; if (n !in 0..255 || s != n.toString()) return null; v = (v shl 8) or n }; return v }
     /** 10.x, 172.16 - 172.31 and 192.168.x: the addresses of home networks. */
@@ -33,9 +36,18 @@ object Lan {
         }
         if (got != kept) kept = got; return kept            // the same object each time: its connections are used again, not opened anew every second
     }
+    /**
+     * The way to [ip]: the Wi-Fi itself, or null = the usual way of this phone. With a VPN on, Android lets no app choose the Wi-Fi ("not permitted", at once), but most VPNs leave the home
+     * network alone. The phone is asked which of its addresses it would talk from (nothing is sent for that): only when that is the one it has on the Wi-Fi, the usual way is taken.
+     */
+    private fun way(c: Context, ip: String): Network? {
+        val n = network(c, ip) ?: throw Away(); try { DatagramSocket().use { n.bindSocket(it) }; return n } catch (_: IOException) {}
+        val from = try { DatagramSocket().use { it.connect(InetSocketAddress(ip, 9)); it.localAddress } } catch (_: Exception) { null }
+        if (from != null && c.getSystemService(ConnectivityManager::class.java).getLinkProperties(n)?.linkAddresses.orEmpty().any { it.address == from }) return null; throw Vpn()
+    }
     fun open(c: Context, base: String, path: String): HttpURLConnection {
-        val m = Regex("""http://(\d+\.\d+\.\d+\.\d+):(\d{2,5})""").matchEntire(base) ?: throw Away(); val n = network(c, m.groupValues[1]) ?: throw Away()
-        return (n.openConnection(URL(base + path), Proxy.NO_PROXY) as HttpURLConnection).apply { instanceFollowRedirects = false; useCaches = false; connectTimeout = 4000; readTimeout = 5000 }
+        val m = Regex("""http://(\d+\.\d+\.\d+\.\d+):(\d{2,5})""").matchEntire(base) ?: throw Away(); val n = way(c, m.groupValues[1]); val u = URL(base + path)
+        return ((n?.openConnection(u, Proxy.NO_PROXY) ?: u.openConnection(Proxy.NO_PROXY)) as HttpURLConnection).apply { instanceFollowRedirects = false; useCaches = false; connectTimeout = 4000; readTimeout = 5000 }
     }
     fun post(c: Context, base: String, body: ByteArray, readMs: Int = 5000): ByteArray {
         val h = open(c, base, "/api").apply { requestMethod = "POST"; doOutput = true; readTimeout = readMs; setFixedLengthStreamingMode(body.size); setRequestProperty("Content-Type", "application/octet-stream") }
@@ -47,11 +59,11 @@ object Lan {
 
     /** The PC has a new address (the router gave it another): it is looked for on this Wi-Fi, and only the one that knows this phone's key counts. */
     fun find(c: Context, pc: Pc): String? {
-        val ip = number(pc.ip) ?: return null; val net = network(c, pc.ip) ?: return null; val got = AtomicReference<String?>(null); val pool = Executors.newFixedThreadPool(32)
+        val ip = number(pc.ip) ?: return null; val to = way(c, pc.ip)?.socketFactory ?: SocketFactory.getDefault(); val got = AtomicReference<String?>(null); val pool = Executors.newFixedThreadPool(32)
         try {
             for (port in listOf(pc.port, 47600).distinct()) for (i in 1..254) pool.execute {
                 if (got.get() != null) return@execute; val v = (ip and 0xffffff00.toInt()) or i; val a = "${v ushr 24}.${(v ushr 16) and 255}.${(v ushr 8) and 255}.$i"; val base = "http://$a:$port"
-                try { net.socketFactory.createSocket().use { it.connect(InetSocketAddress(a, port), 500) }; Talk(c, pc, base).hello(); got.set(base) } catch (_: Exception) {}
+                try { to.createSocket().use { it.connect(InetSocketAddress(a, port), 500) }; Talk(c, pc, base).hello(); got.set(base) } catch (_: Exception) {}
             }
             pool.shutdown(); pool.awaitTermination(20, TimeUnit.SECONDS)
         } finally { pool.shutdownNow() }

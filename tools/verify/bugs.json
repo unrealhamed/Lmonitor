@@ -39,5 +39,6 @@
  ["Cut or overlapping texts", "pictures", "no text is cut"],
  ["A PC without an NVIDIA card was offered an error report", "hardware", "amd: nothing in the error log"],
  ["Settings and pages that fail in the real window", "settings", "every setting changed"],
- ["The QR code was mirrored in Persian", "pictures", "the QR codes are whole"]
+ ["The QR code was mirrored in Persian", "pictures", "the QR codes are whole"],
+ ["The app on the phone said at once that the PC does not answer while a VPN was on", "android", "VPN on: it pairs all the same"]
 ]

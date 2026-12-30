@@ -24,7 +24,7 @@ object Updater {
             if (n != size || sum.digest().joinToString("") { "%02x".format(it) } != sha) throw IllegalStateException("sum")
             val p = a.packageManager.getPackageArchiveInfo(f.path, 0); if (p == null || p.packageName != a.packageName || p.versionName != ver) throw IllegalStateException("file")
             tell(a, "get", size, size); install(a)
-        } catch (e: Exception) { f.delete(); tell(a, "failed", why = if (e is IllegalStateException) e.message ?: "" else if (e is Lan.Away) "away" else "net") }
+        } catch (e: Exception) { f.delete(); tell(a, "failed", why = if (e is IllegalStateException) e.message ?: "" else if (e is Lan.Away) "away" else if (e is Lan.Vpn) "vpn" else "net") }
     }
     fun install(a: MainActivity) {
         val f = file(a); if (!f.exists()) { tell(a, "failed", why = "net"); return }

@@ -9,7 +9,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from droid import APP, ROOT, Droid, Pc, json, qr  # noqa: E402
+from droid import APP, ROOT, Droid, Pc, json, qr, vpn_apk  # noqa: E402
 import build_app  # noqa: E402
 
 OUT = os.path.join(ROOT, "_verify", "android")
@@ -127,6 +127,42 @@ def off(d, out):
         pc.say("phone_ask.json", {"revoke": pc.state()["phones"][0]["id"]})
         say("access taken away: said, and gone from the list", d.until("Shell.screen === 'failed' && !Shell.pcs.length && app.textContent.includes(T('removed'))", 12))
     finally:
+        pc.end()
+
+
+def vpn(d, out):
+    """A VPN on the phone. Android lets no app choose the Wi-Fi itself then; most VPNs still leave the home network alone, and the browser gets through there. So must the app."""
+    d.install(apk())
+    print("     ", d.run("install", "-r", vpn_apk()).strip()[-60:], flush=True)
+    d.sh("appops set test.vpn ACTIVATE_VPN allow")
+    pc = Pc()
+
+    def turn(how):
+        d.sh(f"am start -W -n test.vpn/.Go {how}")
+        time.sleep(2)
+        return "10.77.0.2" in d.sh("ip addr")
+    try:
+        fresh(d)
+        say("the test's VPN is on, the home network left alone", turn("--ez lan true"))
+        d.open()
+        d.js("Shell.welcome()")
+        say("VPN on: it pairs all the same", pair(d, pc))
+        d.shot(os.path.join(out, "vpn-pairs.png"))
+        say("VPN on: the numbers come", go_on(d) and d.until("!!now && !!view", 15))
+        d.sh("input keyevent 3")
+        say("VPN on: the light connection while the app is closed", (time.sleep(4), d.watching())[1])
+        say("a VPN that takes everything is on", turn(""))
+        fresh(d)
+        d.js("Shell.welcome()")
+        say("... then nothing goes into the VPN, and the page says it is the VPN", not pair(d, pc) and "VPN" in d.js("document.querySelector('h1').innerText"))
+        d.shot(os.path.join(out, "vpn-blocks.png"))
+        turn("--ez off true")
+        d.open()
+        d.js("Shell.welcome()")
+        say("VPN off again: it pairs", pair(d, pc))
+    finally:
+        turn("--ez off true")
+        d.run("uninstall", "test.vpn")
         pc.end()
 
 
@@ -375,7 +411,7 @@ def battery(d, out, secs=300):
         pc.end()
 
 
-PARTS = {"flow": flow, "off": off, "alerts": alerts, "update": update, "looks": looks, "cost": cost, "battery": battery}
+PARTS = {"flow": flow, "off": off, "vpn": vpn, "alerts": alerts, "update": update, "looks": looks, "cost": cost, "battery": battery}
 
 
 def main():

@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests")]
@@ -153,6 +154,31 @@ class Droid:
     def end(self):
         if self.mine:
             self.run("emu", "kill")
+
+
+def vpn_apk():
+    """The small VPN for the tests (tools/verify/vpn), made with the SDK's own tools."""
+    src, out = os.path.join(ROOT, "tools", "verify", "vpn"), os.path.join(ROOT, "_verify", "apk", "vpn")
+    apk = os.path.join(out, "vpn.apk")
+    if os.path.exists(apk) and os.path.getmtime(apk) > max(os.path.getmtime(os.path.join(src, f)) for f in os.listdir(src)):
+        return apk
+    os.makedirs(out, exist_ok=True)
+    bt, jar = os.path.join(build_app.HOME, "sdk", "build-tools", "36.0.0"), os.path.join(build_app.HOME, "sdk", "platforms", "android-36", "android.jar")
+    java, key = os.path.join(build_app.HOME, "jdk", "bin"), os.path.join(out, "test.jks")
+    if not os.path.exists(key):
+        subprocess.run([os.path.join(java, "keytool.exe"), "-genkeypair", "-keystore", key, "-storepass", "testtest", "-alias", "t", "-keyalg", "RSA", "-validity", "9999", "-dname", "CN=Test"], check=True, capture_output=True, creationflags=HIDE)
+    raw = os.path.join(out, "raw.apk")
+    for c in ([os.path.join(java, "javac.exe"), "-source", "11", "-target", "11", "-cp", jar, "-d", out, os.path.join(src, "Vpn.java"), os.path.join(src, "Go.java")],
+              [os.path.join(java, "java.exe"), "-cp", os.path.join(bt, "lib", "d8.jar"), "com.android.tools.r8.D8", "--lib", jar, "--min-api", "33", "--output", out, os.path.join(out, "test", "vpn", "Vpn.class"), os.path.join(out, "test", "vpn", "Go.class")],
+              [os.path.join(bt, "aapt2.exe"), "link", "-I", jar, "--manifest", os.path.join(src, "AndroidManifest.xml"), "-o", raw]):
+        r = subprocess.run(c, capture_output=True, text=True, creationflags=HIDE)
+        if r.returncode:
+            raise RuntimeError((r.stdout + r.stderr)[-600:])
+    with zipfile.ZipFile(raw, "a") as z:
+        z.write(os.path.join(out, "classes.dex"), "classes.dex")
+    subprocess.run([os.path.join(bt, "zipalign.exe"), "-f", "4", raw, apk], check=True, creationflags=HIDE)
+    subprocess.run([os.path.join(java, "java.exe"), "-jar", os.path.join(bt, "lib", "apksigner.jar"), "sign", "--ks", key, "--ks-pass", "pass:testtest", apk], check=True, creationflags=HIDE)
+    return apk
 
 
 class Pc:
