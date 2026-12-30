@@ -16,7 +16,7 @@ class Name(unittest.TestCase):
         import winreg
         real = winreg.QueryValueEx
         with mock.patch.object(winreg, "QueryValueEx", lambda k, n: ("AMD Ryzen(TM) 7 5800H ", 1) if n == "ProcessorNameString" else real(k, n)):
-            i = SystemInfo(mock.MagicMock(), mock.MagicMock()); i.get()
+            i = SystemInfo(mock.MagicMock(), mock.MagicMock()); i._windows()
             self.assertEqual(i.cpu_registry, "AMD Ryzen 7 5800H")
 
 
