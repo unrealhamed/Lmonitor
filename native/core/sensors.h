@@ -40,7 +40,7 @@ struct Frames {
         DWORD pid; double last, second, dxgi; Chain ch[CHAINS]; unsigned long long main; bool has;
         Shot ring[RING]; int head, kept; unsigned count, sync_on, sync_n; double total; unsigned hist[BINS];
     } prog[PROGS] = {};
-    CRITICAL_SECTION cs; double freq = 1; TRACEHANDLE session = 0, trace = 0; bool on = false; unsigned error = 0; unsigned long long events = 0;
+    CRITICAL_SECTION cs; double freq = 1; TRACEHANDLE session = 0, trace = 0; bool on = false; unsigned error = 0; unsigned long long events = 0; double heard = 0;      // heard: the newest moment Windows told anything about, of any program
     DWORD target = 0;                           // the program whose frames the bar shows
     struct Props { EVENT_TRACE_PROPERTIES p; wchar_t name[64]; };
     static const wchar_t* name() { return L"LmonitorCoreFrames"; }
@@ -48,7 +48,7 @@ struct Frames {
     Prog* find(DWORD pid) { for (auto& p : prog) if (p.pid == pid && pid) return &p; return 0; }
     // one picture was handed over. dxgi: the game's own call (what PresentMon measures); else the graphics kernel's queue (Vulkan, OpenGL ...)
     void present(DWORD pid, unsigned long long id, double t, bool dxgi, int sync) {
-        EnterCriticalSection(&cs);
+        EnterCriticalSection(&cs); if (t > heard) heard = t;
         Prog* p = find(pid);
         if (!p) {
             p = &prog[0]; for (auto& x : prog) if (x.last < p->last) p = &x;
@@ -125,7 +125,9 @@ struct Frames {
             }
             // stuck on a picture: the number falls at once. Only as far as Windows' word reaches: when this program itself had to wait, or nothing asks for
             // the frames (they come once a second then), the newest one is old without the game being slow - the bar said 8 FPS in a game that drew 60.
-            double known = on && session ? asked && now - asked < 1 ? sure : now - 1.5 : now; if (known - newest > 0.5) sum += (known - newest) * 1000;
+            // Asked is not answered: Windows' word itself can come late (right after the start, a busy moment of the game; 2026-12-30: 20 FPS in a game that drew 60).
+            // So the word reaches as far as the newest picture of ANY program, or, when nobody at all is heard of, to 1.5 s ago.
+            double known = on && session ? fmax(asked && now - asked < 1 ? fmin(sure, heard) : 0, now - 1.5) : now; if (known - newest > 0.5) sum += (known - newest) * 1000;
             fps = 1000.0 * n / sum; ms = sum / n; if (all > 0) avg = 1000.0 * m / all;
             if (m >= 30) {                                                // the slowest 1 % are above it
                 int k = m / 100 + 1; if (k > 63) k = 63; int have = 0;

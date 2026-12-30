@@ -13,9 +13,10 @@ int main(int argc, char** argv) {
         static Kinds k; strcpy(b, "Application,ProcessID,SwapChainAddress,PresentMode,CPUStartQPCTimeInMs,FrameType,MsPCLatency"); Kinds::line(&k, b); for (int i = 0; i < 100; ++i) { snprintf(b, 400, "g.exe,5,0x1,%s,%.3f,%s,%s", i < 90 ? "Hardware Composed: Independent Flip" : "Composed: Flip", 1000 + i * 8.0, i % 2 ? "NVIDIA DLSS-FG" : "Application", i % 2 ? "NA" : "31.5"); Kinds::line(&k, b); }
         double gen, rf, la; static float w[1024]; int n = k.take(gen, rf, la, w); printf("gen %.2f rendered %.1f latency %.1f n %d first %.1f | %s %d, %s %d\n", gen, rf, la, n, w[0], k.mode[0].name, k.mode[0].n, k.mode[1].name, k.mode[1].n); n = k.take(gen, rf, la, w); printf("empty %d %d\n", n, isnan(gen)); return 0;
     }
-    if (argc == 2 && *argv[1] == 'w') {         // check.exe wait: 60 FPS, the newest picture 1.2 s old. This program had to wait / the game is stuck / nobody asks for the frames
+    if (argc == 2 && *argv[1] == 'w') {         // check.exe wait: 60 FPS, the newest picture 1.2 s old. This program had to wait / Windows' word is late / the game is stuck (another program is heard of) / nobody asks for the frames
         static Frames w; w.init(); double t = secs() - 1.2, f, a, l, m; for (int i = 120; i-- > 0;) w.present(9, 1, t - i / 60.0, true, 0); w.on = true; w.session = 1;
-        w.asked = secs(); w.sure = t; w.read(9, f, a, l, m); printf("%.0f ", f); w.sure = secs() - .1; w.read(9, f, a, l, m); printf("%.0f ", f); w.asked = 0; w.read(9, f, a, l, m); printf("%.0f\n", f); return 0;
+        w.asked = secs(); w.sure = t; w.read(9, f, a, l, m); printf("%.0f ", f); w.sure = secs() - .1; w.read(9, f, a, l, m); printf("%.0f ", f); w.present(5, 2, secs() - .05, true, 0); w.sure = secs() - .1; w.read(9, f, a, l, m); printf("%.0f ", f); w.asked = 0; w.read(9, f, a, l, m); printf("%.0f ", f);
+        static Frames q; q.init(); t = secs() - 3.5; for (int i = 120; i-- > 0;) q.present(9, 1, t - i / 60.0, true, 0); q.on = true; q.session = 1; q.asked = secs(); q.sure = secs() - .1; q.read(9, f, a, l, m); printf("%.0f\n", f); return 0;      // silent for long: the game stands, whoever else is heard of
     }
     if (argc > 3) {                             // check.exe flip|next FILE GAME: the settings after the overlay's key
         wchar_t p[MAX_PATH], g[MAX_PATH]; MultiByteToWideChar(CP_UTF8, 0, argv[2], -1, p, MAX_PATH); MultiByteToWideChar(CP_UTF8, 0, argv[3], -1, g, MAX_PATH); FILE* f = _wfopen(p, L"rb"); static char ln[200000]; Buf b;

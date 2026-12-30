@@ -326,7 +326,7 @@ class SystemInfo:
                     winreg.HKEY_LOCAL_MACHINE,
                     r"HARDWARE\DESCRIPTION\System\CentralProcessor\0")
                 self.cpu_registry = str(
-                    winreg.QueryValueEx(cpu, "ProcessorNameString")[0]).strip()
+                    winreg.QueryValueEx(cpu, "ProcessorNameString")[0]).replace("(R)", "").replace("(TM)", "").strip()      # as the sensor library writes it: one name on every page
             except OSError:
                 pass
         except ImportError:

@@ -368,7 +368,7 @@ def inventory(timeout=25):
 def _cpu_registry():
     try:
         from lmonitor.hardware.intro_info import _reg
-        return str(_reg(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", ("ProcessorNameString",)).get("ProcessorNameString") or "")
+        return str(_reg(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", ("ProcessorNameString",)).get("ProcessorNameString") or "").replace("(R)", "").replace("(TM)", "")
     except Exception:
         return ""
 
