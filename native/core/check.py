@@ -44,13 +44,17 @@ ok = zlib.decompress(packed) == plain
 bad += not ok
 print("packing: %d -> %d bytes, Python's own %d: %s" % (len(plain), len(packed), len(zlib.compress(plain)), "same content" if ok else "BROKEN"))
 
-waited, late, stuck, unasked, silent = (int(x) for x in subprocess.run([os.path.join(HERE, "check.exe"), "wait"], cwd=HERE, capture_output=True, text=True, check=True).stdout.split())
+waited, late, stuck, unasked, silent, gap1, n1, gap2, n2 = (int(x) for x in subprocess.run([os.path.join(HERE, "check.exe"), "wait"], cwd=HERE, capture_output=True, text=True, check=True).stdout.split())
 ok = 59 <= waited <= 61 and stuck < 15 and 59 <= unasked <= 61
 bad += not ok
 print("an old picture: this program waited %d FPS, the game is stuck %d FPS, nobody asked %d FPS: %s" % (waited, stuck, unasked, "right" if ok else "WRONG"))
 ok = 59 <= late <= 61 and silent < 15
 bad += not ok
 print("Windows' word comes late: %d FPS, no word for seconds %d FPS: %s" % (late, silent, "right" if ok else "WRONG"))
+
+ok = gap1 <= 20 and 236 <= n1 <= 240 and gap2 <= 250 and 222 <= n2 <= 240
+bad += not ok
+print("two ways to a picture: a stray call leaves %d ms uncounted (%d of 239 frames), a way that stops %d ms (%d): %s" % (gap1, n1, gap2, n2, "right" if ok else "WRONG"))
 
 # the overlay's key and the key of the next look, on 400 made-up settings: the same file afterwards?
 import copy, random, tempfile

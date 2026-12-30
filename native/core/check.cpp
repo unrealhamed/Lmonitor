@@ -16,7 +16,16 @@ int main(int argc, char** argv) {
     if (argc == 2 && *argv[1] == 'w') {         // check.exe wait: 60 FPS, the newest picture 1.2 s old. This program had to wait / Windows' word is late / the game is stuck (another program is heard of) / nobody asks for the frames
         static Frames w; w.init(); double t = secs() - 1.2, f, a, l, m; for (int i = 120; i-- > 0;) w.present(9, 1, t - i / 60.0, true, 0); w.on = true; w.session = 1;
         w.asked = secs(); w.sure = t; w.read(9, f, a, l, m); printf("%.0f ", f); w.sure = secs() - .1; w.read(9, f, a, l, m); printf("%.0f ", f); w.present(5, 2, secs() - .05, true, 0); w.sure = secs() - .1; w.read(9, f, a, l, m); printf("%.0f ", f); w.asked = 0; w.read(9, f, a, l, m); printf("%.0f ", f);
-        static Frames q; q.init(); t = secs() - 3.5; for (int i = 120; i-- > 0;) q.present(9, 1, t - i / 60.0, true, 0); q.on = true; q.session = 1; q.asked = secs(); q.sure = secs() - .1; q.read(9, f, a, l, m); printf("%.0f\n", f); return 0;      // silent for long: the game stands, whoever else is heard of
+        static Frames q; q.init(); t = secs() - 3.5; for (int i = 120; i-- > 0;) q.present(9, 1, t - i / 60.0, true, 0); q.on = true; q.session = 1; q.asked = secs(); q.sure = secs() - .1; q.read(9, f, a, l, m); printf("%.0f ", f);      // silent for long: the game stands
+        // both ways at once for 4 s at 60 FPS. One stray call of the game's own way / it comes steadily from 1 s on and stops at 3 s: never fewer or more than 60, and every picture once
+        for (int way = 0; way < 2; ++way) {
+            static Frames b[2]; Frames& z = b[way]; z.init(); double low = 999, top = 0; t = secs() - 4; for (int i = 0; i < 240; ++i) {
+                double at = t + i / 60.0; if (way ? i >= 60 && i < 180 : i == 100) z.present(9, 1, at - .002, true, 0); z.present(9, 7, at, false, -1);
+                if (i > 30) { z.on = false; Frames::Prog* p = z.find(9); double newest = p->ring[(p->head - 1 + Frames::RING) % Frames::RING].t; if (at - newest > top) top = at - newest; }
+            }
+            Frames::Totals o; z.totals(9, o); printf("%.0f %u ", top * 1000, o.count); (void)low;
+        }
+        printf("\n"); return 0;
     }
     if (argc > 3) {                             // check.exe flip|next FILE GAME: the settings after the overlay's key
         wchar_t p[MAX_PATH], g[MAX_PATH]; MultiByteToWideChar(CP_UTF8, 0, argv[2], -1, p, MAX_PATH); MultiByteToWideChar(CP_UTF8, 0, argv[3], -1, g, MAX_PATH); FILE* f = _wfopen(p, L"rb"); static char ln[200000]; Buf b;

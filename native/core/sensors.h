@@ -35,9 +35,9 @@ struct EventIds { BOOLEAN in; UCHAR reserved; USHORT count; USHORT ids[1]; };   
 struct Frames {
     static const int RING = 4096, BINS = 4001, PROGS = 12, CHAINS = 6;
     struct Shot { double t; float ms; };
-    struct Chain { unsigned long long id; double last; int n; };
+    struct Chain { unsigned long long id; double last; int n; bool dxgi; };
     struct Prog {
-        DWORD pid; double last, second, dxgi; Chain ch[CHAINS]; unsigned long long main; bool has;
+        DWORD pid; double last, second; Chain ch[CHAINS]; unsigned long long main; bool has, own;      // own: the counted chain is the game's own call
         Shot ring[RING]; int head, kept; unsigned count, sync_on, sync_n; double total; unsigned hist[BINS];
     } prog[PROGS] = {};
     CRITICAL_SECTION cs; double freq = 1; TRACEHANDLE session = 0, trace = 0; bool on = false; unsigned error = 0; unsigned long long events = 0; double heard = 0;      // heard: the newest moment Windows told anything about, of any program
@@ -54,20 +54,24 @@ struct Frames {
             p = &prog[0]; for (auto& x : prog) if (x.last < p->last) p = &x;
             memset(p, 0, sizeof *p); p->pid = pid;
         }
-        if (dxgi) { if (!p->dxgi) { p->has = false; memset(p->ch, 0, sizeof p->ch); } p->dxgi = t; }
-        else if (p->dxgi && t - p->dxgi < 2) { LeaveCriticalSection(&cs); return; }      // the same picture a second time
+        // Windows may tell of the same picture twice, by both ways: each is a chain of its own and only one is counted. The game's own call is taken as soon as it comes
+        // steadily: a single one of it once made the core deaf to the other way for two seconds (20, 8, 5 FPS on the bar in a game that drew 60, 2026-12-30).
         Chain* c = 0; Chain* old = &p->ch[0];
-        for (auto& x : p->ch) { if (x.last && x.id == id) { c = &x; break; } if (x.last < old->last) old = &x; }
-        if (!c) { c = old; c->id = id; c->last = 0; c->n = 0; }
+        for (auto& x : p->ch) { if (x.last && x.id == id && x.dxgi == dxgi) { c = &x; break; } if (x.last < old->last) old = &x; }
+        if (!c) { c = old; c->id = id; c->last = 0; c->n = 0; c->dxgi = dxgi; }
         double ms = c->last ? (t - c->last) * 1000 : -1; c->last = t; p->last = t;
         if (t - p->second >= 1) {               // the numbers follow the chain with the most pictures in the last second
-            Chain* b = 0; for (auto& x : p->ch) if (x.n && (!b || x.n > b->n)) b = &x;
-            if (b) { p->main = b->id; p->has = true; }
+            Chain *b = 0, *g = 0; for (auto& x : p->ch) if (x.n) { if (!b || x.n > b->n) b = &x; if (x.dxgi && (!g || x.n > g->n)) g = &x; }
+            if (g && g->n >= 5 && g->n * 5 >= b->n && t - g->last < .3) b = g;
+            if (b) { p->main = b->id; p->own = b->dxgi; p->has = true; }
             for (auto& x : p->ch) x.n = 0;
             p->second = t;
         }
-        ++c->n; if (!p->has) { p->main = id; p->has = true; }
-        if (id == p->main && ms > 0 && !(p->count == 0 && ms > 250)) {
+        ++c->n; if (!p->has) { p->main = id; p->own = dxgi; p->has = true; }
+        else if (c->n >= 3 && (id != p->main || dxgi != p->own)) {      // the counted chain fell silent and this one goes on: not a whole second is waited
+            Chain* m = 0; for (auto& x : p->ch) if (x.last && x.id == p->main && x.dxgi == p->own) m = &x; if (!m || t - m->last > .15 + 3 * ms / 1000) { p->main = id; p->own = dxgi; }
+        }
+        if (id == p->main && dxgi == p->own && ms > 0 && !(p->count == 0 && ms > 250)) {
             if (ms > 5000) p->kept = 0;         // it did not draw for seconds: a pause, no frame time
             else { p->ring[p->head] = {t, (float)ms}; p->head = (p->head + 1) % RING; if (p->kept < RING) ++p->kept; }
             ++p->hist[ms * 4 < BINS - 1 ? int(ms * 4) : BINS - 1]; ++p->count; p->total += ms;
