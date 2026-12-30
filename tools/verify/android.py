@@ -46,7 +46,10 @@ def pair(d, pc, shots=None):
     if shots:
         d.shot(shots)
     d.js("LmNative.proof(%s)" % json.dumps(qr(pc.code())))
-    return d.until("Shell.screen==='named'", 15)
+    if d.until("Shell.screen==='named'", 15):
+        return True
+    print("      not paired:", d.js("Shell.screen + ' | ' + document.body.innerText.slice(0, 300)").replace("\n", " / "), "|", {k: d.js(k) for k in ("Shell.base", "location.href")}, flush=True)
+    return False
 
 
 def go_on(d):
@@ -93,6 +96,8 @@ def flow(d, out):
         time.sleep(0.5)
         say("night: pure black, low light", d.js("css('--bg0')") in ("#000", "#000000") and "0.04" in d.sh("dumpsys window windows | grep sbrt"))
         d.js("setOpt('night', false)")
+        time.sleep(0.6)
+        say("behind the settings nothing is drawn", d.js("""(async()=>{const d = CanvasRenderingContext2D.prototype.clearRect; let n = 0; CanvasRenderingContext2D.prototype.clearRect = function (...a) { ++n; return d.apply(this, a) }; await new Promise(r => setTimeout(r, 1000)); CanvasRenderingContext2D.prototype.clearRect = d; return n})()""") == 0)
         d.js("More.close(); openGlance(true)")
         time.sleep(0.8)
         say("the second screen stays on, with the clock", "KEEP_SCREEN_ON" in d.sh("dumpsys window windows | grep -A12 lmonitor/ | grep fl=") and not d.js("glance.e.querySelector('.hour').hidden"))
@@ -131,7 +136,8 @@ def alerts(d, out):
     pc = Pc()
     try:
         d.js("Shell.welcome()")
-        say("paired", pair(d, pc) and go_on(d) and d.until("Shell.armed !== ''", 15))
+        on = pair(d, pc) and go_on(d)
+        say("paired", on and d.until("Shell.armed !== ''", 15), on and d.js("[Shell.screen, Shell.armed, JSON.stringify(now && [now.game, now.rec, now.live]), document.body.innerText.slice(0, 200)]"))
         d.sh("cmd notification cancel_all; input keyevent 3")
         time.sleep(2.5)
         say("closed during a game: the light connection is there", d.watching())
@@ -346,12 +352,11 @@ def battery(d, out, secs=300):
     try:
         d.js("Shell.welcome()")
         say("paired", pair(d, pc) and go_on(d) and d.until("Shell.armed !== ''", 15))
-        uid = d.sh(f"pm list packages -U {APP}").split("uid:")[1].split()[0]
 
         def now():
             st = d.sh("cat /proc/$(pidof %s)/stat" % APP).rsplit(") ", 1)[1].split()
-            b = d.sh("dumpsys netstats --uid --full --poll")           # (printed as it is: the buckets of this app)
-            net = sum(int(x) + int(y) for blk in b.split("ident=")[1:] if f"uid={uid} " in blk for x, y in re.findall(r"rb=(\d+) rp=\d+ tb=(\d+)", blk))
+            w = d.sh("cat /proc/net/dev | grep wlan0").split()                      # (the whole phone: nothing else uses this Wi-Fi)
+            net = int(w[1]) + int(w[9])
             return (int(st[11]) + int(st[12])) / 100, net
         for name, secs_ in (("open on the home page", 60), ("closed during a game", secs)):
             if name.startswith("closed"):
@@ -362,7 +367,7 @@ def battery(d, out, secs=300):
             time.sleep(secs_)
             (b, m), t = now(), time.time() - t
             print(f"      {name}: processor {b - a:.2f} s in {t:.0f} s ({100 * (b - a) / t:.2f} % of one core), {(m - n) / 1024:.1f} KB", flush=True)
-        w = [ln.strip() for ln in d.sh(f"dumpsys batterystats --charged {APP}").splitlines() if re.search(r"Wake lock|mAh|Computed drain", ln)]
+        w = [ln.strip() for ln in d.sh(f"dumpsys batterystats --charged {APP}").splitlines() if re.search(r"Wake lock .*realtime|Wake lock lmonitor", ln)]
         print("      " + "\n      ".join(w[:12]), flush=True)
         say("the connection is still there", d.watching())
     finally:

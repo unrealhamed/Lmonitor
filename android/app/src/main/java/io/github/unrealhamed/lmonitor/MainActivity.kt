@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
     fun say(f: String, vararg a: Any?) = runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.Shell&&$f(${a.joinToString(",") { q(it) }})", null) }
     private fun q(v: Any?): String = when (v) { null -> "null"; is String -> JSONObject.quote(v).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"); else -> v.toString() }
 
+    fun saver() = getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
     fun look(light: Boolean, bg: String) = runOnUiThread { WindowInsetsControllerCompat(window, box).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }; try { box.setBackgroundColor(Color.parseColor(bg)) } catch (_: Exception) {} }
     fun awake(on: Boolean) = runOnUiThread { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); WindowInsetsControllerCompat(window, box).apply { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; if (on) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars()) } }
     fun dim(on: Boolean) = runOnUiThread { window.attributes = window.attributes.apply { screenBrightness = if (on) 0.04f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }
@@ -84,7 +85,7 @@ class MainActivity : ComponentActivity() {
     fun stopScan() = runOnUiThread { scanner?.let { it.end(); box.removeView(it.view) }; scanner = null }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i) }
-    override fun onResume() { super.onResume(); Updater.shown = this; if (::web.isInitialized) { web.onResume(); say("Shell.shown", Notes.may(this)); Updater.kept(this) } }
+    override fun onResume() { super.onResume(); Updater.shown = this; if (::web.isInitialized) { web.onResume(); say("Shell.shown", Notes.may(this), saver()); Updater.kept(this) } }
     override fun onPause() { super.onPause(); Updater.shown = null }
     // open: the page asks for itself. Closed: the service asks, and only while something is armed
     override fun onStart() { super.onStart(); WatchService.stop(this) }

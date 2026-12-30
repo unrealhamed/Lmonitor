@@ -52,7 +52,7 @@ const alerts = Object.assign({heat: true, drop: true, unplug: false}, store.get(
 const theme = () => ({light, fa, accent: css("--acc")})
 const ACC = {blue: ["#5B8DEF", "#2C5FDB"], violet: ["#A594F0", "#7B68CF"], pink: ["#F0879C", "#D65A75"], orange: ["#E8946B", "#C7663F"], mint: ["#4FD1B0", "#17A084"], slate: ["#5FAFC0", "#256F82"]}
 function dress() {                              // language, light / dark and accent are those of the app
-    const f = now ? now.fa : fa, l = Opt.night ? false : !Opt.sync ? Opt.light : now ? !now.dark : store.get("light", false), a = !Opt.sync ? Opt.accent : now ? now.accent : store.get("accent", "blue"), tag = [f, l, a, Opt.night].join(); calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(now && now.calm); root.classList.toggle("night", Opt.night); root.classList.toggle("calm", calm)
+    const f = now ? now.fa : fa, l = Opt.night ? false : !Opt.sync ? Opt.light : now ? !now.dark : store.get("light", false), a = !Opt.sync ? Opt.accent : now ? now.accent : store.get("accent", "blue"), tag = [f, l, a, Opt.night].join(); calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(now && now.calm) || !!(window.Shell && Shell.saver); root.classList.toggle("night", Opt.night); root.classList.toggle("calm", calm)
     const hw = mapData && mapData.hw, brand = s => /intel/i.test(s) ? "intel" : /nvidia/i.test(s) ? "nvidia" : /amd|ryzen|radeon/i.test(s) ? "amd" : "", c = hw && hw.cpu ? brand(hw.cpu.name) : "", g = hw && hw.gpu ? brand(hw.gpu.vendor || hw.gpu.name) : ""
     const all = tag + c + g; if (all === dress.was) return false; dress.was = all; for (const k in colours) delete colours[k]
     root.dataset.cpu = c; root.dataset.gpu = g; if (c && c === g) root.dataset.same = "1"; else delete root.dataset.same
@@ -345,7 +345,7 @@ function loop(t) {
     if (calm && !(pcMap && pcMap.way)) return; if (busy_) raf = requestAnimationFrame(loop); else idle = setTimeout(() => { idle = 0; raf = requestAnimationFrame(loop) }, 20)
 }
 function draw(dt, t) {
-    glide(t); if (!now || !view || document.hidden) return; if (Peek.c) Peek.c.draw(head(), t, calm); if (glance) { if (glance.beat && !calm) glance.beat(dt, t); return } const h = head(); for (const c of view.charts || []) c.draw(h, t, calm)
+    glide(t); if (!now || !view || document.hidden) return; if (Peek.c) Peek.c.draw(head(), t, calm); if (More.e) return; if (glance) { if (glance.beat && !calm) glance.beat(dt, t); return } const h = head(); for (const c of view.charts || []) c.draw(h, t, calm)
     if (!calm) { if (view.beat) view.beat(dt, t); if (t - drift > 64 && bar) { drift = t; const [a, w, b] = bar.lights, s = Math.sin(t / 5700), c = Math.cos(t / 7000); a.style.transform = w.style.transform = `translate3d(${(-14 + 14 * s).toFixed(2)}%,${(12 + 12 * c).toFixed(2)}%,0)`; b.style.transform = `translate3d(${(16 - 16 * c).toFixed(2)}%,${(-10 - 10 * s).toFixed(2)}%,0)` } }
     if (pcMap && (!calm || pcMap.way)) { const b = pcMap.host.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) pcMap.beat(dt) }
 }

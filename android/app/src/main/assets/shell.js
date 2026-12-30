@@ -26,7 +26,7 @@ const Shell = window.Shell = {
 
     // ---- the start
     begin() {
-        this.info = JSON.parse(LmNative.info()); this.pcs = this.info.pcs; this.timerAt = this.info.timer; this.notesOn = this.info.notes; root.classList.add("shell"); dress(); this.look(Opt); this.alerts(); addEventListener("online", () => poke())
+        this.info = JSON.parse(LmNative.info()); this.pcs = this.info.pcs; this.timerAt = this.info.timer; this.notesOn = this.info.notes; this.saver = this.info.saver; root.classList.add("shell"); dress(); this.look(Opt); this.alerts(); addEventListener("online", () => poke())
         const k = store.get("at", ""), p = this.pcs.find(q => q.k === k) || this.pcs[0]; if (!p) return store.get("intro", false) ? this.welcome() : this.intro(0); this.enter(p)
     },
     enter(p) { this.at = p.k; store.set("at", p.k); this.base = `http://${p.ip}:${p.port}`; Link.take(p.k); this.screen = ""; full(T("connecting"), un(this.called(p)), "", true, this.mine()); dead = false; tick() },
@@ -104,7 +104,7 @@ const Shell = window.Shell = {
     worth(live) { const w = LmMask(); return !!((live & 1) && (w & 215) || (live & 2) && (w & 8) || (live & 4) && (w & 16) || (live & 8) && (w & 32)) },
     tellArmed(on, es) { const s = on ? this.at + es : ""; if (s === this.armed) return; this.armed = s; LmNative.armed(this.at || "", !!on, es || 0) },
     notes(ok) { this.notesOn = ok; More.again() },
-    shown(ok) { this.notesOn = ok; const t = JSON.parse(LmNative.info()).timer; if (t !== this.timerAt) this.timerAt = t; if (this.allowing) { this.allowing = false; LmNative.install() } More.again() },
+    shown(ok, saver) { this.notesOn = ok; if (saver !== this.saver) { this.saver = saver; dress(); poke() } const t = JSON.parse(LmNative.info()).timer; if (t !== this.timerAt) this.timerAt = t; if (this.allowing) { this.allowing = false; LmNative.install() } More.again() },
     left() { return this.timerAt > Date.now() ? Math.max(1, Math.ceil((this.timerAt - Date.now()) / 60000)) : 0 },
     rang() { this.timerAt = 0; if (!document.hidden) { alarm("⏱ " + T("timerEnd")); More.again() } },
     settings(small, again) {                    // the rows only the app has: they go into "Alerts and reminders"

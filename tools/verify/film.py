@@ -1,4 +1,4 @@
-"""A short film of the app on the emulator: scan, connect, the tabs, an alert while it is closed, the required update.   python tools/verify/film.py [out.mp4]"""
+"""A short film of the app on the emulator: scan, connect, the tabs, an alert while it is closed, the required update.   python tools/verify/film.py [out.mp4] [two: only the second half again]"""
 import os
 import shutil
 import subprocess
@@ -29,6 +29,7 @@ class Reel:
 
 
 def scan(d, pc):
+    d.until("!!document.querySelector('.btn.pri')", 5)
     d.js("document.querySelector('.btn.pri').click()")
     d.until("Shell.torch && !Shell.torch.style.visibility", 12)
     time.sleep(2)
@@ -41,7 +42,9 @@ def main():
     pc = Pc(full=True, language="fa", ui_mode="dark")
     reels = []
     try:
-        for ver in (now, old):
+        if "two" in sys.argv:
+            reels.append(os.path.join(OUT, "one.mp4"))
+        for ver in (now, old)["two" in sys.argv:]:
             d.run("uninstall", APP)
             d.install(ver)
             fresh(d)
@@ -49,10 +52,11 @@ def main():
             time.sleep(1)
             d.join()
             d.js("Shell.welcome()")
-            if ver == now:                      # the camera of the emulator starts slowly the first time: not in the film
-                d.js("Shell.scan()")
-                d.until("!Shell.torch.style.visibility", 12)
-                d.js("Shell.back()")
+            d.js("Shell.scan()")                # the camera of the emulator starts slowly the first time: not in the film
+            d.until("Shell.torch && !Shell.torch.style.visibility", 20)
+            d.js("Shell.back(); Shell.welcome()")
+            time.sleep(1.5)
+            if ver == now:
                 r = Reel(d, "one")
                 time.sleep(2)
                 scan(d, pc)
@@ -90,9 +94,11 @@ def main():
                 d.js("document.querySelector('.btn.pri').click()")
                 time.sleep(3)
                 tap(d, ["Update", "Install"])
-                time.sleep(6)
+                time.sleep(5)
+                d.wifi()                        # (its made-up Wi-Fi falls away now and then when the PC is busy)
                 d.open(True)
-                d.until("!!now && !!view", 15)
+                if not d.until("!!now && !!view", 20):
+                    raise SystemExit("film: the updated app did not come back to its PC")
                 time.sleep(3)
                 reels.append(r.stop())
     finally:

@@ -22,7 +22,7 @@ class Bridge(private val a: MainActivity) {
     private val store = Store(a); private val talks = ConcurrentHashMap<String, Talk>()
     @Volatile private var now = ""; @Volatile private var armed = false; @Volatile private var told = -1L
 
-    @JavascriptInterface fun info(): String = JSONObject().put("ver", BuildConfig.VERSION_NAME).put("model", Build.MODEL).put("pcs", store.pcs).put("timer", store.timer).put("notes", Notes.may(a)).put("sdk", Build.VERSION.SDK_INT).toString()
+    @JavascriptInterface fun info(): String = JSONObject().put("ver", BuildConfig.VERSION_NAME).put("model", Build.MODEL).put("pcs", store.pcs).put("timer", store.timer).put("notes", Notes.may(a)).put("sdk", Build.VERSION.SDK_INT).put("saver", a.saver()).toString()
     @JavascriptInterface fun keep(pcs: String) { store.pcs = JSONArray(pcs) }
     @JavascriptInterface fun post(id: Int, base: String, body: String) = pool.execute {
         try { a.say("Shell.got", id, 200, Base64.encodeToString(Lan.post(a, base, Base64.decode(body, Base64.DEFAULT)), Base64.NO_WRAP)) } catch (e: Lan.Refused) { a.say("Shell.got", id, 403, if (e.old) "old" else "no") } catch (_: Lan.Away) { a.say("Shell.got", id, 0, "away") } catch (_: Exception) { a.say("Shell.got", id, 0, "net") }
