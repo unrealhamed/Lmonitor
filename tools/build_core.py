@@ -61,7 +61,7 @@ def core(ver):
 
 def helper():
     exe, src = os.path.join(HELPER, "LmonitorSensors.exe"), os.path.join(HELPER, "Helper.cs")
-    if not fresh(exe, [src]):
+    if not fresh(exe, [src, os.path.join(ROOT, "assets", "Lmonitor.ico")]):
         subprocess.run([CSC, "/nologo", "/optimize+", "/platform:x64", "/target:winexe", "/out:LmonitorSensors.exe", "/win32icon:" + os.path.join(ROOT, "assets", "Lmonitor.ico"),
                         "/reference:" + os.path.join(ROOT, "third_party", "LibreHardwareMonitorLib.dll"), "Helper.cs"], cwd=HELPER, check=True)
     return exe

@@ -59,6 +59,13 @@ class Logo(unittest.TestCase):
             self.assertIn(f, bat)
         self.assertIn("SystemUsesLightTheme", core)
         self.assertIn("ImmersiveColorSet", core)
+        ico = open(os.path.join(ROOT, "assets", "Lmonitor.ico"), "rb").read()          # the pictures themselves, inside each built program (LmonitorSensors.exe had none)
+        for exe in (("native", "core", "LmonitorCore.exe"), ("native", "helper", "LmonitorSensors.exe")):
+            f = os.path.join(ROOT, *exe)
+            if os.path.exists(f):
+                size, at = (int.from_bytes(ico[14 + i:18 + i], "little") for i in (0, 4))
+                self.assertIn(ico[at:at + size], open(f, "rb").read(), exe[-1])
+        self.assertIn("ChangesAssociations=yes", rd("installer", "Lmonitor.iss"))
 
     def test_phone_and_site(self):
         h, page = rd("native", "core", "phone.h"), rd("native", "core", "phone", "index.html")

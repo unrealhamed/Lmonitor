@@ -40,6 +40,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\_output
 OutputBaseFilename=Lmonitor_Setup_{#AppVersion}
 SetupIconFile=..\assets\Lmonitor.ico
+; Windows keeps the icons of files it has seen: at the end it is told to read them again (a new logo shows at once)
+ChangesAssociations=yes
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 Compression=lzma2/max
