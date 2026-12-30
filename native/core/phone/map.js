@@ -1,6 +1,6 @@
 // The map of the PC on the phone: the shapes that the app read back from its own drawing (phone_map.json, lmonitor/qt/phonemap.py), the turning
 // fans, the heat in the pipes and the warm air. The air is that of yourpc/parts/Wind.qml, the speeds and the estimate of the heatsink are those of
-// yourpc/fmt.js (tests/test_phase130.py compares them). 30 pictures a second at most, none while the page is hidden or animations are off.
+// yourpc/fmt.js (tests/test_phase130.py compares them). 30 pictures a second at most while nobody touches it, none while the page is hidden or animations are off.
 "use strict"
 const known = v => v !== null && v !== undefined && !isNaN(v)
 const Rules = {
@@ -12,6 +12,9 @@ const Rules = {
         return v === null ? null : Math.round(v)
     },
     fanRps(rpm, full) { return !known(rpm) ? -1 : rpm <= 0 ? 0 : Math.max(0.08, 0.9 * Math.min(1, rpm / (full || 6000))) },
+    // the colour of a temperature: it blends from calm to hot instead of jumping; the stops lie at the app's own limits
+    heat(v, kind, light) { const l = this.limits[kind] || this.limits.cpu, at = [l[2] - 20, l[2] - 2, l[1] - 2, l[0] + 2], c = light ? ["#1F7F93", "#8F6700", "#B4500B", "#C9282C"] : ["#5FBED2", "#F2C24E", "#F58A3C", "#F05A5A"]; if (!known(v)) return ""; if (v <= at[0]) return c[0]; for (let i = 1; i < 4; ++i) if (v <= at[i]) return mix(c[i - 1], c[i], (v - at[i - 1]) / (at[i] - at[i - 1])); return c[3] },
+    isHot(v, kind) { return known(v) && v >= (kind === "gpu" ? this.limits.gpu[0] : this.limits.cpu[1]) },      // the card, the map and the background get warm from here on
     drivePart(d) { return ({nvme: "nvme", sata_m2: "m2sata", sata_ssd: "ssd", hdd: "hdd"})[d.kind] || "drive" },
 }
 const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
@@ -75,7 +78,7 @@ class PcMap {
     // data: phone_map.json; host: the element it fills; o: {touch, pick(part)}
     constructor(host, data, o) {
         this.host = host; this.d = data; this.o = o || {}; this.c = document.createElement("canvas"); this.c.className = "mapc"; host.appendChild(this.c); this.x = this.c.getContext("2d")
-        this.sel = null; this.zoom = 1; this.at = [0, 0]; this.ang = data.fans.map(() => 0); this.rps = data.fans.map(() => 0); this.now = data.fans.map(() => 0); this.t = 0; this.air = new Air(); this.live = null; this.layers = null; this.theme = {light: false, accent: "#5B8DEF"}; this.calm = false; this.paths = new Map(); this.focus = 0
+        this.sel = null; this.zoom = 1; this.at = [0, 0]; this.ang = data.fans.map(() => 0); this.rps = data.fans.map(() => 0); this.now = data.fans.map(() => 0); this.t = 0; this.air = new Air(); this.live = null; this.layers = null; this.theme = {light: false, accent: "#5B8DEF"}; this.calm = false; this.paths = new Map(); this.warmth = {}
         this.view = PcMap.extent(data); const w0 = (data.wind || [])[0] || [0, 0]; this.vents = (data.vents || []).map(v => Object.assign({}, v, {x: v.x + w0[0], y: v.y + w0[1]}))
         if (this.o.touch) this.hands(); this.size()
         this.eye = new ResizeObserver(() => { this.size(); this.draw() }); this.eye.observe(host)
@@ -101,7 +104,8 @@ class PcMap {
         } else if (n.k === "p") {
             const p = this.path(n); if (n.g || n.f) { x.fillStyle = n.g ? this.paint(x, n.g) : this.color(n.f); x.fill(p) } if (n.s) { x.strokeStyle = this.color(n.s); x.lineWidth = n.w; x.lineCap = x.lineJoin = "round"; if (n.h) x.setLineDash(n.h.map(v => v * n.w)); x.stroke(p) }
         } else if (n.k === "t") {
-            const s = typeof n.t === "string" ? n.t : n.t[lang]; x.fillStyle = this.color(n.f); x.font = `${n.b ? 600 : 400} ${n.z}px system-ui, sans-serif`; x.textBaseline = "alphabetic"; x.direction = "ltr"; x.textAlign = n.a === 1 ? "center" : n.a === 2 ? "right" : "left"; x.fillText(s.replace(/\u200f/g, ""), n.a === 1 ? n.w / 2 : n.a === 2 ? n.w : 0, n.v || n.z)
+            let s = (typeof n.t === "string" ? n.t : n.t[lang]).replace(/\u200f/g, ""); x.fillStyle = this.color(n.f); x.font = `${n.b ? 600 : 400} ${n.z}px system-ui, sans-serif`; x.textBaseline = "alphabetic"; x.direction = "ltr"; x.textAlign = n.a === 1 ? "center" : n.a === 2 ? "right" : "left"; if (!n.a && n.w && x.measureText(s).width > 1.15 * n.w) { while (s && x.measureText(s + "\u2026").width > n.w) s = s.slice(0, -1); s = s.trimEnd() + "\u2026" }      // shortened as on the PC
+            x.fillText(s, n.a === 1 ? n.w / 2 : n.a === 2 ? n.w : 0, n.v || n.z)
         }
         x.restore()
     }
@@ -129,7 +133,7 @@ class PcMap {
         const read = (f, i) => this.d.hw.kind === "laptop" ? (fans[i] || fans[0] || [])[1] : f.p === "gpu" ? by(/^GPU/)[0] : f.p === "cpu" || f.p === "pipes" ? by(/CPU/)[0] : f.p === "psu" ? undefined : avg(fans.filter(q => !/^(GPU|CPU)/.test(q[0])).map(q => q[1]))
         this.rps = this.d.fans.map((f, i) => { const v = Rules.fanRps(read(f, i), full); return v < 0 ? 0 : v }); this.air.temps([[live.cpu.temp, "cpu"], [live.gpu.temp, "gpu"]], theme.light)
         this.air.set(fans.length ? this.vents.map(v => Object.assign({}, v, {k: Math.max(0, Math.min(1, ((v.fan === undefined ? avg(fans.map(q => q[1])) : (fans[v.fan] || fans[0])[1]) || 0) / full))})) : [], calm)
-        const s = (t, lo, no) => known(t) ? Math.max(lo, Math.min(1, (t - 30) / 55)) : no; this.heat = [s(live.cpu.temp, 0.25, 0.3), s(live.gpu.temp, 0.2, 0.25)]; this.draw()
+        const s = (t, lo, no) => known(t) ? Math.max(lo, Math.min(1, (t - 30) / 55)) : no; this.heat = [s(live.cpu.temp, 0.25, 0.3), s(live.gpu.temp, 0.2, 0.25)]; this.temps = {cpu: live.cpu.temp, gpu: live.gpu.temp}; this.draw()
     }
     select(p) { if (p === this.sel) return; this.sel = p; this.layers = null; this.look() }
     look() {                                    // a chosen part comes to the middle, nearer when it is small
@@ -139,7 +143,7 @@ class PcMap {
     go(z, at) { if (this.calm) { this.zoom = z; this.at = at; this.layers = null; this.hold(); this.draw(); return } this.way = {z0: this.zoom, a0: this.at, z, at, t: 0} }
     step(z) { this.go(Math.max(1, Math.min(4, z === 0 ? 1 : this.zoom * (z > 0 ? 1.5 : 1 / 1.5))), z === 0 ? [0, 0] : this.at.map(v => v * (z > 0 ? 1.5 : 1 / 1.5))) }
     beat(dt) {                                  // one picture further
-        if (this.way) { const w = this.way; w.t = Math.min(1, w.t + dt / 0.28); const e = 1 - Math.pow(1 - w.t, 3); this.zoom = w.z0 + (w.z - w.z0) * e; this.at = [0, 1].map(i => w.a0[i] + (w.at[i] - w.a0[i]) * e); if (w.t >= 1) { this.way = null; this.layers = null } this.hold() }
+        if (this.way) { const w = this.way; w.t = Math.min(1, w.t + dt / 0.5); const u = w.t - 1, e = 1 + 2.1 * u * u * u + 1.1 * u * u; this.zoom = w.z0 + (w.z - w.z0) * e; this.at = [0, 1].map(i => w.a0[i] + (w.at[i] - w.a0[i]) * e); if (w.t >= 1) { this.way = null; this.layers = null } this.hold() }
         if (!this.calm) { this.t += dt; this.now = this.now.map((v, i) => { const q = v + (this.rps[i] - v) * Math.min(1, dt * 1.6); this.ang[i] = (this.ang[i] + q * dt * 2 * Math.PI) % (2 * Math.PI); return q }); this.air.step(dt) } this.draw()
     }
     draw() {
@@ -153,7 +157,14 @@ class PcMap {
             else if (l.k === "g") { const g = this.d.glows[l.i], q = g.r * (1 + 0.04 * Math.sin(this.calm ? 0 : this.t / g.s * 2 * Math.PI)); x.globalAlpha = dim * (this.heat[l.i] || 0); x.drawImage(this.warm[l.i], g.x - q, g.y - q, 2 * q, 2 * q) }
             else if (l.k === "h" && !this.calm) { const h = this.d.heat[l.i]; x.save(); x.globalAlpha = this.lit(l.p || "pipes") ? 1 : 0.42; x.transform(...h.m); x.strokeStyle = this.color(h.c); x.lineWidth = h.w; x.lineCap = "round"; x.setLineDash([Math.max(0.05, h.on - h.w), h.off + h.w]); x.lineDashOffset = -this.t * h.v % (h.on + h.off); x.stroke(this.path(h)); x.restore() }
         }
+        for (const p of ["cpu", "gpu"]) this.tint(x, p, dim)
         x.globalAlpha = 1
+    }
+    tint(x, p, dim) {                           // the chip takes the colour of its temperature, and glows when it is hot
+        const n = this.d.n.find(n => n.k === "r" && n.p === p), t = this.temps && this.temps[p]; if (!n || !known(t)) return; let w = this.warmth[p]; w = this.warmth[p] = w === undefined || this.calm ? t : w + (t - w) * 0.06
+        const c = Rules.heat(w, p, this.theme.light), q = Math.min(n.q || 0, n.h / 2); x.globalAlpha = this.lit(p) ? 1 : dim; x.save(); x.transform(...n.m)
+        if (Rules.isHot(t, p)) { const k = p + c + this.k.toFixed(2); if (!this.halo || !this.halo[p] || this.halo[p].k !== k) { const o = 26, z = Math.min(3, this.k), s = this.canvas((n.w + 2 * o) * z, (n.h + 2 * o) * z), y = s.getContext("2d"); y.scale(z, z); y.shadowColor = c; y.shadowBlur = 20 * z; y.fillStyle = c; y.beginPath(); y.roundRect(o, o, n.w, n.h, q); y.fill(); y.shadowColor = "transparent"; y.globalCompositeOperation = "destination-out"; y.fill(); (this.halo = this.halo || {})[p] = {k, s, o} } const h = this.halo[p]; x.drawImage(h.s, -h.o, -h.o, n.w + 2 * h.o, n.h + 2 * h.o) }
+        x.fillStyle = c + "38"; x.strokeStyle = c; x.lineWidth = 1.6; x.beginPath(); x.roundRect(0.8, 0.8, n.w - 1.6, n.h - 1.6, q); x.fill(); x.stroke(); x.restore()
     }
     hit(px, py) {                               // what lies under a finger: the part drawn last there; a little beside it counts too
         const [k, ox, oy] = this.place(), X = (px - ox) / k, Y = (py - oy) / k, x = this.x, can = this.d.can
@@ -168,12 +179,14 @@ class PcMap {
         return null
     }
     hands() {
-        const on = new Map(), c = this.c; let was = null, moved = 0, last = 0; const at = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
+        const on = new Map(), c = this.c; let was = null, moved = 0, last = 0, near = 1; const at = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
         c.addEventListener("pointerdown", e => { on.set(e.pointerId, at(e)); if (on.size === 1) moved = 0; was = null; try { c.setPointerCapture(e.pointerId) } catch (_) {} })
         c.addEventListener("pointermove", e => { if (!on.has(e.pointerId)) return; const p = on.get(e.pointerId), q = at(e); on.set(e.pointerId, q); moved += Math.hypot(q[0] - p[0], q[1] - p[1])
             if (on.size === 2) { const [a, b] = [...on.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (was) { const z = Math.max(1, Math.min(4, this.zoom * d / was.d)), f = z / this.zoom; this.at = [0, 1].map(i => { const half = (i ? this.h : this.w) / 2; return mid[i] - half - (was.mid[i] - half - this.at[i]) * f }); this.zoom = z; this.way = null; this.hold(); this.draw() } was = {d, mid} }
             else if (this.zoom > 1 && moved > 6) { this.at = [this.at[0] + q[0] - p[0], this.at[1] + q[1] - p[1]]; this.way = null; this.hold(); this.draw() } })
-        const up = e => { if (!on.delete(e.pointerId)) return; if (was) { was = null; moved = 99; this.layers = null; this.draw() } if (e.type === "pointerup" && !on.size && moved < 8) { const p = at(e); if (this.o.pick) this.o.pick(this.hit(p[0], p[1])) } }
+        const up = e => { if (!on.delete(e.pointerId)) return; if (was) { was = null; moved = 99; this.layers = null; this.draw() } if (e.type === "pointerup" && !on.size && moved < 8) { const p = at(e), t = performance.now()
+            if (t - last < 300) { last = 0; if (this.o.pick && this.sel) this.o.pick(null); if (near > 1.2) { this.go(1, [0, 0]) } else { const z = 2.2, k = z / this.zoom; this.go(z, [0, 1].map(i => { const d = p[i] - (i ? this.h : this.w) / 2; return d - (d - this.at[i]) * k })) } return }      // twice: nearer to that place, or back
+            last = t; near = this.zoom; if (this.o.pick) this.o.pick(this.hit(p[0], p[1])) } }
         c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up)
     }
 }

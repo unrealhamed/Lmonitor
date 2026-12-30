@@ -124,6 +124,7 @@ Item {
     readonly property int boardNameY: { var inside = D.tileIn(lay.board), taken = [[lay.ram[0], lay.ram[1], 110, 44], driveR, batR].concat(m2Drives.length ? [stickR] : [], bayDrive ? [bayR] : [])
         for (var y = 216; y <= 300; y += 6) if (inside(68, y, 24) && !taken.some(function (r) { return r[0] < 128 && r[0] + r[2] > 64 && r[1] < y + 26 && r[1] + r[3] > y - 2 })) return y
         return 0 }
+    readonly property int boardNameW: [[lay.ram[0], lay.ram[1], 110, 44], driveR, batR, stickR, bayR].reduce(function (w, r) { return r && r[0] > 68 && r[1] < boardNameY + 26 && r[1] + r[3] > boardNameY ? Math.min(w, r[0] - 74) : w }, 240)
     function onCooler(x, y) {
         return stacks.concat(plates).some(function (r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3] })
                || D.near(pipeLines, x, y, 8)
@@ -281,7 +282,8 @@ Item {
         Column {                                        // the board's own name, on a free corner of it
             x: 68; y: sc.boardNameY; opacity: sc.labelReveal * sc.homeK; visible: !!(sc.hw.system && sc.hw.system.board) && sc.lay.board[0][0] <= 60 && y > 0
             Text { text: Tr.t("Motherboard"); color: Tokens.ypCaps; font.family: Tokens.font; font.pixelSize: 8; font.weight: Font.DemiBold }
-            Text { text: sc.hw.system ? sc.hw.system.board || "" : ""; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 10 }
+            Text { text: sc.hw.system ? sc.hw.system.board || "" : ""; color: Tokens.ypSub; font.family: Tokens.font; font.pixelSize: 10
+                   width: Math.min(implicitWidth, sc.boardNameW); elide: Text.ElideRight }          // a long name ends before the RAM, not under it
         }
 
         // ---- heat glows (strength from the temperatures)

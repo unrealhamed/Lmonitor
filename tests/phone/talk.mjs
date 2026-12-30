@@ -27,7 +27,7 @@ say("off: no server, no state", state().state === undefined || state().state ===
 config({phone_on: true}); say("on: it listens", await until(() => state().state === "on" && state().port > 0), state()); base = `http://${state().ip}:${state().port}`
 const home = await fetch(base + "/"), page = await home.text()
 say("the page comes, with its rules", home.status === 200 && page.includes("/app.js") && /default-src 'none'/.test(home.headers.get("content-security-policy")) && !/unsafe/.test(home.headers.get("content-security-policy")), home.status)
-for (const f of ["/app.css", "/app.js", "/nacl.js", "/words.js", "/map.js", "/icon.png"]) { const r = await fetch(base + f); say("file " + f, r.status === 200 && (await r.arrayBuffer()).byteLength > 200, r.status) }
+for (const f of ["/app.css", "/app.js", "/nacl.js", "/words.js", "/map.js", "/chart.js", "/icon.png"]) { const r = await fetch(base + f); say("file " + f, r.status === 200 && (await r.arrayBuffer()).byteLength > 200, r.status) }
 say("no other file", (await fetch(base + "/../settings.json")).status === 404 && (await fetch(base + "/phones.json")).status === 404)
 say("another name in the address is refused", await new Promise(r => import("node:http").then(h => h.get({host: state().ip, port: state().port, headers: {Host: "evil.example"}}, x => r(x.statusCode === 421)))))
 
@@ -46,10 +46,11 @@ const same = cat(Buffer.from("D"), un(one.id), seal({c: "mark", s: one.s, n: ++o
 a = await D(one, {c: "now", s: "00".repeat(16), n: 999}); say("a run nobody opened: say hello first", a.d && a.d.again === true)
 a = await D({id: one.id, key: hex(rnd(32))}, {c: "hello", r: "x"}); say("a wrong key: refused", a.code === 403); a = await D({id: "00".repeat(8), key: one.key}, {c: "hello", r: "x"}); say("an unknown phone: refused", a.code === 403)
 for (let i = 0; i < 20 && !(a = (await q(one, "now")).d.now).rec; ++i) await sleep(500); say("a game is recorded (the test's own)", !!a.rec, a.rec); const marks = a.rec ? a.rec.marks.length : 0
-await q(one, "mark"); await sleep(1500); a = (await q(one, "now")).d.now; say("lag: a mark on the session", a.rec && a.rec.marks.length === marks + 1, a.rec)
+await q(one, "mark"); await sleep(1500); a = (await q(one, "now")).d.now; say("lag: a mark on the session", a.rec && a.rec.marks.length === marks + 1 && a.rec.marks[marks].at >= 0, a.rec); for (let i = 0; i < 24 && a.rec.marks[marks].kind === "wait"; ++i) { await sleep(500); a = (await q(one, "now")).d.now } say("the cause of the mark, while the game runs", ["fps", "pause", "none", "blind"].includes(a.rec.marks[marks].kind), a.rec)
 await q(one, "pause"); await sleep(1500); a = (await q(one, "now")).d.now; const t1 = a.rec && a.rec.secs; say("pause", a.rec && a.rec.paused, a.rec); await sleep(1200); a = (await q(one, "now")).d.now; say("nothing runs on while it is paused", a.rec && Math.abs(a.rec.secs - t1) < 0.2, a.rec)
 await q(one, "resume"); await sleep(1500); a = (await q(one, "now")).d.now; say("go on", a.rec && !a.rec.paused, a.rec)
-a = await q(one, "now", {ch: -1}); await sleep(1500); a = await q(one, "now", {ch: -1}); say("the chart", a.d.chart && Array.isArray(a.d.chart.p), a.d.chart)
+a = await q(one, "now", {h: 0}); let h1 = a.d; say("the last minutes come at once, a reading a second", h1.hist && h1.hist.length > 5 && h1.hn >= h1.hist.length && h1.hist.every((r, i) => r.length === 13 && (!i || (r[0] - h1.hist[i - 1][0] > 0.4 && r[0] - h1.hist[i - 1][0] < 2.6))), h1.hist)
+await sleep(2300); a = await q(one, "now", {h: h1.hn}); say("then only what is new", a.d.hist && a.d.hist.length >= 1 && a.d.hist.length <= 4 && a.d.hist[0][0] > h1.hist.at(-1)[0], a.d.hist); a = await q(one, "now"); say("not asked: not sent", !a.d.hist)
 a = await q(one, "look", {key: "card"}); let o = {}; for (let i = 0; i < 10 && o.look !== "card"; ++i) { await sleep(400); o = (await q(one, "now")).d.now.overlay } say("another look of the overlay", a.d.ok && o.look === "card", o)
 for (const c of ["shutdown", "fan", "launch", "file", "../x"]) { a = await q(one, c); say("no such order: " + c, a.d && a.d.ok === false, a.d) }
 config({phone_control: false}); await sleep(1200); a = await q(one, "mark"); say("view only: no mark", a.d && a.d.no === true, a.d); a = await q(one, "overlay", {on: true}); say("view only: no overlay", a.d && a.d.no === true, a.d); a = await q(one, "now"); say("view only: it may look", a.d && a.d.now && a.d.now.ctl === false)

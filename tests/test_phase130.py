@@ -1,5 +1,6 @@
 """1.45.0: "Lmonitor on your phone": the talk with the core, the QR code, the map, the marks, the settings; the menu beside the clock."""
 import json
+import math
 import os
 import re
 import shutil
@@ -17,16 +18,27 @@ HIDE = 0x08000000
 rd = lambda *p: open(os.path.join(ROOT, *p), encoding="utf-8").read()
 
 
-def start(settings, name, *more, game=True):
+def game_rows(hot=()):
+    """Readings of a game, a line a second: even, now and then a drop with a busy processor; hot: the seconds in which the processor gets very hot."""
+    out = []
+    for i in range(1200):
+        drop, warm = i % 47 in (20, 21), 14 * (i in hot)
+        fps = (31 if drop else 60) + 1.2 * math.sin(i * 1.7)
+        out.append("%d %d %d 3600 %d %d %d %d 2400 3.2 8 44 %d %d %.2f" % (97 if drop else 30 + 8 * math.sin(i / 9), 74 + 4 * math.sin(i / 23) + warm, 41 + 6 * math.sin(i / 7) + warm, 52 if drop else 71 + 5 * math.sin(i / 11), 63 + 3 * math.sin(i / 31),
+                                                                                70 + 3 * math.sin(i / 31), 88 + 6 * math.sin(i / 13), 3100 + 300 * math.sin(i / 40) + 60 * warm, 3300 + 60 * warm, 1000 / fps))
+    return out
+
+
+def start(settings, name, *more, game=True, rows=("30 78 45 3100 60 67 72 90 2400 3.2 8 44 3100 3300 16.7",)):
     """The built core on a folder of its own, without icon and overlay -> (folder, process)."""
     d = tempfile.mkdtemp(prefix="lm_phone_")
     os.makedirs(os.path.join(d, "Lmonitor"))
     with open(os.path.join(d, "Lmonitor", "settings.json"), "w", encoding="utf-8") as f:
         json.dump(dict({"on": False, "hud_on": False, "language": "en", "err_offer": False, "safe_mode": "off"}, **settings), f)
-    rows = os.path.join(d, "rows.txt")              # made-up readings: the game is then this program itself, whatever window is in front
-    with open(rows, "w") as f:
-        f.write("30 78 45 3100 60 67 72 90 2400 3.2 8 44 3100 3300 16.7\n")
-    return d, subprocess.Popen([CORE, "--startup", "/quiet", "/data", d, "/name", name, *(["/fake", "/replay", rows] if game else []), *more], creationflags=HIDE)
+    path = os.path.join(d, "rows.txt")              # made-up readings: the game is then this program itself, whatever window is in front
+    with open(path, "w") as f:
+        f.write("\n".join(rows) + "\n")
+    return d, subprocess.Popen([CORE, "--startup", "/quiet", "/data", d, "/name", name, *(["/fake", "/replay", path] if game else []), *more], creationflags=HIDE)
 
 
 def stop(d, p, name):
@@ -222,7 +234,7 @@ console.log(JSON.stringify(bad))"""
         used = set(re.findall(r'\bT\("(\w+)"', app))
         self.assertGreater(len(used), 60)
         self.assertEqual(used - set(words), set())
-        for f in ("index.html", "app.css", "app.js", "map.js"):
+        for f in ("index.html", "app.css", "app.js", "map.js", "chart.js", "words.js"):
             self.assertNotRegex(rd("native", "core", "phone", f), r"https?://(?!www\.w3\.org)", f)     # nothing from the internet
 
 

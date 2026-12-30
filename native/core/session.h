@@ -3,6 +3,7 @@
 #pragma once
 #include "sensors.h"
 #include "helpers.h"
+#include "causes.h"
 #include <powrprof.h>
 
 static bool listed(const wchar_t* name, const wchar_t* list) {      // list: "|a.exe|b.exe|"
@@ -82,14 +83,13 @@ struct Facts {                                  // what explains a difference be
         MONITORINFOEXW mi; mi.cbSize = sizeof mi; DEVMODEW dm = {}; dm.dmSize = sizeof dm; hz = 0; if (GetMonitorInfoW(MonitorFromWindow(GetForegroundWindow(), 2), &mi) && EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm)) hz = dm.dmDisplayFrequency;
     }
 };
-struct Recorder {
+struct Recorder : Keys {
     static const int RESUME = 300;              // s a game may be closed and still go on in the same session
-    enum { T, FPS, C_USE, C_TEMP, C_CLK, C_POW, G_USE, G_TEMP, G_CLK, G_POW, VRAM, VRAM_TOTAL, RAM, AVAIL, G_PLIM, G_THERM, CORE, FG, AC, IO, FT_MED, HITCH, FRAMES, SYNC, BG, RFPS, GEN, LAT, JIT, G_HOT, KEYS };
     static const char* key(int i) { static const char* k[] = {"t","fps","c_use","c_temp","c_clk","c_pow","g_use","g_temp","g_clk","g_pow","vram","vram_total","ram","avail","g_plim","g_therm","core","fg","ac","io","ft_med","hitch","frames","sync","bg","rfps","gen","lat","jit","g_hot"}; return k[i]; }
     Frames& fr; Gpu& gpu; Processor& chip; Store& store; Load load; Cores cores; Apps apps; Kinds kinds; bool more = false;      // more: administrator, PresentMon can run
     float* rows = 0; double* at = 0; int n = 0, cap = 0; Buf bg, fh; int *bgAt = 0, *fhAt = 0;              // one row per reading (its moment apart: that needs a double); the busy programs and the frame times (steps of 0.25 ms: how many) as text
     DWORD pid = 0, cand = 0; double since = 0, start = 0, lastFrame = 0, win = 0, io0 = 0, ioT = 0; Frames::Totals base = {}, last = {}; unsigned hist[Frames::BINS], hist0[Frames::BINS];
-    wchar_t name[MAX_PATH] = L""; long long id = 0; double marks[50]; int nMarks = 0; bool safe = false; double saveMs = 0; HANDLE proc = 0; Facts facts; bool overlay = true; volatile int saved = 0;
+    wchar_t name[MAX_PATH] = L""; long long id = 0; double marks[50]; int nMarks = 0; Causes::Why whys[50]; double told[50]; bool safe = false; double saveMs = 0; HANDLE proc = 0; Facts facts; bool overlay = true; volatile int saved = 0;
     unsigned acc[Frames::BINS], accN = 0; double accMs = 0, shift = 0, leftEnd = 0; wchar_t leftName[MAX_PATH] = L""; struct Gap { double at, secs; char who; } gaps[40]; int nGaps = 0; char cpuName[80] = ""; wchar_t keepAt[MAX_PATH] = L""; ULONGLONG born = 0, leftBorn = 0;      // born: when the game's process began
     Recorder(Frames& f, Gpu& g, Processor& c, Store& s) : fr(f), gpu(g), chip(c), store(s) {
         DWORD k = sizeof cpuName; RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, 0, cpuName, &k); _strlwr(cpuName);
@@ -113,7 +113,9 @@ struct Recorder {
     void again() { if (skipped) CloseHandle(skipped); skipped = 0; skip = 0; }
     bool stopped() { if (skipped && WaitForSingleObject(skipped, 0) != WAIT_TIMEOUT) again(); return skip != 0; }
     void stop() { if (!pid) return; double end = paused ? paused : epoch(); again(); skip = pid; skipped = OpenProcess(SYNCHRONIZE, FALSE, pid); if (!skipped) skip = 0; finish(end); leftEnd = 0; if (*keepAt) DeleteFileW(keepAt); }
-    void mark() { if (pid && !paused && nMarks < 50) marks[nMarks++] = epoch() - start - shift; }
+    void mark() { if (pid && !paused && nMarks < 50) { whys[nMarks] = {}; told[nMarks] = epoch(); marks[nMarks++] = epoch() - start - shift; } }
+    static const char* busy(const void* r, int i) { const Recorder* q = (const Recorder*)r; return q->bg.p + q->bgAt[i]; }
+    void ask_why() { if (nMarks && n) Causes(rows, at, n, busy, this).look(marks, whys, nMarks); }      // a few seconds after a mark, once: what happened there (causes.h)
     bool alive() { return proc && WaitForSingleObject(proc, 0) == WAIT_TIMEOUT; }
     void room(int k) { cap = k; rows = (float*)realloc(rows, sizeof(float) * KEYS * k); at = (double*)realloc(at, sizeof(double) * k); bgAt = (int*)realloc(bgAt, sizeof(int) * k); fhAt = (int*)realloc(fhAt, sizeof(int) * k); }      // (512 readings are 70 KB: a long game takes no more than it needs)
     void step() {                              // every 2 s
@@ -154,7 +156,7 @@ struct Recorder {
             if (med > 0) { int i = k / 2, j = k / 2; double d = 0; for (int c = 0; c <= k / 2; ++c) { double lo = i > 0 ? med - w[i - 1] : 1e9, hi = j < k - 1 ? w[j + 1] - med : 1e9; if (c == k / 2) break; if (lo < hi) { d = lo; --i; } else { d = hi; ++j; } } r[JIT] = d / med; }      // the middle distance from the median
         }
         char top[256] = "null"; if (n % 3 == 0 && !safe) apps.scan(pid, top, sizeof top);
-        for (int i = 0; i < KEYS; ++i) rows[KEYS * n + i] = (float)r[i]; bgAt[n] = (int)bg.n; bg.add(top, strlen(top) + 1); ++n;
+        for (int i = 0; i < KEYS; ++i) rows[KEYS * n + i] = (float)r[i]; bgAt[n] = (int)bg.n; bg.add(top, strlen(top) + 1); ++n; ask_why();
         if (n % 15 == 0 && now - start - shift >= 60) { save(now, true); if (n < 1200 || n % 75 == 0) { leftEnd = now; wcscpy(leftName, name); leftBorn = born; keep(true); leftEnd = 0; } }
     }
     void pair(Buf& o, const char* nm, int c) { double sum = 0, top = NAN; int k = 0; for (int i = 0; i < n; ++i) { double v = rows[KEYS * i + c]; if (isfinite(v)) { sum += v; ++k; if (!(v <= top)) top = v; } } o.f(", \"%s\": [", nm); o.num(k ? sum / k : NAN); o.add(", "); o.num(top); o.add("]"); }
@@ -193,7 +195,7 @@ struct Recorder {
         if (!w) { n = 0; room(g[4] + 512); bg.n = fh.n = 0; bg.need(g[5]); fh.need(g[6]); }
         bool ok = io(&start, 8) && io(&shift, 8) && io(&leftEnd, 8) && io(&leftBorn, 8) && io(&accMs, 8) && io(&accN, 4) && io(&id, 8) && io(&nMarks, 4) && io(&nGaps, 4) && io(marks, sizeof marks) && io(gaps, sizeof gaps) && io(leftName, sizeof leftName) && io(&facts, sizeof facts) && io(acc, sizeof acc) && io(apps.a, sizeof(Apps::App) * g[7]) && io(rows, sizeof(float) * KEYS * g[4]) && io(at, 8 * g[4]) && io(bgAt, 4 * g[4]) && io(fhAt, 4 * g[4]) && io(bg.p, g[5]) && io(fh.p, g[6]);
         if (!w && ok) { for (int i = 0; i < g[4] && ok; ++i) ok = bgAt[i] >= 0 && bgAt[i] < g[5] && fhAt[i] >= 0 && fhAt[i] < g[6]; ok = ok && nMarks >= 0 && nMarks <= 50 && nGaps >= 0 && nGaps <= 40 && g[5] && g[6] && !bg.p[g[5] - 1] && !fh.p[g[6] - 1]; leftName[MAX_PATH - 1] = 0; facts.plan[199] = facts.windows[39] = facts.driver[79] = facts.exe[sizeof facts.exe - 1] = facts.mode[11] = 0; }
-        if (!w && ok) { n = g[4]; bg.n = g[5]; fh.n = g[6]; apps.n = g[7]; apps.scans = g[8]; } return ok;
+        if (!w && ok) { for (int i = 0; i < nMarks; ++i) { whys[i] = {}; told[i] = start + shift + marks[i]; } n = g[4]; bg.n = g[5]; fh.n = g[6]; apps.n = g[7]; apps.scans = g[8]; } return ok;
     }
     void keep(bool w) {
         if (!*keepAt) return; wchar_t t[MAX_PATH + 8]; _snwprintf(t, MAX_PATH + 7, L"%ls.tmp", keepAt); FILE* f = _wfopen(w ? t : keepAt, w ? L"wb" : L"rb"); if (!f) return; bool ok = state(f, w); ok = !fclose(f) && ok;

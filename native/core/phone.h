@@ -1,6 +1,7 @@
 // "Lmonitor on your phone" (1.45.0): a small web server for the phones of the house. Off by default. Without a phone its one thread sleeps in a
-// wait and nothing else in the core does anything for it; with one, the readings are
-// taken twice a second; each answer says how old they are, so that the phone asks again just after the next ones.
+// wait and nothing else in the core does anything for it; with one, they
+// are read once a second; each answer says how old it is, so that the phone asks again just after the next ones. The last five minutes are kept here (Past),
+// so that a phone that comes, comes back or was in a pocket gets what it missed: its lines have no holes.
 //   - Only on the PC's own home network: it listens on that one address, answers only that subnet, and is closed when Windows calls the network public.
 //   - The page itself (html, css, js, no data in it) goes out as plain HTTP. Everything else is sealed with NaCl's secretbox (nacl/, TweetNaCl;
 //     tweetnacl-js on the phone): nobody without the key can read it, change it, or play it again.
@@ -21,6 +22,15 @@ static bool unhex(const char* s, BYTE* o, int n) { for (int i = 0; i < 2 * n; ++
 static bool text_of(Json j, char* o, int n) { *o = 0; if (!j.s || *j.s != '"') return false; int k = 0; for (const char* p = j.s + 1; *p && *p != '"' && k < n - 1; ++p) { if (*p == '\\' || (unsigned char)*p < 32) return false; o[k++] = *p; } o[k] = 0; return true; }
 static double changed_at(const wchar_t* p) { WIN32_FILE_ATTRIBUTE_DATA a; return GetFileAttributesExW(p, GetFileExInfoStandard, &a) ? ft(a.ftLastWriteTime) / 1e7 - 11644473600.0 : 0; }
 
+struct Past {                                   // the last five minutes, one reading a second: only what was read anyway
+    enum { MOST = 300, COLS = 12 }; struct Row { double t; float v[COLS]; } row[MOST]; long long count = 0, first = 0;      // first: a number that grows from one start of the core to the next, too
+    void add(double t, const double* v) { if (!count) first = (long long)t; Row& r = row[count++ % MOST]; r.t = t; for (int i = 0; i < COLS; ++i) r.v[i] = (float)v[i]; }
+    long long last() const { return first + count; }
+    void write(Buf& b, long long since) const {      // everything after the number `since`; a number from the future (the clock was set back): everything
+        long long k = since > last() || since < first ? 0 : since - first; if (k < count - MOST) k = count - MOST; b.add("["); bool one = true;
+        for (; k < count; ++k) { const Row& r = row[k % MOST]; b.f("%s[%.2f", one ? "" : ",", r.t); for (int i = 0; i < COLS; ++i) { b.add(","); if (isfinite(r.v[i])) b.f("%.*f", i == 2 ? 2 : i < 2 || i == COLS - 1 ? 1 : 0, r.v[i]); else b.add("null"); } b.add("]"); one = false; } b.add("]");
+    }
+};
 struct Phone {
     enum State { OFF, ON, PUBLIC, NONET, BUSY }; enum { MOST = 8, CONNS = 16, PORT = 47600 }; enum Do { MARK = 1, PAUSE = 2, RESUME = 4, STOP = 8 };
     struct Dev { BYTE id[8], key[32]; char name[40]; double added, seen; BYTE sid[2][16]; double last[2]; int turn; bool live; } dev[MOST] = {}; int nd = 0;
@@ -28,9 +38,8 @@ struct Phone {
     HANDLE thread = 0, poke = 0, net = 0, addr = 0, reg = 0, job = 0; OVERLAPPED over = {}; HKEY key = 0; CRITICAL_SECTION cs; bool tests = false, want = false, control = true, ruled = false; volatile bool stop = false; bool reached = false; State state = OFF; int kind = 0; double jobAt = 0, failed[2] = {-1e9, -1e9};
     BYTE pair[32]; double until = 0; wchar_t dir[MAX_PATH] = L"", netName[80] = L""; const wchar_t* command = L""; ULONG ip = 0, mask = 0; int port = 0; SOCKET ear = INVALID_SOCKET;
     volatile double asked = -1e9;               // the last time a phone wanted the readings (secs)
-    volatile double chartAsk = -1e9;            // and the last time one looked at the chart of the session
     volatile LONG todo = 0; void (*steer)(int what, int arg) = 0; HANDLE wake = 0; volatile bool playing = false;      // todo: for the worker; steer: the overlay (0: on / off, 1: which look)
-    Buf now, chart; int chartN = 0; double madeAt = 0;             // made by the worker, under cs
+    Buf now; Past past; double madeAt = 0;                         // made by the worker, under cs
     static const char* look_key(int i) { static const char* k[] = {"minimal", "custom", "card", "graph"}; return k[i]; }
 
     bool active() const { return secs() - asked < 4; }
@@ -138,7 +147,7 @@ struct Phone {
             BYTE s[16]; int i = -1; if (text_of(j.get("s"), sid, 33) && unhex(sid, s, 16)) for (int k = 0; k < 2; ++k) if (!memcmp(s, d->sid[k], 16)) i = k; double k = j.get("n").num(0);
             if (i < 0 || !(k > d->last[i])) { in.free_(); b.add("{\"again\": true}"); sealed(c, b, d->key); b.free_(); return; } d->last[i] = k; b.f("{\"n\": %.0f, \"s\": \"%.8s\"", k, sid);
             bool idle = !active(); asked = secs(); if (!d->live) { d->live = true; d->seen = e; tell(); } d->seen = e; if (idle) SetEvent(wake);
-            if (w.is("now")) { EnterCriticalSection(&cs); b.f(", \"age\": %.3f, \"now\": ", now.n ? fmin(9, secs() - madeAt) : 0.0); if (now.n) b.add(now.p, now.n); else b.add("null"); if (j.get("ch").s && chart.n && int(j.get("ch").num(-1)) != chartN) { b.f(", \"chn\": %d, \"chart\": ", chartN); b.add(chart.p, chart.n); } LeaveCriticalSection(&cs); if (j.get("ch").s) chartAsk = asked; }
+            if (w.is("now")) { EnterCriticalSection(&cs); b.f(", \"age\": %.3f, \"now\": ", now.n ? fmin(9, secs() - madeAt) : 0.0); if (now.n) b.add(now.p, now.n); else b.add("null"); if (j.get("h").s) { b.f(", \"hn\": %lld, \"hist\": ", past.last()); past.write(b, (long long)j.get("h").num(0)); } LeaveCriticalSection(&cs); }
             else if (w.is("map")) sheet(L"phone_map.json", L"hardware_layout.json", L"phone-map", b); else if (w.is("last")) sheet(L"phone_last.json", L"sessions.db", L"phone-last", b);
             else if (!control) b.add(", \"no\": true");
             else {
@@ -152,7 +161,7 @@ struct Phone {
     }
     void page(Conn& c, const char* path, int n) {
         static const struct { const char *path, *type; int id; } all[] = {{"/", "text/html; charset=utf-8", 50}, {"/app.css", "text/css; charset=utf-8", 51}, {"/app.js", "text/javascript; charset=utf-8", 52}, {"/nacl.js", "text/javascript; charset=utf-8", 53}, {"/icon.png", "image/png", 54}, {"/words.js", "text/javascript; charset=utf-8", 55}, {"/map.js", "text/javascript; charset=utf-8", 56},
-            {"/manifest.json", "application/manifest+json", 57}, {"/icon-180.png", "image/png", 58}, {"/icon-192.png", "image/png", 59}, {"/icon-512.png", "image/png", 60}, {"/mask-192.png", "image/png", 61}, {"/mask-512.png", "image/png", 62}};
+            {"/manifest.json", "application/manifest+json", 57}, {"/icon-180.png", "image/png", 58}, {"/icon-192.png", "image/png", 59}, {"/icon-512.png", "image/png", 60}, {"/mask-192.png", "image/png", 61}, {"/mask-512.png", "image/png", 62}, {"/chart.js", "text/javascript; charset=utf-8", 63}};
         for (auto& a : all) if (int(strlen(a.path)) == n && !strncmp(a.path, path, n)) { HRSRC r = FindResourceW(0, MAKEINTRESOURCEW(a.id), (LPCWSTR)RT_RCDATA); if (r) { answer(c, "200 OK", a.type, LockResource(LoadResource(0, r)), SizeofResource(0, r)); return; } }
         answer(c, "404 Not Found", "text/plain", "", 0);
     }

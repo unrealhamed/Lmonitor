@@ -1,4 +1,4 @@
-// "Lmonitor on your phone": the page. It asks the PC twice a second while it is on the screen, and not at all while it is hidden. Everything it says and
+// "Lmonitor on your phone": the page. It asks the PC once a second while it is on the screen, and not at all while it is hidden. Everything it says and
 // hears is sealed with the key of this phone (nacl.js, native/core/phone.h). It opens no other address and stores only the key and its own switches.
 "use strict"
 const $ = (tag, props, ...kids) => {
@@ -11,11 +11,12 @@ const ICONS = {home: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
 const root = document.documentElement, app = document.getElementById("app"), un = s => "\u2066" + s + "\u2069"
 const put = (e, s) => { s = String(s); if (e.textContent !== s) e.textContent = s }
 const store = { get(k, d) { try { const v = localStorage.getItem("lm." + k); return v === null ? d : JSON.parse(v) } catch (_) { return d } }, set(k, v) { try { localStorage.setItem("lm." + k, JSON.stringify(v)) } catch (_) {} }, drop(k) { try { localStorage.removeItem("lm." + k) } catch (_) {} } }
-let fa = store.get("fa", /^fa/i.test(navigator.language || "")), light = false, calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+let fa = store.get("fa", /^fa/i.test(navigator.language || "")), light = store.get("light", false), calm = matchMedia("(prefers-reduced-motion: reduce)").matches
 const T = (k, ...v) => { let i = 0; return WORDS[k][fa ? 1 : 0].replace(/\{\}/g, () => un(v[Math.min(i++, v.length - 1)])) }
 const gameName = g => g ? last && last.names && last.names[g.toLowerCase()] || g.replace(/\.exe$/i, "") : ""      // the player's own name for it, as in the app
 const show = (v, unit) => known(v) ? un(Math.round(v) + (unit || "")) : "—"
 const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), p = n => String(n).padStart(2, "0"); return un((h ? h + ":" + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + p(s % 60)) }
+const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif'
 const colours = {}, css = v => colours[v] || (colours[v] = getComputedStyle(root).getPropertyValue(v).trim())      // (forgotten in dress())
 const tone = (e, v, kind) => { const l = Rules.level(v, kind); for (const c of ["warm", "hot", "max"]) e.classList.toggle(c, c === l) }
 
@@ -42,43 +43,46 @@ const Link = {
 function phoneName() { const u = navigator.userAgent, m = /Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\)|;)/.exec(u), s = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : m && m[1].length > 1 ? m[1] : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : "Phone"; return s.replace(/[^\w .()-]/g, "").slice(0, 36) || "Phone" }
 
 // ---- what is known now
-let now = null, bad = 0, tab = "home", view = null, pcMap = null, mapData = null, mapState = "", last = null, lastState = "", chart = null, chartN = -1, sheetPart = null, glance = null, glanceNo = false, ended = 0
-const past = []                                 // [s, fps, 1% low, cpu, gpu, cpu load, gpu load, seconds of the session] of the last five minutes
+let now = null, bad = 0, tab = "home", view = null, pcMap = null, mapData = null, mapState = "", mapNo = 0, last = null, lastState = "", sheetPart = null, glance = null, glanceNo = false, ended = 0
 // The lines move all the time, not only when a reading comes: their right edge is the PC's clock a moment ago (LAG), when the next reading is always there already
-const LAG = 0.8, SPAN = 300; let ahead = null, span = store.get("span", 60) === SPAN ? SPAN : 60
-const head = () => calm || ahead === null ? now.t : Math.min(now.t, performance.now() / 1000 + ahead - LAG)
+const LAG = 1.6; let ahead = null, span = store.get("span", 60) === 300 ? 300 : 60
+const head = () => { const t = Store.t.length ? Store.t[Store.t.length - 1] : 0; return calm || ahead === null ? t : Math.min(t, performance.now() / 1000 + ahead - LAG) }
 const alerts = Object.assign({heat: true, drop: true, unplug: false}, store.get("alerts", {}))
 const theme = () => ({light, fa, accent: css("--acc")})
 const ACC = {blue: ["#5B8DEF", "#2C5FDB"], violet: ["#A594F0", "#7B68CF"], pink: ["#F0879C", "#D65A75"], orange: ["#E8946B", "#C7663F"], mint: ["#4FD1B0", "#17A084"], slate: ["#5FAFC0", "#256F82"]}
 function dress() {                              // language, light / dark and accent are those of the app
-    for (const k in colours) delete colours[k]; const f = now ? now.fa : fa, l = now ? !now.dark : light, a = now ? now.accent : "blue", tag = [f, l, a].join(); calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(now && now.calm); root.classList.toggle("calm", calm)
+    const f = now ? now.fa : fa, l = now ? !now.dark : light, a = now ? now.accent : store.get("accent", "blue"), tag = [f, l, a].join(); calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(now && now.calm); root.classList.toggle("calm", calm)
     const hw = mapData && mapData.hw, brand = s => /intel/i.test(s) ? "intel" : /nvidia/i.test(s) ? "nvidia" : /amd|ryzen|radeon/i.test(s) ? "amd" : "", c = hw && hw.cpu ? brand(hw.cpu.name) : "", g = hw && hw.gpu ? brand(hw.gpu.vendor || hw.gpu.name) : ""
+    const all = tag + c + g; if (all === dress.was) return false; dress.was = all; for (const k in colours) delete colours[k]
     root.dataset.cpu = c; root.dataset.gpu = g; if (c && c === g) root.dataset.same = "1"; else delete root.dataset.same
-    if (tag === dress.was) return false; dress.was = tag; fa = f; light = l; store.set("fa", fa); root.lang = fa ? "fa" : "en"; root.dir = fa ? "rtl" : "ltr"; if (l) root.dataset.light = "1"; else delete root.dataset.light
-    root.style.setProperty("--acc", (ACC[a] || ACC.blue)[l ? 1 : 0]); document.querySelector("meta[name=theme-color]").content = css("--bg"); return true
-}
-
-// ---- drawing of lines
-function plot(cv, o) {
-    const w = cv.clientWidth, h = cv.clientHeight, r = Math.min(3, devicePixelRatio || 1); if (!w || !h) return; if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r) }
-    const x = cv.getContext("2d"), L = o.bare ? 1 : 30, B = o.bare ? 2 : 6, top = o.marks && o.marks.length ? 16 : 6, all = o.lines.flatMap(l => l.p.map(q => q[1])).filter(known); if (o.dash) all.push(o.dash); if (!all.length) { x.clearRect(0, 0, cv.width, cv.height); cv.key = ""; return }
-    let lo = o.min !== undefined ? o.min : Math.min(...all), hi = o.max !== undefined ? o.max : Math.max(...all); if (hi - lo < 10) { hi += 5; lo = Math.max(0, lo - 5) } const step = [5, 10, 20, 25, 50, 100, 200].find(s => (hi - lo) / s <= 4) || 500; if (!o.bare) { lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step }
-    if (calm || cv.lo === undefined || o.min !== undefined && o.max !== undefined) { cv.lo = lo; cv.hi = hi } else { const e = (hi - lo) * 0.004; cv.lo = Math.abs(lo - cv.lo) < e ? lo : cv.lo + (lo - cv.lo) * 0.2; cv.hi = Math.abs(hi - cv.hi) < e ? hi : cv.hi + (hi - cv.hi) * 0.2 }      // the scale glides to its new place
-    const key = [Math.floor(o.t1 / Math.max(1, o.t1 - o.t0) * w * r * 2), cv.lo, cv.hi, lo, hi, w, h, r, css("--line"), o.lines.map(l => l.c + l.p.length), (o.marks || []).length, o.dash].join(); if (key === cv.key) return; cv.key = key; const from = lo; lo = cv.lo; hi = cv.hi      // nothing moved by half a point: not drawn again
-    x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h)
-    const X = t => L + (t - o.t0) / Math.max(1, o.t1 - o.t0) * (w - L - 4), Y = v => h - B - (v - lo) / (hi - lo) * (h - B - top)
-    if (!o.bare) { x.font = "11px system-ui, sans-serif"; x.textAlign = "right"; x.textBaseline = "middle"; for (let v = from; v <= hi + 0.1; v += step) { if (v < lo - 0.1) continue; x.strokeStyle = css("--line"); x.lineWidth = 1; x.beginPath(); x.moveTo(L, Math.round(Y(v)) + 0.5); x.lineTo(w, Math.round(Y(v)) + 0.5); x.stroke(); x.fillStyle = css("--tx3"); x.fillText(Math.round(v), L - 6, Math.min(h - 7, Math.max(7, Y(v)))) } }
-    if (o.dash) { x.strokeStyle = css("--tx3"); x.setLineDash([5, 5]); x.beginPath(); x.moveTo(L, Y(o.dash)); x.lineTo(w, Y(o.dash)); x.stroke(); x.setLineDash([]) }
-    x.save(); x.beginPath(); x.rect(L, 0, X(o.t1) - L + 1, h); x.clip()
-    for (const l of o.lines) { x.strokeStyle = l.c; x.lineWidth = 2; x.lineJoin = "round"; x.beginPath(); let on = false, was = 0; for (const [t, v] of l.p) { if (!known(v) || t - was > (o.gap || 1e9)) on = false; was = t; if (!known(v)) continue; if (on) x.lineTo(X(t), Y(v)); else x.moveTo(X(t), Y(v)); on = true } x.stroke() }
-    x.restore()
-    for (const m of o.marks || []) { const u = X(m); x.fillStyle = x.strokeStyle = css("--mark"); x.lineWidth = 1; x.globalAlpha = 0.6; x.beginPath(); x.moveTo(u, 12); x.lineTo(u, h - B); x.stroke(); x.globalAlpha = 1; x.beginPath(); x.moveTo(u - 5, 2); x.lineTo(u + 5, 2); x.lineTo(u, 11); x.fill() }
+    fa = f; light = l; store.set("fa", fa); store.set("light", light); store.set("accent", a); root.lang = fa ? "fa" : "en"; root.dir = fa ? "rtl" : "ltr"; if (l) root.dataset.light = "1"; else delete root.dataset.light
+    root.style.setProperty("--acc", (ACC[a] || ACC.blue)[l ? 1 : 0]); document.querySelector("meta[name=theme-color]").content = css("--bg0"); return true
 }
 
 // ---- small pieces
-const lab = s => $("div", {className: "lab"}, s), card = (...k) => $("section", {className: "card"}, ...k)
-function toggle(title, sub, on, go, off) { const e = $("button", {className: "set", role: "switch", disabled: !!off}, $("div", {className: "grow"}, title, sub ? $("small", {}, sub) : null), $("span", {className: "sw"})); e.setAttribute("aria-checked", String(!!on)); e.onclick = () => go(e.getAttribute("aria-checked") !== "true", e); return e }
+const tick_ = p => { if (navigator.vibrate) navigator.vibrate(p) }, clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const pic = (inner, box, cls) => { const d = document.createElement("div"); d.innerHTML = `<svg viewBox="${box}" aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${inner}</svg>`; return d.firstChild }      // (only shapes written here)
+const card = (...k) => $("section", {className: "card"}, ...k), note = s => $("div", {className: "note"}, s), chip = (l, b) => $("div", {className: "chip"}, l, b)
+const link = (k, ...kids) => { const e = card(...kids); e.classList.add("tap"); e.setAttribute("role", "button"); e.tabIndex = 0; e.onclick = () => go(k); e.onkeydown = v => { if (v.key === "Enter" || v.key === " ") { v.preventDefault(); go(k) } }; return e }
+function toggle(title, sub, on, go_, off) { const e = $("button", {className: "li", role: "switch", disabled: !!off}, $("div", {className: "grow"}, $("b", {}, title), sub ? $("small", {}, sub) : null), $("span", {className: "tg"})); setOn(e, on); e.onclick = () => { tick_(8); go_(e.getAttribute("aria-checked") !== "true", e) }; return e }
 const setOn = (e, v) => { v = String(!!v); if (e.getAttribute("aria-checked") !== v) e.setAttribute("aria-checked", v) }
+function seg(items, on, go_, off) {             // [[key, text]]: one of a few; what is chosen slides there
+    const e = $("div", {className: "seg", role: "group"}, $("i", {className: "pill"})), b = items.map(([k, t]) => $("button", {disabled: !!off, on: () => { tick_(6); e.set(k); go_(k) }}, t)); e.append(...b); e.style.setProperty("--n", items.length)
+    e.set = k => { const i = Math.max(0, items.findIndex(q => q[0] === k)); e.style.setProperty("--i", i); b.forEach((x, j) => { x.classList.toggle("on", j === i); x.setAttribute("aria-pressed", String(j === i)) }) }; e.set(on); return e
+}
+addEventListener("pointerdown", e => {          // every button answers at once: a ring from where the finger is
+    const b = !calm && e.target.closest && e.target.closest(".btn"); if (!b || b.disabled) return; const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, s = $("span", {className: "rip"}); s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`; b.append(s); setTimeout(() => s.remove(), 700)
+}, {passive: true})
+// A number glides to its new value. e.paint: what follows it (the arc and the colour of a temperature)
+const moving = new Map(); let fresh = false      // fresh: the first readings count up from 0
+function num(e, v, f) {
+    if (!known(v)) { e.at = undefined; moving.delete(e); put(e, "—"); if (e.paint) e.paint(null); return }
+    const from = e.at === undefined ? fresh && !calm ? 0 : v : e.at; if (e.to === v && e.at === v) return; e.to = v; e.f = f || Math.round
+    if (from === v || calm || document.hidden) { moving.delete(e); paint1(e, v); return } moving.set(e, {from, t: performance.now()}); if (e.at === undefined) paint1(e, from)
+}
+const paint1 = (e, v) => { e.at = v; put(e, e.f(v)); if (e.paint) e.paint(v) }
+function glide(t) { for (const [e, m] of moving) { const k = clamp((t - m.t) / 600, 0, 1); paint1(e, k >= 1 ? e.to : m.from + (e.to - m.from) * (1 - Math.pow(1 - k, 3))); if (k >= 1) moving.delete(e) } }
+const deg = v => Math.round(v) + "°", N = c => $("b", {className: "n" + (c ? " " + c : "")}, "—"), heated = (e, kind, dark) => { e.paint = v => { e.style.color = v === null ? "" : Rules.heat(v, kind, light && !dark) }; return e }
 let toastT = 0
 function toast(title, text) { const was = app.querySelector(".toast"); if (was) was.remove(); const e = $("div", {className: "toast", role: "status"}, $("b", {}, title), text || null); e.onclick = () => e.remove(); app.append(e); clearTimeout(toastT); toastT = setTimeout(() => e.remove(), 6000) }
 let sound = null
@@ -134,140 +138,218 @@ function partInfo(p) {                          // {name, sub, value, tone, more
     return null
 }
 const fanName = s => /GPU/i.test(s) ? T("gpu") : /CPU/i.test(s) ? T("cpu") : un(s)
-const topFan = () => { const f = now.fans.map(q => q[1]).filter(known); return f.length ? un(Math.max(...f) + " RPM") : null }
+const topFan = () => { const f = now.fans.map(q => q[1]).filter(known); return f.length ? Math.max(...f) : null }
 
-// ---- the pages: each builds itself once and hands back what to do with new readings
-function mapHere(box, touch, pick) { if (pcMap) { pcMap.end(); pcMap = null } if (mapData && !mapData.unknown) { pcMap = new PcMap(box, mapData, {touch, pick}); if (now) pcMap.set(now, theme(), calm) } }
+// ---- how it goes right now, in one sentence and one word
+const Mood = {
+    hotC: false, hotG: false,
+    look() {                                    // very hot: on at the app's own limit, off 3 degrees lower, so that it does not flicker
+        const c = now.cpu.temp, g = now.gpu.temp, [lc, lg] = [Rules.limits.cpu[0], Rules.limits.gpu[0]]; this.hotC = c >= (this.hotC ? lc - 3 : lc); this.hotG = g >= (this.hotG ? lg - 3 : lg); app.classList.toggle("hotmode", Rules.isHot(c, "cpu") || Rules.isHot(g, "gpu"))
+        const all = Store.recent("fps", Store.SPAN).sort((a, b) => a - b), usual = all.length > 9 ? all[all.length >> 1] : null; this.dips = usual === null || !now.game ? 0 : Store.recent("fps", 30).filter(f => f < 45 && f < 0.85 * usual).length
+        const low = now.fps.low; this.lag = !!now.game && (this.dips > 2 || known(low) && low < 40 && usual !== null && low < 0.75 * usual || usual !== null && usual < 29)      // a game that is locked to 30 FPS is not laggy
+    },
+    words() { return this.hotC ? [T("hotC"), true] : this.hotG ? [T("hotG"), true] : this.dips > 2 || this.lag && this.dips ? [T("dips"), true] : this.lag ? [T("lagNow"), true] : [T(now.game && known(now.fps.now) ? "smooth" : "fine"), false] },
+}
+// Why it lagged at a mark: worked out by the PC (native/core/causes.h, the same rules as "Why was it like this?" in Sessions)
+const REASON = {thermal_drv: "rGpuHeat", thermal_cpu: "rCpuHeat", battery: "rBattery", power_drv: "rPower", ram: "rRam", win: "rWin", stream: "rStream", vram: "rVram", cpu: "rCpu", gpu: "rGpu", unknown: "rUnknown", pause: "rPause", none: "rNone", blind: "rBlind", wait: "rWait"}
+const reason = m => m.kind === "fps" || m.kind === "pause" && m.why && m.why !== "unknown" ? m.why === "bg" ? un(m.app.replace(/\.exe$/i, "")) : T(REASON[m.why] || "rUnknown") : T(REASON[m.kind] || "rUnknown")
+
+// ---- the pages: each is built once and stays; {e, up: new readings, beat: one more picture, end}
+const legend = (...k) => $("div", {className: "key"}, k.map(c => $("span", {className: "c-" + c}, $("i"), $("span", {}, T(c))))), chart = (cls, o) => { const cv = $("canvas", {className: "ch " + cls}); return new Chart(cv, Object.assign({touched: poke, now: () => T("nowW")}, o)) }
+const fpsCol = () => [css("--fps")], twoCols = () => [css("--cpu"), css("--gpu")]
+function mapIn(box, touch, pick_) { return mapData && !mapData.unknown ? new PcMap(box, mapData, {touch, pick: pick_}) : null }
 const PAGES = {
     home() {
-        const dot = $("i", {className: "dot"}), name = $("b", {className: "cut"}), sub = $("div", {className: "sub"}), time = $("b", {className: "end n"}), fps = $("span", {}), low = $("span", {}), cv = $("canvas"), fpsBox = $("div", {className: "row"}, $("div", {}, lab("FPS"), $("div", {className: "big"}, fps), $("div", {className: "sub"}, un("1% Low"), " ", low)), $("div", {className: "spark", dir: "ltr"}, cv)), noFps = $("div", {className: "sub"}, T("noFps"))
-        const chip = k => { const t = $("span", {}), u = $("b", {}), w = $("b", {}); return {t, u, w, e: card($("div", {className: "unit c-" + k}, $("span", {}, T(k))), $("div", {className: "big"}, t), $("div", {className: "pairs"}, $("span", {}, T("use")), u), $("div", {className: "pairs"}, $("span", {}, T("power")), w))} }, C = chip("cpu"), G = chip("gpu")
-        const box = $("div", {className: "mapbox mini"}), fan = $("span", {className: "end sub"}), wait = $("div", {className: "note"})
-        const mapCard = $("button", {className: "card", on: () => go("map")}, $("div", {className: "row"}, $("b", {}, T("map")), fan), box, wait, $("div", {className: "note"}, T("tapMap")))
-        const fpsCard = card(fpsBox, noFps)
-        const col = $("div", {className: "col"}, card($("div", {className: "row"}, dot, $("div", {className: "grow"}, $("div", {className: "cut"}, name), sub), time)), fpsCard, $("div", {className: "two"}, C.e, G.e), mapCard, $("button", {className: "btn", on: () => openGlance(true)}, T("second")), $("div", {className: "note"}, T("secondS")))
-        if (!store.get("added", false) && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone) { const e = card($("b", {}, T("add")), $("div", {className: "sub"}, T("addS")), $("button", {className: "btn", on: () => { store.set("added", true); e.remove() }}, T("ok"))); col.append(e) }
-        mapHere(box, false)
-        return {e: col, draw() { if (now.game) { const t = head(); plot(cv, {bare: true, t0: t - 60, t1: t, gap: 5, lines: [{c: css("--fps"), p: past.filter(p => p[0] > t - 63)}]}) } }, up() {
-            const n = now, r = n.rec; dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(sub, r ? T(r.paused ? "paused" : "recording") : n.stopped ? T("stopped") : n.game ? "" : T("nogameS")); put(time, r ? clock(r.secs) : "")
-            fpsCard.hidden = !n.game; fpsBox.hidden = !n.fps.reads; noFps.hidden = n.fps.reads; put(fps, show(n.fps.now)); put(low, show(n.fps.low));
-            for (const [q, v, k] of [[C, n.cpu, "cpu"], [G, n.gpu, "gpu"]]) { put(q.t, show(v.temp, "°")); tone(q.t.parentNode, v.temp, k); put(q.u, show(v.use, "%")); put(q.w, show(v.pow, " W")) }
-            put(fan, topFan() || ""); box.hidden = !mapData || !!mapData.unknown; wait.hidden = !!mapData && !mapData.unknown; put(wait, T(mapWord()))
-        }}
+        const say = $("div", {className: "txt"}, $("span", {}, T("connecting"))), sign = $("span", {className: "ic"}), status = $("div", {className: "status", role: "status"}, now ? sign : $("i", {className: "wait"}), say); let said = null
+        const tell = ([s, warn]) => { if (s === said) return; const old = say.lastChild, e = $("span", {}, s), first = said === null; said = s; status.classList.toggle("warn", warn); sign.replaceChildren(pic(warn ? '<path d="M12 5v9M12 19h.01"/>' : '<path d="M5 12l5 5 9-10"/>', "0 0 24 24")); if (first || calm) { say.replaceChildren(e); return }
+            say.replaceChildren(old, e); const how = {duration: 450, easing: EASE}; e.animate([{transform: "translateY(100%)", opacity: 0}, {}], how); old.animate([{}, {transform: "translateY(-100%)", opacity: 0}], how).onfinish = () => old.remove() }
+        const dot = $("i", {className: "dot"}, $("u")), name = $("b", {className: "name cut", style: "display:block"}), sub = $("div", {className: "lbl"}), time = $("b", {className: "end n time"})
+        const fps = $("b", {}, "—"), low = N(), ms = N(), mood = $("span", {className: "smooth"}, T("ok1")), spark = chart("spark", {bare: true, keys: ["fps"], cols: fpsCol, win: () => 60, fill: true, minSpan: 14, bad: 45}), noFps = $("div", {className: "sub"}, T("noFps"))
+        const heroIn = $("div", {className: "hero"}, $("div", {className: "fpsbig"}, fps, $("small", {}, "FPS")), $("div", {className: "meta"}, mood, $("div", {className: "kv"}, $("span", {className: "n"}, "1% Low"), low), $("div", {className: "kv"}, $("span", {className: "n"}, "Frame time"), ms), spark.cv)), hero = link("chart", heroIn, noFps)
+        const gauge = k => { const arc = '<path d="M14 58A46 46 0 1 1 106 58"/>', s = pic(arc + arc.replace("<path", '<path pathLength="100"'), "0 0 120 82"), a = s.lastChild, t = N(), u = N(), w = N(), hot = $("span"); a.setAttribute("stroke-dasharray", "0 200")
+            t.paint = v => { const c = v === null ? "" : Rules.heat(v, k, light); a.setAttribute("stroke-dasharray", (v === null ? 0 : clamp(v, 0, 100)) + " 200"); a.style.stroke = c || "transparent"; t.style.color = c }
+            const e = card($("div", {className: "ttl c-" + k}, $("i"), $("span", {className: "cut"}, T(k))), $("div", {className: "gauge"}, s, $("div", {className: "c"}, t, $("small", {}, hot))), $("div", {className: "mini"}, $("span", {}, T("use")), u), $("div", {className: "mini"}, $("span", {}, T("power")), w)); return {e, t, u, w, hot} }, C = gauge("cpu"), G = gauge("gpu")
+        const fan = pic('<g fill="currentColor"><path d="M12 12c0-4 1-7 3-7s2 3-3 7z"/><path d="M12 12c4 0 7 1 7 3s-3 2-7-3z"/><path d="M12 12c0 4-1 7-3 7s-2-3 3-7z"/><path d="M12 12c-4 0-7-1-7-3s3-2 7 3z"/></g>', "0 0 24 24", "fanic"), rpm = N("rpm"), fanBox = $("span", {className: "end row", style: "gap:6px"}, fan, rpm), box = $("div", {className: "mapbox mini"}), wait_ = note(""); let map = mapIn(box, false), ang = 0, turn = 0
+        const e = [status, link("sess", $("div", {className: "row"}, dot, $("div", {className: "grow"}, name, sub), time)), hero, $("div", {className: "two"}, C.e, G.e), link("map", $("div", {className: "row"}, $("b", {className: "h"}, T("map")), fanBox), box, wait_), $("button", {className: "btn", on: () => openGlance(true)}, "▭ " + T("second") + " · " + T("bigNums"))]
+        if (!store.get("added", false) && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone) { const c = card($("b", {className: "h"}, T("add")), $("div", {className: "sub", style: "margin:4px 0 10px"}, T("addS")), $("button", {className: "btn", style: "margin:0", on: () => { store.set("added", true); c.remove() }}, T("ok"))); e.push(c) }
+        return {e, map, charts: [spark], up() {
+            const n = now, r = n.rec; if (!sign.parentNode) status.firstChild.replaceWith(sign); tell(Mood.words()); dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(sub, r ? T(r.paused ? "paused" : "recording") : n.stopped ? T("stopped") : n.game ? "" : T("nogameS")); put(time, r ? clock(r.secs) : "")
+            hero.hidden = !n.game; heroIn.hidden = !n.fps.reads; noFps.hidden = !!n.fps.reads; num(fps, n.fps.now); num(low, n.fps.low); num(ms, n.fps.ms, v => v.toFixed(1) + " ms"); mood.classList.toggle("lag", Mood.lag); put(mood, T(Mood.lag ? "lag1" : "ok1"))
+            for (const [q, v, k] of [[C, n.cpu, "cpu"], [G, n.gpu, "gpu"]]) { num(q.t, v.temp, deg); num(q.u, v.use, v => Math.round(v) + "%"); num(q.w, v.pow, v => Math.round(v) + " W"); q.e.classList.toggle("hot", Rules.isHot(v.temp, k)); put(q.hot, known(v.hot) ? un("Hotspot " + deg(v.hot)) : known(v.temp) ? T("of100", "100°") : "") }
+            const f = topFan(); fanBox.hidden = f === null; if (f !== null) num(rpm, f, v => Math.round(v) + " rpm"); turn = Math.max(0, Rules.fanRps(f, mapData && mapData.fan_full)); box.hidden = !map; wait_.hidden = !!map; put(wait_, T(mapWord()))
+        }, beat(dt, t) { if (turn) { ang = (ang + dt * turn * 360) % 360; fan.style.transform = `rotate(${ang}deg)` } breathe(dot, t) }}
     },
     map() {
-        if (!mapData || mapData.unknown) return {e: $("div", {className: "col"}, card($("div", {className: "note"}, T(mapWord())))), up() {}}
-        const box = $("div", {className: "mapbox full"}), rows = {}, list = $("section", {className: "card tight parts"}), order = ["pipes", "fans", "cpu", "gpu", "nvme", "m2sata", "ssd", "hdd", "drive", "ram", "battery", "board", "psu"].filter(p => mapData.can.indexOf(p) >= 0 && partInfo(p))
-        for (const p of order) { const d = $("i"), b = $("span", {}), s = $("small", {className: "cut"}), v = $("b", {className: "end"}); rows[p] = {e: $("button", {className: "part", on: () => pick(sheetPart === p ? null : p)}, d, $("div", {className: "grow"}, b, s), v), b, s, v, d}; list.append(rows[p].e) }
-        const z = (s, v, l) => $("button", {on: () => pcMap && pcMap.step(v), "aria-label": l}, s)
-        const e = $("div", {className: "col"}, $("section", {className: "card tight mapcard"}, $("div", {className: "mapbox full", style: ""}, box, $("div", {className: "zoom"}, z("+", 1, "+"), z("−", -1, "−"), z("⤢", 0, "1:1"))), $("div", {className: "note maptip"}, T("mapTip"))), list)
-        box.className = ""; box.style.cssText = "position:absolute;inset:0"; setTimeout(() => { mapHere(box, true, p => pick(p === sheetPart ? null : p)); if (sheetPart && pcMap) pcMap.select(sheetPart) })
-        return {e, up() { for (const p in rows) { const i = partInfo(p), r = rows[p]; if (!i) continue; put(r.b, i.name); put(r.s, i.sub); put(r.v, i.value); if (i.tone) tone(r.v, ...i.tone); r.e.classList.toggle("on", sheetPart === p); r.d.className = p === "cpu" || p === "gpu" ? "c-" + p : ""; r.d.style.background = r.d.className ? "currentColor" : "" } if (sheetPart) fillSheet() }}
+        if (!mapData || mapData.unknown) return {e: [card(note(T(mapWord())))], up() {}}
+        const box = $("div", {className: "mapbox big"}), rows = {}, list = $("section", {className: "card parts"}), order = ["pipes", "fans", "cpu", "gpu", "nvme", "m2sata", "ssd", "hdd", "drive", "ram", "battery", "board", "psu"].filter(p => mapData.can.indexOf(p) >= 0 && partInfo(p))
+        for (const p of order) { const d = $("i"), b = $("span", {}), s = $("small", {className: "cut"}), v = $("b", {className: "end"}); rows[p] = {e: $("button", {className: "part", on: () => { pick(sheetPart === p ? null : p); if (sheetPart) P.map.scrollTo({top: 0, behavior: calm ? "auto" : "smooth"}) }}, d, $("div", {className: "grow"}, b, s), v), b, s, v, d}; list.append(rows[p].e) }
+        const map = mapIn(box, true, p => pick(p === sheetPart ? null : p)), z = (s, v, l) => $("button", {on: () => map.step(v), "aria-label": l}, s)
+        return {e: [$("div", {className: "mapcol"}, $("section", {className: "card mapcard"}, box, $("div", {className: "under"}, note(T("mapTip")), $("div", {className: "zoom"}, z("+", 1, "+"), z("−", -1, "−"), z("⤢", 0, "1:1")))), list)], map, up() { for (const p in rows) { const i = partInfo(p), r = rows[p]; if (!i) continue; put(r.b, i.name); put(r.s, i.sub); put(r.v, i.value); if (i.tone) tone(r.v, ...i.tone); r.e.classList.toggle("on", sheetPart === p); r.d.className = p === "cpu" || p === "gpu" ? "c-" + p : "" } if (sheetPart) fillSheet() }}
     },
     sess() {
         if (!now.rec) return summary()
-        const time = $("span", {className: "end n"}), avg = $("b", {}), low = $("b", {}), top = $("b", {}), cv = $("canvas"), wait = $("div", {className: "note"}, T("chartWait")), dash = $("span", {}, "- - ", T("usual").replace(/^[^:]*:\s*/, "")), pause = $("button", {className: "btn", on: () => order(now.rec && now.rec.paused ? "resume" : "pause")}), can = now.ctl; let sure = 0, hot = null
-        const mark = $("button", {className: "btn mark", disabled: !can, on: async () => { if (await order("mark")) { mark.classList.add("done"); put(mark, "⚑ " + T("marked")); if (navigator.vibrate) navigator.vibrate(30); setTimeout(() => { mark.classList.remove("done"); put(mark, "⚑ " + T("lag")) }, 1500) } }}, "⚑ " + T("lag"))
-        const end = $("button", {className: "btn stop", on: () => { if (!sure) { sure = setTimeout(() => { sure = 0; put(end, "■ " + T("end")) }, 3500); put(end, T("endSure")); return } clearTimeout(sure); sure = 0; order("stop"); ended = Date.now() }}, "■ " + T("end"))
-        const stat = (l, b) => $("div", {className: "grow"}, lab(l), $("div", {className: "big", style: "font-size:24px"}, b))
-        const e = $("div", {className: "col"}, card($("div", {className: "row"}, $("i", {className: "dot rec"}), $("b", {className: "cut"}, un(gameName(now.game))), time)), card($("div", {className: "row"}, stat(T("avg"), avg), stat(un(T("low")), low), stat(T("top"), top))), card(lab("FPS"), $("div", {className: "plot"}, cv), wait, $("div", {className: "key"}, dash)), mark, $("div", {className: "note"}, T(can ? "lagS" : "viewOnly")), can ? $("div", {className: "two"}, pause, end) : null)
-        let line = [], us = 0
-        return {e, draw() { const r = now.rec; if (r && line.length > 2) plot(cv, {t0: 0, t1: Math.max(1, r.paused ? r.secs : r.secs - (now.t - head())), marks: r.marks, dash: us, min: 0, lines: [{c: css("--fps"), p: line}]}) }, up() {
-            const n = now, r = n.rec; if (!r) return; put(time, clock(r.secs)); put(avg, show(n.fps.avg)); put(low, show(n.fps.low)); const p = chart && chart.p || []; hot = p.reduce((m, q) => { for (const [v, k] of [[q[2], "cpu"], [q[3], "gpu"]]) if (known(v) && (!m || v > m[0])) m = [v, k]; return m }, null); put(top, hot ? show(hot[0], "°") : "—"); if (hot) tone(top, ...hot)
-            put(pause, r.paused ? "▶ " + T("resume") : "⏸ " + T("pause")); e.querySelector(".dot").className = "dot" + (r.paused ? "" : " rec"); const to = p.length ? p[p.length - 1][0] : 0; line = p.concat(past.filter(q => q[7] > to).map(q => [q[7], q[1]])); const fps = line.filter(q => known(q[1])); us = last && last.usuals && last.usuals[(n.game || "").toLowerCase()]; wait.hidden = fps.length > 2; if (!n.fps.reads) put(wait, T("noFps")); dash.hidden = !us || fps.length <= 2; cv.parentNode.hidden = fps.length <= 2
-            if (fps.length <= 2) line = []
-        }}
+        const dot = $("i", {className: "dot"}, $("u")), time = $("b", {className: "end n time"}), avg = N("big"), low = N("big"), top_ = N("big"), wait_ = note(T("chartWait")), can = now.ctl, usual = () => last && last.usuals && last.usuals[(now.game || "").toLowerCase()], dash = $("span", {className: "lbl"}), list = $("section", {className: "card", style: "padding:6px 16px"}), rows = new Map(); let sure = 0, flying = 0
+        const marks = () => (now.rec ? now.rec.marks : []).filter(m => !flying || m.e < flying - 2).map(m => m.e), C = chart("h180", {keys: ["fps"], cols: fpsCol, win: () => 300, fill: true, minSpan: 20, bad: 45, ref: usual, marks})
+        const lag = $("button", {className: "btn lag", disabled: !can, on: async e => {
+            tick_([30, 40, 30]); const key = e.detail === 0, b = lag.getBoundingClientRect(), x = key ? b.left + b.width / 2 : e.clientX, y = key ? b.top + b.height / 2 : e.clientY; flying = now.t; const fly = fling(x, y, C.cv), ok = order("mark"); await fly; flying = 0; if (await ok) { await tick(true) } else toast(T("markNo")); if (view === V.sess && now.rec) V.sess.up()
+        }}, "⚑ " + T("lag"))
+        const pause = $("button", {className: "btn", on: () => order(now.rec && now.rec.paused ? "resume" : "pause")}), end = $("button", {className: "btn stop", on: () => { if (!sure) { sure = setTimeout(() => { sure = 0; put(end, "■ " + T("end")) }, 3500); put(end, T("endSure")); return } clearTimeout(sure); sure = 0; order("stop"); ended = Date.now() }}, "■ " + T("end"))
+        const e = [card($("div", {className: "row"}, dot, $("b", {className: "name cut"}, un(gameName(now.game))), time), $("div", {className: "chips"}, chip(T("avg"), avg), chip(un("1% Low"), low), chip(T("top"), top_))), card($("div", {className: "chhd"}, $("b", {}, "FPS"), dash), C.cv, wait_), lag, note(T(can ? "lagS" : "viewOnly")), list, can ? $("div", {className: "two"}, pause, end) : null]
+        return {e, charts: [C], up() {
+            const r = now.rec; if (!r) return; put(time, clock(r.secs)); dot.className = "dot" + (r.paused ? "" : " rec"); num(avg, now.fps.avg); num(low, now.fps.low); top_.paint = v => { top_.style.color = v === null ? "" : Rules.heat(v, r.topKind, light) }; num(top_, r.top, deg); put(pause, r.paused ? "▶ " + T("resume") : "⏸ " + T("pause"))
+            const some = Store.recent("fps", 300).length > 2; C.cv.hidden = !some; wait_.hidden = some; put(wait_, T(now.fps.reads ? "chartWait" : "noFps")); put(dash, T("last5") + (usual() ? " · " + T("usual") : ""))
+            for (const m of r.marks) { if (flying && m.e >= flying - 2) continue; let q = rows.get(m.at); if (!q) { const c = $("span", {className: "cause"}), s = $("small"), d = new Date(m.e * 1000), p = v => String(v).padStart(2, "0"); q = {c, s, e: $("div", {className: "mk"}, $("span", {className: "f"}, "⚑"), $("div", {}, $("span", {className: "n"}, d.getHours() + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds())), s), c)}; rows.set(m.at, q); list.prepend(q.e); if (!calm) q.e.animate([{opacity: 0, transform: "translateY(-8px)"}, {}], {duration: 500, easing: EASE}) }
+                const i = Store.find(m.e - 14), j = Store.find(m.e + 1), near = Store.v.fps.slice(i, j).filter(known), f = known(m.low) ? m.low : near.length ? Math.min(...near) : null; put(q.s, [known(f) ? "FPS " + un(Math.round(f)) : "", known(m.cpu) ? T("cpu") + " " + un(deg(m.cpu)) : ""].filter(Boolean).join(" · ")); put(q.c, reason(m)); q.c.classList.toggle("calmly", m.kind === "wait" || m.kind === "none" || m.kind === "blind") }
+            list.hidden = !rows.size
+        }, beat(dt, t) { breathe(dot, t) }}
     },
     ovl() {
-        const can = now.ctl, over = toggle(T("inGame"), T("inGameS"), now.overlay.on, (v, e) => { setOn(e, v); hold = Date.now(); order("overlay", {on: v}) }, !can), chips = {}; let hold = 0
-        const looks = $("div", {className: "chips"}, ["minimal", "custom", "card", "graph"].map(k => chips[k] = $("button", {className: "chip", disabled: !can, on: () => { hold = Date.now(); for (const q in chips) chips[q].classList.toggle("on", q === k); order("look", {key: k}) }}, T(k))))
-        const al = (k, a, b) => toggle(T(a), b, alerts[k], (v, e) => { alerts[k] = v; setOn(e, v); store.set("alerts", alerts) }), L = Rules.limits
-        const e = $("div", {className: "col"}, card(over, $("div", {style: "padding:6px 0 4px"}, lab(T("look")), looks)), can ? null : $("div", {className: "note"}, T("viewOnly")), card($("b", {}, T("alerts")), al("heat", "heat", T("heatS", L.cpu[0], L.gpu[0])), al("drop", "drop", T("dropS")), al("unplug", "unplug", T("unplugS")), $("button", {className: "btn", on: () => alarm(T("aTry"), T("aTryS"))}, T("tryIt"))), $("div", {className: "note"}, T("onlyOpen")), navigator.vibrate ? null : $("div", {className: "note"}, T("noVib")))
-        return {e, up() { if (Date.now() - hold < 4000) return; setOn(over, now.overlay.on); for (const q in chips) chips[q].classList.toggle("on", q === now.overlay.look) }}
+        const can = now.ctl, over = toggle(T("inGame"), T("inGameS"), now.overlay.on, (v, e) => { setOn(e, v); hold = Date.now(); order("overlay", {on: v}) }, !can); let hold = 0
+        const {stage, set, fill} = preview(), looks = seg(["minimal", "custom", "card", "graph"].map(k => [k, T(k)]), now.overlay.look, k => { hold = Date.now(); set(k); order("look", {key: k}) }, !can)
+        const al = (k, a, b) => toggle(T(a), b, alerts[k], (v, e) => { alerts[k] = v; setOn(e, v); store.set("alerts", alerts) }), L = Rules.limits; over.classList.add("first"); set(now.overlay.look); const heat = al("heat", "heat", T("heatS", L.cpu[0], L.gpu[0])); heat.classList.add("first")
+        const e = [stage, card(over, $("div", {className: "lbl", style: "margin:4px 0 8px"}, T("look")), looks), can ? null : note(T("viewOnly")), card($("b", {className: "h"}, T("alerts")), heat, al("drop", "drop", T("dropS")), al("unplug", "unplug", T("unplugS")), $("button", {className: "btn", style: "margin:6px 0 2px", on: () => alarm(T("aTry"), T("aTryS"))}, T("tryIt"))), note(T("onlyOpen")), navigator.vibrate ? null : note(T("noVib"))]
+        return {e, up() { fill(); if (Date.now() - hold < 4000) return; setOn(over, now.overlay.on); looks.set(now.overlay.look); set(now.overlay.look) }}
     },
     chart() {
-        const one = (title, lines, o) => { const cv = $("canvas"); return {cv, lines, o, e: card($("b", {}, title), $("div", {className: "plot"}, cv), $("div", {className: "key"}, lines.map(l => $("span", {className: l.k}, $("i"), $("span", {style: "color:var(--tx2)"}, l.t)))))} }
-        const F = one("FPS", [{k: "c-fps", i: 1, t: "FPS"}], {min: 0}), H = one(T("temps") + " · " + un("°C"), [{k: "c-cpu", i: 3, t: T("cpu")}, {k: "c-gpu", i: 4, t: T("gpu")}], {}), U = one(T("loads") + " · " + un("%"), [{k: "c-cpu", i: 5, t: T("cpu")}, {k: "c-gpu", i: 6, t: T("gpu")}], {min: 0, max: 100})
-        F.e.querySelector(".key").remove(); const both = [60, SPAN].map(s => $("button", {className: "chip" + (s === span ? " on" : ""), on: () => { span = s; store.set("span", s); both.forEach((b, i) => b.classList.toggle("on", s === [60, SPAN][i])); this.shown.draw() }}, T(s === 60 ? "minute" : "minutes")))
-        const page = this.shown = {e: $("div", {className: "col"}, $("div", {className: "chips two"}, both), F.e, H.e, U.e, $("div", {className: "note"}, T("minutesS"))), up() { F.e.hidden = !past.some(p => known(p[1])) }, draw() { const t = head(), old = past.filter(p => p[0] > t - span - 3), col = {"c-fps": css("--fps"), "c-cpu": css("--cpu"), "c-gpu": css("--gpu")}; for (const q of [F, H, U]) if (!q.e.hidden) plot(q.cv, Object.assign({t0: t - span, t1: t, gap: 5, lines: q.lines.map(l => ({c: col[l.k], p: old.map(p => [p[0], p[l.i]])}))}, q.o)) }}; return page
+        const win = () => span, now_ = N("end h"), lo = N(), mid = N(), hi = N(), F = chart("h140", {keys: ["fps"], cols: fpsCol, win, fill: true, minSpan: 20, bad: 45, group: "all"}), H = chart("h140", {keys: ["ct", "gt"], cols: twoCols, win, minSpan: 20, unit: "°", group: "all"}), U = chart("h120", {keys: ["cu", "gu"], cols: twoCols, win, minSpan: 40, top: 100, unit: "%", group: "all"})
+        const title = (t, x) => $("div", {className: "chhd"}, $("b", {}, t), x), fc = card(title("FPS", now_), F.cv, $("div", {className: "chips"}, chip(T("least"), lo), chip(T("avg"), mid), chip(T("most"), hi)))
+        const up = () => { const w = F.window(head() - span, head(), ["fps"]); fc.hidden = !w.n; num(now_, now.fps.now); for (const [b, v, d] of [[lo, w.min, 0], [mid, w.avg, 1], [hi, w.max, 0]]) put(b, w.n ? v.toFixed(d) : "—") }
+        return {e: [seg([[60, T("minute")], [300, T("minutes")]], span, s => { span = s; store.set("span", s); up(); poke() }), fc, card(title(T("temps"), $("span", {className: "lbl n"}, "°C")), H.cv, legend("cpu", "gpu")), card(title(T("loads"), $("span", {className: "lbl n"}, "%")), U.cv, legend("cpu", "gpu"))], charts: [F, H, U], up}
     },
 }
+const EASE = "cubic-bezier(.22,1,.36,1)"
+const breathe = (dot, t) => { const u = dot.firstChild; if (!dot.classList.contains("rec")) return; const k = t % 2200 / 1540; u.style.transform = `scale(${0.4 + 0.85 * Math.min(1, k)})`; u.style.opacity = k >= 1 ? 0 : 0.45 * (1 - k) }
+function fling(x, y, cv) {                      // the flag goes from the finger to its place on the chart
+    if (calm || cv.hidden) return Promise.resolve(); const b = cv.getBoundingClientRect(), f = $("span", {className: "flag"}, "⚑"); f.style.left = x - 9 + "px"; f.style.top = y - 14 + "px"; app.append(f)
+    return f.animate([{transform: "none", opacity: 1}, {transform: `translate(${b.right - 22 - x + 9}px,${b.top - y + 14}px) scale(.8)`, opacity: 0.15}], {duration: 750, easing: "cubic-bezier(.5,-.35,.3,1)", fill: "forwards"}).finished.catch(() => {}).then(() => f.remove())
+}
+function preview() {                            // the four looks as they are over a game, with the numbers of now
+    const looks = {}, look = (k, ...e) => looks[k] = $("div", {className: "look"}, ...e), val = () => $("b"), cap = $("span", {className: "cap", dir: "auto"}), white = "#fff", H = v => Rules.level(v, "cpu"), colour = (v, kind) => ({warm: "#FFD400", hot: "#FF3B30", max: "#FF5A6E"})[Rules.level(v, kind)] || white
+    const sf = val(), sl = val(), rows = $("div", {className: "glass rows"}), cf = $("span"), ring = [40, 31, 22].map(r => `<circle cx="46" cy="46" r="${r}"/><circle cx="46" cy="46" r="${r}" pathLength="100" stroke-dasharray="0 200"/>`).join(""), dial = pic(ring, "0 0 92 92"), arcs = [1, 3, 5].map(i => dial.children[i]), cells = ["GPU", "CPU", "RAM"].map(n => ({i: $("i"), u: $("span"), t: $("span"), n}))
+    const wave = (l, c) => { const s = pic('<polyline points=""/>', "0 0 78 18"), v = val(); s.firstChild.style.stroke = c; return {e: $("div", {className: "glass"}, $("span", {}, l), s, v), s: s.firstChild, v} }, w1 = wave("FPS", "#3AB0FF"), w2 = wave("CPU temp", "#E8A33D")
+    const stage = $("div", {className: "ovp"}, look("minimal", $("div", {className: "glass bar"}, $("em", {}, "FPS"), sf, $("em", {}, "1% Low"), sl)), look("custom", rows), look("card", $("div", {className: "glass dash"}, dial, $("div", {}, $("div", {className: "f"}, cf, $("small", {}, "FPS")), $("div", {className: "r"}, cells.flatMap(c => [c.i, $("span", {}, c.n), c.u, c.t]))))), look("graph", $("div", {className: "caps"}, w1.e, w2.e)), cap)
+    let items = store.get("items", ["fps", "low", "g_use", "g_temp", "c_use", "c_temp", "r_use"])
+    const set = k => { for (const q in looks) looks[q].classList.toggle("on", q === k) }, line = (s, k, lo) => { const v = Store.recent(k, 40), a = Math.min(...v), b = Math.max(a + lo, ...v); s.setAttribute("points", v.map((y, i) => `${(i / Math.max(1, v.length - 1) * 78).toFixed(1)},${(16 - (y - a) / (b - a) * 13).toFixed(1)}`).join(" ")) }
+    const fill = () => {
+        const n = now, real = known(n.fps.now), f = real ? n.fps : {now: 60, low: 51, avg: 60, ms: 16.7}, c = n.cpu, g = n.gpu, r = n.ram, use = known(r.used) ? 100 * r.used / r.total : null, col = {FPS: "rgba(255,255,255,.78)", GPU: darkCol("gpu"), CPU: darkCol("cpu"), RAM: "#B9BDC6", FAN: "#4FD1C5"}, i = (v, u) => known(v) ? Math.round(v) + (u || "") : "—"; put(cap, T(real ? "preview" : "sample")); put(sf, i(f.now)); put(sl, i(f.low))
+        if (n.overlay.look === "custom" && n.overlay.items && n.overlay.items.length && n.overlay.items.join() !== items.join()) store.set("items", items = n.overlay.items)
+        const one = {fps: () => [i(f.now)], avg: () => ["avg " + i(f.avg)], low: () => ["1% Low " + i(f.low)], ft: () => [known(f.ms) ? f.ms.toFixed(1) + " ms" : "—"], g_use: () => [i(g.use, "%")], g_temp: () => [i(g.temp, "°C"), colour(g.temp, "gpu")], g_hot: () => ["hot " + i(g.hot, "°C"), colour(g.hot, "hot")], g_pow: () => [i(g.pow, "W")], g_clk: () => [i(g.clk, "MHz")], g_mem: () => [known(g.used) && known(g.total) ? g.used.toFixed(1) + "/" + Math.round(g.total) + "GB" : "—"], c_use: () => [i(c.use, "%")], c_temp: () => [i(c.temp, "°C"), colour(c.temp, "cpu")], c_pow: () => [i(c.pow, "W")], c_clk: () => [i(c.clk, "MHz")], r_use: () => [i(use, "%")], r_amt: () => [known(r.used) ? r.used.toFixed(1) + "/" + Math.round(r.total) + "GB" : "—"], fans: () => [n.fans.map(q => q[1]).join(" · ") + " rpm"]}
+        rows.replaceChildren(...[["FPS", /^(fps|avg|low|ft)$/], ["GPU", /^g_/], ["CPU", /^c_/], ["RAM", /^r_/], ["FAN", /^fans$/]].flatMap(([k, re]) => { const its = items.filter(q => re.test(q) && one[q]); if (!its.length) return []; const h = $("span", {}, k); h.style.color = col[k]; return [h, $("span", {}, its.slice(0, 4).map(q => { const [s, c_] = one[q](), e = $("b", {}, s + " "); e.style.color = c_ || white; return e }))] }))
+        put(cf, i(f.now)); [[g.use, g.temp, "gpu", col.GPU], [c.use, c.temp, "cpu", col.CPU], [use, null, "", "#B9BDC6"]].forEach(([u, t, k, q], j) => { arcs[j].setAttribute("stroke-dasharray", (known(u) ? u : 0) + " 200"); arcs[j].style.stroke = q; cells[j].i.style.background = q; put(cells[j].u, i(u, "%")); put(cells[j].t, k ? i(t, "°C") : ""); cells[j].t.style.color = k ? colour(t, k) : "" })
+        put(w1.v, i(f.now)); put(w2.v, i(c.temp, "°C")); if (real) line(w1.s, "fps", 12); else w1.s.setAttribute("points", "0,8 10,7 20,8 30,3 40,9 50,7 60,8 78,7"); line(w2.s, "ct", 12)
+    }
+    return {stage, set, fill}
+}
+const darkCol = k => ({intel: "#2A9DF4", nvidia: "#76B900", amd: "#FF5C62"})[root.dataset[k]] || (k === "cpu" ? "#5FB0FF" : "#7EE36A")      // the colours of the overlay itself (native/core/looks.h)
 function summary() {                            // the last finished session
-    const wait = s => $("div", {className: "col"}, card($("div", {className: "note"}, s))), s = last, fresh = ended && Date.now() - ended < 60000 && !(s && s.end * 1000 > ended - 15000)
-    if (lastState === "wait" || fresh || !lastState) return {e: wait(T("working")), up() {}}
-    if (lastState === "failed") return {e: wait(T("failed")), up() {}}
-    if (!s || !s.game) return {e: wait(T("noLast")), up() {}}
-    const cv = $("canvas"), cell = (l, v, c) => $("div", {}, l, $("b", {className: c || ""}, v)), vs = s.vs, L = fa ? "fa" : "en"
-    const e = $("div", {className: "col"}, $("div", {className: "note"}, T("summary")), $("section", {className: "card sumcard"}, $("div", {className: "row"}, $("h2", {className: "cut"}, un(gameName(s.game))), $("span", {className: "end n sub"}, clock(s.secs))), $("div", {className: "grid"}, cell(T("avgFps"), show(s.avg)), cell(un("1% Low"), show(s.low)), cell(T("vs"), !known(vs) ? "—" : un((vs > 0 ? "+" : "") + vs + "%"), known(vs) && Math.abs(vs) >= 5 ? vs > 0 ? "good" : "bad" : ""), cell(T("top"), show(s.top, "°C"), Rules.level(s.top, s.topKind || "cpu"))), s.chart && s.chart.length > 2 ? $("div", {className: "plot", style: "margin-top:12px"}, cv) : null, s.marks.length ? $("div", {className: "sub"}, "⚑ ", T("marks"), ": ", un(s.marks.length)) : null),
-        s.why && s.why.length ? $("section", {className: "card why"}, $("b", {}, T("why")), $("ul", {}, s.why.map(w => $("li", {}, w[L])))) : null, $("button", {className: "btn pri", on: () => picture(s)}, T("save")), $("div", {className: "note"}, T("saveS")), now.stopped && now.ctl ? $("button", {className: "btn", on: () => { ended = 0; order("resume") }}, T("again")) : null)
-    return {e, up() { plot(cv, {t0: 0, t1: s.secs, min: 0, marks: s.marks, dash: s.usual, lines: [{c: css("--fps"), p: (s.chart || []).map(q => [q[0], q[1]])}]}) }}
+    const s = last, late = ended && Date.now() - ended < 60000 && !(s && s.end * 1000 > ended - 15000), only = t => ({e: [card(note(t))], up() {}})
+    if (lastState === "wait" || late || !lastState) return only(T("working")); if (lastState === "failed") return only(T("failed")); if (!s || !s.game) return only(T("noLast"))
+    const p = s.chart || [], cell = (l, v, c) => $("div", {}, l, $("b", {className: c || ""}, v)), vs = s.vs, L = fa ? "fa" : "en", C = p.length > 2 ? chart("h140", {data: {t: p.map(q => q[0]), v: {fps: p.map(q => q[1])}}, whole: [0, s.secs], keys: ["fps"], cols: fpsCol, fill: true, minSpan: 20, bad: 45, ref: () => s.usual, marks: () => s.marks}) : null
+    return {e: [note(T("summary")), $("section", {className: "card sumcard"}, $("div", {className: "row"}, $("h2", {className: "cut"}, un(gameName(s.game))), $("span", {className: "end n sub"}, clock(s.secs))), $("div", {className: "grid"}, cell(T("avgFps"), show(s.avg)), cell(un("1% Low"), show(s.low)), cell(T("vs"), !known(vs) ? "—" : un((vs > 0 ? "+" : "") + vs + "%"), known(vs) && Math.abs(vs) >= 5 ? vs > 0 ? "good" : "bad" : ""), cell(T("top"), show(s.top, "°C"), Rules.level(s.top, s.topKind || "cpu"))), C && C.cv, s.marks.length ? $("div", {className: "sub"}, "⚑ ", T("marks"), ": ", un(s.marks.length)) : null),
+        s.why && s.why.length ? $("section", {className: "card why"}, $("b", {className: "h"}, T("why")), $("ul", {}, s.why.map(w => $("li", {}, w[L])))) : null, $("button", {className: "btn pri", on: () => picture(s)}, T("save")), note(T("saveS")), now.stopped && now.ctl ? $("button", {className: "btn", on: () => { ended = 0; order("resume") }}, T("again")) : null], charts: C ? [C] : [], up() {}}
 }
 function picture(s) {                           // the summary as a picture, made on the phone
     const W = 1080, H = 1080, c = $("canvas", {width: W, height: H}), x = c.getContext("2d"), side = fa ? W - 80 : 80, other = W - side, a1 = fa ? "right" : "left", a2 = fa ? "left" : "right", F = (z, b) => `${b || 400} ${z}px system-ui, "Segoe UI", sans-serif`, txt = (t, X, Y, z, b, col, al) => { x.font = F(z, b); x.fillStyle = col; x.textAlign = al || a1; x.fillText(t, X, Y, W - 160) }
-    x.direction = fa ? "rtl" : "ltr"; x.fillStyle = css("--bg"); x.fillRect(0, 0, W, H); const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, css("--g1") + "33"); g.addColorStop(0.6, css("--g2") + "14"); g.addColorStop(1, css("--g2") + "00"); x.fillStyle = g; x.fillRect(0, 0, W, H); const [t1, t2] = [css("--tx"), css("--tx3")]
+    x.direction = fa ? "rtl" : "ltr"; x.fillStyle = css("--bg0"); x.fillRect(0, 0, W, H); const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, css("--g1") + "33"); g.addColorStop(0.6, css("--g2") + "14"); g.addColorStop(1, css("--g2") + "00"); x.fillStyle = g; x.fillRect(0, 0, W, H); const [t1, t2] = [css("--tx"), css("--tx3")]
     let z = 60; x.font = F(z, 700); while (z > 30 && x.measureText(gameName(s.game)).width > W - 380) x.font = F(z -= 2, 700); txt(un(gameName(s.game)), side, 130, z, 700, t1); txt(clock(s.secs), other, 130, 40, 600, t2, a2)
     const cells = [[T("avgFps"), show(s.avg)], [un("1% Low"), show(s.low)], [T("vs"), known(s.vs) ? un((s.vs > 0 ? "+" : "") + s.vs + "%") : "—"], [T("top"), show(s.top, "°C")]]; cells.forEach(([l, v], i) => { const X = i % 2 ? W / 2 + (fa ? -40 : 40) : side, Y = 260 + 190 * Math.floor(i / 2); txt(l, X, Y, 32, 400, t2); txt(v, X, Y + 86, 82, 700, t1) })
-    const p = (s.chart || []).filter(q => known(q[1])); if (p.length > 2) { const top = Math.max(s.usual || 0, ...p.map(q => q[1])) * 1.1, X = t => 80 + t / Math.max(1, s.secs) * (W - 160), Y = v => 960 - v / top * 280; x.lineWidth = 5; x.lineJoin = "round"; x.strokeStyle = css("--fps"); x.beginPath(); p.forEach((q, i) => i ? x.lineTo(X(q[0]), Y(q[1])) : x.moveTo(X(q[0]), Y(q[1]))); x.stroke(); if (s.usual) { x.strokeStyle = t2; x.lineWidth = 2; x.setLineDash([12, 12]); x.beginPath(); x.moveTo(80, Y(s.usual)); x.lineTo(W - 80, Y(s.usual)); x.stroke(); x.setLineDash([]) } for (const m of s.marks) { x.fillStyle = css("--mark"); x.beginPath(); x.moveTo(X(m) - 13, 640); x.lineTo(X(m) + 13, 640); x.lineTo(X(m), 662); x.fill() } }
+    const p = (s.chart || []).filter(q => known(q[1])); if (p.length > 2) { const top = Math.max(s.usual || 0, ...p.map(q => q[1])) * 1.1, X = t => 80 + t / Math.max(1, s.secs) * (W - 160), Y = v => 960 - v / top * 280; x.lineWidth = 5; x.lineJoin = "round"; x.strokeStyle = css("--fps"); x.beginPath(); p.forEach((q, i) => i ? x.lineTo(X(q[0]), Y(q[1])) : x.moveTo(X(q[0]), Y(q[1]))); x.stroke(); if (s.usual) { x.strokeStyle = t2; x.lineWidth = 2; x.setLineDash([12, 12]); x.beginPath(); x.moveTo(80, Y(s.usual)); x.lineTo(W - 80, Y(s.usual)); x.stroke(); x.setLineDash([]) } for (const m of s.marks) { x.fillStyle = css("--warm"); x.beginPath(); x.moveTo(X(m) - 13, 640); x.lineTo(X(m) + 13, 640); x.lineTo(X(m), 662); x.fill() } }
     x.direction = "ltr"; txt("Lmonitor", side, 1030, 32, 700, t2)
     c.toBlob(b => { const u = URL.createObjectURL(b), name = "Lmonitor.png", over = $("div", {className: "shot"}, $("img", {src: u, alt: T("summary")}), $("a", {href: u, download: name, className: "btn pri", style: "text-decoration:none"}, T("save")), $("div", {className: "note"}, T("saveHold")), $("button", {className: "btn", on: () => { over.remove(); URL.revokeObjectURL(u) }}, T("close"))); app.append(over) }, "image/png")
 }
-function pick(p) { if (p && !partInfo(p)) p = null; sheetPart = p; if (pcMap) pcMap.select(p); fillSheet(); if (view) view.up() }
+function pick(p) { if (p && !partInfo(p)) p = null; sheetPart = p; if (pcMap) pcMap.select(p); fillSheet(); if (view) view.up(); poke() }
 function fillSheet() {
-    let s = app.querySelector(".sheet"); if (!sheetPart) { if (s) s.classList.remove("open"); return } if (!s) { s = $("div", {className: "sheet"}); app.append(s); s.offsetHeight }
-    const i = partInfo(sheetPart), sig = sheetPart + fa + i.more.length; if (s.sig !== sig) { s.sig = sig; const v = $("div", {className: "big"}), sub = $("div", {className: "sub"}), cells = i.more.map(([l]) => $("div", {}, l, $("b"))); s.replaceChildren($("div", {className: "grab"}), $("div", {className: "row"}, $("div", {className: "grow"}, $("h2", {}, i.name), sub), $("button", {className: "x", "aria-label": T("close"), on: () => pick(null)}, "✕")), v, $("div", {className: "grid"}, cells), i.note ? $("div", {className: "sub", style: "margin-top:10px"}, i.note) : ""); s.parts = {v, sub, cells} }
-    put(s.parts.v, i.value); s.parts.v.hidden = !i.value; if (i.tone) tone(s.parts.v, ...i.tone); put(s.parts.sub, i.sub); i.more.forEach((m, k) => { const c = s.parts.cells[k]; if (c.firstChild.data !== m[0]) c.firstChild.data = m[0]; put(c.lastChild, m[1]) }); s.classList.add("open")
+    let s = app.querySelector(".sheet"); if (!sheetPart) { if (s) { s.classList.remove("open"); s.style.transform = "" } return } if (!s) { s = $("div", {className: "sheet"}); app.append(s); s.offsetHeight; pull(s) }
+    const i = partInfo(sheetPart), sig = sheetPart + fa + i.more.length; if (s.sig !== sig) { s.sig = sig; const v = $("div", {className: "v"}), sub = $("div", {className: "sub"}), cells = i.more.map(([l]) => $("div", {}, l, $("b"))); s.replaceChildren($("div", {className: "grab"}), $("div", {className: "row"}, $("div", {className: "grow"}, $("h2", {}, i.name), sub), $("button", {className: "x", "aria-label": T("close"), on: () => pick(null)}, "✕")), v, $("div", {className: "grid"}, cells), i.note ? $("div", {className: "sub", style: "margin-top:10px"}, i.note) : ""); s.parts = {v, sub, cells} }
+    put(s.parts.v, i.value); s.parts.v.hidden = !i.value; if (i.tone) tone(s.parts.v, ...i.tone); else s.parts.v.className = "v"; put(s.parts.sub, i.sub); i.more.forEach((m, k) => { const c = s.parts.cells[k]; if (c.firstChild.data !== m[0]) c.firstChild.data = m[0]; put(c.lastChild, m[1]) }); s.classList.add("open")
+}
+function pull(s) {                              // a pull down closes the sheet; a short one lets it spring back
+    let y = null, d = 0; s.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; y = e.clientY; d = 0; s.classList.add("drag"); try { s.setPointerCapture(e.pointerId) } catch (_) {} }); s.addEventListener("pointermove", e => { if (y === null) return; d = e.clientY - y; s.style.transform = `translateY(${d > 0 ? d : d / 6}px)` })
+    for (const w of ["pointerup", "pointercancel"]) s.addEventListener(w, () => { if (y === null) return; y = null; s.classList.remove("drag"); s.style.transform = ""; if (d > 60) pick(null) })
 }
 
 // ---- the second screen
 function openGlance(byHand) {
-    if (glance || !now) return; const f = $("b"), l = $("span"), c = $("b"), g = $("b"), info = $("div", {className: "box info"}), tip = $("div", {className: "tip"}); const t = (k, b) => $("div", {className: "t"}, $("div", {className: "unit c-" + k, style: "justify-content:center"}, $("span", {}, T(k))), b)
-    const e = $("div", {className: "glance"}, $("div", {className: "box fps"}, f, $("div", {className: "sub"}, un("FPS"), " · ", l)), $("div", {className: "right"}, $("div", {className: "box"}, t("cpu", c), t("gpu", g)), info), tip, $("button", {className: "x", "aria-label": T("close"), on: closeGlance}, "✕")); glance = {e, tip, byHand, up() {
-        const n = now; put(f, show(n.fps.now)); put(l, un("1% Low " + (known(n.fps.low) ? Math.round(n.fps.low) : "—"))); put(c, show(n.cpu.temp, "°")); tone(c, n.cpu.temp, "cpu"); put(g, show(n.gpu.temp, "°")); tone(g, n.gpu.temp, "gpu"); const fan = topFan(); info.replaceChildren(...[n.rec ? $("i", {className: "dot" + (n.rec.paused ? "" : " rec")}) : "", $("span", {className: "cut"}, n.game ? un(gameName(n.game)) : T("nogame")), n.rec ? $("span", {className: "time"}, clock(n.rec.secs)) : "", fan ? $("span", {className: "sub"}, T("fan") + " " + fan) : ""].filter(Boolean))
-    }}; app.append(e); glance.up(); Awake.say(); if (byHand) Awake.on()
+    if (glance || !now) return; const f = $("b", {className: "gb n"}), l = N(), c = heated(N(), "cpu", true), g = heated(N(), "gpu", true), dot = $("i", {className: "dot"}, $("u")), name = $("span", {className: "cut"}), time = $("span", {className: "n"}), tip = $("div", {className: "tip"}), one = (k, b) => $("div", {}, b, $("small", {}, T(k)))
+    const e = $("div", {className: "glance"}, $("div", {className: "gf"}, f, $("div", {}, un("FPS"), " · ", un("1% Low"), " ", l)), $("div", {className: "gl"}, one("cpu", c), one("gpu", g)), $("div", {className: "info"}, dot, name, time), tip, $("button", {className: "gx", on: closeGlance}, T("close")))
+    glance = {e, tip, byHand, up() { const n = now, r = n.rec; num(f, n.fps.now); num(l, n.fps.low); num(c, n.cpu.temp, deg); num(g, n.gpu.temp, deg); dot.hidden = !r; dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(time, r ? clock(r.secs) : "") }, beat(dt, t) { breathe(dot, t) }}
+    app.append(e); glance.up(); if (!calm) e.animate([{opacity: 0, transform: "scale(1.04)"}, {}], {duration: 380, easing: EASE}); Awake.say(); if (byHand) Awake.on(); poke()
 }
-function closeGlance() { if (!glance) return; glance.e.remove(); glance = null; glanceNo = true; Awake.off(); if (view) view.up() }
+function closeGlance() { if (!glance) return; const e = glance.e; glance = null; glanceNo = true; Awake.off(); if (calm) e.remove(); else { e.style.pointerEvents = "none"; e.animate([{}, {opacity: 0, transform: "scale(1.04)"}], {duration: 220}).onfinish = () => e.remove() } if (view) view.up(); poke() }
 const wide = matchMedia("(orientation: landscape) and (max-height: 560px)")
 function turned() { if (!wide.matches) { glanceNo = false; if (glance && !glance.byHand) { closeGlance(); glanceNo = false } } else if (tab === "home" && now && !glanceNo && !bad) openGlance(false); if (view && now) view.up() }
 wide.addEventListener("change", turned)
 
-// ---- the frame around them
-function frame() {
-    if (pcMap) { pcMap.end(); pcMap = null } for (const e of app.querySelectorAll(".top,main,.tabs,.sheet,.full")) e.remove(); app.classList.toggle("map-on", tab === "map"); view = PAGES[tab](); frame.live = !!now.rec; frame.sum = lastState + (last ? last.end : "") + now.stopped
-    app.prepend($("header", {className: "top"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, tab === "sess" && now.rec ? T("live") : T(tab)), $("div", {className: "who"}, $("i"), $("span", {}, un(now.pc || "")))), $("main", {}, view.e), $("nav", {className: "tabs"}, Object.keys(ICONS).map(k => $("button", {className: k === tab ? "on" : "", on: () => go(k), "aria-current": k === tab ? "page" : "false"}, SVG(ICONS[k]), T(k))))); view.up(); if (view.draw) view.draw(); if (glance) { const h = glance.byHand; glance.e.remove(); glance = null; openGlance(h) }
-}
+// ---- the frame around them: it is built once and stays, and so do the five pages in it. A page is only built again when what it is about changes (sig)
+const P = {}, V = {}; let bar = null
 const mapWord = () => mapState === "failed" || mapState === "later" ? mapState : mapState === "none" || mapData ? "noMapS" : "noMap"
-function go(k) { sheetPart = null; tab = k; chartN = -1; frame(); if (k === "sess") want("last"); tick(true) }
-function full(title, text, note, spin) { if (full.is === title + text && app.querySelector(".full")) return; full.is = title + text; if (glance) closeGlance(); if (pcMap) { pcMap.end(); pcMap = null } view = null; const v = Awake.v; app.replaceChildren($("div", {className: "full"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, title), text ? $("p", {}, text) : null, note ? $("p", {className: "note"}, note) : null, spin ? $("div", {className: "wait"}) : null)); if (v) app.append(v) }
+const sig = k => [fa, k === "home" || k === "map" ? mapNo + mapWord() : k === "sess" ? now && now.rec ? "live" + now.ctl + now.game : [lastState, last ? last.end : "", now && now.stopped, !!ended && Date.now() - ended < 60000].join() : k === "ovl" ? now && now.ctl : ""].join("|")
+function page(k) {                              // the page k, new if it has to be
+    const s = sig(k); if (V[k] && V[k].sig === s) return V[k]; const p = P[k], at = p.scrollTop; drop(k); const v = V[k] = PAGES[k](); v.sig = s; v.page = p; p.replaceChildren($("h2", {className: "lt"}, T(k)), ...v.e.filter(Boolean)); p.scrollTop = at; return v
+}
+function drop(k) { const v = V[k]; if (!v) return; if (v.map) v.map.end(); for (const c of v.charts || []) c.end(); delete V[k] }
+function frame() {                              // everything new: the first time, and when the language changes
+    for (const k in V) drop(k); const scroll = Object.fromEntries(Object.keys(P).map(k => [k, P[k].scrollTop])); for (const e of app.querySelectorAll(".amb,.hdr,.banner,.page,.tabs,.sheet,.full")) e.remove(); app.classList.toggle("map-on", tab === "map"); app.classList.toggle("sk", !now)
+    const lights = [0, 1, 2].map(() => $("i")), title = $("span", {className: "htl"}), pc = $("span"), ms = $("b"), conn = $("div", {className: "conn"}, $("i"), pc, ms), hdr = $("header", {className: "hdr"}, $("img", {src: "/icon.png", alt: ""}), title, conn), banner = $("div", {className: "banner", role: "status"}, $("i", {className: "wait"}), T("again1"))
+    const act = $("i", {className: "act"}), tabs = $("nav", {className: "tabs"}, act, Object.keys(ICONS).map(k => $("button", {on: () => go(k)}, SVG(ICONS[k]), T(k)))); bar = {lights, title, pc, ms, conn, hdr, banner, act, tabs}
+    for (const k in ICONS) { const p = P[k] = $("section", {className: "page", hidden: k !== tab}); p.dataset.p = k; p.addEventListener("scroll", () => { if (k === tab) under() }, {passive: true}) } app.prepend($("div", {className: "amb"}, lights), hdr, banner, ...Object.values(P), tabs); choose(); view = page(tab); pcMap = view.map || null; for (const k in scroll) P[k].scrollTop = scroll[k]; under()
+    if (now) { view.up(); if (pcMap) pcMap.set(now, theme(), calm) } if (glance) { const h = glance.byHand; glance.e.remove(); glance = null; openGlance(h) } poke()
+}
+function choose() { bar.act.style.setProperty("--i", Object.keys(ICONS).indexOf(tab)); [...bar.tabs.children].slice(1).forEach((b, i) => { const on = Object.keys(ICONS)[i] === tab; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false") }); put(bar.title, T(tab)) }
+function under() { const p = P[tab], y = Math.max(0, p.scrollTop), k = Math.min(1, y / 40), t = p.querySelector(".lt"); bar.hdr.classList.toggle("sc", y > 24); if (t) { t.style.opacity = 1 - k; t.style.transform = calm ? "" : `scale(${1 - 0.15 * k})` } }      // the big title shrinks into the header
+function go(k) {
+    if (k === tab) { P[k].scrollTo({top: 0, behavior: calm ? "auto" : "smooth"}); return } if (!now) return; if (sheetPart) pick(null); const keys = Object.keys(ICONS), way = (keys.indexOf(k) > keys.indexOf(tab) ? 1 : -1) * (fa ? -1 : 1), A = P[tab], B = P[k]; tick_(6); tab = k; app.classList.toggle("map-on", k === "map")
+    for (const p of Object.values(P)) { p.getAnimations().forEach(a => a.cancel()); p.classList.remove("out"); if (p !== A && p !== B) p.hidden = true } B.hidden = false; view = page(k); pcMap = view.map || null; view.up(); if (pcMap) pcMap.set(now, theme(), calm); choose(); under()
+    if (calm) A.hidden = true; else { A.classList.add("out"); B.animate([{transform: `translateX(${way * 36}px) scale(.985)`, opacity: 0}, {}], {duration: 380, easing: EASE}); A.animate([{}, {transform: `translateX(${-way * 36}px) scale(.985)`, opacity: 0}], {duration: 220, easing: "ease-in", fill: "forwards"}).onfinish = a => { A.hidden = true; A.classList.remove("out"); a.target.cancel() } }
+    if (k === "sess") want("last"); poke()
+}
+function full(title, text, note_, spin) { if (full.is === title + text && app.querySelector(".full")) return; full.is = title + text; if (glance) closeGlance(); for (const k in V) drop(k); view = pcMap = bar = null; const v = Awake.v; app.className = ""; app.replaceChildren($("div", {className: "full"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, title), text ? $("p", {}, text) : null, note_ ? $("p", {className: "note"}, note_) : null, spin ? $("div", {className: "wait"}) : null)); if (v) app.append(v) }
 async function order(c, more) { try { const a = await Link.ask(c, more); if (a.no) { toast(T("viewOnly")); return false } setTimeout(() => tick(true), 250); return !!a.ok } catch (_) { return false } }
 const again = {}                                // when to ask once more for what the PC could not make
 async function want(c) {                        // the map and the last session: files the PC may have to make first
-    if (want[c]) return; want[c] = true; try { for (let i = 0; i < 40; ++i) { const a = await Link.ask(c); if (a.wait) { if (c === "map") mapState = "wait"; else lastState = "wait"; await new Promise(r => setTimeout(r, 1500)); continue } if (c === "map") { mapData = a.file || null; mapState = a.file ? "file" : a.failed ? "failed" : a.later ? "later" : "none"; dress() } else { last = a.file || null; lastState = a.file ? "file" : a.failed ? "failed" : "none" } again[c] = a.failed || a.later ? Date.now() + 60000 : 0; if (view && (c === "map" ? tab === "home" || tab === "map" : tab === "sess" && !now.rec)) frame(); break } } catch (_) {} want[c] = false
+    if (want[c]) return; want[c] = true; try { for (let i = 0; i < 40; ++i) { const a = await Link.ask(c); if (a.wait) { if (c === "map") mapState = "wait"; else lastState = "wait"; await new Promise(r => setTimeout(r, 1500)); continue } if (c === "map") { mapData = a.file || null; ++mapNo; mapState = a.file ? "file" : a.failed ? "failed" : a.later ? "later" : "none"; dress() } else { last = a.file || null; lastState = a.file ? "file" : a.failed ? "failed" : "none" } again[c] = a.failed || a.later ? Date.now() + 60000 : 0; fresher(); break } } catch (_) {} want[c] = false
 }
-const EVERY = 0.5                               // the PC's readings: asked for just after new ones are there, so that none comes late, twice or never
-let timer = 0, busy = false, dead = false, wait = EVERY
+function fresher() { if (!view || !now) return; const was = view; view = page(tab); pcMap = view.map || null; view.up(); if (pcMap) { if (was !== view && sheetPart) pcMap.select(sheetPart); pcMap.set(now, theme(), calm) } if (glance) glance.up(); under(); if (calm || (!raf && !idle)) poke() }
+
+// ---- the readings: once a second, asked for just after new ones are there, so that none comes late, twice or never. With them comes what this phone has missed
+const EVERY = 1; let timer = 0, busy = false, dead = false, wait = EVERY, took = null
 async function tick(soon) {
     if (busy || dead || document.hidden) return; busy = true; clearTimeout(timer)
     try {
-        const a = await Link.ask("now", tab === "sess" ? {ch: chartN} : null); if (a.chn !== undefined) { chartN = a.chn; chart = a.chart }
+        const t0 = performance.now(), a = await Link.ask("now", {h: Store.seq}), ms = performance.now() - t0; took = took === null || ms < took ? ms : took + (ms - took) * 0.2; if (a.hist) Store.take(a.hn, a.hist)
         if (a.now) {
-            const first = !now || bad, was = now; bad = 0; now = a.now; full.is = ""; if (!was || now.t !== was.t) past.push([now.t, now.game ? now.fps.now : null, now.fps.low, now.cpu.temp, now.gpu.temp, now.cpu.use, now.gpu.use, now.rec && !now.rec.paused ? now.rec.secs : null]); const ab = now.t + a.age - performance.now() / 1000; ahead = ahead === null || Math.abs(ab - ahead) > 1 ? ab : ahead + (ab - ahead) * 0.1; wait = a.age < EVERY ? EVERY - a.age + 0.03 : 0.15; while (past.length && past[0][0] < now.t - SPAN - 5) past.shift()
-            if (was && was.rec && !now.rec) { ended = Date.now(); setTimeout(() => want("last"), 2500) } if (dress() || first || !view || (tab === "sess" && (frame.live !== !!now.rec || (!now.rec && frame.sum !== lastState + (last ? last.end : "") + now.stopped)))) { if (first) app.replaceChildren(...(Awake.v ? [Awake.v] : [])); frame(); if (first) turned() } else { view.up(); if (calm && view.draw) view.draw(); if (glance) glance.up() }
-            if (pcMap) pcMap.set(now, theme(), calm); Watch.look(); if (!mapData && mapState !== "none" && !(Date.now() < again.map)) want("map"); if (!lastState || (lastState === "failed" && Date.now() > again.last)) want("last")
+            const was = now, back = bad; bad = 0; now = a.now; const ab = now.t + a.age - performance.now() / 1000; ahead = ahead === null || Math.abs(ab - ahead) > 1 ? ab : ahead + (ab - ahead) * 0.1; wait = a.age < EVERY ? EVERY - a.age + 0.03 : 0.15
+            if (was && was.rec && !now.rec) { ended = Date.now(); setTimeout(() => want("last"), 2500) } fresh = !was; const other = dress(); Mood.look(); if (!was || other || !view) { full.is = ""; if (!view) app.replaceChildren(...(Awake.v ? [Awake.v] : [])); frame(); if (!was) { enter(); turned() } } else fresher(); fresh = false; if (back) offline(false)
+            put(bar.pc, now.pc || "PC"); put(bar.ms, "· " + Math.max(1, Math.round(took)) + " ms"); Watch.look(); if (!mapData && mapState !== "none" && !(Date.now() < again.map)) want("map"); if (!lastState || (lastState === "failed" && Date.now() > again.last)) want("last")
         }
     } catch (e) {
-        if (e.message === "no") { dead = true; store.drop("k"); try { history.replaceState(null, "", "/") } catch (_) {} full(T("removed"), T("removedS")) } else if (++bad >= 3 || !now) { Link.sid = null; full(T("lost"), T("lostS"), T("lostN"), true) } else { const w = app.querySelector(".who"); if (w) w.classList.add("bad") }
+        if (e.message === "no") { dead = true; store.drop("k"); try { history.replaceState(null, "", "/") } catch (_) {} full(T("removed"), T("removedS")) } else if (++bad >= 2) { Link.sid = null; if (now) offline(true); else full(T("lost"), T("lostS"), T("lostN"), true) } else if (bar) bar.conn.classList.add("off")
     }
-    if (!bad) { const w = app.querySelector(".who"); if (w) w.classList.remove("bad") } busy = false; if (!dead) timer = setTimeout(tick, bad ? 2000 : wait * 1000)
+    busy = false; if (!bad && bar) bar.conn.classList.remove("off"); if (!dead) timer = setTimeout(tick, bad ? bad < 2 ? 600 : 2000 : wait * 1000)
 }
-let beat = 0                                    // the lines and the moving map: 30 pictures a second at most, and only while it is on the screen
-function draw(t) { requestAnimationFrame(draw); if (document.hidden || glance || t - beat < 30) return; if (view && view.draw && now && !calm) view.draw(); if (!pcMap) { beat = t; return } const dt = Math.min(0.1, (t - beat) / 1000); beat = t; if (calm && !pcMap.way) return; const b = pcMap.host.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return; pcMap.beat(dt) }
-document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(timer); return } beat = performance.now(); if (Awake.want && !Awake.v) { Awake.want = false; if (glance) Awake.on() } else if (Awake.v) Awake.v.play().catch(() => {}); if (!dead && Link.key) tick(true) })
-addEventListener("resize", () => { if (view && now) { view.up(); if (view.draw) view.draw() } })
+function offline(yes) { if (!bar) return; bar.conn.classList.toggle("off", yes); bar.banner.classList.toggle("show", yes); app.classList.toggle("offline", yes); if (yes) put(bar.ms, "") }
+function enter() { if (calm) return; [...P[tab].children].slice(1).forEach((e, i) => e.animate([{opacity: 0, transform: "translateY(16px) scale(.985)"}, {}], {duration: 650, delay: i * 75, easing: EASE, fill: "backwards"})) }      // the first readings are there: the cards come in one after the other, this once
+
+// ---- one loop for everything that moves: 60 pictures a second at most while somebody touches the page or it moves, 30 while it is only looked at, none while it is hidden or animations are off
+let raf = 0, idle = 0, beat = 0, touched = 0, drift = 0
+function poke() { touched = performance.now(); if (calm) { draw(0, touched); return } if (idle) { clearTimeout(idle); idle = 0 } if (!raf && !document.hidden) raf = requestAnimationFrame(loop) }
+for (const w of ["pointerdown", "pointermove", "wheel", "scroll"]) addEventListener(w, () => { if (!calm) poke() }, {passive: true, capture: true})
+function loop(t) {
+    raf = 0; if (document.hidden || dead) return; const busy_ = t - touched < 2500 || (pcMap && pcMap.way), least = busy_ ? 15 : 31; if (t - beat >= least) { const dt = Math.min(0.1, (t - beat) / 1000); beat = t; draw(dt, t) }
+    if (calm && !(pcMap && pcMap.way)) return; if (busy_) raf = requestAnimationFrame(loop); else idle = setTimeout(() => { idle = 0; raf = requestAnimationFrame(loop) }, 20)
+}
+function draw(dt, t) {
+    glide(t); if (!now || !view || document.hidden) return; if (glance) { if (glance.beat && !calm) glance.beat(dt, t); return } const h = head(); for (const c of view.charts || []) c.draw(h, t, calm)
+    if (!calm) { if (view.beat) view.beat(dt, t); if (t - drift > 64 && bar) { drift = t; const [a, w, b] = bar.lights, s = Math.sin(t / 5700), c = Math.cos(t / 7000); a.style.transform = w.style.transform = `translate3d(${(-14 + 14 * s).toFixed(2)}%,${(12 + 12 * c).toFixed(2)}%,0)`; b.style.transform = `translate3d(${(16 - 16 * c).toFixed(2)}%,${(-10 - 10 * s).toFixed(2)}%,0)` } }
+    if (pcMap && (!calm || pcMap.way)) { const b = pcMap.host.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) pcMap.beat(dt) }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(timer); clearTimeout(idle); cancelAnimationFrame(raf); idle = raf = 0; return } beat = performance.now(); poke(); if (Awake.want && !Awake.v) { Awake.want = false; if (glance) Awake.on() } else if (Awake.v) Awake.v.play().catch(() => {}); if (!dead && Link.key) tick(true) })
+addEventListener("resize", () => { if (view && now) { view.up(); under() } poke() })
 addEventListener("hashchange", () => { if (/^#p=/.test(location.hash)) location.reload() })
 async function begin() {
     dress(); const h = location.hash, p = /^#p=([0-9a-f]{64})$/.exec(h), k = /^#k=([0-9a-f]{80})$/.exec(h)
     if (p) { full(T("pairing"), "", "", true); try { history.replaceState(null, "", "/") } catch (_) {} try { await Link.pair(p[1]) } catch (e) { if (e.message === "full") return full(T("full"), T("fullS")); if (!Link.take(store.get("k", ""))) return e.message === "old" || e.message === "no" ? full(T("old"), T("oldS")) : full(T("lost"), T("lostS")) } }
     else if (!Link.take(k ? k[1] : store.get("k", ""))) return full(T("scan"), T("scanS"))
-    full(T("connecting"), "", "", true); tick(); requestAnimationFrame(draw)
+    app.replaceChildren(); frame(); tick()
 }
 begin()

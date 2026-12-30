@@ -4,13 +4,14 @@ import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import test_phase130 as t                                       # noqa: E402  (how a core is started and ended)
 
 
 def cost():
-    """What the phone page takes from the PC: off, on without a phone, with a phone that asks twice a second; and the memory after thousands of letters."""
+    """What the phone page takes from the PC: off, on without a phone, with a phone that asks once a second; and the memory after thousands of letters."""
     import psutil
     secs, out = 15, []
 
@@ -51,34 +52,45 @@ def cost():
     return 0 if out and all(x[1] for x in out) else 1
 
 
+def one(part, out):
+    """One part of the page's checks with a core and a browser of its own -> (part, its lines, what the script said beside them)."""
+    name = "Page130" + part
+    d, p = t.start({"phone_on": True, "game_names": {"gowr.exe": "God of War Ragnar\u00f6k"}}, name, "/window", '"%s" -m lmonitor.qt --window --no-admin' % sys.executable, rows=t.game_rows())
+    env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8")
+    try:
+        subprocess.run([sys.executable, "-c", CODE], env=env, check=True, creationflags=t.HIDE)
+        for job in ("phone-map", "phone-last"):                      # as the core asks for them
+            subprocess.run([sys.executable, "-m", "lmonitor.qt", "--job", job, "--no-admin"], env=env, cwd=ROOT, check=True, creationflags=t.HIDE)
+        r = subprocess.run([t.NODE, os.path.join(ROOT, "tests", "phone", "pages.mjs"), d, name, sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), out, "part=" + part] + [x for x in ("quick", "live") if "--" + x in sys.argv],
+                           capture_output=True, text=True, encoding="utf-8", timeout=420, creationflags=t.HIDE)
+        got = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
+        return part, got if got and not r.returncode else got + [{"name": "the script", "ok": False, "more": r.stderr[-700:]}], r.stderr.strip()[-500:]
+    finally:
+        t.stop(d, p, name)
+
+
+CODE = """import json,os,sys;sys.path[:0]=[%r,%r,%r];import mapout;from lmonitor.engine import SessionStore,Paths;from test_phase130 import session
+json.dump({'layout':mapout.sample('laptop')},open(os.path.join(Paths.CFG_DIR,'hardware_layout.json'),'w',encoding='utf-8'));f=[60.0]*300;f[100]=f[101]=22.0;f[200]=41.0;st=SessionStore()
+for i,a in enumerate((60.0,58.0,61.0,59.0,52.0)):
+    st.save({'game':'GoWR.exe','start':%f-86400*(5-i),'duration':600.0,'avg_fps':a,'low1':a-13.0,'c_temp':[78,91],'g_temp':[66,71],'gpu_name':'X','smart':{'main':'gpu','verdict':['The game was smooth the whole time.','\u0628\u0627\u0632\u06cc \u06a9\u0644 \u0645\u062f\u062a \u0631\u0648\u0627\u0646 \u0628\u0648\u062f.']},'marks':[204.0]},session(f))
+""" % (ROOT, os.path.join(ROOT, "tests"), os.path.join(ROOT, "tests", "phone"), time.time())
+
+
 def main():
     if "cost" in sys.argv:
         return cost()
-    out = os.path.abspath(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else os.path.join(ROOT, "_verify", "phone")
-    d, p = t.start({"phone_on": True, "game_names": {"gowr.exe": "God of War Ragnar\u00f6k"}}, "Page130", "/window", '"%s" -m lmonitor.qt --window --no-admin' % sys.executable)
-    cfg, bad = os.path.join(d, "Lmonitor"), 0
-    env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8")
-    code = ("import json,os,sys;sys.path[:0]=[%r,%r];import mapout;from lmonitor.engine import SessionStore,Paths;from test_phase130 import session;"
-            "json.dump({'layout':mapout.sample('laptop')},open(os.path.join(Paths.CFG_DIR,'hardware_layout.json'),'w',encoding='utf-8'));f=[60.0]*300;f[100]=f[101]=22.0;f[200]=41.0;st=SessionStore();"
-            "[st.save({'game':'GoWR.exe','start':%f-86400*(5-i),'duration':600.0,'avg_fps':a,'low1':a-13.0,'c_temp':[78,91],'g_temp':[66,71],'gpu_name':'X','smart':{'main':'gpu','verdict':['The game was smooth the whole time.','\\u0628\\u0627\\u0632\\u06cc \\u06a9\\u0644 \\u0645\\u062f\\u062a \\u0631\\u0648\\u0627\\u0646 \\u0628\\u0648\\u062f.']},'marks':[204.0]},session(f)) for i,a in enumerate((60.0,58.0,61.0,59.0,52.0))]") % (ROOT, os.path.join(ROOT, "tests"), time.time())
-    code = code.replace("import mapout", "sys.path.insert(0,%r);import mapout" % os.path.join(ROOT, "tests", "phone"))
-    subprocess.run([sys.executable, "-c", code], env=env, check=True, creationflags=t.HIDE)
-    for job in ("phone-map", "phone-last"):                      # as the core asks for them
-        subprocess.run([sys.executable, "-m", "lmonitor.qt", "--job", job, "--no-admin"], env=env, cwd=ROOT, check=True, creationflags=t.HIDE)
-    try:
-        r = subprocess.run([t.NODE, os.path.join(ROOT, "tests", "phone", "pages.mjs"), d, "Page130", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), out] + [x for x in ("quick", "live") if "--" + x in sys.argv],
-                           capture_output=True, text=True, encoding="utf-8", timeout=420, creationflags=t.HIDE)
-        print(r.stderr.strip()[-300:])
-        got = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
-        for g in got:
-            if not g["ok"]:
-                bad += 1
-                print("FAIL %s | %s" % (g["name"], str(g.get("more"))[:700]))
-        print("%s the phone page in a browser | %d checks, %d bad" % ("FAIL" if bad or not got or r.returncode else "ok  ", len(got), bad))
-        print("phone page: %d checks, %d bad -> %s" % (len(got), bad, out))
-        return 1 if bad or not got or r.returncode else 0
-    finally:
-        t.stop(d, p, "Page130")
+    out, bad, n = os.path.abspath(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else os.path.join(ROOT, "_verify", "phone"), 0, 0
+    with ThreadPoolExecutor(3) as pool:                          # side by side: the flow (once), and every page in each language
+        for part, got, words in pool.map(lambda q: one(q, out), ["flow"] if "--live" in sys.argv else ["flow", "fa", "en"]):
+            n += len(got)
+            print(words)
+            for g in got:
+                if not g["ok"]:
+                    bad += 1
+                    print("FAIL %s: %s | %s" % (part, g["name"], str(g.get("more"))[:700]))
+    print("%s the phone page in a browser | %d checks, %d bad" % ("FAIL" if bad else "ok  ", n, bad))
+    print("phone page: %d checks, %d bad -> %s" % (n, bad, out))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

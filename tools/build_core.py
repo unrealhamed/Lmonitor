@@ -16,7 +16,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE, HELPER = (os.path.join(ROOT, "native", d) for d in ("core", "helper"))
 CSC = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), r"Microsoft.NET\Framework64\v4.0.30319\csc.exe")
-PHONE = ("index.html", "app.css", "app.js", "nacl.js", "icon.png", "words.js", "map.js", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png", "mask-192.png", "mask-512.png")      # the phone's page, inside the program (native/core/phone.h)
+PHONE = ("index.html", "app.css", "app.js", "nacl.js", "icon.png", "words.js", "map.js", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png", "mask-192.png", "mask-512.png", "chart.js")      # the phone's page, inside the program (native/core/phone.h)
 LIBS = "gdiplus gdi32 user32 advapi32 psapi shell32 powrprof iphlpapi setupapi ws2_32 ole32 oleaut32 uuid".split()
 
 
