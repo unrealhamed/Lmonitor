@@ -232,13 +232,13 @@ class Pc:
         self.t.stop(self.d, self.p, self.name)
 
 
-def qr(text):
-    """A picture of the code, like the one on the screen, enlarged as a camera sees it."""
+def qr(text, turn=0):
+    """A picture of the code, like the one on the screen, enlarged as a camera sees it; turn: the hand moved by so many degrees."""
     from lmonitor.engine.qr import Qr
     from PIL import Image
     import io
     i = Image.open(io.BytesIO(Qr.png(text))).convert("RGB")
-    i = i.resize((i.width * 8, i.height * 8), Image.NEAREST)
+    i = i.resize((i.width * 8, i.height * 8), Image.NEAREST).rotate(turn, resample=Image.BICUBIC, expand=True, fillcolor="white")
     out = io.BytesIO()
     i.save(out, "PNG")
     return base64.b64encode(out.getvalue()).decode()

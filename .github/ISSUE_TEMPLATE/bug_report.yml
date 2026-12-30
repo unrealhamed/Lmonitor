@@ -27,7 +27,7 @@ body:
     attributes:
       label: Lmonitor version
       description: Settings > About
-      placeholder: "1.44.0"
+      placeholder: "1.45.0"
     validations:
       required: true
   - type: dropdown

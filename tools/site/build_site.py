@@ -42,6 +42,12 @@ FEATURES = [
      [("FPS, 1% Low and Frame time", "FPS، 1% Low و Frame time"), ("GPU and CPU temperature and load, RAM in use", "دما و کار کارت گرافیک و پردازنده، و RAM در حال استفاده"),
       ("Clicks go to the game, not the overlay", "کلیک‌ها به بازی می‌رسند، نه به اورلی")],
      ("Lmonitor's Overlay page: four looks of the FPS overlay with sample numbers", "صفحه‌ی اورلی Lmonitor: چهار ظاهر نمایش FPS روی بازی، با عددهای نمونه")),
+    ("phone", ("On your phone", "روی گوشی"), ("Your PC, beside you while you play", "کامپیوترت، کنار دستت وقتی بازی می‌کنی"),
+     ("See FPS, temperatures and the live map on your phone, without Alt+Tab. Scan one QR code: a small app for Android, a page in the browser for iPhone.",
+      "FPS، دماها و نقشه‌ی زنده را روی گوشی ببین، بدون Alt+Tab. یک کیوآر اسکن کن: اپ کوچک برای اندروید، صفحه‌ی مرورگر برای آیفون."),
+     [("One tap marks a lag; the report says what happened", "با یک لمس لگ را علامت بزن؛ گزارش می‌گوید چه شد"), ("The Android app warns you about heat, also while it is closed", "اپ اندروید موقع داغ شدن خبر می‌دهد، حتی وقتی بسته است"),
+      ("Only your own Wi-Fi: no account, no internet", "فقط وای‌فای خودت: بدون حساب، بدون اینترنت")],
+     ("Lmonitor on a phone: FPS and temperatures, the laptop's map, a game session and the second screen, with sample numbers", "Lmonitor روی گوشی: FPS و دماها، نقشه‌ی لپ‌تاپ، جلسه‌ی بازی و صفحه‌ی دوم، با عددهای نمونه")),
     ("sessions", ("Sessions", "جلسه‌ها"), ("After every game, know why it slowed down", "بعد از هر بازی، بفهم چرا کند شد"),
      ("Every game is recorded by itself. Lmonitor tells you plainly how it ran, which part held the FPS back, and what will help.",
       "هر بازی خودکار ضبط می‌شود. Lmonitor ساده می‌گوید بازی چطور اجرا شد، کدام قطعه جلوی FPS بیشتر را گرفت و چه کاری کمک می‌کند."),
@@ -67,6 +73,9 @@ FAQ = [
     (("Does it work with my graphics card and on a laptop?", "با کارت گرافیک من و روی لپ‌تاپ کار می‌کند؟"),
      ("It works with NVIDIA, AMD and Intel graphics, on laptops and desktops. Not every PC reports every temperature or fan; where a number is missing, Lmonitor says why.",
       "با کارت گرافیک‌های NVIDIA، AMD و Intel کار می‌کند، هم روی لپ‌تاپ و هم کامپیوتر رومیزی. همه‌ی کامپیوترها همه‌ی دماها و فن‌ها را گزارش نمی‌کنند؛ هر جا عددی نباشد، Lmonitor دلیلش را می‌گوید.")),
+    (("Can I see my FPS on my phone?", "می‌توانم FPS را روی گوشی ببینم؟"),
+     ("Yes. Turn it on in Settings > Phone and scan the QR code. Phone and PC must be on the same network. Android 8 or newer gets a small app straight from your own PC, not from a store, so Android asks you once; iPhone opens a page in the browser.",
+      "بله. در «تنظیمات > گوشی» روشنش کن و کیوآر را اسکن کن. گوشی و کامپیوتر باید روی یک شبکه باشند. اندروید ۸ یا جدیدتر یک اپ کوچک را مستقیم از کامپیوتر خودت می‌گیرد، نه از فروشگاه، پس اندروید یک بار اجازه می‌خواهد؛ آیفون یک صفحه را در مرورگر باز می‌کند.")),
     (("How is it different from MSI Afterburner?", "فرقش با MSI Afterburner چیست؟"),
      ("Afterburner is made for changing your graphics card: speed, voltage, fans. Lmonitor changes nothing. It shows the numbers and explains them in plain words, with a report after every game.",
       "Afterburner برای تغییر دادن کارت گرافیک ساخته شده: سرعت، ولتاژ و فن. Lmonitor چیزی را تغییر نمی‌دهد؛ عددها را نشان می‌دهد و ساده توضیح می‌دهد، با یک گزارش بعد از هر بازی.")),
@@ -396,7 +405,7 @@ def images():
     from PIL import Image
     out = os.path.join(DOCS, "assets", "img")
     os.makedirs(out, exist_ok=True)
-    for name in ("overlay-settings", "sessions", "part-gpu", "home"):
+    for name in ("overlay-settings", "phone", "sessions", "part-gpu", "home"):
         for lang in ("en", "fa"):
             im = Image.open(os.path.join(DOCS, "screenshots", "%s-%s.png" % (name, lang))).convert("RGB")
             for w in ((1280,) if name == "home" else WIDTHS):

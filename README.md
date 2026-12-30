@@ -28,6 +28,7 @@
 
 - **Your own PC, drawn.** Home draws your laptop's real cooling layout - fans, heat pipes, CPU, GPU, memory, drive, battery - with the live number on each part. Click the processor, graphics card, RAM, a drive, the battery or a fan and it opens in layers. On a desktop PC many graphics cards are drawn like the real one.
 - **An overlay in one click.** Pick Simple, Custom, Dashboard or Graph and see it before you play: FPS, 1% low, frame time, temperatures, power, clocks and fans over your game. F9, or any key you like, shows and hides it; the same key with Ctrl changes its look.
+- **Your PC on your phone.** FPS, temperatures, charts and the live map beside you while you play, over your own Wi-Fi: a small app for Android, a page in the browser for iPhone. One QR code, no account, no internet. "I just had lag" marks the moment with one tap, and the report after the game says what happened there.
 - **Share a game as a picture.** A clean card with your real FPS, lows, frame-time line and temperatures - story or wide, dark or light, English or Persian. Nothing is uploaded.
 - **A cooling test that knows when it is done.** It ends by itself when the temperature stands still. Run it before and after cleaning your laptop and compare: temperature, clock held or lost, and a plain verdict. It only reads - it never touches fans or clocks.
 - **Know when it slowed down from heat.** The graphics driver's own "slowed down by heat" is recorded in every game and said in plain words, with what to do.
@@ -35,7 +36,7 @@
 - **A report for every game.** Average FPS, 1% and 0.1% lows, temperatures and what limited the frame rate: an FPS lock, the graphics card, the processor, power or heat. When an FPS lock holds the game, it says what your PC could reach without it, from your own sessions. Compare up to five sessions side by side.
 - **Watch any program.** Not a game? Pick an open program and see how much of the processor and memory it really uses.
 - **A grade for every part.** PC check gives the processor, graphics card, memory, storage, fans and battery an A, B or C from what Lmonitor already measured, says why, and offers one thing to do.
-- **Light, free and open source.** With the window hidden and the overlay bar on, Lmonitor used about **0.1 % of the processor** in our measurements. English and Persian, light and dark.
+- **Light, free and open source.** What stays on while you play is a small program written in C++: about **36 MB** of memory beside a 15-minute game (1.44.0: about 300 MB). The window is only in memory while it is open. English and Persian, light and dark.
 
 ## Screenshots
 
@@ -49,6 +50,10 @@
   <tr>
     <td><img src="docs/screenshots/overlay-settings-en.png" alt="The Overlay page with its four looks"><br><sub><b>Four overlays</b> - Simple, Custom, Dashboard and Graph (sample numbers)</sub></td>
     <td><img src="docs/screenshots/sessions-en.png" alt="A game session report"><br><sub><b>Sessions</b> - a real game report with what limited the frame rate</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/phone-en.png" alt="Lmonitor on a phone: Home, the map, the session and the second screen"><br><sub><b>On your phone</b> - Home, map, session and second screen (sample numbers)</sub></td>
+    <td><img src="docs/screenshots/phone-page-en.png" alt="The Phone page with its two QR codes"><br><sub><b>Settings > Phone</b> - scan and connected (sample codes)</sub></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/hardware-en.png" alt="Hardware page"><br><sub><b>Hardware</b> - every part with its numbers, and warnings</sub></td>
@@ -71,7 +76,7 @@
 | ![RAM opened](docs/screenshots/part-ram-en.png) <br><sub><b>RAM, opened</b> - which programs fill it</sub> | ![Desktop PC](docs/screenshots/home-desktop-en.png) <br><sub><b>Desktop PC</b> (sample parts)</sub> |
 | ![Compare](docs/screenshots/compare-en.png) <br><sub><b>Compare</b> sessions of a game side by side</sub> | ![Guided tour](docs/screenshots/tour-en.png) <br><sub>A short <b>guided tour</b> for the first start</sub> |
 
-Screenshots from Lmonitor 1.45.0 (the overlays on the whole screen: 1.43.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page shows sample numbers, and the desktop PC is a sample. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.45.0 (the overlays on the whole screen: 1.43.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page and the phone show sample numbers, and the desktop PC is a sample. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install
@@ -82,7 +87,17 @@ Screenshots from Lmonitor 1.45.0 (the overlays on the whole screen: 1.43.0) on t
 2. Start Lmonitor and choose **Yes** when Windows asks for administrator rights.
 3. Updates: Lmonitor tells you when a new version is out. Your settings and game history are kept.
 
-**Requirements:** Windows 10 (1809 or newer) or 11, 64-bit.
+### On your phone
+
+1. In Lmonitor on the PC open **Settings > Phone** and turn it on. PC and phone must be on the same network.
+2. **Android:** scan the **small** code with the phone's camera to get the app from your own PC, then scan the **big** code inside the app. Android asks once whether you allow the installation, because the app does not come from a store.
+3. **iPhone:** choose *iPhone* there and scan the code with the camera; the page opens in the browser and can go to the Home Screen.
+
+<p align="center"><img src="docs/screenshots/phone-app-en.gif" width="270" alt="The phone app: Home, the map and the charts move with the PC (sample numbers)"></p>
+
+A VPN on the phone is fine as long as it leaves your home network alone; if it does not, the app says so.
+
+**Requirements:** Windows 10 (1809 or newer) or 11, 64-bit. The phone app: Android 8 or newer.
 
 **Why administrator rights?** Windows only lets programs with administrator rights read the hardware sensors (CPU temperature and power) and the frame timings that FPS is measured from.
 
@@ -104,9 +119,9 @@ A small signed driver that lets [LibreHardwareMonitor](https://github.com/LibreH
 <summary><b>Does it slow my games down?</b></summary>
 
 Measured on the author's laptop:
-- window hidden, overlay bar on: about **0.1 %** of the processor;
-- installed Lmonitor with the window hidden: about **0.07 %** of the processor and **29 MB** of memory;
-- Home open on the screen: about 2.1 % (moving fans and charts); *Settings > Animations > Power saver* or *Lite mode* brings Home to about 1 %.
+- window closed, a game running and a phone connected: about **0.04 %** of the processor (0.8 % of one core; 1.45.0, 30 seconds);
+- beside a 15-minute game: about **36 MB** of memory (1.45.0);
+- Home open on the screen: about 2.1 % (moving fans and charts; measured before 1.45.0); *Settings > Animations > Power saver* or *Lite mode* brings Home to about 1 %.
 
 Lmonitor draws its window on the GPU that drives the screen, not on the game's GPU, and tells RivaTuner not to hook it. The effect on FPS inside real games has not been measured yet - please tell us what you see.
 </details>
@@ -120,7 +135,7 @@ Lmonitor injects nothing and reads no game memory. The CPU sensors use a kernel 
 <details>
 <summary><b>What does Lmonitor send over the internet?</b></summary>
 
-Only the **update check**: at start and every 3 hours it asks GitHub for the latest release, and when you update it downloads the installer and its signed update file from GitHub. Nothing else is sent - no account, no usage tracking. The GitHub page, *Ask for this drawing* and an error report open in your browser only when you click them; you see the whole text first and send it yourself (or not). Shared pictures are saved on your PC; you decide where they go. Everything Lmonitor keeps stays in `%APPDATA%\Lmonitor`.
+Only the **update check**: at start and every 3 hours it asks GitHub for the latest release, and when you update it downloads the installer and its signed update file from GitHub. Nothing else is sent - no account, no usage tracking. The phone talks straight to your PC inside your own network: what they say is encrypted, only phones you let in get an answer, and it closes itself on public networks. The page itself comes over plain HTTP, so use it on a Wi-Fi you trust. The GitHub page, *Ask for this drawing* and an error report open in your browser only when you click them; you see the whole text first and send it yourself (or not). Shared pictures are saved on your PC; you decide where they go. Everything Lmonitor keeps stays in `%APPDATA%\Lmonitor`.
 </details>
 
 ## Laptops with a detailed drawing

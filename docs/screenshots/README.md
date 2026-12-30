@@ -7,6 +7,7 @@ around it); the three `overlay-*-game.png` pictures are the whole 1920 x 1080 sc
 - The sessions are real games (God of War Ragnarök).
 - The overlay pictures (`overlay-*-game.png`) show a full-screen **test scene** instead of a game; the FPS there is the scene's own.
 - In `network-usage-*.png` some program names are covered.
+- The phone pictures show the Android app beside a made-up PC ("GAMING-PC", "Sample game"): sample numbers, not a real reading. The codes and names in `phone-page-*.png` are samples, too.
 - Files ending in `-fa` show the Persian interface; `home-light-*.png` is the light mode.
 - `hero-intro.gif` (1000 px) and `hero-intro.mp4` (the same, smoother): the start animation landing on Home.
 
@@ -17,6 +18,8 @@ around it); the three `overlay-*-game.png` pictures are the whole 1920 x 1080 sc
 | `part-gpu-en.png` / `part-gpu-fa.png` | a part opened (graphics card) |
 | `part-ram-en.png` / `part-ram-fa.png` | the RAM opened |
 | `look-inside.gif` | the graphics card, the RAM and the drive open in layers |
+| `phone-*.png` / `phone-app-*.gif` | the phone app: Home, map, session, second screen (sample numbers) |
+| `phone-page-*.png` | Settings > Phone on the PC, with its codes (samples) |
 | `home-desktop-*.png` | a desktop PC: sample parts, not a real reading |
 | `hardware-*.png` | Hardware: every part and the warnings |
 | `pc-cooling-*.png` | PC cooling: the cooling test and the comparison with the first week |

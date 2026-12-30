@@ -4,7 +4,7 @@ How to write a GitHub Release and the in-app *What's new* for a new version of L
 
 ## The GitHub Release
 
-- **Tag:** the bare version, e.g. `1.44.1` (no `v`). Target `main`.
+- **Tag:** the bare version, e.g. `1.45.1` (no `v`). Target `main`.
 - **Title:** `Lmonitor X.Y.Z beta - <the main benefit in a few words>`, e.g. *Lmonitor 1.40.4 beta - know when your cooling needs a service*.
 - **Body** (English first, then the same in Persian inside `<div dir="rtl">`):
 

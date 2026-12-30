@@ -280,7 +280,7 @@ HwItem { icon: "clock"; title: Tr.t("On since the last start"); metrics: [page.n
 
 | کجا | چه کار |
 |---|---|
-| `lmonitor/engine/appinfo.py` | `VERSION = "1.44.0"` را عوض کن. **منبع اصلی همین است** |
+| `lmonitor/engine/appinfo.py` | `VERSION = "1.45.0"` را عوض کن. **منبع اصلی همین است** |
 | `CHANGELOG.md` | یک بخش تازه `## X.Y.Z` بالای فایل |
 | `lmonitor/data/whatsnew.json` | یک بلوک تازه بالای فهرست، 3 تا 6 مورد کوتاه، انگلیسی و فارسی |
 | `.github/ISSUE_TEMPLATE/bug_report.yml` و `docs/BUILD.md` | شماره‌ی داخل نمونه‌ها |
@@ -342,7 +342,7 @@ $env:LMONITOR_OPTIONAL=1; scripts\build_installer.bat
 ### 4.5 انتشار در GitHub
 1. همه‌چیز را، همراه با صفحه‌های تازه‌ی سایت در `docs/`، Commit و Push کن (بخش 7). انتشار را بلافاصله بعدش انجام بده، تا سایت نسخه‌ای را نگوید که هنوز نیست.
 2. در مرورگر: صفحه‌ی پروژه › **Releases** › **Draft a new release**.
-3. **Choose a tag:** فقط شماره را بنویس، مثل `1.44.1` (بدون `v`)، و **Create new tag on publish** را بزن. Target باید `main` باشد.
+3. **Choose a tag:** فقط شماره را بنویس، مثل `1.45.1` (بدون `v`)، و **Create new tag on publish** را بزن. Target باید `main` باشد.
 4. عنوان و متن را از روی `docs/RELEASE_TEMPLATE.md` بنویس. در عنوان بگو که beta است.
 5. **هر دو فایل** `_output` را در کادر پایین بینداز و صبر کن کامل آپلود شوند.
 6. **Set as a pre-release خاموش** و **Set as the latest release روشن**. وگرنه دکمه‌ی دانلود سایت نسخه‌ی قبلی را می‌دهد.

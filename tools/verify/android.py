@@ -45,7 +45,11 @@ def pair(d, pc, shots=None):
     time.sleep(1)
     if shots:
         d.shot(shots)
-    d.js("LmNative.proof(%s)" % json.dumps(qr(pc.code())))
+    text = pc.code()
+    for turn in (0, 4, -7):                     # ZXing cannot read about 1 of 60 still pictures (5 of 300 measured); a camera gives it new ones all the time, from a hand that moves
+        d.js("LmNative.proof(%s)" % json.dumps(qr(text, turn)))
+        if d.until("Shell.screen!=='scan'", 3):
+            break
     if d.until("Shell.screen==='named'", 15):
         return True
     print("      not paired:", d.js("Shell.screen + ' | ' + document.body.innerText.slice(0, 300)").replace("\n", " / "), "|", {k: d.js(k) for k in ("Shell.base", "location.href")}, flush=True)

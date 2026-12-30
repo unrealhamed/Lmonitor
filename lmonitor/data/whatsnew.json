@@ -5,6 +5,9 @@
    {"page": "Phone", "spot": ["phone"], "icon": "phone",
     "title": ["Lmonitor on your phone", "Lmonitor روی گوشی"],
     "text": ["An app for Android, a page for iPhone. One QR code.", "اپ برای اندروید، صفحه برای آیفون. با یک کیوآر."]},
+   {"page": "Phone", "spot": ["phone"], "icon": "alert",
+    "title": ["Lag? Tap once on the phone", "لگ زد؟ یک بار روی گوشی بزن"],
+    "text": ["After the game you see what happened at that moment.", "بعد از بازی می‌بینی همان لحظه چه شد."]},
    {"page": "Overlay", "spot": ["looks"], "icon": "game",
     "title": ["Much lighter while you play", "موقع بازی خیلی سبک‌تر"],
     "text": ["The overlay and the recording are a small program of their own now.", "اورلی و ضبط بازی حالا یک برنامه‌ی کوچک جدا هستند."]},
@@ -13,7 +16,10 @@
     "text": ["Close it any time. The icon beside the clock opens it again.", "هر وقت خواستی ببندش. با آیکن کنار ساعت دوباره باز می‌شود."]},
    {"page": "Sessions", "spot": ["ses.game", "sessions"], "icon": "check",
     "title": ["Reports made after the game", "گزارش بعد از بازی آماده می‌شود"],
-    "text": ["Nothing is worked out while you play. Your older sessions are still here.", "موقع بازی چیزی حساب نمی‌شود. جلسه‌های قبلی‌ات هم سر جایشان هستند."]}
+    "text": ["Nothing is worked out while you play. Your older sessions are still here.", "موقع بازی چیزی حساب نمی‌شود. جلسه‌های قبلی‌ات هم سر جایشان هستند."]},
+   {"page": "Home", "spot": ["home"], "icon": "info",
+    "title": ["New logo, handier menu", "لوگوی تازه، منوی کاربردی‌تر"],
+    "text": ["Right-click the icon beside the clock.", "روی آیکن کنار ساعت کلیک راست کن."]}
   ]},
   {"version": "1.44.0", "items": [
    {"page": "Sessions", "spot": ["ses.game", "sessions"], "icon": "game",
