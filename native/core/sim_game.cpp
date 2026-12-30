@@ -1,10 +1,11 @@
 // A stand-in for a heavy game, for sim_test.py: full screen, 60 frames a second, about as busy as God of War (graphics card ~60 %, three to four processor cores, some GB of
 // video memory), and every 12 s the scene changes: for 0.9 s all cores work, the card has much more to draw and new textures are sent to it. That is where a program beside
 // the game costs frames. It ends at once (exit code 5) when somebody touches the mouse or the keyboard: the PC is theirs.
-//   sim_game SECONDS OUT [GPU_MS] [VRAM_MB] [CAP]      a line for each frame: time, ms, 1 while the scene changes, how Windows shows it, number of this present, number / refresh / time of the newest one shown, the card's ms
+//   sim_game SECONDS OUT [GPU_MS] [VRAM_MB] [CAP]      OUT.shown, OUT.done: when each frame came to the screen and when the card had finished it. OUT: a line for each frame: time, ms, 1 while the scene changes, how Windows shows it, number of this present, number / refresh / time of the newest one shown, the card's ms
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi1_3.h>
+#include <d3d11_4.h>
 #include <d3dcompiler.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +18,16 @@ static DWORD WINAPI busy(void* p) {              // the first four always work (
     bool always = (size_t)p < 4; SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL); volatile double x = 1;
     while (!over) { if (!always && !change) { Sleep(5); continue; } double a = now(), long_ = change ? 14 : 9; while (now() - a < long_) for (int i = 0; i < 500; ++i) x = x * 1.0000001 + .5; Sleep(change ? 1 : 2); } return 0;
 }
+// When each frame really came to the screen. Windows gives two things in one answer: the newest frame shown with the number of ITS refresh, and the moment of the newest refresh
+// (which may show the same frame again, or already belong to the next). Asked once a frame they do not fit together: half of the "uneven" frames had been "shown" before they were
+// made (2026-12-30). So it is asked every millisecond, and a frame's moment is the moment of its own refresh.
+struct Seen { UINT frame, its, now; double at; }; static Seen* seen; static volatile LONG nSeen = 0; static const int SEEN = 200000;
+static DWORD WINAPI watch(void* p) {
+    IDXGISwapChainMedia* med = (IDXGISwapChainMedia*)p; Seen old = {}; SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    while (!over) { DXGI_FRAME_STATISTICS_MEDIA st = {}; if (SUCCEEDED(med->GetFrameStatisticsMedia(&st)) && nSeen < SEEN) { Seen z = {st.PresentCount, st.PresentRefreshCount, st.SyncRefreshCount, st.SyncQPCTime.QuadPart * 1000.0 / F.QuadPart}; if (z.frame != old.frame || z.its != old.its || z.now != old.now || z.at != old.at) { seen[nSeen] = old = z; InterlockedIncrement(&nSeen); } } Sleep(1); } return 0;
+}
+struct Done { UINT frame; double at; }; static Done* done; static ID3D11Fence* fence = 0;      // when the card had finished a frame: before that it cannot have been on the screen
+static DWORD WINAPI finish(void*) { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL); HANDLE e = CreateEventW(0, 0, 0, 0); for (int n = 1; !over && n < SEEN; ++n) { fence->SetEventOnCompletion(n, e); while (!over && WaitForSingleObject(e, 200) != WAIT_OBJECT_0) {} done[n].at = now(); } return 0; }
 int main(int c, char** v) {
     if (c < 3) return 1; QueryPerformanceFrequency(&F); double secs = atof(v[1]), want = c > 3 ? atof(v[3]) : 9.5, cap = c > 5 ? atof(v[5]) : 60; int mb = c > 4 ? atoi(v[4]) : 4000; FILE* out = fopen(v[2], "w"); if (!out) return 1;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); SYSTEM_INFO si; GetSystemInfo(&si); int nth = (int)si.dwNumberOfProcessors * 2 / 3; if (nth < 4) nth = 4; for (int i = 0; i < nth; ++i) CloseHandle(CreateThread(0, 0, busy, (void*)(size_t)i, 0, 0));
@@ -29,7 +40,8 @@ int main(int c, char** v) {
     static ID3D11Texture2D* tx[256]; int nt = mb / 64, at = 0; if (nt > 256) nt = 256; for (int i = 0; i < nt; ++i) { D3D11_TEXTURE2D_DESC t = {}; t.Width = t.Height = 4096; t.MipLevels = t.ArraySize = 1; t.Format = DXGI_FORMAT_R8G8B8A8_UNORM; t.SampleDesc.Count = 1; t.BindFlags = D3D11_BIND_SHADER_RESOURCE; if (FAILED(dev->CreateTexture2D(&t, 0, &tx[i]))) { nt = i; break; } }
     unsigned* fresh = (unsigned*)malloc(4096 * 1024 * 4); for (int i = 0; i < 4096 * 1024; ++i) fresh[i] = i * 2654435761u;
     struct Q { ID3D11Query *dis, *a, *b; bool on; } q[4] = {}; for (auto& z : q) { D3D11_QUERY_DESC w = {D3D11_QUERY_TIMESTAMP_DISJOINT, 0}; dev->CreateQuery(&w, &z.dis); w.Query = D3D11_QUERY_TIMESTAMP; dev->CreateQuery(&w, &z.a); dev->CreateQuery(&w, &z.b); }
-    IDXGISwapChainMedia* med = 0; s->QueryInterface(__uuidof(IDXGISwapChainMedia), (void**)&med); double t0 = now(), last = t0, due = t0, gpu = 0; float load = 600; MSG m; timeBeginPeriod(1); LASTINPUTINFO li = {sizeof li}; DWORD touched = 0; int code = 0;
+    IDXGISwapChainMedia* med = 0; s->QueryInterface(__uuidof(IDXGISwapChainMedia), (void**)&med); double t0 = now(), last = t0, due = t0, gpu = 0; float load = 600; MSG m; timeBeginPeriod(1); seen = (Seen*)malloc(SEEN * sizeof(Seen)); HANDLE eye = med ? CreateThread(0, 0, watch, med, 0, 0) : 0; done = (Done*)calloc(SEEN, sizeof(Done)); ID3D11Device5* dev5 = 0; ID3D11DeviceContext4* x4 = 0; dev->QueryInterface(__uuidof(ID3D11Device5), (void**)&dev5); x->QueryInterface(__uuidof(ID3D11DeviceContext4), (void**)&x4);
+    if (!dev5 || !x4 || FAILED(dev5->CreateFence(0, D3D11_FENCE_FLAG_NONE, __uuidof(ID3D11Fence), (void**)&fence))) return 3; CloseHandle(CreateThread(0, 0, finish, 0, 0, 0)); LASTINPUTINFO li = {sizeof li}; DWORD touched = 0; int code = 0;
     for (int f = 0;; ++f) {
         while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) goto end; DispatchMessageW(&m); } double t = now(), run = t - t0; if (run > secs * 1000) break;
         GetLastInputInfo(&li); if (run < 1500) touched = li.dwTime; else if (li.dwTime != touched) { code = 5; break; }      // (its own Alt key at the start does not count)
@@ -40,8 +52,11 @@ int main(int c, char** v) {
         ID3D11Texture2D* bb; s->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&bb); ID3D11RenderTargetView* rt; dev->CreateRenderTargetView(bb, 0, &rt); D3D11_VIEWPORT vp = {0, 0, (float)W, (float)H, 0, 1};
         x->RSSetViewports(1, &vp); x->OMSetRenderTargets(1, &rt, 0); x->VSSetShader(vs, 0, 0); x->PSSetShader(ps, 0, 0); x->PSSetConstantBuffers(0, 1, &cb); x->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST); x->Draw(3, 0); rt->Release(); bb->Release(); x->End(z.b); x->End(z.dis); z.on = true;
         due += 1000 / cap; double w = due - now(); if (w > 2) Sleep(DWORD(w - 1.5)); while (now() < due) YieldProcessor(); if (now() - due > 50) due = now();
-        s->Present(0, DXGI_PRESENT_ALLOW_TEARING); double p = now(); DXGI_FRAME_STATISTICS_MEDIA st = {}; int mode = -1; if (med && SUCCEEDED(med->GetFrameStatisticsMedia(&st))) mode = st.CompositionMode; UINT mine = 0; s->GetLastPresentCount(&mine);
+        x4->Signal(fence, f + 1); s->Present(0, DXGI_PRESENT_ALLOW_TEARING); double p = now(); DXGI_FRAME_STATISTICS_MEDIA st = {}; int mode = -1; if (med && SUCCEEDED(med->GetFrameStatisticsMedia(&st))) mode = st.CompositionMode; UINT mine = 0; s->GetLastPresentCount(&mine); if (f + 1 < SEEN) done[f + 1].frame = mine;
         fprintf(out, "%.3f %.3f %d %d %u %u %u %.3f %.2f\n", p, p - last, (int)change, mode, mine, st.PresentCount, st.PresentRefreshCount, st.SyncQPCTime.QuadPart * 1000.0 / F.QuadPart, gpu); last = p;
     }
-end: over = true; fclose(out); return code;
+end: over = true; if (eye) WaitForSingleObject(eye, 1000); fclose(out);
+    { char p[MAX_PATH]; snprintf(p, MAX_PATH, "%s.shown", v[2]); if (FILE* z = fopen(p, "w")) { for (int i = 0; i < nSeen; ++i) fprintf(z, "%u %u %u %.3f\n", seen[i].frame, seen[i].its, seen[i].now, seen[i].at); fclose(z); }
+      snprintf(p, MAX_PATH, "%s.done", v[2]); if (FILE* z = fopen(p, "w")) { for (int i = 1; i < SEEN; ++i) if (done[i].frame && done[i].at) fprintf(z, "%u %.3f\n", done[i].frame, done[i].at); fclose(z); } }      // frame, its refresh, the newest refresh, the moment of that one
+    return code;
 }

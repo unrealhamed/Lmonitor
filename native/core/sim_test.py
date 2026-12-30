@@ -102,14 +102,47 @@ def family(p):
     return cpu, mem
 
 
-def on_screen(rows):
-    """Percent of the frames that stood more than 4 ms too short or too long."""
-    s, last = [], 0
-    for r in rows:
-        if r[5] > last:
-            s.append((r[5], r[7])); last = r[5]
-    ms = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(s, s[1:]) if b[1] > a[1]]
-    return 100 * sum(abs(x - 1000 / 60) > 4 for x in ms) / len(ms) if ms else 0.0
+def refresh_ms():
+    d = (ctypes.c_ubyte * 220)(); ctypes.c_ushort.from_buffer(d, 68).value = 220
+    hz = ctypes.c_uint.from_buffer(d, 184).value if u.EnumDisplaySettingsW(None, -1, d) else 0
+    return 1000 / hz if hz > 1 else 1000 / 60
+
+
+def shown(f):
+    """{frame: when it came to the screen, None = nobody can say}, from what the stand-in game wrote down beside its frames (FILE.shown, FILE.done; sim_game.cpp).
+    Windows' own moment is sometimes that of a refresh BEFORE the card had finished the frame: there it showed the picture before it once more (2026-12-30: every one of
+    the "uneven" frames without any overlay; 8 - 11 ms too early, the others lie within 4). Such a frame came when it was finished, but not sooner than one whole refresh
+    after that one: the later of the two counts."""
+    done = {int(a): float(b) for a, b in (ln.split() for ln in open(f + ".done"))}; first = {}
+    for ln in open(f + ".shown"):
+        n, _, _, at = ln.split(); n = int(n)
+        if n in done and n not in first:
+            first[n] = float(at)
+    if not first:
+        return {}
+    usual = st.median(at - done[n] for n, at in first.items()); one = refresh_ms(); out = {}; last = 0
+    for n in sorted(first):
+        at = first[n]; out[n] = at if at > done[n] + usual - 4 else max(done[n] + usual, at + one) if at > last else None; last = at
+    return out
+
+
+def steps(rows, f):
+    """[(when a frame was handed over, True: it stood more than 4 ms too short or too long, or was never seen on the screen)]"""
+    at = shown(f); n = [(int(r[4]), r[0]) for r in rows]
+    return [(t, at.get(a) is None or at.get(b) is None or abs(at[b] - at[a] - 1000 / 60) > 4) for (a, _), (b, t) in zip(n, n[1:]) if b == a + 1]
+
+
+def on_screen(rows, f):
+    """Percent of the frames (of these rows) that stood uneven on the screen."""
+    s = steps(rows, f); return 100 * sum(bad for _, bad in s) / len(s) if s else 100.0
+
+
+def disturbed(rows, f, sent):
+    """(pictures of the overlay, how many of them had an uneven frame within .11 s, the same half a second later: what happens anyway). Not beside a scene change."""
+    s = [t for t, bad in steps(rows, f) if bad]; turn = [r[0] for r in rows if r[2]]
+    sent = [q for q in sent if rows[0][0] + 100 < q < rows[-1][0] - 700 and not any(q - 1000 < t < q + 700 for t in turn)]
+    near = lambda q: any(q - 20 < t < q + 90 for t in s)
+    return len(sent), sum(map(near, sent)), sum(near(q + 500) for q in sent)
 
 
 def one(name, n, gpu, dwm, what=None, load=(), keep=None):
@@ -147,17 +180,19 @@ def one(name, n, gpu, dwm, what=None, load=(), keep=None):
     if keep is not None:
         keep[:] = rows
     calm, change = [r[1] for r in rows if not r[2]], [r[1] for r in rows if r[2]]
-    pics = rec = None
+    pics = rec = None; hits = 0, 0, 0
     if log:                                                                # was it really on the screen?
         lines = [ln for ln in open(log, errors="replace") if " pics " in ln][-8:]
         rec = int(lines[-1].split(" rec ")[1].split()[0]) if lines else None
         pics = st.mean(int(ln.rsplit("pics ", 1)[1]) for ln in lines) if lines else 0
+        if lines:
+            hits = disturbed(rows, f, sorted({float(ln.split(" sent ")[1].split()[0]) for ln in open(log, errors="replace") if " sent " in ln}))
         sets = what[0]
         if (sets["on"] or sets["hud_on"]) and not any("bar 2" in ln or "hud 2" in ln for ln in lines):
             raise RuntimeError(name + ": the overlay was not on the screen")
     return {"dwm": (d1 - d0) / dt * 100, "own": own / dt * 100, "MB": mem, "use": st.mean(c[0] for c in cards), "clock": st.mean(c[1] for c in cards), "watt": st.mean(c[2] for c in cards),
             "fps": 1000 * len(rows) / sum(r[1] for r in rows), "low": 1000 / st.mean(sorted(r[1] for r in rows)[-max(1, len(rows) // 100):]), "late_calm": sum(x > 25 for x in calm), "late_change": sum(x > 25 for x in change), "lost_change": sum(max(0, x - 16.7) for x in change),
-            "uneven": on_screen([r for r in rows if not r[2]]), "pics": pics, "rec": rec, "direct": 100 * sum(r[3] == 1 for r in rows) / len(rows)}
+            "uneven": on_screen([r for r in rows if not r[2]], f), "pics": pics, "rec": rec, "hits": hits, "direct": 100 * sum(r[3] == 1 for r in rows) / len(rows)}
 
 
 DWM = 2.0                    # % of a core Windows may work more for the picture than without an overlay (1.44.0 beside God of War: 1.0)
@@ -207,8 +242,8 @@ def main(rounds):
             n += 1; x = undisturbed(lambda: one(name, n, gpu, dwm), say)
             if x is None:
                 return say("stopped: somebody is back at the PC")
-            res[name].append(x); say("%-22s" % name + " ".join("%s %s" % (a, "-" if b is None else "%.1f" % b) for a, b in x.items()))
-    m = {s: {a: st.median(q[a] for q in v) for a in v[0] if a != "pics"} for s, v in res.items()}
+            res[name].append(x); say("%-22s" % name + " ".join("%s %s" % (a, "-" if b is None else b if isinstance(b, tuple) else "%.1f" % b) for a, b in x.items()))
+    m = {s: {a: st.median(q[a] for q in v) for a in v[0] if a not in ("pics", "hits")} for s, v in res.items()}
     say("--- the middle of %d rounds" % rounds)
     for s, x in m.items():
         say("%-22s" % s + " ".join("%s %.1f" % z for z in x.items()))

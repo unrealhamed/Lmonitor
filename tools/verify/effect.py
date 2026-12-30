@@ -30,6 +30,7 @@ SCENES = {"60": [], "free": ["9.5", "4000", "1000"]}
 #         number: (what is worse, FLOOR, CAP); % of "nothing" for the first three and the clock, else the number's own unit
 RULES = {"fps": (-1, .5, 1.0), "low": (-1, 2.0, 5.0), "p99": (1, 2.0, 5.0), "late": (1, 3.0, 8.0), "uneven": (1, 1.0, 2.0), "clock": (-1, 1.0, 2.0), "use": (1, 1.0, 2.0), "dwm": (1, S.DWM, S.DWM)}
 WORDS = {"fps": "average FPS", "low": "1% low", "p99": "99th percentile of the frame time", "late": "late frames a minute", "uneven": "% of frames uneven on the screen", "clock": "clock of the card", "use": "% use of the card", "dwm": "% of a core for Windows' picture"}
+HIT = 5.0          # % of the overlay's pictures that may disturb a frame of the game held at 60, above what happens anyway (sent at any moment: 14, right after a refresh: 1 - 2; 2026-12-30)
 PART = ("fps", "low", "p99", "clock")
 
 
@@ -87,8 +88,11 @@ def run(scene, rounds=3, say=print):
     for k in states:
         if k not in (BAD, "1.44.0 bar"):
             bad, wild, words = judge(res[k], res["nothing"]); out.append(("scene %s, no effect on the game: %s" % (scene, k), not bad and not wild, "; ".join(bad + wild) or "%d pieces: %s; own %.2f %%, %.0f MB" % (len(res[k]), words, st.mean(x["own"] for x in res[k]), st.mean(x["MB"] for x in res[k])), []))
+    if scene == "60":
+        h = [x["whole"]["hits"] for k in states if k not in (BAD, "1.44.0 bar") and "window" not in k for x in res[k]]; n, near, else_ = (sum(z[i] for z in h) for i in range(3)); part = 100 * (near - else_) / max(1, n)
+        out.append(("scene 60: the overlay's pictures do not disturb the game's frames", n >= 150 and part <= HIT, "%d of %d pictures, %d anyway: %.1f %% (limit %.0f)" % (near, n, else_, part, HIT), []))
     if scene == "60":                                                         # and the budgets against 1.44.0
-        mid = {k: {q: st.median(x["whole"][q] for x in v) for q in v[0]["whole"] if q not in ("pics", "rec")} for k, v in res.items()}
+        mid = {k: {q: st.median(x["whole"][q] for x in v) for q in v[0]["whole"] if q not in ("pics", "rec", "hits")} for k, v in res.items()}
         for k, name in (("no overlay", "nothing shown"), ("simple", "simple"), ("custom", "bar"), ("dashboard", "dashboard"), ("graph", "graph"), ("dashboard + graph", "both")):
             m = mid[k + ", recording"]; bad = S.wrong(m, mid["nothing"], mid["1.44.0 bar"]); out.append(("beside a game: 1.45 " + name, not bad, ", ".join(bad) or "dwm %.1f, own %.2f %%, %.0f MB; 1.44.0 %.2f %%, %.0f MB" % (m["dwm"], m["own"], m["MB"], mid["1.44.0 bar"]["own"], mid["1.44.0 bar"]["MB"]), []))
     json.dump(res, open(os.path.join(V, "effect_%s.json" % scene), "w"), indent=1); return out

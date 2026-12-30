@@ -234,7 +234,7 @@ static void step(bool beat) {
         if (shotTo && o.state == 2) { wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls.%d", shotTo, i); o.lay.save(p); }
     }
     // Over a game both pictures go out together, at the moment the screen begins a frame of the game: there is room for them until its next one. At any other moment they
-    // take that frame's place on a G-SYNC / FreeSync display (2026-12-29: 22 % of the frames within .1 s of a picture stood too short or long, now 8 %; bench: tools/verify/effect.py)
+    // take that frame's place on a G-SYNC / FreeSync display (2026-12-30, a stand-in game at 60 FPS: at any moment 14 of 100 pictures disturb a frame, so 1 or 2; bench: tools/verify/effect.py)
     if (held && (over[0].out.waits || over[1].out.waits)) { refresh.wait(held); for (auto& o : over) if (!o.out.send()) { lost(); more = true; break; } }
     went = more; if (more) SetEvent(moving); else ResetEvent(moving);
 }
