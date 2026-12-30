@@ -71,8 +71,17 @@ def main():
         return 1
 
 
+def _last_game(bridge):
+    """The Sessions page with the newest finished game (not the one that is played now)."""
+    ids = [int(s["id"]) for s in bridge._b.session_store.list()]
+    if ids:
+        bridge.tools.sessionWanted(ids[0])          # (list(): newest first)
+        bridge.tools.sessionAsked.emit()
+    bridge.pageRequested.emit("Sessions")
+
+
 def _make_tray(app, win, bridge, backend, ico):
-    """Icon next to the clock: open the window, switch the overlay, exit."""
+    """Icon next to the clock: open the window, the last game, the PC check, exit."""
     if not QSystemTrayIcon.isSystemTrayAvailable():
         return None
     from lmonitor.engine import Paths, Theme
@@ -81,24 +90,22 @@ def _make_tray(app, win, bridge, backend, ico):
     tray.setToolTip("Lmonitor")
     menu = QMenu()
     a_open = QAction("Open Lmonitor", menu)
-    a_ovl = QAction("Show overlay", menu)
-    a_ovl.setCheckable(True)
+    a_last = QAction("Last game's report", menu)
     a_slow = QAction("Why is my PC slow?", menu)
     a_exit = QAction("Exit", menu)
     menu.addAction(a_open)
-    menu.addAction(a_ovl)
+    menu.addAction(a_last)
     menu.addAction(a_slow)
     menu.addSeparator()
     menu.addAction(a_exit)
     # the menu speaks the window's language (1.29.0; it was English only)
-    TEXTS = {"fa": ("باز کردن Lmonitor", "نمایش اورلی", "چرا کامپیوترم کند است؟", "خروج"),
-             "en": ("Open Lmonitor", "Show overlay", "Why is my PC slow?", "Exit")}
+    TEXTS = {"fa": ("باز کردن Lmonitor", "گزارش آخرین بازی", "چرا کامپیوترم کند است؟", "خروج"),
+             "en": ("Open Lmonitor", "Last game's report", "Why is my PC slow?", "Exit")}
 
     def menu_texts():
         t = TEXTS.get(backend.settings["language"], TEXTS["en"])
-        for a, s in zip((a_open, a_ovl, a_slow, a_exit), t):
+        for a, s in zip((a_open, a_last, a_slow, a_exit), t):
             a.setText(s)
-        a_ovl.setChecked(bridge.overlayOn)           # the bar, the dashboard or the graph overlay (1.42.0)
 
     def show_window():
         if win.visibility() == QWindow.Visibility.Minimized:       # back as it was: a maximized window does not come back small
@@ -109,7 +116,7 @@ def _make_tray(app, win, bridge, backend, ico):
         win.requestActivate()
 
     a_open.triggered.connect(show_window)
-    a_ovl.triggered.connect(lambda on: bridge.setOverlayOn(bool(on)))
+    a_last.triggered.connect(lambda: (show_window(), _last_game(bridge)))
     told = []
     a_exit.triggered.connect(lambda: (told.append(1), app.quit()))      # (no "still on" message while it closes)
 
@@ -205,6 +212,7 @@ def _beside_core(app, win, bridge):
     def slow():
         bridge.pageRequested.emit("PC check")
         bridge.tools.pcCheck()
+    pages = {"Slow": slow, "Last": lambda: _last_game(bridge), "Pair": lambda: bridge.pageRequested.emit("Phone")}      # the menu beside the clock
 
     def said(what):
         if what == "Key":
@@ -226,8 +234,8 @@ def _beside_core(app, win, bridge):
             app.quit()
         else:
             front()
-            if what == "Slow":
-                slow()
+            if what in pages:
+                pages[what]()
     app._core = Calls()
     app._core.said.connect(said)
     calls = app._core_calls = core.Calls(app._core.said.emit)
@@ -312,8 +320,9 @@ def _beside_core(app, win, bridge):
         front()
         if (bridge.back.get("window") or [0])[0]:
             win.showMaximized()
-    if core.start_page() == "PC check":
-        QTimer.singleShot(600, slow)
+    asked = {"PC check": "Slow", "Sessions": "Last", "Phone": "Pair"}.get(core.start_page())
+    if asked:
+        QTimer.singleShot(600, pages[asked])
 
 
 def _run():

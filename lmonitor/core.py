@@ -122,8 +122,8 @@ class Watching:
 
 
 class Calls:
-    """Waits for the core's events on a thread of its own and calls back: said("Key" / "Look" / "Place" / "Show" / "Slow" / "Quit" / "Wish")."""
-    NAMES = ("Key", "Look", "Place", "Show", "Slow", "Quit", "Wish")
+    """Waits for the core's events on a thread of its own and calls back: said("Key" / "Look" / "Place" / "Show" / "Slow" / "Last" / "Pair" / "Quit" / "Wish")."""
+    NAMES = ("Key", "Look", "Place", "Show", "Slow", "Last", "Pair", "Quit", "Wish")
 
     def __init__(self, said):
         self.said, self._stop = said, False

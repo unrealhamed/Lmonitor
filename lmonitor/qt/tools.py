@@ -26,6 +26,7 @@ class Tools(QObject):
     storageChanged = Signal()
     reportsChanged = Signal()
     sessionsChanged = Signal()
+    sessionAsked = Signal()            # sessionWanted while the Sessions page may already be open (the menu beside the clock)
 
     def __init__(self, backend, bridge, parent=None):
         super().__init__(parent)

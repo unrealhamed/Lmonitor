@@ -226,6 +226,42 @@ console.log(JSON.stringify(bad))"""
             self.assertNotRegex(rd("native", "core", "phone", f), r"https?://(?!www\.w3\.org)", f)     # nothing from the internet
 
 
+class ClockMenu(unittest.TestCase):
+    """The menu beside the clock (user, 2026-12-30): only what is useful there; the overlay has its key."""
+    def test_what_is_in_it(self):
+        core, app = rd("native", "core", "core.cpp"), rd("lmonitor", "qt", "app.py")
+        words = core[core.index("static int menuWords"):core.index("static void menuSub")]
+        for fa, en in (("باز کردن Lmonitor", "Open Lmonitor"), ("مکث ضبط", "Pause recording"), ("ادامه‌ی ضبط", "Go on recording"), ("گزارش آخرین بازی", "Last game's report"),
+                       ("چرا کامپیوترم کند است؟", "Why is my PC slow?"), ("دیدن روی گوشی", "See it on your phone"), ("خروج", "Exit")):
+            self.assertIn('fa ? L"%s" : L"%s"' % (fa, en), words)
+        self.assertIn("if (rec) all[n++] = {M_PAUSE", words)                # nothing to pause without a game
+        for text in ("اورلی", "overlay"):
+            self.assertNotIn(text, words)
+        self.assertNotIn("a_ovl", app)
+
+    def test_each_one_opens_its_page(self):
+        from lmonitor import core
+        src, app, main = rd("native", "core", "core.cpp"), rd("lmonitor", "qt", "app.py"), rd("lmonitor", "qt", "qml", "Main.qml")
+        for event, page in (("Slow", "PC check"), ("Last", "Sessions"), ("Pair", "Phone")):
+            self.assertIn(event, core.Calls.NAMES)
+            self.assertIn('named(L"%s")' % event, src)
+            self.assertIn('open_window(L"%s")' % page, src)
+            self.assertIn('"%s": "%s"' % (page, event), app)
+            self.assertIn('{label: "%s"' % page, main)
+
+    def test_the_last_game(self):
+        from lmonitor.engine import SessionStore
+        self.assertIn("self.session_store = SessionStore()", rd("lmonitor", "backend.py"))      # the stand-in below has the name the real one has
+        self.assertTrue(callable(SessionStore.list))
+        from types import SimpleNamespace as N
+        from lmonitor.qt.app import _last_game
+        for games, want in (([{"id": 9}, {"id": 12}], [("want", 9), "asked", ("page", "Sessions")]), ([], [("page", "Sessions")])):      # by its start, not by its number
+            did = []
+            _last_game(N(_b=N(session_store=N(list=lambda: games)), pageRequested=N(emit=lambda p: did.append(("page", p))),
+                         tools=N(sessionWanted=lambda i: did.append(("want", i)), sessionAsked=N(emit=lambda: did.append("asked")))))
+            self.assertEqual(did, want)
+
+
 class Window(unittest.TestCase):
     def test_settings(self):
         from copy import deepcopy

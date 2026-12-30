@@ -274,11 +274,9 @@ def main(argv):
             time.sleep(0.6)
             chk("What's New opens and Esc closes it", seen is True and w.js("tourOpen") is False)
             # ---- clock menu, window states, sizes
-            r = w.send("tray 1")[0]                      # overlay on / off
-            time.sleep(1)
-            r2 = w.send("tray 1")[0]
-            chk("clock menu: overlay switch twice", r.startswith("ok") and r2.startswith("ok")
-                and w.settings()["on"] == base["on"], r + " / " + r2)
+            r = w.send("tray 1")[0]                      # the last game
+            time.sleep(2)
+            chk("clock menu: the last game's report opens Sessions", r.startswith("ok") and w.js("pages[page].label") == "Sessions", r)
             r = w.send("tray 2")[0]                      # why is my PC slow -> PC check
             time.sleep(3)
             chk("clock menu: 'Why is my PC slow?' opens PC check", r.startswith("ok") and w.js("pages[page].label") == "PC check", r)

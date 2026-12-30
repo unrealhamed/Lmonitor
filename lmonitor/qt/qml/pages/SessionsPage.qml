@@ -33,6 +33,7 @@ Item {
         stale = false
         seeSel.restart()
     }
+    Connections { target: tools; function onSessionAsked() { if (page.visible) page.enter() } }      // from another page: enter() comes by itself
     function fresh() { sesMenu.close(false); moreTips = false; moreDrops = false; hot = -1; saved = ""; renaming = false; noting = false }
     property var rep: ({})
     property var rows: ({why: true})       // the lines that are open (1.43.0: "Why" from the start): they stay so from session to session

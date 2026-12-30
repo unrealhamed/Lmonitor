@@ -7,7 +7,7 @@
 #include "logo.h"
 
 struct Menu {
-    struct Item { int id; const wchar_t* text; const char* icon; bool line, sw, on; };      // line: a thin line above it; sw: a switch, `on` its state
+    struct Item { int id; const wchar_t* text; const char* icon; bool line; };      // line: a thin line above it
     enum { ROW = 36, PAD = 6, GAP = 9, WIDE = 252, HEAD = 46 };
     HWND h = 0; const Item* it = 0; int n = 0, sel = -1, chosen = 0; bool fa = false, dark = true, keys = false, over = false; ARGB accent = 0; double k = 1; const wchar_t *sub = L"", *keepAt = 0;
     static ARGB accent_of(const char* a, bool dark) {
@@ -21,8 +21,9 @@ struct Menu {
     static void box(Graphics& g, REAL x, REAL y, REAL w, REAL hh, REAL r, ARGB fill, ARGB edge) { GraphicsPath p; rounded(p, x, y, w, hh, r); if (fill) { SolidBrush b((Color)fill); g.FillPath(&b, &p); } if (edge) { Pen e((Color)edge, 1); g.DrawPath(&e, &p); } }
     // the line icons of Lmonitor/icons.js on their 24 x 24 field, as pairs of points; -1 lifts the pen
     static void glyph(Graphics& g, const char* name, float x, float y, float z, ARGB c) {
-        static const float open[] = {4, 11, 12, 4, 20, 11, -1, 6, 9.5f, 6, 20, 18, 20, 18, 9.5f, -1, 10, 20, 10, 14, 14, 14, 14, 20, -2}, show[] = {3, 5, 21, 5, 21, 19, 3, 19, 3, 5, -1, 6, 8.5f, 12.5f, 8.5f, -2}, why[] = {3, 12, 7, 12, 9.5f, 6, 14, 18, 16.5f, 12, 21, 12, -2}, bye[] = {10, 4, 5, 4, 5, 20, 10, 20, -1, 10, 12, 20, 12, -1, 16.5f, 8.5f, 20, 12, 16.5f, 15.5f, -2};
-        const float* p = !strcmp(name, "open") ? open : !strcmp(name, "show") ? show : !strcmp(name, "why") ? why : bye; Pen e((Color)c, z / 24 * 1.7f); e.SetLineCap(LineCapRound, LineCapRound, DashCapRound); e.SetLineJoin(LineJoinRound);
+        static const float open[] = {4, 11, 12, 4, 20, 11, -1, 6, 9.5f, 6, 20, 18, 20, 18, 9.5f, -1, 10, 20, 10, 14, 14, 14, 14, 20, -2}, pause[] = {8, 5, 8, 19, -1, 16, 5, 16, 19, -2}, go[] = {8, 5, 19, 12, 8, 19, 8, 5, -2}, last[] = {4, 20, 20, 20, -1, 7, 16, 7, 11, -1, 12, 16, 12, 5, -1, 17, 16, 17, 9, -2},
+            phone[] = {7, 3, 17, 3, 17, 21, 7, 21, 7, 3, -1, 11, 18, 13, 18, -2}, why[] = {3, 12, 7, 12, 9.5f, 6, 14, 18, 16.5f, 12, 21, 12, -2}, bye[] = {10, 4, 5, 4, 5, 20, 10, 20, -1, 10, 12, 20, 12, -1, 16.5f, 8.5f, 20, 12, 16.5f, 15.5f, -2};
+        const float* p = !strcmp(name, "open") ? open : !strcmp(name, "pause") ? pause : !strcmp(name, "go") ? go : !strcmp(name, "last") ? last : !strcmp(name, "phone") ? phone : !strcmp(name, "why") ? why : bye; Pen e((Color)c, z / 24 * 1.7f); e.SetLineCap(LineCapRound, LineCapRound, DashCapRound); e.SetLineJoin(LineJoinRound);
         GraphicsPath q; bool on = false; float a = 0, b = 0; while (*p != -2) { if (*p == -1) { ++p; on = false; q.StartFigure(); continue; } float u = x + p[0] * z / 24, v = y + p[1] * z / 24; if (on) q.AddLine(a, b, u, v); a = u; b = v; on = true; p += 2; } g.DrawPath(&e, &q);
     }
     void words(HDC dc, const wchar_t* s, double x, double y, double w, double hh, double pt, int weight, ARGB c) {      // through GDI: Persian letters joined and ordered by Windows itself; drawn as cover, then coloured
@@ -40,10 +41,9 @@ struct Menu {
         SolidBrush lb((Color)line); float thin = float(fmax(1, floor(k))); g.FillRectangle(&lb, 1.f, HEAD * q, W - 2.f, thin); for (int i = 0; i < n; ++i) if (it[i].line) g.FillRectangle(&lb, 14 * q, (top(i) - GAP / 2.f) * q, W - 28 * q, thin);
         for (int i = 0; i < n; ++i) {
             float y = top(i) * q; if (i == sel) box(g, PAD * q, y, W - 2 * PAD * q, ROW * q, 8 * q, hot, keys ? accent : 0); glyph(g, it[i].icon, side(18, 17), y + (ROW - 17) / 2.f * q, 17 * q, i == sel ? accent : sub_);
-            if (it[i].sw) { float x = side(WIDE - 16 - 32, 32), t = y + (ROW - 18) / 2.f * q; box(g, x, t, 32 * q, 18 * q, 9 * q, it[i].on ? accent : dark ? 0xff4A4D55 : 0xffC3C9D2, 0); bool right = it[i].on != fa; box(g, x + (right ? 16 : 2) * q, t + 2 * q, 14 * q, 14 * q, 7 * q, 0xffffffff, 0); }
         } }
         GdiFlush(); words(dc, L"Lmonitor", fa ? 16 : 44, 0, WIDE - 60, *sub ? 28 : HEAD, 13.5, 600, text); if (*sub) words(dc, sub, fa ? 16 : 44, 21, WIDE - 60, 20, 11, 400, sub_);
-        for (int i = 0; i < n; ++i) words(dc, it[i].text, fa ? (it[i].sw ? 58 : 16) : 46, top(i), WIDE - 46 - (it[i].sw ? 58 : 16), ROW, 13, i == 0 ? 600 : 400, text); GdiFlush();
+        for (int i = 0; i < n; ++i) words(dc, it[i].text, fa ? 16 : 46, top(i), WIDE - 62, ROW, 13, i == 0 ? 600 : 400, text); GdiFlush();
         for (int i = 0; i < W * H; ++i) if (!(px[i] >> 24) && px[i]) px[i] |= 0xff000000;                       // GDI wrote its letters without cover: they lie on the solid box only
         { int R = int(14 * k); for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) if (x >= R && x < W - R) px[y * W + x] |= 0xff000000; else if (y >= R && y < H - R) px[y * W + x] |= 0xff000000; }
         if (keepAt) { if (FILE* f = _wfopen(keepAt, L"wb")) { int d[2] = {W, H}; fwrite(d, 4, 2, f); fwrite(px, 4, W * H, f); fclose(f); } }      // /menu FILE: a picture for the tests, no window
