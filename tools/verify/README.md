@@ -4,6 +4,8 @@
     python tools/dev.py verify             before every report and every build (about 90 minutes, then two hours of soak)
     scripts\verify.bat                     the same with a double click; opens the report at the end
 
+While somebody plays: `python tools/desk.py <program>` runs a test on a desktop of its own that is never shown (smoke, flows, upgrade, idle, phone cost); it takes neither the mouse nor the screen.
+
 The report is `_verify/report/index.html`. Everything in `_verify/` stays on this PC (it holds a frozen copy of the user's own data).
 The end is 0 only when every part ran and passed. Never make a limit softer to get there.
 

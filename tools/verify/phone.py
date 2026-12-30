@@ -1,4 +1,5 @@
 """The phone's page in a real browser (tests/phone/pages.mjs) against the built core. python tools/verify/phone.py [--quick | --live] [--out FOLDER] -> exit 0 = all good"""
+import ctypes
 import json
 import os
 import subprocess
@@ -8,6 +9,16 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import test_phase130 as t                                       # noqa: E402  (how a core is started and ended)
+
+
+def cycles(pid):
+    """The processor cycles a program has used so far."""
+    k, n = ctypes.WinDLL("kernel32"), ctypes.c_ulonglong()
+    k.OpenProcess.restype = ctypes.c_void_p
+    h = ctypes.c_void_p(k.OpenProcess(0x1000, False, pid))
+    k.QueryProcessCycleTime(h, ctypes.byref(n))
+    k.CloseHandle(h)
+    return n.value
 
 
 def cost():
@@ -24,9 +35,9 @@ def cost():
     try:
         time.sleep(6)
         pr = [psutil.Process(x[1].pid) for x in both]
-        a = [x.cpu_times() for x in pr]
+        a, t0 = [cycles(x.pid) for x in pr], time.time()       # (the clock of Windows counts in steps of 16 ms: 0.1 % of these 15 s; cycles are exact)
         time.sleep(secs)
-        off, on = [100 * (y.cpu_times().user + y.cpu_times().system - x.user - x.system) / secs for x, y in zip(a, pr)]
+        off, on = [100 * (cycles(y.pid) - x) / (time.time() - t0) / (psutil.cpu_freq().max * 1e6) for x, y in zip(a, pr)]
         thr = [x.num_threads() for x in pr]
         load = lambda s, *m: subprocess.Popen([t.NODE, os.path.join(ROOT, "tests", "phone", "load.mjs"), both[1][0], "Cost1301", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), str(s), *m], stdout=subprocess.PIPE, text=True, creationflags=t.HIDE)
         q = load(secs + 6)

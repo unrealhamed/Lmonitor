@@ -102,7 +102,9 @@ def run():
                 hs.append(h)
             return True
         u.EnumWindows(F(one), None)
-        if hs:
+        if hs and not u.GetCursorPos(ctypes.byref(ctypes.wintypes.POINT())):
+            chk("a dragged overlay stays where it was left", False, "not tested: no mouse on this desktop (tools/desk.py)")
+        elif hs:
             u.GetWindowRect(ctypes.c_void_p(hs[0]), ctypes.byref(rect)); x, y = rect.left + 60, rect.top + 22; old = ctypes.wintypes.POINT(); u.GetCursorPos(ctypes.byref(old))
             u.SetCursorPos(x, y); time.sleep(.5); u.mouse_event(2, 0, 0, 0, 0)
             for i in range(1, 21):

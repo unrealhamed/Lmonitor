@@ -46,6 +46,7 @@ E._patch("power_mode", lambda *a: dict(KEPT["mode"]))
 import lmonitor.backend as LB                                                 # noqa: E402
 LB.interface_table = sys.modules["lmonitor.engine.network"].interface_table
 LB.Backend._net_now = lambda s: (FAKE.now()["down"], FAKE.now()["up"])
+sys.modules["lmonitor.engine.network"].NetworkReader.since_boot = lambda s: (int(5.1 * 2 ** 30), 2 ** 30)      # ("Since start-up": Windows counts on while the pictures are taken)
 _pre = E.Precheck.state
 E.Precheck.state = lambda s: dict(_pre(s), apps=[])                            # (which programs are busy on this PC right now is no part of the look)
 E.DiagRunner.start = lambda s, *a, **k: None                                  # the last full check of the frozen copy stays
