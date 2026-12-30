@@ -116,6 +116,9 @@ if errorlevel 1 goto :failed
 rem the part that is always on (C++) and its sensor helper, beside Lmonitor.exe
 %PY% tools\build_core.py "%BUILD%\dist\Lmonitor"
 if errorlevel 1 goto :failed
+rem the app for Android, which the PC gives to the phone itself. Without the Android tools or the key of the app: a build without it
+%PY% tools\build_app.py release --if-ready --out "%BUILD%\dist\Lmonitor\Lmonitor.apk"
+if errorlevel 1 goto :failed
 rem the license texts of the projects inside
 %PY% tools\collect_licenses.py "%BUILD%\dist\Lmonitor\licenses"
 if errorlevel 1 goto :failed

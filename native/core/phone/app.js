@@ -28,19 +28,20 @@ const unseal = (b, key) => { const t = b.length > 40 && nacl.secretbox.open(b.su
 const Link = {
     id: null, key: null, sid: null, n: 0, line: Promise.resolve(),
     async post(body, key) {
+        if (window.Shell) return unseal(await Shell.post(body), key);      // inside the app: the same letter, carried by the app
         const stop = new AbortController(), t = setTimeout(() => stop.abort(), 5000)
         try { const r = await fetch("/api", {method: "POST", body, signal: stop.signal, headers: {"Content-Type": "application/octet-stream"}}); if (r.status === 403) throw new Error(await r.text() === "old" ? "old" : "no"); if (!r.ok) throw new Error("net"); return unseal(new Uint8Array(await r.arrayBuffer()), key) } finally { clearTimeout(t) }
     },
-    take(k) { if (!/^[0-9a-f]{80}$/.test(k || "")) return false; this.id = un16(k.slice(0, 16)); this.key = un16(k.slice(16)); this.sid = null; store.set("k", k); try { history.replaceState(null, "", "/#k=" + k) } catch (_) {} return true },
+    take(k) { if (!/^[0-9a-f]{80}$/.test(k || "")) return false; this.id = un16(k.slice(0, 16)); this.key = un16(k.slice(16)); this.sid = null; if (window.Shell) return true; store.set("k", k); try { history.replaceState(null, "", "/#k=" + k) } catch (_) {} return true },
     async pair(secret) {
         const key = un16(secret), r = to16(nacl.randomBytes(8)), a = await this.post(join(enc.encode("P"), seal({r, name: phoneName()}, key)), key)
-        if (a.r !== r) throw new Error("seal"); if (a.full) throw new Error("full"); this.take(a.id + a.key)
+        if (a.r !== r) throw new Error("seal"); if (a.full) throw new Error("full"); this.take(a.id + a.key); return a.id + a.key
     },
     send(o) { return this.post(join(enc.encode("D"), this.id, seal(o, this.key)), this.key) },
     async hello() { const r = to16(nacl.randomBytes(8)), a = await this.send({c: "hello", r}); if (a.r !== r) throw new Error("seal"); this.sid = a.s; this.n = 0 },
     ask(c, more) { const go = async () => { for (let i = 0; i < 2; ++i) { if (!this.sid) await this.hello(); const n = ++this.n, a = await this.send(Object.assign({c, s: this.sid, n}, more)); if (a.again) { this.sid = null; continue } if (a.n !== n || a.s !== this.sid.slice(0, 8)) throw new Error("seal"); return a } throw new Error("net") }; const p = this.line.then(go, go); this.line = p.catch(() => {}); return p },
 }
-function phoneName() { const u = navigator.userAgent, m = /Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\)|;)/.exec(u), s = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : m && m[1].length > 1 ? m[1] : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : "Phone"; return s.replace(/[^\w .()-]/g, "").slice(0, 36) || "Phone" }
+function phoneName() { if (window.Shell) return Shell.model; const u = navigator.userAgent, m = /Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\)|;)/.exec(u), s = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : m && m[1].length > 1 ? m[1] : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : "Phone"; return s.replace(/[^\w .()-]/g, "").slice(0, 36) || "Phone" }
 
 // ---- what is known now
 let now = null, bad = 0, tab = "home", view = null, pcMap = null, mapData = null, mapState = "", mapNo = 0, last = null, lastState = "", sheetPart = null, glance = null, glanceNo = false, ended = 0
@@ -51,12 +52,12 @@ const alerts = Object.assign({heat: true, drop: true, unplug: false}, store.get(
 const theme = () => ({light, fa, accent: css("--acc")})
 const ACC = {blue: ["#5B8DEF", "#2C5FDB"], violet: ["#A594F0", "#7B68CF"], pink: ["#F0879C", "#D65A75"], orange: ["#E8946B", "#C7663F"], mint: ["#4FD1B0", "#17A084"], slate: ["#5FAFC0", "#256F82"]}
 function dress() {                              // language, light / dark and accent are those of the app
-    const f = now ? now.fa : fa, l = now ? !now.dark : light, a = now ? now.accent : store.get("accent", "blue"), tag = [f, l, a].join(); calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(now && now.calm); root.classList.toggle("calm", calm)
+    const f = now ? now.fa : fa, l = Opt.night ? false : !Opt.sync ? Opt.light : now ? !now.dark : store.get("light", false), a = !Opt.sync ? Opt.accent : now ? now.accent : store.get("accent", "blue"), tag = [f, l, a, Opt.night].join(); calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(now && now.calm); root.classList.toggle("night", Opt.night); root.classList.toggle("calm", calm)
     const hw = mapData && mapData.hw, brand = s => /intel/i.test(s) ? "intel" : /nvidia/i.test(s) ? "nvidia" : /amd|ryzen|radeon/i.test(s) ? "amd" : "", c = hw && hw.cpu ? brand(hw.cpu.name) : "", g = hw && hw.gpu ? brand(hw.gpu.vendor || hw.gpu.name) : ""
     const all = tag + c + g; if (all === dress.was) return false; dress.was = all; for (const k in colours) delete colours[k]
     root.dataset.cpu = c; root.dataset.gpu = g; if (c && c === g) root.dataset.same = "1"; else delete root.dataset.same
-    fa = f; light = l; store.set("fa", fa); store.set("light", light); store.set("accent", a); root.lang = fa ? "fa" : "en"; root.dir = fa ? "rtl" : "ltr"; if (l) root.dataset.light = "1"; else delete root.dataset.light
-    root.style.setProperty("--acc", (ACC[a] || ACC.blue)[l ? 1 : 0]); document.querySelector("meta[name=theme-color]").content = css("--bg0"); return true
+    fa = f; light = l; store.set("fa", fa); if (Opt.sync && !Opt.night) { store.set("light", light); store.set("accent", a) } root.lang = fa ? "fa" : "en"; root.dir = fa ? "rtl" : "ltr"; if (l) root.dataset.light = "1"; else delete root.dataset.light
+    root.style.setProperty("--acc", (ACC[a] || ACC.blue)[l ? 1 : 0]); document.querySelector("meta[name=theme-color]").content = css("--bg0"); if (window.Shell) Shell.look(Opt); return true
 }
 
 // ---- small pieces
@@ -106,6 +107,7 @@ const Watch = {                                 // the alerts: only for somethin
 const Awake = {                                 // the screen stays on: Wake Lock where the browser gives it to a page like this, else a silent video that plays unseen
     v: null, lock: null, want: false,
     async on() {
+        if (window.Shell) { this.want = true; this.lock = this.lock || Shell.awake(); this.say(); return }
         if (this.want && (this.lock || this.v)) return; this.want = true
         if (navigator.wakeLock) try { this.lock = await navigator.wakeLock.request("screen"); this.lock.addEventListener("release", () => { this.lock = null }); this.say(); return } catch (_) {}
         if (this.v || !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return
@@ -171,7 +173,8 @@ const PAGES = {
             const e = card($("div", {className: "ttl c-" + k}, $("i"), $("span", {className: "cut"}, T(k))), $("div", {className: "gauge"}, s, $("div", {className: "c"}, t, $("small", {}, hot))), $("div", {className: "mini"}, $("span", {}, T("use")), u), $("div", {className: "mini"}, $("span", {}, T("power")), w)); return {e, t, u, w, hot} }, C = gauge("cpu"), G = gauge("gpu")
         const fan = pic('<g fill="currentColor"><path d="M12 12c0-4 1-7 3-7s2 3-3 7z"/><path d="M12 12c4 0 7 1 7 3s-3 2-7-3z"/><path d="M12 12c0 4-1 7-3 7s-2-3 3-7z"/><path d="M12 12c-4 0-7-1-7-3s3-2 7 3z"/></g>', "0 0 24 24", "fanic"), rpm = N("rpm"), fanBox = $("span", {className: "end row", style: "gap:6px"}, fan, rpm), box = $("div", {className: "mapbox mini"}), wait_ = note(""); let map = mapIn(box, false), ang = 0, turn = 0
         const e = [status, link("sess", $("div", {className: "row"}, dot, $("div", {className: "grow"}, name, sub), time)), hero, $("div", {className: "two"}, C.e, G.e), link("map", $("div", {className: "row"}, $("b", {className: "h"}, T("map")), fanBox), box, wait_), $("button", {className: "btn", on: () => openGlance(true)}, "▭ " + T("second") + " · " + T("bigNums"))]
-        if (!store.get("added", false) && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone) { const c = card($("b", {className: "h"}, T("add")), $("div", {className: "sub", style: "margin:4px 0 10px"}, T("addS")), $("button", {className: "btn", style: "margin:0", on: () => { store.set("added", true); c.remove() }}, T("ok"))); e.push(c) }
+        Object.assign(fps.dataset, {s: "fps"}); low.dataset.s = "low"; ms.dataset.s = "ms"; rpm.dataset.s = "fan"; for (const [q, k] of [[C, "c"], [G, "g"]]) { q.t.dataset.s = k + "t"; q.u.dataset.s = k + "u"; q.w.dataset.s = k + "p" } G.hot.dataset.s = "gh"
+        offer(e)
         return {e, map, charts: [spark], up() {
             const n = now, r = n.rec; if (!sign.parentNode) status.firstChild.replaceWith(sign); tell(Mood.words()); dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(sub, r ? T(r.paused ? "paused" : "recording") : n.stopped ? T("stopped") : n.game ? "" : T("nogameS")); put(time, r ? clock(r.secs) : "")
             hero.hidden = !n.game; heroIn.hidden = !n.fps.reads; noFps.hidden = !!n.fps.reads; num(fps, n.fps.now); num(low, n.fps.low); num(ms, n.fps.ms, v => v.toFixed(1) + " ms"); mood.classList.toggle("lag", Mood.lag); put(mood, T(Mood.lag ? "lag1" : "ok1"))
@@ -182,7 +185,7 @@ const PAGES = {
     map() {
         if (!mapData || mapData.unknown) return {e: [card(note(T(mapWord())))], up() {}}
         const box = $("div", {className: "mapbox big"}), rows = {}, list = $("section", {className: "card parts"}), order = ["pipes", "fans", "cpu", "gpu", "nvme", "m2sata", "ssd", "hdd", "drive", "ram", "battery", "board", "psu"].filter(p => mapData.can.indexOf(p) >= 0 && partInfo(p))
-        for (const p of order) { const d = $("i"), b = $("span", {}), s = $("small", {className: "cut"}), v = $("b", {className: "end"}); rows[p] = {e: $("button", {className: "part", on: () => { pick(sheetPart === p ? null : p); if (sheetPart) P.map.scrollTo({top: 0, behavior: calm ? "auto" : "smooth"}) }}, d, $("div", {className: "grow"}, b, s), v), b, s, v, d}; list.append(rows[p].e) }
+        for (const p of order) { const d = $("i"), b = $("span", {}), s = $("small", {className: "cut"}), v = $("b", {className: "end"}); rows[p] = {e: $("button", {className: "part", on: () => { pick(sheetPart === p ? null : p); if (sheetPart) P.map.scrollTo({top: 0, behavior: calm ? "auto" : "smooth"}) }}, d, $("div", {className: "grow"}, b, s), v), b, s, v, d}; if (p === "cpu" || p === "gpu") v.dataset.s = p[0] + "t"; if (p === "fans") v.dataset.s = "fan"; list.append(rows[p].e) }
         const map = mapIn(box, true, p => pick(p === sheetPart ? null : p)), z = (s, v, l) => $("button", {on: () => map.step(v), "aria-label": l}, s)
         return {e: [$("div", {className: "mapcol"}, $("section", {className: "card mapcard"}, box, $("div", {className: "under"}, note(T("mapTip")), $("div", {className: "zoom"}, z("+", 1, "+"), z("−", -1, "−"), z("⤢", 0, "1:1")))), list)], map, up() { for (const p in rows) { const i = partInfo(p), r = rows[p]; if (!i) continue; put(r.b, i.name); put(r.s, i.sub); put(r.v, i.value); if (i.tone) tone(r.v, ...i.tone); r.e.classList.toggle("on", sheetPart === p); r.d.className = p === "cpu" || p === "gpu" ? "c-" + p : "" } if (sheetPart) fillSheet() }}
     },
@@ -206,8 +209,8 @@ const PAGES = {
     ovl() {
         const can = now.ctl, over = toggle(T("inGame"), T("inGameS"), now.overlay.on, (v, e) => { setOn(e, v); hold = Date.now(); order("overlay", {on: v}) }, !can); let hold = 0
         const {stage, set, fill} = preview(), looks = seg(["minimal", "custom", "card", "graph"].map(k => [k, T(k)]), now.overlay.look, k => { hold = Date.now(); set(k); order("look", {key: k}) }, !can)
-        const al = (k, a, b) => toggle(T(a), b, alerts[k], (v, e) => { alerts[k] = v; setOn(e, v); store.set("alerts", alerts) }), L = Rules.limits; over.classList.add("first"); set(now.overlay.look); const heat = al("heat", "heat", T("heatS", L.cpu[0], L.gpu[0])); heat.classList.add("first")
-        const e = [stage, card(over, $("div", {className: "lbl", style: "margin:4px 0 8px"}, T("look")), looks), can ? null : note(T("viewOnly")), card($("b", {className: "h"}, T("alerts")), heat, al("drop", "drop", T("dropS")), al("unplug", "unplug", T("unplugS")), $("button", {className: "btn", style: "margin:6px 0 2px", on: () => alarm(T("aTry"), T("aTryS"))}, T("tryIt"))), note(T("onlyOpen")), navigator.vibrate ? null : note(T("noVib"))]
+        const al = (k, a, b) => toggle(T(a), b, alerts[k], (v, e) => { alerts[k] = v; setOn(e, v); store.set("alerts", alerts); if (window.Shell) Shell.alerts() }), L = Rules.limits; over.classList.add("first"); set(now.overlay.look); const heat = al("heat", "heat", T("heatS", L.cpu[0], L.gpu[0])); heat.classList.add("first")
+        const e = [stage, card(over, $("div", {className: "lbl", style: "margin:4px 0 8px"}, T("look")), looks), can ? null : note(T("viewOnly")), card($("b", {className: "h"}, T("alerts")), heat, al("drop", "drop", T("dropS")), al("unplug", "unplug", T("unplugS")), $("button", {className: "btn", style: "margin:6px 0 2px", on: () => alarm(T("aTry"), T("aTryS"))}, T("tryIt"))), note(T(window.Shell ? "alsoClosed" : "onlyOpen")), window.Shell || navigator.vibrate ? null : note(T("noVib"))]
         return {e, up() { fill(); if (Date.now() - hold < 4000) return; setOn(over, now.overlay.on); looks.set(now.overlay.look); set(now.overlay.look) }}
     },
     chart() {
@@ -245,7 +248,7 @@ function summary() {                            // the last finished session
     const s = last, late = ended && Date.now() - ended < 60000 && !(s && s.end * 1000 > ended - 15000), only = t => ({e: [card(note(t))], up() {}})
     if (lastState === "wait" || late || !lastState) return only(T("working")); if (lastState === "failed") return only(T("failed")); if (!s || !s.game) return only(T("noLast"))
     const p = s.chart || [], cell = (l, v, c) => $("div", {}, l, $("b", {className: c || ""}, v)), vs = s.vs, L = fa ? "fa" : "en", C = p.length > 2 ? chart("h140", {data: {t: p.map(q => q[0]), v: {fps: p.map(q => q[1])}}, whole: [0, s.secs], keys: ["fps"], cols: fpsCol, fill: true, minSpan: 20, bad: 45, ref: () => s.usual, marks: () => s.marks}) : null
-    return {e: [note(T("summary")), $("section", {className: "card sumcard"}, $("div", {className: "row"}, $("h2", {className: "cut"}, un(gameName(s.game))), $("span", {className: "end n sub"}, clock(s.secs))), $("div", {className: "grid"}, cell(T("avgFps"), show(s.avg)), cell(un("1% Low"), show(s.low)), cell(T("vs"), !known(vs) ? "—" : un((vs > 0 ? "+" : "") + vs + "%"), known(vs) && Math.abs(vs) >= 5 ? vs > 0 ? "good" : "bad" : ""), cell(T("top"), show(s.top, "°C"), Rules.level(s.top, s.topKind || "cpu"))), C && C.cv, s.marks.length ? $("div", {className: "sub"}, "⚑ ", T("marks"), ": ", un(s.marks.length)) : null),
+    return {e: [note(T("summary")), $("section", {className: "card sumcard"}, $("div", {className: "row"}, $("h2", {className: "cut"}, un(gameName(s.game))), $("span", {className: "end n sub"}, clock(s.secs))), $("div", {className: "grid"}, cell(T("avgFps"), show(s.avg)), cell(un("1% Low"), show(s.low)), cell(T("vs"), !known(vs) ? "—" : un((vs > 0 ? "+" : "") + vs + "%"), known(vs) && Math.abs(vs) >= 5 ? vs > 0 ? "good" : "bad" : ""), cell(T("top"), show(s.top, "°C"), Rules.level(s.top, s.topKind || "cpu"))), s.record ? $("div", {className: "rec1"}, "🏆 ", T("recSum", s.low, s.best)) : null, C && C.cv, s.marks.length ? $("div", {className: "sub"}, "⚑ ", T("marks"), ": ", un(s.marks.length)) : null),
         s.why && s.why.length ? $("section", {className: "card why"}, $("b", {className: "h"}, T("why")), $("ul", {}, s.why.map(w => $("li", {}, w[L])))) : null, $("button", {className: "btn pri", on: () => picture(s)}, T("save")), note(T("saveS")), now.stopped && now.ctl ? $("button", {className: "btn", on: () => { ended = 0; order("resume") }}, T("again")) : null], charts: C ? [C] : [], up() {}}
 }
 function picture(s) {                           // the summary as a picture, made on the phone
@@ -255,7 +258,7 @@ function picture(s) {                           // the summary as a picture, mad
     const cells = [[T("avgFps"), show(s.avg)], [un("1% Low"), show(s.low)], [T("vs"), known(s.vs) ? un((s.vs > 0 ? "+" : "") + s.vs + "%") : "—"], [T("top"), show(s.top, "°C")]]; cells.forEach(([l, v], i) => { const X = i % 2 ? W / 2 + (fa ? -40 : 40) : side, Y = 260 + 190 * Math.floor(i / 2); txt(l, X, Y, 32, 400, t2); txt(v, X, Y + 86, 82, 700, t1) })
     const p = (s.chart || []).filter(q => known(q[1])); if (p.length > 2) { const top = Math.max(s.usual || 0, ...p.map(q => q[1])) * 1.1, X = t => 80 + t / Math.max(1, s.secs) * (W - 160), Y = v => 960 - v / top * 280; x.lineWidth = 5; x.lineJoin = "round"; x.strokeStyle = css("--fps"); x.beginPath(); p.forEach((q, i) => i ? x.lineTo(X(q[0]), Y(q[1])) : x.moveTo(X(q[0]), Y(q[1]))); x.stroke(); if (s.usual) { x.strokeStyle = t2; x.lineWidth = 2; x.setLineDash([12, 12]); x.beginPath(); x.moveTo(80, Y(s.usual)); x.lineTo(W - 80, Y(s.usual)); x.stroke(); x.setLineDash([]) } for (const m of s.marks) { x.fillStyle = css("--warm"); x.beginPath(); x.moveTo(X(m) - 13, 640); x.lineTo(X(m) + 13, 640); x.lineTo(X(m), 662); x.fill() } }
     x.direction = "ltr"; txt("Lmonitor", side, 1030, 32, 700, t2)
-    c.toBlob(b => { const u = URL.createObjectURL(b), name = "Lmonitor.png", over = $("div", {className: "shot"}, $("img", {src: u, alt: T("summary")}), $("a", {href: u, download: name, className: "btn pri", style: "text-decoration:none"}, T("save")), $("div", {className: "note"}, T("saveHold")), $("button", {className: "btn", on: () => { over.remove(); URL.revokeObjectURL(u) }}, T("close"))); app.append(over) }, "image/png")
+    c.toBlob(b => { if (window.Shell) { Shell.save(b); return } const u = URL.createObjectURL(b), name = "Lmonitor.png", over = $("div", {className: "shot"}, $("img", {src: u, alt: T("summary")}), $("a", {href: u, download: name, className: "btn pri", style: "text-decoration:none"}, T("save")), $("div", {className: "note"}, T("saveHold")), $("button", {className: "btn", on: () => { over.remove(); URL.revokeObjectURL(u) }}, T("close"))); app.append(over) }, "image/png")
 }
 function pick(p) { if (p && !partInfo(p)) p = null; sheetPart = p; if (pcMap) pcMap.select(p); fillSheet(); if (view) view.up(); poke() }
 function fillSheet() {
@@ -270,10 +273,11 @@ function pull(s) {                              // a pull down closes the sheet;
 
 // ---- the second screen
 function openGlance(byHand) {
-    if (glance || !now) return; const f = $("b", {className: "gb n"}), l = N(), c = heated(N(), "cpu", true), g = heated(N(), "gpu", true), dot = $("i", {className: "dot"}, $("u")), name = $("span", {className: "cut"}), time = $("span", {className: "n"}), tip = $("div", {className: "tip"}), one = (k, b) => $("div", {}, b, $("small", {}, T(k)))
-    const e = $("div", {className: "glance"}, $("div", {className: "gf"}, f, $("div", {}, un("FPS"), " · ", un("1% Low"), " ", l)), $("div", {className: "gl"}, one("cpu", c), one("gpu", g)), $("div", {className: "info"}, dot, name, time), tip, $("button", {className: "gx", on: closeGlance}, T("close")))
-    glance = {e, tip, byHand, up() { const n = now, r = n.rec; num(f, n.fps.now); num(l, n.fps.low); num(c, n.cpu.temp, deg); num(g, n.gpu.temp, deg); dot.hidden = !r; dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(time, r ? clock(r.secs) : "") }, beat(dt, t) { breathe(dot, t) }}
-    app.append(e); glance.up(); if (!calm) e.animate([{opacity: 0, transform: "scale(1.04)"}, {}], {duration: 380, easing: EASE}); Awake.say(); if (byHand) Awake.on(); poke()
+    if (glance || !now) return; const f = $("b", {className: "gb n"}), l = N(), c = heated(N(), "cpu", true), g = heated(N(), "gpu", true), dot = $("i", {className: "dot"}, $("u")), name = $("span", {className: "cut"}), time = $("span", {className: "n"}), tip = $("div", {className: "tip"}), hour = $("div", {className: "hour n"}), one = (k, b) => $("div", {}, b, $("small", {}, T(k)))
+    const e = $("div", {className: "glance"}, $("div", {className: "gf"}, f, $("div", {dir: "ltr"}, "FPS · 1% Low ", l)), hour, $("div", {className: "gl"}, one("cpu", c), one("gpu", g)), $("div", {className: "info"}, dot, name, time), tip, $("button", {className: "gx", on: closeGlance}, T("close")))
+    f.dataset.s = "fps"; l.dataset.s = "low"; c.dataset.s = "ct"; g.dataset.s = "gt"
+    glance = {e, tip, byHand, up() { const n = now, r = n.rec, d = new Date(); hour.hidden = !Opt.clock; put(hour, d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0")); num(f, n.fps.now); num(l, n.fps.low); num(c, n.cpu.temp, deg); num(g, n.gpu.temp, deg); dot.hidden = !r; dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(time, r ? clock(r.secs) : "") }, beat(dt, t) { breathe(dot, t) }}
+    app.append(e); glance.up(); if (!calm) e.animate([{opacity: 0, transform: "scale(1.04)"}, {}], {duration: 380, easing: EASE}); Awake.say(); if (byHand || window.Shell) Awake.on(); poke()
 }
 function closeGlance() { if (!glance) return; const e = glance.e; glance = null; glanceNo = true; Awake.off(); if (calm) e.remove(); else { e.style.pointerEvents = "none"; e.animate([{}, {opacity: 0, transform: "scale(1.04)"}], {duration: 220}).onfinish = () => e.remove() } if (view) view.up(); poke() }
 const wide = matchMedia("(orientation: landscape) and (max-height: 560px)")
@@ -290,10 +294,10 @@ function page(k) {                              // the page k, new if it has to 
 function drop(k) { const v = V[k]; if (!v) return; if (v.map) v.map.end(); for (const c of v.charts || []) c.end(); delete V[k] }
 function frame() {                              // everything new: the first time, and when the language changes
     for (const k in V) drop(k); const scroll = Object.fromEntries(Object.keys(P).map(k => [k, P[k].scrollTop])); for (const e of app.querySelectorAll(".amb,.hdr,.banner,.page,.tabs,.sheet,.full")) e.remove(); app.classList.toggle("map-on", tab === "map"); app.classList.toggle("sk", !now)
-    const lights = [0, 1, 2].map(() => $("i")), title = $("span", {className: "htl"}), pc = $("span"), ms = $("b"), conn = $("div", {className: "conn"}, $("i"), pc, ms), hdr = $("header", {className: "hdr"}, $("img", {src: "/icon.png", alt: ""}), title, conn), banner = $("div", {className: "banner", role: "status"}, $("i", {className: "wait"}), T("again1"))
-    const act = $("i", {className: "act"}), tabs = $("nav", {className: "tabs"}, act, Object.keys(ICONS).map(k => $("button", {on: () => go(k)}, SVG(ICONS[k]), T(k)))); bar = {lights, title, pc, ms, conn, hdr, banner, act, tabs}
+    const lights = [0, 1, 2].map(() => $("i")), title = $("span", {className: "htl"}), pc = $("span"), ms = $("b"), conn = $(window.Shell ? "button" : "div", {className: "conn"}, $("i"), pc, ms), gear = $("button", {className: "gear", "aria-label": T("settings"), on: () => { if (now) { tick_(6); More.open() } }}, pic('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', "0 0 24 24")), hdr = $("header", {className: "hdr"}, $("img", {src: "/icon.png", alt: ""}), title, conn, gear), banner = $("div", {className: "banner", role: "status"}, $("i", {className: "wait"}), T("again1"))
+    const act = $("i", {className: "act"}), tabs = $("nav", {className: "tabs"}, act, Object.keys(ICONS).map(k => $("button", {on: () => go(k)}, SVG(ICONS[k]), T(k)))); if (window.Shell) conn.onclick = () => Shell.list(); bar = {lights, title, pc, ms, conn, hdr, banner, act, tabs}
     for (const k in ICONS) { const p = P[k] = $("section", {className: "page", hidden: k !== tab}); p.dataset.p = k; p.addEventListener("scroll", () => { if (k === tab) under() }, {passive: true}) } app.prepend($("div", {className: "amb"}, lights), hdr, banner, ...Object.values(P), tabs); choose(); view = page(tab); pcMap = view.map || null; for (const k in scroll) P[k].scrollTop = scroll[k]; under()
-    if (now) { view.up(); if (pcMap) pcMap.set(now, theme(), calm) } if (glance) { const h = glance.byHand; glance.e.remove(); glance = null; openGlance(h) } poke()
+    if (now) { view.up(); if (pcMap) pcMap.set(now, theme(), calm) } if (glance) { const h = glance.byHand; glance.e.remove(); glance = null; openGlance(h) } More.again(); poke()
 }
 function choose() { bar.act.style.setProperty("--i", Object.keys(ICONS).indexOf(tab)); [...bar.tabs.children].slice(1).forEach((b, i) => { const on = Object.keys(ICONS)[i] === tab; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false") }); put(bar.title, T(tab)) }
 function under() { const p = P[tab], y = Math.max(0, p.scrollTop), k = Math.min(1, y / 40), t = p.querySelector(".lt"); bar.hdr.classList.toggle("sc", y > 24); if (t) { t.style.opacity = 1 - k; t.style.transform = calm ? "" : `scale(${1 - 0.15 * k})` } }      // the big title shrinks into the header
@@ -303,11 +307,11 @@ function go(k) {
     if (calm) A.hidden = true; else { A.classList.add("out"); B.animate([{transform: `translateX(${way * 36}px) scale(.985)`, opacity: 0}, {}], {duration: 380, easing: EASE}); A.animate([{}, {transform: `translateX(${-way * 36}px) scale(.985)`, opacity: 0}], {duration: 220, easing: "ease-in", fill: "forwards"}).onfinish = a => { A.hidden = true; A.classList.remove("out"); a.target.cancel() } }
     if (k === "sess") want("last"); poke()
 }
-function full(title, text, note_, spin) { if (full.is === title + text && app.querySelector(".full")) return; full.is = title + text; if (glance) closeGlance(); for (const k in V) drop(k); view = pcMap = bar = null; const v = Awake.v; app.className = ""; app.replaceChildren($("div", {className: "full"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, title), text ? $("p", {}, text) : null, note_ ? $("p", {className: "note"}, note_) : null, spin ? $("div", {className: "wait"}) : null)); if (v) app.append(v) }
+function full(title, text, note_, spin, ...more) { if (full.is === title + text && app.querySelector(".full")) return; full.is = title + text; if (glance) closeGlance(); for (const k in V) drop(k); view = pcMap = bar = null; const v = Awake.v; app.className = ""; app.replaceChildren($("div", {className: "full"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, title), text ? $("p", {}, text) : null, note_ ? $("p", {className: "note"}, note_) : null, spin ? $("div", {className: "wait"}) : null, ...more)); if (v) app.append(v) }
 async function order(c, more) { try { const a = await Link.ask(c, more); if (a.no) { toast(T("viewOnly")); return false } setTimeout(() => tick(true), 250); return !!a.ok } catch (_) { return false } }
 const again = {}                                // when to ask once more for what the PC could not make
 async function want(c) {                        // the map and the last session: files the PC may have to make first
-    if (want[c]) return; want[c] = true; try { for (let i = 0; i < 40; ++i) { const a = await Link.ask(c); if (a.wait) { if (c === "map") mapState = "wait"; else lastState = "wait"; await new Promise(r => setTimeout(r, 1500)); continue } if (c === "map") { mapData = a.file || null; ++mapNo; mapState = a.file ? "file" : a.failed ? "failed" : a.later ? "later" : "none"; dress() } else { last = a.file || null; lastState = a.file ? "file" : a.failed ? "failed" : "none" } again[c] = a.failed || a.later ? Date.now() + 60000 : 0; fresher(); break } } catch (_) {} want[c] = false
+    if (want[c]) return; want[c] = true; try { for (let i = 0; i < 40; ++i) { const a = await Link.ask(c); if (a.wait) { if (c === "map") mapState = "wait"; else lastState = "wait"; await new Promise(r => setTimeout(r, 1500)); continue } if (c === "map") { mapData = a.file || null; ++mapNo; mapState = a.file ? "file" : a.failed ? "failed" : a.later ? "later" : "none"; dress() } else { last = a.file || null; lastState = a.file ? "file" : a.failed ? "failed" : "none"; record(last) } again[c] = a.failed || a.later ? Date.now() + 60000 : 0; fresher(); break } } catch (_) {} want[c] = false
 }
 function fresher() { if (!view || !now) return; const was = view; view = page(tab); pcMap = view.map || null; view.up(); if (pcMap) { if (was !== view && sheetPart) pcMap.select(sheetPart); pcMap.set(now, theme(), calm) } if (glance) glance.up(); under(); if (calm || (!raf && !idle)) poke() }
 
@@ -316,14 +320,16 @@ const EVERY = 1; let timer = 0, busy = false, dead = false, wait = EVERY, took =
 async function tick(soon) {
     if (busy || dead || document.hidden) return; busy = true; clearTimeout(timer)
     try {
-        const t0 = performance.now(), a = await Link.ask("now", {h: Store.seq}), ms = performance.now() - t0; took = took === null || ms < took ? ms : took + (ms - took) * 0.2; if (a.hist) Store.take(a.hn, a.hist)
+        const t0 = performance.now(), a = await Link.ask("now", {h: Store.seq}), ms = performance.now() - t0; took = took === null || ms < took ? ms : took + (ms - took) * 0.2; if (dead) { busy = false; return } if (a.hist) Store.take(a.hn, a.hist)
+        if (a.now && window.Shell && Shell.other(a.now)) { busy = false; dead = true; return }      // the app and the PC must be the same version
         if (a.now) {
             const was = now, back = bad; bad = 0; now = a.now; const ab = now.t + a.age - performance.now() / 1000; ahead = ahead === null || Math.abs(ab - ahead) > 1 ? ab : ahead + (ab - ahead) * 0.1; wait = a.age < EVERY ? EVERY - a.age + 0.03 : 0.15
             if (was && was.rec && !now.rec) { ended = Date.now(); setTimeout(() => want("last"), 2500) } fresh = !was; const other = dress(); Mood.look(); if (!was || other || !view) { full.is = ""; if (!view) app.replaceChildren(...(Awake.v ? [Awake.v] : [])); frame(); if (!was) { enter(); turned() } } else fresher(); fresh = false; if (back) offline(false)
-            put(bar.pc, now.pc || "PC"); put(bar.ms, "· " + Math.max(1, Math.round(took)) + " ms"); Watch.look(); if (!mapData && mapState !== "none" && !(Date.now() < again.map)) want("map"); if (!lastState || (lastState === "failed" && Date.now() > again.last)) want("last")
+            put(bar.pc, now.pc || "PC"); put(bar.ms, "· " + Math.max(1, Math.round(took)) + " ms"); Watch.look(); News.look(); Peek.up(); if (!mapData && mapState !== "none" && !(Date.now() < again.map)) want("map"); if (!lastState || (lastState === "failed" && Date.now() > again.last)) want("last")
         }
     } catch (e) {
-        if (e.message === "no") { dead = true; store.drop("k"); try { history.replaceState(null, "", "/") } catch (_) {} full(T("removed"), T("removedS")) } else if (++bad >= 2) { Link.sid = null; if (now) offline(true); else full(T("lost"), T("lostS"), T("lostN"), true) } else if (bar) bar.conn.classList.add("off")
+        if (dead) { busy = false; return }      // another screen is there since
+        if (e.message === "no") { dead = true; if (window.Shell) return Shell.removed(); store.drop("k"); try { history.replaceState(null, "", "/") } catch (_) {} full(T("removed"), T("removedS")) } else if (++bad >= 2) { Link.sid = null; if (now) offline(true); else if (window.Shell) Shell.lost(); else full(T("lost"), T("lostS"), T("lostN"), true) } else if (bar) bar.conn.classList.add("off")
     }
     busy = false; if (!bad && bar) bar.conn.classList.remove("off"); if (!dead) timer = setTimeout(tick, bad ? bad < 2 ? 600 : 2000 : wait * 1000)
 }
@@ -339,7 +345,7 @@ function loop(t) {
     if (calm && !(pcMap && pcMap.way)) return; if (busy_) raf = requestAnimationFrame(loop); else idle = setTimeout(() => { idle = 0; raf = requestAnimationFrame(loop) }, 20)
 }
 function draw(dt, t) {
-    glide(t); if (!now || !view || document.hidden) return; if (glance) { if (glance.beat && !calm) glance.beat(dt, t); return } const h = head(); for (const c of view.charts || []) c.draw(h, t, calm)
+    glide(t); if (!now || !view || document.hidden) return; if (Peek.c) Peek.c.draw(head(), t, calm); if (glance) { if (glance.beat && !calm) glance.beat(dt, t); return } const h = head(); for (const c of view.charts || []) c.draw(h, t, calm)
     if (!calm) { if (view.beat) view.beat(dt, t); if (t - drift > 64 && bar) { drift = t; const [a, w, b] = bar.lights, s = Math.sin(t / 5700), c = Math.cos(t / 7000); a.style.transform = w.style.transform = `translate3d(${(-14 + 14 * s).toFixed(2)}%,${(12 + 12 * c).toFixed(2)}%,0)`; b.style.transform = `translate3d(${(16 - 16 * c).toFixed(2)}%,${(-10 - 10 * s).toFixed(2)}%,0)` } }
     if (pcMap && (!calm || pcMap.way)) { const b = pcMap.host.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) pcMap.beat(dt) }
 }
@@ -347,9 +353,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { cle
 addEventListener("resize", () => { if (view && now) { view.up(); under() } poke() })
 addEventListener("hashchange", () => { if (/^#p=/.test(location.hash)) location.reload() })
 async function begin() {
+    if (location.pathname === "/app" || (DEVICE === "android" && /^#p=/.test(location.hash))) return installPage()      // the big code works only inside the app; it stays unused
     dress(); const h = location.hash, p = /^#p=([0-9a-f]{64})$/.exec(h), k = /^#k=([0-9a-f]{80})$/.exec(h)
     if (p) { full(T("pairing"), "", "", true); try { history.replaceState(null, "", "/") } catch (_) {} try { await Link.pair(p[1]) } catch (e) { if (e.message === "full") return full(T("full"), T("fullS")); if (!Link.take(store.get("k", ""))) return e.message === "old" || e.message === "no" ? full(T("old"), T("oldS")) : full(T("lost"), T("lostS")) } }
     else if (!Link.take(k ? k[1] : store.get("k", ""))) return full(T("scan"), T("scanS"))
     app.replaceChildren(); frame(); tick()
 }
-begin()

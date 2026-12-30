@@ -59,7 +59,7 @@ PHONE = {}                                                                     #
 
 
 def phone_look(s):
-    out = dict({"here": False, "on": bool(s.b.settings["phone_on"]), "state": "off", "net": "", "address": "", "phones": [], "live": 0, "code": "", "left": 0, "slow": False, "came": ""}, **PHONE)
+    out = dict({"here": False, "on": bool(s.b.settings["phone_on"]), "state": "off", "net": "", "address": "", "phones": [], "live": 0, "code": "", "app": "", "left": 0, "slow": False, "came": ""}, **PHONE)
     if out != s._now:
         s._now = out; s.changed.emit()
 
@@ -182,9 +182,10 @@ def driver(app, engine, win, _ctl):
                     two = [{"id": "a1", "name": "Android phone", "live": True, "seen": ""}, {"id": "b2", "name": "iPhone", "live": False, "seen": b._when(HELD - 86400)}]
                     on = {"here": True, "state": "on", "net": "Home", "address": "http://192.168.1.20:47600", "phones": two, "live": 1}
                     png = "data:image/png;base64," + base64.b64encode(Qr.png("http://192.168.1.20:47600/#p=" + "9f3ac07be1d45826" * 4)).decode()
+                    on["app"] = "data:image/png;base64," + base64.b64encode(Qr.png("http://192.168.1.20:47600/app")).decode()
                     S("phone_on", True)
-                    for q, st in (("on", on), ("code", dict(on, code=png, left=287)), ("slow", dict(on, code=png, left=231, slow=True, phones=[], live=0)), ("public", dict(on, state="public", phones=[], live=0))):
-                        PHONE.clear(); PHONE.update(st); br.phone.look(); yield 500; yield from snap("%s_phone_%s" % (p, q))
+                    for q, st in (("on", on), ("code", dict(on, code=png, left=287)), ("iphone", dict(on, code=png, left=287)), ("slow", dict(on, code=png, left=231, slow=True, phones=[], live=0)), ("public", dict(on, state="public", phones=[], live=0))):
+                        PHONE.clear(); PHONE.update(st); br.phone.look(); js("content.item.iphone = %s; 1" % str(q == "iphone").lower()); yield 500; yield from snap("%s_phone_%s" % (p, q))
                     PHONE.clear(); S("phone_on", False)
                 if n == "overlay":
                     for look in ("minimal", "custom", "card", "graph"):

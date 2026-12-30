@@ -61,3 +61,14 @@ docs/history/MIGRATION_PLAN.md
 docs/**/QA_REPORT*.md
 archive/claude-notes/
 _verify/
+
+# The app for Android: what a build makes, and never a key
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.jks
+*.keystore
+lmonitor-android.properties

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the same line as docs/brand/lmonitor-glyph.svg, inside the part of the icon no launcher cuts off -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="25.9" android:translateY="26.5" android:scaleX="2.25" android:scaleY="2.25"><path android:pathData="M6 5V18.5H9.2L11.4 13L13.8 18.5L15.6 15.5H19.5" android:strokeColor="#06181F" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" /></group>
+</vector>

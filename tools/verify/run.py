@@ -20,7 +20,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); V = os.path.join(ROOT, "_verify"); R = os.path.join(V, "report")
 sys.path[:0] = [HERE, os.path.join(ROOT, "native", "core")]
 PY = sys.executable
-FA = {"phone": "صفحه‌ی گوشی در مرورگر واقعی", "phonecost": "هزینه‌ی گوشی برای کامپیوتر", "build": "ساخت هسته از همین سورس", "unit": "آزمون‌های واحد (Python)", "core": "محاسبه‌های هسته C++ برابر موتور Python", "hardware": "کامپیوترهای ساختگی و بازپخش بازی واقعی", "numbers": "عددهای اورلی برابر سنسور", "records": "ضبط بازی",
+FA = {"phone": "صفحه‌ی گوشی در مرورگر واقعی", "android": "اپ اندروید روی شبیه‌ساز: نصب، QR، هشدار، به‌روزرسانی، عکس‌ها، هزینه", "phonecost": "هزینه‌ی گوشی برای کامپیوتر", "build": "ساخت هسته از همین سورس", "unit": "آزمون‌های واحد (Python)", "core": "محاسبه‌های هسته C++ برابر موتور Python", "hardware": "کامپیوترهای ساختگی و بازپخش بازی واقعی", "numbers": "عددهای اورلی برابر سنسور", "records": "ضبط بازی",
       "upgrade": "ارتقا از 1.44.0 و به‌روزرسان", "pictures": "عکس همه‌ی صفحه‌ها در برابر عکس‌های تأییدشده", "settings": "هر صفحه و هر تنظیم در پنجره‌ی واقعی", "flows": "رفتار پنجره و هسته", "screen": "اورلی واقعاً روی صفحه", "clock": "فرکانس کارت بعد از بستن پنجره",
       "window": "مصرف پنجره در برابر 1.44.0", "beside": "بی‌اثر روی بازی، قفل 60 FPS: همه‌ی ظاهرها، و مصرف در برابر 1.44.0", "full": "بی‌اثر روی بازی، کارت کاملاً پر: همه‌ی ظاهرها، ضبط روشن و خاموش", "smooth": "پنجره گیر نمی‌کند", "idle": "وقتی چیزی دیده نمی‌شود", "cooling": "آزمون خنک‌کاری از شروع تا پایان", "soak": "کار طولانی با اورلی و ضبط", "bugs": "باگ‌های گزارش‌شده؛ هر کدام با آزمون خودش"}
 NOT = ["نصب و حذف واقعی با نصب‌کننده: به یک Windows تمیز نیاز دارد (Windows Sandbox روی این کامپیوتر فعال نیست). داده و تنظیمات روی کپی آزموده شده‌اند.",
@@ -137,7 +137,7 @@ summary{cursor:pointer;font-weight:600}summary span{color:#8f96a8;font-weight:40
 def source_mark():
     """One number for everything that goes into Lmonitor (tests and notes left out)."""
     import hashlib
-    h = hashlib.sha256(); fs = sh(["git", "ls-files", "-co", "--exclude-standard", "lmonitor", "native/core", "assets", "scripts"], 30)[1].splitlines()
+    h = hashlib.sha256(); fs = sh(["git", "ls-files", "-co", "--exclude-standard", "lmonitor", "native/core", "android", "assets", "scripts"], 30)[1].splitlines()
     for f in sorted(set(fs)):
         p = os.path.join(ROOT, f)
         if os.path.isfile(p) and "/data/" not in f.replace("lmonitor/data/", ""):
@@ -154,7 +154,7 @@ def main(argv):
     if not os.path.isdir(os.path.join(V, "base")):
         print("No approved pictures here yet: python tools/verify/pictures.py freeze, then: pictures.py base <folder of the approved source>"); return 2
     mark = source_mark(); say = lambda x: print(x, flush=True); shutil.rmtree(R, ignore_errors=True)
-    parts = {"build": build, "core": core, "hardware": hardware, "phone": lambda: lines("phone.py", "--quick"), "phonecost": lambda: lines("phone.py", "cost"), "numbers": lambda: lines("overlay.py", "numbers"), "records": lambda: lines("overlay.py", "records"), "upgrade": lambda: lines("upgrade.py"), "unit": unit, "pictures": lambda: pictures(quick),
+    parts = {"build": build, "core": core, "hardware": hardware, "phone": lambda: lines("phone.py", "--quick"), "phonecost": lambda: lines("phone.py", "cost"), "android": lambda: lines("android.py", secs=1500), "numbers": lambda: lines("overlay.py", "numbers"), "records": lambda: lines("overlay.py", "records"), "upgrade": lambda: lines("upgrade.py"), "unit": unit, "pictures": lambda: pictures(quick),
              "flows": lambda: lines("flows.py"), "screen": screen, "clock": lambda: lines("perf.py", "clock", secs=400 + 480 * 60), "window": lambda: lines("perf.py", "window", secs=1500), "settings": settings, "beside": lambda: lines("effect.py", "60", "3", secs=6000 + 240 * 60), "full": lambda: lines("effect.py", "free", "3", secs=6000 + 240 * 60), "smooth": lambda: lines("smooth.py", "ui"), "idle": lambda: lines("smooth.py", "idle"), "cooling": lambda: lines("cooling.py", secs=1000), "soak": lambda: lines("soak.py", str(val("--soak", 120)), secs=int(val("--soak", 120) * 60 + 300))}
     names = [k for k in parts if (only is None or k in only) and not (quick and only is None and k in SCREEN + ("records", "upgrade", "soak"))]
 
@@ -174,7 +174,8 @@ def main(argv):
     together = [k for k in ("settings", "phone", "pictures", "unit", "upgrade", "records", "numbers", "hardware", "core") if k in names]
     if "settings" in names and not wait_free(val("--wait", 240), say):
         together.remove("settings"); res["settings"] = ([("settings", None, "somebody used the PC the whole time: not run", [])], 0)
-    last = [k for k in together if k in ("phone", "upgrade", "numbers", "records")]    # upgrade, and test_phase68 in unit: the updater's script ends every LmonitorCore.exe, as the real one does; numbers: looks at moments, a busy PC moves them
+    together += [k for k in ("android",) if k in names]
+    last = [k for k in together if k in ("phone", "android", "upgrade", "numbers", "records")]    # upgrade, and test_phase68 in unit: the updater's script ends every LmonitorCore.exe, as the real one does; numbers: looks at moments, a busy PC moves them
     with cf.ThreadPoolExecutor(8) as ex:
         list(ex.map(do, [k for k in together if k not in last]))
     for k in last:

@@ -6,9 +6,13 @@
 //   - The page itself (html, css, js, no data in it) goes out as plain HTTP. Everything else is sealed with NaCl's secretbox (nacl/, TweetNaCl;
 //     tweetnacl-js on the phone): nobody without the key can read it, change it, or play it again.
 //   - A phone gets in only with the QR code in Settings > Phone: a secret for one use, for five minutes. It gets a key of its own, which can be taken away.
+//   - The app for Android (android/) comes from here too, without the internet: /lmonitor.apk, the file the setup puts beside this program. While the app is
+//     closed it asks one question ("watch") that is answered when something happened (guard.h), or after 50 seconds.
 //   - It steers Lmonitor and nothing else: the recording and the overlay; and not even that when "Allow control" is off.
 #pragma once
 #include "change.h"
+#include "guard.h"
+#include <bcrypt.h>
 #include <iptypes.h>
 #include <iphlpapi.h>
 #include <netlistmgr.h>
@@ -34,11 +38,13 @@ struct Past {                                   // the last five minutes, one re
 struct Phone {
     enum State { OFF, ON, PUBLIC, NONET, BUSY }; enum { MOST = 8, CONNS = 16, PORT = 47600 }; enum Do { MARK = 1, PAUSE = 2, RESUME = 4, STOP = 8 };
     struct Dev { BYTE id[8], key[32]; char name[40]; double added, seen; BYTE sid[2][16]; double last[2]; int turn; bool live; } dev[MOST] = {}; int nd = 0;
-    struct Conn { SOCKET s; char in[16384]; int n; Buf out; size_t sent; double at; bool known, close; } con[CONNS] = {};
+    struct Conn { SOCKET s; char in[16384]; int n; Buf out; size_t sent; double at; bool known, close; HANDLE map; const char* tail; size_t tailN; double hold, hn; int want; long long seen; BYTE hid[8], hkey[32]; char hsid[9]; } con[CONNS] = {};
     HANDLE thread = 0, poke = 0, net = 0, addr = 0, reg = 0, job = 0; OVERLAPPED over = {}; HKEY key = 0; CRITICAL_SECTION cs; bool tests = false, want = false, control = true, ruled = false; volatile bool stop = false; bool reached = false; State state = OFF; int kind = 0; double jobAt = 0, failed[2] = {-1e9, -1e9};
     BYTE pair[32]; double until = 0; wchar_t dir[MAX_PATH] = L"", netName[80] = L""; const wchar_t* command = L""; ULONG ip = 0, mask = 0; int port = 0; SOCKET ear = INVALID_SOCKET;
     volatile double asked = -1e9;               // the last time a phone wanted the readings (secs)
     volatile LONG todo = 0; void (*steer)(int what, int arg) = 0; HANDLE wake = 0; volatile bool playing = false;      // todo: for the worker; steer: the overlay (0: on / off, 1: which look)
+    Guard guard; volatile double armedTo = -1e9;      // under cs, stepped by the worker; armedTo: a phone waits until then
+    bool watched() const { return secs() < armedTo; }
     Buf now; Past past; double madeAt = 0;                         // made by the worker, under cs
     static const char* look_key(int i) { static const char* k[] = {"minimal", "custom", "card", "graph"}; return k[i]; }
 
@@ -85,12 +91,12 @@ struct Phone {
     void orders() {                             // what the window asks for: {"pair": hex, "until": s} or {"revoke": id}; read once and gone
         wchar_t p[MAX_PATH]; char* t = load(file(L"phone_ask.json", p)); if (!t) return; DeleteFileW(p); Json j{Json::ws(t)}; char k[65];
         if (text_of(j.get("pair"), k, 65) && unhex(k, pair, 32)) { until = fmin(j.get("until").num(0), epoch() + 300); reached = false; }
-        if (text_of(j.get("revoke"), k, 17)) { BYTE d[8]; if (unhex(k, d, 8)) for (int i = 0; i < nd; ++i) if (!memcmp(dev[i].id, d, 8)) { memmove(dev + i, dev + i + 1, sizeof(Dev) * (nd - i - 1)); --nd; keep(); break; } }
+        if (text_of(j.get("revoke"), k, 17)) { BYTE d[8]; if (unhex(k, d, 8)) for (int i = 0; i < nd; ++i) if (!memcmp(dev[i].id, d, 8)) { memmove(dev + i, dev + i + 1, sizeof(Dev) * (nd - i - 1)); --nd; keep(); for (auto& c : con) if (c.s && c.hold && !memcmp(c.hid, d, 8)) drop(c); break; } }
         SecureZeroMemory(t, strlen(t)); free(t);
     }
 
     // ---- open and closed
-    void drop(Conn& c) { if (c.s) closesocket(c.s); c.out.free_(); c.s = 0; c.n = 0; c.sent = 0; c.known = c.close = false; }
+    void drop(Conn& c) { if (c.s) closesocket(c.s); c.out.free_(); if (c.tail) UnmapViewOfFile(c.tail); if (c.map) CloseHandle(c.map); c.tail = 0; c.map = 0; c.tailN = 0; c.hold = 0; c.s = 0; c.n = 0; c.sent = 0; c.known = c.close = false; }
     void shut() { for (auto& c : con) if (c.s) drop(c); if (ear != INVALID_SOCKET) closesocket(ear); ear = INVALID_SOCKET; port = 0; for (int i = 0; i < nd; ++i) dev[i].live = false; asked = -1e9; }
     void settle() {                             // the settings, the network or the window's wishes changed
         ULONG was = ip; State s = want ? network() : OFF; if (s != ON || was != ip) shut();
@@ -103,7 +109,13 @@ struct Phone {
     }
 
     // ---- one request
-    void send_(Conn& c) { while (c.sent < c.out.n) { int k = ::send(c.s, c.out.p + c.sent, int(c.out.n - c.sent), 0); if (k <= 0) { if (WSAGetLastError() != WSAEWOULDBLOCK) c.close = true; return; } c.sent += k; c.at = secs(); } c.out.n = c.sent = 0; if (c.close) return; }
+    void send_(Conn& c) {
+        for (;;) {
+            bool tail = c.sent >= c.out.n; const char* p = tail ? c.tail + (c.sent - c.out.n) : c.out.p + c.sent; size_t left = tail ? c.tailN - (c.sent - c.out.n) : c.out.n - c.sent; if (!left) break;
+            int k = ::send(c.s, p, int(left < 65536 ? left : 65536), 0); if (k <= 0) { if (WSAGetLastError() != WSAEWOULDBLOCK) { c.close = true; c.sent = c.out.n + c.tailN; } return; } c.sent += k; c.at = secs();
+        }
+        c.out.n = c.sent = 0; c.tailN = 0;
+    }
     void answer(Conn& c, const char* code, const char* type, const void* body, size_t n) {
         c.out.f("HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %llu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n", code, type, (unsigned long long)n);
         c.out.add("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n\r\n"); c.out.add((const char*)body, n);
@@ -129,6 +141,23 @@ struct Phone {
         wchar_t p[MAX_PATH], q[MAX_PATH]; file(name, p); file(from, q); double is = changed_at(p); static double tried[2] = {}; bool map = wcsstr(what, L"map") != 0; int i = map ? 0 : 1; double& t = tried[i]; bool old = is < changed_at(q) || (map && more_fans(p)), bad = secs() - failed[i] < 300; if (old && !bad && secs() - t > 20 && start(what)) t = secs(), kind = i;
         if (old && !bad && job) { b.add(", \"wait\": true"); return; } if (is <= 0 && (bad || playing)) { b.add(bad ? ", \"failed\": true" : ", \"later\": true"); return; } if (char* s = load(p)) { b.add(", \"file\": "); b.add(s); free(s); } else b.add(", \"none\": true");
     }
+    void news(Conn& c) {                        // the answer to "watch", if it is time for one
+        EnterCriticalSection(&cs); bool some = false; for (long long i = guard.told > c.seen + 16 ? guard.told - 16 : c.seen; i < guard.told; ++i) some = some || (guard.ev[i % 16].kind & c.want); bool idle = !Guard::worth(guard.live, c.want);
+        if (!some && !(idle && guard.last >= 0 && secs() - armedTo > -72) && secs() < c.hold) { LeaveCriticalSection(&cs); return; }
+        Buf b; b.f("{\"n\": %.0f, \"s\": \"%s\", \"e\": %lld, \"live\": %d, \"on\": %s, \"ev\": [", c.hn, c.hsid, guard.told, guard.live, idle ? "false" : "true"); bool one = true;
+        for (long long i = guard.told > c.seen + 16 ? guard.told - 16 : c.seen; i < guard.told; ++i) { const Guard::Event& v = guard.ev[i % 16]; if (!(v.kind & c.want)) continue; b.f("%s{\"k\": \"%s\", \"a\": ", one ? "" : ", ", Guard::name(v.kind)); one = false; b.num(v.a, 4); b.add(", \"b\": "); b.num(v.b, 4); b.add("}"); }
+        b.add("]}"); LeaveCriticalSection(&cs); c.hold = 0; sealed(c, b, c.hkey); SecureZeroMemory(c.hkey, 32); b.free_(); send_(c);
+    }
+    // the app for Android beside this program: its size and what it must add up to (told under seal, so that nobody on the way can put in another), or the file itself for c
+    bool apk(Conn* c, size_t* size, char* sum) {
+        wchar_t p[MAX_PATH]; GetModuleFileNameW(0, p, MAX_PATH); wcscpy(wcsrchr(p, L'\\') + 1, L"Lmonitor.apk"); if (tests) file(L"Lmonitor.apk", p);
+        HANDLE f = CreateFileW(p, GENERIC_READ, 7, 0, OPEN_EXISTING, 0, 0); if (f == INVALID_HANDLE_VALUE) return false; LARGE_INTEGER z = {}; GetFileSizeEx(f, &z); HANDLE m = z.QuadPart > 0 && z.QuadPart < 1 << 28 ? CreateFileMappingW(f, 0, PAGE_READONLY, 0, 0, 0) : 0; FILETIME w = {}; GetFileTime(f, 0, 0, &w); CloseHandle(f); const char* v = m ? (const char*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : 0; if (!v) { if (m) CloseHandle(m); return false; }
+        *size = size_t(z.QuadPart); if (c) { c->map = m; c->tail = v; c->tailN = *size; return true; }
+        static FILETIME of = {}; static char is[65] = ""; if (CompareFileTime(&of, &w) || !*is) {      // (worked out once)
+            BYTE h[32]; BCRYPT_ALG_HANDLE a = 0; BCRYPT_HASH_HANDLE d = 0; bool ok = !BCryptOpenAlgorithmProvider(&a, BCRYPT_SHA256_ALGORITHM, 0, 0) && !BCryptCreateHash(a, &d, 0, 0, 0, 0, 0) && !BCryptHashData(d, (BYTE*)v, ULONG(*size), 0) && !BCryptFinishHash(d, h, 32, 0); if (d) BCryptDestroyHash(d); if (a) BCryptCloseAlgorithmProvider(a, 0); if (ok) { hex(h, 32, is); of = w; } else *is = 0;
+        }
+        strcpy(sum, is); UnmapViewOfFile(v); CloseHandle(m); return *is != 0;
+    }
     void talk(Conn& c, const BYTE* p, int n) {
         Buf in, b; double e = epoch();
         if (n > 9 && *p == 'P') {               // a phone with the QR code's secret
@@ -146,8 +175,13 @@ struct Phone {
         } else {
             BYTE s[16]; int i = -1; if (text_of(j.get("s"), sid, 33) && unhex(sid, s, 16)) for (int k = 0; k < 2; ++k) if (!memcmp(s, d->sid[k], 16)) i = k; double k = j.get("n").num(0);
             if (i < 0 || !(k > d->last[i])) { in.free_(); b.add("{\"again\": true}"); sealed(c, b, d->key); b.free_(); return; } d->last[i] = k; b.f("{\"n\": %.0f, \"s\": \"%.8s\"", k, sid);
-            bool idle = !active(); asked = secs(); if (!d->live) { d->live = true; d->seen = e; tell(); } d->seen = e; if (idle) SetEvent(wake);
+            bool quiet = w.is("watch") || w.is("app"), idle = !quiet && !active(); if (!quiet) asked = secs(); if (!d->live) { d->live = true; d->seen = e; tell(); } d->seen = e; if (idle) SetEvent(wake);
             if (w.is("now")) { EnterCriticalSection(&cs); b.f(", \"age\": %.3f, \"now\": ", now.n ? fmin(9, secs() - madeAt) : 0.0); if (now.n) b.add(now.p, now.n); else b.add("null"); if (j.get("h").s) { b.f(", \"hn\": %lld, \"hist\": ", past.last()); past.write(b, (long long)j.get("h").num(0)); } LeaveCriticalSection(&cs); }
+            else if (w.is("watch")) {           // answered when there is news for this phone, when nothing is left to wait for, or after 50 seconds
+                memcpy(c.hid, d->id, 8); memcpy(c.hkey, d->key, 32); strcpy(c.hsid, sid); c.hsid[8] = 0; c.hn = k; c.want = int(j.get("m").num(0)); double from = j.get("e").num(-1); if (!active() && !watched()) SetEvent(wake); armedTo = secs() + 75;
+                EnterCriticalSection(&cs); c.seen = from < 0 || from > guard.told ? guard.told : (long long)from; LeaveCriticalSection(&cs); c.hold = from < 0 || j.get("q").num(0) ? secs() : secs() + (tests ? 6 : 50); in.free_(); b.free_(); news(c); return;
+            }
+            else if (w.is("app")) { char h[65]; size_t z = 0; if (apk(0, &z, h)) b.f(", \"app\": {\"ver\": \"%s\", \"size\": %llu, \"sha\": \"%s\"}", CORE_VERSION, (unsigned long long)z, h); else b.add(", \"app\": null"); }
             else if (w.is("map")) sheet(L"phone_map.json", L"hardware_layout.json", L"phone-map", b); else if (w.is("last")) sheet(L"phone_last.json", L"sessions.db", L"phone-last", b);
             else if (!control) b.add(", \"no\": true");
             else {
@@ -161,17 +195,20 @@ struct Phone {
     }
     void page(Conn& c, const char* path, int n) {
         static const struct { const char *path, *type; int id; } all[] = {{"/", "text/html; charset=utf-8", 50}, {"/app.css", "text/css; charset=utf-8", 51}, {"/app.js", "text/javascript; charset=utf-8", 52}, {"/nacl.js", "text/javascript; charset=utf-8", 53}, {"/icon.png", "image/png", 54}, {"/words.js", "text/javascript; charset=utf-8", 55}, {"/map.js", "text/javascript; charset=utf-8", 56},
-            {"/manifest.json", "application/manifest+json", 57}, {"/icon-180.png", "image/png", 58}, {"/icon-192.png", "image/png", 59}, {"/icon-512.png", "image/png", 60}, {"/mask-192.png", "image/png", 61}, {"/mask-512.png", "image/png", 62}, {"/chart.js", "text/javascript; charset=utf-8", 63}};
+            {"/manifest.json", "application/manifest+json", 57}, {"/icon-180.png", "image/png", 58}, {"/icon-192.png", "image/png", 59}, {"/icon-512.png", "image/png", 60}, {"/mask-192.png", "image/png", 61}, {"/mask-512.png", "image/png", 62}, {"/more.js", "text/javascript; charset=utf-8", 64}, {"/chart.js", "text/javascript; charset=utf-8", 63}};
         for (auto& a : all) if (int(strlen(a.path)) == n && !strncmp(a.path, path, n)) { HRSRC r = FindResourceW(0, MAKEINTRESOURCEW(a.id), (LPCWSTR)RT_RCDATA); if (r) { answer(c, "200 OK", a.type, LockResource(LoadResource(0, r)), SizeofResource(0, r)); return; } }
+        if (n == 4 && !strncmp(path, "/app", 4)) { page(c, "/", 1); return; }      // the small QR code: the same page, which then offers the app
+        if (n == 9 && !strncmp(path, "/app.json", 9)) { size_t z = 0; char h[65], b[48]; int k = snprintf(b, 48, "{\"size\": %llu}", apk(0, &z, h) ? (unsigned long long)z : 0ull); answer(c, "200 OK", "application/json", b, k); return; }
+        if (n == 13 && !strncmp(path, "/lmonitor.apk", 13)) { size_t z = 0; if (apk(&c, &z, 0)) { c.out.f("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.android.package-archive\r\nContent-Length: %llu\r\nContent-Disposition: attachment; filename=\"Lmonitor.apk\"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", (unsigned long long)z); c.close = true; return; } }
         answer(c, "404 Not Found", "text/plain", "", 0);
     }
     void read(Conn& c) {
         for (;;) {
-            if (c.out.n || c.close) return;     // one after the other
+            if (c.hold) { char x; if (!recv(c.s, &x, 1, MSG_PEEK)) c.close = true; return; } if (c.out.n || c.tailN || c.close) return;     // one after the other
             c.in[c.n] = 0; char* e = c.n ? strstr(c.in, "\r\n\r\n") : 0;
             if (e) {
                 int head = int(e - c.in) + 4, len = 0; char want_[48], *h = 0; in_addr a; a.s_addr = ip; snprintf(want_, sizeof want_, "%s:%d", inet_ntoa(a), port); bool ok = false, get = !strncmp(c.in, "GET ", 4), post = !strncmp(c.in, "POST /api ", 10);
-                for (char* q = strstr(c.in, "\r\n"); q && q < e; q = strstr(q + 2, "\r\n")) { if (!_strnicmp(q + 2, "Host:", 5)) { h = q + 7; while (*h == ' ') ++h; ok = !strncmp(h, want_, strlen(want_)) && h[strlen(want_)] == '\r'; } if (!_strnicmp(q + 2, "Content-Length:", 15)) len = atoi(q + 17); }
+                for (char* q = strstr(c.in, "\r\n"); q && q < e; q = strstr(q + 2, "\r\n")) { if (!_strnicmp(q + 2, "Host:", 5)) { h = q + 7; while (*h == ' ') ++h; ok = !strncmp(h, want_, strlen(want_)) && h[strlen(want_)] == '\r'; if (tests && !strncmp(h, "10.0.2.2:", 9)) ok = true; } if (!_strnicmp(q + 2, "Content-Length:", 15)) len = atoi(q + 17); }
                 if (len < 0 || len > 8192 || (!get && !post)) { c.close = true; answer(c, "400 Bad Request", "text/plain", "", 0); send_(c); return; }
                 if (c.n < head + len) { if (head + len >= int(sizeof c.in)) { c.close = true; return; } } else {
                     if (!ok) answer(c, "421 Misdirected Request", "text/plain", "", 0);      // the name in the address is not ours: another page led the browser here
@@ -197,13 +234,13 @@ struct Phone {
             HANDLE h[] = {poke, net, addr, reg, job}; bool busy = false; for (auto& c : con) busy = busy || c.s; for (int i = 0; i < nd; ++i) busy = busy || dev[i].live; double t = secs(); DWORD ms = busy || job ? 1000 : INFINITE; if (nl) { double d = look[nl - 1] - t; DWORD k = d > 0 ? DWORD(d * 1000) + 1 : 1; if (k < ms) ms = k; } if (until > 0) { double d = until - epoch(); DWORD k = d > 0 ? DWORD(d * 1000) + 1 : 1; if (k < ms) ms = k; }
             DWORD r = WaitForMultipleObjects(job ? 5 : 4, h, FALSE, ms); if (stop) break; t = secs();
             if (r == 0) { orders(); settle(); if (!want) break; }
-            if (r == 1) { ResetEvent(net); if (ear != INVALID_SOCKET) welcome(); for (auto& c : con) if (c.s) { send_(c); read(c); if (c.close && (c.sent >= c.out.n)) drop(c); } }
+            if (r == 1) { ResetEvent(net); if (ear != INVALID_SOCKET) welcome(); for (auto& c : con) if (c.s) { send_(c); read(c); if (c.close && c.sent >= c.out.n + c.tailN) drop(c); } }
             if (r == 2 || r == 3) { if (r == 2) CancelIPChangeNotify(&over); listen_net(); settle(); look[0] = t + 12; look[1] = t + 4; look[2] = t + 1; nl = 3; }      // Windows needs a moment to call a new network by its name
             if (job && t - jobAt > (tests ? 12 : 45)) TerminateProcess(job, 9);      // one that hangs must not keep the phone (and the next job) waiting for ever
             if (r == 4) { DWORD e = 0; GetExitCodeProcess(job, &e); failed[kind] = e ? t : -1e9; CloseHandle(job); job = 0; }
             if (nl && t >= look[nl - 1]) { --nl; settle(); }
             if (until > 0 && epoch() >= until) { until = 0; SecureZeroMemory(pair, 32); tell(); }
-            for (auto& c : con) if (c.s && t - c.at > (c.known ? 30 : 10)) drop(c);
+            for (auto& c : con) if (c.s && c.hold) { c.at = t; for (int i = 0; i < nd; ++i) if (!memcmp(dev[i].id, c.hid, 8)) dev[i].seen = epoch(); if (c.close) drop(c); else news(c); } else if (c.s && t - c.at > (c.known ? 30 : 10)) drop(c);
             bool gone = false; for (int i = 0; i < nd; ++i) if (dev[i].live && epoch() - dev[i].seen > 6) { dev[i].live = false; gone = true; } if (gone) { keep(); tell(); }
         }
         shut(); if (want) { state = OFF; tell(); } if (key) RegCloseKey(key); key = 0; CancelIPChangeNotify(&over); CloseHandle(addr); CloseHandle(reg); if (job) CloseHandle(job); job = 0; WSACleanup(); CoUninitialize();

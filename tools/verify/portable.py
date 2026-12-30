@@ -39,6 +39,8 @@ def main():
                 x = os.path.join(d, f); y = os.path.join(b, os.path.relpath(x, a))
                 if "__pycache__" not in d and not (os.path.exists(y) and filecmp.cmp(x, y, False)):
                     bad.append(os.path.relpath(x, ROOT))
+    if not os.path.exists(os.path.join(app, "Lmonitor.apk")):
+        bad.append("Lmonitor.apk (the app for the phone)")
     if not filecmp.cmp(os.path.join(ROOT, "native", "core", "LmonitorCore.exe"), os.path.join(app, "LmonitorCore.exe"), False):
         bad.append("LmonitorCore.exe")
     if bad:

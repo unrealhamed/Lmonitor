@@ -109,7 +109,7 @@ def check(quick=False, only=""):
     out.append(("every picture was taken", not lost, ", ".join(lost[:8]) or "%d pictures" % len(out), []))
     words = [ln for t in logs.values() for ln in t.splitlines()]
     wrong = [ln[:300] for ln in words if ln.startswith(("JS ERROR", "FAILED", "Traceback", "ERRORS")) or "ReferenceError" in ln or "TypeError" in ln or ln.startswith("page ") and not ln.endswith("status 1")]
-    out.append(sensitive())
+    out.append(sensitive()); out.append(codes())
     out.append(("no page has an error", not wrong, "; ".join(wrong[:5]), []))
     cut = sorted({ln[4:200] for ln in words if ln.startswith("CUT") and "Microsoft.Windows." not in ln}); out.append(("no text is cut off", not cut, "; ".join(cut[:4]), []))
     return out
@@ -152,6 +152,27 @@ def words(a, b):
         else:
             left.remove(hit)
     return out + ["now: %s" % o for o in left]
+
+
+def codes(now=NOW):
+    """The QR codes of the phone page, found in the picture square by square: whole, and not mirrored in Persian (they were until 2026-12-30)."""
+    import io
+    import numpy as np
+    from PIL import Image
+    sys.path.insert(0, ROOT)
+    from lmonitor.engine.qr import Qr
+    bad = []; fs = glob.glob(os.path.join(now, "*_phone_code.png"))
+    for f in fs:
+        a = np.asarray(Image.open(f).convert("L")) < 128
+        for text, k, may in (("http://192.168.1.20:47600/#p=" + "9f3ac07be1d45826" * 4, 4, 0.03), ("http://192.168.1.20:47600/app", 2, 0)):        # (3 %: the logo in the middle)
+            q = np.asarray(Image.open(io.BytesIO(Qr.png(text))).convert("L")) < 128; n = len(q); best = 1.0
+            ys, xs = np.nonzero(a[:800]); on = [i for i in np.nonzero(q.any(0))[0]][0]; top = [i for i in np.nonzero(q.any(1))[0]][0]; m = 7 * k - 1
+            for y, x in zip(ys, xs):          # the corner of a finder: seven squares of black to the right and down
+                if x >= on * k and y >= top * k and a[y, x:x + m].all() and a[y:y + m, x].all() and not a[y - 1, x:x + m].any() and not a[y:y + m, x - 1].any():
+                    g = a[y - top * k + k // 2:, x - on * k + k // 2:][::k, ::k][:n, :n]; best = min(best, (g != q).mean() if g.shape == q.shape else 1.0)
+            if best > may:
+                bad.append("%s %s: %.1f %% of the squares are wrong" % (os.path.basename(f)[:-4], text[-4:], 100 * best))
+    return "the QR codes are whole and not mirrored", bool(fs) and not bad, "; ".join(bad) or "%d pictures" % len(fs), []
 
 
 def compare(now=NOW, base=BASE):

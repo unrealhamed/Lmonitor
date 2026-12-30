@@ -47,6 +47,7 @@ class PhoneLink(QObject):
         self.b = backend
         self._now, self._code = {}, {}          # what the page shows; the code on the screen: {secret, until, png, url, known, at}
         self._new = ""                          # the phone that came in with it
+        self._app = ("", "")                    # the small code: (address, picture) of the page that gives the app for Android
 
     def _ask(self, d):
         write_file(_file("phone_ask.json"), json.dumps(d))
@@ -72,9 +73,12 @@ class PhoneLink(QObject):
             elif c["url"] != url:               # another address: the same secret, a new picture
                 c.update(url=url, png="data:image/png;base64," + base64.b64encode(Qr.png(url + c["secret"])).decode())
         c = self._code
+        app = url[:-3] + "app" if url and self.b.settings["phone_on"] else ""
+        if app != self._app[0]:
+            self._app = (app, "data:image/png;base64," + base64.b64encode(Qr.png(app)).decode() if app else "")
         out = {"here": core.alive(), "on": bool(self.b.settings["phone_on"]), "state": s.get("state") or "off", "net": s.get("net") or "", "address": url[7:-4],
                "phones": [{"id": p["id"], "name": p.get("name") or "Phone", "live": bool(p.get("live")), "seen": self.b._when(p.get("seen")) if p.get("seen") else ""} for p in phones],
-               "live": sum(bool(p.get("live")) for p in phones), "code": c.get("png", ""), "left": max(0, int(c["until"] - now)) if c else 0,
+               "live": sum(bool(p.get("live")) for p in phones), "code": c.get("png", ""), "app": self._app[1], "left": max(0, int(c["until"] - now)) if c else 0,
                "slow": bool(c) and now - c["at"] > self.SLOW and not s.get("reached"), "came": self._new}
         if out != self._now:
             self._now = out

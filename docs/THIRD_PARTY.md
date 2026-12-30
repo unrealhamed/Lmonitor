@@ -13,6 +13,7 @@ Lmonitor uses the following projects. **Their files are not stored in this repos
 | psutil, nvidia-ml-py (BSD), pythonnet, clr_loader, cffi (MIT), pycparser (BSD), certifi (MPL-2.0), PyInstaller's starter (GPL with an exception for built programs), Python (PSF) | Python and its libraries | see the left column | the texts come from the installed packages and are installed |
 | [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (two woff2 subsets) | the Persian page of the website | OFL-1.1 | text in `docs/assets/fonts/OFL.txt`; not in the installer |
 | [TweetNaCl](https://tweetnacl.cr.yp.to/) (`native/core/nacl`) and [TweetNaCl.js](https://github.com/dchest/tweetnacl-js) (`native/core/phone/nacl.js`) | encryption between the PC and the phone page (XSalsa20-Poly1305) | public domain / Unlicense | unchanged copies; inside `LmonitorCore.exe` |
+| [ZXing](https://github.com/zxing/zxing) core, [CameraX](https://developer.android.com/jetpack/androidx/releases/camera) and the other AndroidX libraries, the Kotlin standard library | only in the app for Android (`Lmonitor.apk`): the camera and reading the QR code | Apache-2.0 | unchanged, fetched by Gradle; the text is installed |
 | Pillow | only to make the logo files and the website's pictures | MIT-CMU | not in the installer |
 
 ## What this means for you (the project owner)

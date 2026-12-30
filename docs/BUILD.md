@@ -35,6 +35,11 @@ These files are listed in `.gitignore`, so Git never uploads them by mistake.
 ### The C++ part (since 1.45.0)
 `tools/build_core.py` builds `LmonitorCore.exe` (`native/core`) and `LmonitorSensors.exe` (`native/helper`); `scripts/build_app.bat` calls it. It needs Zig's compiler (`python -m pip install ziglang`, or the path of `zig.exe` in `LMONITOR_ZIG`) and `native/core/IntelMSR.bin` (see `native/core/README.md`). The helper is built with the C# compiler that is part of Windows.
 
+### The app for Android (since 1.45.0)
+`tools/build_app.py` builds `Lmonitor.apk` from `android/` (Kotlin) and `native/core/phone` (its screens, the same files as the page in the browser), always with the version of the desktop app; `scripts/build_app.bat` puts it beside `LmonitorCore.exe`, which gives it to the phone.
+It needs one folder with `jdk` (17), `gradle` (8.13) and `sdk` (platform 36, build-tools 36) in it, named by `LMONITOR_ANDROID`, and a signing key: `lmonitor-android.jks` + `lmonitor-android.properties` (`file`, `alias`, `password`) in `%USERPROFILE%\.lmonitor`. The key never goes into the repository. An app signed with another key cannot update the released one: Android refuses it.
+Without the tools or the key the build goes on and has no app for the phone in it.
+
 ## 2. Run from source (no build)
 
 ```bat

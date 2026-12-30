@@ -62,6 +62,7 @@ def scan(now=None, runner=None):
 
 
 CHART = 200                     # points of the phone's chart at most
+RECORD = 300                    # s a session lasts at least to count for a record
 
 
 def last_session(store=None, data=None):
@@ -81,6 +82,10 @@ def last_session(store=None, data=None):
     sm, c = SessionReport.played(x["summary"]), store.samples(x["id"]) or {}
     past = [SessionReport.played(y["summary"]) for y in reversed(rows[1:]) if y["game"] == x["game"]]
     v = SessionReport.versus(sm, [y for y in past if SessionReport.kin(sm, y)], past)["fps"]
+    # a new record: the best 1% Low of this game, against at least three earlier sessions as long as RECORD; a whole FPS better, so that a game that is locked to 60 does not "win" every day
+    lows = [y["low1"] for y in past if y.get("low1") and (y.get("duration") or 0) >= RECORD and not y.get("benchmark")]
+    best = round(max(lows)) if len(lows) >= 3 else None
+    record = best is not None and not sm.get("benchmark") and (sm.get("duration") or 0) >= RECORD and round(sm.get("low1") or 0) > best
     t, smart = c.get("t") or [], sm.get("smart") or {}
     t0, joints = (t[0] or 0) if t else 0, []
     joints = [t0 + g["at"] for g in sm.get("gaps") or []] if t else ()
@@ -96,7 +101,8 @@ def last_session(store=None, data=None):
     top = max(hot, default=(None, "cpu"))
     r = lambda n: None if n is None else round(n)
     return dict(out, game=x["game"], end=sm["start"] + sm["duration"], secs=round(sm["duration"]), avg=r(sm.get("avg_fps")), low=r(sm.get("low1")), top=r(top[0]), topKind=top[1],
-                vs=round(100 * v["diff"] / v["usual"]) if v else None, usual=v["usual"] if v else None, marks=sm.get("marks") or [], why=why, chart=chart)
+                vs=round(100 * v["diff"] / v["usual"]) if v else None, usual=v["usual"] if v else None, marks=sm.get("marks") or [], why=why, chart=chart,
+                best=best, record=record)
 
 
 def phone(what):

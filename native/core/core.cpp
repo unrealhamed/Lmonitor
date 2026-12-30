@@ -129,17 +129,23 @@ static void phone_now(Recorder& rec, const Now& v, bool batt, const Look& L) {
     one("used", (v.m.ullTotalPhys - v.m.ullAvailPhys) / 1073741824.0); one("total", v.m.ullTotalPhys / 1073741824.0); b.add("}, \"fans\": ["); for (int i = 0; i < fans.n; ++i) { utf8(fans.f[i].name, u, sizeof u); b.add(i ? ", [" : "["); b.str(u); b.f(", %.0f]", isfinite(fans.f[i].rpm) ? fans.f[i].rpm : 0.0); }
     b.add("], \"drives\": {"); for (int i = 0; i < disks.n; ++i) { b.f("%s\"%d\": {\"_\": 0", i ? ", " : "", disks.d[i].id); one("free", disks.d[i].free, 0); one("temp", disks.d[i].temp, 0); b.add("}"); } b.add("}, \"battery\": ");
     SYSTEM_POWER_STATUS pw = {}; if (GetSystemPowerStatus(&pw) && !(pw.BatteryFlag & 128) && pw.BatteryLifePercent <= 100) { b.f("{\"pct\": %d, \"plugged\": %s}", pw.BatteryLifePercent, pw.ACLineStatus == 1 ? "true" : "false"); } else b.add("null");
-    b.f(", \"warn\": [%d, %.1f]}", warned, warnedAt); (void)batt; EnterCriticalSection(&phone.cs); phone.now.n = 0; phone.now.add(b.p, b.n); phone.madeAt = secs(); LeaveCriticalSection(&phone.cs);
+    b.f(", \"warn\": [%d, %.1f], \"ver\": \"%s\", \"live\": %d, \"es\": %lld}", warned, warnedAt, CORE_VERSION, phone.guard.live, phone.guard.told); (void)batt; EnterCriticalSection(&phone.cs); phone.now.n = 0; phone.now.add(b.p, b.n); phone.madeAt = secs(); LeaveCriticalSection(&phone.cs);
 }
 static void phone_past(Recorder& rec, const Now& v, bool turning) {      // one reading more for the lines on the phone: nothing is read for it
     double fan = NAN; for (int i = 0; turning && i < fans.n; ++i) if (!(fans.f[i].rpm <= fan)) fan = fans.f[i].rpm; bool on = rec.pid && !rec.paused, plays = rec.pid || rec.stopped(); double e = epoch();
     double x[Past::COLS] = {plays ? v.fps : NAN, plays ? v.low : NAN, plays ? v.ms : NAN, chip.temp, v.cpu, chip.watt, gpu.temp, gpu.hot, gpu.use, gpu.watt, fan, on ? e - rec.start - rec.shift : NAN}; EnterCriticalSection(&phone.cs); phone.past.add(e, x); LeaveCriticalSection(&phone.cs);
 }
+static void phone_guard(Recorder& rec, const Now& v) {      // what a closed app is told (guard.h): from what is read anyway, and how much comes in over the network
+    Guard::In n; n.t = secs(); n.game = rec.pid != 0; n.paused = rec.pid && rec.paused; if (rec.pid) n.played = fmax(0, (rec.paused ? rec.paused : epoch()) - rec.start - rec.shift); n.fps = v.fps; n.cpu = chip.temp; n.gpu = gpu.temp;
+    net.poll(); n.down = net.down; SYSTEM_POWER_STATUS p = {}; if (GetSystemPowerStatus(&p) && !(p.BatteryFlag & 128) && p.BatteryLifePercent <= 100) { n.pct = p.BatteryLifePercent; n.plugged = p.ACLineStatus == 1; }
+    if (tests) { wchar_t w[MAX_PATH]; if (char* t = load(phone.file(L"phone_try.txt", w))) { Json j{Json::ws(t)}; n.down = j.get("down").num(n.down); n.pct = int(j.get("pct").num(n.pct)); n.plugged = j.get("plugged").yes(n.plugged); n.cpu = j.get("cpu").num(n.cpu); free(t); } }
+    EnterCriticalSection(&phone.cs); phone.guard.step(n); LeaveCriticalSection(&phone.cs);
+}
 static DWORD WINAPI work(void*) {
     static Meter meter; { wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH - 1, L"%ls\\netmeter.db", dir); meter.init(p); } double tNet = 0, tBatt = 0;
     Recorder& rec = *new Recorder(frames, gpu, chip, store); Looks& looks = *new Looks(look, gpu, chip, fans); Load load_, all, fast; Now v = {}; v.fps = v.avg = v.low = v.ms = v.down = v.up = NAN; load_.read(); all.read(); fast.read(); Calm calm; Points trail; double raw = NAN, fastWas = NAN; bool batt = laptop;
     _snwprintf(rec.keepAt, MAX_PATH - 1, L"%ls\\core_last.bin", dir); rec.keep(false); { HANDLE tk = 0; TOKEN_ELEVATION el = {}; DWORD z = 0; if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tk)) { GetTokenInformation(tk, TokenElevation, &el, sizeof el, &z); CloseHandle(tk); } rec.more = el.TokenIsElevated && !fake && !sample; }
-    double tPhone = 0, tPast = 0, tGpu = 0, tCpu = 0, tSys = 0, tRec = 0, tLog = 0, tAlert = 0, tLook = 0, tCfg = 0, tBar = 0, tHud = 0, tFast = 0, tFan = 0, tHudWas = 0; wchar_t nm[MAX_PATH]; DWORD follow = 0, calmOf = 0;
+    double tPhone = 0, tPast = 0, tGuard = 0, tGpu = 0, tCpu = 0, tSys = 0, tRec = 0, tLog = 0, tAlert = 0, tLook = 0, tCfg = 0, tBar = 0, tHud = 0, tFast = 0, tFan = 0, tHudWas = 0; wchar_t nm[MAX_PATH]; DWORD follow = 0, calmOf = 0;
     for (auto& o : over) { o.next = (Scene*)calloc(1, sizeof(Scene)); o.spare = (Scene*)calloc(1, sizeof(Scene)); }
     while (!stop_) {
         double t = secs(); DWORD f = front(); bool game = false, rt;
@@ -148,7 +154,7 @@ static DWORD WINAPI work(void*) {
         if (WaitForSingleObject(evForget, 0) == WAIT_OBJECT_0) { rec.forget(); meter.nw = 0; }
         if (t - tNet >= 60 || !tNet) { tNet = t; meter.tick(epoch(), window_open() ? 60 : 300); }      // (the window reads the file: a minute old at most)
         if (laptop && (t - tBatt >= 6 * 3600 || !tBatt)) { tBatt = t; alerts.health = battery_health(); }
-        playing = phone.playing = rec.pid != 0 || rec.stopped(); recPaused = rec.pid && rec.paused; bool tel = phone.active(); if (resting && !rec.pid && !tel) { over[0].want = over[1].want = false; WaitForSingleObject(wake, 2000); continue; }      // a dark screen and no game: nothing is read
+        playing = phone.playing = rec.pid != 0 || rec.stopped(); recPaused = rec.pid && rec.paused; bool tel = phone.active(), guards = phone.want && (tel || phone.watched()); if (resting && !rec.pid && !guards) { over[0].want = over[1].want = false; WaitForSingleObject(wake, 2000); continue; }      // a dark screen and no game: nothing is read
         static int phase = 0; static double turn = 0; if (parts && playing && t >= turn) { static int bag[5], left = 0; static unsigned seed = GetTickCount(); if (!left) { for (int i = 0; i < 5; ++i) bag[i] = i; left = 5; } seed = seed * 1103515245u + 12345u; int i = (seed >> 16) % left; phase = bag[i]; bag[i] = bag[--left]; turn = t + 30; } if (!playing) phase = 0; if (only >= 0) phase = only;
         bool rests = phase >= 2;      // (/parts: the sensors)
         Look& L = look; bool may = !blocked && !resting && phase != 1 && phase < 3, bar = L.on && may, hud = L.hudOn && may, shown = bar || hud; rt = hud && !L.hudSecs; rec.overlay = shown;
@@ -171,6 +177,7 @@ static DWORD WINAPI work(void*) {
         if (markWanted) { markWanted = false; rec.mark(); }
         if (LONG q = phone.todo ? InterlockedExchange(&phone.todo, 0) : 0) { if (q & Phone::MARK) rec.mark(); if (q & Phone::PAUSE) rec.pause(); if (q & Phone::RESUME) rec.resume(); if (q & Phone::STOP) rec.stop(); tPhone = -1e9; }
         if (phone.want && t - tPast >= .97) { tPast = t; phone_past(rec, v, fansOn); if (tel) tPhone = -1e9; }
+        if (guards && t - tGuard >= .97) { tGuard = t; phone_guard(rec, v); }
         if (tel && t - tPhone >= .97) { tPhone = t; phone_now(rec, v, batt, L); }
         // Each new picture of an overlay makes a display with a variable refresh rate (G-SYNC, FreeSync) show a frame of the game too early or too late: the game says
         // 60 even FPS and looks laggy (measured, screen_test.py; seen in God of War). A picture now and then does it; an even stream with the display's beat does not.

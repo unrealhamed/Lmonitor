@@ -38,5 +38,6 @@
  ["Wrong colours for loads and temperatures", "pictures", "overlay_custom"],
  ["Cut or overlapping texts", "pictures", "no text is cut"],
  ["A PC without an NVIDIA card was offered an error report", "hardware", "amd: nothing in the error log"],
- ["Settings and pages that fail in the real window", "settings", "every setting changed"]
+ ["Settings and pages that fail in the real window", "settings", "every setting changed"],
+ ["The QR code was mirrored in Persian", "pictures", "the QR codes are whole"]
 ]

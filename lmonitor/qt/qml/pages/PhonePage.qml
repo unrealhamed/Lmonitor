@@ -2,7 +2,8 @@ import QtQuick
 import Lmonitor
 import "../components"
 
-// Settings > Phone (1.45.0): "Lmonitor on your phone". Left: turn it on, connect a phone (the QR code beside its three steps). Right: the phones that
+// Settings > Phone (1.45.0): "Lmonitor on your phone". Left: turn it on, connect a phone: the code for the app on Android with the small code that
+// gives the app itself, or the page for the iPhone. Right: the phones that
 // may look, what they may do, and what this is and is not. The server is in the part that is always on (native/core/phone.h).
 Item {
     id: page
@@ -13,8 +14,13 @@ Item {
     readonly property bool on: s.phone_on === true
     readonly property bool ready: on && st.here === true && st.state === "on"
     readonly property bool code: ready && !!st.code
+    property bool iphone: false
+    // the first phone: the code is there at once. Later only when asked for, so that nobody is let in by a page that was only opened to look
+    property bool offered: false
+    function offer() { if (visible && ready && !offered) { offered = true; if ((st.phones || []).length === 0 && !st.code) link.newCode() } }
+    onReadyChanged: { if (!ready) offered = false; Qt.callLater(offer) }
     Timer { interval: 1000; running: page.visible && Qt.application.state !== Qt.ApplicationHidden; repeat: true; triggeredOnStart: true; onTriggered: page.link.look() }
-    onVisibleChanged: if (!visible) link.hideCode()
+    onVisibleChanged: if (!visible) { link.hideCode(); offered = false } else Qt.callLater(offer)
     Component.onDestruction: link.hideCode()
     component Txt: Text { width: parent ? parent.width : 0; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8; lineHeight: 1.12 }
     component Step: Row {
@@ -45,7 +51,7 @@ Item {
                     id: onGroup
                     width: parent.width; title: "Lmonitor on your phone"
                     ListRow { objectName: "phoneOn"; icon: "phone"; title: "Show Lmonitor on your phone"; noteLines: 4
-                              note: "See FPS, temperatures and the map of your PC on your phone. No app and no internet needed, only the same Wi-Fi."
+                              note: "See FPS, temperatures and the map of your PC on your phone. No internet needed, only the same Wi-Fi."
                               ToggleSwitch { checked: page.on; onToggled: function (v) { if (!v) page.link.hideCode(); backend.setSetting("phone_on", v) } } }
                     ListRow { visible: page.on
                               readonly property bool wait: page.st.here === true && page.st.state === "off"
@@ -59,23 +65,28 @@ Item {
                 }
                 Column {
                     width: parent.width; spacing: 10; visible: page.ready
-                    Item { width: parent.width; height: 16
-                           Text { x: 6; text: Tr.t("Connect a phone"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold } }
+                    Item { width: parent.width; height: 34
+                           Text { x: 6; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("Connect a phone"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.4; font.weight: Font.DemiBold }
+                           Segmented { objectName: "phoneKind"; anchors.right: parent.right; model: ["Android", "iPhone"]; index: page.iphone ? 1 : 0; onPicked: function (i) { page.iphone = i === 1 } } }
                     Card {
                         width: parent.width; height: Math.max(steps.height, qr.visible ? qr.height : 0) + 36
                         Rectangle {                        // always white: a phone's camera reads dark on light best
                             id: qr; objectName: "phoneQr"
                             x: 18; y: 18; width: 220; height: 220; radius: 12; color: "white"; visible: page.code
+                            transform: Scale { origin.x: 110; xScale: Tr.rtl ? -1 : 1 }        // the page is mirrored in Persian; a code must not be
                             Accessible.role: Accessible.Graphic; Accessible.name: Tr.t("QR code")
                             Image { id: pic; anchors.centerIn: parent; source: page.st.code || ""; smooth: false; fillMode: Image.PreserveAspectFit
                                     width: sourceSize.width * Math.max(1, Math.floor(212 / Math.max(1, sourceSize.width))); height: width }
+                            Rectangle { anchors.centerIn: parent; width: 34; height: 34; radius: 8; color: "white"          // 4 % of the code: it corrects 15 %
+                                        Image { anchors.centerIn: parent; width: 28; height: 28; source: "../Lmonitor/logo_small.png"; sourceSize.width: 56; sourceSize.height: 56 } }
                         }
                         Column {
                             id: steps
                             x: qr.visible ? 258 : 18; y: 18; width: parent.width - x - 18; spacing: 12
-                            Step { n: "1"; text: Tr.t("Connect the phone to the same Wi-Fi as this PC.") }
-                            Step { n: "2"; text: Tr.t(page.code ? "Open the phone's camera and point it at the code." : "Press \"Show the QR code\" and point the phone's camera at it.") }
-                            Step { n: "3"; text: Tr.t("Tap the link that appears. Then add the page to the Home Screen to open it like an app.") }
+                            Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(page.iphone ? "Scan with the iPhone's camera" : "Scan with the Lmonitor app"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.8; font.weight: Font.DemiBold }
+                            Step { n: "1"; text: Tr.t(page.iphone ? "Connect the iPhone to the same Wi-Fi as this PC." : "Open the Lmonitor app on the phone, on the same Wi-Fi as this PC.") }
+                            Step { n: "2"; text: Tr.t(page.iphone ? "Point the iPhone's camera at the code and open the link in Safari." : "Tap \"Scan QR code\" in the app and point it at this code. The phone's own camera cannot connect with it.") }
+                            Step { visible: page.iphone; n: "3"; text: Tr.t("Tap Share in Safari, then \"Add to Home Screen\". From then on it opens like an app.") }
                             Txt { visible: page.code; text: Tr.t("Works once, for this long:") + " \u2066" + Math.floor(page.st.left / 60) + ":" + ("0" + page.st.left % 60).slice(-2) + "\u2069" }
                             Txt { visible: page.code && page.st.slow === true; color: Tokens.warnText
                                   text: Tr.t("No phone has reached this PC yet. Check that the phone is not on mobile data or a guest Wi-Fi, and that no VPN is on. Some routers keep devices apart: look for \"AP isolation\" or \"Client isolation\" in the router's settings and turn it off.") }
@@ -85,7 +96,17 @@ Item {
                             Row { spacing: 8
                                   Pill { objectName: "phoneCode"; primary: !page.code; small: page.code; label: page.code ? "New code" : page.st.came ? "Connect another phone" : "Show the QR code"; onClicked: page.link.newCode() }
                                   Pill { visible: page.code; small: true; label: "Close"; onClicked: page.link.hideCode() } }
+                            Txt { visible: page.iphone; text: Tr.t("There is no separate app for the iPhone. There, alerts work only while Lmonitor is open.") }
                         }
+                    }
+                    Card {                                 // the app comes from this PC: no internet, no shop
+                        width: parent.width; visible: !page.iphone; height: Math.max(getText.height, 96) + 28
+                        Rectangle { id: getQr; objectName: "phoneAppQr"; x: 18; y: 14; width: 96; height: 96; radius: 9; color: "white"; transform: Scale { origin.x: 48; xScale: Tr.rtl ? -1 : 1 }
+                                    Accessible.role: Accessible.Graphic; Accessible.name: Tr.t("QR code for the app")
+                                    Image { anchors.centerIn: parent; source: page.st.app || ""; smooth: false; fillMode: Image.PreserveAspectFit; width: sourceSize.width * Math.max(1, Math.floor(92 / Math.max(1, sourceSize.width))); height: width } }
+                        Column { id: getText; x: 132; width: parent.width - x - 18; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                                 Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t("Don't have the app?"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 9.6; font.weight: Font.DemiBold }
+                                 Txt { text: Tr.t("Scan this small code with the phone's own camera. The app comes straight from this PC, without the internet. Android asks once whether to allow it, because it does not come from Google Play.") } }
                     }
                 }
             }
@@ -110,7 +131,7 @@ Item {
                 ListGroup {
                     width: parent.width; title: "Good to know"
                     ListRow { icon: "check"; title: "Only with your QR code"; note: "Each phone gets a key of its own. You can take it back here at any time." }
-                    ListRow { icon: "wifi"; title: "Stays inside your home"; noteLines: 5; note: "The numbers go straight from the PC to the phone and are encrypted. The page itself comes over plain HTTP, so use it on a Wi-Fi you trust." }
+                    ListRow { icon: "wifi"; title: "Stays inside your home"; noteLines: 5; note: "The numbers go straight from the PC to the phone and are encrypted. The page and the app's file come over plain HTTP, so use it on a Wi-Fi you trust." }
                     ListRow { icon: "game"; title: "Light for your games"; note: "Without a phone it does nothing. With one, it sends the numbers once a second." }
                 }
             }
