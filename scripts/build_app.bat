@@ -74,9 +74,10 @@ if errorlevel 1 (
 )
 
 rem a running copy (or its PresentMon helper) locks the old build folder
-taskkill /F /IM LmonitorCore.exe >nul 2>&1
-taskkill /F /IM Lmonitor.exe >nul 2>&1
-taskkill /F /IM PresentMon.exe >nul 2>&1
+rem (LMONITOR_BESIDE=1: the installed copy, in a folder of its own, stays open)
+if not "%LMONITOR_BESIDE%"=="1" taskkill /F /IM LmonitorCore.exe >nul 2>&1
+if not "%LMONITOR_BESIDE%"=="1" taskkill /F /IM Lmonitor.exe >nul 2>&1
+if not "%LMONITOR_BESIDE%"=="1" taskkill /F /IM PresentMon.exe >nul 2>&1
 timeout /t 2 /nobreak >nul
 if exist "%BUILD%" rmdir /s /q "%BUILD%"
 if exist "%BUILD%" (

@@ -1,4 +1,4 @@
-// "Lmonitor on your phone": the page. It asks the PC once a second while it is on the screen, and not at all while it is hidden. Everything it says and
+// "Lmonitor on your phone": the page. It asks the PC twice a second while it is on the screen, and not at all while it is hidden. Everything it says and
 // hears is sealed with the key of this phone (nacl.js, native/core/phone.h). It opens no other address and stores only the key and its own switches.
 "use strict"
 const $ = (tag, props, ...kids) => {
@@ -16,7 +16,7 @@ const T = (k, ...v) => { let i = 0; return WORDS[k][fa ? 1 : 0].replace(/\{\}/g,
 const gameName = g => g ? last && last.names && last.names[g.toLowerCase()] || g.replace(/\.exe$/i, "") : ""      // the player's own name for it, as in the app
 const show = (v, unit) => known(v) ? un(Math.round(v) + (unit || "")) : "—"
 const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), p = n => String(n).padStart(2, "0"); return un((h ? h + ":" + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + p(s % 60)) }
-const css = v => getComputedStyle(root).getPropertyValue(v).trim()
+const colours = {}, css = v => colours[v] || (colours[v] = getComputedStyle(root).getPropertyValue(v).trim())      // (forgotten in dress())
 const tone = (e, v, kind) => { const l = Rules.level(v, kind); for (const c of ["warm", "hot", "max"]) e.classList.toggle(c, c === l) }
 
 // ---- the sealed talk with the PC
@@ -43,12 +43,15 @@ function phoneName() { const u = navigator.userAgent, m = /Android[^;)]*;\s*([^;
 
 // ---- what is known now
 let now = null, bad = 0, tab = "home", view = null, pcMap = null, mapData = null, mapState = "", last = null, lastState = "", chart = null, chartN = -1, sheetPart = null, glance = null, glanceNo = false, ended = 0
-const past = []                                 // [s, fps, 1% low, cpu, gpu, cpu load, gpu load] of the last five minutes
+const past = []                                 // [s, fps, 1% low, cpu, gpu, cpu load, gpu load, seconds of the session] of the last five minutes
+// The lines move all the time, not only when a reading comes: their right edge is the PC's clock a moment ago (LAG), when the next reading is always there already
+const LAG = 0.8, SPAN = 300; let ahead = null, span = store.get("span", 60) === SPAN ? SPAN : 60
+const head = () => calm || ahead === null ? now.t : Math.min(now.t, performance.now() / 1000 + ahead - LAG)
 const alerts = Object.assign({heat: true, drop: true, unplug: false}, store.get("alerts", {}))
 const theme = () => ({light, fa, accent: css("--acc")})
 const ACC = {blue: ["#5B8DEF", "#2C5FDB"], violet: ["#A594F0", "#7B68CF"], pink: ["#F0879C", "#D65A75"], orange: ["#E8946B", "#C7663F"], mint: ["#4FD1B0", "#17A084"], slate: ["#5FAFC0", "#256F82"]}
 function dress() {                              // language, light / dark and accent are those of the app
-    const f = now ? now.fa : fa, l = now ? !now.dark : light, a = now ? now.accent : "blue", tag = [f, l, a].join(); calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(now && now.calm); root.classList.toggle("calm", calm)
+    for (const k in colours) delete colours[k]; const f = now ? now.fa : fa, l = now ? !now.dark : light, a = now ? now.accent : "blue", tag = [f, l, a].join(); calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(now && now.calm); root.classList.toggle("calm", calm)
     const hw = mapData && mapData.hw, brand = s => /intel/i.test(s) ? "intel" : /nvidia/i.test(s) ? "nvidia" : /amd|ryzen|radeon/i.test(s) ? "amd" : "", c = hw && hw.cpu ? brand(hw.cpu.name) : "", g = hw && hw.gpu ? brand(hw.gpu.vendor || hw.gpu.name) : ""
     root.dataset.cpu = c; root.dataset.gpu = g; if (c && c === g) root.dataset.same = "1"; else delete root.dataset.same
     if (tag === dress.was) return false; dress.was = tag; fa = f; light = l; store.set("fa", fa); root.lang = fa ? "fa" : "en"; root.dir = fa ? "rtl" : "ltr"; if (l) root.dataset.light = "1"; else delete root.dataset.light
@@ -58,12 +61,17 @@ function dress() {                              // language, light / dark and ac
 // ---- drawing of lines
 function plot(cv, o) {
     const w = cv.clientWidth, h = cv.clientHeight, r = Math.min(3, devicePixelRatio || 1); if (!w || !h) return; if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r) }
-    const x = cv.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); const L = o.bare ? 1 : 30, B = o.bare ? 2 : 6, top = o.marks && o.marks.length ? 16 : 6, all = o.lines.flatMap(l => l.p.map(q => q[1])).filter(known); if (o.dash) all.push(o.dash); if (!all.length) return
+    const x = cv.getContext("2d"), L = o.bare ? 1 : 30, B = o.bare ? 2 : 6, top = o.marks && o.marks.length ? 16 : 6, all = o.lines.flatMap(l => l.p.map(q => q[1])).filter(known); if (o.dash) all.push(o.dash); if (!all.length) { x.clearRect(0, 0, cv.width, cv.height); cv.key = ""; return }
     let lo = o.min !== undefined ? o.min : Math.min(...all), hi = o.max !== undefined ? o.max : Math.max(...all); if (hi - lo < 10) { hi += 5; lo = Math.max(0, lo - 5) } const step = [5, 10, 20, 25, 50, 100, 200].find(s => (hi - lo) / s <= 4) || 500; if (!o.bare) { lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step }
+    if (calm || cv.lo === undefined || o.min !== undefined && o.max !== undefined) { cv.lo = lo; cv.hi = hi } else { const e = (hi - lo) * 0.004; cv.lo = Math.abs(lo - cv.lo) < e ? lo : cv.lo + (lo - cv.lo) * 0.2; cv.hi = Math.abs(hi - cv.hi) < e ? hi : cv.hi + (hi - cv.hi) * 0.2 }      // the scale glides to its new place
+    const key = [Math.floor(o.t1 / Math.max(1, o.t1 - o.t0) * w * r * 2), cv.lo, cv.hi, lo, hi, w, h, r, css("--line"), o.lines.map(l => l.c + l.p.length), (o.marks || []).length, o.dash].join(); if (key === cv.key) return; cv.key = key; const from = lo; lo = cv.lo; hi = cv.hi      // nothing moved by half a point: not drawn again
+    x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h)
     const X = t => L + (t - o.t0) / Math.max(1, o.t1 - o.t0) * (w - L - 4), Y = v => h - B - (v - lo) / (hi - lo) * (h - B - top)
-    if (!o.bare) { x.font = "11px system-ui, sans-serif"; x.textAlign = "right"; x.textBaseline = "middle"; for (let v = lo; v <= hi + 0.1; v += step) { x.strokeStyle = css("--line"); x.lineWidth = 1; x.beginPath(); x.moveTo(L, Math.round(Y(v)) + 0.5); x.lineTo(w, Math.round(Y(v)) + 0.5); x.stroke(); x.fillStyle = css("--tx3"); x.fillText(Math.round(v), L - 6, Math.min(h - 7, Math.max(7, Y(v)))) } }
+    if (!o.bare) { x.font = "11px system-ui, sans-serif"; x.textAlign = "right"; x.textBaseline = "middle"; for (let v = from; v <= hi + 0.1; v += step) { if (v < lo - 0.1) continue; x.strokeStyle = css("--line"); x.lineWidth = 1; x.beginPath(); x.moveTo(L, Math.round(Y(v)) + 0.5); x.lineTo(w, Math.round(Y(v)) + 0.5); x.stroke(); x.fillStyle = css("--tx3"); x.fillText(Math.round(v), L - 6, Math.min(h - 7, Math.max(7, Y(v)))) } }
     if (o.dash) { x.strokeStyle = css("--tx3"); x.setLineDash([5, 5]); x.beginPath(); x.moveTo(L, Y(o.dash)); x.lineTo(w, Y(o.dash)); x.stroke(); x.setLineDash([]) }
+    x.save(); x.beginPath(); x.rect(L, 0, X(o.t1) - L + 1, h); x.clip()
     for (const l of o.lines) { x.strokeStyle = l.c; x.lineWidth = 2; x.lineJoin = "round"; x.beginPath(); let on = false, was = 0; for (const [t, v] of l.p) { if (!known(v) || t - was > (o.gap || 1e9)) on = false; was = t; if (!known(v)) continue; if (on) x.lineTo(X(t), Y(v)); else x.moveTo(X(t), Y(v)); on = true } x.stroke() }
+    x.restore()
     for (const m of o.marks || []) { const u = X(m); x.fillStyle = x.strokeStyle = css("--mark"); x.lineWidth = 1; x.globalAlpha = 0.6; x.beginPath(); x.moveTo(u, 12); x.lineTo(u, h - B); x.stroke(); x.globalAlpha = 1; x.beginPath(); x.moveTo(u - 5, 2); x.lineTo(u + 5, 2); x.lineTo(u, 11); x.fill() }
 }
 
@@ -140,9 +148,9 @@ const PAGES = {
         const col = $("div", {className: "col"}, card($("div", {className: "row"}, dot, $("div", {className: "grow"}, $("div", {className: "cut"}, name), sub), time)), fpsCard, $("div", {className: "two"}, C.e, G.e), mapCard, $("button", {className: "btn", on: () => openGlance(true)}, T("second")), $("div", {className: "note"}, T("secondS")))
         if (!store.get("added", false) && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone) { const e = card($("b", {}, T("add")), $("div", {className: "sub"}, T("addS")), $("button", {className: "btn", on: () => { store.set("added", true); e.remove() }}, T("ok"))); col.append(e) }
         mapHere(box, false)
-        return {e: col, up() {
+        return {e: col, draw() { if (now.game) { const t = head(); plot(cv, {bare: true, t0: t - 60, t1: t, gap: 5, lines: [{c: css("--fps"), p: past.filter(p => p[0] > t - 63)}]}) } }, up() {
             const n = now, r = n.rec; dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(sub, r ? T(r.paused ? "paused" : "recording") : n.stopped ? T("stopped") : n.game ? "" : T("nogameS")); put(time, r ? clock(r.secs) : "")
-            fpsCard.hidden = !n.game; fpsBox.hidden = !n.fps.reads; noFps.hidden = n.fps.reads; put(fps, show(n.fps.now)); put(low, show(n.fps.low)); if (n.game) plot(cv, {bare: true, t0: n.t - 60, t1: n.t, gap: 5, lines: [{c: css("--fps"), p: past.filter(p => p[0] > n.t - 61).map(p => [p[0], p[1]])}]})
+            fpsCard.hidden = !n.game; fpsBox.hidden = !n.fps.reads; noFps.hidden = n.fps.reads; put(fps, show(n.fps.now)); put(low, show(n.fps.low));
             for (const [q, v, k] of [[C, n.cpu, "cpu"], [G, n.gpu, "gpu"]]) { put(q.t, show(v.temp, "°")); tone(q.t.parentNode, v.temp, k); put(q.u, show(v.use, "%")); put(q.w, show(v.pow, " W")) }
             put(fan, topFan() || ""); box.hidden = !mapData || !!mapData.unknown; wait.hidden = !!mapData && !mapData.unknown; put(wait, T(mapWord()))
         }}
@@ -163,10 +171,11 @@ const PAGES = {
         const end = $("button", {className: "btn stop", on: () => { if (!sure) { sure = setTimeout(() => { sure = 0; put(end, "■ " + T("end")) }, 3500); put(end, T("endSure")); return } clearTimeout(sure); sure = 0; order("stop"); ended = Date.now() }}, "■ " + T("end"))
         const stat = (l, b) => $("div", {className: "grow"}, lab(l), $("div", {className: "big", style: "font-size:24px"}, b))
         const e = $("div", {className: "col"}, card($("div", {className: "row"}, $("i", {className: "dot rec"}), $("b", {className: "cut"}, un(gameName(now.game))), time)), card($("div", {className: "row"}, stat(T("avg"), avg), stat(un(T("low")), low), stat(T("top"), top))), card(lab("FPS"), $("div", {className: "plot"}, cv), wait, $("div", {className: "key"}, dash)), mark, $("div", {className: "note"}, T(can ? "lagS" : "viewOnly")), can ? $("div", {className: "two"}, pause, end) : null)
-        return {e, up() {
+        let line = [], us = 0
+        return {e, draw() { const r = now.rec; if (r && line.length > 2) plot(cv, {t0: 0, t1: Math.max(1, r.paused ? r.secs : r.secs - (now.t - head())), marks: r.marks, dash: us, min: 0, lines: [{c: css("--fps"), p: line}]}) }, up() {
             const n = now, r = n.rec; if (!r) return; put(time, clock(r.secs)); put(avg, show(n.fps.avg)); put(low, show(n.fps.low)); const p = chart && chart.p || []; hot = p.reduce((m, q) => { for (const [v, k] of [[q[2], "cpu"], [q[3], "gpu"]]) if (known(v) && (!m || v > m[0])) m = [v, k]; return m }, null); put(top, hot ? show(hot[0], "°") : "—"); if (hot) tone(top, ...hot)
-            put(pause, r.paused ? "▶ " + T("resume") : "⏸ " + T("pause")); e.querySelector(".dot").className = "dot" + (r.paused ? "" : " rec"); const fps = p.filter(q => known(q[1])), us = last && last.usuals && last.usuals[(n.game || "").toLowerCase()]; wait.hidden = fps.length > 2; if (!n.fps.reads) put(wait, T("noFps")); dash.hidden = !us || fps.length <= 2; cv.parentNode.hidden = fps.length <= 2
-            if (fps.length > 2) plot(cv, {t0: 0, t1: Math.max(p[p.length - 1][0], r.secs), marks: r.marks, dash: us, min: 0, lines: [{c: css("--fps"), p: p.map(q => [q[0], q[1]])}]})
+            put(pause, r.paused ? "▶ " + T("resume") : "⏸ " + T("pause")); e.querySelector(".dot").className = "dot" + (r.paused ? "" : " rec"); const to = p.length ? p[p.length - 1][0] : 0; line = p.concat(past.filter(q => q[7] > to).map(q => [q[7], q[1]])); const fps = line.filter(q => known(q[1])); us = last && last.usuals && last.usuals[(n.game || "").toLowerCase()]; wait.hidden = fps.length > 2; if (!n.fps.reads) put(wait, T("noFps")); dash.hidden = !us || fps.length <= 2; cv.parentNode.hidden = fps.length <= 2
+            if (fps.length <= 2) line = []
         }}
     },
     ovl() {
@@ -179,7 +188,8 @@ const PAGES = {
     chart() {
         const one = (title, lines, o) => { const cv = $("canvas"); return {cv, lines, o, e: card($("b", {}, title), $("div", {className: "plot"}, cv), $("div", {className: "key"}, lines.map(l => $("span", {className: l.k}, $("i"), $("span", {style: "color:var(--tx2)"}, l.t)))))} }
         const F = one("FPS", [{k: "c-fps", i: 1, t: "FPS"}], {min: 0}), H = one(T("temps") + " · " + un("°C"), [{k: "c-cpu", i: 3, t: T("cpu")}, {k: "c-gpu", i: 4, t: T("gpu")}], {}), U = one(T("loads") + " · " + un("%"), [{k: "c-cpu", i: 5, t: T("cpu")}, {k: "c-gpu", i: 6, t: T("gpu")}], {min: 0, max: 100})
-        F.e.querySelector(".key").remove(); return {e: $("div", {className: "col"}, $("div", {className: "note"}, T("minutes"), " · ", T("minutesS")), F.e, H.e, U.e), up() { F.e.hidden = !past.some(p => known(p[1])); const col = {"c-fps": css("--fps"), "c-cpu": css("--cpu"), "c-gpu": css("--gpu")}; for (const q of [F, H, U]) if (!q.e.hidden) plot(q.cv, Object.assign({t0: now.t - 300, t1: now.t, gap: 5, lines: q.lines.map(l => ({c: col[l.k], p: past.map(p => [p[0], p[l.i]])}))}, q.o)) }}
+        F.e.querySelector(".key").remove(); const both = [60, SPAN].map(s => $("button", {className: "chip" + (s === span ? " on" : ""), on: () => { span = s; store.set("span", s); both.forEach((b, i) => b.classList.toggle("on", s === [60, SPAN][i])); this.shown.draw() }}, T(s === 60 ? "minute" : "minutes")))
+        const page = this.shown = {e: $("div", {className: "col"}, $("div", {className: "chips two"}, both), F.e, H.e, U.e, $("div", {className: "note"}, T("minutesS"))), up() { F.e.hidden = !past.some(p => known(p[1])) }, draw() { const t = head(), old = past.filter(p => p[0] > t - span - 3), col = {"c-fps": css("--fps"), "c-cpu": css("--cpu"), "c-gpu": css("--gpu")}; for (const q of [F, H, U]) if (!q.e.hidden) plot(q.cv, Object.assign({t0: t - span, t1: t, gap: 5, lines: q.lines.map(l => ({c: col[l.k], p: old.map(p => [p[0], p[l.i]])}))}, q.o)) }}; return page
     },
 }
 function summary() {                            // the last finished session
@@ -223,7 +233,7 @@ wide.addEventListener("change", turned)
 // ---- the frame around them
 function frame() {
     if (pcMap) { pcMap.end(); pcMap = null } for (const e of app.querySelectorAll(".top,main,.tabs,.sheet,.full")) e.remove(); app.classList.toggle("map-on", tab === "map"); view = PAGES[tab](); frame.live = !!now.rec; frame.sum = lastState + (last ? last.end : "") + now.stopped
-    app.prepend($("header", {className: "top"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, tab === "sess" && now.rec ? T("live") : T(tab)), $("div", {className: "who"}, $("i"), $("span", {}, un(now.pc || "")))), $("main", {}, view.e), $("nav", {className: "tabs"}, Object.keys(ICONS).map(k => $("button", {className: k === tab ? "on" : "", on: () => go(k), "aria-current": k === tab ? "page" : "false"}, SVG(ICONS[k]), T(k))))); view.up(); if (glance) { const h = glance.byHand; glance.e.remove(); glance = null; openGlance(h) }
+    app.prepend($("header", {className: "top"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, tab === "sess" && now.rec ? T("live") : T(tab)), $("div", {className: "who"}, $("i"), $("span", {}, un(now.pc || "")))), $("main", {}, view.e), $("nav", {className: "tabs"}, Object.keys(ICONS).map(k => $("button", {className: k === tab ? "on" : "", on: () => go(k), "aria-current": k === tab ? "page" : "false"}, SVG(ICONS[k]), T(k))))); view.up(); if (view.draw) view.draw(); if (glance) { const h = glance.byHand; glance.e.remove(); glance = null; openGlance(h) }
 }
 const mapWord = () => mapState === "failed" || mapState === "later" ? mapState : mapState === "none" || mapData ? "noMapS" : "noMap"
 function go(k) { sheetPart = null; tab = k; chartN = -1; frame(); if (k === "sess") want("last"); tick(true) }
@@ -233,25 +243,26 @@ const again = {}                                // when to ask once more for wha
 async function want(c) {                        // the map and the last session: files the PC may have to make first
     if (want[c]) return; want[c] = true; try { for (let i = 0; i < 40; ++i) { const a = await Link.ask(c); if (a.wait) { if (c === "map") mapState = "wait"; else lastState = "wait"; await new Promise(r => setTimeout(r, 1500)); continue } if (c === "map") { mapData = a.file || null; mapState = a.file ? "file" : a.failed ? "failed" : a.later ? "later" : "none"; dress() } else { last = a.file || null; lastState = a.file ? "file" : a.failed ? "failed" : "none" } again[c] = a.failed || a.later ? Date.now() + 60000 : 0; if (view && (c === "map" ? tab === "home" || tab === "map" : tab === "sess" && !now.rec)) frame(); break } } catch (_) {} want[c] = false
 }
-let timer = 0, busy = false, dead = false
+const EVERY = 0.5                               // the PC's readings: asked for just after new ones are there, so that none comes late, twice or never
+let timer = 0, busy = false, dead = false, wait = EVERY
 async function tick(soon) {
-    if (busy || dead || document.hidden) return; busy = true; clearTimeout(timer); const t0 = performance.now()
+    if (busy || dead || document.hidden) return; busy = true; clearTimeout(timer)
     try {
         const a = await Link.ask("now", tab === "sess" ? {ch: chartN} : null); if (a.chn !== undefined) { chartN = a.chn; chart = a.chart }
         if (a.now) {
-            const first = !now || bad, was = now; bad = 0; now = a.now; full.is = ""; if (!was || now.t !== was.t) past.push([now.t, now.game ? now.fps.now : null, now.fps.low, now.cpu.temp, now.gpu.temp, now.cpu.use, now.gpu.use]); while (past.length && past[0][0] < now.t - 300) past.shift()
-            if (was && was.rec && !now.rec) { ended = Date.now(); setTimeout(() => want("last"), 2500) } if (dress() || first || !view || (tab === "sess" && (frame.live !== !!now.rec || (!now.rec && frame.sum !== lastState + (last ? last.end : "") + now.stopped)))) { if (first) app.replaceChildren(...(Awake.v ? [Awake.v] : [])); frame(); if (first) turned() } else { view.up(); if (glance) glance.up() }
+            const first = !now || bad, was = now; bad = 0; now = a.now; full.is = ""; if (!was || now.t !== was.t) past.push([now.t, now.game ? now.fps.now : null, now.fps.low, now.cpu.temp, now.gpu.temp, now.cpu.use, now.gpu.use, now.rec && !now.rec.paused ? now.rec.secs : null]); const ab = now.t + a.age - performance.now() / 1000; ahead = ahead === null || Math.abs(ab - ahead) > 1 ? ab : ahead + (ab - ahead) * 0.1; wait = a.age < EVERY ? EVERY - a.age + 0.03 : 0.15; while (past.length && past[0][0] < now.t - SPAN - 5) past.shift()
+            if (was && was.rec && !now.rec) { ended = Date.now(); setTimeout(() => want("last"), 2500) } if (dress() || first || !view || (tab === "sess" && (frame.live !== !!now.rec || (!now.rec && frame.sum !== lastState + (last ? last.end : "") + now.stopped)))) { if (first) app.replaceChildren(...(Awake.v ? [Awake.v] : [])); frame(); if (first) turned() } else { view.up(); if (calm && view.draw) view.draw(); if (glance) glance.up() }
             if (pcMap) pcMap.set(now, theme(), calm); Watch.look(); if (!mapData && mapState !== "none" && !(Date.now() < again.map)) want("map"); if (!lastState || (lastState === "failed" && Date.now() > again.last)) want("last")
         }
     } catch (e) {
         if (e.message === "no") { dead = true; store.drop("k"); try { history.replaceState(null, "", "/") } catch (_) {} full(T("removed"), T("removedS")) } else if (++bad >= 3 || !now) { Link.sid = null; full(T("lost"), T("lostS"), T("lostN"), true) } else { const w = app.querySelector(".who"); if (w) w.classList.add("bad") }
     }
-    if (!bad) { const w = app.querySelector(".who"); if (w) w.classList.remove("bad") } busy = false; if (!dead) timer = setTimeout(tick, bad ? 2000 : Math.max(100, 1000 - (performance.now() - t0)))
+    if (!bad) { const w = app.querySelector(".who"); if (w) w.classList.remove("bad") } busy = false; if (!dead) timer = setTimeout(tick, bad ? 2000 : wait * 1000)
 }
-let beat = 0                                    // the moving map: 30 pictures a second at most, and only while it is on the screen
-function draw(t) { requestAnimationFrame(draw); if (document.hidden || !pcMap || glance || t - beat < 30) return; const dt = Math.min(0.1, (t - beat) / 1000); beat = t; if (calm && !pcMap.way) return; const b = pcMap.host.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return; pcMap.beat(dt) }
+let beat = 0                                    // the lines and the moving map: 30 pictures a second at most, and only while it is on the screen
+function draw(t) { requestAnimationFrame(draw); if (document.hidden || glance || t - beat < 30) return; if (view && view.draw && now && !calm) view.draw(); if (!pcMap) { beat = t; return } const dt = Math.min(0.1, (t - beat) / 1000); beat = t; if (calm && !pcMap.way) return; const b = pcMap.host.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return; pcMap.beat(dt) }
 document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(timer); return } beat = performance.now(); if (Awake.want && !Awake.v) { Awake.want = false; if (glance) Awake.on() } else if (Awake.v) Awake.v.play().catch(() => {}); if (!dead && Link.key) tick(true) })
-addEventListener("resize", () => { if (view && now) view.up() })
+addEventListener("resize", () => { if (view && now) { view.up(); if (view.draw) view.draw() } })
 addEventListener("hashchange", () => { if (/^#p=/.test(location.hash)) location.reload() })
 async function begin() {
     dress(); const h = location.hash, p = /^#p=([0-9a-f]{64})$/.exec(h), k = /^#k=([0-9a-f]{80})$/.exec(h)

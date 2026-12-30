@@ -1,5 +1,6 @@
 // "Lmonitor on your phone" (1.45.0): a small web server for the phones of the house. Off by default. Without a phone its one thread sleeps in a
-// wait and nothing else in the core does anything for it; with one, the phone asks once a second and gets the readings the core has anyway.
+// wait and nothing else in the core does anything for it; with one, the readings are
+// taken twice a second; each answer says how old they are, so that the phone asks again just after the next ones.
 //   - Only on the PC's own home network: it listens on that one address, answers only that subnet, and is closed when Windows calls the network public.
 //   - The page itself (html, css, js, no data in it) goes out as plain HTTP. Everything else is sealed with NaCl's secretbox (nacl/, TweetNaCl;
 //     tweetnacl-js on the phone): nobody without the key can read it, change it, or play it again.
@@ -29,7 +30,7 @@ struct Phone {
     volatile double asked = -1e9;               // the last time a phone wanted the readings (secs)
     volatile double chartAsk = -1e9;            // and the last time one looked at the chart of the session
     volatile LONG todo = 0; void (*steer)(int what, int arg) = 0; HANDLE wake = 0; volatile bool playing = false;      // todo: for the worker; steer: the overlay (0: on / off, 1: which look)
-    Buf now, chart; int chartN = 0;             // made by the worker, under cs
+    Buf now, chart; int chartN = 0; double madeAt = 0;             // made by the worker, under cs
     static const char* look_key(int i) { static const char* k[] = {"minimal", "custom", "card", "graph"}; return k[i]; }
 
     bool active() const { return secs() - asked < 4; }
@@ -137,7 +138,7 @@ struct Phone {
             BYTE s[16]; int i = -1; if (text_of(j.get("s"), sid, 33) && unhex(sid, s, 16)) for (int k = 0; k < 2; ++k) if (!memcmp(s, d->sid[k], 16)) i = k; double k = j.get("n").num(0);
             if (i < 0 || !(k > d->last[i])) { in.free_(); b.add("{\"again\": true}"); sealed(c, b, d->key); b.free_(); return; } d->last[i] = k; b.f("{\"n\": %.0f, \"s\": \"%.8s\"", k, sid);
             bool idle = !active(); asked = secs(); if (!d->live) { d->live = true; d->seen = e; tell(); } d->seen = e; if (idle) SetEvent(wake);
-            if (w.is("now")) { EnterCriticalSection(&cs); b.add(", \"now\": "); if (now.n) b.add(now.p, now.n); else b.add("null"); if (j.get("ch").s && chart.n && int(j.get("ch").num(-1)) != chartN) { b.f(", \"chn\": %d, \"chart\": ", chartN); b.add(chart.p, chart.n); } LeaveCriticalSection(&cs); if (j.get("ch").s) chartAsk = asked; }
+            if (w.is("now")) { EnterCriticalSection(&cs); b.f(", \"age\": %.3f, \"now\": ", now.n ? fmin(9, secs() - madeAt) : 0.0); if (now.n) b.add(now.p, now.n); else b.add("null"); if (j.get("ch").s && chart.n && int(j.get("ch").num(-1)) != chartN) { b.f(", \"chn\": %d, \"chart\": ", chartN); b.add(chart.p, chart.n); } LeaveCriticalSection(&cs); if (j.get("ch").s) chartAsk = asked; }
             else if (w.is("map")) sheet(L"phone_map.json", L"hardware_layout.json", L"phone-map", b); else if (w.is("last")) sheet(L"phone_last.json", L"sessions.db", L"phone-last", b);
             else if (!control) b.add(", \"no\": true");
             else {

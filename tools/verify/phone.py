@@ -1,4 +1,4 @@
-"""The phone's page in a real browser (tests/phone/pages.mjs) against the built core. python tools/verify/phone.py [--quick] [--out FOLDER] -> exit 0 = all good"""
+"""The phone's page in a real browser (tests/phone/pages.mjs) against the built core. python tools/verify/phone.py [--quick | --live] [--out FOLDER] -> exit 0 = all good"""
 import json
 import os
 import subprocess
@@ -10,7 +10,7 @@ import test_phase130 as t                                       # noqa: E402  (h
 
 
 def cost():
-    """What the phone page takes from the PC: off, on without a phone, with a phone that asks once a second; and the memory after thousands of letters."""
+    """What the phone page takes from the PC: off, on without a phone, with a phone that asks twice a second; and the memory after thousands of letters."""
     import psutil
     secs, out = 15, []
 
@@ -66,8 +66,9 @@ def main():
     for job in ("phone-map", "phone-last"):                      # as the core asks for them
         subprocess.run([sys.executable, "-m", "lmonitor.qt", "--job", job, "--no-admin"], env=env, cwd=ROOT, check=True, creationflags=t.HIDE)
     try:
-        r = subprocess.run([t.NODE, os.path.join(ROOT, "tests", "phone", "pages.mjs"), d, "Page130", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), out] + (["quick"] if "--quick" in sys.argv else []),
+        r = subprocess.run([t.NODE, os.path.join(ROOT, "tests", "phone", "pages.mjs"), d, "Page130", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), out] + [x for x in ("quick", "live") if "--" + x in sys.argv],
                            capture_output=True, text=True, encoding="utf-8", timeout=420, creationflags=t.HIDE)
+        print(r.stderr.strip()[-300:])
         got = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
         for g in got:
             if not g["ok"]:

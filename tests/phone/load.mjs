@@ -13,5 +13,5 @@ while (state().state !== "on") await sleep(50)
 const s = rnd(32), base = `http://${state().ip}:${state().port}/api`; fs.writeFileSync(file("phone_ask.json"), JSON.stringify({pair: Buffer.from(s).toString("hex"), until: Date.now() / 1000 + 200})); execFileSync(py, [poke, "LmonitorPhone" + core]); while (!(state().until > 0)) await sleep(50)
 const post = async (body, key) => { const r = await fetch(base, {method: "POST", body}), b = new Uint8Array(await r.arrayBuffer()), t = r.ok && nacl.secretbox.open(b.subarray(24), b.subarray(0, 24), key); return t ? JSON.parse(Buffer.from(t.subarray(1)).toString()) : null }
 const me = await post(cat(Buffer.from("P"), seal({r: "1", name: "Load"}, s)), s), key = un(me.key), ask = o => post(cat(Buffer.from("D"), un(me.id), seal(o, key)), key), sid = (await ask({c: "hello", r: "1"})).s
-let n = 0, ok = 0; for (const t = Date.now(); Date.now() - t < secs * 1000;) { const a = await ask({c: "now", s: sid, n: ++n, ch: n % 5 ? undefined : -1}); if (a && a.now) ++ok; if (!fast) await sleep(1000) }
+let n = 0, ok = 0; for (const t = Date.now(); Date.now() - t < secs * 1000;) { const a = await ask({c: "now", s: sid, n: ++n, ch: n % 5 ? undefined : -1}); if (a && a.now) ++ok; if (!fast) await sleep(500) }
 console.log(JSON.stringify({asked: n, ok}))
