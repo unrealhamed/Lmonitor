@@ -4,6 +4,7 @@ nothing / 1.45 / 1.44 come and go in a shuffled order, three rounds, 25 s each (
 Frames and how they reach the screen: PresentMon, a part of Lmonitor. Nothing touches the game. Moving the mouse, a key or a game that is left is noted: that piece is measured again.
    real_game.py APP145_FOLDER APP144_FOLDER OUT_FOLDER"""
 import ctypes, csv, html, json, os, random, shutil, statistics as st, subprocess, sys, time, traceback
+import psutil
 NEW, OLD, OUT = sys.argv[1:4]
 u, k = ctypes.windll.user32, ctypes.windll.kernel32; HIDE = 0x08000000; WARM, SECS, ROUNDS = 9, 25, 3
 STATES = ["بدون Lmonitor", "1.45", "1.44"]
@@ -18,15 +19,16 @@ def front():
     p = ctypes.c_uint(); h = u.GetForegroundWindow(); u.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(p)); return p.value
 
 
-class T(ctypes.Structure):
-    _fields_ = [("lo", ctypes.c_uint), ("hi", ctypes.c_uint)]
-
-
 def cpu(pid):
-    k.OpenProcess.restype = ctypes.c_void_p; h = k.OpenProcess(0x1000, False, pid)
-    if not h:
-        return 0.0
-    a, b, c, d = T(), T(), T(), T(); k.GetProcessTimes(ctypes.c_void_p(h), *(ctypes.byref(x) for x in (a, b, c, d))); k.CloseHandle(ctypes.c_void_p(h)); return ((c.hi << 32 | c.lo) + (d.hi << 32 | d.lo)) / 1e7
+    """Seconds of processor time. psutil, because Windows does not open dwm.exe even for an administrator (that was counted as 0 once)."""
+    try:
+        t = psutil.Process(pid).cpu_times(); return t.user + t.system
+    except psutil.Error:
+        return None
+
+
+def work(pids):
+    x = [cpu(q) for q in pids]; return None if None in x else sum(x)
 
 
 def touched():
@@ -80,27 +82,27 @@ def end(p, before):
 
 
 def piece(state, game, say):
-    before = {q for _, q in tasks()}; p = start(state); f = os.path.join(OUT, "frames.csv"); pm = next((os.path.join(r, n) for d in (os.path.join(NEW, "_internal"), NEW, OLD) for r, _, fs in os.walk(d) for n in fs if n.lower().startswith("presentmon")), None)
+    before = {q for _, q in tasks()}; p = start(state); f = os.path.join(OUT, "frames_%s_%s.csv" % (time.strftime("%H%M%S"), {STATES[0]: "none"}.get(state, state))); pm = next((os.path.join(r, n) for d in (os.path.join(NEW, "_internal"), NEW, OLD) for r, _, fs in os.walk(d) for n in fs if n.lower().startswith("presentmon")), None)
     try:
         time.sleep(WARM); touch = touched(); dwm = next(q for n, q in tasks() if n == "dwm.exe"); mine = [q for n, q in tasks() if q not in before and n in OURS + ("presentmon.exe",)]
         if state != STATES[0] and not mine:
             raise RuntimeError(state + " did not start")
-        if os.path.exists(f):
-            os.remove(f)
-        rec = subprocess.Popen([pm, "--v1_metrics", "--process_id", str(game), "--output_file", f, "--timed", str(SECS), "--terminate_after_timed", "--session_name", "LmonitorRealGame", "--stop_existing_session", "--no_console_stats"], creationflags=HIDE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        t0, d0, o0, cards, stayed = time.time(), cpu(dwm), sum(map(cpu, mine)), [], True
+        rec = subprocess.Popen([pm, "--v1_metrics", "--process_id", str(game), "--output_file", f, "--timed", str(SECS), "--terminate_after_timed", "--session_name", "LmonitorRealGame%d" % (time.time() % 1e6), "--stop_existing_session", "--no_console_stats"], creationflags=HIDE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        t0, d0, o0, cards, stayed = time.time(), cpu(dwm), work(mine), [], True
         while time.time() - t0 < SECS:
             cards.append(card()); stayed = stayed and front() == game; time.sleep(1)
-        dt, d1, o1 = time.time() - t0, cpu(dwm), sum(map(cpu, mine)); rec.wait(20)
+        dt, d1, o1 = time.time() - t0, cpu(dwm), work(mine); told = rec.communicate(timeout=20)[0].decode(errors="replace").strip()
     finally:
         end(p, before)
     if touched() != touch or not stayed:
         say("%s: ماوس، کلید یا پنجره عوض شد؛ این تکه دوباره گرفته می‌شود" % state); return None
+    if not os.path.exists(f) or os.path.getsize(f) < 5000:
+        say("%s: ابزار ضبط فریم‌ها چیزی ننوشت؛ این تکه دوباره گرفته می‌شود. %s" % (state, told[-300:])); return None
     rows = list(csv.DictReader(open(f, encoding="utf-8", errors="replace"))); col = lambda *names: next((c for c in rows[0] if c.lower() in names), None)
     ft, shown = col("msbetweenpresents", "frametime", "msbetweenappstart"), col("msbetweendisplaychange", "displayedtime"); num = lambda c: [float(r[c]) for r in rows if c and r[c] not in ("", "NA")]
     m, s = num(ft)[5:], [x for x in num(shown)[5:] if x > 0]; mid = st.median(m); ds = st.median(s) if s else 0; cards = [c for c in cards if c]
-    return {"FPS": 1000 / st.mean(m), "1% Low": 1000 / st.mean(sorted(m)[-max(1, len(m) // 100):]), "فریم دیر در دقیقه": sum(x > 1.5 * mid for x in m) / sum(m) * 60000, "ناهمواری روی صفحه (٪)": 100 * sum(abs(x - ds) > 4 for x in s) / len(s) if s else 0.0,
-            "کار ویندوز dwm (٪ هسته)": (d1 - d0) / dt * 100, "کار خود Lmonitor (٪ هسته)": (o1 - o0) / dt * 100, "GPU MHz": st.median(c[0] for c in cards) if cards else 0, "GPU ٪": st.median(c[1] for c in cards) if cards else 0, "GPU °C": st.median(c[2] for c in cards) if cards else 0}
+    return {"FPS": 1000 / st.mean(m), "1% Low": 1000 / st.mean(sorted(m)[-max(1, len(m) // 100):]), "فریم دیر در دقیقه": sum(x > 1.5 * mid for x in m) / sum(m) * 60000, "ناهمواری روی صفحه (٪)": 100 * sum(abs(x - ds) > 4 for x in s) / len(s) if s else None,
+            "کار ویندوز dwm (٪ هسته)": None if None in (d0, d1) else (d1 - d0) / dt * 100, "کار خود Lmonitor (٪ هسته)": None if None in (o0, o1) else (o1 - o0) / dt * 100, "GPU MHz": st.median(c[0] for c in cards) if cards else 0, "GPU ٪": st.median(c[1] for c in cards) if cards else 0, "GPU °C": st.median(c[2] for c in cards) if cards else 0}
 
 
 UP = ("FPS", "1% Low", "GPU MHz")       # more is better
@@ -108,14 +110,21 @@ UP = ("FPS", "1% Low", "GPU MHz")       # more is better
 
 def page(m, name, notes):
     base, keys, rows = m[STATES[0]], list(m[STATES[0]]), []
-    room = {"FPS": .5, "1% Low": 1.5, "فریم دیر در دقیقه": 3, "ناهمواری روی صفحه (٪)": 2, "کار ویندوز dwm (٪ هسته)": 1, "کار خود Lmonitor (٪ هسته)": .5, "GPU MHz": 60}; worse = []
+    room = {"FPS": .5, "1% Low": 1.5, "فریم دیر در دقیقه": 3, "ناهمواری روی صفحه (٪)": 2, "کار ویندوز dwm (٪ هسته)": 1, "کار خود Lmonitor (٪ هسته)": .5, "GPU MHz": 60}; worse, lost = [], []
     for q in keys:
-        a, b = m["1.45"][q], m["1.44"][q]; bad = q in room and (b - a if q in UP else a - b) > room[q]; good = q in room and (a - b if q in UP else b - a) > room[q]
-        worse += [q] if bad else []; rows.append("<tr><td>%s</td>%s<td>%s</td></tr>" % (html.escape(q), "".join("<td dir=ltr>%.1f</td>" % m[s][q] for s in STATES), "1.45 بدتر ❌️" if bad else "1.45 بهتر ✅️" if good else "برابر" if q in room else ""))
+        a, b = m["1.45"][q], m["1.44"][q]; judged = q in room and None not in (a, b); lost += [q] if q in room and not judged else []; bad = judged and (b - a if q in UP else a - b) > room[q]; good = judged and (a - b if q in UP else b - a) > room[q]
+        worse += [q] if bad else []; rows.append("<tr><td>%s</td>%s<td>%s</td></tr>" % (html.escape(q), "".join("<td dir=ltr>%s</td>" % ("—" if m[s][q] is None else "%.1f" % m[s][q]) for s in STATES), "1.45 بدتر ❌️" if bad else "1.45 بهتر ✅️" if good else "برابر" if judged else "اندازه گرفته نشد" if q in room else ""))
     head = "1.45 در هیچ عددی از 1.44 بدتر نیست ✅️" if not worse else "1.45 در این‌ها بدتر است ❌️: " + "، ".join(worse)
-    f = os.path.join(OUT, "result.html"); open(f, "w", encoding="utf-8").write('<!doctype html><html lang=fa dir=rtl><meta charset=utf-8><title>Lmonitor</title><style>body{font:16px/1.8 "Segoe UI",Tahoma;background:#0f1116;color:#e8eaf0;max-width:900px;margin:30px auto;padding:0 20px}table{border-collapse:collapse;width:100%%}td,th{border-bottom:1px solid #2a2f3b;padding:8px;text-align:right}p{color:#a5abba}</style><h2>%s</h2><p>%s · وسط %d دور · هر تکه %d ثانیه · %s</p><table><tr><th></th>%s<th></th></tr>%s</table><p>%s</p>' % (
+    head += " · اندازه گرفته نشد: " + "، ".join(lost) if lost else ""; f = os.path.join(OUT, "result.html"); open(f, "w", encoding="utf-8").write('<!doctype html><html lang=fa dir=rtl><meta charset=utf-8><title>Lmonitor</title><style>body{font:16px/1.8 "Segoe UI",Tahoma;background:#0f1116;color:#e8eaf0;max-width:900px;margin:30px auto;padding:0 20px}table{border-collapse:collapse;width:100%%}td,th{border-bottom:1px solid #2a2f3b;padding:8px;text-align:right}p{color:#a5abba}</style><h2>%s</h2><p>%s · وسط %d دور · هر تکه %d ثانیه · %s</p><table><tr><th></th>%s<th></th></tr>%s</table><p>%s</p>' % (
         head, html.escape(name), ROUNDS, SECS, time.strftime("%Y-%m-%d %H:%M"), "".join("<th>%s</th>" % s for s in STATES), "".join(rows), "<br>".join(map(html.escape, notes))))
     return f
+
+
+def still():
+    """A click in this console window must not hold the script (Windows' QuickEdit: the title says "Select" and every print waits)."""
+    k.GetStdHandle.restype = ctypes.c_void_p; h, m = ctypes.c_void_p(k.GetStdHandle(-10)), ctypes.c_uint()
+    if k.GetConsoleMode(h, ctypes.byref(m)):
+        k.SetConsoleMode(h, (m.value & ~0x40) | 0x80)
 
 
 def main():
@@ -144,20 +153,20 @@ def main():
                     say("بازی بسته شد؛ ناتمام ماند."); return
                 x = piece(s, game, say)
                 if x:
-                    res[s].append(x); print(s, {a: round(b, 1) for a, b in x.items()}, file=log, flush=True); break
+                    res[s].append(x); print(s, {a: None if b is None else round(b, 1) for a, b in x.items()}, file=log, flush=True); break
                 while (k.GetTickCount() - touched()) & 0xffffffff < 5000 or front() != game:
                     time.sleep(1)
                     if game not in {q for _, q in tasks()}:
                         break
             else:
                 say("هر بار چیزی عوض شد؛ ناتمام ماند."); return
-    m = {s: {q: st.median(x[q] for x in v) for q in v[0]} for s, v in res.items()}; json.dump(dict(game=name, middle=m, every=res), open(os.path.join(OUT, "result.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    m = {s: {q: None if any(x[q] is None for x in v) else st.median(x[q] for x in v) for q in v[0]} for s, v in res.items()}; json.dump(dict(game=name, middle=m, every=res), open(os.path.join(OUT, "result.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     f = page(m, name, notes[1:]); k.Beep(880, 200); k.Beep(1100, 300); os.startfile(f)
 
 
 if __name__ == "__main__":
     try:
-        u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)); k.SetThreadExecutionState(0x80000003); main()
+        u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)); k.SetThreadExecutionState(0x80000003); still(); main()
     except Exception:
         t = traceback.format_exc(); print(t); os.makedirs(OUT, exist_ok=True); open(os.path.join(OUT, "failed.txt"), "w", encoding="utf-8").write(t)
     input("Enter = بستن این پنجره")
