@@ -22,7 +22,19 @@ u = ctypes.windll.user32
 
 
 def windows():
-    return [p for p in psutil.process_iter(["cmdline"]) if "lmonitor.qt" in " ".join(p.info["cmdline"] or []) and "--window" in (p.info["cmdline"] or [])]
+    out = []                                    # (only of Python programs the command line is read: with administrator rights those of all took 2 s, and the test measured itself)
+    for p in psutil.process_iter(["name"]):
+        try:
+            c = p.cmdline() if (p.info["name"] or "").lower().startswith("python") else []
+        except psutil.Error:
+            continue
+        if "lmonitor.qt" in " ".join(c) and "--window" in c:
+            out.append(p)
+    return out
+
+
+def in_front():
+    b = ctypes.create_unicode_buffer(24); u.GetWindowTextW(ctypes.c_void_p(u.GetForegroundWindow()), b, 24); return b.value == "Lmonitor"
 
 
 class Win(smoke.Window):
@@ -93,7 +105,10 @@ def run():
         time.sleep(1); t = time.perf_counter(); again(); r = w.ready(); back = time.perf_counter() - t
         chk("opened again: the page of before", r is not None and w.js("pages[page].label") == "Settings", "%s, %.1f s" % (w.js("pages[page].label") if r is not None else "no window", back))
         # dragging: the mouse takes the bar and leaves it elsewhere
-        w.js("raise()"); w.js("requestActivate()"); time.sleep(1.2); rect = ctypes.wintypes.RECT(); hs = []
+        w.js("raise()"); w.js("requestActivate()"); t = time.perf_counter()
+        while not in_front() and time.perf_counter() - t < 6:                 # (the bar can be taken only while Lmonitor's window is in front)
+            time.sleep(.05)
+        time.sleep(1.2); rect = ctypes.wintypes.RECT(); hs = []
         F = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
 
         def one(h, _):
