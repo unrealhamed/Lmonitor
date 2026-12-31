@@ -1,0 +1,1172 @@
+{
+ "settings": {
+  "defaults": {
+   "pos": "left",
+   "x": null,
+   "y": null,
+   "monitor": "primary",
+   "refresh": 1,
+   "layout": "h",
+   "ov_design": "bar",
+   "ov_preset": "",
+   "ov_places": {},
+   "ov_custom": {},
+   "ov_last": [],
+   "card_size": 100,
+   "card_alpha": 75,
+   "ov_side": "",
+   "bar_open": false,
+   "text": 11,
+   "graph": 100,
+   "alpha": 60,
+   "on": true,
+   "net_unit": "bytes",
+   "ui_mode": "light",
+   "ui_accent": "blue",
+   "overlay_key": "F9",
+   "mark_key": "Ctrl+Shift+M",
+   "language": "en",
+   "font": "Consolas",
+   "hud_on": false,
+   "hud_items": [
+    "fps",
+    "ft",
+    "g_temp",
+    "c_temp"
+   ],
+   "hud_pos": "tr",
+   "hud_x": null,
+   "hud_y": null,
+   "hud_monitor": "primary",
+   "hud_size": "m",
+   "hud_theme": "neon",
+   "hud_alpha": 65,
+   "hud_window": 0,
+   "hud_motion": "smooth",
+   "safe_mode": "auto",
+   "ui_scale": 100,
+   "seen_version": "",
+   "scan_ver": "",
+   "onboard": "done",
+   "err_offer": true,
+   "cool_remind": false,
+   "cool_reminded": 0,
+   "err_seen": -1,
+   "alerts_on": true,
+   "profiles_on": true,
+   "game_profiles": {},
+   "alerts_off": [],
+   "alert_cpu": 90,
+   "alert_gpu": 85,
+   "alert_v": 2,
+   "autostart_on": null,
+   "game_names": {},
+   "game_titles": {},
+   "home_style": "yourpc",
+   "motion": "full",
+   "graph_lines": [
+    "c_temp",
+    "g_temp"
+   ],
+   "graph_secs": 0,
+   "ui_solid": false,
+   "phone_on": false,
+   "phone_control": true,
+   "intro": "short",
+   "intro_version": "",
+   "mandatory_manifest": null,
+   "mandatory_tries": null,
+   "order": {
+    "groups": [
+     "FPS",
+     "GPU",
+     "CPU",
+     "RAM",
+     "NET",
+     "FAN"
+    ],
+    "items": {
+     "FPS": [
+      "fps",
+      "avg",
+      "low",
+      "ft",
+      "graph"
+     ],
+     "GPU": [
+      "g_use",
+      "g_temp",
+      "g_hot",
+      "g_pow",
+      "g_clk",
+      "g_mem"
+     ],
+     "CPU": [
+      "c_use",
+      "c_temp",
+      "c_pow",
+      "c_clk"
+     ],
+     "RAM": [
+      "r_use",
+      "r_amt",
+      "r_swap"
+     ],
+     "NET": [
+      "n_down",
+      "n_up"
+     ],
+     "FAN": [
+      "fans"
+     ]
+    }
+   },
+   "show": {
+    "fps": true,
+    "avg": false,
+    "low": false,
+    "ft": false,
+    "graph": false,
+    "g_use": true,
+    "g_temp": false,
+    "g_hot": false,
+    "g_pow": false,
+    "g_clk": false,
+    "g_mem": false,
+    "c_use": true,
+    "c_temp": false,
+    "c_pow": false,
+    "c_clk": false,
+    "r_use": true,
+    "r_amt": false,
+    "r_swap": false,
+    "n_down": false,
+    "n_up": false,
+    "fans": false
+   }
+  },
+  "pos": [
+   "left",
+   "center",
+   "right",
+   "ml",
+   "mc",
+   "mr",
+   "bl",
+   "bc",
+   "br",
+   "custom"
+  ],
+  "designs": [
+   "bar",
+   "card"
+  ],
+  "refresh": [
+   1,
+   2,
+   5
+  ],
+  "extra": [
+   "safe_mode",
+   "ui_scale",
+   "ui_mode",
+   "seen_version",
+   "scan_ver",
+   "alerts_on",
+   "profiles_on",
+   "game_profiles",
+   "autostart_on",
+   "game_names",
+   "game_titles",
+   "home_style",
+   "motion",
+   "intro",
+   "intro_version",
+   "mandatory_manifest",
+   "mandatory_tries",
+   "graph_lines",
+   "graph_secs",
+   "ui_solid",
+   "alerts_off",
+   "alert_cpu",
+   "alert_gpu",
+   "alert_v",
+   "ov_preset",
+   "ov_custom",
+   "ov_places",
+   "ov_last",
+   "onboard",
+   "err_offer",
+   "err_seen",
+   "cool_remind",
+   "cool_reminded",
+   "overlay_key",
+   "mark_key",
+   "phone_on",
+   "phone_control"
+  ],
+  "profile": [
+   "on",
+   "pos",
+   "x",
+   "y",
+   "ov_side",
+   "monitor",
+   "layout",
+   "ov_design",
+   "card_size",
+   "card_alpha",
+   "bar_open",
+   "text",
+   "graph",
+   "alpha",
+   "show",
+   "order",
+   "ov_places",
+   "ov_preset",
+   "ov_custom",
+   "ov_last",
+   "hud_on",
+   "hud_items",
+   "hud_pos",
+   "hud_x",
+   "hud_y",
+   "hud_monitor",
+   "hud_size",
+   "hud_theme",
+   "hud_alpha",
+   "hud_window",
+   "hud_motion"
+  ],
+  "stay": [
+   "on",
+   "hud_on",
+   "ov_last",
+   "ov_design",
+   "ov_preset"
+  ],
+  "max_profiles": 50
+ },
+ "theme": {
+  "brands": {
+   "nvidia": [
+    "#76B900",
+    "#568700",
+    "#76B900"
+   ],
+   "amd": [
+    "#ED1C24",
+    "#D5141B",
+    "#FF5C62"
+   ],
+   "intel": [
+    "#0071C5",
+    "#0071C5",
+    "#2A9DF4"
+   ]
+  },
+  "brands2": {
+   "nvidia": [
+    "#B6E45E",
+    "#33520A",
+    "#B6E45E"
+   ],
+   "amd": [
+    "#FF8F93",
+    "#8A0C11",
+    "#FFA3A6"
+   ],
+   "intel": [
+    "#6DB9F2",
+    "#003E6E",
+    "#9BD0F8"
+   ]
+  },
+  "groups": {
+   "FPS": "#ffffff",
+   "GPU": "#7ee36a",
+   "CPU": "#5fb0ff",
+   "RAM": "#b0b0b0",
+   "NET": "#5ac8fa",
+   "FAN": "#3fd0c2"
+  },
+  "surfaces": {
+   "dark": {
+    "bg0": "#0E1014",
+    "bg1": "#8022242A",
+    "card": "#7A2E3037",
+    "cardHi": "#8542444C",
+    "raised": "#9C42444C",
+    "line": "#14FFFFFF",
+    "lineStrong": "#24FFFFFF",
+    "text": "#F2F2F5",
+    "sub": "#A7A7AE",
+    "dim": "#7D7D84",
+    "warn": "#F5C451",
+    "danger": "#FF6B6B",
+    "info": "#5AB8FF",
+    "light": false
+   },
+   "light": {
+    "bg0": "#E7EBF1",
+    "bg1": "#80FFFFFF",
+    "card": "#94FFFFFF",
+    "cardHi": "#C7FFFFFF",
+    "raised": "#D9FFFFFF",
+    "line": "#13141E32",
+    "lineStrong": "#21141E32",
+    "text": "#1D1D1F",
+    "sub": "#5F5F66",
+    "dim": "#8A8A91",
+    "warn": "#B07A00",
+    "danger": "#D93A3F",
+    "info": "#0A7CFF",
+    "light": true
+   }
+  },
+  "solid": {
+   "dark": {
+    "bg1": "#1C1D21",
+    "card": "#25262A",
+    "cardHi": "#2F3035",
+    "raised": "#34353A"
+   },
+   "light": {
+    "bg1": "#EEF0F3",
+    "card": "#FFFFFF",
+    "cardHi": "#F6F6F8",
+    "raised": "#FFFFFF"
+   }
+  },
+  "accents": [
+   [
+    "blue",
+    "Cobalt",
+    "#5B8DEF",
+    "#2C5FDB"
+   ],
+   [
+    "violet",
+    "Lavender",
+    "#A594F0",
+    "#7B68CF"
+   ],
+   [
+    "pink",
+    "Blush",
+    "#F0879C",
+    "#D65A75"
+   ],
+   [
+    "orange",
+    "Terracotta",
+    "#E8946B",
+    "#C7663F"
+   ],
+   [
+    "mint",
+    "Mint",
+    "#4FD1B0",
+    "#17A084"
+   ],
+   [
+    "slate",
+    "Petrol",
+    "#5FAFC0",
+    "#256F82"
+   ]
+  ],
+  "scales": [
+   90,
+   95,
+   100,
+   105,
+   110,
+   115,
+   120,
+   125,
+   130
+  ],
+  "modes": [
+   "dark",
+   "light",
+   "auto"
+  ],
+  "old_light": [
+   "day",
+   "paper"
+  ],
+  "old_accents": {
+   "auto": "mint",
+   "green": "mint",
+   "teal": "mint",
+   "mint": "mint",
+   "lime": "mint",
+   "blue": "blue",
+   "cyan": "blue",
+   "indigo": "blue",
+   "violet": "violet",
+   "orange": "orange",
+   "gold": "orange",
+   "yellow": "orange",
+   "red": "pink",
+   "rose": "pink",
+   "pink": "pink",
+   "silver": "slate",
+   "custom": "blue"
+  }
+ },
+ "metrics": {
+  "groups": [
+   [
+    "FPS",
+    [
+     [
+      "fps",
+      "FPS",
+      5
+     ],
+     [
+      "avg",
+      "Average",
+      8
+     ],
+     [
+      "low",
+      "1% Low",
+      9
+     ],
+     [
+      "ft",
+      "Frame time",
+      8
+     ],
+     [
+      "graph",
+      "Graph",
+      0
+     ]
+    ]
+   ],
+   [
+    "GPU",
+    [
+     [
+      "g_use",
+      "Usage",
+      5
+     ],
+     [
+      "g_temp",
+      "Temperature",
+      6
+     ],
+     [
+      "g_hot",
+      "Hot spot",
+      6
+     ],
+     [
+      "g_pow",
+      "Power",
+      5
+     ],
+     [
+      "g_clk",
+      "Clock",
+      8
+     ],
+     [
+      "g_mem",
+      "VRAM",
+      11
+     ]
+    ]
+   ],
+   [
+    "CPU",
+    [
+     [
+      "c_use",
+      "Usage",
+      5
+     ],
+     [
+      "c_temp",
+      "Temperature",
+      6
+     ],
+     [
+      "c_pow",
+      "Power",
+      5
+     ],
+     [
+      "c_clk",
+      "Clock",
+      8
+     ]
+    ]
+   ],
+   [
+    "RAM",
+    [
+     [
+      "r_use",
+      "Usage",
+      5
+     ],
+     [
+      "r_amt",
+      "Used",
+      12
+     ],
+     [
+      "r_swap",
+      "RAM reserve",
+      16
+     ]
+    ]
+   ],
+   [
+    "NET",
+    [
+     [
+      "n_down",
+      "Download",
+      11
+     ],
+     [
+      "n_up",
+      "Upload",
+      11
+     ]
+    ]
+   ],
+   [
+    "FAN",
+    [
+     [
+      "fans",
+      "Fan speeds",
+      22
+     ]
+    ]
+   ]
+  ],
+  "keys": [
+   "fps",
+   "avg",
+   "low",
+   "ft",
+   "graph",
+   "g_use",
+   "g_temp",
+   "g_hot",
+   "g_pow",
+   "g_clk",
+   "g_mem",
+   "c_use",
+   "c_temp",
+   "c_pow",
+   "c_clk",
+   "r_use",
+   "r_amt",
+   "r_swap",
+   "n_down",
+   "n_up",
+   "fans"
+  ]
+ },
+ "hud": {
+  "items": {
+   "fps": [
+    "FPS",
+    "",
+    null
+   ],
+   "ft": [
+    "Frame time",
+    "ms",
+    null
+   ],
+   "g_temp": [
+    "GPU temp",
+    "°C",
+    100
+   ],
+   "c_temp": [
+    "CPU temp",
+    "°C",
+    100
+   ],
+   "g_use": [
+    "GPU usage",
+    "%",
+    100
+   ],
+   "c_use": [
+    "CPU usage",
+    "%",
+    100
+   ],
+   "r_use": [
+    "RAM usage",
+    "%",
+    100
+   ],
+   "g_pow": [
+    "GPU power",
+    "W",
+    null
+   ],
+   "c_pow": [
+    "CPU power",
+    "W",
+    null
+   ],
+   "fans": [
+    "Fans",
+    "rpm",
+    null
+   ]
+  },
+  "order": [
+   "fps",
+   "ft",
+   "g_temp",
+   "c_temp",
+   "g_use",
+   "c_use",
+   "r_use",
+   "g_pow",
+   "c_pow",
+   "fans"
+  ],
+  "pos": [
+   "tl",
+   "tc",
+   "tr",
+   "ml",
+   "mc",
+   "mr",
+   "bl",
+   "bc",
+   "br",
+   "custom"
+  ],
+  "sizes": [
+   "s",
+   "m",
+   "l"
+  ],
+  "windows": [
+   0,
+   60
+  ],
+  "motions": [
+   "smooth",
+   "saver"
+  ],
+  "themes": [
+   [
+    "neon",
+    "Neon",
+    "#35d6ff",
+    [
+     "#35d6ff",
+     "#ff4fd8",
+     "#39ff88",
+     "#ffe14d",
+     "#9b7bff",
+     "#ff8a3d"
+    ]
+   ],
+   [
+    "toxic",
+    "Toxic",
+    "#7dff3a",
+    [
+     "#7dff3a",
+     "#d4ff3a",
+     "#3affb0",
+     "#3ad7ff",
+     "#fffb3a",
+     "#a3ff8a"
+    ]
+   ],
+   [
+    "crimson",
+    "Crimson",
+    "#ff3a4f",
+    [
+     "#ff3a4f",
+     "#ff8a3d",
+     "#ffd23a",
+     "#ff5ca8",
+     "#ff6f6f",
+     "#ffb38a"
+    ]
+   ],
+   [
+    "violet",
+    "Violet",
+    "#b06bff",
+    [
+     "#b06bff",
+     "#ff6bd5",
+     "#6b8cff",
+     "#6bf0ff",
+     "#e0a3ff",
+     "#8a6bff"
+    ]
+   ],
+   [
+    "ice",
+    "Ice",
+    "#8fd8ff",
+    [
+     "#8fd8ff",
+     "#c8ecff",
+     "#7fffe0",
+     "#a8b8ff",
+     "#e6f6ff",
+     "#6fc0ff"
+    ]
+   ],
+   [
+    "gold",
+    "Gold",
+    "#ffc83a",
+    [
+     "#ffc83a",
+     "#ff9a3a",
+     "#fff07a",
+     "#ffdf9a",
+     "#ffb35c",
+     "#e8d27a"
+    ]
+   ],
+   [
+    "mono",
+    "Mono",
+    "#ffffff",
+    [
+     "#ffffff",
+     "#d0d0d8",
+     "#a8a8b4",
+     "#ffffff",
+     "#d0d0d8",
+     "#a8a8b4"
+    ]
+   ]
+  ]
+ },
+ "limits": {
+  "temps": {
+   "cpu": [
+    [
+     90,
+     "#e0163c"
+    ],
+    [
+     85,
+     "#ff3b30"
+    ],
+    [
+     70,
+     "#ffd400"
+    ]
+   ],
+   "gpu": [
+    [
+     80,
+     "#e0163c"
+    ],
+    [
+     75,
+     "#ff3b30"
+    ],
+    [
+     65,
+     "#ffd400"
+    ]
+   ],
+   "hot": [
+    [
+     105,
+     "#e0163c"
+    ],
+    [
+     95,
+     "#ff3b30"
+    ],
+    [
+     85,
+     "#ffd400"
+    ]
+   ],
+   "drive": [
+    [
+     75,
+     "#e0163c"
+    ],
+    [
+     65,
+     "#ff3b30"
+    ],
+    [
+     55,
+     "#ffd400"
+    ]
+   ],
+   "board": [
+    [
+     95,
+     "#e0163c"
+    ],
+    [
+     85,
+     "#ff3b30"
+    ],
+    [
+     70,
+     "#ffd400"
+    ]
+   ]
+  },
+  "use": {
+   "cpu": [
+    [
+     80,
+     "#ff3b30"
+    ],
+    [
+     55,
+     "#ffd400"
+    ]
+   ],
+   "gpu": [
+    [
+     85,
+     "#ff3b30"
+    ],
+    [
+     60,
+     "#ffd400"
+    ]
+   ]
+  },
+  "mem": [
+   [
+    90,
+    "#ff3b30"
+   ],
+   [
+    75,
+    "#ffd400"
+   ]
+  ],
+  "vram": [
+   [
+    95,
+    "#ff3b30"
+   ],
+   [
+    90,
+    "#ffd400"
+   ]
+  ]
+ },
+ "keys": {
+  "vk": {
+   "F1": 112,
+   "F2": 113,
+   "F3": 114,
+   "F4": 115,
+   "F5": 116,
+   "F6": 117,
+   "F7": 118,
+   "F8": 119,
+   "F9": 120,
+   "F10": 121,
+   "F11": 122,
+   "F12": 123,
+   "F13": 124,
+   "F14": 125,
+   "F15": 126,
+   "F16": 127,
+   "F17": 128,
+   "F18": 129,
+   "F19": 130,
+   "F20": 131,
+   "F21": 132,
+   "F22": 133,
+   "F23": 134,
+   "F24": 135,
+   "A": 65,
+   "B": 66,
+   "C": 67,
+   "D": 68,
+   "E": 69,
+   "F": 70,
+   "G": 71,
+   "H": 72,
+   "I": 73,
+   "J": 74,
+   "K": 75,
+   "L": 76,
+   "M": 77,
+   "N": 78,
+   "O": 79,
+   "P": 80,
+   "Q": 81,
+   "R": 82,
+   "S": 83,
+   "T": 84,
+   "U": 85,
+   "V": 86,
+   "W": 87,
+   "X": 88,
+   "Y": 89,
+   "Z": 90,
+   "0": 48,
+   "1": 49,
+   "2": 50,
+   "3": 51,
+   "4": 52,
+   "5": 53,
+   "6": 54,
+   "7": 55,
+   "8": 56,
+   "9": 57,
+   "Num 0": 96,
+   "Num 1": 97,
+   "Num 2": 98,
+   "Num 3": 99,
+   "Num 4": 100,
+   "Num 5": 101,
+   "Num 6": 102,
+   "Num 7": 103,
+   "Num 8": 104,
+   "Num 9": 105,
+   "Num *": 106,
+   "Num +": 107,
+   "Num -": 109,
+   "Num .": 110,
+   "Num /": 111,
+   "Num Lock": 144,
+   "Insert": 45,
+   "Delete": 46,
+   "Home": 36,
+   "End": 35,
+   "Page Up": 33,
+   "Page Down": 34,
+   "Pause": 19,
+   "Scroll Lock": 145,
+   "Caps Lock": 20,
+   "Print Screen": 44,
+   "Tab": 9,
+   "Space": 32,
+   "Enter": 13,
+   "Backspace": 8,
+   "Left": 37,
+   "Up": 38,
+   "Right": 39,
+   "Down": 40,
+   ";": 186,
+   "=": 187,
+   ",": 188,
+   "-": 189,
+   ".": 190,
+   "/": 191,
+   "`": 192,
+   "[": 219,
+   "\\": 220,
+   "]": 221,
+   "'": 222,
+   "Mouse 4": 5,
+   "Mouse 5": 6,
+   "Volume Mute": 173,
+   "Volume Down": 174,
+   "Volume Up": 175,
+   "Next Track": 176,
+   "Previous Track": 177,
+   "Play / Pause": 179
+  },
+  "taken": {
+   "Alt+Tab": "windows",
+   "Alt+F4": "windows",
+   "Alt+Space": "windows",
+   "Ctrl+Alt+Delete": "windows",
+   "Alt+Left": "lmonitor",
+   "Alt+Right": "lmonitor",
+   "Ctrl+K": "lmonitor"
+  },
+  "app": [
+   "Ctrl+-",
+   "Ctrl+0",
+   "Ctrl+=",
+   "Ctrl+F",
+   "Ctrl+Num +",
+   "Ctrl+Num -",
+   "Ctrl+Num 0",
+   "Ctrl+Shift+=",
+   "F11"
+  ],
+  "known": {
+   "F12": "Steam",
+   "Shift+Tab": "Steam",
+   "Alt+Z": "NVIDIA / AMD",
+   "Alt+R": "NVIDIA / AMD",
+   "Alt+F1": "NVIDIA",
+   "Alt+F9": "NVIDIA",
+   "Alt+F10": "NVIDIA"
+  },
+  "play": [
+   "Backspace",
+   "Caps Lock",
+   "Down",
+   "Enter",
+   "Left",
+   "Right",
+   "Space",
+   "Tab",
+   "Up"
+  ],
+  "calm": [
+   "Delete",
+   "End",
+   "Home",
+   "Insert",
+   "Mouse 4",
+   "Mouse 5",
+   "Num Lock",
+   "Page Down",
+   "Page Up",
+   "Pause",
+   "Print Screen",
+   "Scroll Lock"
+  ]
+ },
+ "alerts": {
+  "rules": {
+   "cpu_hot": [
+    30,
+    "The processor is very hot.",
+    "Check that the air vents are not blocked and the fans are clean. A laptop stays cooler on a hard surface."
+   ],
+   "gpu_hot": [
+    30,
+    "The graphics card is very hot.",
+    "Check that the air vents are not blocked and the fans are clean. You can also lower the game's graphics settings a little."
+   ],
+   "gpu_throttle": [
+    5,
+    "The graphics card got hot and slowed itself down.",
+    "Games may run slower until it cools down. Clean the fans and vents and leave room for the air."
+   ],
+   "cpu_jump": [
+    0,
+    "The processor got hot very fast, without more work to do.",
+    "A fan may have stopped, or an air vent is blocked. Check that the fans turn."
+   ],
+   "gpu_jump": [
+    0,
+    "The graphics card got hot very fast, without more work to do.",
+    "A fan may have stopped, or an air vent is blocked. Check that the fans turn."
+   ],
+   "vram_full": [
+    30,
+    "The graphics card's own memory (VRAM) is almost full.",
+    "The game may pause for a moment now and then. Lower \"Texture quality\" in its settings."
+   ],
+   "ram_full": [
+    30,
+    "RAM is almost full.",
+    "Close programs you do not need, like a browser with many tabs."
+   ],
+   "disk_full": [
+    0,
+    "A drive is almost full.",
+    "Less than a tenth is free. Open Storage to see what you can clean."
+   ],
+   "batt_worn": [
+    0,
+    "Your battery has worn out.",
+    "It holds less than 70% of the charge it held when new. That is normal after a few years."
+   ],
+   "fps_drop": [
+    3,
+    "FPS fell a lot.",
+    "Something slowed the game down. After playing, open Sessions to see what it was."
+   ]
+  },
+  "fa": {
+   "cpu_hot": [
+    "پردازنده خیلی داغ شده است.",
+    "ببین جلوی دریچه‌های هوا باز و فن‌ها تمیز باشند. لپ‌تاپ روی سطح سفت خنک‌تر می‌ماند."
+   ],
+   "gpu_hot": [
+    "کارت گرافیک خیلی داغ شده است.",
+    "ببین جلوی دریچه‌های هوا باز و فن‌ها تمیز باشند. می‌توانی تنظیمات گرافیک بازی را هم کمی پایین بیاوری."
+   ],
+   "gpu_throttle": [
+    "کارت گرافیک داغ شد و خودش را کند کرد.",
+    "تا خنک شود شاید بازی‌ها کندتر باشند. فن‌ها و دریچه‌ها را تمیز کن و برای هوا جا بگذار."
+   ],
+   "cpu_jump": [
+    "پردازنده خیلی سریع داغ شد، بدون اینکه کارش بیشتر شود.",
+    "شاید یک فن ایستاده یا جلوی دریچه‌ی هوا بسته است. ببین فن‌ها می‌چرخند یا نه."
+   ],
+   "gpu_jump": [
+    "کارت گرافیک خیلی سریع داغ شد، بدون اینکه کارش بیشتر شود.",
+    "شاید یک فن ایستاده یا جلوی دریچه‌ی هوا بسته است. ببین فن‌ها می‌چرخند یا نه."
+   ],
+   "vram_full": [
+    "حافظه‌ی خود کارت گرافیک (VRAM) تقریباً پر است.",
+    "شاید بازی گاهی لحظه‌ای مکث کند. در تنظیمات بازی، «کیفیت بافت» (Texture) را پایین بیاور."
+   ],
+   "ram_full": [
+    "RAM تقریباً پر است.",
+    "برنامه‌هایی را که لازم نداری ببند، مثلاً مرورگری با تب‌های زیاد."
+   ],
+   "disk_full": [
+    "یک درایو تقریباً پر است.",
+    "کمتر از یک‌دهم آن خالی است. «ذخیره‌سازی» را باز کن تا ببینی چه چیزی را می‌شود پاک کرد."
+   ],
+   "batt_worn": [
+    "باتری‌ات فرسوده شده است.",
+    "کمتر از 70% شارژ روز اولش را نگه می‌دارد. بعد از چند سال این عادی است."
+   ],
+   "fps_drop": [
+    "FPS خیلی پایین آمد.",
+    "چیزی بازی را کند کرد. بعد از بازی، «جلسه‌ها» را باز کن تا ببینی چه بود."
+   ]
+  },
+  "groups": {
+   "cpu": [
+    "cpu_hot",
+    "cpu_jump"
+   ],
+   "gpu": [
+    "gpu_hot",
+    "gpu_throttle",
+    "gpu_jump",
+    "vram_full"
+   ],
+   "ram": [
+    "ram_full"
+   ],
+   "fps": [
+    "fps_drop"
+   ],
+   "disk": [
+    "disk_full"
+   ],
+   "batt": [
+    "batt_worn"
+   ]
+  }
+ }
+}
