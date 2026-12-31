@@ -2,8 +2,10 @@
 import ctypes
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -55,6 +57,15 @@ def cost():
         out = [("on without a phone costs nothing", on - off < 0.15, "%.2f %% -> %.2f %% of one core, threads %s" % (off, on, thr)),
                ("a phone costs next to nothing", w - beside < 0.6, "%.2f %% -> %.2f %% of one core" % (beside, w)),
                ("no memory growth with a phone", m2 - m1 < 0.7 and n["ok"] == n["asked"] and n2["ok"] == n2["asked"] and n["ok"] + n2["ok"] > 2000, "%.1f -> %.1f -> %.1f MB after %d letters" % (m0, m1, m2, n["ok"] + n2["ok"]))]
+        d = tempfile.mkdtemp(prefix="lm_air_")
+        try:                                                     # the map with its warm air in a browser (1.46.0): before the change 3.6 to 4.2 % of a core and 0.25 ms on the same PC
+            for kind in ("laptop", "desktop"):
+                f = os.path.join(d, kind + ".json")
+                open(f, "w", encoding="utf-8").write(subprocess.run([sys.executable, os.path.join(ROOT, "tests", "phone", "mapout.py"), kind], capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"), creationflags=t.HIDE).stdout)
+                a = json.loads(subprocess.run([t.NODE, os.path.join(ROOT, "tests", "phone", "aircost.mjs"), f, "-", os.path.join(ROOT, "native", "core", "phone", "map.js")], capture_output=True, text=True, encoding="utf-8", creationflags=t.HIDE).stdout)[0]
+                out.append(("the map with its warm air stays light (%s)" % kind, a["fps"] <= 31 and a["main_pct"] < 8 and a["air_ms"] < 0.5, "%s pictures a second, %s %% of a core, the air %s ms a picture" % (a["fps"], a["main_pct"], a["air_ms"])))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
     finally:
         for i, x in enumerate(both):
             t.stop(x[0], x[1], "Cost130%d" % i)

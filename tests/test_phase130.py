@@ -318,6 +318,8 @@ class Map(unittest.TestCase):
             self.assertTrue(m["glows"])
             self.assertTrue(m["vents"])
             self.assertGreaterEqual(len(m["fans"]), 2 if name == "laptop" else 6)      # a desktop: the case fans the core reads are drawn, too
+            right = max(x["m"][4] + x["w"] for x in m["n"] if x["k"] == "r" and x["w"] > 400)
+            self.assertEqual([x for x in m["n"] if "m" in x and x["m"][4] > right + 25], [], "a line or word of the window's own column beside the map")      # 1.46.0: lines to nowhere on a desktop
             drawn = {x.get("p") for x in m["n"]}
             self.assertLessEqual(set(m["can"]) - drawn, {"cpu"} if name == "desktop" else set())      # a desktop's processor lies under its cooler: choosing it lights the cooler
             self.assertTrue(all(f.get("p") for f in m["fans"]), "a fan that belongs to no part turns with the wrong speed")

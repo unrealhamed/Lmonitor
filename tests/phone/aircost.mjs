@@ -1,0 +1,28 @@
+// node aircost.mjs <map.json from mapout.py> <pictures folder or -> <map.js> [other map.js ...]   What one second of the map costs a phone, for each map.js in turns -> one JSON line. (tools/verify, rule 16)
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import {spawn} from "node:child_process"
+const [map, out, ...files] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms)), exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(f => fs.existsSync(f))
+const prof = fs.mkdtempSync(path.join(os.tmpdir(), "lm_air_")), web = spawn(exe, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + prof, "--no-first-run", "--disable-extensions", "--disable-background-networking", "about:blank"], {stdio: "ignore"})
+try {
+    for (let i = 0; i < 150 && !fs.existsSync(path.join(prof, "DevToolsActivePort")); ++i) await sleep(100); await sleep(300)
+    const port = fs.readFileSync(path.join(prof, "DevToolsActivePort"), "utf8").split("\n")[0], tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === "page"), ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r)
+    let id = 0; const wait = new Map(); ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)(d); wait.delete(d.id) } }
+    const cdp = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({id, method, params})) }), js = async t => { const r = await cdp("Runtime.evaluate", {expression: t, awaitPromise: true, returnByValue: true}); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception.description); return r.result.result.value }
+    await cdp("Page.enable"); await cdp("Performance.enable"); await cdp("Emulation.setDeviceMetricsOverride", {width: 390, height: 360, deviceScaleFactor: 2, mobile: false})
+    const start = async f => { await cdp("Page.navigate", {url: "about:blank"}); await sleep(250); await js(`document.body.style.cssText = "margin:0"; document.body.innerHTML = '<div id="b" style="position:relative;width:390px;height:330px"></div>'; document.head.insertAdjacentHTML("beforeend", "<style>.mapc{position:absolute;inset:0;width:100%;height:100%}</style>")`); await js(fs.readFileSync(f, "utf8") + `;window.PcMap = PcMap; window.Air = Air`)
+        await js(`window.give = (t, k, light, calm) => { document.body.style.background = light ? "#EEF1F6" : "#0E1014"; const n = [k * D.fan_full, k * D.fan_full]; M.set({cpu: {temp: t}, gpu: {temp: t - 8}, battery: {pct: 80}, fans: D.hw.kind === "laptop" ? n.map((v, i) => [i ? "GPU" : "CPU", v]) : [["CPU Fan", n[0]], ["GPU", n[0]], ["Case fan", n[0]]], ram: {}, drives: {}}, {light, accent: "#5B8DEF", fa: false}, calm) }; window.D = ${fs.readFileSync(map, "utf8")}; window.D.fan_full = D.fan_full || 6000; window.M = new PcMap(document.getElementById("b"), D, {}); give(80, .9, false, false); 1`) }
+    const res = files.map(() => []), secs = 6
+    for (let round = 0; round < (+process.env.ROUNDS || 3); ++round) for (let i = 0; i < files.length; ++i) {
+        await start(files[i]); await js("for (let i = 0; i < 90; ++i) M.beat(1 / 30)"); await js(`window.go = true; (() => { let was = 0; const f = t => { if (!go) return; if (t - was >= 31) { M.beat(Math.min(.1, (t - was) / 1000)); was = t; ++window.n } requestAnimationFrame(f) }; window.n = 0; requestAnimationFrame(f) })()`); await sleep(500)
+        const get = async () => Object.fromEntries((await cdp("Performance.getMetrics")).result.metrics.map(m => [m.name, m.value])), a = await get(), n0 = await js("n"); await sleep(secs * 1000); const b = await get(), n1 = await js("n"); await js("go = false")
+        const air = await js(`(() => { const c = document.createElement("canvas"); c.width = 780; c.height = 660; const x = c.getContext("2d", {willReadFrequently: true}); x.setTransform(1.2, 0, 0, 1.2, 0, 0); const t = performance.now(); for (let i = 0; i < 1500; ++i) { M.air.step(1 / 30); M.air.draw(x) } x.getImageData(0, 0, 1, 1); return (performance.now() - t) / 1500 })()`)
+        res[i].push({main: 100 * (b.TaskDuration - a.TaskDuration) / secs, fps: (n1 - n0) / secs, air})
+    }
+    const mid = l => l.sort((a, b) => a - b)[l.length >> 1], sum = res.map((r, i) => ({file: files[i].replace(/\\/g, "/").split("/").slice(-5).join("/"), main_pct: +mid(r.map(q => q.main)).toFixed(2), fps: +mid(r.map(q => q.fps)).toFixed(1), air_ms: +mid(r.map(q => q.air)).toFixed(3)}))
+    if (out !== "-") { fs.mkdirSync(out, {recursive: true}); await start(files[files.length - 1]); const shot = async n => fs.writeFileSync(path.join(out, n + ".png"), Buffer.from((await cdp("Page.captureScreenshot", {format: "png"})).result.data, "base64"))
+        for (const light of [false, true]) for (const [heat, t] of [["cold", 48], ["warm", 76], ["hot", 95]]) for (const [fan, k] of [["low", .35], ["high", .92]]) { await js(`for (let i = 0; i < 90; ++i) give(${t}, ${k}, ${light}, false); for (let i = 0; i < 260; ++i) M.beat(1 / 30)`); await sleep(120); await shot([light ? "light" : "dark", heat, fan].join("_")) }
+        const parts = await js("D.can.join()"); await js("give(80, .7, false, false)"); for (const p of parts.split(",")) { await js(`M.select("${p}"); for (let i = 0; i < 40; ++i) M.beat(1 / 30)`); await sleep(120); await shot("part_" + p) } }
+    console.log(JSON.stringify(sum)); ws.close()
+} finally { web.kill(); await sleep(600); try { fs.rmSync(prof, {recursive: true, force: true, maxRetries: 5, retryDelay: 200}) } catch {} }

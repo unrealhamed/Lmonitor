@@ -183,10 +183,10 @@ const PAGES = {
     },
     map() {
         if (!mapData || mapData.unknown) return {e: [card(note(T(mapWord())))], up() {}}
-        const box = $("div", {className: "mapbox big"}), rows = {}, list = $("section", {className: "card parts"}), order = ["pipes", "fans", "cpu", "gpu", "nvme", "m2sata", "ssd", "hdd", "drive", "ram", "battery", "board", "psu"].filter(p => mapData.can.indexOf(p) >= 0 && partInfo(p))
+        const box = $("div", {className: "mapbox big"}), rows = {}, list = $("section", {className: "card parts"}), about = $("section", {className: "card about", hidden: true}), order = ["pipes", "fans", "cpu", "gpu", "nvme", "m2sata", "ssd", "hdd", "drive", "ram", "battery", "board", "psu"].filter(p => mapData.can.indexOf(p) >= 0 && partInfo(p))
         for (const p of order) { const d = $("i"), b = $("span", {}), s = $("small", {className: "cut"}), v = $("b", {className: "end"}); rows[p] = {e: $("button", {className: "part", on: () => { pick(sheetPart === p ? null : p); if (sheetPart) P.map.scrollTo({top: 0, behavior: calm ? "auto" : "smooth"}) }}, d, $("div", {className: "grow"}, b, s), v), b, s, v, d}; if (p === "cpu" || p === "gpu") v.dataset.s = p[0] + "t"; if (p === "fans") v.dataset.s = "fan"; list.append(rows[p].e) }
-        const map = new PcMap(box, mapData, {pick: p => pick(p === sheetPart ? null : p)}), z = (s, v, l) => $("button", {on: () => map.step(v), "aria-label": l}, s)
-        return {e: [$("div", {className: "mapcol"}, $("section", {className: "card mapcard"}, box, $("div", {className: "under"}, note(T("mapTip")), $("div", {className: "zoom"}, z("+", 1, "+"), z("−", -1, "−"), z("⤢", 0, "1:1")))), list)], map, up() { for (const p in rows) { const i = partInfo(p), r = rows[p]; if (!i) continue; put(r.b, i.name); put(r.s, i.sub); put(r.v, i.value); if (i.tone) tone(r.v, ...i.tone); r.e.classList.toggle("on", sheetPart === p); r.d.className = p === "cpu" || p === "gpu" ? "c-" + p : "" } if (sheetPart) fillSheet() }}
+        const V_ = PcMap.extent(mapData); box.style.setProperty("--ar", (V_[2] / V_[3]).toFixed(3)); const map = new PcMap(box, mapData, {pick: p => pick(p === sheetPart ? null : p)}), z = (s, v, l) => $("button", {on: () => map.step(v), "aria-label": l}, s)
+        return {e: [$("div", {className: "mapcol"}, $("section", {className: "card mapcard"}, box, $("div", {className: "under"}, note(T("mapTip")), $("div", {className: "zoom"}, z("+", 1, "+"), z("−", -1, "−"), z("⤢", 0, "1:1")))), list, about)], map, list, about, order, up() { for (const p in rows) { const i = partInfo(p), r = rows[p]; if (!i) continue; put(r.b, i.name); put(r.s, i.sub); put(r.v, i.value); if (i.tone) tone(r.v, ...i.tone); r.e.classList.toggle("on", sheetPart === p); r.d.className = p === "cpu" || p === "gpu" ? "c-" + p : "" } if (sheetPart) fillPart() }}
     },
     sess() {
         if (!now.rec) return summary()
@@ -267,15 +267,26 @@ function picture(s) {                           // the summary as a picture, mad
     if (window.Shell) { Shell.save(c.toDataURL("image/png")); return }      // (toBlob waits until the page has nothing else to do: 10 s on a slow phone)
     c.toBlob(b => { const u = URL.createObjectURL(b), name = "Lmonitor.png", over = $("div", {className: "shot"}, $("img", {src: u, alt: T("summary")}), $("a", {href: u, download: name, className: "btn pri", style: "text-decoration:none"}, T("save")), $("div", {className: "note"}, T("saveHold")), $("button", {className: "btn", on: () => { over.remove(); URL.revokeObjectURL(u) }}, T("close"))); app.append(over) }, "image/png")
 }
-function pick(p) { if (p && !partInfo(p)) p = null; sheetPart = p; if (pcMap) pcMap.select(p); fillSheet(); if (view) view.up(); poke() }
-function fillSheet() {
-    let s = app.querySelector(".sheet"); if (!sheetPart) { if (s) { s.classList.remove("open"); s.style.transform = "" } return } if (!s) { s = $("div", {className: "sheet"}); app.append(s); s.offsetHeight; pull(s) }
-    const i = partInfo(sheetPart), sig = sheetPart + fa + i.more.length; if (s.sig !== sig) { s.sig = sig; const v = $("div", {className: "v"}), sub = $("div", {className: "sub"}), cells = i.more.map(([l]) => $("div", {}, l, $("b"))); s.replaceChildren($("div", {className: "grab"}), $("div", {className: "row"}, $("div", {className: "grow"}, $("h2", {}, i.name), sub), $("button", {className: "x", "aria-label": T("close"), on: () => pick(null)}, "✕")), v, $("div", {className: "grid"}, cells), i.note ? $("div", {className: "sub", style: "margin-top:10px"}, i.note) : ""); s.parts = {v, sub, cells} }
-    put(s.parts.v, i.value); s.parts.v.hidden = !i.value; if (i.tone) tone(s.parts.v, ...i.tone); else s.parts.v.className = "v"; put(s.parts.sub, i.sub); i.more.forEach((m, k) => { const c = s.parts.cells[k]; if (c.firstChild.data !== m[0]) c.firstChild.data = m[0]; put(c.lastChild, m[1]) }); s.classList.add("open")
+function pick(p) { if (p && !partInfo(p)) p = null; sheetPart = p; if (pcMap) pcMap.select(p); showPart(); if (view) view.up(); poke() }
+// What the chosen part says, in the place of the list right under the map: nothing lies over anything, and the next part is one tap away.
+function showPart() {
+    const m = V.map; if (!m || !m.about) return; const {about, list} = m, was = about.hidden, p = sheetPart; about.hidden = !p; list.hidden = !!p; if (p) fillPart(true)
+    const come = (e, y, wait) => e.animate([{opacity: 0, transform: `translateY(${y}px)`}, {opacity: 1, transform: "none"}], {duration: 300, delay: wait || 0, easing: EASE, fill: "backwards"}); if (calm) return
+    if (!p && !was) come(list, -8); else if (p) [...about.children].forEach((e, i) => { if (was || i < about.children.length - 1) come(e, 12, 40 * i) })
 }
-function pull(s) {                              // a pull down closes the sheet; a short one lets it spring back
-    let y = null, d = 0; s.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; y = e.clientY; d = 0; s.classList.add("drag"); try { s.setPointerCapture(e.pointerId) } catch (_) {} }); s.addEventListener("pointermove", e => { if (y === null) return; d = e.clientY - y; s.style.transform = `translateY(${d > 0 ? d : d / 6}px)` })
-    for (const w of ["pointerup", "pointercancel"]) s.addEventListener(w, () => { if (y === null) return; y = null; s.classList.remove("drag"); s.style.transform = ""; if (d > 60) pick(null) })
+const LOAD = {cpu: () => now.cpu.use, gpu: () => now.gpu.use, ram: () => share(now.ram), battery: () => now.battery && now.battery.pct}, CURVE = {cpu: "ct", gpu: "gt"}
+function fillPart(fresh) {
+    const m = V.map, i = sheetPart && partInfo(sheetPart); if (!m || !m.about || !i) return; const s = m.about, sig = sheetPart + fa + i.more.length
+    if (fresh || s.sig !== sig) {
+        s.sig = sig; const v = $("b", {className: "v n"}), sub = $("div", {className: "sub cut"}), bar = $("i"), line = CURVE[sheetPart] ? pic('<polyline points=""/>', "0 0 100 30", "curve") : null, cells = i.more.filter(([l]) => !(LOAD[sheetPart] && l === T("use"))).map(([l]) => $("div", {}, $("span", {}, l), $("b", {className: "n"}))), rail = $("div", {className: "rail"}, m.order.map(q => $("button", {className: q === sheetPart ? "on" : "", on: () => { if (q !== sheetPart) pick(q) }}, partInfo(q).name)))
+        if (line) line.setAttribute("preserveAspectRatio", "none")
+        s.replaceChildren(...[$("div", {className: "row"}, $("button", {className: "x", "aria-label": T("allParts"), on: () => pick(null)}, pic('<path d="M15 5l-7 7 7 7"/>', "0 0 24 24")), $("div", {className: "grow"}, $("h2", {}, i.name), sub), v), LOAD[sheetPart] ? $("div", {className: "load"}, sheetPart === "cpu" || sheetPart === "gpu" ? $("span", {}, T("use")) : null, $("div", {className: "track"}, bar), sheetPart === "cpu" || sheetPart === "gpu" ? $("b", {className: "n"}) : null) : null, line ? $("div", {className: "trail"}, line, $("small", {}, T("tempMin"))) : null, cells.length ? $("div", {className: "tiles" + (cells.length === 4 ? " two" : "")}, cells) : null, i.note ? $("div", {className: "sub"}, i.note) : null, rail].filter(Boolean))
+        s.parts = {v, sub, cells, bar, line, pct: s.querySelector(".load b")}; const on = rail.querySelector(".on"); if (on) rail.scrollLeft = on.offsetLeft - rail.offsetLeft - (rail.clientWidth - on.offsetWidth) / 2
+    }
+    const q = s.parts; put(q.v, i.value); if (i.tone) { tone(q.v, ...i.tone); q.v.classList.add("v", "n") } put(q.sub, i.sub)
+    const rest = i.more.filter(([l]) => !(LOAD[sheetPart] && l === T("use"))); rest.forEach((m, k) => { put(q.cells[k].firstChild, m[0]); put(q.cells[k].lastChild, m[1]) })
+    if (LOAD[sheetPart]) { const u = LOAD[sheetPart](); q.bar.style.transform = `scaleX(${known(u) ? clamp(u, 0, 100) / 100 : 0})`; if (q.pct) put(q.pct, show(u, "%")) }
+    if (q.line) { const w = Store.recent(CURVE[sheetPart], 60), a = Math.min(...w), b = Math.max(a + 8, ...w); q.line.parentNode.hidden = w.length < 5; if (w.length > 4) q.line.firstChild.setAttribute("points", w.map((y, n) => `${(n / (w.length - 1) * 100).toFixed(1)},${(27 - (y - a) / (b - a) * 24).toFixed(1)}`).join(" ")) }
 }
 
 // ---- the second screen
@@ -300,7 +311,7 @@ function page(k) {                              // the page k, new if it has to 
 }
 function drop(k) { const v = V[k]; if (!v) return; if (v.map) v.map.end(); for (const c of v.charts || []) c.end(); delete V[k] }
 function frame() {                              // everything new: the first time, and when the language changes
-    for (const k in V) drop(k); const scroll = Object.fromEntries(Object.keys(P).map(k => [k, P[k].scrollTop])); for (const e of app.querySelectorAll(".amb,.hdr,.banner,.page,.tabs,.sheet,.full")) e.remove(); app.classList.toggle("map-on", tab === "map"); app.classList.toggle("sk", !now)
+    for (const k in V) drop(k); const scroll = Object.fromEntries(Object.keys(P).map(k => [k, P[k].scrollTop])); for (const e of app.querySelectorAll(".amb,.hdr,.banner,.page,.tabs,.full")) e.remove(); app.classList.toggle("map-on", tab === "map"); app.classList.toggle("sk", !now)
     const lights = [0, 1, 2].map(() => $("i")), title = $("span", {className: "htl"}), pc = $("span"), ms = $("b"), conn = $(window.Shell ? "button" : "div", {className: "conn"}, $("i"), pc, ms), gear = $("button", {className: "gear", "aria-label": T("settings"), on: () => { if (now) { tick_(6); More.open() } }}, pic('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', "0 0 24 24")), hdr = $("header", {className: "hdr"}, $("img", {src: "/icon.png", alt: ""}), title, conn, gear), banner = $("div", {className: "banner", role: "status"}, $("i", {className: "wait"}), T("again1"))
     const act = $("i", {className: "act"}), tabs = $("nav", {className: "tabs"}, act, Object.keys(ICONS).map(k => $("button", {on: () => go(k)}, SVG(ICONS[k]), T(k)))); if (window.Shell) conn.onclick = () => Shell.list(); bar = {lights, title, pc, ms, conn, hdr, banner, act, tabs}
     for (const k in ICONS) { const p = P[k] = $("section", {className: "page", hidden: k !== tab}); p.dataset.p = k; p.addEventListener("scroll", () => { if (k === tab) under() }, {passive: true}) } app.prepend($("div", {className: "amb"}, lights), hdr, banner, ...Object.values(P), tabs); choose(); view = page(tab); pcMap = view.map || null; for (const k in scroll) P[k].scrollTop = scroll[k]; under()

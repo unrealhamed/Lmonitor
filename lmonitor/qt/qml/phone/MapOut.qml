@@ -6,7 +6,7 @@ import Lmonitor
 // its own words, and gets each fan with its blades apart, each glow, and the lines on which heat moves.
 QtObject {
     id: out
-    readonly property var skip: ["LeaderLabel", "DLabel", "QQuickMouseArea", "IdleDots", "Tag", "DriveLed", "HoverHandler", "QQuickLoader"]
+    readonly property var skip: ["LeaderLabel", "Reading", "DriveReading", "DLabel", "QQuickMouseArea", "IdleDots", "Tag", "DriveLed", "HoverHandler", "QQuickLoader"]
     function kind(it) { var s = String(it); return s.slice(0, s.search(/_QML|\(|_QMLTYPE/)) }
     function r2(v) { return Math.round(v * 100) / 100 }
     function hex(c) { var n = function (v) { return ("0" + Math.round(v * 255).toString(16)).slice(-2) }; return "#" + n(c.r) + n(c.g) + n(c.b) + (c.a < 0.999 ? n(c.a) : "") }
