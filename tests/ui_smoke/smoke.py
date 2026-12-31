@@ -49,6 +49,15 @@ SKIP = {"autostart_on": "writes the Windows sign-in list (tested by hand)"}
 INTERNAL = ("scan_ver", "game_titles")
 
 
+def window(*more):
+    """The command that opens the window: from the source (Python), or LmonitorWindow.exe (native/window) when LMONITOR_WINDOW names it."""
+    exe = os.environ.get("LMONITOR_WINDOW")
+    if not exe:
+        return [sys.executable, "-m", "lmonitor.qt", "--no-admin", *more]
+    os.environ["PATH"] = os.path.join(os.environ.get("LMONITOR_QT", r"D:\App\Qt"), "bin") + ";" + os.environ["PATH"]
+    return [os.path.abspath(exe), "--no-admin", "--qml", os.path.join(ROOT, "lmonitor", "qt", "qml"), *more]
+
+
 class Window:
     def __init__(self, folder):
         self.folder = folder
@@ -56,10 +65,11 @@ class Window:
         self.proc = None
 
     def start(self):
+        cmd = window()
         env = dict(os.environ, APPDATA=self.folder, PYTHONIOENCODING="utf-8", LMONITOR_DEV_CTL=self.ctl)
         self.log = open(os.path.join(self.folder, "run.log"), "w")
         self.t0 = time.monotonic()
-        self.proc = subprocess.Popen([sys.executable, "-m", "lmonitor.qt", "--no-admin"], cwd=ROOT, env=env,
+        self.proc = subprocess.Popen(cmd, cwd=ROOT, env=env,
                                      stdout=self.log, stderr=subprocess.STDOUT)
 
     def send(self, *lines, timeout=25):

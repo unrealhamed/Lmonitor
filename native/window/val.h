@@ -92,7 +92,7 @@ struct V {
     }
     // ---- QML
     QVariant q() const {
-        switch (t) { case N: return QVariant::fromValue(nullptr); case B: return b; case I: return i >= INT_MIN && i <= INT_MAX ? QVariant((int)i) : QVariant((double)i); case D: return d; case S: return str;
+        switch (t) { case N: return QVariant(); case B: return b; case I: return i >= INT_MIN && i <= INT_MAX ? QVariant((int)i) : QVariant((double)i); case D: return d; case S: return str;
             case L: { QVariantList r; r.reserve(size()); for (auto& x : *l) r.append(x.q()); return r; } default: { QVariantMap r; for (auto& p : *m) r.insert(p.first, p.second.q()); return r; } }
     }
     QVariantMap qm() const { return t == M ? q().toMap() : QVariantMap(); } QVariantList ql() const { return t == L ? q().toList() : QVariantList(); }

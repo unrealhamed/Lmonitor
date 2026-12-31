@@ -29,7 +29,7 @@ def quiet_clock():
 
 def clock():
     base = quiet_clock(); d = flows.data("clock"); env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8", LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt"))
-    core = subprocess.Popen([flows.CORE, "/data", d, "/window", '"%s" -m lmonitor.qt --window --no-admin' % sys.executable], cwd=ROOT, env=env); w = flows.Win(d)
+    core = subprocess.Popen([flows.CORE, "/data", d, "/window", flows.WINDOW], cwd=ROOT, env=env); w = flows.Win(d)
     try:
         w.ready(); time.sleep(3); w.send("window min"); time.sleep(5); left = len(flows.windows()); x = quiet_clock()
     finally:
@@ -48,7 +48,7 @@ def cost(root, new, d):
     if new:
         f = os.path.join(d, "rows.txt"); open(f, "w").write("12 55 17 2400 5 47 52 14 990 1.2 8 44 2100 2300 -\n")      # (its readings as with administrator rights)
         core = psutil.Popen([flows.CORE, "--startup", "/data", d, "/window", "none --window", "/replay", f], cwd=root, env=env); time.sleep(4)
-    t0 = time.perf_counter(); p = subprocess.Popen([sys.executable, "-m", "lmonitor.qt", "--no-admin"] + (["--window"] if new else []), cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    t0 = time.perf_counter(); p = subprocess.Popen(flows.smoke.window("--window") if new else [sys.executable, "-m", "lmonitor.qt", "--no-admin"], cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     q = psutil.Process(p.pid); w = flows.Win(d); w.proc = p; seen = {}; stop = []
 
     def watch():                                                              # helpers that end count with what they were last seen with

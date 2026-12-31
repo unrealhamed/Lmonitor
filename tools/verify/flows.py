@@ -25,12 +25,15 @@ def windows():
     out = []                                    # (only of Python programs the command line is read: with administrator rights those of all took 2 s, and the test measured itself)
     for p in psutil.process_iter(["name"]):
         try:
-            c = p.cmdline() if (p.info["name"] or "").lower().startswith("python") else []
+            n = (p.info["name"] or "").lower(); c = p.cmdline() if n.startswith("python") or n == "lmonitorwindow.exe" else []
         except psutil.Error:
             continue
-        if "lmonitor.qt" in " ".join(c) and "--window" in c:
+        if ("lmonitor.qt" in " ".join(c) or n == "lmonitorwindow.exe") and "--window" in c:
             out.append(p)
     return out
+
+
+WINDOW = subprocess.list2cmdline(smoke.window("--window"))      # what the core starts
 
 
 def in_front():
@@ -72,7 +75,7 @@ def run():
         return [("window", False, "another window from the source is open", [])]
     d = data("now", ov_preset="custom", ov_design="bar", ov_places={}, pos="tl"); env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8", LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt"))
     open(os.path.join(d, "rows.txt"), "w").write("41 83 58 3570 88 71 80 112 2310 6.4 8 71 4300 4600 -\n"); texts = os.path.join(d, "texts.txt")
-    cmd = [CORE, "/data", d, "/window", '"%s" -m lmonitor.qt --window --no-admin' % sys.executable]; t0 = time.perf_counter()
+    cmd = [CORE, "/data", d, "/window", WINDOW]; t0 = time.perf_counter()
     core = subprocess.Popen(cmd + ["/replay", os.path.join(d, "rows.txt"), "/texts", texts, "/log", os.path.join(d, "core.log")], cwd=ROOT, env=env); w = Win(d)
     again = lambda: subprocess.run(cmd, cwd=ROOT, env=env, timeout=10)
     try:

@@ -8,6 +8,7 @@
 #include <QSet>
 #include <QThread>
 #include <functional>
+#include <winsock2.h>
 #include <windows.h>
 #include <io.h>
 #include "val.h"

@@ -19,7 +19,7 @@ def split(sig):
 def main(src, out):
     r = json.load(open(src, encoding="utf-8"))
     o = ["// Made by contract.py. Do not edit.", "#pragma once", "#include <QObject>", "#include <QVariant>", "#include <QHash>", "#include <QSet>", "",
-         "struct Missing { static void say(const char* what); };      // a member without code yet: once in the log", ""]
+         "struct NoCode { static void say(const char* what); };      // a member without code yet: once in the log", ""]
     for key, cls in NAMES.items():
         c = r[key]
         o.append("class %s : public QObject {\n    Q_OBJECT" % cls)
@@ -44,7 +44,7 @@ def main(src, out):
                 continue
             seen.add(sig)
             ret = ret or "void"
-            o.append("    virtual %s %s(%s) { Missing::say(\"%s.%s\");%s }" % (ret, n, ", ".join(arg(t) for t in a), key, n, "" if ret == "void" else " return {};"))
+            o.append("    virtual %s %s(%s) { NoCode::say(\"%s.%s\");%s }" % (ret, n, ", ".join(arg(t) for t in a), key, n, "" if ret == "void" else " return {};"))
         o.append("};\n")
     open(out, "w", encoding="utf-8", newline="\n").write("\n".join(o))
 
