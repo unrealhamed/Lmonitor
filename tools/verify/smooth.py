@@ -22,7 +22,7 @@ var r = JSON.stringify(o.ms); o.ms = []; return r; })()""".replace("\n", " ")
 def opened(root, new, name):
     """-> {page: longest gap between two pictures, ms, the second time it is opened}"""
     d = flows.data(name, on=False); env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8", LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt"))
-    p = subprocess.Popen([sys.executable, "-m", "lmonitor.qt", "--no-admin"], cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); w = flows.Win(d); w.proc = p; out = {}
+    p = subprocess.Popen(flows.smoke.window() if root == ROOT else [sys.executable, "-m", "lmonitor.qt", "--no-admin"], cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); w = flows.Win(d); w.proc = p; out = {}
     try:
         w.ready(); time.sleep(7)
         for turn in range(3):

@@ -9,6 +9,9 @@
 | Backend facade | `lmonitor/backend.py` | `Backend`: builds the engine headless, `sample()` (worker thread), `dashboard()` (plain dict) | None |
 | Qt UI | `lmonitor/qt/` | `app.py`, `bridge.py` (properties / slots for QML, the two worker threads), `tools.py` (the tool pages), `overlay.py` (the overlay windows), `displays.py`, `qml/` (pages, components, the Your PC drawing) | PySide6 |
 
+Since 1.46.0 there is a second window, without Python: `native/window` (C++ and Qt) shows the same QML and uses the same files in `%APPDATA%`. It is a trial, beside the Python
+window. Both work beside `LmonitorCore.exe` (`native/core`), which is always on. How its parts are named after the Python ones: `native/window/README.md`.
+
 Rule: the engine never imports a UI module; the Qt UI talks to it through
 `Backend` + `Bridge`.
 

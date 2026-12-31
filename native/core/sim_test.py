@@ -71,7 +71,7 @@ def start(what, n):
         p = subprocess.Popen([sys.executable, "-c", FEED], cwd=OLD, env=dict(os.environ, APPDATA=d, LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt"), PYTHONPATH=OLD))
         return p, p.kill, None
     log = os.path.join(d, "core.log"); seen = WINDOW in flags; flags = [x for x in flags if x != WINDOW]
-    cmd = [CORE, "/fake", "/steady", "/data", d, "/log", log, "/window", '"%s" -m lmonitor.qt --window --no-admin' % sys.executable if seen else "none --window"] + ([] if seen else ["--startup"]) + flags
+    cmd = [CORE, "/fake", "/steady", "/data", d, "/log", log, "/window", subprocess.list2cmdline(__import__("flows").smoke.window("--window")) if seen else "none --window"] + ([] if seen else ["--startup"]) + flags
     p = subprocess.Popen(cmd, cwd=ROOT, env=dict(os.environ, APPDATA=d, LMONITOR_DEV_CTL=os.path.join(d, "ctl.txt")))
 
     def end():

@@ -57,6 +57,14 @@ _build_qt\dist\Lmonitor\Lmonitor.exe
 
 Keep the **whole** `Lmonitor` folder; the exe needs the files next to it. If an old copy of Lmonitor is still running (or its `PresentMon.exe`), the script tries to close it; if Windows refuses, exit Lmonitor from its tray icon or run the prompt as Administrator.
 
+### The program without Python (trial)
+
+`python tools/pack_window.py` builds the whole program with the window in C++ (`native/window`) into `_build_cpp/dist/Lmonitor`. It needs Qt 6.12 for LLVM-MinGW with its compiler (the folder in `LMONITOR_QT`), and Zig and `third_party` as above; Python only runs the build. Its installer:
+
+```bat
+ISCC /DNative /DAppVersion=<version> /DOutputName=Lmonitor_Setup_<version>_cpp /DSourceDir=..\_build_cpp\dist\Lmonitor installer\Lmonitor.iss
+```
+
 ## 4. Build the installer
 
 Install Inno Setup 6.7+, then double-click `scripts/build_installer.bat`. It runs `scripts/build_app.bat`, reads the version from `lmonitor/engine/appinfo.py` (`AppInfo.VERSION`) and creates:

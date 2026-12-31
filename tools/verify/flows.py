@@ -121,7 +121,16 @@ def run():
             return True
         u.EnumWindows(F(one), None)
         if hs and not u.GetCursorPos(ctypes.byref(ctypes.wintypes.POINT())):
-            chk("a dragged overlay stays where it was left", False, "not tested: no mouse on this desktop (tools/desk.py)")
+            # a desktop that is not shown has no mouse (tools/desk.py): the overlay gets the messages a mouse would send it
+            h = ctypes.c_void_p(hs[0]); u.GetWindowRect(h, ctypes.byref(rect)); x, y = rect.left + 60, rect.top + 22
+
+            def msg(m, px, py):
+                r = ctypes.wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r)); u.PostMessageW(h, m, 0, ((py - r.top) & 0xFFFF) << 16 | (px - r.left) & 0xFFFF); time.sleep(.03)
+            msg(0x200, x, y); time.sleep(.8); msg(0x201, x, y)
+            for i in range(1, 21):
+                msg(0x200, x + 12 * i, y + 9 * i)
+            msg(0x202, x + 240, y + 180); time.sleep(1.5); s = w.settings()
+            chk("a dragged overlay stays where it was left", s["pos"] == "custom" and abs(s["y"] - (rect.top + 180)) < 40, "pos %s, x %s, y %s (began at %d, %d; moved by 240, 180; without a mouse)" % (s["pos"], s["x"], s["y"], rect.left, rect.top))
         elif hs:
             u.GetWindowRect(ctypes.c_void_p(hs[0]), ctypes.byref(rect)); x, y = rect.left + 60, rect.top + 22; old = ctypes.wintypes.POINT(); u.GetCursorPos(ctypes.byref(old))
             u.SetCursorPos(x, y); time.sleep(.5); u.mouse_event(2, 0, 0, 0, 0)

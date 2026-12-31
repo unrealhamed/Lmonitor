@@ -293,8 +293,10 @@ static void step(bool beat) {
     sliding = over[0].state == 1 || over[0].state == 3 || over[1].state == 1 || over[1].state == 3; went = more; if (more) SetEvent(moving); else ResetEvent(moving);
 }
 // ---- dragging: only while Lmonitor's own window is in front. In a game the mouse always goes through.
+static POINT testAt = {-9999, -9999};           // tests on a desktop that is not shown (tools/desk.py): there is no mouse, a message brings the place
+static void pointer(POINT* p) { if (!GetCursorPos(p)) *p = testAt; }
 static void grab_check() {
-    HWND f = GetForegroundWindow(); wchar_t b[24] = L"", c[8] = L""; bool own = f && GetWindowTextW(f, b, 24) && !wcscmp(b, L"Lmonitor") && GetClassNameW(f, c, 8) && !wcsncmp(c, L"Qt", 2) && window_open(); POINT p; GetCursorPos(&p); bool down = Key::held(VK_LBUTTON) || Key::held(VK_RBUTTON);
+    HWND f = GetForegroundWindow(); wchar_t b[24] = L"", c[8] = L""; bool own = f && GetWindowTextW(f, b, 24) && !wcscmp(b, L"Lmonitor") && GetClassNameW(f, c, 8) && !wcsncmp(c, L"Qt", 2) && window_open(); POINT p; if (!GetCursorPos(&p)) { p = testAt; own = tests && window_open(); } bool down = Key::held(VK_LBUTTON) || Key::held(VK_RBUTTON);
     for (auto& o : over) {
         RECT r; picture_rect(o, &r); bool in = o.state == 2 && PtInRect(&r, p), g = o.drag || (own && in && (o.grab || !down)); if (g == o.grab) continue; o.grab = g; LONG x = GetWindowLongW(o.h, GWL_EXSTYLE); SetWindowLongW(o.h, GWL_EXSTYLE, g ? x & ~WS_EX_TRANSPARENT : x | WS_EX_TRANSPARENT); if (g) raise_(o.h);
         o.lay.stale = true; EnterCriticalSection(&view); if (o.next && o.next->nt) o.fresh = true; LeaveCriticalSection(&view); step(true);
@@ -310,8 +312,9 @@ static void dropped(Over& o) {                  // the new place goes to the win
 static LRESULT CALLBACK shape(HWND h, UINT m, WPARAM w, LPARAM l) {      // the overlay windows themselves
     Over& o = h == over[1].h ? over[1] : over[0]; POINT p;
     if (m == WM_SETCURSOR) { SetCursor(LoadCursorW(0, (LPCWSTR)IDC_SIZEALL)); return TRUE; } if (m == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
-    if (m == WM_LBUTTONDOWN && o.grab) { GetCursorPos(&p); o.hold = {p.x - o.rest.x, p.y - o.rest.y}; o.drag = true; SetCapture(h); return 0; }
-    if (m == WM_MOUSEMOVE && o.drag) { GetCursorPos(&p); MONITORINFO i = {sizeof i}; GetMonitorInfoW(MonitorFromPoint(p, 2), &i); RECT a = i.rcMonitor; int e = &o == &over[1] ? 4 : 0, x = p.x - o.hold.x, y = p.y - o.hold.y; if (x > a.right - o.size.cx - e) x = a.right - o.size.cx - e; if (y > a.bottom - o.size.cy - e) y = a.bottom - o.size.cy - e; if (x < a.left + e) x = a.left + e; if (y < a.top + e) y = a.top + e; o.rest = {x, y}; if (o.out.direct) { int ox = o.out.box.left, oy = o.out.box.top; OffsetRect(&o.out.at, x - ox - o.out.at.left, y - oy - o.out.at.top); SetWindowPos(h, 0, x - ox, y - oy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); } else SetWindowPos(h, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); return 0; }
+    if (tests && (m == WM_MOUSEMOVE || m == WM_LBUTTONDOWN)) { testAt = {(short)LOWORD(l), (short)HIWORD(l)}; ClientToScreen(h, &testAt); }
+    if (m == WM_LBUTTONDOWN && o.grab) { pointer(&p); o.hold = {p.x - o.rest.x, p.y - o.rest.y}; o.drag = true; SetCapture(h); return 0; }
+    if (m == WM_MOUSEMOVE && o.drag) { pointer(&p); MONITORINFO i = {sizeof i}; GetMonitorInfoW(MonitorFromPoint(p, 2), &i); RECT a = i.rcMonitor; int e = &o == &over[1] ? 4 : 0, x = p.x - o.hold.x, y = p.y - o.hold.y; if (x > a.right - o.size.cx - e) x = a.right - o.size.cx - e; if (y > a.bottom - o.size.cy - e) y = a.bottom - o.size.cy - e; if (x < a.left + e) x = a.left + e; if (y < a.top + e) y = a.top + e; o.rest = {x, y}; if (o.out.direct) { int ox = o.out.box.left, oy = o.out.box.top; OffsetRect(&o.out.at, x - ox - o.out.at.left, y - oy - o.out.at.top); SetWindowPos(h, 0, x - ox, y - oy, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); } else SetWindowPos(h, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); return 0; }
     if ((m == WM_LBUTTONUP || m == WM_CAPTURECHANGED) && o.drag) { o.drag = false; if (m == WM_LBUTTONUP) ReleaseCapture(); dropped(o); return 0; }
     return DefWindowProcW(h, m, w, l);
 }

@@ -9,7 +9,8 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests"), os.path.join(ROOT, "tests", "ui_smoke")]
+from smoke import window                                         # noqa: E402
 import test_phase130 as t                                       # noqa: E402  (how a core is started and ended)
 
 
