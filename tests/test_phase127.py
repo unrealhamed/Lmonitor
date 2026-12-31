@@ -306,7 +306,7 @@ print("fine")""")
     def test_home_rests_beside_a_running_game(self):
         with open(os.path.join(ROOT, "lmonitor", "qt", "qml", "Main.qml"), encoding="utf-8") as f:
             main = f.read()
-        self.assertIn('property: "away"; value: win.away || win.beside && win.page === 0 && !(win.active && win.warm)', main)
+        self.assertIn('property: "away"; value: win.away || win.beside && win.page === 0 && !(win.active && win.settled)', main)
         self.assertIn("Clock.dash.now.recording === true : backPage >= 0", main)      # opened again: at rest until the first numbers say
 
     def test_the_window_opens_lighter(self):
