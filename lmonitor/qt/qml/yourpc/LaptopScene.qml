@@ -542,10 +542,10 @@ Item {
         readonly property var fanEdge: { var m = sc.fanList.length ? sc.fanList[0] : [482, 140, 52]
                                          for (var i = 1; i < sc.fanList.length; ++i) if (sc.fanList[i][0] > m[0]) m = sc.fanList[i]
                                          return [m[0] + m[2], m[1]] }
-        // a smaller window: the seven labels end with the case (there the drawing is small and the texts are not)
+        // a smaller window: the drawing is small there and the texts are not
         readonly property bool tight: !!sc.parent && !!sc.parent.b && sc.parent.b[2] === sc.boundsTight[2]
         readonly property real y0: tight ? sc.cs[1] + 14 : 48
-        readonly property real pitch: tight ? (sc.cs[3] - 46) / 6 : 62
+        readonly property real pitch: tight ? 61 : 62             // (1.46.0: they ended with the case, and the last line of one touched the name of the next)
         readonly property var want: [0, 1, 2, 3, 4, 5, 6].map(function (i) { return y0 + i * pitch })
         readonly property var ly: D.spread(want, Math.min(58, pitch), 40, 440)
         // each label takes the slot that fits the height of its part (a battery by the hinge gets a top slot). Strictly in that
