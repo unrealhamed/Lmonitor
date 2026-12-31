@@ -9,7 +9,7 @@ import sys
 import tempfile
 import zlib
 
-from same import Same, plain
+from same import REAL, Same, plain
 from lmonitor.engine import sessions as S
 from lmonitor.engine.gameoptions import GameOptions as O
 from lmonitor.engine.coresessions import CoreSessions
@@ -106,7 +106,7 @@ def opts(r):
 
 def main():
     r, s = random.Random(11), Same()
-    db = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.environ.get("APPDATA", ""), "Lmonitor", "sessions.db")
+    db = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REAL, "Lmonitor", "sessions.db")
     have = real(db) if os.path.isfile(db) else []
     sums = [x for x, _ in have]
     laptop = lambda on, hdd=True: (setattr(Q, "LAPTOP", on), setattr(Q, "HDD", hdd))

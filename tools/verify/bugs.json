@@ -60,5 +60,6 @@
  ["Cooling test: gaps in the graphics card's load were called a power limit", "unit", "test_phase135"],
  ["Copies of Windows' usage file stayed in the Temp folder", "unit", "test_phase135"],
  ["The overlay came and went without a motion one could see; another look in the same window jumped", "unit", "test_phase136"],
- ["Over the menu beside the clock the mouse kept the four arrows", "unit", "test_phase136"]
+ ["Over the menu beside the clock the mouse kept the four arrows", "unit", "test_phase136"],
+ ["Started by Windows: only the icon and the overlay, the window waits for a click", "unit", "test_phase138"]
 ]

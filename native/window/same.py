@@ -5,8 +5,13 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+REAL = os.environ.get("APPDATA", "")            # the person's own folder: only for reading a copy of the sessions
+if os.path.normcase(REAL) == os.path.normcase(os.path.join(os.path.expanduser("~"), "AppData", "Roaming")):
+    os.environ["APPDATA"] = tempfile.mkdtemp(prefix="lm_same_")       # everything the two programs write (startup.log too) goes here
 
 
 def plain(x):
