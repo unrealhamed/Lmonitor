@@ -92,9 +92,14 @@ def last_session(store=None, data=None):
     t, smart = c.get("t") or [], sm.get("smart") or {}
     t0, joints = (t[0] or 0) if t else 0, []
     joints = [t0 + g["at"] for g in sm.get("gaps") or []] if t else ()
-    why = [dict(en=m["text"][0], fa=m["text"][1], at=m["at"]) for m in SessionSmart.moments(c, (sm.get("marks") or [])[:6], sm.get("hz"), joints)]
+    seen = SessionSmart.moments(c, (sm.get("marks") or [])[:6], sm.get("hz"), joints)
+    why = [dict(en=m["text"][0], fa=m["text"][1], at=m["at"]) for m in seen]
     if smart.get("verdict"):
-        why.append(dict(zip(("en", "fa"), smart["verdict"])))
+        en, fa = smart["verdict"]
+        if any(m["kind"] != "none" for m in seen):      # not "smooth the whole time" right under a drop the player marked
+            en = en.replace("The game was smooth the whole time", "Apart from that, the game was smooth")
+            fa = fa.replace("بازی کل مدت روان بود", "جز این، بازی روان بود")
+        why.append(dict(en=en, fa=fa))
         why += [dict(zip(("en", "fa"), tip)) for tip in SessionSmart.tips(smart)[:1]]
     step, chart = max(1, -(-len(t) // CHART)), []
     for i in range(0, len(t), step):

@@ -162,6 +162,17 @@ tell(state="on", ip="10.0.0.2", port=47600); link.look(); assert link.state["why
 tell(state="start", step="network"); link.look(); assert link.state["why"] == "", link.state       # a new wait counts from its own beginning
 """, "--window")
 
+    def test_the_row_on_home(self):
+        """Home says whether a phone is there: from the core's file alone, and never "connected" from an old file after the core has ended."""
+        self.page("""
+a, b = {"id": "a", "name": "Old", "live": False, "seen": 50}, {"id": "b", "name": "Mine", "live": True, "seen": 40}
+tell(state="on", phones=[a, b]); link.lookHome(); h = link.home; assert (h["on"], h["live"], h["name"], h["ok"]) == (True, 1, "Mine", True), h
+tell(state="on", phones=[a, dict(b, live=False)]); link.lookHome(); h = link.home; assert (h["live"], h["name"], h["seen"], h["ok"]) == (0, "Old", "50", True), h
+tell(state="public"); link.lookHome(); assert link.home["ok"] is False and link.home["live"] == 0, link.home
+tell(state="on", phones=[b]); link.b.settings["phone_on"] = False; link.lookHome(); assert link.home["on"] is False and link.home["live"] == 0, link.home
+link.b.settings["phone_on"] = True; core.alive = lambda: False; link.lookHome(); assert link.home["live"] == 0 and link.home["ok"] is False, link.home
+""", "--window")
+
     def test_a_vpn_that_closes_the_home_network_is_named(self):
         """A VPN that does not allow LAN traffic kept the phone away, and both sides only said "does not answer"."""
         self.page("""
@@ -278,11 +289,14 @@ class Marks(unittest.TestCase):
         fps[50] = 24.0
         for i, avg in enumerate((60, 62, 58, 50)):
             s = {"game": "Game.exe", "start": 1e9 + 1e4 * i, "duration": 240.0, "avg_fps": avg, "low1": 41.4, "c_temp": [70, 88.6], "g_temp": [60, 71], "gpu_name": "X", "smart": {"main": "gpu"}}
+            if i == 3:
+                s["smart"]["verdict"] = ["The game was smooth the whole time. X.", "بازی کل مدت روان بود. ی."]
             st.save(dict(s, marks=[102.0]) if i == 3 else s, session(fps))
         x = last_session(st, {"game_titles": {"game.exe": "The Game"}})
         self.assertEqual((x["game"], x["avg"], x["low"], x["top"], x["topKind"], x["marks"], x["usual"]), ("Game.exe", 50, 41, 89, "cpu", [102.0], 60))
         self.assertEqual((x["vs"], x["names"]["game.exe"], x["usuals"]["game.exe"]), (-17, "The Game", 60))
         self.assertTrue(x["why"][0]["en"].startswith("FPS fell from 60 to 24"))
+        self.assertEqual((x["why"][1]["en"], x["why"][1]["fa"]), ("Apart from that, the game was smooth. X.", "جز این، بازی روان بود. ی."))      # not "the whole time" under a drop
         self.assertLessEqual(len(x["chart"]), 200)
         self.assertEqual([(y["avg"], y["low"], y["secs"]) for y in x["recent"]], [(50, 41, 240), (58, 41, 240), (62, 41, 240), (60, 41, 240)])      # the list of the earlier ones, newest first
         shutil.rmtree(d, ignore_errors=True)

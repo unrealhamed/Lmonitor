@@ -72,6 +72,12 @@ try:                                                                          # 
     from lmonitor.qt import phonelink as PL
     from lmonitor.engine.qr import Qr
     PL.PhoneLink.look = Slot()(phone_look)
+    HOME_ROW = {}                                                              # the same for the row on Home
+
+    def home_row(s):
+        s._home = dict({"on": bool(s.b.settings["phone_on"]), "live": 0, "name": "", "seen": "", "ok": False}, **HOME_ROW); s.homeChanged.emit()
+    if hasattr(PL.PhoneLink, "lookHome"):                                     # (new in 1.46.0)
+        PL.PhoneLink.lookHome = Slot()(home_row)
 except ImportError:
     PL = None
 PAGES = [("Your PC", "home"), ("Classic", "classic"), ("Hardware", "hardware"), ("Overlay", "overlay"), ("Graphs", "graphs"), ("Sessions", "sessions"), ("PC check", "pccheck"),
@@ -181,6 +187,10 @@ def driver(app, engine, win, _ctl):
                     yield 1500
                 print("page", n, "status", js("content.status"))
                 yield from snap("%s_%s" % (p, n))
+                if n == "home" and PL and hasattr(PL.PhoneLink, "lookHome"):
+                    for q, st in (("live", {"on": True, "ok": True, "live": 1, "name": "Android phone"}), ("away", {"on": True, "ok": True, "name": "Android phone", "seen": b._when(HELD - 86400)}), ("shut", {"on": True})):
+                        HOME_ROW.clear(); HOME_ROW.update(st); br.phone.lookHome(); yield 300; yield from snap("%s_home_phone_%s" % (p, q))
+                    HOME_ROW.clear(); br.phone.lookHome()
                 if n == "phone":
                     import base64
                     two = [{"id": "a1", "name": "Android phone", "live": True, "seen": ""}, {"id": "b2", "name": "iPhone", "live": False, "seen": b._when(HELD - 86400)}]

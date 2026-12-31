@@ -205,6 +205,18 @@ Item {
                           note: lp.net.adapter === "" ? Tr.t("Not connected") : Tr.line(F.join([lp.net.kind || lp.net.adapter || "", lp.net.today ? Tr.t(lp.net.today_part ? "today at least" : "today") + "\u00a0" + lp.net.today.replace(" ", "\u00a0") : ""]))
                           clickable: true; onClicked: lp.Window.window.goTo("Network usage")
                           Io { objectName: "homeNet"; a: lp.speed("net_down", lp.net.down); b: lp.speed("net_up", lp.net.up) } }
+                ListRow {                        // 1.46.0: is a phone looking? One click to its page
+                    id: phoneRow; objectName: "homePhone"
+                    readonly property var st: backend.phone.home
+                    icon: "phone"; title: "Phone"; noteLines: 2
+                    note: !st.on ? "See your PC on your phone" : st.live > 1 ? Tr.line(st.live + Tr.t(" phones")) : st.live ? "\u2068" + st.name + "\u2069"
+                          : !st.ok ? "Something is in the way" : st.seen ? Tr.t("Last seen:") + " " + Tr.t(st.seen) : "No phone yet"
+                    value: Tr.t(!st.on ? "Off" : st.live ? "Connected" : "Not connected")
+                    valueColor: st.live ? Tokens.goodText : st.on && !st.ok ? Tokens.warnText : Tokens.sub; valueStrong: !!st.live
+                    clickable: true; onClicked: lp.Window.window.goTo("Phone")
+                    Connections { target: backend; function onSettingsChanged() { backend.phone.lookHome() } }
+                    Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: lp.visible && Qt.application.state !== Qt.ApplicationHidden; onTriggered: backend.phone.lookHome() }
+                }
                 ListRow { visible: lp.last !== null; icon: "game"; title: "Last game session"; noteLines: 2
                           note: lp.last ? Tr.line(F.join([lp.last.game, Tr.near(lp.last.start), lp.dur(lp.last.duration)])) : ""
                           value: lp.last && F.known(lp.last.avg_fps) ? Math.round(lp.last.avg_fps) + " FPS" : F.DASH; valueColor: Tokens.accent; valueStrong: true

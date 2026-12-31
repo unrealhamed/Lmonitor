@@ -60,6 +60,7 @@ def closed(ip, port=9):
 
 class PhoneLink(QObject):
     changed = Signal()
+    homeChanged = Signal()
     LIFE = 300                  # s a QR code can be used
     SLOW = 45                   # s without any phone knocking: then the page explains what usually is in the way
     WAIT = 25                   # s the core may take to start it (the firewall's two commands: 16 at most)
@@ -67,6 +68,7 @@ class PhoneLink(QObject):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.b = backend
+        self._home = {}                         # the row on Home
         self._now, self._code = {}, {}          # what the page shows; the code on the screen: {secret, until, png, url, known, at}
         self._since = None                      # since when the page waits for the core
         self._shut, self._looked, self._busy = False, -1e9, False       # closed(): what it said, when it was asked, whether it is being asked
@@ -81,6 +83,24 @@ class PhoneLink(QObject):
     def state(self):
         """{here, why ("" / "missing" / "alone" / "gone" / "late" / "blocked"), on, state, net, address, phones: [{id, name, live, seen}], code: png, left: s, slow, came: name}"""
         return self._now
+
+    @Property("QVariantMap", notify=homeChanged)
+    def home(self):
+        """The row on Home: {on, live: how many phones look right now, name, seen: of the last one, ok: phones can come in}"""
+        return self._home
+
+    @Slot()
+    def lookHome(self):
+        """Every two seconds while Home is on the screen: one small file, and nothing while it is off (no code, no network)."""
+        on = bool(self.b.settings["phone_on"])
+        s = _json("phone_state.json") if on and core.alive() else {}
+        phones = sorted((p for p in s.get("phones") or [] if isinstance(p, dict) and p.get("id")), key=lambda p: (bool(p.get("live")), p.get("seen") or 0), reverse=True)
+        last = phones[0] if phones else {}
+        out = {"on": on, "live": sum(bool(p.get("live")) for p in phones), "name": last.get("name") or "", "ok": s.get("state") in ("on", "start"),
+               "seen": self.b._when(last["seen"]) if last.get("seen") else ""}
+        if out != self._home:
+            self._home = out
+            self.homeChanged.emit()
 
     @Slot()
     def look(self):

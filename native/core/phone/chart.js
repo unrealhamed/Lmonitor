@@ -62,7 +62,7 @@ class Chart {
             for (let y = Math.ceil(lo / step - 0.001) * step; y <= hi + 0.01; y += step) { const p = Y(y); if (p < T - 3 || p > B + 3) continue; x.strokeStyle = css("--grid"); x.beginPath(); x.moveTo(L, Math.round(p) + 0.5); x.lineTo(R, Math.round(p) + 0.5); x.stroke(); x.fillStyle = tx3; x.fillText(Math.round(y), L - 7, p + 4) }
             x.fillStyle = tx3
             if (o.whole) { x.textAlign = "left"; x.fillText("0:00", L, h - 4); x.textAlign = "right"; x.fillText(minutes(t1 - t0), R, h - 4) }
-            else for (let s = 0, one = t1 - t0 > 90 ? 60 : 15; s < t1 - t0; s += one) { const p = X(t1 - s); if (p < L + 12) break; x.textAlign = s ? "center" : "right"; if (!s) x.direction = fa ? "rtl" : "ltr"; x.fillText(s ? s >= 60 ? "-" + s / 60 + "m" : "-" + s + "s" : o.now(), p, h - 4); x.direction = "ltr" }
+            else for (let s = 0, one = t1 - t0 > 90 ? 60 : t1 - t0 > 60 ? 30 : 15; s < t1 - t0; s += one) { const p = X(t1 - s); if (p < L + 12) break; x.textAlign = s ? "center" : "right"; if (!s) x.direction = fa ? "rtl" : "ltr"; x.fillText(s ? s >= 60 ? "-" + s / 60 + "m" : "-" + s + "s" : o.now(), p, h - 4); x.direction = "ltr" }
         }
         if (ref) { x.strokeStyle = tx3; x.globalAlpha = 0.7; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(L, Y(ref)); x.lineTo(R, Y(ref)); x.stroke(); x.setLineDash([]); x.globalAlpha = 1 }
         const cols = o.cols(), a = Math.max(0, seen.a - 3), dots = [], gap = o.whole ? Infinity : Store.GAP
