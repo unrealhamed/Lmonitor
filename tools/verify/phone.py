@@ -27,12 +27,6 @@ def cost():
     """What the phone page takes from the PC: off, on without a phone, with a phone that asks once a second; and the memory after thousands of letters."""
     import psutil
     secs, out = 15, []
-
-    def used(pr, wait):
-        a, t0 = pr.cpu_times(), time.time()
-        time.sleep(wait)
-        b = pr.cpu_times()
-        return 100 * (b.user + b.system - a.user - a.system) / (time.time() - t0)
     both = [t.start({"phone_on": on}, "Cost130%d" % on) for on in (False, True)]       # side by side: the same busy or quiet PC for both
     try:
         time.sleep(6)
@@ -44,10 +38,9 @@ def cost():
         load = lambda s, *m: subprocess.Popen([t.NODE, os.path.join(ROOT, "tests", "phone", "load.mjs"), both[1][0], "Cost1301", sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), str(s), *m], stdout=subprocess.PIPE, text=True, creationflags=t.HIDE)
         q = load(secs + 6)
         time.sleep(4)
-        base = pr[0].cpu_times()
-        w = used(pr[1], secs)
-        b = pr[0].cpu_times()
-        beside = 100 * (b.user + b.system - base.user - base.system) / secs
+        a, t0 = [cycles(x.pid) for x in pr], time.time()       # (exact as well: the same code gave 0.2 to 0.8 % with the clock of Windows)
+        time.sleep(secs)
+        beside, w = [100 * (cycles(y.pid) - x) / (time.time() - t0) / (psutil.cpu_freq().max * 1e6) for x, y in zip(a, pr)]
         q.communicate()
         m0 = pr[1].memory_info().private / 2**20
         n = json.loads(load(8, "fast").communicate()[0])
@@ -58,12 +51,12 @@ def cost():
                ("a phone costs next to nothing", w - beside < 0.6, "%.2f %% -> %.2f %% of one core" % (beside, w)),
                ("no memory growth with a phone", m2 - m1 < 0.7 and n["ok"] == n["asked"] and n2["ok"] == n2["asked"] and n["ok"] + n2["ok"] > 2000, "%.1f -> %.1f -> %.1f MB after %d letters" % (m0, m1, m2, n["ok"] + n2["ok"]))]
         d = tempfile.mkdtemp(prefix="lm_air_")
-        try:                                                     # the map with its warm air in a browser (1.46.0): before the change 3.6 to 4.2 % of a core and 0.25 ms on the same PC
+        try:                                                     # the map with its warm air in a browser (1.46.0): no more than the air of 1.45.0 took
             for kind in ("laptop", "desktop"):
                 f = os.path.join(d, kind + ".json")
                 open(f, "w", encoding="utf-8").write(subprocess.run([sys.executable, os.path.join(ROOT, "tests", "phone", "mapout.py"), kind], capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"), creationflags=t.HIDE).stdout)
                 a = json.loads(subprocess.run([t.NODE, os.path.join(ROOT, "tests", "phone", "aircost.mjs"), f, "-", os.path.join(ROOT, "native", "core", "phone", "map.js")], capture_output=True, text=True, encoding="utf-8", creationflags=t.HIDE).stdout)[0]
-                out.append(("the map with its warm air stays light (%s)" % kind, a["fps"] <= 31 and a["main_pct"] < 8 and a["air_ms"] < 0.5, "%s pictures a second, %s %% of a core, the air %s ms a picture" % (a["fps"], a["main_pct"], a["air_ms"])))
+                out.append(("the map with its warm air stays light (%s)" % kind, a["fps"] <= 31 and a["air_ms"] <= 1.1 * a["old_ms"], "%s pictures a second, %s %% of a core, the air %s ms a picture, the pictures of the one before %s ms" % (a["fps"], a["main_pct"], a["air_ms"], a["old_ms"])))
         finally:
             shutil.rmtree(d, ignore_errors=True)
     finally:

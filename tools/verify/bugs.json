@@ -51,5 +51,8 @@
  ["A part had one temperature in the panel and another one on the map", "unit", "test_phase134"],
  ["Phone on its side: the tabs lay over the page", "phone", "on its side"],
  ["App: after the list of PCs every PC was asked every 3 seconds for ever", "android", "the list is closed"],
+ ["The part's sheet on the phone lay over the list, and nothing really opened", "phone", "stands under the map"],
+ ["Lines to nowhere beside a desktop's map on the phone", "unit", "test_phase130.py"],
+ ["The bright streaks of the warm air had dark seams", "unit", "test_phase124"],
  ["Phone on its side: the second screen stood on one half, the temperatures at the edge", "phone", "second screen"]
 ]

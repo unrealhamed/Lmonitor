@@ -3,8 +3,11 @@
  "versions": [
   {"version": "1.46.0", "items": [
    {"page": "Home", "spot": ["home"], "icon": "home",
-    "title": ["A calmer, tidier map", "نقشه آرام‌تر و مرتب‌تر شد"],
-    "text": ["Lines never cross, and the warm air keeps its colour.", "خط‌ها از روی هم رد نمی‌شوند و رنگ هوای گرم مدام عوض نمی‌شود."]},
+    "title": ["See where the warm air goes", "ببین هوای گرم از کجا بیرون می‌رود"],
+    "text": ["Faster fans send it further. Its colour shows the heat.", "فن تندتر، هوا را دورتر می‌فرستد. رنگش گرما را نشان می‌دهد."]},
+   {"page": "Phone", "spot": ["phone"], "icon": "chip",
+    "title": ["Tap a part on the phone's map", "روی یک قطعه در نقشه‌ی گوشی بزن"],
+    "text": ["It rises, and all about it stands right under the map.", "قطعه بالا می‌آید و همه‌چیزِ آن زیر نقشه نوشته می‌شود."]},
    {"page": "Phone", "spot": ["phone"], "icon": "phone",
     "title": ["Turn your phone on its side", "گوشی را بخوابان"],
     "text": ["Every page of the phone now fits that way too.", "حالا همه‌ی صفحه‌های گوشی در این حالت هم درست جا می‌شوند."]},

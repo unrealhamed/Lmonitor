@@ -4,8 +4,13 @@ What changed in each version of Lmonitor, newest first, in short.
 
 ## 1.46.0
 - The map on Home: the lines from the parts to their readings never cross, no reading lies on another one in a small window, and no part is drawn outside the case any more (six laptop layouts corrected)
-- The warm air on the map moves slower and more evenly and keeps its colour. Before, it could change its colour many times a minute with temperatures that hardly moved
+- The warm air on the map is new: thin wavy lines show the way it takes out of each vent, and bright streaks run out along them. The fans' real speed sets how far and how fast, the real temperature sets the colour: teal, amber, orange. It no longer changes its colour many times a minute with temperatures that hardly moved
+- Home has a line for your phone under the alerts: connected or not. A click opens the Phone page
+- The Overlay page opens faster (about 60 to 75 ms without a new picture instead of 105 to 130 on the author's laptop)
 - A part has the same temperature in the panel and on the map (the panel was up to a second behind)
+- Phone: a part you tap on the map now rises and its layers part a little, while the rest steps back. What it says stands right under the map, with its temperature of the last minute, and the next part is one tap away. Before, a sheet lay over the list
+- Phone: on a desktop's map there are no lines to nowhere any more
+- Phone: a small sign beside the title says how it goes, instead of a wide strip; "I just had lag" is on Home, too
 - Phone: turned on its side, every page has its own layout now: the tabs at the side, the cards in two columns. Before, the tabs lay over the content, and the map had no way back
 - Phone: the second screen (phone on its side) shows FPS and temperatures side by side again. The clock had pushed the temperatures to the lower edge
 - Phone: saving a summary to the gallery no longer waits about ten seconds

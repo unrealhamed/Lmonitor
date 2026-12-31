@@ -100,6 +100,9 @@ Item {
     // it anew with every pick held the window still for 35 to 100 ms (1.44.0)
     property int warm: 0                         // how many of them may be made
     Timer { interval: page.warm ? 160 : 700; repeat: true; running: page.visible && page.warm < 10 && !swapIn.running && !fadeOut.running; onTriggered: page.warm++ }
+    // The page opens in some pictures, a card or two in each, while it still fades in: all at once held the window still for 95 to 111 ms (1.46.0)
+    property int stage: 0
+    Timer { interval: 1; repeat: true; running: page.visible && page.stage < 5; onTriggered: page.stage++ }
     signal leaving()                             // Main.qml: another page opens now
     component Part: Loader {
         property bool when: false
@@ -108,7 +111,7 @@ Item {
                                                  // a setting that changed meanwhile took them apart half-made, with an error for each (2026-12-27)
         onWhenChanged: if (when) built = true
         Component.onCompleted: if (when) built = true
-        active: when || built || page.warm > turn
+        active: (when || built || page.warm > turn) && page.stage > (turn === 0 || turn === 7 || turn === 8 ? 0 : turn < 5 ? 1 : turn === 6 || turn === 9 ? 3 : 2)
         visible: when; width: parent ? parent.width : 400
     }
     component Head: Item {                       // the first line of a card: icon, name, a longer note under it
