@@ -67,5 +67,6 @@
  ["Home stood still and said \"No game is open\" with a game behind the window", "unit", "test_phase140"],
  ["Sessions: the chart did not say at what time a pause or a drop was", "unit", "test_phase140"],
  ["Home, a drive opened while another window is in front: a coloured dot lay in the corner of the map", "unit", "test_phase140"],
- ["The pointer over the menu: an error, and Lmonitor offered to send a report (a property took the name of a function)", "unit", "test_phase141"]
+ ["The pointer over the menu: an error, and Lmonitor offered to send a report (a property took the name of a function)", "unit", "test_phase141"],
+ ["From the graphs overlay to another one and back: the lines came back in pieces", "unit", "test_phase142"]
 ]

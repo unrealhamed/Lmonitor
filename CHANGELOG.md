@@ -13,6 +13,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Sessions: rest the pointer on a pause, a sudden drop or a time the game was closed, and the chart says when it was by the clock, from - to. Anywhere else on the line it says the time of that moment
 - Home: a drive opened while another window is in front no longer leaves a coloured dot in the corner of the map
 - Phone: when the phone's VPN blocks the way to the PC, the app says in plain words what to change in the VPN app
+- Overlay: when you go from the graphs to another overlay and back, the lines go on instead of coming back in pieces
 - About: "Why I made it" opens Hamed's story on the website
 
 ## 1.46.0
