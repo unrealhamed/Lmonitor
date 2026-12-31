@@ -166,18 +166,18 @@ const PAGES = {
         const tell = ([s, warn]) => { if (s === said) return; const old = say.lastChild, e = $("span", {}, s), first = said === null; said = s; status.classList.toggle("warn", warn); sign.replaceChildren(pic(warn ? '<path d="M12 5v9M12 19h.01"/>' : '<path d="M5 12l5 5 9-10"/>', "0 0 24 24")); if (first || calm) { say.replaceChildren(e); return }
             say.replaceChildren(old, e); const how = {duration: 450, easing: EASE}; e.animate([{transform: "translateY(100%)", opacity: 0}, {}], how); old.animate([{}, {transform: "translateY(-100%)", opacity: 0}], how).onfinish = () => old.remove() }
         const dot = $("i", {className: "dot"}, $("u")), name = $("b", {className: "name cut", style: "display:block"}), sub = $("div", {className: "lbl"}), time = $("b", {className: "end n time"})
-        const fps = $("b", {}, "—"), low = N(), ms = N(), mood = $("span", {className: "smooth"}, T("ok1")), spark = chart("spark", {bare: true, keys: ["fps"], cols: fpsCol, win: () => 60, fill: true, minSpan: 14, bad: 45}), noFps = $("div", {className: "sub"}, T("noFps"))
-        const heroIn = $("div", {className: "hero"}, $("div", {className: "fpsbig"}, fps, $("small", {}, "FPS")), $("div", {className: "meta"}, mood, $("div", {className: "kv"}, $("span", {className: "n"}, "1% Low"), low), $("div", {className: "kv"}, $("span", {className: "n"}, "Frame time"), ms), spark.cv)), hero = link("chart", heroIn, noFps)
+        const fps = $("b", {}, "—"), low = N(), ms = N(), spark = chart("spark", {bare: true, keys: ["fps"], cols: fpsCol, win: () => 60, fill: true, minSpan: 14, bad: 45}), noFps = $("div", {className: "sub"}, T("noFps"))
+        const heroIn = $("div", {className: "hero"}, $("div", {className: "fpsbig"}, fps, $("small", {}, "FPS")), $("div", {className: "meta"}, $("div", {className: "kv"}, $("span", {className: "n"}, "1% Low"), low), $("div", {className: "kv"}, $("span", {className: "n"}, "Frame time"), ms), spark.cv)), lag = lagButton(spark.cv, null, () => toast(T("markOk"), T("markOkS"))); lag.hidden = true; lag.classList.add("lite")      // one tap from the first page: in a game nobody looks for it
         const gauge = k => { const arc = '<path d="M14 58A46 46 0 1 1 106 58"/>', s = pic(arc + arc.replace("<path", '<path pathLength="100"'), "0 0 120 82"), a = s.lastChild, t = N(), u = N(), w = N(), hot = $("span"); a.setAttribute("stroke-dasharray", "0 200")
             t.paint = v => { const c = v === null ? "" : Rules.heat(v, k, light); a.setAttribute("stroke-dasharray", (v === null ? 0 : clamp(v, 0, 100)) + " 200"); a.style.stroke = c || "transparent"; t.style.color = c }
             const e = card($("div", {className: "ttl c-" + k}, $("i"), $("span", {className: "cut"}, T(k))), $("div", {className: "gauge"}, s, $("div", {className: "c"}, t, $("small", {}, hot))), $("div", {className: "mini"}, $("span", {}, T("use")), u), $("div", {className: "mini"}, $("span", {}, T("power")), w)); return {e, t, u, w, hot} }, C = gauge("cpu"), G = gauge("gpu")
         const cell = (k, s) => { const v = N(), e = chip(k === "fans" ? T(k) + " · " + un("rpm") : T(k), v); if (s) v.dataset.s = s; return {e, v} }, ram = cell("ram"), rpm = cell("fans", "fan"), vram = cell("vram"), batt = cell("battery")      // the rest of the PC in one line; the map has its own page
-        const e = [status, link("sess", $("div", {className: "row"}, dot, $("div", {className: "grow"}, name, sub), time)), hero, $("div", {className: "two"}, C.e, G.e), link("map", $("div", {className: "chips four"}, ram.e, vram.e, rpm.e, batt.e)), $("button", {className: "btn", on: () => openGlance(true)}, "▭ " + T("second") + " · " + T("bigNums"))]
+        const e = [status, link("sess", $("div", {className: "row"}, dot, $("div", {className: "grow"}, name, sub), time), heroIn, noFps), lag, $("div", {className: "two"}, C.e, G.e), link("map", $("div", {className: "chips four"}, ram.e, vram.e, rpm.e, batt.e)), $("button", {className: "btn", on: () => openGlance(true)}, "▭ " + T("second") + " · " + T("bigNums"))]
         Object.assign(fps.dataset, {s: "fps"}); low.dataset.s = "low"; ms.dataset.s = "ms"; for (const [q, k] of [[C, "c"], [G, "g"]]) { q.t.dataset.s = k + "t"; q.u.dataset.s = k + "u"; q.w.dataset.s = k + "p" } G.hot.dataset.s = "gh"
         offer(e)
         return {e, charts: [spark], up() {
             const n = now, r = n.rec; if (!sign.parentNode) status.firstChild.replaceWith(sign); tell(Mood.words()); dot.className = "dot" + (r && !r.paused ? " rec" : ""); put(name, n.game ? un(gameName(n.game)) : T("nogame")); put(sub, r ? T(r.paused ? "paused" : "recording") : n.stopped ? T("stopped") : n.game ? "" : T("nogameS")); put(time, r ? clock(r.secs) : "")
-            hero.hidden = !n.game; heroIn.hidden = !n.fps.reads; noFps.hidden = !!n.fps.reads; num(fps, n.fps.now); num(low, n.fps.low); num(ms, n.fps.ms, v => v.toFixed(1) + " ms"); mood.classList.toggle("lag", Mood.lag); put(mood, T(Mood.lag ? "lag1" : "ok1"))
+            heroIn.hidden = !n.game || !n.fps.reads; noFps.hidden = !n.game || !!n.fps.reads; lag.hidden = !r || !n.ctl; num(fps, n.fps.now); num(low, n.fps.low); num(ms, n.fps.ms, v => v.toFixed(1) + " ms"); low.classList.toggle("warm", Mood.lag)
             for (const [q, v, k] of [[C, n.cpu, "cpu"], [G, n.gpu, "gpu"]]) { num(q.t, v.temp, deg); num(q.u, v.use, v => Math.round(v) + "%"); num(q.w, v.pow, v => Math.round(v) + " W"); q.e.classList.toggle("hot", Rules.isHot(v.temp, k)); put(q.hot, known(v.hot) ? un("Hotspot " + deg(v.hot)) : known(v.temp) ? T("of100", "100°") : "") }
             const f = topFan(), b = n.battery, part = (q, there, v, say) => { q.e.hidden = !there; if (there) num(q.v, v, say) }, pct = v => Math.round(v) + "%"; part(ram, true, share(n.ram), pct); part(vram, known(share(n.gpu)), share(n.gpu), pct); part(rpm, f !== null, f, v => v ? Math.round(v) : T("off")); part(batt, !!b, b && b.pct, v => (b.plugged ? "⚡" : "") + pct(v))
         }, beat(dt, t) { breathe(dot, t) }}
@@ -193,9 +193,7 @@ const PAGES = {
         if (!now.rec) return summary()
         const dot = $("i", {className: "dot"}, $("u")), time = $("b", {className: "end n time"}), avg = N("big"), low = N("big"), top_ = N("big"), wait_ = note(T("chartWait")), can = now.ctl, usual = () => last && last.usuals && last.usuals[(now.game || "").toLowerCase()], dash = $("span", {className: "lbl"}), list = $("section", {className: "card", style: "padding:6px 16px"}), rows = new Map(); let sure = 0, flying = 0
         const marks = () => (now.rec ? now.rec.marks : []).filter(m => !flying || m.e < flying - 2).map(m => m.e), C = chart("h180", {keys: ["fps"], cols: fpsCol, win: () => 300, fill: true, minSpan: 20, bad: 45, ref: usual, marks})
-        const lag = $("button", {className: "btn lag", disabled: !can, on: async e => {
-            tick_([30, 40, 30]); const key = e.detail === 0, b = lag.getBoundingClientRect(), x = key ? b.left + b.width / 2 : e.clientX, y = key ? b.top + b.height / 2 : e.clientY; flying = now.t; const fly = fling(x, y, C.cv), ok = order("mark"); await fly; flying = 0; if (await ok) { await tick(true) } else toast(T("markNo")); if (view === V.sess && now.rec) V.sess.up()
-        }}, "⚑ " + T("lag"))
+        const lag = lagButton(C.cv, v => { flying = v }, async () => { await tick(true) }, () => { if (view === V.sess && now.rec) V.sess.up() }); lag.disabled = !can
         const pause = $("button", {className: "btn", on: () => order(now.rec && now.rec.paused ? "resume" : "pause")}), end = $("button", {className: "btn stop", on: () => { if (!sure) { sure = setTimeout(() => { sure = 0; put(end, "■ " + T("end")) }, 3500); put(end, T("endSure")); return } clearTimeout(sure); sure = 0; order("stop"); ended = Date.now() }}, "■ " + T("end"))
         const e = [card($("div", {className: "row"}, dot, $("b", {className: "name cut"}, un(gameName(now.game))), time), $("div", {className: "chips"}, chip(T("avg"), avg), chip(un("1% Low"), low), chip(T("top"), top_))), card($("div", {className: "chhd"}, $("b", {}, "FPS"), dash), C.cv, wait_), lag, note(T(can ? "lagS" : "viewOnly")), list, can ? $("div", {className: "two"}, pause, end) : null, earlier(0)]
         return {e, charts: [C], up() {
@@ -209,7 +207,7 @@ const PAGES = {
     ovl() {
         const can = now.ctl, over = toggle(T("inGame"), T("inGameS"), now.overlay.on, (v, e) => { setOn(e, v); hold = Date.now(); order("overlay", {on: v}) }, !can); let hold = 0
         const {stage, set, fill} = preview(), looks = seg(["minimal", "custom", "card", "graph"].map(k => [k, T(k)]), now.overlay.look, k => { hold = Date.now(); set(k); order("look", {key: k}) }, !can); over.classList.add("first"); set(now.overlay.look)
-        const e = [stage, card(over, $("div", {className: "lbl", style: "margin:4px 0 8px"}, T("look")), looks), can ? null : note(T("viewOnly"))]
+        const e = [stage, card(over, $("div", {className: "lbl", style: "margin:4px 0 8px"}, T("look")), looks), can ? null : note(T("viewOnly")), card($("b", {}, T("second")), $("div", {className: "lbl"}, T("secondS")), $("button", {className: "btn", style: "margin:12px 0 0", on: () => openGlance(true)}, "▭ " + T("bigNums")))]      // the other way to see the numbers in a game
         return {e, up() { fill(); if (Date.now() - hold < 4000) return; setOn(over, now.overlay.on); looks.set(now.overlay.look); set(now.overlay.look) }}
     },
     chart() {
@@ -221,6 +219,11 @@ const PAGES = {
 }
 const EASE = "cubic-bezier(.22,1,.36,1)"
 const breathe = (dot, t) => { const u = dot.firstChild; if (!dot.classList.contains("rec")) return; const k = t % 2200 / 1540; u.style.transform = `scale(${0.4 + 0.85 * Math.min(1, k)})`; u.style.opacity = k >= 1 ? 0 : 0.45 * (1 - k) }
+function lagButton(cv, flying, done, after) {   // "I just had lag": a mark on the session, from Home and from Session
+    const lag = $("button", {className: "btn lag", on: async e => {
+        tick_([30, 40, 30]); const key = e.detail === 0, b = lag.getBoundingClientRect(), x = key ? b.left + b.width / 2 : e.clientX, y = key ? b.top + b.height / 2 : e.clientY; if (flying) flying(now.t); const fly = fling(x, y, cv), ok = order("mark"); await fly; if (flying) flying(0); if (await ok) await done(); else toast(T("markNo")); if (after) after()
+    }}, "⚑ " + T("lag")); return lag
+}
 function fling(x, y, cv) {                      // the flag goes from the finger to its place on the chart
     if (calm || cv.hidden) return Promise.resolve(); const b = cv.getBoundingClientRect(), f = $("span", {className: "flag"}, "⚑"); f.style.left = x - 9 + "px"; f.style.top = y - 14 + "px"; app.append(f)
     return f.animate([{transform: "none", opacity: 1}, {transform: `translate(${b.right - 22 - x + 9}px,${b.top - y + 14}px) scale(.8)`, opacity: 0.15}], {duration: 750, easing: "cubic-bezier(.5,-.35,.3,1)", fill: "forwards"}).finished.catch(() => {}).then(() => f.remove())
