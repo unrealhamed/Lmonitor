@@ -1,5 +1,6 @@
 """All files of one version in one folder: <the main checkout>/_output/Lmonitor X.Y.Z/ (the installer, the forced-update file, the app for Android, the text of the release).
 Called at the end of scripts/build_installer.bat. It only copies: the updater, the tests and the build keep their own paths."""
+import hashlib
 import os
 import shutil
 import subprocess
@@ -23,6 +24,14 @@ def main():
         elif os.path.exists(there):
             os.remove(there)                                             # never one file of an older build beside new ones
         print(("  " if os.path.exists(f) else "  MISSING ") + os.path.basename(f))
+    text, setup = os.path.join(to, f"release-{ver}.md"), os.path.join(to, f"Lmonitor_Setup_{ver}.exe")
+    if os.path.exists(text) and os.path.exists(setup):                   # the text names the sum of exactly this installer
+        with open(setup, "rb") as f:
+            sha = hashlib.sha256(f.read()).hexdigest()
+        with open(text, encoding="utf-8", newline="") as f:
+            s = f.read()
+        with open(text, "w", encoding="utf-8", newline="") as f:
+            f.write(s.replace("@@SHA@@", sha))
     print("All files of this version: " + to)
     return 0 if all(os.path.exists(f) for f in want[:2]) else 1
 
