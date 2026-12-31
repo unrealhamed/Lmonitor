@@ -1550,6 +1550,8 @@ var strings = {
     "A file of Lmonitor is missing": "یک فایل Lmonitor سر جایش نیست",
     "LmonitorCore.exe is not in Lmonitor's folder. An antivirus program may have taken it away. Allow Lmonitor there, then install it again.": "LmonitorCore.exe در پوشه‌ی Lmonitor نیست. شاید آنتی‌ویروس آن را برداشته است. آنجا به Lmonitor اجازه بده و دوباره نصبش کن.",
     "It does not start": "شروع نمی‌شود",
+    "A program on this PC blocks the phone": "یک برنامه روی این کامپیوتر راه گوشی را بسته",
+    "Most often it is a VPN that closes the home network. In the VPN's settings turn on \"Allow LAN traffic\", or turn the VPN off. It then goes on by itself.": "بیشتر وقت‌ها یک VPN است که راه شبکه‌ی خانه را می‌بندد. در تنظیمات VPN گزینه‌ی «Allow LAN traffic» را روشن کن، یا VPN را خاموش کن. بعد خودش ادامه می‌دهد.",
     "Something on this PC holds it back, maybe an antivirus or firewall program. Start Lmonitor again. If that does not help, restart the PC.": "چیزی در این کامپیوتر جلویش را گرفته است، شاید آنتی‌ویروس یا فایروال. Lmonitor را دوباره شروع کن. اگر درست نشد، کامپیوتر را یک بار خاموش و روشن کن.",
     "Start again": "شروع دوباره",
     "A phone is connected": "یک گوشی وصل است",

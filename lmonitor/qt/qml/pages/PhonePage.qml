@@ -12,7 +12,7 @@ Item {
     readonly property var link: backend.phone
     readonly property var st: link.state
     readonly property bool on: s.phone_on === true
-    readonly property bool ready: on && st.here === true && st.state === "on"
+    readonly property bool ready: on && st.here === true && st.state === "on" && st.why !== "blocked"
     readonly property bool code: ready && !!st.code
     property bool iphone: false
     // the first phone: the code is there at once. Later only when asked for, so that nobody is let in by a page that was only opened to look
@@ -57,16 +57,17 @@ Item {
                               readonly property string why: page.st.why || ""          // never an endless "One moment...": phonelink.py
                               readonly property bool wait: page.st.here === true && !why && (page.st.state === "off" || page.st.state === "start")
                               icon: page.ready ? "check" : wait ? "refresh" : "alert"; iconTint: page.ready ? Tokens.goodText : wait ? "transparent" : Tokens.warnText; noteLines: 6
-                              title: why === "missing" ? "A file of Lmonitor is missing" : why === "late" ? "It does not start" : !page.st.here ? "The part of Lmonitor beside the clock is not running" : page.ready ? (page.st.live > 0 ? "A phone is connected" : "Ready") : wait ? "One moment..."
+                              title: why === "missing" ? "A file of Lmonitor is missing" : why === "late" ? "It does not start" : why === "blocked" ? "A program on this PC blocks the phone" : !page.st.here ? "The part of Lmonitor beside the clock is not running" : page.ready ? (page.st.live > 0 ? "A phone is connected" : "Ready") : wait ? "One moment..."
                                      : page.st.state === "public" ? "Off, because this network is public" : page.st.state === "busy" ? "It could not start" : "No Wi-Fi or network cable"
                               note: why === "missing" ? "LmonitorCore.exe is not in Lmonitor's folder. An antivirus program may have taken it away. Allow Lmonitor there, then install it again."
                                     : why === "late" ? "Something on this PC holds it back, maybe an antivirus or firewall program. Start Lmonitor again. If that does not help, restart the PC."
+                                    : why === "blocked" ? "Most often it is a VPN that closes the home network. In the VPN's settings turn on \"Allow LAN traffic\", or turn the VPN off. It then goes on by itself."
                                     : !page.st.here ? "The phone needs it. Start Lmonitor again. If this comes back, an antivirus program may be blocking LmonitorCore.exe." : page.ready ? (page.st.net ? Tr.t("Network:") + " \u2068" + page.st.net + "\u2069" : "Only phones on the same network can connect.") : wait ? ""
                                     : page.st.state === "public" ? "Windows calls this network \"public\", like the Wi-Fi of a café, so Lmonitor stays closed there. Is it your home network? Then choose \"Private network\" in Windows and it starts by itself."
                                     : page.st.state === "busy" ? "Another program uses the ports it needs. Restart the PC and try again." : "Connect the PC to the network your phone uses. It starts by itself."
                               // one button, not one for each case: a hidden one kept its place at the edge
                               Pill { objectName: "phoneAgain"; readonly property string why: page.st.why || ""; readonly property bool net: !why && page.st.state === "public"
-                                     visible: page.on && (net || why !== ""); small: true; label: why === "" ? "Open network settings" : why === "missing" ? "Open the download page" : "Start again"
+                                     visible: page.on && (net || why !== "") && why !== "blocked"; small: true; label: why === "" ? "Open network settings" : why === "missing" ? "Open the download page" : "Start again"
                                      onClicked: net ? page.link.openNetwork() : why === "missing" ? page.link.openDownload() : page.link.startAgain() } }
                 }
                 Column {

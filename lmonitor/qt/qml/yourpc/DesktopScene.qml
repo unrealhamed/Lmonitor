@@ -466,7 +466,7 @@ Item {
         property var dd: ({})
         readonly property var dl: sc.driveLive(dd)
         tone: Tokens.ypWarm; key: dd.kind ? F.drivePart(dd) : ""
-        name: Tr.t(F.driveLabel(dd.kind)) + (dd.letters && dd.letters.length ? "  " + dd.letters[0] : "")
+        name: Tr.t(F.driveLabel(dd.kind)) + (dd.letters && dd.letters.length ? " " + dd.letters[0] : "")
         value: F.deg(dl.temp); valueColor: Tokens.ypTemp(dl.temp, "drive")
         sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
     }

@@ -88,11 +88,12 @@ struct Phone {
         static const char* w[] = {"off", "on", "public", "nonet", "busy", "start"}; in_addr a; a.s_addr = ip; char u[240]; utf8(netName, u, sizeof u); Buf b; b.f("{\"state\": \"%s\", \"step\": \"%s\", \"ip\": \"%s\", \"port\": %d, \"until\": %.0f, \"reached\": %s, \"net\": ", w[state], state == START ? step : "", ip ? inet_ntoa(a) : "", port, until, reached ? "true" : "false"); b.str(u); b.add(", \"phones\": [");
         for (int i = 0; i < nd; ++i) { char d[17]; hex(dev[i].id, 8, d); b.f("%s{\"id\": \"%s\", \"added\": %.0f, \"seen\": %.0f, \"live\": %s, \"name\": ", i ? ", " : "", d, dev[i].added, dev[i].seen, dev[i].live ? "true" : "false"); b.str(dev[i].name); b.add("}"); } b.add("]}"); wchar_t p[MAX_PATH]; write_whole(file(L"phone_state.json", p), b); b.free_();
     }
+    bool forget(const BYTE* d) { for (int i = 0; i < nd; ++i) if (!memcmp(dev[i].id, d, 8)) { memmove(dev + i, dev + i + 1, sizeof(Dev) * (nd - i - 1)); --nd; for (auto& c : con) if (c.s && c.hold && !memcmp(c.hid, d, 8)) drop(c); return true; } return false; }
     void at(const char* s) { step = s; if (state == START) tell(); }      // while it starts: what it is busy with. If that never ends, the window knows where (phonelink.py)
     void orders() {                             // what the window asks for: {"pair": hex, "until": s} or {"revoke": id}; read once and gone
         wchar_t p[MAX_PATH]; char* t = load(file(L"phone_ask.json", p)); if (!t) return; DeleteFileW(p); Json j{Json::ws(t)}; char k[65];
         if (text_of(j.get("pair"), k, 65) && unhex(k, pair, 32)) { until = fmin(j.get("until").num(0), epoch() + 300); reached = false; }
-        if (text_of(j.get("revoke"), k, 17)) { BYTE d[8]; if (unhex(k, d, 8)) for (int i = 0; i < nd; ++i) if (!memcmp(dev[i].id, d, 8)) { memmove(dev + i, dev + i + 1, sizeof(Dev) * (nd - i - 1)); --nd; keep(); for (auto& c : con) if (c.s && c.hold && !memcmp(c.hid, d, 8)) drop(c); break; } }
+        if (text_of(j.get("revoke"), k, 17)) { BYTE d[8]; if (unhex(k, d, 8) && forget(d)) keep(); }
         SecureZeroMemory(t, strlen(t)); free(t);
     }
 
@@ -164,6 +165,7 @@ struct Phone {
         if (n > 9 && *p == 'P') {               // a phone with the QR code's secret
             if (e >= until || !open_(p + 1, n - 1, pair, in)) { in.free_(); answer(c, "403 Forbidden", "text/plain", e >= until ? "old" : "no", e >= until ? 3 : 2); return; }
             Json j{Json::ws(in.p)}; char r[40], w[40]; text_of(j.get("r"), r, 40); text_of(j.get("name"), w, 40);
+            j.get("was").each([&](Json i) { char h[17]; BYTE d[8]; if (text_of(i, h, 17) && unhex(h, d, 8)) forget(d); });      // the same phone scans again: its old entry goes, it is not a second phone
             if (nd == MOST) { b.f("{\"r\": \"%s\", \"full\": true}", r); sealed(c, b, pair); }
             else { until = 0; Dev x = {}; randombytes(x.id, 8); randombytes(x.key, 32); strcpy(x.name, *w ? w : "Phone"); x.added = x.seen = e; fresh(x); char d[17], k[65]; hex(x.id, 8, d); hex(x.key, 32, k); b.f("{\"r\": \"%s\", \"id\": \"%s\", \"key\": \"%s\"}", r, d, k); sealed(c, b, pair); SecureZeroMemory(pair, 32); dev[nd++] = x; keep(); tell(); }      // used: gone
             SecureZeroMemory(b.p, b.n); b.free_(); in.free_(); return;

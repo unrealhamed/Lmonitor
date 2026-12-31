@@ -22,6 +22,7 @@ const Shell = window.Shell = {
     get pc() { return this.pcs.find(p => p.k === this.at) || null },
     called(p) { return p ? p.name || p.pc || "PC" : "PC" },
     keep() { LmNative.keep(JSON.stringify(this.pcs)) },
+    ids() { return this.pcs.map(p => p.k.slice(0, 16)) },
     get model() { return (this.info.model || "Android").replace(/[^\w .()-]/g, "").slice(0, 36) || "Android" },
 
     // ---- the start
@@ -51,13 +52,13 @@ const Shell = window.Shell = {
         this.got_ = true; tick_([20, 40, 20]); this.camera.classList.add("hit"); this.closeCam(); this.base = `http://${m[1]}:${m[2]}`; full(T("pairing"), "", "", true)
         try {
             const k = await Link.pair(m[3]); let a = await Link.ask("now"); for (let i = 0; i < 8 && !a.now; ++i) { await new Promise(r => setTimeout(r, 400)); a = await Link.ask("now") }      // the PC starts to read when the first phone comes
-            const n = a.now || {}, was = this.pcs.find(p => p.ip === m[1] && p.port === +m[2] || n.pc && p.pc === n.pc), p = {k, ip: m[1], port: +m[2], pc: n.pc || "PC", name: was ? was.name : "", emoji: was ? was.emoji : "🖥️"}
-            this.pcs = this.pcs.filter(q => q !== was).concat(p); this.keep(); this.at = k; store.set("at", k); store.set("intro", true); if (a.now) { now = n; dress(); this.alerts(); if (this.other(n)) return } this.named(p, true)
+            const n = a.now || {}, was = this.pcs.find(p => n.pc ? p.pc === n.pc : p.ip === m[1] && p.port === +m[2]), known_ = was || store.get("names", {})[n.pc], p = {k, ip: m[1], port: +m[2], pc: n.pc || "PC", name: known_ ? known_.name : "", emoji: known_ ? known_.emoji : "🖥️"}
+            this.pcs = this.pcs.filter(q => q !== was).concat(p); this.keep(); this.at = k; store.set("at", k); store.set("intro", true); if (a.now) { now = n; dress(); this.alerts(); if (this.other(n)) return } if (known_) this.enter(p); else this.named(p, true)      // a PC it knows: its name and emoji stay
         } catch (e) { const w = e.message, back = $("button", {className: "btn pri", on: () => this.scan()}, T("tryAgain")); full.is = ""; full(...(w === "full" ? [T("full"), T("fullS")] : w === "old" || w === "no" ? [T("old"), T("oldS")] : w === "away" || w === "vpn" ? [T(w), T(w + "S")] : [T("lost"), T("lostS")]), "", false, back, this.pcs.length ? this.mine() : null); this.screen = "failed" }
     },
     named(p, first) {
         const field = $("input", {className: "field", value: this.called(p), maxLength: 24, "aria-label": T("nameT"), dir: "auto"}), emo = $("div", {className: "emo"}, ["🖥️", "🔥", "💻", "🎮", "⚡", "🌙"].map(c => $("button", {"aria-label": c, "aria-pressed": String(p.emoji === c), on: e => { p.emoji = c; for (const b of emo.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)) }}, c)))
-        const ok = async () => { const v = field.value.trim(); p.name = v === p.pc ? "" : v; this.keep(); if (!first) return this.list(); if (!this.notesOn && LmMask()) LmNative.askNotes(); this.enter(p) }; let sure = 0; field.onkeydown = e => { if (e.key === "Enter") field.blur() }
+        const ok = async () => { const v = field.value.trim(); p.name = v === p.pc ? "" : v; this.keep(); store.set("names", Object.assign(store.get("names", {}), {[p.pc]: {name: p.name, emoji: p.emoji}})); if (!first) return this.list(); if (!this.notesOn && LmMask()) LmNative.askNotes(); this.enter(p) }; let sure = 0; field.onkeydown = e => { if (e.key === "Enter") field.blur() }
         this.show("named", "", first ? $("div", {className: "okc"}, pic('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "0 0 24 24")) : null, first ? $("div", {className: "ctr"}, $("h1", {}, T("okT")), $("p", {}, T("okS", p.pc))) : $("h1", {}, un(this.called(p))), $("div", {className: "gl"}, T("nameT")), field, $("div", {className: "gl"}, T("emoT")), emo, $("div", {className: "grow"}),
             first ? null : $("button", {className: "btn stop", on: e => { if (!sure) { sure = 1; put(e.currentTarget, T("forgetSure")); return } this.pcs = this.pcs.filter(q => q !== p); this.keep(); this.pcs.length ? this.list() : this.welcome() }}, T("forget")), $("button", {className: "btn pri", on: ok}, T(first ? "goOn" : "done")))
     },
@@ -69,9 +70,10 @@ const Shell = window.Shell = {
     },
     seen(k, j) { const r = this.screen === "list" && this.rows.get(k); if (!r) return; const o = j && JSON.parse(j); r.d.classList.toggle("yes", !!o); put(r.s, !o ? T("isOff") : o.game ? T("playing", o.game.replace(/\.exe$/i, "")) + (known(o.fps) ? " · " + un(Math.round(o.fps) + " FPS") : "") : T("isOn")) },
     lost() {                                    // it does not answer: once it is looked for at other addresses of this Wi-Fi, for routers that give new ones
-        if (this.why === "vpn" || this.why === "away") return full(T(this.why), T(this.why + "S"), "", true, this.mine()); full(T("lost"), T("lostS"), T(this.looked === this.at ? "lostN" : "findT"), true, this.mine()); if (this.looked !== this.at) { this.looked = this.at; LmNative.find(this.at) }
+        if (this.why === "vpn" || this.why === "away") return full(T(this.why), T(this.why + "S"), "", true, this.mine()); this.seek(); full(T("lost"), T("lostS"), T("findT"), true, lostHelp(), this.mine()); const n = app.querySelector(".full .note"); if (n) put(n, T(this.seeking ? "findT" : "lostN"))
     },
-    found(k, base) { const p = this.pcs.find(q => q.k === k), m = base && /^http:\/\/([\d.]+):(\d+)$/.exec(base); if (p && m) { p.ip = m[1]; p.port = +m[2]; this.keep(); if (this.at === k && !this.screen) this.base = base } },
+    seek() { if (this.seeking || this.looked === this.at && Date.now() - this.lookedAt < 90000) return; this.seeking = this.looked = this.at; this.lookedAt = Date.now(); LmNative.find(this.at) },
+    found(k, base) { this.seeking = null; const p = this.pcs.find(q => q.k === k), m = base && /^http:\/\/([\d.]+):(\d+)$/.exec(base); if (p && m) { p.ip = m[1]; p.port = +m[2]; this.keep(); if (this.at === k && !this.screen) this.base = base } },
     removed() { this.pcs = this.pcs.filter(p => p.k !== this.at); this.keep(); busy = false; this.tellArmed(false); full(T("removed"), T("removedS"), "", false, $("button", {className: "btn pri", on: () => this.scan()}, "📷 " + T("scanQ")), this.pcs.length ? this.mine() : null); this.screen = "failed" },
 
     // ---- one version for both

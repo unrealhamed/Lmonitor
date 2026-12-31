@@ -9,7 +9,7 @@ DLabel {
     property bool mine: true
     property var dot: [0, 0]                // on the picture
     readonly property bool wanted: mine && op.up
-    lx: 596; room: op.scene.tagRoom; delay: i * 110; ly: op.ys[i]; px: dot[0]; py: dot[1]
+    lx: 596; room: op.scene.tagRoom; delay: i * 110; ly: op.row[i]; px: dot[0]; py: op.laid.py[i]
     opacity: op.rig.hot < 0 || op.rig.hot === op.of[i] ? 1 : 0.4
     Behavior on opacity { NumberAnimation { duration: Motion.ms(180) } }
     onWantedChanged: wanted ? show() : hide()

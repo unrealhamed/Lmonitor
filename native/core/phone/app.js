@@ -34,7 +34,7 @@ const Link = {
     },
     take(k) { if (!/^[0-9a-f]{80}$/.test(k || "")) return false; this.id = un16(k.slice(0, 16)); this.key = un16(k.slice(16)); this.sid = null; if (window.Shell) return true; store.set("k", k); try { history.replaceState(null, "", "/#k=" + k) } catch (_) {} return true },
     async pair(secret) {
-        const key = un16(secret), r = to16(nacl.randomBytes(8)), a = await this.post(join(enc.encode("P"), seal({r, name: phoneName()}, key)), key)
+        const key = un16(secret), r = to16(nacl.randomBytes(8)), a = await this.post(join(enc.encode("P"), seal({r, name: phoneName(), was: window.Shell ? Shell.ids() : [store.get("k", "").slice(0, 16)].filter(Boolean)}, key)), key)
         if (a.r !== r) throw new Error("seal"); if (a.full) throw new Error("full"); this.take(a.id + a.key); return a.id + a.key
     },
     send(o) { return this.post(join(enc.encode("D"), this.id, seal(o, this.key)), this.key) },
@@ -307,6 +307,7 @@ function go(k) {
     if (calm) A.hidden = true; else { A.classList.add("out"); B.animate([{transform: `translateX(${way * 36}px) scale(.985)`, opacity: 0}, {}], {duration: 380, easing: EASE}); A.animate([{}, {transform: `translateX(${-way * 36}px) scale(.985)`, opacity: 0}], {duration: 220, easing: "ease-in", fill: "forwards"}).onfinish = a => { A.hidden = true; A.classList.remove("out"); a.target.cancel() } }
     if (k === "sess") want("last"); poke()
 }
+const lostHelp = () => $("section", {className: "card list help"}, [["🖥️", "ask1", "ask1S"], ["📶", "ask2", "ask2S"], ["🔒", "ask3", "ask3S"]].map(([e, t, m]) => $("div", {className: "li"}, $("span", {className: "em"}, e), $("div", {className: "grow"}, $("b", {}, T(t)), $("small", {}, T(m))))))      // what is in the way most often
 function full(title, text, note_, spin, ...more) { if (full.is === title + text && app.querySelector(".full")) return; full.is = title + text; if (glance) closeGlance(); for (const k in V) drop(k); view = pcMap = bar = null; const v = Awake.v; app.className = ""; app.replaceChildren($("div", {className: "full"}, $("img", {src: "/icon.png", alt: ""}), $("h1", {}, title), text ? $("p", {}, text) : null, note_ ? $("p", {className: "note"}, note_) : null, spin ? $("div", {className: "wait"}) : null, ...more)); if (v) app.append(v) }
 async function order(c, more) { try { const a = await Link.ask(c, more); if (a.no) { toast(T("viewOnly")); return false } setTimeout(() => tick(true), 250); return !!a.ok } catch (_) { return false } }
 const again = {}                                // when to ask once more for what the PC could not make
@@ -329,7 +330,7 @@ async function tick(soon) {
         }
     } catch (e) {
         if (dead) { busy = false; return }      // another screen is there since
-        if (e.message === "no") { dead = true; if (window.Shell) return Shell.removed(); store.drop("k"); try { history.replaceState(null, "", "/") } catch (_) {} full(T("removed"), T("removedS")) } else if (++bad >= 2) { Link.sid = null; if (now) offline(true); else if (window.Shell) Shell.lost(); else full(T("lost"), T("lostS"), T("lostN"), true) } else if (bar) bar.conn.classList.add("off")
+        if (e.message === "no") { dead = true; if (window.Shell) return Shell.removed(); store.drop("k"); try { history.replaceState(null, "", "/") } catch (_) {} full(T("removed"), T("removedS")) } else if (++bad >= 2) { Link.sid = null; if (now && bad > 14 && !glance) now = null; if (now) { offline(true); if (window.Shell && bad > 5) Shell.seek() } else if (window.Shell) Shell.lost(); else full(T("lost"), T("lostS"), T("lostN"), true, lostHelp()) } else if (bar) bar.conn.classList.add("off")
     }
     busy = false; if (!bad && bar) bar.conn.classList.remove("off"); if (!dead) timer = setTimeout(tick, bad ? bad < 2 ? 600 : 2000 : wait * 1000)
 }

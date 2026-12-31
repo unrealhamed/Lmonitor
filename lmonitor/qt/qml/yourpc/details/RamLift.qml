@@ -112,13 +112,13 @@ Opened {
     readonly property var none: ({name: "", gb: null})
     readonly property bool play: by.length > 0 && by[0].game === true
     words: [
-        LiftTag { op: ra; i: 0; mine: ra.by.length > 0; dot: ra.spot(ra.seg[0] * 0.92, -3); name: ra.play ? "Game" : (ra.by[0] || ra.none).name; value: F.gb((ra.by[0] || ra.none).gb); valueColor: ra.cols[0]
+        LiftTag { op: ra; i: 0; mine: ra.by.length > 0; dot: ra.spot(ra.seg[0] * 0.92, -4.5); name: ra.play ? "Game" : (ra.by[0] || ra.none).name; value: F.gb((ra.by[0] || ra.none).gb); valueColor: ra.cols[0]
                   sub: ra.play ? ra.by[0].name : Tr.t("Uses the most RAM now") },
-        LiftTag { op: ra; i: 1; mine: ra.by.length > 1; dot: ra.spot(ra.seg[0] + ra.seg[1] * 0.6, 0); name: (ra.by[1] || ra.none).name; value: F.gb((ra.by[1] || ra.none).gb); valueColor: ra.cols[1]
+        LiftTag { op: ra; i: 1; mine: ra.by.length > 1; dot: ra.spot(ra.seg[0] + ra.seg[1] * 0.6, -1.5); name: (ra.by[1] || ra.none).name; value: F.gb((ra.by[1] || ra.none).gb); valueColor: ra.cols[1]
                   sub: Tr.t(ra.play ? "The biggest other program" : "The second biggest") },
-        LiftTag { op: ra; i: 2; dot: ra.spot(ra.seg[0] + ra.seg[1] + ra.seg[2] * 0.6 - (ra.by.length ? 0 : ra.seg[0] * 0.3), 3); name: ra.by.length ? "The rest" : "In use"; value: ra.lv.ram ? F.gb(ra.by.length ? ra.seg[2] : ra.used) : F.DASH
+        LiftTag { op: ra; i: 2; dot: ra.spot(ra.seg[0] + ra.seg[1] + ra.seg[2] * 0.6 - (ra.by.length ? 0 : ra.seg[0] * 0.3), 1.5); name: ra.by.length ? "The rest" : "In use"; value: ra.lv.ram ? F.gb(ra.by.length ? ra.seg[2] : ra.used) : F.DASH
                   valueColor: ra.by.length ? Tokens.ram : ra.full; sub: ra.by.length ? Tr.t("Windows and small programs") : "" },
-        LiftTag { op: ra; i: 3; dot: ra.spot(ra.used + ra.free * 0.75, 0); name: "Free"; value: ra.lv.ram ? F.gb(ra.free) : F.DASH; valueColor: Tokens.memTone(ra.total ? ra.used / ra.total : 0, Tokens.ypText)
+        LiftTag { op: ra; i: 3; dot: ra.spot(ra.used + ra.free * 0.75, 4.5); name: "Free"; value: ra.lv.ram ? F.gb(ra.free) : F.DASH; valueColor: Tokens.memTone(ra.total ? ra.used / ra.total : 0, Tokens.ypText)
                   sub: !ra.total ? "" : Tr.t(ra.used / ra.total >= Tokens.memLimits[1] ? "Little room is left" : "There is enough room") },
         LiftTag { op: ra; i: 4; dot: ra.laptop ? ra.at(4, ra.box[0] + 108, ra.box[1] + 34, 0) : ra.at(4, ra.scene.slotX(ra.scene.slots - 1) + 8, 190, 3); name: "RAM slots"
                   value: Tr.line(ra.spots.length + " / " + ra.scene.slots + Tr.t(" used"))

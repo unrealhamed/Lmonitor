@@ -113,6 +113,15 @@ def flow(d, out):
         say("back into the PC", d.until("!!now && !!view", 10))
         d.open(True)
         say("closed and opened: it connects by itself", d.until("!!now && !!view", 12))
+        d.js("Shell.list(); 1")
+        d.js("Shell.scan()")
+        time.sleep(1)
+        for turn in (0, 4, -7):
+            d.js("LmNative.proof(%s)" % json.dumps(qr(pc.code(), turn)))
+            if d.until("Shell.screen !== 'scan'", 4):
+                break
+        say("the same PC scanned again: its name and emoji stay, nothing is asked", d.until("!!now && !!view && !Shell.screen", 12) and d.js("Shell.called(Shell.pc) + Shell.pc.emoji + Shell.pcs.length") == "Gaming room🔥1", d.js("Shell.screen + JSON.stringify(Shell.pcs.map(p => [p.name, p.emoji, p.pc]))"))
+        say("... and the PC has one phone, not two", len(pc.state()["phones"]) == 1, pc.state()["phones"])
     finally:
         pc.end()
 
@@ -128,6 +137,12 @@ def off(d, out):
         say("a public network: nothing answers, the page says so", d.until("app.classList.contains('offline')", 15))
         pc.say("phone_net.txt", {"net": "private"})
         say("home again: it goes on by itself", d.until("!app.classList.contains('offline') && !bad", 15))
+        pc.say("phone_net.txt", {"net": "public"})      # as with a VPN on the PC that closes the home network, for longer
+        say("it does not answer for long: the page says what may be in the way, the VPN too", d.until("app.textContent.includes(T('ask3'))", 90))
+        d.shot(os.path.join(out, "lost.png"))
+        say("... and the search for its new address ends, in words", d.until("document.querySelector('.full .note').textContent === T('lostN')", 40))
+        pc.say("phone_net.txt", {"net": "private"})
+        say("the way is open again: it goes on by itself", d.until("!!now && !!view && !bad", 20))
         pc.say("phone_ask.json", {"revoke": pc.state()["phones"][0]["id"]})
         say("access taken away: said, and gone from the list", d.until("Shell.screen === 'failed' && !Shell.pcs.length && app.textContent.includes(T('removed'))", 12))
     finally:

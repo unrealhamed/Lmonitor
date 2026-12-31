@@ -162,6 +162,17 @@ tell(state="on", ip="10.0.0.2", port=47600); link.look(); assert link.state["why
 tell(state="start", step="network"); link.look(); assert link.state["why"] == "", link.state       # a new wait counts from its own beginning
 """, "--window")
 
+    def test_a_vpn_that_closes_the_home_network_is_named(self):
+        """A VPN that does not allow LAN traffic kept the phone away, and both sides only said "does not answer"."""
+        self.page("""
+assert phonelink.closed("127.0.0.1") is False and phonelink.closed("10.255.255.9") is False
+phonelink.closed = lambda ip: True; tell(state="on", ip="192.168.1.7", port=47600)
+link.look(); time.sleep(.2); link.look(); assert link.state["why"] == "blocked", link.state
+tell(state="on", ip="192.168.1.7", port=47600, phones=[{"id": "1", "live": True}]); link.look(); assert link.state["why"] == "", link.state      # a phone is there: nothing is in the way
+phonelink.closed = lambda ip: False; tell(state="on", ip="192.168.1.7", port=47600); link.look(); time.sleep(.2); link.look(); assert link.state["why"] == "", link.state
+""", "--window")
+        self.assertIn("Allow LAN traffic", rd("native", "core", "phone", "words.js"))
+
     def test_a_name_cut_in_the_middle_of_a_letter(self):
         self.page("""
 open(os.path.join(Paths.CFG_DIR, "phone_state.json"), "wb").write(b'{"state": "on", "ip": "10.0.0.2", "port": 47600, "net": "\\xda\\xaf\\xd9", "phones": []}')

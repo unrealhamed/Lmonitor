@@ -41,5 +41,12 @@
  ["Settings and pages that fail in the real window", "settings", "every setting changed"],
  ["The QR code was mirrored in Persian", "pictures", "the QR codes are whole"],
  ["The app on the phone said at once that the PC does not answer while a VPN was on", "android", "VPN on: it pairs all the same"],
- ["The Phone page stayed at \"One moment...\" for ever when the core did not run or did not answer", "unit", "test_phase130.py"]
+ ["The Phone page stayed at \"One moment...\" for ever when the core did not run or did not answer", "unit", "test_phase130.py"],
+ ["A VPN on the PC closed the way to the phone, and nobody said so", "unit", "test_phase130.py"],
+ ["Scanning a known PC again asked for its name and emoji again", "android", "known PC scanned again"],
+ ["\"Looking for its new address\" on the phone never ended", "android", "search ends"],
+ ["A phone that scanned again was two phones on the PC", "unit", "test_phase130.py"],
+ ["Lines of the map crossed each other, parts lay outside the laptop (3 models)", "unit", "test_phase134"],
+ ["The warm air on the map changed its colour all the time", "unit", "test_phase134"],
+ ["A part had one temperature in the panel and another one on the map", "unit", "test_phase134"]
 ]

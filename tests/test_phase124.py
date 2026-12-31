@@ -144,7 +144,7 @@ call("still", False)
 call("set", 0.6)
 a_, b_, c_ = call("temp", 60), call("temp", 80), call("temp", 60)
 chk("a jump of the temperature is followed softly", sum(abs(x - y) for x, y in zip(rgb(a_), rgb(b_))) < sum(abs(x - y) for x, y in zip(rgb(a_), rgb(call("heat", 80, 30)))))
-for _ in range(15): z_ = call("temp", 86)
+for _ in range(90): z_ = call("temp", 86); call("run", 8, 1 / 48)          # 1.46.0: slowly, so that a jumping processor does not change the colour all the time
 chk("... and reached after some readings", sum(abs(x - y) for x, y in zip(rgb(z_), rgb(call("heat", 86, 30)))) < 40)
 
 lap, des, pal = read("yourpc", "LaptopScene.qml"), read("yourpc", "DesktopScene.qml"), read("yourpc", "parts", "Wind.qml")

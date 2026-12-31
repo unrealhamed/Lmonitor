@@ -188,7 +188,7 @@ def driver(app, engine, win, _ctl):
                     on["app"] = "data:image/png;base64," + base64.b64encode(Qr.png("http://192.168.1.20:47600/app")).decode()
                     S("phone_on", True)
                     for q, st in (("on", on), ("code", dict(on, code=png, left=287)), ("iphone", dict(on, code=png, left=287)), ("slow", dict(on, code=png, left=231, slow=True, phones=[], live=0)), ("public", dict(on, state="public", phones=[], live=0)),
-                                  ("alone", {"why": "alone"}), ("missing", {"why": "missing"}), ("late", {"here": True, "why": "late"})):
+                                  ("alone", {"why": "alone"}), ("missing", {"why": "missing"}), ("late", {"here": True, "why": "late"}), ("blocked", {"here": True, "why": "blocked", "state": "on"})):
                         PHONE.clear(); PHONE.update(st); br.phone.look(); js("content.item.iphone = %s; 1" % str(q == "iphone").lower()); yield 500; yield from snap("%s_phone_%s" % (p, q))
                     PHONE.clear(); S("phone_on", False)
                 if n == "overlay":

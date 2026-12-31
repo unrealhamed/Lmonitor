@@ -36,6 +36,9 @@ Item {
     readonly property var hw: page ? page.hw : ({})
     readonly property var yp: page && page.yp ? page.yp : ({})
     readonly property bool laptop: page ? page.laptop : false
+    // the newest readings, the same as beside the parts on the map (1.46.0: they stood a second apart, and one part had two temperatures)
+    readonly property var cpuN: F.over(yp.cpu, Clock.live.now, {use: "c_use", temp: "c_temp", power: "c_pow", clock: "c_clk"})
+    readonly property var gpuN: F.over(yp.gpu, Clock.live.now, {use: "g_use", temp: "g_temp", hot: "g_hot", power: "g_pow", clock: "g_clk"})
 
     readonly property string cpuTitle: F.cpuModel(hw.cpu) || Tr.t("Processor")
     function stat(label, value, color) { return {label: label, value: value, color: color || Tokens.ypText} }
@@ -55,7 +58,7 @@ Item {
     }
 
     function content(p) {
-        var cpu = yp.cpu || {}, gpu = yp.gpu || {}, ram = yp.ram, bat = yp.battery, fans = page ? page.fanSpeeds : []
+        var cpu = cpuN, gpu = gpuN, ram = yp.ram, bat = yp.battery, fans = page ? page.fanSpeeds : []
         var G = hw.gpu || {}, C = hw.cpu || {}
         if (p === "pipes" && !laptop) {                     // a desktop's own cooler for the processor
             var chs = (yp.fan_channels || []).filter(function (c) { return c.confirmed && !c.dup_of && /pump|aio|liquid|water/i.test(c.name || "") })

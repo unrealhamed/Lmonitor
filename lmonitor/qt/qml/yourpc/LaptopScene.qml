@@ -321,6 +321,7 @@ Item {
         // ---- an empty 2.5" bay (the family has one, the drive in use is an M.2 one)
         Rectangle {
             visible: !!sc.lay.bay && !sc.bayDrive && !sc.drives.some(function (d) { return F.drivePart(d) === "drive" })   // an unknown drive may be in it
+                     && !(sc.m2Drives.length && sc.stickR[0] < sc.bayR[0] + sc.bayR[2] && sc.stickR[0] + 100 > sc.bayR[0] && sc.stickR[1] < sc.bayR[1] + sc.bayR[3] && sc.stickR[1] + sc.stickR[3] > sc.bayR[1])      // nor one drawn over another
             x: sc.bayR[0]; y: sc.bayR[1]; width: sc.bayR[2]; height: sc.bayR[3]; radius: 5
             color: "transparent"; border.width: 1; border.color: Tokens.ypEdge; opacity: 0.45
             Text { anchors.centerIn: parent; text: Tr.t("Empty 2.5\" bay"); color: Tokens.ypSub
@@ -547,14 +548,18 @@ Item {
         readonly property real pitch: tight ? (sc.cs[3] - 46) / 6 : 62
         readonly property var want: [0, 1, 2, 3, 4, 5, 6].map(function (i) { return y0 + i * pitch })
         readonly property var ly: D.spread(want, Math.min(58, pitch), 40, 440)
-        // 1.40.2: each label takes the slot that fits the height of its part (a battery by the hinge gets a top
-        // slot), so the leader lines never cross; heights are compared in steps of 60 (the cooling labels keep their place among near ones)
-        readonly property var pys: [g.finR ? g.finR[1] + g.finR[3] - 4 : 0, sc.neutral ? 80 : g.fanEdge[1],
-                                    sc.cpuR[1] + sc.cpuR[3] * 0.12, sc.gpuR[1] + sc.gpuR[3] - 6,
-                                    sc.driveR[1] + Math.min(8, sc.driveR[3] / 2), sc.lay.ram[1] + 34, sc.batR[1] + sc.batR[3] - 26]
-        readonly property var slot: { var o = [0, 1, 2, 3, 4, 5, 6], k = g.pys.map(function (y) { return Math.round(y / 60) })
-                                      o.sort(function (a, b) { return k[a] - k[b] || (a > 1 && b > 1 ? g.pys[a] - g.pys[b] : 0) || a - b })
-                                      var r = []; for (var i = 0; i < 7; ++i) r[o[i]] = g.ly[i]; return r }
+        // each label takes the slot that fits the height of its part (a battery by the hinge gets a top slot). Strictly in that
+        // order, so the leader lines never cross (1.46.0: heights were compared in steps of 60, and near ones could cross)
+        // (a label that is not there takes none; two parts at the same height: their lines start a little apart, still on the parts)
+        readonly property var pys: { var no = 1e4, y = [g.finR ? g.finR[1] + g.finR[3] - 4 : no, sc.neutral ? 80 : g.fanEdge[1],
+                                         sc.cpuR[1] + sc.cpuR[3] * 0.12, sc.hasGpu ? sc.gpuR[1] + sc.gpuR[3] - 6 : no,
+                                         sc.drives.length ? sc.driveR[1] + Math.min(8, sc.driveR[3] / 2) : no, sc.lay.ram[1] + 34, sc.batR[1] + sc.batR[3] - 26]
+                                     var o = [0, 1, 2, 3, 4, 5, 6].sort(function (a, b) { return y[a] - y[b] || a - b })
+                                     for (var i = 1; i < 7; ++i) y[o[i]] = Math.max(y[o[i]], y[o[i - 1]] + 7)
+                                     return y }
+        readonly property var slot: { var r = [], o = [0, 1, 2, 3, 4, 5, 6].sort(function (a, b) { return g.pys[a] - g.pys[b] })
+                                      for (var i = 0; i < 7; ++i) r[o[i]] = g.ly[i]
+                                      return r }
         readonly property var finR: sc.lay.fins && sc.lay.fins.length ? sc.lay.fins[sc.lay.fins.length - 1] : null
         // a label does what a click on its part does: the same signal, from the part's own point
         function pick(l) { sc.picked(l.key, l.px, l.py + g.y) }
@@ -562,7 +567,7 @@ Item {
             key: "pipes"; tone: Tokens.ypCopperA; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: g.finR !== null
-            px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.finR ? g.finR[1] + g.finR[3] - 4 : 0; ly: g.slot[0]; name: "Heatsink"
+            px: g.finR ? g.finR[0] + g.finR[2] - 2 : 0; py: g.pys[0]; ly: g.slot[0]; name: "Heatsink"
             hover: pipes.lift
             value: F.known(sc.sinkT) ? "≈ " + sc.sinkT + "°" : F.DASH
             sub: Tr.t("estimated")
@@ -570,7 +575,7 @@ Item {
         LeaderLabel {
             key: "fans"; tone: Tokens.ypIn; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
-            px: sc.neutral ? 540 : g.fanEdge[0]; py: sc.neutral ? 80 : g.fanEdge[1]; ly: g.slot[1]; name: sc.neutral ? "Cooling" : "Fans"
+            px: sc.neutral ? 540 : g.fanEdge[0]; py: g.pys[1]; ly: g.slot[1]; name: sc.neutral ? "Cooling" : "Fans"
             hover: fans.lift
             value: F.fans(sc.fansL)
             sub: sc.fansL.length ? (sc.fanAvg <= 0 ? Tr.t("off: the laptop is cool") : (sc.lv.fan_names || []).length === sc.fansL.length ? sc.lv.fan_names.join(" / ") : "")
@@ -580,7 +585,7 @@ Item {
         LeaderLabel {
             key: "cpu"; tone: Tokens.cpu; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
-            px: sc.cpuR[0] + sc.cpuR[2]; py: sc.cpuR[1] + sc.cpuR[3] * 0.12; ly: g.slot[2]; name: "CPU"
+            px: sc.cpuR[0] + sc.cpuR[2]; py: g.pys[2]; ly: g.slot[2]; name: "CPU"
             hover: cpuP.lift; valueColor: Tokens.ypTemp(sc.cpuL.temp)
             value: F.deg(sc.cpuL.temp)
             sub: F.join([F.cpuModel(sc.cpuD), F.known(sc.cpuL.use) ? F.pct(sc.cpuL.use) : ""])
@@ -589,7 +594,7 @@ Item {
             key: "gpu"; tone: Tokens.gpu; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.hasGpu
-            px: sc.gpuR[0] + sc.gpuR[2]; py: sc.gpuR[1] + sc.gpuR[3] - 6; ly: g.slot[3]; name: "GPU"
+            px: sc.gpuR[0] + sc.gpuR[2]; py: g.pys[3]; ly: g.slot[3]; name: "GPU"
             hover: gpuP.lift; valueColor: Tokens.ypTemp(sc.gpuL.temp, "gpu")
             value: F.deg(sc.gpuL.temp)
             // with the hot spot the model is left out (the GPU tile names it): all three were cut at the edge
@@ -601,11 +606,11 @@ Item {
             key: sc.drivePart; tone: Tokens.ypWarm; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.drives.length > 0
-            px: sc.driveR[0] + sc.driveR[2]; py: sc.driveR[1] + Math.min(8, sc.driveR[3] / 2); ly: g.slot[4]
+            px: sc.driveR[0] + sc.driveR[2]; py: g.pys[4]; ly: g.slot[4]
             hover: sc.diskFirst ? bayP.lift : sc.plainFirst ? plainP.lift : stickP.lift
             readonly property var dd: sc.firstDrive || ({})
             readonly property var dl: sc.driveLive(sc.firstDrive)
-            name: Tr.t(F.driveLabel(dd.kind)) + (dd.letters && dd.letters.length ? "  " + dd.letters[0] : "")
+            name: Tr.t(F.driveLabel(dd.kind)) + (dd.letters && dd.letters.length ? " " + dd.letters[0] : "")
             value: F.deg(dl.temp)
             sub: F.known(dl.free_gb) ? Tr.line(F.size(dl.free_gb) + Tr.t(" free")) : F.size(dd.size_gb)
         }
@@ -615,7 +620,7 @@ Item {
             // 1.29.0: also with no slots reported (memory built onto the board, common in thin laptops):
             // before, the memory had no label at all there
             visible: sc.slots > 0 || !!lv.ram
-            px: sc.lay.ram[0] + 110; py: sc.lay.ram[1] + 34; ly: g.slot[5]; name: "Memory"
+            px: sc.lay.ram[0] + 110; py: g.pys[5]; ly: g.slot[5]; name: "Memory"
             hover: ramP.lift
             value: lv.ram ? lv.ram.used.toFixed(1) + " / " + Math.round(lv.ram.total) + " GB" : F.DASH
             sub: sc.sticks.length ? F.join([F.sticks(sc.sticks), Tr.t(sc.sticks[0].form || "")])
@@ -625,7 +630,7 @@ Item {
             key: "battery"; tone: Tokens.accent; lx: 606 + sc.airR; ex: 588 + sc.airR; reveal: sc.labelReveal * sc.homeK
             can: sc.canOpen(key); onActivated: g.pick(this); onPointed: function (on) { sc.point(key, on) }
             visible: sc.bat !== null
-            px: sc.batR[0] + sc.batR[2]; py: sc.batR[1] + sc.batR[3] - 26; ly: g.slot[6]; name: "Battery"
+            px: sc.batR[0] + sc.batR[2]; py: g.pys[6]; ly: g.slot[6]; name: "Battery"
             hover: batP.lift; valueColor: Tokens.accent
             value: sc.batL ? F.pct(sc.batL.pct) : F.DASH
             sub: !sc.batL ? "" : sc.batL.plugged

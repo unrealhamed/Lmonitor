@@ -4,7 +4,10 @@ import base64
 import json
 import os
 import secrets
+import select
+import socket
 import sys
+import threading
 import time
 
 from PySide6.QtCore import Property, QCoreApplication, QObject, QUrl, Signal, Slot
@@ -39,6 +42,22 @@ def wish():
     return dict(out, look=d["look"]) if d.get("look") in ("minimal", "custom", "card", "graph") else out
 
 
+def closed(ip, port=9):
+    """Does a program on this PC (most often a VPN without "Allow LAN traffic") close the home network? Windows then refuses a connection to a neighbour's address
+    at once ("access denied", 10013). Anything else, an answer or silence, means that the way is open."""
+    net, own = ip.rpartition(".")[::2]
+    with socket.socket() as s:
+        s.setblocking(False)
+        try:
+            s.bind((ip, 0))
+            e = s.connect_ex((net + "." + ("2" if own == "1" else "1"), port))
+            if e == 10035:                      # under way: a refusal comes within some milliseconds
+                e = s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) if select.select([], [], [s], 0.3)[2] else 0
+        except OSError as x:
+            e = getattr(x, "winerror", 0)
+    return e == 10013
+
+
 class PhoneLink(QObject):
     changed = Signal()
     LIFE = 300                  # s a QR code can be used
@@ -50,6 +69,7 @@ class PhoneLink(QObject):
         self.b = backend
         self._now, self._code = {}, {}          # what the page shows; the code on the screen: {secret, until, png, url, known, at}
         self._since = None                      # since when the page waits for the core
+        self._shut, self._looked, self._busy = False, -1e9, False       # closed(): what it said, when it was asked, whether it is being asked
         self._new = ""                          # the phone that came in with it
         self._app = ("", "")                    # the small code: (address, picture) of the page that gives the app for Android
 
@@ -59,7 +79,7 @@ class PhoneLink(QObject):
 
     @Property("QVariantMap", notify=changed)
     def state(self):
-        """{here, why ("" / "missing" / "alone" / "gone" / "late"), on, state, net, address, phones: [{id, name, live, seen}], code: png, left: s, slow, came: name}"""
+        """{here, why ("" / "missing" / "alone" / "gone" / "late" / "blocked"), on, state, net, address, phones: [{id, name, live, seen}], code: png, left: s, slow, came: name}"""
         return self._now
 
     @Slot()
@@ -91,12 +111,12 @@ class PhoneLink(QObject):
 
     def _why(self, here, s):
         """What keeps the phone page from starting: "missing" (LmonitorCore.exe is not there), "alone" (Lmonitor runs as one program, launcher.py),
-        "gone" (the core ended), "late" (it runs and does not answer). "One moment..." must never stay for ever."""
+        "gone" (the core ended), "late" (it runs and does not answer), "blocked" (another program closes the home network). "One moment..." must never stay for ever."""
         if not here:
             return "gone" if core.WINDOW else "missing" if getattr(sys, "frozen", False) and not launcher.core_path() else "alone"
         if not self.b.settings["phone_on"] or s.get("state") not in (None, "off", "start"):
             self._since = None
-            return ""
+            return "blocked" if self.b.settings["phone_on"] and self._closed(s) else ""
         now = time.monotonic()
         self._since = self._since or now
         if now - self._since < self.WAIT:
@@ -104,6 +124,21 @@ class PhoneLink(QObject):
         if self._now.get("why") != "late":
             Logger.note("phone", "no answer from the core for %d s (%s %s)" % (self.WAIT, s.get("state") or "nothing written", s.get("step") or ""))
         return "late"
+
+    def _closed(self, s):
+        """While no phone is there, every five seconds, away from the window's thread."""
+        if s.get("state") != "on" or not s.get("ip") or any(p.get("live") for p in s.get("phones") or [] if isinstance(p, dict)):
+            self._shut, self._looked = False, -1e9
+        elif not self._busy and time.monotonic() - self._looked > 5:
+            self._busy, self._looked = True, time.monotonic()
+
+            def ask():
+                try:
+                    self._shut = closed(s["ip"])
+                finally:
+                    self._busy = False
+            threading.Thread(target=ask, daemon=True).start()
+        return self._shut
 
     @Slot()
     def startAgain(self):

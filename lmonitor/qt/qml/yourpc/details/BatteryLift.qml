@@ -84,7 +84,7 @@ Opened {
         LiftTag { op: ba; i: 0; dot: ba.at(0, ba.box[0] + ba.box[2] - 14, ba.box[1] + 40, 18); name: "When new"; value: F.wh(ba.made); sub: F.known(ba.made) ? Tr.t("Written on the cover") : Tr.t("administrator rights are needed") },
         LiftTag { op: ba; i: 1; dot: ba.at(1, ba.cellX + ba.cw - 8, ba.box[1] + 14, 14); name: "Lost since new"; valueColor: ba.worn > 0.2 ? Tokens.ypWarm : Tokens.ypText
                   value: F.known(ba.health) ? 100 - ba.health + "%" : F.DASH; sub: !F.known(ba.health) ? Tr.t("administrator rights are needed") : ba.worn > 0 ? Tr.t("The striped part does not fill any more") : Tr.t("As good as new") },
-        LiftTag { op: ba; i: 2; dot: ba.at(1, ba.cellX + ba.cw - 8, ba.box[1] + ba.box[3] - 24, 14); name: "Charge"; valueColor: Tokens.accent; value: F.pct(ba.b.pct)
+        LiftTag { op: ba; i: 2; dot: ba.at(1, ba.cellX + ba.cw - 8, ba.box[1] + Math.max(24, ba.box[3] - 24), 14); name: "Charge"; valueColor: Tokens.accent; value: F.pct(ba.b.pct)
                   sub: ba.out && ba.b.secs_left ? Tr.line(Tr.t(F.duration(ba.b.secs_left)) + Tr.t(" left")) : ba.into ? Tr.t("Filling up") : ba.b.plugged ? Tr.t("Held at this level") : "" },
         LiftTag { op: ba; i: 3; dot: ba.at(4, ba.box[0] + ba.box[2] / 2 + 18, ba.box[1] + 2, 2); name: ba.out ? "From the battery" : ba.into ? "Into the battery" : "In and out"; valueColor: ba.out ? Tokens.ypWarm : ba.into ? Tokens.accent : Tokens.ypText
                   value: F.rateW(ba.rate); sub: Tr.t(ba.out ? "The laptop runs on this" : ba.into ? "It comes from the charger" : ba.b.plugged ? "The laptop runs on its charger" : "") }

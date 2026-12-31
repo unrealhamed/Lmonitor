@@ -45,17 +45,24 @@ Item {
         for (var i = 1; i < way.length - 1 && t > way[i][0]; ++i);
         return Motion.mix(way[i - 1][1], way[i][1], (t - way[i - 1][0]) / (way[i][0] - way[i - 1][0]))
     }
-    // a processor jumps by ten degrees and back within a second: the air follows over a few readings, and is painted again only for a visible step
+    // Three calm colours, the same limits as the numbers: cool, warm, hot (1.46.0). Before, the colour followed every reading and a processor
+    // jumps all the time: 11 to 14 other colours a minute in the author's own games. Now a slow mean decides, a colour is left only when it is
+    // clearly cooler again, and the next one comes in within a second.
     property var temps: []
     property real warmth: -9
+    property real goal: -9                  // the colour it goes to: -1 cool, 0 warm, 1 hot
     property real shown: -9
     onTempsChanged: {
         var t = level(temps)
-        if (t < -2) { if (++q.cold > 4) warmth = shown = -9; return }
+        if (t < -2) { if (++q.cold > 4) warmth = goal = shown = -9; return }
         q.cold = 0
-        warmth = warmth < -2 ? t : warmth + (t - warmth) * 0.4
-        if (shown < -2 || Math.abs(warmth - shown) >= 0.1) shown = Math.round(warmth * 10) / 10
+        warmth = warmth < -2 ? t : warmth + (t - warmth) * 0.06
+        var to = warmth >= 0.95 ? 1 : warmth >= 0 ? 0 : -1
+        if (goal < -2 || to > goal || warmth < goal - 0.3) goal = to
+        if (shown < -2 || !busy || !Motion.moving) shown = goal
     }
+    function turnTo(dt) { q.fade = (q.fade || 0) + dt; if (q.fade < 0.09) return; q.fade = 0
+                          shown = Math.abs(goal - shown) <= 0.1 ? goal : Math.round((shown + (goal > shown ? 0.1 : -0.1)) * 10) / 10 }
     // the part of the full speed fans really work in (25 to 85 %), spread over the whole effect: 2800 and 3600 rpm must look different
     function pace(k) { return Math.max(0, Math.min(1, (k - 0.25) / 0.6)) }
     function high(v) { return v.k <= 0 ? 0 : v.reach * (0.22 + 0.78 * pace(v.k)) }          // how far the haze reaches
@@ -67,8 +74,8 @@ Item {
         var f = pace(v.k)
         p.u = ((n * 5 + 2) % each + 0.2 + 0.6 * some(n, 0)) / each - 0.5
         p.far = high(v) * (0.85 + 0.25 * some(n, 1))
-        p.v = 12 + 100 * f
-        p.len = Math.min(wl, p.far * (0.55 + 0.2 * some(n, 2))); p.it.width = p.len
+        p.v = 10 + 46 * f
+        p.len = Math.min(wl, p.far * (0.62 + 0.2 * some(n, 2))); p.it.width = p.len
         p.life = p.far / (0.8 * p.v)
         p.age = age * p.life; p.turn = 6.28 * some(n, 3); p.on = true
     }
@@ -78,12 +85,15 @@ Item {
         var r = p.it, k = p.age / p.life
         var s = p.far * (k - 0.2 * k * k) / 0.8, sway = Math.sin(p.turn + t * 2.2 + s * 0.06) * Math.min(1, s / 14)
         var len = v.deep === undefined ? p.len : Math.max(1, Math.min(p.len, s + v.deep))      // it grows out of a shallow opening
+        // its bend shrinks with its length: before (1.44.0) a short one kept the whole bend and looked like a worm (1.46.0)
+        var tall = 5 + 27 * p.len / wl
         if (r.width !== len) r.width = len
+        if (r.height !== tall) r.height = tall
         var out = s - len / 2, side = (p.u + 0.5) * (v.len - 12) + 6 + p.u * 0.3 * s + 2 * sway, lean = (p.u * 0.3 + 0.12 * sway) * 57.3
         var turn = v.dx > 0 ? lean : v.dx < 0 ? 180 - lean : lean - 90
-        r.x = v.x + (v.dx ? v.dx * out : side) - len / 2; r.y = v.y + (v.dx ? side : v.dy * out) - 16
-        if (Math.abs(r.rotation - turn) > 1.5) r.rotation = turn
-        var z = Math.min(1, 1.9 * (1 - k)); r.scale = z < 0.2 ? gone : z          // smaller, it is only a dot
+        r.x = v.x + (v.dx ? v.dx * out : side) - len / 2; r.y = v.y + (v.dx ? side : v.dy * out) - tall / 2
+        r.rotation = turn                   // every step: in steps of its own its ends jumped (1.46.0)
+        var z = Math.min(1, 2.4 * (1 - k)); r.scale = z < 0.2 ? gone : z          // smaller, it is only a dot
     }
     function step(half, dt) {
         var some = false
@@ -99,6 +109,7 @@ Item {
             some = some || p.on
         }
         if (half === 0 && rise(dt)) some = true
+        if (half === 0 && shown !== goal) turnTo(dt)
         if (!some && half === 0) busy = false           // (only this half looks at the haze: it sinks softly, too)
     }
     function look() { return live.map(function (v) { return [v.x, v.y, wanted(v), Math.round(high(v))] }).join() }
@@ -158,7 +169,7 @@ Item {
     // The pictures (qt/airart.py): the wisps, and the haze as the last one. Another colour = other pictures: the old ones stay until those are
     // there (retainWhileLoading), or the air is gone for a moment each time (user, 2026-12-28). Never painted here: a Canvas held the whole
     // window up for a moment with every new colour, and the fans stuttered.
-    function art(n) { return "image://air/" + n + "/" + String(color).slice(-6) + "/" + (n < kinds ? 100 : Tokens.light ? 40 : 36) }
+    function art(n) { return "image://air/" + n + "/" + String(color).slice(-6) + "/" + (n < kinds ? Tokens.light ? 75 : 62 : Tokens.light ? 40 : 36) }
     Repeater {
         id: haze
         model: w.count

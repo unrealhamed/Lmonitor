@@ -341,7 +341,9 @@ Item {
           value: !dv.known ? F.DASH : dv.stopped ? Tr.t("Off") : Tr.t("Running"); sub: Tr.t("Copper coils turn the blades") }
     // the heatsink has no sensor: the same guess as everywhere (fmt.js heatsink), marked with "≈"
     readonly property bool hasGpu: (hw.gpu || {}).discrete === true
-    readonly property var sinkT: F.heatsink((lv.cpu || {}).temp, (lv.cpu || {}).power, hasGpu ? (lv.gpu || {}).temp : null, hasGpu ? (lv.gpu || {}).power : null)
+    readonly property var cpuN: F.over(lv.cpu, Clock.live.now, {temp: "c_temp", power: "c_pow"})          // the newest readings, as everywhere on the map
+    readonly property var gpuN: F.over(lv.gpu, Clock.live.now, {temp: "g_temp", power: "g_pow"})
+    readonly property var sinkT: F.heatsink(cpuN.temp, cpuN.power, hasGpu ? gpuN.temp : null, hasGpu ? gpuN.power : null)
     readonly property bool farSide: !exits.back && side > 0                // its line starts on the far side: behind the motor
     Tag { id: lOut; n: 3; z: dv.farSide ? -1 : 0; at: dv.exits.back ? (dv.side > 0 ? [104, -129, 24] : [-100, -129, 24]) : [-120, dv.side > 0 ? 30 : -98, 24]
           name: "Heat goes out"; valueColor: Tokens.ypTemp(dv.sinkT, "gpu")

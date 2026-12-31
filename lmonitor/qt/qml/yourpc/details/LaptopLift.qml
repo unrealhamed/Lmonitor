@@ -209,13 +209,19 @@ Item {
         readonly property var fan: lf.gen || !lf.scene.fanList.length ? [455, 150, 36] : lf.scene.fanList.reduce(function (x, y) { return y[0] > x[0] ? y : x })
         readonly property var outs: ({back: (lf.scene.lay.fins || []).length > 0, side: (lf.scene.lay.side_fins || []).length > 0})
 
-        Tag { id: t1; i: 0; readonly property var p: tags.at(1, 0, tags.fin[0] + tags.fin[2] - 3, tags.fin[1] + tags.fin[3] - 4, 5); px: p[0]; py: p[1]; ly: 92; name: "Heatsink"; valueColor: Tokens.ypTemp(lf.scene.sinkT, "gpu")
+        // the words in the order of the places they point at: their lines never cross, whatever the model (1.46.0)
+        readonly property var way: { var y = [t1.p[1], t2.p[1], t3.p[1], lf.scene.hasGpu ? t4.p[1] : 1e4], row = [], py = [], last = -1e9
+                                     ;[0, 1, 2, 3].sort(function (a, b) { return y[a] - y[b] || a - b }).forEach(function (n, k) { row[n] = [92, 184, 296, 384][k]; last = py[n] = Math.max(y[n], last + 6) })
+                                     return {row: row, py: py} }
+        readonly property var row: way.row
+
+        Tag { id: t1; i: 0; readonly property var p: tags.at(1, 0, tags.fin[0] + tags.fin[2] - 3, tags.fin[1] + tags.fin[3] - 4, 5); px: p[0]; py: tags.way.py[0]; ly: tags.row[0]; name: "Heatsink"; valueColor: Tokens.ypTemp(lf.scene.sinkT, "gpu")
               value: tags.sink; sub: lf.gen ? Tr.t("A general shape") : Tr.t(tags.outs.back && tags.outs.side ? "Two ways out: back and side" : tags.outs.side ? "One way out: the side" : "One way out: the back") }
-        Tag { id: t2; i: 1; readonly property var p: tags.at(1, 0, tags.fan[0] + tags.fan[2] - 2, tags.fan[1], 3); px: p[0]; py: p[1]; ly: 184; name: "Fans"
+        Tag { id: t2; i: 1; readonly property var p: tags.at(1, 0, tags.fan[0] + tags.fan[2] - 2, tags.fan[1], 3); px: p[0]; py: tags.way.py[1]; ly: tags.row[1]; name: "Fans"
               value: F.fans(lf.scene.fansL); sub: lf.gen ? Tr.t("Their places are not known") : !lf.scene.fansL.length ? Tr.t("Speed not known") : lf.scene.fanAvg <= 0 ? Tr.t("off: the laptop is cool") : Tr.t("Blows the warm air out") }
-        Tag { id: t3; i: 2; readonly property var p: tags.at(1, 4, lf.scene.cpuR[0] + lf.scene.cpuR[2] - 5, lf.scene.cpuR[1] + lf.scene.cpuR[3] * 0.4, 3); px: p[0]; py: p[1]; ly: 296; name: tags.cpuName
+        Tag { id: t3; i: 2; readonly property var p: tags.at(1, 4, lf.scene.cpuR[0] + lf.scene.cpuR[2] - 5, lf.scene.cpuR[1] + lf.scene.cpuR[3] * 0.4, 3); px: p[0]; py: tags.way.py[2]; ly: tags.row[2]; name: tags.cpuName
               valueColor: Tokens.ypTemp(lf.lvC.temp, "cpu"); value: F.temp(lf.lvC.temp); sub: F.known(lf.lvC.use) ? Tr.line(Tr.t("Load") + " " + F.pct(lf.lvC.use)) : "" }
-        Tag { id: t4; visible: lf.scene.hasGpu; i: 3; readonly property var p: tags.at(1, 4, lf.scene.gpuR[0] + lf.scene.gpuR[2] - 5, lf.scene.gpuR[1] + lf.scene.gpuR[3] - 6, 3); px: p[0]; py: p[1]; ly: 384; name: tags.gpuName
+        Tag { id: t4; visible: lf.scene.hasGpu; i: 3; readonly property var p: tags.at(1, 4, lf.scene.gpuR[0] + lf.scene.gpuR[2] - 5, lf.scene.gpuR[1] + lf.scene.gpuR[3] - 6, 3); px: p[0]; py: tags.way.py[3]; ly: tags.row[3]; name: tags.gpuName
               valueColor: Tokens.ypTemp(lf.lvG.temp, "gpu"); value: F.temp(lf.lvG.temp); sub: F.known(lf.lvG.use) ? Tr.line(Tr.t("Load") + " " + F.pct(lf.lvG.use)) : "" }
 
         Tag { id: u1; step: 2; i: 0; readonly property var p: tags.at(2, 0, lf.r[0] + lf.r[2] + 4, lf.m[1] + 18, 3); px: p[0]; py: p[1]; ly: 84; name: "Heatsink"; valueColor: Tokens.ypTemp(lf.scene.sinkT, "gpu")
@@ -245,7 +251,7 @@ Item {
         }
         for (i = 0; t === 1 && i < chips.length; ++i) {
             q = boxOf(chips[i]); var p0 = L.pt(rig.c, 4, q[0] - 6, q[1] - 6, 5), p1 = L.pt(rig.c, 4, q[0] + q[2] + 6, q[1] + q[3] + 6, 0)
-            if (x >= p0[0] && x <= p1[0] && y >= p0[1] && y <= p1[1] || x > 575 && Math.abs(y - (i ? 384 : 296)) < 40) return {part: chips[i]}
+            if (x >= p0[0] && x <= p1[0] && y >= p0[1] && y <= p1[1] || x > 575 && Math.abs(y - (chips[i] === "gpu" ? tags.row[3] : tags.row[2])) < 40) return {part: chips[i]}
         }
         return {}
     }

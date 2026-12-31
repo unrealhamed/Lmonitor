@@ -31,6 +31,15 @@ Item {
     property var corners: [[box[0] + 3, box[1] + box[3] - 3, box[0] + 3, box[1] + box[3] - 3], [box[0] + box[2] - 3, box[1] + box[3] - 3, box[0] + box[2] - 3, box[1] + box[3] - 3]]
     property var ys: [120, 248, 372, 500]                                   // the height of each word, and the layer it is about
     property var of: [0, 1, 1, 4]
+    // 1.46.0: which height each word really gets, in the order of the places they point at, and where its line starts (two places at the
+    // same height: a little apart). So two lines never cross and never lie on each other
+    readonly property var laid: { var at = [], out = {row: ys.slice(), py: ys.slice()}, k = tags.children
+                                 for (var i = 0; i < k.length; ++i) if (k[i].mine === true && k[i].dot !== undefined) at.push([k[i].i, k[i].dot[1]])
+                                 var free = at.map(function (a) { return a[0] }).sort(function (a, b) { return a - b }), last = -1e9
+                                 at.sort(function (a, b) { return Math.abs(a[1] - b[1]) > 0.5 ? a[1] - b[1] : a[0] - b[0] })
+                                 at.forEach(function (a, n) { out.row[a[0]] = ys[free[n]]; last = out.py[a[0]] = Math.max(a[1], last + 6) })
+                                 return out }
+    readonly property var row: laid.row
     property var areas: [box, box]                                          // layers 0 and 1, for the pointer
     default property alias drawing: stack.data
     property alias place: floor.data
@@ -62,7 +71,7 @@ Item {
     function hit(x, y) {
         if (rig.t !== 2) return {}
         var i, best = -1
-        if (x > 575) { for (i = 0; i < ys.length; ++i) if (Math.abs(y - ys[i]) < 46 && (best < 0 || Math.abs(y - ys[i]) < Math.abs(y - ys[best]))) best = i
+        if (x > 575) { for (i = 0; i < row.length; ++i) if (Math.abs(y - row[i]) < 46 && (best < 0 || Math.abs(y - row[i]) < Math.abs(y - row[best]))) best = i
                        return best < 0 ? {} : {layer: of[best]} }
         function on(n, b) { var p = L.pt(rig.c, n, b[0], b[1], 8), q = L.pt(rig.c, n, b[0] + b[2], b[1] + b[3], 0); return x >= p[0] && x <= q[0] && y >= p[1] && y <= q[1] }
         for (i = 0; i < areas.length; ++i) if (of.indexOf(i) >= 0 && on(i, areas[i])) return {layer: i}
