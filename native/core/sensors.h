@@ -32,6 +32,9 @@ static inline bool exe_of(DWORD pid, wchar_t* name, int n) {             // "Gam
 // ---- frames. The numbers follow lmonitor/engine/fps.py: FPS over the newest 0.25 s, 1% Low = the 99th percentile frame time of
 // the newest 3 s, one frame-time histogram (steps of 0.25 ms) for the whole session.
 struct EventIds { BOOLEAN in; UCHAR reserved; USHORT count; USHORT ids[1]; };       // EVENT_FILTER_EVENT_ID, missing in the compiler's headers
+#ifndef LMONITOR_FRAMES
+#define LMONITOR_FRAMES L"LmonitorCoreFrames"      // the name of its own listening session (the window beside the core has another one)
+#endif
 struct Frames {
     static const int RING = 4096, BINS = 4001, PROGS = 12, CHAINS = 6;
     struct Shot { double t; float ms; };
@@ -43,7 +46,7 @@ struct Frames {
     CRITICAL_SECTION cs; double freq = 1; TRACEHANDLE session = 0, trace = 0; bool on = false; unsigned error = 0; unsigned long long events = 0; double heard = 0;      // heard: the newest moment Windows told anything about, of any program
     DWORD target = 0;                           // the program whose frames the bar shows
     struct Props { EVENT_TRACE_PROPERTIES p; wchar_t name[64]; };
-    static const wchar_t* name() { return L"LmonitorCoreFrames"; }
+    static const wchar_t* name() { return LMONITOR_FRAMES; }
 
     Prog* find(DWORD pid) { for (auto& p : prog) if (p.pid == pid && pid) return &p; return 0; }
     // one picture was handed over. dxgi: the game's own call (what PresentMon measures); else the graphics kernel's queue (Vulkan, OpenGL ...)

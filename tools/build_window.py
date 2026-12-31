@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "native", "window")
 QT = os.environ.get("LMONITOR_QT", r"D:\App\Qt")
 MODULES = "Core Gui Widgets Qml Quick".split()
-LIBS = ["-lQt6" + m for m in MODULES] + ["-luser32", "-ladvapi32", "-lsetupapi", "-lole32", "-lshell32", "-liphlpapi", "-lws2_32"]
+LIBS = ["-lQt6" + m for m in MODULES] + ["-luser32", "-ladvapi32", "-lsetupapi", "-lole32", "-lshell32", "-liphlpapi", "-lws2_32", "-lpowrprof", "-lversion", "-ltdh"]
 DATA = {"tables.json": "native/window/tables.json", **{n: "lmonitor/data/" + n for n in ("chassis.json", "gpu_looks.json", "gpu_specs.json", "tour.json", "whatsnew.json")}}      # inside the exe
 
 

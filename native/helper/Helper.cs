@@ -2,6 +2,8 @@
 // library and by the same rules as the app (LibreHardwareHost in lmonitor/engine/winapi.py, fan_list / fan_channels). The core starts it only on
 // a PC that needs it and only for those parts; it ends with the core. Read only.
 //   LmonitorSensors.exe FOLDER_OF_THE_LIBRARY cpu gpu fans       -> one line for each reading on its output; "p 0.5" on its input: every half second
+//   ... gpu all        (for the window, while a page shows them): every reading of the board, the drives, the battery and a power supply that reports itself,
+//                      every 2 s: "s|kind|device|type|name|value" lines, then "end"; once "board NAME" and "limit 100" (°C, the processor's own heat limit)
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -49,7 +51,7 @@ static class Program
 
     sealed class Sensors
     {
-        readonly bool cpu, gpu, fans;
+        readonly bool cpu, gpu, fans, all;
         readonly Computer pc = new Computer();
         IHardware cpuHw, gpuHw;
         ISensor cTemp, cPow, gUse, gTemp, gHot, gPow, gClk, gUsed, gTotal, gFree;
@@ -58,7 +60,7 @@ static class Program
         readonly Dictionary<string, int> agree = new Dictionary<string, int>();
         readonly HashSet<string> twin = new HashSet<string>();
 
-        public Sensors(string[] a) { cpu = Array.IndexOf(a, "cpu") > 0; gpu = Array.IndexOf(a, "gpu") > 0; fans = Array.IndexOf(a, "fans") > 0; }
+        public Sensors(string[] a) { cpu = Array.IndexOf(a, "cpu") > 0; gpu = Array.IndexOf(a, "gpu") > 0; fans = Array.IndexOf(a, "fans") > 0; all = Array.IndexOf(a, "all") > 0; }
 
         static ISensor Find(IHardware hw, SensorType kind, string[] prefer, string[] avoid)
         {
@@ -102,7 +104,7 @@ static class Program
             gPow = Find(hw, SensorType.Power, new[] { "Package", "Core" }, new string[0]);
             gClk = Find(hw, SensorType.Clock, new[] { "Core" }, new[] { "Memory" });
             gUsed = Named(hw, "GPU Memory Used", "D3D Dedicated Memory Used"); gTotal = Named(hw, "GPU Memory Total", "D3D Dedicated Memory Total"); gFree = Named(hw, "GPU Memory Free");
-            Say("name gpu " + hw.Name);
+            Say("name gpu " + hw.Name); Say("type gpu " + hw.HardwareType);
         }
         static bool IsGpu(IHardware h) { return h.HardwareType.ToString().StartsWith("Gpu"); }
 
@@ -141,6 +143,42 @@ static class Program
             for (int i = 0; i < card.Count; i++) line.Append("|GPU fan" + (card.Count > 1 ? " " + (i + 1) : "") + "=" + card[i]);
             Say(line.ToString());
         }
+        // (a part whose own library is not there is left out: the drives' temperatures come from Windows then)
+        static void Try(Action a) { try { a(); } catch (Exception) { } }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        void Storage() { pc.IsStorageEnabled = true; }
+        static string Clean(object s) { return s.ToString().Replace('|', ' ').Replace('\n', ' ').Replace('\r', ' '); }
+        void Rows(IHardware hw)
+        {
+            hw.Update();
+            foreach (ISensor x in hw.Sensors) if (x.Value != null) Console.Out.Write("s|" + hw.HardwareType + "|" + Clean(hw.Name) + "|" + x.SensorType + "|" + Clean(x.Name) + "|" + x.Value.Value.ToString("R", CultureInfo.InvariantCulture) + "\n");
+            foreach (IHardware s in hw.SubHardware) Rows(s);
+        }
+        void ReadAll()
+        {
+            foreach (IHardware hw in pc.Hardware)
+                if (hw.HardwareType != HardwareType.Cpu && (!IsGpu(hw) || hw == gpuHw)) try { Rows(hw); } catch (Exception) { }      // one part that does not answer does not keep the others
+            Say("end");
+        }
+        // a core's temperature and how far it is from the processor's own limit (Intel tells it): together they are that limit
+        void Limit()
+        {
+            const string ROOM = " Distance to TjMax";
+            foreach (IHardware hw in pc.Hardware)
+            {
+                if (hw.HardwareType != HardwareType.Cpu) continue;
+                hw.Update();
+                foreach (ISensor x in hw.Sensors)
+                {
+                    if (x.SensorType != SensorType.Temperature || !x.Name.EndsWith(ROOM) || x.Value == null) continue;
+                    ISensor t = Named(hw, x.Name.Substring(0, x.Name.Length - ROOM.Length));
+                    if (t == null || t.Value == null) continue;
+                    double v = x.Value.Value + t.Value.Value;
+                    if (v >= 60 && v <= 125) Say("limit " + Math.Round(v).ToString(CultureInfo.InvariantCulture));
+                    return;
+                }
+            }
+        }
         const int SAME = 5;                                 // hw_ident.SAME_FAN_SAMPLES
 
         public void Run()
@@ -149,7 +187,13 @@ static class Program
             pc.IsGpuEnabled = gpu || fans; pc.Open(); pc.IsCpuEnabled = cpu || gpu;
             bool some = false; foreach (IHardware h in pc.Hardware) some |= IsGpu(h);
             if (gpu && !some) { pc.IsGpuEnabled = false; pc.IsGpuEnabled = true; }
-            if (fans) { pc.IsMotherboardEnabled = true; pc.IsControllerEnabled = true; }
+            if (fans || all) { pc.IsMotherboardEnabled = true; pc.IsControllerEnabled = true; }
+            if (all)
+            {
+                Try(Storage); Try(() => pc.IsBatteryEnabled = true); Try(() => pc.IsPsuEnabled = true);
+                foreach (IHardware h in pc.Hardware) if (h.HardwareType == HardwareType.Motherboard) { Say("board " + Clean(h.Name)); break; }
+                if (!pc.IsCpuEnabled) { pc.IsCpuEnabled = true; Limit(); pc.IsCpuEnabled = false; } else Limit();
+            }
             foreach (IHardware h in pc.Hardware)
             {
                 if (cpu && h.HardwareType == HardwareType.Cpu && cpuHw == null) MapCpu(h);
@@ -158,9 +202,11 @@ static class Program
             }
             if (gpuHw != null) MapGpu(gpuHw);
             Say("ready");
+            int next = Environment.TickCount;
             while (!Stop)
             {
                 int t = Environment.TickCount;
+                if (all && t - next >= 0) { ReadAll(); next = t + 2000; }
                 if (cpuHw != null)
                 {
                     cpuHw.Update(); double sum = 0; int n = 0; foreach (ISensor x in clocks) if ((x.Value ?? 0) > 0) { sum += x.Value.Value; n++; }
