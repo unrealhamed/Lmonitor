@@ -8,6 +8,7 @@ import types
 from same import Same
 import psutil
 from lmonitor import engine
+from lmonitor.engine import appinfo as AI
 from lmonitor.hardware import battery_native as BN, disks_native as DN, hardware_layout as HL, hw_ident as HI, intro_info as II, partitions as PT
 from lmonitor.qt import gpu_pick as GP
 
@@ -120,6 +121,21 @@ def main():
         q = json.loads(json.dumps([inv, keep, pc]))
         HL._cpu_registry = lambda: II_CPU
         s.add("build", q, HL.build(inv, info, host, gpu, bat))
+    for _ in range(200):
+        f = AI.SystemInfo(None, None)
+        f.disks = [{"id": str(i), "name": r.choice(DRIVES), "bus": pick("NVMe", "SATA", "RAID"), "media": pick("SSD", ""), "size": 5, "spindle": pick(None, 0), "form": "", "pnp": "", "health": "", "state": ""} for i in range(r.randrange(1, 4))]
+        ds = json.loads(json.dumps(f.disks))
+        o = {"video": pick([], {"Name": "A", "DriverVersion": None, "PNPDeviceID": "X"}, [{"Name": None}, {"Name": "B", "DriverVersion": "1.2"}]), "dd": [{"Index": i, "PNPDeviceID": pick(None, "SCSI\\DISK&VEN_NVME&P")} for i in range(3)], "bdes": pick([], [None, 90000], 5), "bful": pick([], [80000], None)}
+        got = [{"DeviceId": pick(0, "1", 2), "FriendlyName": pick(None, "Q"), "Model": "M", "Media": pick("SSD", "Unspecified", None), "Bus": "x", "Health": "Healthy", "State": pick(None, "OK"), "Size": 1, "SpindleSpeed": pick(None, 0, 7200), "Wear": pick(None, 3)} for _ in range(2)]
+        got = [g for i, g in enumerate(got) if str(g["DeviceId"]) not in [str(x["DeviceId"]) for x in got[:i]]]
+        f._apply_wmi(o)
+        f._kept, f._keep, f._json_t = (lambda *a: None), (lambda *a: None), (lambda *a: got)
+        f._physical_disks()
+        s.add("facts", [ds, o, got], [f.disks, f.gpu_drivers, f.gpu_adapters, f.battery_wmi, [f.disk_kind(d) for d in f.disks]])
+    f = AI.SystemInfo(None, None)
+    f._windows()
+    N = AI.WhatsNew
+    s.add("windows", 0, [f.windows, N.pending("1.40.0", "1.46.0"), N.pending("1.46.0", "1.46.0"), N.latest("1.44.0"), N.tour()])
     engine.WinApi.setup()
     n = HL.native_signals()
     s.add("now", 0, [DN.read(), REAL_MEM, [x[:4] for x in BN.rows()], n, psutil.cpu_count(logical=False), psutil.cpu_count(), len(engine.StorageReader().read()), engine.WinApi.is_admin(), II_CPU])
