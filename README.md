@@ -76,7 +76,7 @@
 | ![RAM opened](docs/screenshots/part-ram-en.png) <br><sub><b>RAM, opened</b> - which programs fill it</sub> | ![Desktop PC](docs/screenshots/home-desktop-en.png) <br><sub><b>Desktop PC</b> (sample parts)</sub> |
 | ![Compare](docs/screenshots/compare-en.png) <br><sub><b>Compare</b> sessions of a game side by side</sub> | ![Guided tour](docs/screenshots/tour-en.png) <br><sub>A short <b>guided tour</b> for the first start</sub> |
 
-Screenshots from Lmonitor 1.45.0 (the overlays on the whole screen: 1.43.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page and the phone show sample numbers, and the desktop PC is a sample. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
+Screenshots from Lmonitor 1.47.0 (the graphs: 1.45.0, the overlays on the whole screen: 1.43.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), with administrator rights and real readings, plugged in. Some program names are covered. The Overlay page and the phone show sample numbers, and the desktop PC is a sample. The three pictures with the overlay on the whole screen show a full-screen test scene instead of a game; its FPS is the scene's own.
 </details>
 
 ## Download and install
@@ -106,7 +106,7 @@ A VPN on the phone is fine as long as it leaves your home network alone; if it d
 <details>
 <summary><b>My antivirus or SmartScreen warns about the installer</b></summary>
 
-The installer is not code-signed (a certificate costs money every year), it is a packed Python program and it installs a hardware driver - three things that make some antivirus programs suspicious. Download Lmonitor only from this repository's [Releases](https://github.com/unrealhamed/Lmonitor/releases) page; then choose *More info > Run anyway*. If your antivirus blocks it, please report it as a false positive to the antivirus maker. Updates downloaded by Lmonitor itself are checked against a digital signature and the installer's SHA-256 before they run.
+The installer is not code-signed (a certificate costs money every year) and it installs a hardware driver - two things that make some antivirus programs suspicious. Download Lmonitor only from this repository's [Releases](https://github.com/unrealhamed/Lmonitor/releases) page; then choose *More info > Run anyway*. If your antivirus blocks it, please report it as a false positive to the antivirus maker. Updates downloaded by Lmonitor itself are checked against a digital signature and the installer's SHA-256 before they run.
 </details>
 
 <details>
@@ -150,6 +150,24 @@ These families have their real cooling layout (typical for the family, from publ
 
 Any other laptop or desktop PC gets a neutral drawing with its real parts. Not in the list? Under the drawing, **Ask for this drawing** opens a ready-made request with your exact model - add a photo of the inside if you can. Or add your laptop yourself: [the guide](docs/CONTRIBUTING_LAPTOP_MAPS.md) explains the file, and `python tools/validate_chassis.py` checks it.
 
+<!-- story -->
+## Why I made Lmonitor
+
+When I first went looking for a good overlay, everyone told me MSI Afterburner was the best thing you could get. They were right, it really is a great program. I spent ages dressing up its overlay with the help of YouTube videos, but it never quite clicked with me. I have a laptop, so I keep an eye on its temperature all the time, not only in games, and this wasn't something I wanted to look at all day.
+
+Then I found the NVIDIA overlay. Simple, neat, tidy. I used it for a few months, until I noticed my games ran heavier with it. After a while it got boring too, and lately it was full of bugs.
+
+That's when it hit me: why don't I make my own overlay? I started coding, and trust me, you don't want to know how ugly the first Lmonitor was 😂 A tiny window with three sliders: one for the size of the overlay, one to move it, one to fade it. Thank God we're past that! I also realised I needed help with this, so I went to Claude Code.
+
+Time went by. So many updates, so many ideas, so many designs, so much back and forth with Claude. Some nights I didn't sleep at all, just to work on a new idea or a new look. And that's how something that began as my own little problem became, in three months, the app you see now.
+
+It's still a beta, and you may still run into a bug. But I'll do my best to make it a little better every day.
+
+Thanks to you, to myself, and to Claude.
+
+**Hamed**
+<!-- /story -->
+
 ## Contributing
 
 Bug reports and ideas are welcome: [open an issue](https://github.com/unrealhamed/Lmonitor/issues/new/choose). When Lmonitor runs into an error it offers a ready report (no user names or folders in it) - you read it first and send it yourself. Laptop drawings: [docs/CONTRIBUTING_LAPTOP_MAPS.md](docs/CONTRIBUTING_LAPTOP_MAPS.md). Developers: [CONTRIBUTING.md](CONTRIBUTING.md), [docs/BUILD.md](docs/BUILD.md) and [CHANGELOG.md](CHANGELOG.md).
@@ -158,6 +176,6 @@ Bug reports and ideas are welcome: [open an issue](https://github.com/unrealhame
 
 Lmonitor is free and open source under the [MIT license](LICENSE).
 
-Built with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (sensors, MPL-2.0), [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS, MIT), [PawnIO](https://pawnio.eu) (driver, GPL-2.0 with an exception), [Qt / PySide6](https://www.qt.io/qt-for-python), psutil, pythonnet and nvidia-ml-py. Details: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+Built with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (sensors, MPL-2.0), [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS, MIT), [PawnIO](https://pawnio.eu) (driver, GPL-2.0 with an exception), [Qt](https://www.qt.io) (window, LGPL-3.0). Details: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
 
 Made by [Hamed](https://github.com/unrealhamed), a new developer.

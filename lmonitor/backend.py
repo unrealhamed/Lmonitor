@@ -2933,8 +2933,8 @@ class Backend:
             else:
                 i += 1
         xs = [round((t[i] - t[0]) / span, 5) for i in range(0, n, step)]
-        return dict(lines, xs=xs, span=span, mins=max(1, round((t[-1] - t[0]) / 60)), end=self._clock(t[-1] - t[0]),
-                    drops=drops, heat=heat, gaps=[{"at": min(1.0, g["at"] / span)} for g in sm.get("gaps") or []], parts=parts,
+        return dict(lines, xs=xs, span=span, began=t[0] if t[0] > 1e9 else sm.get("start") or 0, mins=max(1, round((t[-1] - t[0]) / 60)), end=self._clock(t[-1] - t[0]),
+                    drops=drops, heat=heat, gaps=[{"at": min(1.0, g["at"] / span), "secs": g.get("secs") or 0} for g in sm.get("gaps") or []], parts=parts,
                     events=self._chart_events(sm, smart or {}, smp, drops, span))
 
     @staticmethod
@@ -2990,7 +2990,7 @@ class Backend:
                 en, fa = ("The graphics card" if gpu else "The processor") + " got hot and slowed down", ("کارت گرافیک" if gpu else "پردازنده") + " داغ شد و کمی کند شد"
             else:
                 en, fa = ("The graphics card" if gpu else "The processor") + " reached %.0f° and slowed down" % top, ("کارت گرافیک" if gpu else "پردازنده") + " به %s رسید و کمی کند شد" % iso("%.0f°" % top)
-            out.append({"at": a, "kind": "heat", "n": -1, "text": [en, fa]})
+            out.append({"at": a, "to": b, "kind": "heat", "n": -1, "text": [en, fa]})
         for g in sm.get("gaps") or []:
             out.append({"at": min(1.0, g["at"] / span), "kind": "gap", "n": -1, "text": SessionRecorder.gap_text(g)})
         why = SessionSmart.moments(smp, sm.get("marks") or [], sm.get("hz"), [(smp["t"][0] or 0) + g["at"] for g in sm.get("gaps") or []] if smp.get("t") else ())

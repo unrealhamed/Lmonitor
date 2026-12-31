@@ -6,6 +6,13 @@ What changed in each version of Lmonitor, newest first, in short.
 - The window is a C++ program now, like the part that is always on. Python is gone from the program. Same pages, same look; it opens sooner (0.7 s instead of 1.2 s on the author's laptop), takes about 55 MB less RAM, and the setup file is 20 MB instead of 35
 - New: Lmonitor opens without Windows asking for administrator rights each time (Settings, "Open without asking"). You say Yes when you install a new version. For this, the setup makes Lmonitor's folder writable for administrators only, and before every start a small program in Program Files checks that nothing in it was changed by others
 - New: "Show programs" (Settings > Phone, off until you turn it on). Tap the processor, RAM or the graphics card on the phone's map to see the five programs that use it the most; for the graphics card also by VRAM. It is read only while you look at it, and never next to a game with strict anti-cheat
+- Phone: it also works when the PC is on the phone's own hotspot. The Android app only knew Wi-Fi networks the phone had joined. A PC it knows from home is found there by itself
+- Phone: "Remove access" works the first time. While a QR code was on the screen, the question "Are you sure?" was gone after a second
+- Phone: on a public network, the Phone page shows in three short steps how to make your own network private in Windows
+- Home moves while its window is in front, also when a game runs behind it, and rests as soon as you go back to the game. Before, it stood still and looked frozen, and said "No game is open"
+- Sessions: rest the pointer on a pause, a sudden drop or a time the game was closed, and the chart says when it was by the clock, from - to. Anywhere else on the line it says the time of that moment
+- Home: a drive opened while another window is in front no longer leaves a coloured dot in the corner of the map
+- About: "Why I made it" opens Hamed's story on the website
 
 ## 1.46.0
 - The map on Home: the lines from the parts to their readings never cross, no reading lies on another one in a small window, and no part is drawn outside the case any more (six laptop layouts corrected)

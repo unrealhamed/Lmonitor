@@ -61,5 +61,10 @@
  ["Copies of Windows' usage file stayed in the Temp folder", "unit", "test_phase135"],
  ["The overlay came and went without a motion one could see; another look in the same window jumped", "unit", "test_phase136"],
  ["Over the menu beside the clock the mouse kept the four arrows", "unit", "test_phase136"],
- ["Started by Windows: only the icon and the overlay, the window waits for a click", "unit", "test_phase138"]
+ ["Started by Windows: only the icon and the overlay, the window waits for a click", "unit", "test_phase138"],
+ ["Phone page: with a code on the screen \"Remove access\" had to be pressed several times", "unit", "test_phase139"],
+ ["The Android app did not reach a PC that is on the phone's own hotspot", "android", "the PC on the phone's hotspot: it pairs"],
+ ["Home stood still and said \"No game is open\" with a game behind the window", "unit", "test_phase140"],
+ ["Sessions: the chart did not say at what time a pause or a drop was", "unit", "test_phase140"],
+ ["Home, a drive opened while another window is in front: a coloured dot lay in the corner of the map", "unit", "test_phase140"]
 ]

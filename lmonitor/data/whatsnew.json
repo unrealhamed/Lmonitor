@@ -26,7 +26,7 @@
   {"version": "1.45.0", "items": [
    {"page": "Phone", "spot": ["phone"], "icon": "phone",
     "title": ["Lmonitor on your phone", "Lmonitor روی گوشی"],
-    "text": ["An app for Android, a page for iPhone. One QR code.", "اپ برای اندروید، صفحه برای آیفون. با یک کیوآر."]},
+    "text": ["An app for Android, a page for iPhone. One QR code.", "اپ برای اندروید، صفحه برای آیفون. با یک کد QR."]},
    {"page": "Phone", "spot": ["phone"], "icon": "alert",
     "title": ["Lag? Tap once on the phone", "لگ زد؟ یک بار روی گوشی بزن"],
     "text": ["After the game you see what happened at that moment.", "بعد از بازی می‌بینی همان لحظه چه شد."]},

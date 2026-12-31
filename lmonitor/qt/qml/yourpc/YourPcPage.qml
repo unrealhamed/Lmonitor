@@ -168,11 +168,13 @@ Item {
     property Component acts: Component {
         Row {
             spacing: 16; opacity: page.headIn
-            Row {                                   // the game in front, or idle
+            Row {                                   // the game in front, one behind this window (Main.qml: "beside"), or idle
+                id: doing
+                readonly property bool behind: !page.game && !!Clock.dash && !!Clock.dash.now && Clock.dash.now.recording === true
                 spacing: 7
                 Rectangle { width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
-                            color: page.game ? Tokens.ypHot : Tokens.dim }
-                Text { text: page.game ? Tr.line(page.game.name + " · " + page.game.fps + " FPS") : Tr.t("Idle")
+                            color: page.game || doing.behind ? Tokens.ypHot : Tokens.dim }
+                Text { text: page.game ? Tr.line(page.game.name + " · " + page.game.fps + " FPS") : Tr.t(doing.behind ? "Game in the background" : "Idle")
                        color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.2; font.weight: Font.DemiBold }
             }
             Text {                                  // laptop: on the charger / battery

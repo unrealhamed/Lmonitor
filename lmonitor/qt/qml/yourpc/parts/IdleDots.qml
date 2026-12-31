@@ -22,6 +22,7 @@ Item {
     Repeater {
         id: dots
         model: 3
+        onItemAdded: q.put()
         Item {
             Rectangle { x: -5; y: -5; width: 10; height: 10; radius: 5; color: Tokens.tint(q.color, 0.11) }
             Rectangle { x: -2.2; y: -2.2; width: 4.4; height: 4.4; radius: 2.2; color: Tokens.tint(q.color, 0.55) }

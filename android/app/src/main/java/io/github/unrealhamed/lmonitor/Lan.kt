@@ -9,7 +9,10 @@ import java.io.IOException
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.InterfaceAddress
+import java.net.NetworkInterface
 import java.net.Proxy
 import java.net.URL
 import java.util.concurrent.Executors
@@ -17,7 +20,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import javax.net.SocketFactory
 
-/** The only door to the network. It opens nothing but http://<private address>:<port>/ on the Wi-Fi (or cable) this phone is on, never over mobile data and never through a VPN. */
+/** The only door to the network. It opens nothing but http://<private address>:<port>/ on the Wi-Fi (or cable) this phone is on, or on the hotspot it makes itself, never over mobile data and never through a VPN. */
 object Lan {
     @Volatile private var kept: Network? = null
     class Refused(val old: Boolean) : IOException("refused")
@@ -37,13 +40,28 @@ object Lan {
         if (got != kept) kept = got; return kept            // the same object each time: its connections are used again, not opened anew every second
     }
     /**
-     * The way to [ip]: the Wi-Fi itself, or null = the usual way of this phone. With a VPN on, Android lets no app choose the Wi-Fi ("not permitted", at once), but most VPNs leave the home
+     * This phone's own hotspot (Wi-Fi, USB or Bluetooth): Android does not list it as a network, it is only an address of the phone itself. Left out: everything that belongs to a listed
+     * network (Wi-Fi, mobile data, VPN) and every line that leads to one other side only, as mobile data and VPNs do.
+     */
+    @Suppress("DEPRECATION")
+    private fun spots(c: Context): List<InterfaceAddress> {
+        val cm = c.getSystemService(ConnectivityManager::class.java); val taken = cm.allNetworks.mapNotNull { cm.getLinkProperties(it)?.interfaceName }.toSet()
+        return try { NetworkInterface.getNetworkInterfaces().toList().filter { it.name !in taken && !MOBILE.containsMatchIn(it.name) && it.isUp && !it.isLoopback && !it.isPointToPoint }.flatMap { it.interfaceAddresses }.filter { it.address is Inet4Address && it.networkPrefixLength in 8..30 && home(it.address.hostAddress!!) } } catch (_: Exception) { emptyList() }
+    }
+    private val MOBILE = Regex("^(rmnet|r_rmnet|ccmni|pdp|ppp|tun|tap|wg|ipsec|v4-|clat|dummy)")
+    /** The address this phone would talk from to reach [ip] (nothing is sent for that). */
+    private fun from(ip: String): InetAddress? = try { DatagramSocket().use { it.connect(InetSocketAddress(ip, 9)); it.localAddress } } catch (_: Exception) { null }
+    /**
+     * The way to [ip]: the Wi-Fi itself, or null = the usual way of this phone (always so on its own hotspot, which no app can choose). With a VPN on, Android lets no app choose the Wi-Fi ("not permitted", at once), but most VPNs leave the home
      * network alone. The phone is asked which of its addresses it would talk from (nothing is sent for that): only when that is the one it has on the Wi-Fi, the usual way is taken.
      */
     private fun way(c: Context, ip: String): Network? {
-        val n = network(c, ip) ?: throw Away(); try { DatagramSocket().use { n.bindSocket(it) }; return n } catch (_: IOException) {}
-        val from = try { DatagramSocket().use { it.connect(InetSocketAddress(ip, 9)); it.localAddress } } catch (_: Exception) { null }
-        if (from != null && c.getSystemService(ConnectivityManager::class.java).getLinkProperties(n)?.linkAddresses.orEmpty().any { it.address == from }) return null; throw Vpn()
+        val n = network(c, ip); if (n == null) {
+            val to = number(ip) ?: throw Away(); val own = spots(c).firstOrNull { ((number(it.address.hostAddress!!)!! xor to) ushr (32 - it.networkPrefixLength)) == 0 } ?: throw Away()
+            if (from(ip) == own.address) return null; throw Vpn()
+        }
+        try { DatagramSocket().use { n.bindSocket(it) }; return n } catch (_: IOException) {}
+        val from = from(ip); if (from != null && c.getSystemService(ConnectivityManager::class.java).getLinkProperties(n)?.linkAddresses.orEmpty().any { it.address == from }) return null; throw Vpn()
     }
     fun open(c: Context, base: String, path: String): HttpURLConnection {
         val m = Regex("""http://(\d+\.\d+\.\d+\.\d+):(\d{2,5})""").matchEntire(base) ?: throw Away(); val n = way(c, m.groupValues[1]); val u = URL(base + path)
@@ -57,9 +75,15 @@ object Lan {
         return h.inputStream.use { it.readBytes() }
     }
 
-    /** The PC has a new address (the router gave it another): it is looked for on this Wi-Fi, and only the one that knows this phone's key counts. */
-    fun find(c: Context, pc: Pc): String? {
-        val ip = number(pc.ip) ?: return null; val to = way(c, pc.ip)?.socketFactory ?: SocketFactory.getDefault(); val got = AtomicReference<String?>(null); val pool = Executors.newFixedThreadPool(32)
+    /** The PC has a new address (the router gave it another, or it is on another Wi-Fi or on this phone's hotspot now): it is looked for where this phone is, and only the one that knows this phone's key counts. */
+    fun find(c: Context, pc: Pc): String? = (listOf(pc.ip) + mine(c)).distinctBy { it.substringBeforeLast('.') }.firstNotNullOfOrNull { try { find(c, pc, it) } catch (_: Away) { null } }
+    @Suppress("DEPRECATION")
+    private fun mine(c: Context): List<String> {
+        val cm = c.getSystemService(ConnectivityManager::class.java)
+        return cm.allNetworks.flatMap { cm.getLinkProperties(it)?.linkAddresses.orEmpty().mapNotNull { a -> a.address.hostAddress } }.filter { home(it) && network(c, it) != null } + spots(c).mapNotNull { it.address.hostAddress }
+    }
+    private fun find(c: Context, pc: Pc, near: String): String? {
+        val ip = number(near) ?: return null; val to = way(c, near)?.socketFactory ?: SocketFactory.getDefault(); val got = AtomicReference<String?>(null); val pool = Executors.newFixedThreadPool(32)
         try {
             for (port in listOf(pc.port, 47600).distinct()) for (i in 1..254) pool.execute {
                 if (got.get() != null) return@execute; val v = (ip and 0xffffff00.toInt()) or i; val a = "${v ushr 24}.${(v ushr 16) and 255}.${(v ushr 8) and 255}.$i"; val base = "http://$a:$port"

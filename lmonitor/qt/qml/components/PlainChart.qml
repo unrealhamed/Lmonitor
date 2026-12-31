@@ -71,6 +71,20 @@ Item {
     property var events: []                 // [{at, kind: drop / heat / gap / mark, n, text}]
     property bool strip: false              // room for the icons, also when nothing happened
     property real span: 0                   // s of the whole width: the pointer reads "3:07" instead of "minute 3"
+    // 1.47.0: when it was by the clock (s since 1970 at the left edge, 0 = not said). The width leaves out the time in which nothing was
+    // recorded (gaps: {at, secs}), the clock went on meanwhile.
+    property real began: 0
+    function hms(s, after) {                // after: s is a gap itself, and its end is asked for
+        var late = 0
+        ;(gaps || []).forEach(function (g) { var d = s - g.at * span; if (d > 0.5 || after && d > -0.5) late += g.secs || 0 })
+        return Qt.formatTime(new Date((began + s + late) * 1000), "HH:mm:ss")
+    }
+    function fromTo(a, b) { return a === b ? say(["At " + a, "ساعت " + a]) : say([a + " to " + b, "از " + a + " تا " + b]) }
+    function whenPart(p) { return fromTo(hms(p.from * span), hms(p.to * span)) }
+    function whenEvent(e) {                 // a drop and a slow-down have a length, a gap ends when the recording went on
+        var s = e.at * span, d = e.kind === "drop" ? (drops || [])[e.n] : null, to = e.to !== undefined ? e.to * span : d && d.len ? Math.min(span, s + d.len * span) : s
+        return fromTo(hms(s), hms(to, e.kind === "gap"))
+    }
     property string levelText: ""           // the name of the dashed line
     signal picked(int n)                    // the icon of drop n was clicked
     onPartsChanged: cv.requestPaint()
@@ -378,7 +392,10 @@ Item {
                                Rectangle { objectName: "chartState"; visible: ma.state >= 0; width: stT.implicitWidth + 14; height: 20; radius: 6; color: Tokens.tint(ma.state >= 0 ? root.states[ma.state][2] : Tokens.sub, 0.16)
                                            Text { id: stT; anchors.centerIn: parent; text: ma.state >= 0 ? Tr.t(root.stateNames[ma.state] || "") : ""; color: ma.state >= 0 ? root.states[ma.state][2] : Tokens.sub
                                                   font.family: Tokens.font; font.pointSize: 8.6; font.weight: Font.DemiBold } } }
-                         Text { visible: !root.phased; text: root.span > 0 ? "\u2066" + root.clock((ma.icon >= 0 ? root.icons[ma.icon].all[0].at : root.pos(ma.at, ma.first.length)) * root.span) + "\u2069"
+                         Text { objectName: "chartTime"; visible: !root.phased
+                                readonly property real s: (ma.icon >= 0 ? root.icons[ma.icon].all[0].at : root.pos(ma.at, ma.first.length)) * root.span
+                                text: root.span > 0 ? (root.began > 0 && !ma.part && ma.icon < 0 ? root.say([root.hms(s) + " · " + root.clock(s) + " from the start", "ساعت " + root.hms(s) + " · " + root.clock(s) + " از شروع"])      // (a pause or an icon says from - to itself)
+                                       : "\u2066" + root.clock(s) + "\u2069")
                                       : Tr.line(Tr.t("minute ") + Math.round(root.pos(ma.at, ma.first.length) * root.minutes)); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
                          Grid { id: momentGrid; objectName: "chartMoment"; visible: !!root.moment; columns: 1 + (root.moment ? root.moment.parts.length : 0); columnSpacing: 14; rowSpacing: 2; flow: Grid.LeftToRight
                                 Repeater { model: !root.moment ? [] : [].concat.apply([], (root.moment.parts.length > 1 ? [[{t: "\u00a0"}].concat(root.moment.parts.map(function (p) { return {t: p[0], c: p[1]} }))] : [])
@@ -402,9 +419,9 @@ Item {
                                   Text { width: 230; wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: parent.m ? parent.m.text : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 } }
                          Text { objectName: "chartNote"; readonly property var note: ma.over ? (root.notes || [])[ma.at] : null
                                 visible: !!note; width: Math.max(250, momentGrid.width); wrapMode: Text.WordWrap; horizontalAlignment: Tr.rtl ? Text.AlignRight : Text.AlignLeft; text: !note ? "" : typeof note === "string" ? note : root.say(note); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8 }
-                         Text { visible: !!ma.part; width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: ma.part ? root.say(ma.part.text) + " · " + Tr.t("not counted") : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
+                         Text { objectName: "chartPart"; visible: !!ma.part; width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: ma.part ? (root.began > 0 ? root.whenPart(ma.part) + "\n" : "") + root.say(ma.part.text) + " · " + Tr.t("not counted") : ""; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.6 }
                          Repeater { model: ma.icon >= 0 ? root.icons[ma.icon].all.slice(0, 4) : []       // what happened here
-                                    Text { width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: root.say(modelData.text); font.family: Tokens.font; font.pointSize: 8.6
+                                    Text { objectName: "chartEvent"; width: Math.min(implicitWidth, 250); wrapMode: Text.WordWrap; text: (root.began > 0 ? root.whenEvent(modelData) + "\n" : "") + root.say(modelData.text); font.family: Tokens.font; font.pointSize: 8.6
                                            color: modelData.kind === "drop" || modelData.kind === "heat" ? Tokens.warnText : Tokens.text } } }
             }
         }

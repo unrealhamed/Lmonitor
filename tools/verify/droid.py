@@ -74,6 +74,17 @@ class Droid:
                 raise SystemExit("The emulator did not start")
             time.sleep(2)
         self.wifi()
+        self.line()
+
+    def line(self, port=47700):
+        """10.0.2.2 (this PC, seen from the emulator) goes over adb's cable: the emulator's own way is closed on some networks (2026-12-31: with the PC on a phone's hotspot every connection was refused)."""
+        self.run("root")
+        time.sleep(3)
+        self.run("wait-for-device")
+        self.run("reverse", "tcp:%d" % port, "tcp:%d" % port)
+        if "10.0.2.2" not in self.sh("iptables -t nat -S OUTPUT"):
+            self.sh("echo 1 > /proc/sys/net/ipv4/conf/all/route_localnet; iptables -t nat -I OUTPUT -d 10.0.2.2 -p tcp --dport %d -j DNAT --to-destination 127.0.0.1; "
+                    "iptables -t nat -I POSTROUTING -d 127.0.0.1 -p tcp --dport %d -j SNAT --to-source 127.0.0.1" % (port, port))
 
     def wifi(self):
         """The made-up Wi-Fi of the emulator; after a start it needs a while, or a push."""

@@ -828,7 +828,7 @@ Item {
                                     PlainChart {
                                         width: parent.width; height: (top.two ? 250 : 190) + (page.rep.prog ? 0 : 24)
                                         hot: page.hot; series: [chartBox.line]; colors: [page.rep.prog ? page.cpuTone : Tokens.blue]; unit: page.rep.prog ? "%" : " FPS"; minutes: chartBox.ch.mins || 0; reveal: page.k
-                                        xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; strip: !page.rep.prog
+                                        xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; began: chartBox.ch.began || 0; strip: !page.rep.prog
                                         parts: page.rep.prog ? [] : chartBox.ch.parts || []; events: page.rep.prog ? [] : chartBox.ch.events || []
                                         readonly property var usual: (page.rep.versus || {}).fps || null
                                         level: usual && !page.rep.prog ? usual.usual : -1; levelText: usual && !page.rep.prog ? Tr.line(Tr.t("This game's usual: ") + "\u2066" + usual.usual + "\u2069") : ""
@@ -985,7 +985,7 @@ Item {
                                         Fact { visible: !!(page.sm && page.known(page.sm.hitches_pm)); height: visible ? 26 : 0; name: "Stutter"; term: "stutter"; value: visible ? Tr.line(page.sm.hitches_pm.toFixed(1) + " " + Tr.t("a minute")) : "" }
                                         Fact { visible: page.known((page.rep.ft || [])[0]); height: visible ? 26 : 0; name: "Frame time"; term: "ft"; value: visible ? Tr.line(page.rep.ft[0] + " ms") : "" }
                                         Item { width: 1; height: 8 }
-                                        PlainChart { width: parent.width; height: 84; fill: false; series: whyRow.built ? [whyRow.ft] : []; colors: [Tokens.blue]; unit: " ms"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; parts: chartBox.ch.parts || [] }
+                                        PlainChart { width: parent.width; height: 84; fill: false; series: whyRow.built ? [whyRow.ft] : []; colors: [Tokens.blue]; unit: " ms"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; began: chartBox.ch.began || 0; parts: chartBox.ch.parts || []; gaps: chartBox.ch.gaps || [] }
                                         Txt { topPadding: 4; text: Tr.t("The lower and flatter the line, the smoother the game."); color: Tokens.dim }
                                     }
                                 }
@@ -1030,7 +1030,7 @@ Item {
                                 onOpenChanged: page.setRow("heat", open)
                                 Column {
                                     width: parent.width; spacing: 8
-                                    PlainChart { visible: heatRow.c.length + heatRow.gt.length > 2; width: parent.width; height: 116; series: heatRow.built ? [heatRow.c, heatRow.gt] : []; colors: [page.cpuTone, page.gpuTone]; lo: heatRow.low; hi: 100; unit: "°"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; bands: chartBox.ch.heat || [] }
+                                    PlainChart { visible: heatRow.c.length + heatRow.gt.length > 2; width: parent.width; height: 116; series: heatRow.built ? [heatRow.c, heatRow.gt] : []; colors: [page.cpuTone, page.gpuTone]; lo: heatRow.low; hi: 100; unit: "°"; xs: chartBox.ch.xs || []; span: chartBox.ch.span || 0; began: chartBox.ch.began || 0; bands: chartBox.ch.heat || []; gaps: chartBox.ch.gaps || [] }
                                     Flow { width: parent.width; spacing: 18
                                            Dot { tone: page.cpuTone; label: "CPU" }
                                            Dot { tone: page.gpuTone; label: "GPU" }

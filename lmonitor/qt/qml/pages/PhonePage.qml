@@ -14,6 +14,9 @@ Item {
     readonly property bool on: s.phone_on === true
     readonly property bool ready: on && st.here === true && st.state === "on" && st.why !== "blocked"
     readonly property bool code: ready && !!st.code
+    readonly property bool closed: on && st.here === true && !st.why && st.state === "public"      // Windows calls the network public
+    // the list of phones is made anew only when a phone comes or goes: with a code on the screen "state" is new every second, and the question "Are you sure?" was gone before the "Yes"
+    readonly property string ids: (st.phones || []).map(function (p) { return p.id }).join(" ")
     property bool iphone: false
     // the first phone: the code is there at once. Later only when asked for, so that nobody is let in by a page that was only opened to look
     property bool offered: false
@@ -63,12 +66,24 @@ Item {
                                     : why === "late" ? "Something on this PC holds it back, maybe an antivirus or firewall program. Start Lmonitor again. If that does not help, restart the PC."
                                     : why === "blocked" ? "Most often it is a VPN that closes the home network. In the VPN's settings turn on \"Allow LAN traffic\", or turn the VPN off. It then goes on by itself."
                                     : !page.st.here ? "The phone needs it. Start Lmonitor again. If this comes back, an antivirus program may be blocking LmonitorCore.exe." : page.ready ? (page.st.net ? Tr.t("Network:") + " \u2068" + page.st.net + "\u2069" : "Only phones on the same network can connect.") : wait ? ""
-                                    : page.st.state === "public" ? "Windows calls this network \"public\", like the Wi-Fi of a café, so Lmonitor stays closed there. Is it your home network? Then choose \"Private network\" in Windows and it starts by itself."
+                                    : page.st.state === "public" ? "Windows calls this network \"public\", like the Wi-Fi of a café, so Lmonitor stays closed there. Is it your home network or your own phone's hotspot? Then tell Windows so, as shown below."
                                     : page.st.state === "busy" ? "Another program uses the ports it needs. Restart the PC and try again." : "Connect the PC to the network your phone uses. It starts by itself."
                               // one button, not one for each case: a hidden one kept its place at the edge
                               Pill { objectName: "phoneAgain"; readonly property string why: page.st.why || ""; readonly property bool net: !why && page.st.state === "public"
                                      visible: page.on && (net || why !== "") && why !== "blocked"; small: true; label: why === "" ? "Open network settings" : why === "missing" ? "Open the download page" : "Start again"
                                      onClicked: net ? page.link.openNetwork() : why === "missing" ? page.link.openDownload() : page.link.startAgain() } }
+                }
+                Card {                                     // many people do not know that Windows has this setting at all
+                    objectName: "phonePrivate"; width: parent.width; visible: page.closed; height: how.height + 36
+                    Column {
+                        id: how
+                        x: 18; y: 18; width: parent.width - 36; spacing: 12
+                        Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t("How to make this network private"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.8; font.weight: Font.DemiBold }
+                        Step { n: "1"; text: Tr.t("Press \"Open network settings\" above.") }
+                        Step { n: "2"; text: Tr.t("Next to the name of your network, click \"Properties\".") }
+                        Step { n: "3"; text: Tr.t("Choose \"Private network\". Lmonitor sees it by itself, a few seconds later.") }
+                        Txt { text: Tr.t("Do this only at home or on your own phone's hotspot. In a café, hotel or airport leave it on public.") }
+                    }
                 }
                 Column {
                     width: parent.width; spacing: 10; visible: page.ready
@@ -91,7 +106,7 @@ Item {
                             id: steps
                             x: qr.visible ? 258 : 18; y: 18; width: parent.width - x - 18; spacing: 12
                             Text { width: parent.width; wrapMode: Text.WordWrap; text: Tr.t(page.iphone ? "Scan with the iPhone's camera" : "Scan with the Lmonitor app"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 10.8; font.weight: Font.DemiBold }
-                            Step { n: "1"; text: Tr.t(page.iphone ? "Connect the iPhone to the same Wi-Fi as this PC." : "Open the Lmonitor app on the phone, on the same Wi-Fi as this PC.") }
+                            Step { n: "1"; text: Tr.t(page.iphone ? "Connect the iPhone to the same Wi-Fi as this PC." : "Open the Lmonitor app on the phone. Both must be on the same Wi-Fi, or this PC on the phone's hotspot.") }
                             Step { n: "2"; text: Tr.t(page.iphone ? "Point the iPhone's camera at the code and open the link in Safari." : "Tap \"Scan QR code\" in the app and point it at this code. The phone's own camera cannot connect with it.") }
                             Step { visible: page.iphone; n: "3"; text: Tr.t("Tap Share in Safari, then \"Add to Home Screen\". From then on it opens like an app.") }
                             Txt { visible: page.code; text: Tr.t("Works once, for this long:") + " \u2066" + Math.floor(page.st.left / 60) + ":" + ("0" + page.st.left % 60).slice(-2) + "\u2069" }
@@ -125,10 +140,11 @@ Item {
                     width: parent.width; title: "Phones with access"; visible: page.on || (page.st.phones || []).length > 0
                     ListRow { visible: (page.st.phones || []).length === 0; icon: "phone"; title: "No phone yet"; note: page.on ? "A phone appears here after it scanned the code." : "Turn it on first, then connect your phone." }
                     Repeater {
-                        model: page.st.phones || []
-                        ListRow { icon: "phone"; iconTint: modelData.live ? Tokens.goodText : "transparent"; title: "\u2068" + modelData.name + "\u2069"
-                                  note: modelData.live ? Tr.t("Connected now") : Tr.t("Last seen:") + " " + Tr.t(modelData.seen)
-                                  ConfirmButton { small: true; danger: true; label: "Remove access"; onConfirmed: page.link.revoke(modelData.id) } }
+                        model: page.ids ? page.ids.split(" ") : []
+                        ListRow { readonly property var one: (page.st.phones || []).find(function (p) { return p.id === modelData }) || ({name: "", seen: ""})
+                                  objectName: "phoneRow"; icon: "phone"; iconTint: one.live ? Tokens.goodText : "transparent"; title: "\u2068" + one.name + "\u2069"
+                                  note: one.live ? Tr.t("Connected now") : Tr.t("Last seen:") + " " + Tr.t(one.seen)
+                                  ConfirmButton { objectName: "phoneRemove"; small: true; danger: true; label: "Remove access"; onConfirmed: page.link.revoke(modelData) } }
                     }
                     ListRow { objectName: "phoneControl"; icon: "sliders"; title: "Allow control"; noteLines: 4
                               note: page.s.phone_control !== false ? "Phones may mark a moment, pause or end the recording, and change the overlay. Nothing else on your PC."

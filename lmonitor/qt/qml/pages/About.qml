@@ -42,7 +42,8 @@ Flickable {
                 Row { spacing: 8                    // getting to know the app: here and nowhere else
                       Pill { objectName: "newsAgain"; visible: !!backend.whatsNewLatest.items; small: true; icon: "spark"; label: Tr.t("What's new"); onClicked: Window.window.showWhatsNew() }
                       Pill { objectName: "tourAgain"; small: true; icon: "play"; label: Tr.t("Show the tour again"); onClicked: Window.window.showTour() }
-                      Pill { small: true; label: "GitHub"; onClicked: Qt.openUrlExternally("https://github.com/unrealhamed/Lmonitor") } }
+                      Pill { small: true; label: "GitHub"; onClicked: Qt.openUrlExternally("https://github.com/unrealhamed/Lmonitor") }
+                      Pill { objectName: "whyMade"; small: true; label: Tr.t("Why I made it"); onClicked: Qt.openUrlExternally("https://unrealhamed.github.io/Lmonitor/" + (Tr.lang === "fa" ? "fa/" : "") + "#story") } }
             }
         }
 

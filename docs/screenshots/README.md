@@ -1,10 +1,10 @@
 # Screenshots
 
-Taken from Lmonitor 1.45.0 (`overlay-*-game`: 1.43.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), run with
+Taken from Lmonitor 1.47.0 (`graphs-*`: 1.45.0, `overlay-*-game`: 1.43.0) on the author's laptop (ASUS TUF Gaming F15, RTX 4070 Laptop, Core i7-12700H), run with
 administrator rights and plugged in, so every number is a real reading. The window is 1600 x 1000, captured from inside the app (no desktop
 around it); the three `overlay-*-game.png` pictures are the whole 1920 x 1080 screen.
 
-- The sessions are real games (God of War Ragnarök).
+- The sessions are real games (God of War Ragnarök; the comparison: Dying Light).
 - The overlay pictures (`overlay-*-game.png`) show a full-screen **test scene** instead of a game; the FPS there is the scene's own.
 - In `network-usage-*.png` some program names are covered.
 - The phone pictures show the Android app beside a made-up PC ("GAMING-PC", "Sample game"): sample numbers, not a real reading. The codes and names in `phone-page-*.png` are samples, too.

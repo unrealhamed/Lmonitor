@@ -332,14 +332,15 @@ Item {
             Item {                               // the game in front (real: the frame-rate reader sees it)
                 id: stat
                 readonly property var g: Clock.dash && Clock.dash.now ? Clock.dash.now.game : null
+                readonly property bool behind: !g && !!Clock.dash && !!Clock.dash.now && Clock.dash.now.recording === true      // left with Alt+Tab: it still runs
                 width: parent.width; height: 48
                 Rectangle { x: nav.narrow ? (parent.width - width) / 2 : 16; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4
-                            color: stat.g ? Tokens.good : Tokens.lineStrong
+                            color: stat.g || stat.behind ? Tokens.good : Tokens.lineStrong
                             Rectangle { anchors.centerIn: parent; width: 14; height: 14; radius: 7; z: -1; visible: !!stat.g; color: Tokens.tint(Tokens.good, 0.22) } }
                 Column {
                     visible: !nav.narrow; x: 40; width: parent.width - 46; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                     Text { width: parent.width; elide: Text.ElideRight; color: Tokens.text
-                           text: stat.g ? stat.g.name : Tr.t("No game is open")
+                           text: stat.g ? stat.g.name : Tr.t(stat.behind ? "Game in the background" : "No game is open")
                            font.family: Tokens.font; font.pixelSize: 13; font.weight: Font.DemiBold }
                     Text { width: parent.width; elide: Text.ElideRight; color: Tokens.sub
                            text: stat.g ? Tr.line(stat.g.fps + " FPS") : (backend.overlayOn ? Tr.t("The overlay is ready") : Tr.t("The overlay is off"))

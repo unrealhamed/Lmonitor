@@ -40,6 +40,7 @@ Item {
     Repeater {
         id: specks
         model: af.count
+        onItemAdded: af.put()               // also while nothing moves (another window is in front): else they lie in the corner of the map
         Item {
             Rectangle { x: -5; y: -5; width: 10; height: 10; radius: 5; color: Tokens.tint(af.color, 0.22) }
             Rectangle { x: -2.2; y: -2.2; width: 4.4; height: 4.4; radius: 2.2; color: af.color }

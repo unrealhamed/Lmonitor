@@ -194,6 +194,33 @@ def vpn(d, out):
         pc.end()
 
 
+def hotspot(d, out):
+    """The PC is on the phone's own hotspot: Android does not list that as a network. A pair of cables inside the emulator stands for it (ap0), the PC behind it is the real one at 10.0.2.2."""
+    d.install(apk())
+    d.run("root")
+    time.sleep(3)
+    d.run("wait-for-device")
+    pc = Pc()
+    code, spot = pc.code, "192.168.43.50"
+    pc.code = lambda: code().replace("10.0.2.2", spot)
+    say("without the hotspot: another Wi-Fi", (fresh(d), d.open(), d.js("Shell.welcome()"), not pair(d, pc) and d.js("Shell.why") == "away")[-1], d.js("Shell.why"))
+    up = ["svc wifi disable", "ip link add ap0 type veth peer name ap1", "ip addr add 192.168.43.1/24 dev ap0", "ip link set ap0 up", "ip link set ap1 up", "ip neigh replace %s lladdr 02:00:00:00:00:50 dev ap0 nud permanent" % spot,
+          "ip route add 192.168.43.0/24 dev ap0 table local_network", "iptables -t nat -I OUTPUT -d %s -p tcp -j DNAT --to-destination 127.0.0.1" % spot]
+    try:
+        print("     ", d.sh("; ".join(up)).strip()[:300], flush=True)
+        time.sleep(4)
+        d.js("Shell.welcome()")
+        say("the PC on the phone's hotspot: it pairs", pair(d, pc), d.js("Shell.why"))
+        d.shot(os.path.join(out, "hotspot-pairs.png"))
+        say("the PC on the phone's hotspot: the numbers come", go_on(d) and d.until("!!now && !!view", 15))
+        d.js("Shell.pcs[0].ip = '192.168.77.9'; Shell.keep(); Shell.lookedAt = 0; Shell.enter(Shell.pcs[0])")
+        say("it knew the PC from another Wi-Fi: it is found on the hotspot", d.until("Shell.pcs[0].ip === '%s' && !!now && !!view" % spot, 45), d.js("Shell.pcs[0].ip"))
+    finally:
+        d.sh("iptables -t nat -D OUTPUT -d %s -p tcp -j DNAT --to-destination 127.0.0.1; ip link del ap0; svc wifi enable" % spot)
+        d.wifi()
+        pc.end()
+
+
 def alerts(d, out):
     d.install(apk())
     fresh(d)
@@ -461,7 +488,7 @@ def battery(d, out, secs=300):
         pc.end()
 
 
-PARTS = {"flow": flow, "off": off, "vpn": vpn, "alerts": alerts, "update": update, "looks": looks, "cost": cost, "battery": battery}
+PARTS = {"flow": flow, "off": off, "vpn": vpn, "hotspot": hotspot, "alerts": alerts, "update": update, "looks": looks, "cost": cost, "battery": battery}
 
 
 def main():

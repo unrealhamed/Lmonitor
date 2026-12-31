@@ -215,7 +215,7 @@ struct Phone {
             c.in[c.n] = 0; char* e = c.n ? strstr(c.in, "\r\n\r\n") : 0;
             if (e) {
                 int head = int(e - c.in) + 4, len = 0; char want_[48], *h = 0; in_addr a; a.s_addr = ip; snprintf(want_, sizeof want_, "%s:%d", inet_ntoa(a), port); bool ok = false, get = !strncmp(c.in, "GET ", 4), post = !strncmp(c.in, "POST /api ", 10);
-                for (char* q = strstr(c.in, "\r\n"); q && q < e; q = strstr(q + 2, "\r\n")) { if (!_strnicmp(q + 2, "Host:", 5)) { h = q + 7; while (*h == ' ') ++h; ok = !strncmp(h, want_, strlen(want_)) && h[strlen(want_)] == '\r'; if (tests && !strncmp(h, "10.0.2.2:", 9)) ok = true; } if (!_strnicmp(q + 2, "Content-Length:", 15)) len = atoi(q + 17); }
+                for (char* q = strstr(c.in, "\r\n"); q && q < e; q = strstr(q + 2, "\r\n")) { if (!_strnicmp(q + 2, "Host:", 5)) { h = q + 7; while (*h == ' ') ++h; ok = !strncmp(h, want_, strlen(want_)) && h[strlen(want_)] == '\r'; if (tests && (!strncmp(h, "10.0.2.2:", 9) || !strncmp(h, "192.168.43.50:", 14))) ok = true; } if (!_strnicmp(q + 2, "Content-Length:", 15)) len = atoi(q + 17); }
                 if (len < 0 || len > 8192 || (!get && !post)) { c.close = true; answer(c, "400 Bad Request", "text/plain", "", 0); send_(c); return; }
                 if (c.n < head + len) { if (head + len >= int(sizeof c.in)) { c.close = true; return; } } else {
                     if (!ok) answer(c, "421 Misdirected Request", "text/plain", "", 0);      // the name in the address is not ours: another page led the browser here

@@ -44,7 +44,7 @@ FEATURES = [
      ("Lmonitor's Overlay page: four looks of the FPS overlay with sample numbers", "صفحه‌ی اورلی Lmonitor: چهار ظاهر نمایش FPS روی بازی، با عددهای نمونه")),
     ("phone", ("On your phone", "روی گوشی"), ("Your PC, beside you while you play", "کامپیوترت، کنار دستت وقتی بازی می‌کنی"),
      ("See FPS, temperatures and the live map on your phone, without Alt+Tab. Scan one QR code: a small app for Android, a page in the browser for iPhone.",
-      "FPS، دماها و نقشه‌ی زنده را روی گوشی ببین، بدون Alt+Tab. یک کیوآر اسکن کن: اپ کوچک برای اندروید، صفحه‌ی مرورگر برای آیفون."),
+      "FPS، دماها و نقشه‌ی زنده را روی گوشی ببین، بدون Alt+Tab. یک کد QR اسکن کن: اپ کوچک برای اندروید، صفحه‌ی مرورگر برای آیفون."),
      [("One tap marks a lag; the report says what happened", "با یک لمس لگ را علامت بزن؛ گزارش می‌گوید چه شد"), ("The Android app warns you about heat, also while it is closed", "اپ اندروید موقع داغ شدن خبر می‌دهد، حتی وقتی بسته است"),
       ("Only your own Wi-Fi: no account, no internet", "فقط وای‌فای خودت: بدون حساب، بدون اینترنت")],
      ("Lmonitor on a phone: FPS and temperatures, the laptop's map, a game session and the second screen, with sample numbers", "Lmonitor روی گوشی: FPS و دماها، نقشه‌ی لپ‌تاپ، جلسه‌ی بازی و صفحه‌ی دوم، با عددهای نمونه")),
@@ -75,7 +75,7 @@ FAQ = [
       "با کارت گرافیک‌های NVIDIA، AMD و Intel کار می‌کند، هم روی لپ‌تاپ و هم کامپیوتر رومیزی. همه‌ی کامپیوترها همه‌ی دماها و فن‌ها را گزارش نمی‌کنند؛ هر جا عددی نباشد، Lmonitor دلیلش را می‌گوید.")),
     (("Can I see my FPS on my phone?", "می‌توانم FPS را روی گوشی ببینم؟"),
      ("Yes. Turn it on in Settings > Phone and scan the QR code. Phone and PC must be on the same network. Android 8 or newer gets a small app straight from your own PC, not from a store, so Android asks you once; iPhone opens a page in the browser.",
-      "بله. در «تنظیمات > گوشی» روشنش کن و کیوآر را اسکن کن. گوشی و کامپیوتر باید روی یک شبکه باشند. اندروید ۸ یا جدیدتر یک اپ کوچک را مستقیم از کامپیوتر خودت می‌گیرد، نه از فروشگاه، پس اندروید یک بار اجازه می‌خواهد؛ آیفون یک صفحه را در مرورگر باز می‌کند.")),
+      "بله. در «تنظیمات > گوشی» روشنش کن و کد QR را اسکن کن. گوشی و کامپیوتر باید روی یک شبکه باشند. اندروید ۸ یا جدیدتر یک اپ کوچک را مستقیم از کامپیوتر خودت می‌گیرد، نه از فروشگاه، پس اندروید یک بار اجازه می‌خواهد؛ آیفون یک صفحه را در مرورگر باز می‌کند.")),
     (("How is it different from MSI Afterburner?", "فرقش با MSI Afterburner چیست؟"),
      ("Afterburner is made for changing your graphics card: speed, voltage, fans. Lmonitor changes nothing. It shows the numbers and explains them in plain words, with a report after every game.",
       "Afterburner برای تغییر دادن کارت گرافیک ساخته شده: سرعت، ولتاژ و فن. Lmonitor چیزی را تغییر نمی‌دهد؛ عددها را نشان می‌دهد و ساده توضیح می‌دهد، با یک گزارش بعد از هر بازی.")),
@@ -85,6 +85,10 @@ FAQ = [
     (('What does "beta" mean?', "«بتا» یعنی چه؟"),
      ("It means the app is still growing and updates may come often and without much notice. Your settings and game history are kept with every update.",
       "یعنی برنامه هنوز در حال کامل شدن است و ممکن است آپدیت‌های زیاد و ناگهانی برایش بیاید. تنظیمات و تاریخچه‌ی بازی‌هایت با هر آپدیت حفظ می‌شود."))]
+
+
+with open(os.path.join(ROOT, "tools", "site", "story.json"), encoding="utf-8") as f:       # why Hamed made Lmonitor, in Hamed's own words: the title, then the paragraphs; also put into both READMEs
+    STORY = json.load(f)
 
 
 def where(lang, g=None):
@@ -266,6 +270,13 @@ def page(lang):
  </div>
 </div></section>
 
+<section id="story"><div class="wrap">
+ <div class="sh rv"><div class="kicker">{t("The story", "داستان")}</div><h2>{p(STORY[0])}</h2></div>
+ <div class="story rv">
+{"".join("  <p>%s</p>" % p(x) + chr(10) for x in STORY[1:])}  <p class="by">{t("Hamed", "حامد")}</p>
+ </div>
+</div></section>
+
 <section id="faq"><div class="wrap">
  <div class="sh rv"><div class="kicker">{t("FAQ", "سؤال‌ها")}</div><h2>{t("A few common questions", "چند سؤال رایج")}</h2></div>
  <div class="faq">
@@ -365,6 +376,17 @@ def write(name, text):
     print("wrote docs/" + name)
 
 
+def readme(name, i):
+    """The same story in README, between its two marks."""
+    with open(os.path.join(ROOT, name), encoding="utf-8", newline="") as f:
+        old = f.read()
+    nl = "\r\n" if "\r\n" in old else "\n"
+    text = "\n\n".join(["## " + STORY[0][i]] + [x[i] for x in STORY[1:]] + ["**%s**" % ("Hamed", "حامد")[i]])
+    new = re.sub(r"(?s)(<!-- story -->).*?(<!-- /story -->)", lambda m: (m[1] + "\n" + text + "\n" + m[2]).replace("\n", nl), old)
+    with open(os.path.join(ROOT, name), "w", encoding="utf-8", newline="") as f:
+        f.write(new)
+
+
 def pages():
     """Every text file of the site: {name in docs: text}."""
     day = datetime.date.today().isoformat()
@@ -437,3 +459,5 @@ if __name__ == "__main__":
         images()
     for n, t in pages().items():
         write(n, t)
+    readme("README.md", 0)
+    readme("README.fa.md", 1)
