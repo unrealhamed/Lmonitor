@@ -2448,7 +2448,7 @@ class SessionSmart:
             busy = [x for x in scans if isinstance(x, (list, tuple)) and len(x) >= 2 and x[1] >= cls.BG_CPU]
             if len(scans) >= 5 and len(busy) >= cls.BG_SHARE * len(scans):
                 names = [x[0] for x in busy]
-                app = max(set(names), key=names.count)
+                app = max(sorted(set(names)), key=names.count)
                 key, share, conf = "bg", len(busy) / len(scans), "medium"
                 L.update(app=app, cpu=round(cls._med([x[1] for x in busy if x[0] == app])))
         L.update(key=key, conf=conf, share=round(share, 3))
@@ -2850,7 +2850,7 @@ class SessionSmart:
             out.append([cls.TIPS["cap"][0] % extra[0], cls.TIPS["cap"][1] % extra[1]])
         d = s.get("drops") or []
         count = lambda k: sum(1 for x in d if x["cause"] == k)
-        order = sorted(set(x["cause"] for x in d), key=lambda k: -count(k))
+        order = sorted(set(x["cause"] for x in d), key=lambda k: (-count(k), k))      # (as many: by name, else the order changed with every start)
         few = []                                        # a cause of one or two drops comes after the cap's own lines
         for k in order:
             if k == "unknown":

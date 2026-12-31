@@ -1168,5 +1168,591 @@
     "batt_worn"
    ]
   }
+ },
+ "smart": {
+  "t": {
+   "thermal_drv": [
+    "The graphics card got hot and slowed itself down.",
+    "کارت گرافیک داغ شد و خودش را کند کرد."
+   ],
+   "thermal_cpu": [
+    "The processor got hot and slowed itself down.",
+    "پردازنده از گرما کند شد."
+   ],
+   "battery": [
+    "The laptop was running on its battery, so Windows kept it slower.",
+    "لپ‌تاپ با باتری کار می‌کرد، برای همین ویندوز آن را کندتر نگه داشت."
+   ],
+   "power_drv": [
+    "The graphics card reached the most power it may use.",
+    "کارت گرافیک به بیشترین برقی رسید که اجازه دارد مصرف کند."
+   ],
+   "ram": [
+    "RAM was almost full.",
+    "RAM تقریباً پر بود."
+   ],
+   "bg": [
+    "Another program (%s) was busy at that moment: %s.",
+    "یک برنامه‌ی دیگر (%s) در همان لحظه مشغول بود: %s."
+   ],
+   "win": [
+    "Windows itself was busy in the background at that moment (for example with an update).",
+    "خود ویندوز در همان لحظه در پس‌زمینه مشغول بود (مثلاً با یک به‌روزرسانی)."
+   ],
+   "stream": [
+    "The game was loading a new area from the drive.",
+    "بازی داشت یک بخش تازه را از درایو می‌خواند."
+   ],
+   "vram": [
+    "The graphics card's own memory (VRAM) was almost full.",
+    "حافظه‌ی خود کارت گرافیک (VRAM) تقریباً پر بود."
+   ],
+   "cpu": [
+    "The processor could not keep up, so the graphics card had to wait.",
+    "پردازنده نمی‌رسید و کارت گرافیک منتظرش ماند."
+   ],
+   "gpu": [
+    "This part of the game was heavier for the graphics card.",
+    "این بخش بازی برای کارت گرافیک سنگین‌تر بود."
+   ],
+   "unknown": [
+    "Lmonitor could not see the reason.",
+    "Lmonitor نتوانست دلیلش را ببیند."
+   ]
+  },
+  "tips": {
+   "thermal_drv": [
+    "Clean the fans and air vents. The cooling test (in Hardware) shows if it helped.",
+    "فن‌ها و دریچه‌های هوا را تمیز کن. «آزمون خنک‌کننده» در سخت‌افزار نشان می‌دهد کمک کرد یا نه."
+   ],
+   "thermal_cpu": [
+    "Clean the fans and air vents. The cooling test (in Hardware) shows if it helped.",
+    "فن‌ها و دریچه‌های هوا را تمیز کن. «آزمون خنک‌کننده» در سخت‌افزار نشان می‌دهد کمک کرد یا نه."
+   ],
+   "battery": [
+    "Plug in the charger while you play.",
+    "موقع بازی شارژر را وصل کن."
+   ],
+   "power_drv": [
+    "Check that the charger is plugged in and the strongest power mode is chosen. If so, this is normal.",
+    "ببین شارژر وصل باشد و پرقدرت‌ترین حالت برق انتخاب شده باشد. اگر هست، این عادی است."
+   ],
+   "power_desk": [
+    "This is normal: the graphics card may not use more power than this.",
+    "این عادی است: کارت گرافیک اجازه ندارد بیشتر از این برق مصرف کند."
+   ],
+   "ram": [
+    "Before you play, close programs you do not need, like a browser with many tabs.",
+    "پیش از بازی برنامه‌هایی را که لازم نداری ببند، مثلاً مرورگری با تب‌های زیاد."
+   ],
+   "bg": [
+    "If you do not need %s, close it before you play.",
+    "اگر %s را لازم نداری، پیش از بازی آن را ببند."
+   ],
+   "win": [
+    "It usually ends by itself after a while.",
+    "معمولاً بعد از مدتی خودش تمام می‌شود."
+   ],
+   "stream": [
+    "Games load faster from an SSD (a fast drive).",
+    "بازی‌ها از روی SSD (درایو سریع) زودتر باز می‌شوند."
+   ],
+   "vram": [
+    "Lower \"Texture quality\" in the game's settings.",
+    "در تنظیمات بازی، «کیفیت بافت» (Texture) را پایین بیاور."
+   ],
+   "cpu": [
+    "Want more FPS? In the game, lower how far you see, crowds and shadows. They are heavy for the processor.",
+    "FPS بیشتر می‌خواهی؟ در تنظیمات بازی فاصله‌ی دید، شلوغی و سایه‌ها را پایین بیاور. این‌ها برای پردازنده سنگین‌اند."
+   ],
+   "gpu": [
+    "Want more FPS? Lower the game's graphics settings or its resolution. If it looks good to you now, leave it.",
+    "FPS بیشتر می‌خواهی؟ تنظیمات گرافیک یا رزولوشن بازی را پایین بیاور. اگر همین برایت خوب است، دست نزن."
+   ],
+   "unknown": [
+    "",
+    ""
+   ],
+   "cap": [
+    "Want more FPS? Raise the FPS lock in the game's settings%s.",
+    "FPS بیشتر می‌خواهی؟ در تنظیمات بازی قفل FPS را بالا ببر%s."
+   ]
+  },
+  "src": {
+   "game": [
+    "It is probably set in the game itself.",
+    "احتمالاً در خود بازی تنظیم شده است."
+   ],
+   "driver": [
+    "It is probably set in the graphics card's own app.",
+    "احتمالاً در برنامه‌ی خود کارت گرافیک تنظیم شده است."
+   ],
+   "rtss": [
+    "It is probably set in the program RTSS.",
+    "احتمالاً در برنامه‌ی RTSS تنظیم شده است."
+   ],
+   "vsync": [
+    "V-Sync is on: the game waits for the screen.",
+    "V-Sync روشن است: بازی منتظر نمایشگر می‌ماند."
+   ],
+   "vrr": [
+    "It is just under what your screen can show. That is meant to be so.",
+    "کمی کمتر از توان نمایشگرت است و باید همین‌طور باشد."
+   ]
+  },
+  "conf": {
+   "high": [
+    "We are sure about the reason.",
+    "از دلیلش مطمئنیم."
+   ],
+   "medium": [
+    "This is very likely the reason.",
+    "به احتمال زیاد دلیلش همین است."
+   ],
+   "low": [
+    "We are not sure about the reason.",
+    "از دلیلش مطمئن نیستیم."
+   ]
+  },
+  "means": {
+   "gpu": [
+    "That is normal in heavy games: the graphics card gave all it had.",
+    "در بازی‌های سنگین عادی است: کارت گرافیک هرچه داشت گذاشت."
+   ],
+   "cpu": [
+    "The graphics card had to wait for it, so a stronger graphics card would not help much here.",
+    "کارت گرافیک منتظرش می‌ماند، پس کارت گرافیک قوی‌تر اینجا کمک زیادی نمی‌کند."
+   ],
+   "power": [
+    "With more electricity, the graphics card could perhaps go faster.",
+    "با برق بیشتر، شاید کارت گرافیک سریع‌تر می‌شد."
+   ],
+   "thermal": [
+    "If your PC stays cooler, this game can run faster.",
+    "اگر کامپیوترت خنک‌تر بماند، این بازی می‌تواند سریع‌تر اجرا شود."
+   ],
+   "battery": [
+    "With the charger plugged in, this game can run faster.",
+    "با شارژر وصل، این بازی می‌تواند سریع‌تر اجرا شود."
+   ],
+   "bg": [
+    "Without it, the game has more of the processor for itself.",
+    "بدون آن، سهم بیشتری از پردازنده به بازی می‌رسد."
+   ],
+   "other": [
+    "No single part decided the FPS.",
+    "هیچ بخشی به‌تنهایی FPS را تعیین نکرد."
+   ]
+  },
+  "lead": {
+   "cap": [
+    "The game was locked at %s FPS",
+    "بازی روی %s FPS قفل بود"
+   ],
+   "vsync": [
+    "V-Sync locked the game at %s FPS",
+    "V-Sync بازی را روی %s FPS قفل کرده بود"
+   ],
+   "vrr": [
+    "The game was held at %s FPS, just right for your screen",
+    "بازی روی %s FPS نگه داشته شد که برای نمایشگرت مناسب است"
+   ],
+   "gpu": [
+    "The graphics card was working at full power",
+    "کارت گرافیک با تمام توان کار می‌کرد"
+   ],
+   "cpu": [
+    "The processor was the slowest part",
+    "پردازنده کندترین بخش بود"
+   ],
+   "power": [
+    "The graphics card could not use more power",
+    "کارت گرافیک اجازه نداشت برق بیشتری مصرف کند"
+   ],
+   "thermal": [
+    "Heat slowed your PC down",
+    "گرما کلاک را کم کرده بود"
+   ],
+   "battery": [
+    "Running on the battery made it slower",
+    "کار با باتری سرعت را کم کرده بود"
+   ],
+   "bg": [
+    "Another program (%s) was slowing the game",
+    "یک برنامه‌ی دیگر (%s) بازی را کند می‌کرد"
+   ],
+   "other": [
+    "",
+    ""
+   ]
+  },
+  "short": {
+   "thermal_drv": [
+    "the graphics card's heat",
+    "گرمای کارت گرافیک"
+   ],
+   "thermal_cpu": [
+    "the processor's heat",
+    "گرمای پردازنده"
+   ],
+   "battery": [
+    "running on the battery",
+    "کار با باتری"
+   ],
+   "power_drv": [
+    "the graphics card's power limit",
+    "محدود بودن برق کارت گرافیک"
+   ],
+   "ram": [
+    "full RAM",
+    "پر شدن RAM"
+   ],
+   "bg": [
+    "another program",
+    "یک برنامه‌ی دیگر"
+   ],
+   "win": [
+    "Windows' own work in the background",
+    "کار خود ویندوز در پس‌زمینه"
+   ],
+   "stream": [
+    "loading new areas",
+    "بارگذاری بخش‌های تازه‌ی بازی"
+   ],
+   "vram": [
+    "full VRAM",
+    "پر شدن VRAM"
+   ],
+   "cpu": [
+    "the processor, which could not keep up",
+    "پردازنده که نمی‌رسید"
+   ],
+   "gpu": [
+    "heavier parts of the game",
+    "بخش‌های سنگین‌تر بازی"
+   ],
+   "unknown": [
+    "a reason we could not see",
+    "دلیلی که دیده نشد"
+   ]
+  },
+  "win": [
+   "audiodg.exe",
+   "compattelrunner.exe",
+   "conhost.exe",
+   "csrss.exe",
+   "dllhost.exe",
+   "dwm.exe",
+   "explorer.exe",
+   "fontdrvhost.exe",
+   "lsass.exe",
+   "mousocoreworker.exe",
+   "mpdefendercoreservice.exe",
+   "msmpeng.exe",
+   "nissrv.exe",
+   "ntoskrnl.exe",
+   "runtimebroker.exe",
+   "searchfilterhost.exe",
+   "searchhost.exe",
+   "searchindexer.exe",
+   "searchprotocolhost.exe",
+   "services.exe",
+   "sihost.exe",
+   "spoolsv.exe",
+   "svchost.exe",
+   "taskhostw.exe",
+   "tiworker.exe",
+   "trustedinstaller.exe",
+   "usoclient.exe",
+   "wininit.exe",
+   "winlogon.exe",
+   "wmiprvse.exe",
+   "wuauclt.exe"
+  ]
+ },
+ "opts": {
+  "online": [
+   "aces.exe",
+   "cod.exe",
+   "cs2.exe",
+   "csgo.exe",
+   "destiny2.exe",
+   "dota2.exe",
+   "escapefromtarkov.exe",
+   "fortniteclient-win64-shipping.exe",
+   "genshinimpact.exe",
+   "league of legends.exe",
+   "marvel-win64-shipping.exe",
+   "overwatch.exe",
+   "r5apex.exe",
+   "r5apex_dx12.exe",
+   "rainbowsix.exe",
+   "rainbowsix_be.exe",
+   "robloxplayerbeta.exe",
+   "rocketleague.exe",
+   "rustclient.exe",
+   "tslgame.exe",
+   "valorant-win64-shipping.exe",
+   "warthunder.exe",
+   "worldoftanks.exe",
+   "wow.exe"
+  ],
+  "anticheat": [
+   "easyanticheat",
+   "battleye",
+   "anticheat",
+   "vanguard",
+   "eaanticheat",
+   "punkbuster",
+   "faceit"
+  ],
+  "exts": [
+   ".ini",
+   ".cfg",
+   ".xml",
+   ".json",
+   ".scr",
+   ".settings",
+   ".config",
+   ".conf",
+   ".toml",
+   ".opt",
+   ".txt"
+  ],
+  "bin": [
+   "bin",
+   "bin64",
+   "binaries",
+   "exec",
+   "game",
+   "release",
+   "retail",
+   "win32",
+   "win64",
+   "wingdk",
+   "x64",
+   "x86"
+  ],
+  "alias": {
+   "witcher3": [
+    "The Witcher 3"
+   ]
+  },
+  "keys": {
+   "cap": "^(?:(max|limit)?(framerate|frame|fps)(rate)?(limit|cap|max|limiter|limitvalue|target)|maxfps|maxframerate|limitfps|limitframerate)$",
+   "vsync": "^(?:(b?use|enable)?(vsync|verticalsync|vsyncmode)(enabled|mode|state)?)$",
+   "fg": "^(?:(b?enable|b?use)?(dlss|fsr3?|xess|nvidia|amd)?(framegen|framegeneration|frameinterpolation|dlssg|dlss3|dlssfg)(mode|enabled|method|type)?)$",
+   "ups": "^(?:(scaler|upscaler|upscaling|upsampling|superresolution|resolutionscaling|temporalupscaler|upscale)(method|type|mode|technique|technology)?)$",
+   "ups_q": "^(?:(scaler|upscaler|upscaling|superresolution|upscale)(quality|preset|qualitymode))$",
+   "dlss": "^(?:(b?enable|b?use|nvidia)?dlss(sr)?(mode|quality|enabled|preset|qualitymode|superresolution)?)$",
+   "fsr": "^(?:(b?enable|b?use|amd)?fsr[1-4]?(mode|quality|enabled|preset|qualitymode)?)$",
+   "xess": "^(?:(b?enable|b?use|intel)?xess(mode|quality|enabled|preset|qualitymode)?)$",
+   "rt": "^(?:(b?enable|b?use)?(raytracing|raytracingenabled|rtx|raytracingmode|raytracingquality))$",
+   "preset": "^(?:(preset|overall|graphics?|global|general)(quality|preset)(level|preset)?|(quality|graphics?)preset|qualitylevel|graphicsqualitylevel)$",
+   "texture": "^(?:(sg)?textures?(quality|detail|resolution|level|qualitylevel)?)$",
+   "shadow": "^(?:(sg)?shadows?(quality|detail|resolution|level|qualitylevel)?)$",
+   "reflect": "^(?:(sg)?reflections?(quality|detail|level)?|ssr(quality)?)$",
+   "light": "^(?:(sg)?(lighting|globalillumination|light)(quality|level|detail))$",
+   "view": "^(?:(sg)?(viewdistance|drawdistance|leveldistance)(quality|level)?|lod(quality)?)$",
+   "effect": "^(?:(sg)?(effects?|particles?)(quality|detail|level))$",
+   "foliage": "^(?:(sg)?(foliage|vegetation|grass)(quality|density|detail|level)?)$"
+  },
+  "items": [
+   "rt",
+   "texture",
+   "shadow",
+   "reflect",
+   "light",
+   "view",
+   "effect",
+   "foliage"
+  ],
+  "levels": {
+   "off": "off",
+   "none": "off",
+   "disabled": "off",
+   "verylow": "low",
+   "low": "low",
+   "lowest": "low",
+   "medium": "medium",
+   "med": "medium",
+   "normal": "medium",
+   "middle": "medium",
+   "high": "high",
+   "veryhigh": "veryhigh",
+   "highest": "veryhigh",
+   "ultra": "ultra",
+   "extreme": "ultra",
+   "max": "ultra",
+   "maximum": "ultra",
+   "epic": "epic",
+   "cinematic": "cinematic",
+   "custom": "custom"
+  },
+  "rank": [
+   "off",
+   "low",
+   "medium",
+   "high",
+   "veryhigh",
+   "ultra",
+   "epic",
+   "cinematic"
+  ],
+  "upq": {
+   "dlaa": "native",
+   "nativeaa": "native",
+   "native": "native",
+   "ultraquality": "uquality",
+   "quality": "quality",
+   "balanced": "balanced",
+   "performance": "performance",
+   "ultraperformance": "uperformance",
+   "auto": "auto"
+  },
+  "tech": [
+   [
+    "dlss",
+    "DLSS"
+   ],
+   [
+    "fsr",
+    "FSR"
+   ],
+   [
+    "fidelityfx",
+    "FSR"
+   ],
+   [
+    "xess",
+    "XeSS"
+   ]
+  ],
+  "no": [
+   "0",
+   "disable",
+   "disabled",
+   "false",
+   "native",
+   "no",
+   "none",
+   "off"
+  ],
+  "yes": [
+   "enable",
+   "enabled",
+   "on",
+   "true",
+   "yes"
+  ],
+  "names": {
+   "res": [
+    "Resolution",
+    "رزولوشن"
+   ],
+   "ups": [
+    "DLSS / FSR / XeSS",
+    "DLSS / FSR / XeSS"
+   ],
+   "fg": [
+    "Frame generation",
+    "ساخت فریم اضافه"
+   ],
+   "cap": [
+    "FPS lock",
+    "قفل FPS"
+   ],
+   "vsync": [
+    "V-Sync",
+    "V-Sync"
+   ],
+   "preset": [
+    "Graphics quality",
+    "کیفیت گرافیک"
+   ],
+   "rt": [
+    "Ray tracing",
+    "Ray tracing"
+   ],
+   "texture": [
+    "Textures",
+    "بافت‌ها"
+   ],
+   "shadow": [
+    "Shadows",
+    "سایه‌ها"
+   ],
+   "reflect": [
+    "Reflections",
+    "بازتاب‌ها"
+   ],
+   "light": [
+    "Lighting",
+    "نورپردازی"
+   ],
+   "view": [
+    "View distance",
+    "فاصله‌ی دید"
+   ],
+   "effect": [
+    "Effects",
+    "جلوه‌ها"
+   ],
+   "foliage": [
+    "Plants and grass",
+    "گیاه و چمن"
+   ]
+  },
+  "words": {
+   "off": [
+    "off",
+    "خاموش"
+   ],
+   "on": [
+    "on",
+    "روشن"
+   ],
+   "low": [
+    "Low",
+    "کم"
+   ],
+   "medium": [
+    "Medium",
+    "متوسط"
+   ],
+   "high": [
+    "High",
+    "زیاد"
+   ],
+   "veryhigh": [
+    "Very high",
+    "خیلی زیاد"
+   ],
+   "ultra": [
+    "Ultra",
+    "Ultra"
+   ],
+   "epic": [
+    "Epic",
+    "Epic"
+   ],
+   "cinematic": [
+    "Cinematic",
+    "Cinematic"
+   ],
+   "custom": [
+    "Custom",
+    "دلخواه"
+   ]
+  },
+  "modes": {
+   "native": "Native",
+   "uquality": "Ultra Quality",
+   "quality": "Quality",
+   "balanced": "Balanced",
+   "performance": "Performance",
+   "uperformance": "Ultra Performance",
+   "auto": "Auto"
+  }
  }
 }
