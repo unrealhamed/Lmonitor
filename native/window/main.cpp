@@ -91,7 +91,7 @@ struct Beside : QObject {
     void begin() {
         if (!b.back.isEmpty()) {                // it comes back: at its old place, and seen only when it has drawn (the second picture: the first one is only on its way to the screen)
             V w = V::from(b.back["window"]); Win::place(h(), w); Win::cloak(h(), true); connect(win, &QQuickWindow::frameSwapped, this, [this] { if (++pictures == 1) win->update(); else if (pictures == 2) Win::cloak(h(), false); }); QTimer::singleShot(3000, this, [this] { Win::cloak(h(), false); }); front(); if (w[0]) win->showMaximized();
-        }
+        } else front();                         // (started by a task, Windows would open it behind the others)
         QStringList a = QCoreApplication::arguments(); int i = a.indexOf("--page"); QString p = i > 0 ? a.value(i + 1) : QString(), s = p == "PC check" ? "Slow" : p == "Sessions" ? "Last" : p == "Phone" ? "Pair" : ""; if (!s.isEmpty()) QTimer::singleShot(600, this, [this, s] { page(s); });
     }
 };
@@ -120,8 +120,9 @@ int main(int argc, char** argv) {
     auto at = [&](const char* a) { for (int i = 1; i < argc; ++i) if (!strcmp(argv[i], a)) return i; return 0; }; if (int i = at("--gpu-load")) return gpuLoad(argc, argv, i);
     if (at("--job")) { bool map = at("phone-map"); std::unique_ptr<QCoreApplication> app(map ? new QGuiApplication(argc, argv) : new QCoreApplication(argc, argv)); return Jobs::go(app->arguments(), qmlDir()); }      // (only the map needs Qt's drawing part)
     if (!at("--window")) {
-        QCoreApplication app(argc, argv); QStringList a = app.arguments(); if (Launcher::handOver(a)) return 0;
-        if (!isAdmin() && !at("--no-admin") && !at("--elevated") && Win::asAdmin("--elevated")) return 0;      // (installed, the manifest asks for the rights before this line)
+        QCoreApplication app(argc, argv); QStringList a = app.arguments(); bool ask = !isAdmin() && !at("--no-admin") && !at("--elevated");
+        if (ask && Updater::installed()) { if (at("--again") || !Quiet::open()) Win::asAdmin("--elevated"); return 0; }      // the task that may start it without a question, else Windows asks (No: it stays closed)
+        if (Launcher::handOver(a)) return 0; if (ask && Win::asAdmin("--elevated")) return 0;
     }
     return window(argc, argv);
 }

@@ -134,6 +134,11 @@ Item {
                               note: page.s.phone_control !== false ? "Phones may mark a moment, pause or end the recording, and change the overlay. Nothing else on your PC."
                                                                    : "Phones may only look."
                               ToggleSwitch { checked: page.s.phone_control !== false; onToggled: function (v) { backend.setSetting("phone_control", v) } } }
+                    ListRow { id: appsRow; objectName: "phoneApps"; Spot { name: "phoneapps"; part: appsRow }
+                              icon: "chip"; title: "Show programs"; noteLines: 4
+                              note: page.s.phone_apps === true ? "Tap the processor, RAM or graphics card on the phone's map to see the five programs that use it the most. Their names are visible on your phones."
+                                                               : "Phones do not see which programs are open on your PC."
+                              ToggleSwitch { checked: page.s.phone_apps === true; onToggled: function (v) { backend.setSetting("phone_apps", v) } } }
                 }
                 ListGroup {
                     width: parent.width; title: "Good to know"

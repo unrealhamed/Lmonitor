@@ -31,7 +31,7 @@ public:
     // ---- start and end
     void open() { fromMemory(); outcome(); hub.open(); }
     void start() {
-        sampler = std::thread([this] { loop(); }); fast = std::thread([this] { fastLoop(); }); autostartJob(-1); trimTimer.start(); sweepTimer.start(); fontsSoon(); checkUpdate(); updTimer.start(); QTimer::singleShot(60000, this, [this] { coolReminder(); });
+        sampler = std::thread([this] { loop(); }); fast = std::thread([this] { fastLoop(); }); autostartJob(-1); openFreeJob(); trimTimer.start(); sweepTimer.start(); fontsSoon(); checkUpdate(); updTimer.start(); QTimer::singleShot(60000, this, [this] { coolReminder(); });
     }
     // everything that would be lost or go on without the window, and nothing that waits (the end of the program follows at once)
     void leave() { stop = true; ovWake.set(); wake.set(); S.save(); hub.leave(); if (sampler.joinable()) sampler.detach(); if (fast.joinable()) fast.detach(); }
@@ -92,7 +92,7 @@ public:
     QString font(const QString& want) const { static const QHash<QString, QString> have = [] { QHash<QString, QString> h; for (auto& f : QFontDatabase::families()) h[f.toLower()] = f; return h; }(); for (const QString& n : {want, QString("Consolas"), QString("Cascadia Mono"), QString("Courier New")}) if (have.contains(n.toLower())) return have[n.toLower()]; return want; }
     void settingsTouched() override { cache.clear(); publish(); ovWake.set(); Q_EMIT settingsChanged(); if (!save.isActive()) save.start(); if (hud.win) Q_EMIT hudStateChanged(); if (hub.e.idle) wake.set(); }      // the overlays follow the file: a slider moves them while it is dragged
     bool change(const QString& k, V v) { if (v.isNum() && !v.isInt() && v.num() == std::floor(v.num()) && std::fabs(v.num()) < 9e15) v = v.whole(); bool was = !S.game.isEmpty(), ok = S.set(k, v); if (was && S.game.isEmpty()) hub.e.gameOver(); return ok; }
-    void setSetting(const QString& k, const QVariant& v) override { if (!change(k, V::from(v))) return; settingsTouched(); if (k == "motion" || k == "ui_solid") Q_EMIT powerChanged(); }
+    void setSetting(const QString& k, const QVariant& v) override { if (!change(k, V::from(v))) return; settingsTouched(); if (k == "motion" || k == "ui_solid") Q_EMIT powerChanged(); if (k == "open_free") openFreeJob(); }
     void setShow(const QString& k, bool on) override { if (S.setShow(k, on)) settingsTouched(); } void resetSettings() override { S.resetOverlay(); settingsTouched(); }
     void moveGroup(const QString& name, int by) override {
         V o = S["order"]; QStringList g; for (auto& x : o["groups"].items()) g << x.s(); int i = g.indexOf(name), n = g.size(); if (i < 0) return; int j = std::clamp(i + by, 0, n - 1);
@@ -169,22 +169,34 @@ public:
     void netUsageRange(int n) override { nDays = n; nDay = V(); nHour = nPart = -1; netBuild(); } void netUsageDay(double t) override { auto b = netView["bars"].toList(); bool today = !b.isEmpty() && b.last().toMap()["start"].toDouble() == t; nDay = today ? V() : V(t); nHour = nPart = -1; netBuild(); }
     void netUsagePart(int p) override { nPart = p == nPart ? -1 : p; nHour = -1; netBuild(); } void netUsageHour(int h) override { nHour = h == nHour ? -1 : h; netBuild(); }
 
-    // ---- start with Windows: a task of Windows' own Task Scheduler (highest rights, also on battery)
-    static Run tasks(const QStringList& a) { return run(sys32("schtasks.exe"), a, 20000); } static bool taskOn() { return tasks({"/Query", "/TN", "Lmonitor"}).code == 0; }
-    static QString taskXml(QString user = {}, QString exe = {}) {
-        auto esc = [](const QString& s) { return s.toHtmlEscaped().replace("&quot;", "\""); }; if (user.isEmpty()) user = qEnvironmentVariable("USERDOMAIN") + "\\" + qEnvironmentVariable("USERNAME"); while (user.startsWith('\\')) user.remove(0, 1); if (exe.isEmpty()) exe = Updater::exe();
-        return QString("<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n  <RegistrationInfo><Description>Starts Lmonitor when you sign in (made by Lmonitor's \"Start with Windows\" option).</Description></RegistrationInfo>\n  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>%1</UserId><Delay>PT8S</Delay></LogonTrigger></Triggers>\n"
-            "  <Principals><Principal id=\"Author\"><UserId>%1</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\n  <Settings>\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\n    <AllowStartOnDemand>true</AllowStartOnDemand>\n    <Enabled>true</Enabled>\n  </Settings>\n"
-            "  <Actions Context=\"Author\"><Exec><Command>%2</Command><Arguments>--startup</Arguments><WorkingDirectory>%3</WorkingDirectory></Exec></Actions>\n</Task>\n").arg(esc(user), esc(exe), esc(QDir::toNativeSeparators(QFileInfo(exe).path())));
+    // ---- start with Windows, and open without asking: tasks of Windows' own Task Scheduler (highest rights, also on battery)
+    static Run tasks(const QStringList& a) { return run(sys32("schtasks.exe"), a, 20000); } static const char* taskName(bool byHand) { return byHand ? "Lmonitor open" : "Lmonitor"; } static bool taskOn(bool byHand = false) { return tasks({"/Query", "/TN", taskName(byHand)}).code == 0; }
+    static QString taskXml(QString user = {}, QString exe = {}, bool byHand = false) {      // byHand: what the icon starts, instead of Windows' question (native/start)
+        auto esc = [](const QString& s) { return s.toHtmlEscaped().replace("&quot;", "\""); }; if (user.isEmpty()) user = qEnvironmentVariable("USERDOMAIN") + "\\" + qEnvironmentVariable("USERNAME"); while (user.startsWith('\\')) user.remove(0, 1); if (exe.isEmpty()) exe = starter();
+        const QString about = byHand ? "Opens Lmonitor without Windows asking each time (made by Lmonitor's \"Open without asking\" option)." : "Starts Lmonitor when you sign in (made by Lmonitor's \"Start with Windows\" option).", when = byHand ? "" : "  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>%1</UserId><Delay>PT8S</Delay></LogonTrigger></Triggers>\n";
+        return ("<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n  <RegistrationInfo><Description>" + about + "</Description></RegistrationInfo>\n" + when
+            + "  <Principals><Principal id=\"Author\"><UserId>%1</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\n  <Settings>\n    <MultipleInstancesPolicy>" + (byHand ? "Parallel" : "IgnoreNew") + "</MultipleInstancesPolicy>\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\n"
+            + (byHand ? "    <Priority>5</Priority>\n" : "") + "    <AllowStartOnDemand>true</AllowStartOnDemand>\n    <Enabled>true</Enabled>\n  </Settings>\n"
+            + "  <Actions Context=\"Author\"><Exec><Command>%2</Command>" + (byHand ? "" : "<Arguments>--startup</Arguments>") + "<WorkingDirectory>%3</WorkingDirectory></Exec></Actions>\n</Task>\n").arg(esc(user), esc(exe), esc(QDir::toNativeSeparators(QFileInfo(exe).path())));
     }
-    static QString setTask(bool on) {
-        auto why = [](const Run& r) { QString t = oem(r.out + r.err).trimmed(); return r.code == 0 ? QString() : (t.isEmpty() ? QString("Windows refused") : t.right(200)); }; if (!on) return taskOn() ? why(tasks({"/Delete", "/TN", "Lmonitor", "/F"})) : QString();
-        QString p = QDir::toNativeSeparators(QDir::tempPath()) + "\\lmonitor_task.xml", x = taskXml(); QFile f(p); if (!f.open(QIODevice::WriteOnly)) return f.errorString(); f.write("\xff\xfe"); f.write((const char*)x.utf16(), x.size() * 2); f.close(); Run r = tasks({"/Create", "/TN", "Lmonitor", "/XML", p, "/F"}); QFile::remove(p); return why(r);
+    static QString starter() { return Quiet::ready() ? Quiet::exe() : Updater::exe(); }      // the small program in Program Files that looks before it starts, where the installer put it
+    static QString setTask(bool on, bool byHand = false) {
+        const QString name = taskName(byHand); auto why = [](const Run& r) { QString t = oem(r.out + r.err).trimmed(); return r.code == 0 ? QString() : (t.isEmpty() ? QString("Windows refused") : t.right(200)); }; if (!on) return taskOn(byHand) ? why(tasks({"/Delete", "/TN", name, "/F"})) : QString();
+        QDir().mkpath(Updater::folder()); QString p = Updater::folder() + (byHand ? "\\task_open.xml" : "\\task.xml"), x = taskXml({}, {}, byHand); QFile f(p); if (!f.open(QIODevice::WriteOnly)) return f.errorString(); f.write("\xff\xfe"); f.write((const char*)x.utf16(), x.size() * 2); f.close(); Run r = tasks({"/Create", "/TN", name, "/XML", p, "/F"}); QFile::remove(p); return why(r);
     }
+    static bool taskHere(bool byHand) { return oem(tasks({"/Query", "/TN", taskName(byHand), "/XML"}).out).contains(starter().toHtmlEscaped(), Qt::CaseInsensitive); }
     void autostartJob(int on) {                 // -1: only look (and make a lost task again when the person wanted it)
-        bool wanted = bool(S["autostart_on"]); int mine = ++autoNo; std::thread([this, on, wanted, mine] { static std::mutex one; std::lock_guard g(one); if (mine != autoNo) return; QString err; bool is; if (on >= 0) { err = setTask(on); is = taskOn(); } else { is = taskOn(); if (wanted && Updater::installed() && isAdmin()) { bool here = is && oem(tasks({"/Query", "/TN", "Lmonitor", "/XML"}).out).contains(Updater::exe(), Qt::CaseInsensitive); if (!here) { Log::note("autostart", QString("the Windows task was %1 - made again").arg(is ? "pointing elsewhere" : "missing")); err = setTask(true); is = taskOn(); } } }
+        bool wanted = bool(S["autostart_on"]); int mine = ++autoNo; std::thread([this, on, wanted, mine] { std::lock_guard g(taskLock()); if (mine != autoNo) return; QString err; bool is; if (on >= 0) { err = setTask(on); is = taskOn(); } else { is = taskOn(); if (wanted && Updater::installed() && isAdmin() && !(is && taskHere(false))) { Log::note("autostart", QString("the Windows task was %1 - made again").arg(is ? "pointing elsewhere" : "missing")); err = setTask(true); is = taskOn(); } }
             if (mine == autoNo) post([this, is, err] { autoOn = is; autoErr = err; if (S["autostart_on"].none() && is) { S.data.set("autostart_on", true); save.start(); } Q_EMIT autostartChanged(); }); }).detach();
     }
+    static std::mutex& taskLock() { static std::mutex one; return one; }
+    // -1: not on this PC (Lmonitor's folder is open for other programs, or no administrator), 0: off, 1: on
+    int openFree_() const override { return !Updater::installed() && Core::dev() ? 1 : freeOn; }      // (the tests see the row, too)
+    void openFreeJob() {
+        if (!Updater::installed() || !isAdmin()) return; int mine = ++freeNo; bool on = !(S["open_free"].isBool() && !S["open_free"].b); std::thread([this, on, mine] { std::lock_guard g(taskLock()); if (mine != freeNo) return; int is = -1; QString err; if (Quiet::ready()) { if (on != taskOn(true) || (on && !taskHere(true))) err = setTask(on, true); is = taskOn(true); if (!err.isEmpty()) Log::error("open without asking", err); }
+            post([this, is] { if (is != freeOn) { freeOn = is; Q_EMIT autostartChanged(); } }); }).detach();
+    }
+    int freeOn = -1; std::atomic<int> freeNo = 0;
     bool autostart_() const override { return autoOn; } QString autostartError_() const override { return autoErr; } void setAutostart(bool on) override { autoOn = on; S.data.set("autostart_on", on); publish(); save.start(); Q_EMIT autostartChanged(); autostartJob(on); }
 
     // ---- updates

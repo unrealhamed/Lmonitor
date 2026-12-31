@@ -53,6 +53,11 @@ Item {
                                         : "Lmonitor opens when you sign in and waits next to the clock."
                                   noteColor: backend.autostartError !== "" ? Tokens.warn : Tokens.sub
                                   ToggleSwitch { checked: backend.autostart; onToggled: function (v) { backend.setAutostart(v) } } }
+                        ListRow { id: freeRow; objectName: "openFree"; Spot { name: "openfree"; part: freeRow }
+                                  icon: "check"; title: "Open without asking"; visible: backend.openFree >= 0; noteLines: 3
+                                  note: page.s.open_free !== false ? "Lmonitor needs administrator rights for temperatures and FPS. You allowed that when you installed it, so Windows does not ask every time."
+                                                                   : "Windows asks for administrator rights each time you open Lmonitor."
+                                  ToggleSwitch { checked: page.s.open_free !== false; onToggled: function (v) { backend.setSetting("open_free", v) } } }
                         ListRow { icon: "bell"; title: "Warnings"; note: "Heat, a full drive, full RAM, a worn battery, falling FPS. Choose which ones you want."
                                   clickable: true; onClicked: Window.window.goTo("Hardware") }
                         ListRow { icon: "info"; title: "Offer to report errors"                  // 1.41.0

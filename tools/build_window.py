@@ -1,7 +1,7 @@
 """Builds LmonitorWindow.exe (native/window: the window without Python) with Qt for LLVM-MinGW.
 
     python tools/build_window.py [folder] [--test base]        (default: _build/window; --test: the small program that compares one part with the Python code)
-    python tools/build_window.py folder --release              Lmonitor.exe as it is installed: asks Windows for administrator rights (tools/pack_window.py puts the rest beside it)
+    python tools/build_window.py folder --release              Lmonitor.exe as it is installed: with its own name (tools/pack_window.py puts the rest beside it)
 
 LMONITOR_QT: the folder of Qt 6.12 llvm-mingw with its compiler (bin/moc.exe, bin/clang++.exe). Nothing is installed or downloaded here."""
 import os
@@ -11,8 +11,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "native", "window")
 QT = os.environ.get("LMONITOR_QT", r"D:\App\Qt")
+VERSION = '-DLM_VERSION="%s"' % __import__("build_core").version()      # from appinfo.py, as for the core
 MODULES = "Core Gui Qml Quick".split()
-LIBS = ["-lQt6" + m for m in MODULES] + ["-luser32", "-ladvapi32", "-lsetupapi", "-lole32", "-lshell32", "-liphlpapi", "-lws2_32", "-lpowrprof", "-lversion", "-ltdh", "-lwinhttp", "-ldwmapi", "-ldxgi", "-ld3d11"]
+LIBS = ["-lQt6" + m for m in MODULES] + ["-luser32", "-ladvapi32", "-lsetupapi", "-lole32", "-lshell32", "-luuid", "-liphlpapi", "-lws2_32", "-lpowrprof", "-lversion", "-ltdh", "-lwinhttp", "-ldwmapi", "-ldxgi", "-ld3d11"]
 DATA = {"tables.json": "native/window/tables.json", **{n: "lmonitor/data/" + n for n in ("chassis.json", "gpu_looks.json", "gpu_specs.json", "tour.json", "whatsnew.json")}}      # inside the exe
 
 
@@ -38,6 +39,14 @@ def resource(tool, out, name, admin):
     return os.path.join(out, "app.o")
 
 
+def start(out):
+    """LmonitorStart.exe (native/start): stands alone in Program Files, so nothing it needs may lie beside it."""
+    exe, tool = os.path.join(out, "LmonitorStart.exe"), lambda n: os.path.join(QT, "bin", n)
+    subprocess.run([tool("clang++.exe"), "-std=c++20", "-O2", "-s", "-static", "-municode", "-mwindows", "-Wall", "-Wno-misleading-indentation", os.path.join(ROOT, "native", "start", "start.cpp"), resource(tool, out, "LmonitorStart.exe", False), "-o", exe,
+                    "-ladvapi32", "-lshell32", "-lole32", "-luuid"], check=True)
+    return exe
+
+
 def main():
     args = sys.argv[1:]
     release = "--release" in args
@@ -56,11 +65,11 @@ def main():
     subprocess.run([tool("rcc.exe"), os.path.join(out, "data.qrc"), "-o", os.path.join(out, "data.cpp")], check=True)
     if test:
         exe = os.path.join(out, "test_%s.exe" % test)
-        subprocess.run([tool("clang++.exe"), "-std=c++20", "-O1", "-Wall", "-Wno-misleading-indentation", "-DQT_NO_KEYWORDS", *inc, os.path.join(SRC, "test_%s.cpp" % test), os.path.join(out, "data.cpp"), "-o", exe, "-L" + os.path.join(QT, "lib"), *LIBS], check=True)
+        subprocess.run([tool("clang++.exe"), "-std=c++20", "-O1", "-Wall", "-Wno-misleading-indentation", "-DQT_NO_KEYWORDS", VERSION, *inc, os.path.join(SRC, "test_%s.cpp" % test), os.path.join(out, "data.cpp"), "-o", exe, "-L" + os.path.join(QT, "lib"), *LIBS], check=True)
         return print(exe)
     exe = os.path.join(out, "Lmonitor.exe" if release else "LmonitorWindow.exe")
-    subprocess.run([tool("clang++.exe"), "-std=c++20", "-O2", "-s", "-mwindows", "-Wall", "-Wno-misleading-indentation", "-DQT_NO_KEYWORDS", *inc, os.path.join(SRC, "main.cpp"), os.path.join(out, "moc_contract.cpp"), os.path.join(out, "data.cpp"),
-                    resource(tool, out, os.path.basename(exe), release), "-o", exe, "-L" + os.path.join(QT, "lib"), *LIBS], check=True)
+    subprocess.run([tool("clang++.exe"), "-std=c++20", "-O2", "-s", "-mwindows", "-Wall", "-Wno-misleading-indentation", "-DQT_NO_KEYWORDS", VERSION, *inc, os.path.join(SRC, "main.cpp"), os.path.join(out, "moc_contract.cpp"), os.path.join(out, "data.cpp"),
+                    resource(tool, out, os.path.basename(exe), False), "-o", exe, "-L" + os.path.join(QT, "lib"), *LIBS], check=True)
     print("%s  %d KB" % (os.path.basename(exe), os.path.getsize(exe) // 1024))
 
 

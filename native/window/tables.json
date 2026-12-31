@@ -72,6 +72,8 @@
    "ui_solid": false,
    "phone_on": false,
    "phone_control": true,
+   "phone_apps": false,
+   "open_free": true,
    "intro": "short",
    "intro_version": "",
    "mandatory_manifest": null,
@@ -203,7 +205,9 @@
    "overlay_key",
    "mark_key",
    "phone_on",
-   "phone_control"
+   "phone_control",
+   "phone_apps",
+   "open_free"
   ],
   "profile": [
    "on",

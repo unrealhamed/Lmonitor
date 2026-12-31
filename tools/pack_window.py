@@ -48,6 +48,7 @@ def main():
     py = lambda *a: subprocess.run([sys.executable, *a], cwd=ROOT, check=True)
     py("tools/build_window.py", os.path.join(OUT, "work"), "--release")
     put(os.path.join(OUT, "work", "Lmonitor.exe"), os.path.join(APP, "Lmonitor.exe"))
+    put(build_window.start(os.path.join(OUT, "work")), os.path.join(APP, "LmonitorStart.exe"))      # (the installer puts it into Program Files)
     py("tools/build_core.py", APP)
     for f in DLLS:
         put(os.path.join(QT, "bin", f), os.path.join(APP, f))

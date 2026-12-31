@@ -8,10 +8,12 @@
 //   - A phone gets in only with the QR code in Settings > Phone: a secret for one use, for five minutes. It gets a key of its own, which can be taken away.
 //   - The app for Android (android/) comes from here too, without the internet: /lmonitor.apk, the file the setup puts beside this program. While the app is
 //     closed it asks one question ("watch") that is answered when something happened (guard.h), or after 50 seconds.
+//   - The names of the programs that use the most (top.h) go out only when the person allowed it ("Show programs", off by default).
 //   - It steers Lmonitor and nothing else: the recording and the overlay; and not even that when "Allow control" is off.
 #pragma once
 #include "change.h"
 #include "guard.h"
+#include "top.h"
 #include <bcrypt.h>
 #include <iptypes.h>
 #include <iphlpapi.h>
@@ -43,6 +45,7 @@ struct Phone {
     BYTE pair[32]; double until = 0; wchar_t dir[MAX_PATH] = L"", netName[80] = L""; const wchar_t* command = L""; ULONG ip = 0, mask = 0; int port = 0; SOCKET ear = INVALID_SOCKET;
     volatile double asked = -1e9;               // the last time a phone wanted the readings (secs)
     volatile LONG todo = 0; void (*steer)(int what, int arg) = 0; HANDLE wake = 0; volatile bool playing = false;      // todo: for the worker; steer: the overlay (0: on / off, 1: which look)
+    Top top; bool apps = false; volatile bool hush = false;      // apps: allowed; hush: safe mode, other programs are not looked at
     Guard guard; volatile double armedTo = -1e9;      // under cs, stepped by the worker; armedTo: a phone waits until then
     bool watched() const { return secs() < armedTo; }
     Buf now; Past past; double madeAt = 0;                         // made by the worker, under cs
@@ -186,6 +189,7 @@ struct Phone {
             }
             else if (w.is("app")) { char h[65]; size_t z = 0; if (apk(0, &z, h)) b.f(", \"app\": {\"ver\": \"%s\", \"size\": %llu, \"sha\": \"%s\"}", CORE_VERSION, (unsigned long long)z, h); else b.add(", \"app\": null"); }
             else if (w.is("map")) sheet(L"phone_map.json", L"hardware_layout.json", L"phone-map", b); else if (w.is("last")) sheet(L"phone_last.json", L"sessions.db", L"phone-last", b);
+            else if (w.is("top")) { char p[8]; text_of(j.get("p"), p, 8); if (!apps) b.add(", \"off\": true"); else if (hush) b.add(", \"hush\": true"); else top.write(b, p); }
             else if (!control) b.add(", \"no\": true");
             else {
                 int q = w.is("mark") ? MARK : w.is("pause") ? PAUSE : w.is("resume") ? RESUME : w.is("stop") ? STOP : 0; bool ok = q != 0; if (q) { InterlockedOr(&todo, q); SetEvent(wake); }
@@ -250,9 +254,9 @@ struct Phone {
     }
     static DWORD WINAPI main_(void* a) { ((Phone*)a)->run(); return 0; }
     // from the thread of the messages: the settings as they are now. Nothing exists of it until it is switched on.
-    void init(const wchar_t* d, const wchar_t* cmd, bool t, HANDLE wake_, void (*s)(int, int)) { InitializeCriticalSection(&cs); wcscpy(dir, d); command = cmd; tests = t; wake = wake_; steer = s; poke = CreateEventW(0, FALSE, FALSE, 0); net = CreateEventW(0, TRUE, FALSE, 0); }
-    void set(bool on, bool ctl) {
-        control = ctl; if (thread && WaitForSingleObject(thread, 0) == WAIT_OBJECT_0) { CloseHandle(thread); thread = 0; } if (on == want && (on == (thread != 0))) return; want = on;
+    void init(const wchar_t* d, const wchar_t* cmd, bool t, HANDLE wake_, void (*s)(int, int)) { InitializeCriticalSection(&cs); top.init(); wcscpy(dir, d); command = cmd; tests = t; wake = wake_; steer = s; poke = CreateEventW(0, FALSE, FALSE, 0); net = CreateEventW(0, TRUE, FALSE, 0); }
+    void set(bool on, bool ctl, bool names) {
+        control = ctl; apps = names; if (thread && WaitForSingleObject(thread, 0) == WAIT_OBJECT_0) { CloseHandle(thread); thread = 0; } if (on == want && (on == (thread != 0))) return; want = on;
         if (on) { if (thread) { SetEvent(poke); return; } stop = false; ResetEvent(poke); thread = CreateThread(0, 1 << 20, main_, this, STACK_SIZE_PARAM_IS_A_RESERVATION, 0); } else if (thread) SetEvent(poke);
     }
     void end() { if (thread) { stop = true; SetEvent(poke); WaitForSingleObject(thread, 3000); } }

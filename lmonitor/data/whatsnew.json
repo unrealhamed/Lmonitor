@@ -1,7 +1,12 @@
 {
  "_": "What each version added. After an update the window shows the titles of every version the person has not seen, and \"Show me\" walks through them. For a new version add ONE block at the top of \"versions\" - nothing else. Every item: icon (a name of icons.js), title and one plain line ([English, Persian]), page (its label in Main.qml) and spot (a name given to a part of that page with components/Spot.qml; several = the first one on screen). 3 to 6 items, only what people can see. An item whose spot is not there is left out quietly. A version without a block shows nothing.",
  "versions": [
-  {"version": "1.46.0", "items": [
+  {"version": "1.47.0", "items": [
+      {"page": "Settings", "spot": ["openfree"], "icon": "check", "title": ["Opens without asking", "بدون پرسش باز می‌شود"], "text": ["Windows asked every time. Now you say Yes only when you install.", "ویندوز هر بار اجازه می‌خواست. حالا فقط موقع نصب «Yes» می‌زنی."]},
+      {"page": "Phone", "spot": ["phoneapps"], "icon": "chip", "title": ["Which programs use the most?", "کدام برنامه‌ها بیشترین مصرف را دارند؟"], "text": ["Turn this on, then tap the processor, RAM or graphics card on the phone's map.", "این را روشن کن، بعد در نقشه‌ی گوشی روی پردازنده، RAM یا کارت گرافیک بزن."]},
+      {"page": "Home", "spot": ["home"], "icon": "home", "title": ["Opens faster, uses less RAM", "زودتر باز می‌شود، RAM کمتری می‌گیرد"], "text": ["The same Lmonitor, written anew inside.", "همان Lmonitor است که از داخل از نو نوشته شده."]}
+    ]},
+    {"version": "1.46.0", "items": [
    {"page": "Home", "spot": ["home"], "icon": "home",
     "title": ["See where the warm air goes", "ببین هوای گرم از کجا بیرون می‌رود"],
     "text": ["Faster fans send it further. Its colour shows the heat.", "فن تندتر، هوا را دورتر می‌فرستد. رنگش گرما را نشان می‌دهد."]},

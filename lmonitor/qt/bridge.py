@@ -301,6 +301,11 @@ class Bridge(QObject):
     def autostartError(self):
         return self._autostart_err
 
+    @Property(int, notify=autostartChanged)
+    def openFree(self):
+        """Open without asking for administrator rights (1.47.0): only in the window without Python (native/start); -1 = not here."""
+        return -1
+
     _autostart_n = 0
     _autostart_lock = threading.Lock()
 

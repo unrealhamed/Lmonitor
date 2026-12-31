@@ -5,7 +5,7 @@
 #include "coolingtest.h"
 #include "watch.h"
 
-inline const char* APP_VERSION = "1.46.0"; inline const char* REPO = "unrealhamed/Lmonitor"; inline const char* SITE = "https://unrealhamed.github.io/Lmonitor/"; inline const char* SHARE_LINK = "github.com/unrealhamed/Lmonitor";
+inline const char* APP_VERSION = LM_VERSION; inline const char* REPO = "unrealhamed/Lmonitor"; inline const char* SITE = "https://unrealhamed.github.io/Lmonitor/"; inline const char* SHARE_LINK = "github.com/unrealhamed/Lmonitor";
 
 struct Hub {
     Engine e; History h; ProgramWatch watch{e, h}; Changes log; Optimizer opt{log}; Storage stor{log}; Reports rep; Slowdown slow; Scanner scan; PartsHistory parts; Baseline base; CoolingTrend trend; ErrorReport err; Precheck pre; CpuWork cpuLoad; GpuWork gpuLoad; CoolingTest cool{cpuLoad, gpuLoad, Paths::in("cooling_tests.json")}; CoolingPage page{cool};

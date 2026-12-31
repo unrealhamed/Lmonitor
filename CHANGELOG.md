@@ -2,6 +2,11 @@
 
 What changed in each version of Lmonitor, newest first, in short.
 
+## 1.47.0
+- The window is a C++ program now, like the part that is always on. Python is gone from the program. Same pages, same look; it opens sooner (0.7 s instead of 1.2 s on the author's laptop), takes about 55 MB less RAM, and the setup file is 20 MB instead of 35
+- New: Lmonitor opens without Windows asking for administrator rights each time (Settings, "Open without asking"). You say Yes when you install a new version. For this, the setup makes Lmonitor's folder writable for administrators only, and before every start a small program in Program Files checks that nothing in it was changed by others
+- New: "Show programs" (Settings > Phone, off until you turn it on). Tap the processor, RAM or the graphics card on the phone's map to see the five programs that use it the most; for the graphics card also by VRAM. It is read only while you look at it, and never next to a game with strict anti-cheat
+
 ## 1.46.0
 - The map on Home: the lines from the parts to their readings never cross, no reading lies on another one in a small window, and no part is drawn outside the case any more (six laptop layouts corrected)
 - The warm air on the map is new: thin wavy lines show the way it takes out of each vent, and bright streaks run out along them. The fans' real speed sets how far and how fast, the real temperature sets the colour: teal, amber, orange. It no longer changes its colour many times a minute with temperatures that hardly moved

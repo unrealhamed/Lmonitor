@@ -21,7 +21,7 @@ def main():
     d = tempfile.mkdtemp()
     for i in range(60):
         now = 1767000000.5
-        t = "".join("%s %s\n" % (r.choice([int(now) - r.randrange(0, 200000), "x", int(now) + 50]), r.choice(["1.46.0", "1.46.0", "1.45.0", ""])) for _ in range(r.randrange(0, 25)))
+        t = "".join("%s %s\n" % (r.choice([int(now) - r.randrange(0, 200000), "x", int(now) + 50]), r.choice(["1.47.0", "1.47.0", "1.45.0", ""])) for _ in range(r.randrange(0, 25)))
         open(os.path.join(d, "core_crashes.txt"), "w").write(t)
         s.add("crashes", [t, now], launcher.crashed(d, now))
     for t in ("", "[Hooking]\nEnableHooking\t\t= 1\n", "[Hooking]\nX = 1\n", "[Framerate]\nLimit = 5\n\n", "EnableHooking=2\n[A]"):

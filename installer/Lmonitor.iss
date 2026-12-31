@@ -20,6 +20,14 @@
   #define OutputName "Lmonitor_Setup_" + AppVersion
 #endif
 
+#ifdef Native
+  #ifndef TestBuild
+    ; "Open without asking" (native/start); a test build leaves Program Files and the tasks alone (/DLock: only the folder is locked)
+    #define Quiet
+    #define Lock
+  #endif
+#endif
+
 #ifndef AppIdValue
   ; Never change AppId: it is how a new version finds and upgrades the old one.
   ; (Only a test build may set another one, so it can be installed next to the real one.)
@@ -103,6 +111,10 @@ Name: "pawnio"; Description: "Install the PawnIO driver - needed to show CPU tem
 ; the program without Python (tools/pack_window.py): nothing of the Python parts stays
 Type: filesandordirs; Name: "{app}\_internal"
 #endif
+#ifdef Quiet
+; every library beside Lmonitor.exe is one of ours and comes new; one that somebody else put there must not stay when the folder gets locked
+Type: files; Name: "{app}\*.dll"; Check: OwnFolder
+#endif
 ; Qt's files of the program without Python: Windows looks beside Lmonitor.exe first, and the Python version would load them instead of its own
 Type: files; Name: "{app}\Qt6*.dll"
 Type: files; Name: "{app}\qt.conf"
@@ -123,7 +135,16 @@ Type: files; Name: "{app}\_internal\pythonnet\runtime\*.xml"
 Type: filesandordirs; Name: "{app}\_internal\setuptools"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LmonitorStart.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef Quiet
+; what the task "Lmonitor open" starts (native/start): always in Program Files, wherever Lmonitor itself is
+Source: "{#SourceDir}\LmonitorStart.exe"; DestDir: "{commonpf}\Lmonitor"; Flags: ignoreversion
+
+[Registry]
+Root: HKLM64; Subkey: "SOFTWARE\Lmonitor"; ValueType: string; ValueName: "Dir"; ValueData: "{app}"; Flags: uninsdeletekey
+
+[Files]
+#endif
 ; official PawnIO installer (run silently below, then removed from the temp folder)
 Source: "..\third_party\PawnIO_setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Tasks: pawnio
 
@@ -152,6 +173,8 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM LmonitorCore.exe"; Flags: ru
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#AppExe}"; Flags: runhidden; RunOnceId: "KillLmonitor"
 ; the "Start with Windows" task (if the user switched it on)
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Lmonitor"" /F"; Flags: runhidden; RunOnceId: "LmonitorTask"
+; the task of "Open without asking"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Lmonitor open"" /F"; Flags: runhidden; RunOnceId: "LmonitorOpenTask"
 ; the firewall rule of "Lmonitor on your phone" (native/core/phone.h; only there while the phone page is switched on)
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Lmonitor phone"""; Flags: runhidden; RunOnceId: "LmonitorPhone"
 #endif
@@ -187,11 +210,41 @@ begin
 end;
 #endif
 
+{ A folder that is only Lmonitor's: its name says so. Another one (the person picked D:\Games itself) is left as it is, and Windows goes on asking. }
+function OwnFolder(): Boolean;
+begin
+  Result := CompareText(ExtractFileName(RemoveBackslashUnlessRoot(ExpandConstant('{app}'))), 'Lmonitor') = 0;
+end;
+
+#ifdef Lock
+{ Lmonitor runs with administrator rights, so only administrators may change its files. Under Program Files, too: what
+  Setup and Lmonitor make there belongs to the person, and an owner could open it again. S-1-3-4 is "whoever owns it": may read, no more. }
+procedure LockFolder(Dir: String);
+var
+  Code: Integer;
+  Tool: String;
+begin
+  Tool := ExpandConstant('{sys}\icacls.exe');
+  Exec(Tool, '"' + Dir + '" /setowner *S-1-5-32-544 /T /C /Q', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(Tool, '"' + Dir + '" /reset /T /C /Q', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(Tool, '"' + Dir + '" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX *S-1-3-4:(OI)(CI)RX /Q', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Log('Folder locked: ' + IntToStr(Code));
+end;
+#endif
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Code: Integer;
   Ran: Boolean;
 begin
+#ifdef Lock
+  if (CurStep = ssPostInstall) and OwnFolder() then
+    LockFolder(ExpandConstant('{app}'));
+#endif
+#ifdef Quiet
+  if CurStep = ssPostInstall then
+    LockFolder(ExpandConstant('{commonpf}\Lmonitor'));
+#endif
   if (CurStep = ssPostInstall) and (RtssDir() <> '') and not FileExists(RtssDir() + '\Profiles\{#AppExe}.cfg') then
     SaveStringToFile(RtssDir() + '\Profiles\{#AppExe}.cfg', '[Hooking]' + #13#10 + 'EnableHooking' + #9#9 + '= 0' + #13#10, False);
   if (CurStep = ssPostInstall) and (RtssDir() <> '') and not FileExists(RtssDir() + '\Profiles\LmonitorCore.exe.cfg') then

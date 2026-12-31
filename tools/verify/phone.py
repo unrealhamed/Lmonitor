@@ -71,7 +71,7 @@ def cost():
 def one(part, out):
     """One part of the page's checks with a core and a browser of its own -> (part, its lines, what the script said beside them)."""
     name = "Page130" + part
-    d, p = t.start({"phone_on": True, "game_names": {"gowr.exe": "God of War Ragnar\u00f6k"}}, name, "/window", subprocess.list2cmdline(window("--window")), rows=t.game_rows())
+    d, p = t.start({"phone_on": True, "phone_apps": True, "game_names": {"gowr.exe": "God of War Ragnar\u00f6k"}}, name, "/window", subprocess.list2cmdline(window("--window")), rows=t.game_rows())
     env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8")
     try:
         subprocess.run([sys.executable, "-c", CODE], env=env, check=True, creationflags=t.HIDE)

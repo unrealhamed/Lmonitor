@@ -1,6 +1,7 @@
 // New versions from GitHub's releases (lmonitor/updater.py, lmonitor/ed25519.py): only a manifest signed with the release key makes an update required,
 // and only a file with the size and SHA-256 that was promised is ever started.
 #pragma once
+#include "../start/safe.h"
 #include <QCryptographicHash>
 #include <QUrl>
 #include "hub.h"
@@ -107,5 +108,16 @@ struct Updater {
     }
     static V result(const QString& folder) {      // [setup's code, version] of the last install, once
         QString p = folder + "\\install_result.txt"; bool there; QStringList l = QString::fromLatin1(readFile(p, &there)).split(QRegularExpression("\\s+"), Qt::SkipEmptyParts); if (!there) return {}; QFile::remove(p); bool ok = false; int c = l.isEmpty() ? 0 : l[0].toInt(&ok); return ok ? V::list({c, l.value(1)}) : V();
+    }
+};
+
+// "Open without asking" (native/start): is it possible here, and the start itself from a Lmonitor.exe without rights
+struct Quiet {
+    static QString exe() { return QString::fromStdWString(safe::start()); }
+    static bool ready() {                       // the installer put the small program there, for this very folder, and nobody else may change a file in it
+        static const bool y = [] { QString d = QDir::toNativeSeparators(QCoreApplication::applicationDirPath()); if (!Updater::installed() || exe().isEmpty() || QString::fromStdWString(safe::folder()).compare(d, Qt::CaseInsensitive)) return false; safe::Folder a, b; return QFile::exists(exe()) && a.take(QDir::toNativeSeparators(QFileInfo(exe()).path()).toStdWString()) && b.take(d.toStdWString()); }(); return y;
+    }
+    static bool open() {                        // -> it opens (or is open already); false: Windows has to ask
+        if (!ready()) return false; HANDLE ev[] = {CreateEventW(0, TRUE, FALSE, safe::YES), CreateEventW(0, TRUE, FALSE, safe::NO)}; AllowSetForegroundWindow(ASFW_ANY); bool ok = run(sys32("schtasks.exe"), {"/Run", "/TN", QString::fromWCharArray(safe::TASK)}, 8000).code == 0 && WaitForMultipleObjects(2, ev, FALSE, 8000) == WAIT_OBJECT_0; for (HANDLE h : ev) if (h) CloseHandle(h); return ok;
     }
 };

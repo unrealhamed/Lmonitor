@@ -385,6 +385,12 @@ var strings = {
     "PC check": "بررسی کامپیوتر",
     // ---- 1.17.6
     "A new version is available: ": "نسخه‌ی جدید آماده است: ", "Install now": "همین حالا نصب کن", "Later": "بعداً",
+    "Open without asking": "باز شدن بدون پرسش",
+    "Lmonitor needs administrator rights for temperatures and FPS. You allowed that when you installed it, so Windows does not ask every time.": "Lmonitor برای دما و FPS دسترسی مدیر می‌خواهد. موقع نصب اجازه‌اش را داده‌ای، پس ویندوز هر بار نمی‌پرسد.",
+    "Windows asks for administrator rights each time you open Lmonitor.": "هر بار که Lmonitor را باز می‌کنی، ویندوز اجازه‌ی مدیر را می‌پرسد.",
+    "Show programs": "نمایش برنامه‌ها",
+    "Tap the processor, RAM or graphics card on the phone's map to see the five programs that use it the most. Their names are visible on your phones.": "در نقشه‌ی گوشی روی پردازنده، RAM یا کارت گرافیک بزن تا پنج برنامه‌ای را ببینی که بیشتر از همه از آن استفاده می‌کنند. اسمشان روی گوشی‌هایت دیده می‌شود.",
+    "Phones do not see which programs are open on your PC.": "گوشی‌ها نمی‌بینند چه برنامه‌هایی روی کامپیوترت باز است.",
     "Start with Windows": "باز شدن همراه ویندوز", "Could not change it: ": "تغییر انجام نشد: ",
     "Administrator rights are needed. Open Lmonitor the usual way and try again.": "دسترسی مدیر لازم است. Lmonitor را مثل همیشه باز کن و دوباره امتحان کن.",
     // ---- 1.17.7

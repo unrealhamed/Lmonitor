@@ -9,6 +9,7 @@
    ["back", "QVariant", "", null, true],
    ["autostart", "bool", "autostartChanged", null, false],
    ["autostartError", "QString", "autostartChanged", null, false],
+   ["openFree", "int", "autostartChanged", null, false],
    ["isAdmin", "bool", "", null, true],
    ["covered", "bool", "coveredChanged", null, false],
    ["live", "QVariantMap", "liveChanged", null, false],

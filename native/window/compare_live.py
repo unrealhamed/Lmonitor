@@ -110,5 +110,5 @@ def main():
 
 
 if __name__ == "__main__":
-    assert AppInfo.VERSION == "1.46.0" and OverlaySample and OverlayPresets
+    assert AppInfo.VERSION == "1.47.0" and OverlaySample and OverlayPresets
     sys.exit(main())

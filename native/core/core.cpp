@@ -154,7 +154,7 @@ static DWORD WINAPI work(void*) {
         if (WaitForSingleObject(evForget, 0) == WAIT_OBJECT_0) { rec.forget(); meter.nw = 0; }
         if (t - tNet >= 60 || !tNet) { tNet = t; meter.tick(epoch(), window_open() ? 60 : 300); }      // (the window reads the file: a minute old at most)
         if (laptop && (t - tBatt >= 6 * 3600 || !tBatt)) { tBatt = t; alerts.health = battery_health(); }
-        playing = phone.playing = rec.pid != 0 || rec.stopped(); recPaused = rec.pid && rec.paused; bool tel = phone.active(), guards = phone.want && (tel || phone.watched()); if (resting && !rec.pid && !guards) { over[0].want = over[1].want = false; WaitForSingleObject(wake, 2000); continue; }      // a dark screen and no game: nothing is read
+        phone.hush = rec.safe; playing = phone.playing = rec.pid != 0 || rec.stopped(); recPaused = rec.pid && rec.paused; bool tel = phone.active(), guards = phone.want && (tel || phone.watched()); if (resting && !rec.pid && !guards) { over[0].want = over[1].want = false; WaitForSingleObject(wake, 2000); continue; }      // a dark screen and no game: nothing is read
         static int phase = 0; static double turn = 0; if (parts && playing && t >= turn) { static int bag[5], left = 0; static unsigned seed = GetTickCount(); if (!left) { for (int i = 0; i < 5; ++i) bag[i] = i; left = 5; } seed = seed * 1103515245u + 12345u; int i = (seed >> 16) % left; phase = bag[i]; bag[i] = bag[--left]; turn = t + 30; } if (!playing) phase = 0; if (only >= 0) phase = only;
         bool rests = phase >= 2;      // (/parts: the sensors)
         Look& L = look; bool may = !blocked && !resting && phase != 1 && phase < 3, bar = L.on && may, hud = L.hudOn && may, shown = bar || hud; rt = hud && !L.hudSecs; rec.overlay = shown;
@@ -446,7 +446,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         bool k = look.key.down(), mk = look.mark.down(); if (k && !k0 && !look.key.foreign() && !blocked && !dark) change(look.look.vk && look.look.down() ? Change::NEXT : Change::FLIP); if (mk && !m0 && !look.mark.foreign()) markWanted = true; k0 = k; m0 = mk; stay_on_top(); grab_check(); small_check();
         static int beat = 0; if (++beat % 10 == 0) {      // twice a second: someone asked from outside, or the window was just closed
             if (WaitForSingleObject(evQuit, 0) == WAIT_OBJECT_0) { DestroyWindow(h); return 0; }
-            phone.set(look.phoneOn && !blocked, look.phoneCtl); if (phone.want && WaitForSingleObject(evPhone, 0) == WAIT_OBJECT_0) SetEvent(phone.poke);
+            phone.set(look.phoneOn && !blocked, look.phoneCtl, look.phoneApps); if (phone.want && WaitForSingleObject(evPhone, 0) == WAIT_OBJECT_0) SetEvent(phone.poke);
             jobs(); if (WaitForSingleObject(evOpen, 0) == WAIT_OBJECT_0) open_window();
             bool open = window_open(); if (was && !open && !told && !small_) { told = true; balloon(L"Lmonitor", look.fa ? L"Lmonitor همین‌جا روشن است. برای باز کردن روی آیکون بزن و برای خروج راست‌کلیک کن." : L"Lmonitor is still on, here. Click the icon to open it. Right-click to exit.", NIIF_INFO); } was = open;
         }

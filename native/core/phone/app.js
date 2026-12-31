@@ -267,12 +267,38 @@ function picture(s) {                           // the summary as a picture, mad
     if (window.Shell) { Shell.save(c.toDataURL("image/png")); return }      // (toBlob waits until the page has nothing else to do: 10 s on a slow phone)
     c.toBlob(b => { const u = URL.createObjectURL(b), name = "Lmonitor.png", over = $("div", {className: "shot"}, $("img", {src: u, alt: T("summary")}), $("a", {href: u, download: name, className: "btn pri", style: "text-decoration:none"}, T("save")), $("div", {className: "note"}, T("saveHold")), $("button", {className: "btn", on: () => { over.remove(); URL.revokeObjectURL(u) }}, T("close"))); app.append(over) }, "image/png")
 }
-function pick(p) { if (p && !partInfo(p)) p = null; sheetPart = p; if (pcMap) pcMap.select(p); showPart(); if (view) view.up(); poke() }
+function pick(p) { if (p && !partInfo(p)) p = null; sheetPart = p; Tops.of(p); if (pcMap) pcMap.select(p); showPart(); if (view) view.up(); poke() }
 // What the chosen part says, in the place of the list right under the map: nothing lies over anything, and the next part is one tap away.
 function showPart() {
     const m = V.map; if (!m || !m.about) return; const {about, list} = m, was = about.hidden, p = sheetPart; about.hidden = !p; list.hidden = !!p; if (p) fillPart(true)
     const come = (e, y, wait) => e.animate([{opacity: 0, transform: `translateY(${y}px)`}, {opacity: 1, transform: "none"}], {duration: 300, delay: wait || 0, easing: EASE, fill: "backwards"}); if (calm) return
     if (!p && !was) come(list, -8); else if (p) [...about.children].forEach((e, i) => { if (was || i < about.children.length - 1) come(e, 12, 40 * i) })
+}
+// The programs that use the most of the chosen part: asked for only while it is open, every two seconds (native/core/top.h). It stands under the
+// other parts, so that nothing above moves when it comes.
+const APPS = {"dwm.exe": "pDesk", "explorer.exe": "pExp", "svchost.exe": "pSvc", "wmiprvse.exe": "pSvc", "system": "pSys", "csrss.exe": "pSys", "msmpeng.exe": "pDef", "searchindexer.exe": "pSearch", "searchhost.exe": "pSearch"}
+const NAMES = {"msedge.exe": "Edge", "msedgewebview2.exe": "Edge WebView", "firefox.exe": "Firefox", "steamwebhelper.exe": "Steam", "code.exe": "VS Code", "ms-teams.exe": "Teams", "lmonitorcore.exe": "Lmonitor", "obs64.exe": "OBS", "vlc.exe": "VLC", "taskmgr.exe": "Task Manager"}
+const appName = s => { const k = s.toLowerCase(), n = NAMES[k] || (last && last.names && last.names[k]); if (APPS[k]) return T(APPS[k]); if (n) return un(n); const b = s.replace(/\.exe$/i, ""); return un(b === b.toLowerCase() ? b.charAt(0).toUpperCase() + b.slice(1) : b) }
+const Tops = {
+    part: null, kind: "gpu", e: null, a: null, timer: 0, run: 0,
+    key() { return this.part === "gpu" ? this.kind : this.part },
+    of(p) { p = p === "cpu" || p === "gpu" || p === "ram" ? p : null; if (p === this.part) return; this.part = p; this.a = null; this.go() },
+    go() { clearTimeout(this.timer); const run = ++this.run; if (this.part) this.ask(run) },
+    async ask(run) {
+        let next = 2000; if (!document.hidden && tab === "map" && !glance) { try { const a = await Link.ask("top", {p: this.key()}); if (run !== this.run) return; if (!a.wait || !this.a) this.a = a; if (a.wait) next = 500; else if (a.off || a.none) next = 5000; this.fill() } catch (_) {} } else this.a = null
+        if (run === this.run) this.timer = setTimeout(() => this.ask(run), next)
+    },
+    box() {
+        if (!this.part) return null; const gpu = this.part === "gpu", s = gpu ? seg([["gpu", T("byLoad")], ["vram", T("vram")]], this.kind, k => { this.kind = k; this.a = null; this.fill(); this.go() }) : null
+        this.rows = $("div", {className: "tops"}); this.head = $("h3", {}); this.e = $("div", {className: "topbox"}, $("div", {className: "row"}, this.head, s), this.rows); this.fill(); return this.e
+    },
+    fill() {
+        if (!this.e || !this.part) return; const a = this.a, k = this.key(), off = !!a && !!a.off, pc = k === "cpu" || k === "gpu"; this.e.classList.toggle("off", off); put(this.head, T(k === "ram" ? "topRam" : k === "cpu" ? "topCpu" : "topGpu"))
+        const t = !a || a.wait ? "topWait" : off ? "topOff" : a.hush ? "topHush" : a.none ? "topNone" : !(a.top || []).length ? "topLow" : null
+        if (t) { if (this.say !== t + fa || !this.rows.firstChild) { this.say = t + fa; this.rows.replaceChildren($("div", {className: "sub"}, T(t))) } return }
+        const same = this.say === "rows" + k + fa + a.top.length && this.rows.firstChild; if (!same) { this.say = "rows" + k + fa + a.top.length; this.rows.replaceChildren(...a.top.map(() => $("div", {className: "tp"}, $("span", {className: "cut"}), $("b", {className: "n"}), $("div", {className: "track"}, $("i")))), ...(k === "gpu" || k === "vram" ? [$("div", {className: "sub"}, T("topGuess"))] : [])) }
+        const most = pc ? 100 : a.top[0][1]; a.top.forEach(([n, v], i) => { const [b, w, r] = this.rows.children[i].children; put(b, appName(n)); put(w, un(pc ? (v < 10 ? v.toFixed(1) : Math.round(v)) + "%" : v >= 1000 ? (v / 1024).toFixed(1) + " GB" : Math.round(v) + " MB")); r.firstChild.style.transform = `scaleX(${clamp(v / most, 0, 1)})` })
+    },
 }
 const LOAD = {cpu: () => now.cpu.use, gpu: () => now.gpu.use, ram: () => share(now.ram), battery: () => now.battery && now.battery.pct}, CURVE = {cpu: "ct", gpu: "gt"}
 function fillPart(fresh) {
@@ -280,7 +306,7 @@ function fillPart(fresh) {
     if (fresh || s.sig !== sig) {
         s.sig = sig; const v = $("b", {className: "v n"}), sub = $("div", {className: "sub cut"}), bar = $("i"), line = CURVE[sheetPart] ? pic('<polyline points=""/>', "0 0 100 30", "curve") : null, cells = i.more.filter(([l]) => !(LOAD[sheetPart] && l === T("use"))).map(([l]) => $("div", {}, $("span", {}, l), $("b", {className: "n"}))), rail = $("div", {className: "rail"}, m.order.map(q => $("button", {className: q === sheetPart ? "on" : "", on: () => { if (q !== sheetPart) pick(q) }}, partInfo(q).name)))
         if (line) line.setAttribute("preserveAspectRatio", "none")
-        s.replaceChildren(...[$("div", {className: "row"}, $("button", {className: "x", "aria-label": T("allParts"), on: () => pick(null)}, pic('<path d="M15 5l-7 7 7 7"/>', "0 0 24 24")), $("div", {className: "grow"}, $("h2", {}, i.name), sub), v), LOAD[sheetPart] ? $("div", {className: "load"}, sheetPart === "cpu" || sheetPart === "gpu" ? $("span", {}, T("use")) : null, $("div", {className: "track"}, bar), sheetPart === "cpu" || sheetPart === "gpu" ? $("b", {className: "n"}) : null) : null, line ? $("div", {className: "trail"}, line, $("small", {}, T("tempMin"))) : null, cells.length ? $("div", {className: "tiles" + (cells.length === 4 ? " two" : "")}, cells) : null, i.note ? $("div", {className: "sub"}, i.note) : null, rail].filter(Boolean))
+        s.replaceChildren(...[$("div", {className: "row"}, $("button", {className: "x", "aria-label": T("allParts"), on: () => pick(null)}, pic('<path d="M15 5l-7 7 7 7"/>', "0 0 24 24")), $("div", {className: "grow"}, $("h2", {}, i.name), sub), v), LOAD[sheetPart] ? $("div", {className: "load"}, sheetPart === "cpu" || sheetPart === "gpu" ? $("span", {}, T("use")) : null, $("div", {className: "track"}, bar), sheetPart === "cpu" || sheetPart === "gpu" ? $("b", {className: "n"}) : null) : null, line ? $("div", {className: "trail"}, line, $("small", {}, T("tempMin"))) : null, cells.length ? $("div", {className: "tiles" + (cells.length === 4 ? " two" : "")}, cells) : null, i.note ? $("div", {className: "sub"}, i.note) : null, rail, Tops.box()].filter(Boolean))
         s.parts = {v, sub, cells, bar, line, pct: s.querySelector(".load b")}; const on = rail.querySelector(".on"); if (on) rail.scrollLeft = on.offsetLeft - rail.offsetLeft - (rail.clientWidth - on.offsetWidth) / 2
     }
     const q = s.parts; put(q.v, i.value); if (i.tone) { tone(q.v, ...i.tone); q.v.classList.add("v", "n") } put(q.sub, i.sub)
