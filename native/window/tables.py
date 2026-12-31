@@ -9,10 +9,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 from lmonitor.engine import base as B, sessions as S  # noqa: E402
 from lmonitor.engine.gameoptions import GameOptions as O  # noqa: E402
 from lmonitor.engine.hotkey import Hotkey as K  # noqa: E402
+from lmonitor.engine.reports import PartGrades, ReportBuilder  # noqa: E402
+from lmonitor.backend import Backend  # noqa: E402
 
 
 def tables():
     T, M, H, G, A, Q = B.Theme, B.Metrics, B.Hud, B.Settings, S.Alerts, S.SessionSmart
+    page = ReportBuilder.to_html({"app": "", "generated": 0, "scan_time": 0, "issues": [], "ok_count": 0, "sessions": [], "changes": []})
     return {
         "settings": {"defaults": G.DEFAULTS, "pos": G.POS, "designs": G.DESIGNS, "refresh": G.REFRESH, "extra": G.EXTRA_KEYS, "profile": G.profile_keys(), "stay": G.OVERLAY_STAY,
                      "max_profiles": G.MAX_PROFILES},
@@ -26,6 +29,7 @@ def tables():
         "smart": {"t": Q.T, "tips": Q.TIPS, "src": Q.SRC, "conf": Q.CONF, "means": Q.MEANS, "lead": Q.LEAD, "short": Q.SHORT, "win": sorted(Q.WIN_APPS)},
         "opts": {"online": sorted(O.ONLINE), "anticheat": O.ANTICHEAT, "exts": O.EXTS, "bin": sorted(O.BINARIES), "alias": O.ALIASES, "keys": {k: v.pattern for k, v in O.KEYS.items()}, "items": O.ITEMS,
                  "levels": O.LEVELS, "rank": O.RANK, "upq": O.UPQ, "tech": O.TECH, "no": sorted(O.NO), "yes": sorted(O.YES), "names": O.NAMES, "words": O.WORDS, "modes": O.MODES},
+        "check": {"plain": PartGrades.PLAIN, "scan": PartGrades.SCAN, "open": Backend.OPEN_TEXT, "css": page[:page.index("\n<h1>")]},
     }
 
 

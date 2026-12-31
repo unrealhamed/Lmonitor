@@ -37,6 +37,9 @@ def first(a, b, path=""):
     num = lambda v: isinstance(v, (int, float))
     if num(a) and num(b):
         return "" if a == b or abs(a - b) <= 1e-9 * max(abs(a), abs(b)) else "%s: %r / %r" % (path, a, b)
+    if isinstance(a, str) and isinstance(b, str) and min(len(a), len(b)) > 300 and a != b:
+        at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        a, b = a[max(0, at - 60):at + 90], b[max(0, at - 60):at + 90]
     return "" if type(a) is type(b) and a == b else "%s: %s / %s" % (path, repr(a)[:300], repr(b)[:300])
 
 

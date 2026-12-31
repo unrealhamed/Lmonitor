@@ -187,7 +187,6 @@ private:
         if (p && e && 2 * p + e == k) { for (int i = 0; i < p; ++i) add(std::max(l[2 * i], l[2 * i + 1]), "P"); for (int i = 2 * p; i < k; ++i) add(l[i], "E"); } else if (m && k == 2 * m) for (int i = 0; i < m; ++i) add(std::max(l[2 * i], l[2 * i + 1]), ""); else for (double v : l) add(v, ""); return o;
     }
     // bytes read / written by each drive since the PC started
-    static QMap<QString, std::pair<double, double>> diskIo() { QMap<QString, std::pair<double, double>> r; for (int i = 0; i < 32; ++i) { Handle h(CreateFileW(W(QString("\\\\.\\PhysicalDrive%1").arg(i)), 0, 3, 0, OPEN_EXISTING, 0, 0)); if (!h.ok()) continue; DISK_PERFORMANCE p; DWORD n; if (DeviceIoControl(h.h, IOCTL_DISK_PERFORMANCE, 0, 0, &p, sizeof p, &n, 0)) r[QString::number(i)] = {double(p.BytesRead.QuadPart), double(p.BytesWritten.QuadPart)}; } return r; }
     QMap<QString, std::pair<double, double>> ioWas; double ioT = 0; std::deque<std::pair<double, QMap<QString, std::pair<double, double>>>> ioQ;
     static V ioRates(const QMap<QString, std::pair<double, double>>& a, const QMap<QString, std::pair<double, double>>& b, double dt) { V r = V::map(); for (auto i = b.begin(); i != b.end(); ++i) if (a.contains(i.key())) { auto o = a[i.key()]; r.set(i.key(), V::list({std::max(0.0, i->first - o.first) / dt / 1e6, std::max(0.0, i->second - o.second) / dt / 1e6})); } return r; }
     V diskRates() { auto io = diskIo(); double now = steady(); V r = V::map(); if (ioT && now > ioT) r = ioRates(ioWas, io, now - ioT); ioWas = io; ioT = now; return r; }

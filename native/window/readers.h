@@ -130,6 +130,9 @@ private:
     V kept = V::map(); double at = 0;
 };
 
+// {drive number: bytes read, bytes written} since Windows started
+inline QMap<QString, std::pair<double, double>> diskIo() { QMap<QString, std::pair<double, double>> r; for (int i = 0; i < 32; ++i) { Handle h(CreateFileW(W(QString("\\\\.\\PhysicalDrive%1").arg(i)), 0, 3, 0, OPEN_EXISTING, 0, 0)); if (!h.ok()) continue; DISK_PERFORMANCE p; DWORD n; if (DeviceIoControl(h.h, IOCTL_DISK_PERFORMANCE, 0, 0, &p, sizeof p, &n, 0)) r[QString::number(i)] = {double(p.BytesRead.QuadPart), double(p.BytesWritten.QuadPart)}; } return r; }
+
 // ---- the running programs
 struct Programs {
     struct One { QString name; quint64 cpu = 0, ws = 0, io = 0, own = 0; };      // cpu: 100 ns; own: the memory that is only its own (what Task Manager shows)

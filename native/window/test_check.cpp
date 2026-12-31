@@ -1,0 +1,15 @@
+#include "check.h"
+#include "test.h"
+static HKEY fake(HKEY root, const QString& path) { HKEY k; RegCreateKeyExW(HKEY_CURRENT_USER, W(path), 0, 0, 0, KEY_ALL_ACCESS, 0, &k, 0); RegOverridePredefKey(root, k); return k; }
+int main(int c, char** v) {
+    static Changes log; static Optimizer o(log); static Storage st(log); static History h; GameSettings::quiet = true;
+    return answer(c, v, [](const QString& w, const V& a) -> V {
+        if (w == "analyze") return Diag::analyze(a[0], a[1].s()); if (w == "collect") return Diag::collect([](int, int) {}); if (w == "summary") return Diag::summary(a); if (w == "grades") return Grades::build(a[0], a[1].num()); if (w == "slow") return Slowdown::analyze(a);
+        if (w == "scan") { Scanner s; s.keep(a); Scanner t; V p = t.page(); return V::list({s.load().size(), p}); } if (w == "report") { h.version = "1.46.0"; V r = Report::build(a[0], h.list(), a[1], "1.46.0", a[2].num()); r.set("system", a[3]); return V::list({r, Report::html(r), Report::redact(QString::fromUtf8(pretty(r, 2)))}); }
+        if (w == "history") { PartsHistory p; return p.add(a[0], a[1], a[2].num()); } if (w == "error") { ErrorReport e; e.path = a[0].s(); V l = V::list(); for (auto& x : e.entries(a[1].num())) l.push(V::list({x.when, x.where, x.text})); QString b = e.body(a[2], a[1].num()); return V::list({l, e.onlyOld(a[1].num(), a[3].s()), e.onlyKnown(a[1].num(), a[3].s()), b, ErrorReport::url("x/y", b)}); } if (w == "clean") return ErrorReport::clean(a[0].s(), {a[1].s(), a[2].s()});
+        if (w == "startup") return Startup::list(); if (w == "plans") { V p = Plans::all(); V s = V::list(); for (auto& x : p.items()) s.push(Plans::saverAt(x["guid"].s())); return V::list({p, Plans::active(), s, Plans::energySaver()}); } if (w == "guard") return V::list({Guard::reason(a.s()), Guard::deletable(a.s())});
+        if (w == "fake") { QFile::remove(log.path); fake(HKEY_LOCAL_MACHINE, a[1].s()); fake(HKEY_CURRENT_USER, a[0].s()); return true; } if (w == "opt") { V k = a[0]; if (k.is("refresh")) o.refresh(); if (k.is("startup")) o.setStartup(a[1].s(), bool(a[2])); if (k.is("setting")) o.setSetting(a[1].s(), "", bool(a[2])); if (k.is("undo")) o.revert(a[1].whole()); if (k.is("preset")) o.preset(a[1].s()); if (k.is("power")) o.setPower(a[1].s()); if (k.is("dismiss")) o.dismiss(); V p = o.page(true); p.del("history"); V l = V::list(); for (auto x : log.load().items()) { x.del("t"); l.push(x); } return V::list({p, l}); }
+        if (w == "stor") { V k = a[0]; if (k.is("caches")) for (auto& p : Storage::places()) { if (p.id != "win_temp") st.caches[p.id] = Storage::scan(p.path); } if (k.is("folders")) { st.roots = [a] { return QStringList{a[1].s()}; }; st.scanFolders(); } if (k.is("large")) { st.roots = [a] { return QStringList{a[1].s()}; }; st.LARGE = a[2].num(); st.scanLarge(); } if (k.is("clean")) st.cleanMany({a[1].s()}); if (k.is("recycle")) st.recycle(a[1].s()); if (k.is("show")) st.show(a[1].s()); V l = st.last(); return st.page(V::list()).set("last", l); }
+        return "?";
+    });
+}

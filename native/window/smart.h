@@ -18,7 +18,8 @@ struct Cols {                                   // the readings as columns, NAN 
 };
 namespace xs {
 using C = std::vector<double>; inline C vals(const C& a) { C r; for (double v : a) if (!std::isnan(v)) r.push_back(v); return r; } inline C sorted(const C& a) { C r = vals(a); std::sort(r.begin(), r.end()); return r; }
-inline double med(const C& a) { C r = sorted(a); return r.empty() ? NAN : r[r.size() / 2]; } inline double avg(const C& a) { double s = 0; int n = 0; for (double v : a) if (!std::isnan(v)) { s += v; ++n; } return n ? s / n : NAN; } inline double mx(const C& a) { double r = NAN; for (double v : a) if (!std::isnan(v) && !(r >= v)) r = v; return r; } inline double mn(const C& a) { double r = NAN; for (double v : a) if (!std::isnan(v) && !(r <= v)) r = v; return r; }
+inline double med(const C& a) { C r = sorted(a); return r.empty() ? NAN : r[r.size() / 2]; } inline double avg(const C& a) { double s = 0, c = 0; int n = 0; for (double v : a) if (!std::isnan(v)) { double t = s + v; c += std::fabs(s) >= std::fabs(v) ? (s - t) + v : (v - t) + s; s = t; ++n; } return n ? (s + c) / n : NAN; }      // (added up as Python's sum() does)
+ inline double mx(const C& a) { double r = NAN; for (double v : a) if (!std::isnan(v) && !(r >= v)) r = v; return r; } inline double mn(const C& a) { double r = NAN; for (double v : a) if (!std::isnan(v) && !(r <= v)) r = v; return r; }
 inline double pct(const C& a, double p) { C r = sorted(a); return r.empty() ? NAN : r[std::min(r.size() - 1, size_t(p / 100 * r.size()))]; } inline C at(const C& a, const std::vector<int>& i) { C r; for (int x : i) r.push_back(a[x]); return r; } inline C cut(const C& a, int f, int t) { return C(a.begin() + std::clamp(f, 0, (int)a.size()), a.begin() + std::clamp(t, 0, (int)a.size())); }
 inline bool yes(double v) { return !std::isnan(v) && v != 0; } inline double or0(double v) { return std::isnan(v) ? 0 : v; }
 }

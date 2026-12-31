@@ -53,7 +53,7 @@ struct V {
         if (t == S) return str == o.str; if (t == L) return l == o.l || *l == *o.l; if (t != M) return true; if (m == o.m) return true; if (m->size() != o.m->size()) return false;
         for (auto& p : *m) { const V* q = o.find(p.first); if (!q || !(p.second == *q)) return false; } return true;
     }
-    bool operator!=(const V& o) const { return !(*this == o); } bool is(const char* x) const { return t == S && str == QString::fromUtf8(x); }
+    bool operator!=(const V& o) const { return !(*this == o); } bool is(const QString& k) const { return t == S && str == k; } bool is(const char* x) const { return t == S && str == QString::fromUtf8(x); }
     bool in(std::initializer_list<V> x) const { for (auto& q : x) if (*this == q) return true; return false; }
 
     // ---- text

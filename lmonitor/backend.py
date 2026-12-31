@@ -3135,9 +3135,11 @@ class Backend:
 
                 def f(k):
                     v = es.get(k)
-                    return "" if v is None else ("%.0f" % v if isinstance(v, (int, float)) else str(v))
+                    if isinstance(v, (list, tuple)):       # [average, highest]
+                        v = v[0] if v else None
+                    return "" if v is None else "%.0f" % v
                 L.append("| %s | %.0f | %s | %s | %s | %s | %s |" % (self._when(e["start"]), self._real_secs(es) / 60,
-                         f("avg_fps"), f("low1"), f("c_temp_avg") or f("c_temp"), f("g_temp_avg") or f("g_temp"), f("g_use_avg") or f("g_use")))
+                         f("avg_fps"), f("low1"), f("c_temp"), f("g_temp"), f("g_use")))
             L.append("")
         smp = self.session_store.samples(sid)
         L.append("## Every reading (one row every 2 s)")

@@ -1754,5 +1754,63 @@
    "uperformance": "Ultra Performance",
    "auto": "Auto"
   }
+ },
+ "check": {
+  "plain": {
+   "power": [
+    "Windows is saving power, so games get less FPS.",
+    "ویندوز در حال صرفه‌جویی در برق است، برای همین FPS بازی‌ها کمتر می‌شود."
+   ],
+   "energy": [
+    "Windows' Energy saver is on, also with the charger in. The processor runs slower then.",
+    "Energy saver ویندوز روشن است، حتی وقتی شارژر وصل است. پردازنده با آن کندتر کار می‌کند."
+   ],
+   "game_mode": [
+    "Windows' Game Mode is off. When it is on, Windows gives your game priority.",
+    "«حالت بازی» ویندوز خاموش است. وقتی روشن باشد، ویندوز به بازی‌ات اولویت می‌دهد."
+   ],
+   "game_rec": [
+    "Windows records your games all the time in the background. That can cost a little FPS.",
+    "ویندوز مدام در پس‌زمینه از بازی‌هایت فیلم می‌گیرد. این کار شاید کمی از FPS کم کند."
+   ],
+   "startup": [
+    "Some programs open together with Windows. With fewer of them, Windows starts faster.",
+    "چند برنامه با ویندوز باز می‌شوند. هرچه کمتر باشند، ویندوز زودتر آماده می‌شود."
+   ],
+   "devices": [
+    "Windows says one of your devices does not work properly.",
+    "ویندوز می‌گوید یکی از دستگاه‌ها درست کار نمی‌کند."
+   ]
+  },
+  "scan": {
+   "no_driver": [
+    "The graphics driver is not installed",
+    "درایور گرافیک نصب نیست"
+   ],
+   "old_driver": [
+    "The graphics driver is over a year old",
+    "درایور گرافیک بیش از یک سال قدیمی است"
+   ],
+   "ram_size": [
+    "This PC has little RAM",
+    "RAM این کامپیوتر کم است"
+   ],
+   "pagefile": [
+    "The RAM reserve on the drive is off",
+    "ذخیره‌ی RAM روی درایو خاموش است"
+   ]
+  },
+  "open": {
+   "ms-settings:startupapps": "Open startup programs",
+   "control powercfg.cpl": "Open power settings",
+   "ms-settings:powersleep": "Open power settings",
+   "ms-settings:storagesense": "Open Storage Sense",
+   "devmgmt.msc": "Open Device Manager",
+   "eventvwr.msc": "Open Event Viewer",
+   "services.msc": "Open Services",
+   "ms-settings:gaming-gamemode": "Open Game Mode",
+   "SystemPropertiesPerformance.exe": "Open Performance options"
+  },
+  "css": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Lmonitor report</title><style>\n:root{--bg:#fff;--card:#f4f5f7;--tx:#16181d;--dim:#5b6270;--ok:#1b8a3a;--warn:#c2410c;--note:#a16207}\n@media (prefers-color-scheme:dark){:root{--bg:#131417;--card:#1d1f24;--tx:#eceef2;--dim:#9aa1ad;--ok:#4ade80;--warn:#fb923c;--note:#facc15}}\nbody{background:var(--bg);color:var(--tx);font:15px/1.5 Segoe UI,system-ui,sans-serif;margin:0;padding:24px 16px}\nmain{max-width:860px;margin:auto}h1{margin:0 0 4px}h2{margin:28px 0 8px;font-size:18px}\n.dim{color:var(--dim)}.card{background:var(--card);border-radius:12px;padding:14px 16px;margin:10px 0}\n.big{font-size:44px;font-weight:700}table{width:100%;border-collapse:collapse}\ntd,th{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(128,128,128,.25);vertical-align:top}\n.warn{color:var(--warn)}.notice{color:var(--note)}.ok{color:var(--ok)}\n</style></head><body><main>"
  }
 }
