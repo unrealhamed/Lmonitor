@@ -1,0 +1,52 @@
+Lmonitor includes or installs these projects. Their own files are unchanged.
+
+LibreHardwareMonitor (LibreHardwareMonitorLib.dll) - Mozilla Public License 2.0
+  Source code: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+  License:     MPL-2.0.txt (https://www.mozilla.org/MPL/2.0/)
+
+PresentMon (PresentMon.exe) - MIT License
+  https://github.com/GameTechDev/PresentMon
+  Copyright (C) 2017-2024 Intel Corporation
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+  associated documentation files (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+  subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial
+  portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+  LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+  NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+  WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+PawnIO driver (installed only when chosen in Setup) - GPL-2.0 or later with an exception
+  Source code: https://github.com/namazso/PawnIO  -  setup: https://github.com/namazso/PawnIO.Setup
+  License:     GPL-2.0.txt; the exception is in the source code's own license file
+
+HidSharp (HidSharp.dll) - Apache License 2.0
+  Copyright (C) 2010-2025 James F. Bellinger
+  License:     Apache-2.0.txt  -  https://github.com/IntergatedCircuits/HidSharp
+
+.NET support libraries (System.Memory, System.Buffers, System.Numerics.Vectors,
+System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions) - MIT License (the text under
+PresentMon above)
+  Copyright (c) .NET Foundation and Contributors  -  https://github.com/dotnet/runtime
+
+Qt (version 6.12.0) - GNU Lesser General Public License 3.0
+  Copyright (C) The Qt Company Ltd. and other contributors.
+  Lmonitor uses the Qt library; Qt and its use are covered by the LGPL 3.
+  License:     LGPL-3.0.txt, together with GPL-3.0.txt that it builds on
+  Source code: https://download.qt.io/official_releases/qt/6.12/6.12.0/
+  It is unchanged and used as separate files: to run Lmonitor with your own build of Qt, replace the Qt6*.dll
+  files beside Lmonitor.exe and the folder "qt". Changing them, and taking Lmonitor apart to find errors in
+  such changes, is allowed.
+  Third-party code inside Qt: https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+libc++ and libunwind (libc++.dll, libunwind.dll) - Apache License 2.0 with LLVM Exceptions: LLVM-LICENSE.txt
+  https://llvm.org
+TweetNaCl and TweetNaCl.js (inside LmonitorCore.exe and Lmonitor.apk) - public domain
+Inside Lmonitor.apk, the app for Android: ZXing core, CameraX and the other AndroidX libraries, the Kotlin standard library - Apache License 2.0: Apache-2.0.txt

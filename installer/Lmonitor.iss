@@ -16,6 +16,10 @@
   #define SourceDir "..\_build_qt\dist\Lmonitor"
 #endif
 
+#ifndef OutputName
+  #define OutputName "Lmonitor_Setup_" + AppVersion
+#endif
+
 #ifndef AppIdValue
   ; Never change AppId: it is how a new version finds and upgrades the old one.
   ; (Only a test build may set another one, so it can be installed next to the real one.)
@@ -38,7 +42,7 @@ MinVersion=10.0.17763
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\_output
-OutputBaseFilename=Lmonitor_Setup_{#AppVersion}
+OutputBaseFilename={#OutputName}
 SetupIconFile=..\assets\Lmonitor.ico
 ; Windows keeps the icons of files it has seen: at the end it is told to read them again (a new logo shows at once)
 ChangesAssociations=yes
@@ -95,6 +99,15 @@ Name: "desktopicon"; Description: "Put a Lmonitor icon on the desktop"; GroupDes
 Name: "pawnio"; Description: "Install the PawnIO driver - needed to show CPU temperature and power (recommended)"; GroupDescription: "Sensors:"; Check: not PawnIoInstalled
 
 [InstallDelete]
+#ifdef Native
+; the program without Python (tools/pack_window.py): nothing of the Python parts stays
+Type: filesandordirs; Name: "{app}\_internal"
+#endif
+; Qt's files of the program without Python: Windows looks beside Lmonitor.exe first, and the Python version would load them instead of its own
+Type: files; Name: "{app}\Qt6*.dll"
+Type: files; Name: "{app}\qt.conf"
+Type: filesandordirs; Name: "{app}\qt"
+Type: filesandordirs; Name: "{app}\qml"
 ; the pages of the version that was installed before: a page file this version no longer has would stay
 ; and could be loaded instead of the new one (1.40.0). Only program files; settings live in AppData.
 Type: filesandordirs; Name: "{app}\_internal\lmonitor\qt\qml"

@@ -70,12 +70,12 @@ def cost():
 def one(part, out):
     """One part of the page's checks with a core and a browser of its own -> (part, its lines, what the script said beside them)."""
     name = "Page130" + part
-    d, p = t.start({"phone_on": True, "game_names": {"gowr.exe": "God of War Ragnar\u00f6k"}}, name, "/window", '"%s" -m lmonitor.qt --window --no-admin' % sys.executable, rows=t.game_rows())
+    d, p = t.start({"phone_on": True, "game_names": {"gowr.exe": "God of War Ragnar\u00f6k"}}, name, "/window", subprocess.list2cmdline(window("--window")), rows=t.game_rows())
     env = dict(os.environ, APPDATA=d, PYTHONIOENCODING="utf-8")
     try:
         subprocess.run([sys.executable, "-c", CODE], env=env, check=True, creationflags=t.HIDE)
         for job in ("phone-map", "phone-last"):                      # as the core asks for them
-            subprocess.run([sys.executable, "-m", "lmonitor.qt", "--job", job, "--no-admin"], env=env, cwd=ROOT, check=True, creationflags=t.HIDE)
+            subprocess.run(window("--job", job), env=env, cwd=ROOT, check=True, creationflags=t.HIDE)
         r = subprocess.run([t.NODE, os.path.join(ROOT, "tests", "phone", "pages.mjs"), d, name, sys.executable, os.path.join(ROOT, "tests", "phone", "poke.py"), out, "part=" + part] + [x for x in ("quick", "live") if "--" + x in sys.argv],
                            capture_output=True, text=True, encoding="utf-8", timeout=420, creationflags=t.HIDE)
         got = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]

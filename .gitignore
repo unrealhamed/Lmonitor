@@ -10,6 +10,7 @@ env/
 # Build output (made by scripts/build_app.bat and scripts/build_installer.bat)
 _build/
 _build_qt/
+_build_cpp/
 _output/
 dist/
 build/

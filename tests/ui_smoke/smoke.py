@@ -284,19 +284,22 @@ def main(argv):
             time.sleep(0.6)
             chk("What's New opens and Esc closes it", seen is True and w.js("tourOpen") is False)
             # ---- clock menu, window states, sizes
-            r = w.send("tray 1")[0]                      # the last game
-            time.sleep(2)
-            chk("clock menu: the last game's report opens Sessions", r.startswith("ok") and w.js("pages[page].label") == "Sessions", r)
-            r = w.send("tray 2")[0]                      # why is my PC slow -> PC check
-            time.sleep(3)
-            chk("clock menu: 'Why is my PC slow?' opens PC check", r.startswith("ok") and w.js("pages[page].label") == "PC check", r)
-            chk("clock menu: Exit is never pressed by the test", w.send("tray 3")[0].startswith("error"))
-            for st in ("min", "normal", "hide", "show"):
+            alone = not os.environ.get("LMONITOR_WINDOW")          # (the window in C++ has no clock icon and ends when it is hidden: the core has both, tools/verify/flows.py)
+            if alone:
+                r = w.send("tray 1")[0]                      # the last game
+                time.sleep(2)
+                chk("clock menu: the last game's report opens Sessions", r.startswith("ok") and w.js("pages[page].label") == "Sessions", r)
+                r = w.send("tray 2")[0]                      # why is my PC slow -> PC check
+                time.sleep(3)
+                chk("clock menu: 'Why is my PC slow?' opens PC check", r.startswith("ok") and w.js("pages[page].label") == "PC check", r)
+                chk("clock menu: Exit is never pressed by the test", w.send("tray 3")[0].startswith("error"))
+            for st in ("min", "normal", "hide", "show")[:4 if alone else 2]:
                 w.send("window " + st)
                 time.sleep(1.5)
             chk("minimize / restore / hide / show", w.js("visible") is True)
-            r = w.send("tray 0")[0]
-            chk("clock menu: open window", r.startswith("ok"))
+            if alone:
+                r = w.send("tray 0")[0]
+                chk("clock menu: open window", r.startswith("ok"))
             for size in ("900 600", "1700 1000", "1280 820"):
                 w.send("size " + size)
                 time.sleep(1)

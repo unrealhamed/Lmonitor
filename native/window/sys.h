@@ -23,6 +23,7 @@ inline QString stamp(double t, const char* fmt) { tm l = local(t); char b[96]; s
 inline QString fmt(const char* f, ...) { va_list a; va_start(a, f); QString r = QString::vasprintf(f, a); va_end(a); return r; }
 inline bool isAdmin() { static const bool a = [] { typedef BOOL(WINAPI * F)(); F f = (F)GetProcAddress(LoadLibraryW(L"shell32.dll"), "IsUserAnAdmin"); return f && f(); }(); return a; }
 inline QString sys32(const char* n) { wchar_t b[MAX_PATH]; GetSystemDirectoryW(b, MAX_PATH); QString d = QString::fromWCharArray(b) + "\\"; if (!strcmp(n, "powershell.exe")) return d + "WindowsPowerShell\\v1.0\\powershell.exe"; return d + n; }
+inline QString oem(const QByteArray& b) { std::wstring w(b.size(), 0); int n = b.isEmpty() ? 0 : MultiByteToWideChar(CP_OEMCP, 0, b.constData(), (int)b.size(), w.data(), (int)w.size()); return QString::fromWCharArray(w.data(), n); }      // what Windows' own console programs write
 inline V resource(const char* n) { QFile f(QString(":/") + n); return f.open(QIODevice::ReadOnly) ? V::parse(f.readAll()) : V::map(); }
 
 struct Run { bool started = false, late = false; int code = -1; QByteArray out, err; };
