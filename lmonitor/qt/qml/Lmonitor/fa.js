@@ -159,7 +159,6 @@ var strings = {
     " games in the last week, with the same amount of work": " بازی در هفته‌ی گذشته، با همان مقدار کار",
     "Total ": "جمع ",
     "The download did not work. Your current version is still there.": "دانلود انجام نشد. نسخه‌ی فعلی‌ات سر جایش است.",
-    "No internet connection right now. Try again later.": "الان اینترنت وصل نیست. بعداً دوباره امتحان کن.",
     "No internet connection right now. Lmonitor tries again later.": "الان اینترنت وصل نیست. Lmonitor بعداً دوباره امتحان می‌کند.",
     "GitHub did not answer. Try again later.": "GitHub جواب نداد. بعداً دوباره امتحان کن.",
     "The downloaded file was not complete. Try again.": "فایل دانلودشده کامل نبود. دوباره امتحان کن.",
@@ -189,7 +188,7 @@ var strings = {
 
     // ---- status words
     "Warm": "گرم", "Hot": "داغ", "Very busy": "خیلی مشغول", "Low space": "جا کم است",
-    "No data": "بدون داده", "OK": "خوب", "Info": "اطلاعات", "Notice": "توجه",
+    "OK": "خوب", "Info": "اطلاعات", "Notice": "توجه",
      "Warnings": "هشدارها", "Ready": "آماده",
     "Yes": "بله", "No": "خیر", "Show": "نمایش", "Use": "استفاده",
 
@@ -199,7 +198,6 @@ var strings = {
     "Remove": "برداشتن", "How busy": "میزان کار", "no sensor": "بدون سنسور",
     " of ": " از ", " GB free": " GB آزاد", " GB free on ": " GB آزاد در ",
     " free of ": " آزاد از ",
-    "Show only when I press F9": "فقط با فشردن F9 نشان بده",
     "1 min": "1 دقیقه", "5 min": "5 دقیقه", "10 min": "10 دقیقه",
 
     // ---- graphs
@@ -218,7 +216,6 @@ var strings = {
 
     // ---- overlay page
     "Lmonitor overlay": "اورلی Lmonitor", "Appearance": "ظاهر",
-    "What the bar shows": "نوار چه چیزهایی نشان دهد",
     "Spacing": "فاصله‌ها",
     "Bar": "نوار", "Card": "کارت",
     "CARD SIZE": "اندازه‌ی کارت",
@@ -229,7 +226,7 @@ var strings = {
     "Put the overlay settings back": "برگرداندن تنظیمات اورلی به حالت اول",
 
     // ---- sessions
-    "  ● recording": "  ● در حال ضبط", "  ·  1% Low ": "  ·  1% Low ",
+    "  ·  1% Low ": "  ·  1% Low ",
     "FPS not measured": "FPS اندازه‌گیری نشد", "Delete this session": "پاک کردن این جلسه", "Delete it?": "پاک شود؟",
     "Average FPS": "میانگین FPS", "Background apps": "برنامه‌های پس‌زمینه", "Frame-rate drops": "افت FPS",
     "Load": "میزان کار",
@@ -268,7 +265,6 @@ var strings = {
     // ---- graph overlay (1.17.2)
     "Graph overlay": "نمودار", "Lmonitor graph overlay": "اورلی نمودار Lmonitor",
     "Charts": "نمودارها",
-    "Bottom left": "پایین چپ",
     "Look": "ظاهر", "Clean": "ساده",
     "SIZE": "اندازه", "Small": "کوچک", "Medium": "متوسط", "Large": "بزرگ",
     "LAYOUT": "قطعه‌ها", "BACKGROUND OPACITY": "تیرگی پس‌زمینه",
@@ -289,9 +285,9 @@ var strings = {
     "No other program was using much of the PC": "برنامه‌ی دیگری کامپیوتر را مشغول نکرده بود", "FPS never fell sharply": "FPS هیچ‌وقت ناگهان نیفتاد", "No big frame-rate drops": "FPS هیچ‌وقت ناگهان نیفتاد",
     "Session recording is off": "ثبت جلسه خاموش است", "Waiting for a game to open": "منتظر باز شدن یک بازی",
     "not started": "شروع نشده", "RAM used": "RAM مصرف‌شده",
-    "GPU clock": "کلاک GPU", "No drop below 60% of the previous minute": "افتی زیر 60% دقیقه‌ی قبل نبود",
+    "No drop below 60% of the previous minute": "افتی زیر 60% دقیقه‌ی قبل نبود",
     "1% Low FPS": "1% Low", "0.1% Low FPS": "0.1% Low", "CPU temp (max)": "دمای CPU (بیشترین)", "GPU temp (max)": "دمای GPU (بیشترین)",
-    "GPU usage (avg)": "مصرف GPU (میانگین)", "low RAM": "کم آمدن RAM",
+    "low RAM": "کم آمدن RAM",
     "GPU temperature (max)": "دمای GPU (بیشترین)", "CPU temperature (max)": "دمای CPU (بیشترین)", "not comparable": "قابل مقایسه نیست", "about the same": "تقریباً یکسان",
      "Event Log": "فهرست خطاهای ویندوز",
     "Windows did not answer": "ویندوز جواب نداد", "Windows did not answer in time": "ویندوز به‌موقع جواب نداد", "Lmonitor could not read this": "Lmonitor نتوانست این را بخواند",
@@ -382,7 +378,7 @@ var strings = {
     "Active now": "الان فعال است", "Not active now": "الان فعال نیست", "Paused while a game with anti-cheat is open": "تا بستن بازیِ دارای ضدتقلب متوقف است", "Paused by anti-cheat safe mode": "تا بستن بازیِ دارای ضدتقلب متوقف است",
     "Window": "پنجره", "INTERFACE AND TEXT SIZE": "اندازه‌ی متن و برنامه",
     "Soft": "نرم", "Round": "گرد", "FONT": "فونت",
-    "Sunset": "غروب", "Paper": "کاغذ",
+    "Paper": "کاغذ",
     "Red": "قرمز", "Rose": "رز", "Yellow": "زرد", "Lime": "لیمویی", "Mint": "سبز نعنایی", "Cyan": "فیروزه‌ای", "Indigo": "نیلی", "Silver": "نقره‌ای", "Custom": "دلخواه",
     "PC check": "بررسی کامپیوتر",
     // ---- 1.17.6
@@ -1264,7 +1260,7 @@ var strings = {
     "Background": "پس‌زمینه",
     // 1.41.0: the card overlay is called "Dashboard"; a Custom preset with its own numbers; Home's overlay box
     "Dashboard": "داشبورد", "Dashboard size": "اندازه‌ی داشبورد",
-    "Bar overlay": "نوار", "Dashboard overlay": "داشبورد",
+    "Dashboard overlay": "داشبورد",
     "Overlay settings": "تنظیمات اورلی",
     "Lite mode for older PCs": "حالت سبک برای کامپیوترهای ضعیف",
     "Full: fans turn and charts slide, very smoothly.": "کامل: فن‌ها می‌چرخند و نمودارها نرم و روان حرکت می‌کنند.",

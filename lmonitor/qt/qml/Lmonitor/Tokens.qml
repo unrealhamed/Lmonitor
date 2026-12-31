@@ -84,7 +84,6 @@ QtObject {
     readonly property color ypWarm: light ? "#C99A12" : "#F5C451"
     readonly property color ypRed: light ? "#D93C3C" : "#FF5D5D"
     readonly property color ypRead: light ? "#1F86D6" : "#5AB8FF"
-    readonly property color ypWrite: light ? "#7B55D6" : "#B18CFF"
     // data coming in (download, disk read) / going out (upload, disk write) on Home and the
     // Network usage page (1.28.0): a teal next to the accent and a warm amber, readable on the
     // dark cards and, darker, on the light ones

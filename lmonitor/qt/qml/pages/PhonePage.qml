@@ -108,7 +108,7 @@ Item {
                     }
                     Card {                                 // the app comes from this PC: no internet, no shop
                         width: parent.width; visible: !page.iphone; height: Math.max(getText.height, 96) + 28
-                        Rectangle { id: getQr; objectName: "phoneAppQr"; x: 18; y: 14; width: 96; height: 96; radius: 9; color: "white"; transform: Scale { origin.x: 48; xScale: Tr.rtl ? -1 : 1 }
+                        Rectangle { objectName: "phoneAppQr"; x: 18; y: 14; width: 96; height: 96; radius: 9; color: "white"; transform: Scale { origin.x: 48; xScale: Tr.rtl ? -1 : 1 }
                                     Accessible.role: Accessible.Graphic; Accessible.name: Tr.t("QR code for the app")
                                     Image { anchors.centerIn: parent; source: page.st.app || ""; smooth: false; fillMode: Image.PreserveAspectFit; width: sourceSize.width * Math.max(1, Math.floor(92 / Math.max(1, sourceSize.width))); height: width } }
                         Column { id: getText; x: 132; width: parent.width - x - 18; anchors.verticalCenter: parent.verticalCenter; spacing: 4

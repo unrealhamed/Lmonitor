@@ -46,7 +46,9 @@
  ["Scanning a known PC again asked for its name and emoji again", "android", "known PC scanned again"],
  ["\"Looking for its new address\" on the phone never ended", "android", "search ends"],
  ["A phone that scanned again was two phones on the PC", "unit", "test_phase130.py"],
- ["Lines of the map crossed each other, parts lay outside the laptop (3 models)", "unit", "test_phase134"],
+ ["Lines of the map crossed each other, parts lay outside the laptop (6 models)", "unit", "test_phase134"],
  ["The warm air on the map changed its colour all the time", "unit", "test_phase134"],
- ["A part had one temperature in the panel and another one on the map", "unit", "test_phase134"]
+ ["A part had one temperature in the panel and another one on the map", "unit", "test_phase134"],
+ ["Phone on its side: the tabs lay over the page", "phone", "on its side"],
+ ["Phone on its side: the second screen stood on one half, the temperatures at the edge", "phone", "second screen"]
 ]

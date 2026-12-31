@@ -87,9 +87,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo Done. Your installer is here:
-echo %ROOT%_output\Lmonitor_Setup_%VER%.exe
-echo Attach this file to the release too:
-echo %ROOT%_output\lmonitor-update.json
+echo Done.
+%PY% tools\gather.py
 pause
 exit /b 0

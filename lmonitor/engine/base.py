@@ -69,7 +69,6 @@ class Theme:
                       "FAN": "#3fd0c2"}              # GPU and CPU: when the maker is unknown (BRANDS); none is yellow or orange, that is the glow's place (OverlayGlass.qml)
 
     # ---- main window (colors that do not depend on the GPU vendor)
-    SUB = "#9a9aa8"
     C_OK = "#3ddc84"                    # "everything fine" dot
 
     # ---- the window: one design ("Slate") in two modes; see lmonitor/qt/qml/Lmonitor/Tokens.qml

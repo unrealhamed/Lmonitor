@@ -2,6 +2,21 @@
 
 What changed in each version of Lmonitor, newest first, in short.
 
+## 1.46.0
+- The map on Home: the lines from the parts to their readings never cross, no reading lies on another one in a small window, and no part is drawn outside the case any more (six laptop layouts corrected)
+- The warm air on the map moves slower and more evenly and keeps its colour. Before, it could change its colour many times a minute with temperatures that hardly moved
+- A part has the same temperature in the panel and on the map (the panel was up to a second behind)
+- Phone: turned on its side, every page has its own layout now: the tabs at the side, the cards in two columns. Before, the tabs lay over the content, and the map had no way back
+- Phone: the second screen (phone on its side) shows FPS and temperatures side by side again. The clock had pushed the temperatures to the lower edge
+- Phone: saving a summary to the gallery no longer waits about ten seconds
+- Phone: the Session page lists your last six sessions with their average FPS and 1% Low
+- Phone: RAM, VRAM, fans and battery stand on Home in one line. They take the place of the small second map, so the phone draws less
+- Phone: all alerts are in one place, in the settings. The ones about a battery only appear when the PC has one
+- Phone: when a VPN on the PC closes the home network, the Phone page on the PC and the phone both say so, and what to do. The phone's search for a new address ends with an answer instead of going on for ever
+- Phone: scanning the code of a PC the app already knows keeps its name and emoji, and the PC no longer lists that phone twice
+- Phone: the page no longer waits for ever with "One moment..." when Lmonitor's background part does not answer; it says what is wrong and offers to try again
+- Texts and code that nothing used any more are gone
+
 ## 1.45.0
 - New logo, everywhere. Beside the clock it is a clear one-colour mark, white on a dark taskbar and dark on a light one, sharp at every display scale
 - New: Lmonitor on your phone (Settings > Phone, off until you turn it on). Scan the QR code and see FPS, temperatures, charts and the moving map of your own PC on your phone, over the same Wi-Fi: no account, no internet. Android has a small app of its own (about 1 MB), iPhone a page in the browser that can go to the Home Screen

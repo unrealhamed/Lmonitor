@@ -1,6 +1,20 @@
 {
  "_": "What each version added. After an update the window shows the titles of every version the person has not seen, and \"Show me\" walks through them. For a new version add ONE block at the top of \"versions\" - nothing else. Every item: icon (a name of icons.js), title and one plain line ([English, Persian]), page (its label in Main.qml) and spot (a name given to a part of that page with components/Spot.qml; several = the first one on screen). 3 to 6 items, only what people can see. An item whose spot is not there is left out quietly. A version without a block shows nothing.",
  "versions": [
+  {"version": "1.46.0", "items": [
+   {"page": "Home", "spot": ["home"], "icon": "home",
+    "title": ["A calmer, tidier map", "نقشه آرام‌تر و مرتب‌تر شد"],
+    "text": ["Lines never cross, and the warm air keeps its colour.", "خط‌ها از روی هم رد نمی‌شوند و رنگ هوای گرم مدام عوض نمی‌شود."]},
+   {"page": "Phone", "spot": ["phone"], "icon": "phone",
+    "title": ["Turn your phone on its side", "گوشی را بخوابان"],
+    "text": ["Every page of the phone now fits that way too.", "حالا همه‌ی صفحه‌های گوشی در این حالت هم درست جا می‌شوند."]},
+   {"page": "Phone", "spot": ["phone"], "icon": "check",
+    "title": ["Your last sessions on the phone", "جلسه‌های قبلی روی گوشی"],
+    "text": ["The Session page lists the last six games.", "صفحه‌ی «جلسه» شش بازی آخرت را نشان می‌دهد."]},
+   {"page": "Phone", "spot": ["phone"], "icon": "alert",
+    "title": ["A VPN in the way? It says so", "VPN راه را بسته؟ خودش می‌گوید"],
+    "text": ["You see why the phone does not connect and what to do.", "می‌بینی چرا گوشی وصل نمی‌شود و چه کار باید بکنی."]}
+  ]},
   {"version": "1.45.0", "items": [
    {"page": "Phone", "spot": ["phone"], "icon": "phone",
     "title": ["Lmonitor on your phone", "Lmonitor روی گوشی"],

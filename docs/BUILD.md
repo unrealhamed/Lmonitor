@@ -64,6 +64,7 @@ Install Inno Setup 6.7+, then double-click `scripts/build_installer.bat`. It run
 ```
 _output\Lmonitor_Setup_<version>.exe
 _output\lmonitor-update.json      <- the signed update file of exactly this installer
+_output\Lmonitor <version>\       <- both, the app for Android and the release text together (tools/gather.py)
 ```
 
 The update file needs the release key, which only the author has. Without it the installer is still made, but the script says that the update file is missing.

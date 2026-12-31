@@ -120,7 +120,7 @@ const Shell = window.Shell = {
     got(id, st, d) { const w = this.waits.get(id); this.waits.delete(id); this.why = st === 200 ? "" : d; if (w) w(st, d) },
     awake() { LmNative.awake(true); return {release: () => { LmNative.awake(false); return Promise.resolve() }} },
     look(o) { LmNative.dim(!!o.night); LmNative.look(light, css("--bg0") || "#0B0D11") },
-    save(b) { const r = new FileReader(); r.onload = () => LmNative.save(r.result.split(",")[1]); r.readAsDataURL(b) },
+    save(url) { LmNative.save(url.split(",")[1]) },
     saved(ok) { toast(T(ok ? "savedT" : "saveNo")) },
     back() {                                    // the back key: closes what is open; false: the app goes away
         if (Peek.close()) return true; if (glance) { closeGlance(); return true } if (More.close()) return true; if (sheetPart) { pick(null); return true }

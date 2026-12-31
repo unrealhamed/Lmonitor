@@ -19,16 +19,17 @@ import java.util.concurrent.Executors
 /** What the page may ask of the app (window.LmNative; shell.js). Everything slow runs beside the page and answers by calling it. */
 class Bridge(private val a: MainActivity) {
     private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r).apply { isDaemon = true } }
-    private val store = Store(a); private val talks = ConcurrentHashMap<String, Talk>()
+    private val store = Store(a); private val talks = ConcurrentHashMap<String, Talk>(); private val looking = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var now = ""; @Volatile private var armed = false; @Volatile private var told = -1L
 
-    @JavascriptInterface fun info(): String = JSONObject().put("ver", BuildConfig.VERSION_NAME).put("model", Build.MODEL).put("pcs", store.pcs).put("timer", store.timer).put("notes", Notes.may(a)).put("sdk", Build.VERSION.SDK_INT).put("saver", a.saver()).toString()
+    @JavascriptInterface fun info(): String = JSONObject().put("ver", BuildConfig.VERSION_NAME).put("model", Build.MODEL).put("pcs", store.pcs).put("timer", store.timer).put("notes", Notes.may(a)).put("saver", a.saver()).toString()
     @JavascriptInterface fun keep(pcs: String) { store.pcs = JSONArray(pcs) }
     @JavascriptInterface fun post(id: Int, base: String, body: String) = pool.execute {
         try { a.say("Shell.got", id, 200, Base64.encodeToString(Lan.post(a, base, Base64.decode(body, Base64.DEFAULT)), Base64.NO_WRAP)) } catch (e: Lan.Refused) { a.say("Shell.got", id, 403, if (e.old) "old" else "no") } catch (_: Lan.Away) { a.say("Shell.got", id, 0, "away") } catch (_: Lan.Vpn) { a.say("Shell.got", id, 0, "vpn") } catch (_: Exception) { a.say("Shell.got", id, 0, "net") }
     }
     /** For the list of PCs: is it there, and what does it play? */
-    @JavascriptInterface fun look(k: String) = pool.execute { val pc = store.pc(k) ?: return@execute; try { val n = talks.getOrPut(k + pc.base) { Talk(a, pc) }.ask("now", 2500).getJSONObject("now"); a.say("Shell.seen", k, JSONObject().put("game", n.opt("game")).put("fps", n.optJSONObject("fps")?.opt("now")).put("names", n.opt("name")).toString()) } catch (_: Exception) { a.say("Shell.seen", k, null) } }
+    @JavascriptInterface fun look(k: String) { if (looking.add(k)) pool.execute { try { seen(k) } finally { looking.remove(k) } } }      // one question at a time for each PC: one that is off answers late, and the page asks again every 3 s
+    private fun seen(k: String) { val pc = store.pc(k) ?: return; try { val n = talks.getOrPut(k + pc.base) { Talk(a, pc) }.ask("now", 2500).getJSONObject("now"); a.say("Shell.seen", k, JSONObject().put("game", n.opt("game")).put("fps", n.optJSONObject("fps")?.opt("now")).toString()) } catch (_: Exception) { a.say("Shell.seen", k, null) } }
     @JavascriptInterface fun find(k: String) = pool.execute { val pc = store.pc(k) ?: return@execute; a.say("Shell.found", k, try { Lan.find(a, pc) } catch (_: Exception) { null }) }
 
     @JavascriptInterface fun scan() = a.scan()
@@ -53,7 +54,7 @@ class Bridge(private val a: MainActivity) {
         if (Build.VERSION.SDK_INT >= 29) v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Lmonitor")
         else { if (a.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != 0) { a.requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 7); throw SecurityException() }
             @Suppress("DEPRECATION") val d = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Lmonitor").apply { mkdirs() }; @Suppress("DEPRECATION") v.put(MediaStore.Images.Media.DATA, File(d, v.getAsString(MediaStore.Images.Media.DISPLAY_NAME)).path) }
-        val u = a.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!; a.contentResolver.openOutputStream(u)!!.use { it.write(b) }
+        val u = a.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!; try { a.contentResolver.openOutputStream(u)!!.use { it.write(b) } } catch (e: Exception) { a.contentResolver.delete(u, null, null); throw e }      // never an empty picture
     }
 
     @JavascriptInterface fun update(base: String, ver: String, size: Double, sha: String) = pool.execute { Updater.get(a, base, ver, size.toLong(), sha) }

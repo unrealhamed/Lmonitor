@@ -75,12 +75,12 @@ class Air {                                     // parts/Wind.qml
 }
 
 class PcMap {
-    // data: phone_map.json; host: the element it fills; o: {touch, pick(part)}
+    // data: phone_map.json; host: the element it fills; o: {pick(part)}
     constructor(host, data, o) {
         this.host = host; this.d = data; this.o = o || {}; this.c = document.createElement("canvas"); this.c.className = "mapc"; host.appendChild(this.c); this.x = this.c.getContext("2d")
         this.sel = null; this.zoom = 1; this.at = [0, 0]; this.ang = data.fans.map(() => 0); this.rps = data.fans.map(() => 0); this.now = data.fans.map(() => 0); this.t = 0; this.air = new Air(); this.live = null; this.layers = null; this.theme = {light: false, accent: "#5B8DEF"}; this.calm = false; this.paths = new Map(); this.warmth = {}
         this.view = PcMap.extent(data); const w0 = (data.wind || [])[0] || [0, 0]; this.vents = (data.vents || []).map(v => Object.assign({}, v, {x: v.x + w0[0], y: v.y + w0[1]}))
-        if (this.o.touch) this.hands(); this.size()
+        this.hands(); this.size()
         this.eye = new ResizeObserver(() => { this.size(); this.draw() }); this.eye.observe(host)
     }
     end() { this.eye.disconnect(); this.c.remove() }

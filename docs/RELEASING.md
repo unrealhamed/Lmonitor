@@ -3,7 +3,7 @@
 Short version: change the version number, run the tests, build the installer, tag it, upload the installer to **Releases**.
 
 ## 1. Prepare
-1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.45.0"` -> your new number (for example `1.45.1`). This one number is used by the program, the exe's version info, the installer and the *About* page.
+1. Edit `lmonitor/engine/appinfo.py`, class `AppInfo`: `VERSION = "1.46.0"` -> your new number (for example `1.46.1`). This one number is used by the program, the exe's version info, the installer and the *About* page.
 2. Add a `## X.Y.Z` part at the top of `CHANGELOG.md` and write the release text by [RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md).
 3. Add a block for the version to `lmonitor/data/whatsnew.json` (3 to 6 short items, English and Persian; test 103 asks for it).
 4. Put the number in the examples of `.github/ISSUE_TEMPLATE/bug_report.yml` and `docs/BUILD.md` (Status).

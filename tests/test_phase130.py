@@ -284,6 +284,7 @@ class Marks(unittest.TestCase):
         self.assertEqual((x["vs"], x["names"]["game.exe"], x["usuals"]["game.exe"]), (-17, "The Game", 60))
         self.assertTrue(x["why"][0]["en"].startswith("FPS fell from 60 to 24"))
         self.assertLessEqual(len(x["chart"]), 200)
+        self.assertEqual([(y["avg"], y["low"], y["secs"]) for y in x["recent"]], [(50, 41, 240), (58, 41, 240), (62, 41, 240), (60, 41, 240)])      # the list of the earlier ones, newest first
         shutil.rmtree(d, ignore_errors=True)
 
 

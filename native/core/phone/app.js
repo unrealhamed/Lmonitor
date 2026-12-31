@@ -160,7 +160,6 @@ const reason = m => m.kind === "fps" || m.kind === "pause" && m.why && m.why !==
 // ---- the pages: each is built once and stays; {e, up: new readings, beat: one more picture, end}
 const legend = (...k) => $("div", {className: "key"}, k.map(c => $("span", {className: "c-" + c}, $("i"), $("span", {}, T(c))))), chart = (cls, o) => { const cv = $("canvas", {className: "ch " + cls}); return new Chart(cv, Object.assign({touched: poke, now: () => T("nowW")}, o)) }
 const fpsCol = () => [css("--fps")], twoCols = () => [css("--cpu"), css("--gpu")]
-function mapIn(box, touch, pick_) { return mapData && !mapData.unknown ? new PcMap(box, mapData, {touch, pick: pick_}) : null }
 const PAGES = {
     home() {
         const say = $("div", {className: "txt"}, $("span", {}, T("connecting"))), sign = $("span", {className: "ic"}), status = $("div", {className: "status", role: "status"}, now ? sign : $("i", {className: "wait"}), say); let said = null
@@ -187,7 +186,7 @@ const PAGES = {
         if (!mapData || mapData.unknown) return {e: [card(note(T(mapWord())))], up() {}}
         const box = $("div", {className: "mapbox big"}), rows = {}, list = $("section", {className: "card parts"}), order = ["pipes", "fans", "cpu", "gpu", "nvme", "m2sata", "ssd", "hdd", "drive", "ram", "battery", "board", "psu"].filter(p => mapData.can.indexOf(p) >= 0 && partInfo(p))
         for (const p of order) { const d = $("i"), b = $("span", {}), s = $("small", {className: "cut"}), v = $("b", {className: "end"}); rows[p] = {e: $("button", {className: "part", on: () => { pick(sheetPart === p ? null : p); if (sheetPart) P.map.scrollTo({top: 0, behavior: calm ? "auto" : "smooth"}) }}, d, $("div", {className: "grow"}, b, s), v), b, s, v, d}; if (p === "cpu" || p === "gpu") v.dataset.s = p[0] + "t"; if (p === "fans") v.dataset.s = "fan"; list.append(rows[p].e) }
-        const map = mapIn(box, true, p => pick(p === sheetPart ? null : p)), z = (s, v, l) => $("button", {on: () => map.step(v), "aria-label": l}, s)
+        const map = new PcMap(box, mapData, {pick: p => pick(p === sheetPart ? null : p)}), z = (s, v, l) => $("button", {on: () => map.step(v), "aria-label": l}, s)
         return {e: [$("div", {className: "mapcol"}, $("section", {className: "card mapcard"}, box, $("div", {className: "under"}, note(T("mapTip")), $("div", {className: "zoom"}, z("+", 1, "+"), z("−", -1, "−"), z("⤢", 0, "1:1")))), list)], map, up() { for (const p in rows) { const i = partInfo(p), r = rows[p]; if (!i) continue; put(r.b, i.name); put(r.s, i.sub); put(r.v, i.value); if (i.tone) tone(r.v, ...i.tone); r.e.classList.toggle("on", sheetPart === p); r.d.className = p === "cpu" || p === "gpu" ? "c-" + p : "" } if (sheetPart) fillSheet() }}
     },
     sess() {
@@ -262,7 +261,8 @@ function picture(s) {                           // the summary as a picture, mad
     const cells = [[T("avgFps"), show(s.avg)], [un("1% Low"), show(s.low)], [T("vs"), known(s.vs) ? un((s.vs > 0 ? "+" : "") + s.vs + "%") : "—"], [T("top"), show(s.top, "°C")]]; cells.forEach(([l, v], i) => { const X = i % 2 ? W / 2 + (fa ? -40 : 40) : side, Y = 260 + 190 * Math.floor(i / 2); txt(l, X, Y, 32, 400, t2); txt(v, X, Y + 86, 82, 700, t1) })
     const p = (s.chart || []).filter(q => known(q[1])); if (p.length > 2) { const top = Math.max(s.usual || 0, ...p.map(q => q[1])) * 1.1, X = t => 80 + t / Math.max(1, s.secs) * (W - 160), Y = v => 960 - v / top * 280; x.lineWidth = 5; x.lineJoin = "round"; x.strokeStyle = css("--fps"); x.beginPath(); p.forEach((q, i) => i ? x.lineTo(X(q[0]), Y(q[1])) : x.moveTo(X(q[0]), Y(q[1]))); x.stroke(); if (s.usual) { x.strokeStyle = t2; x.lineWidth = 2; x.setLineDash([12, 12]); x.beginPath(); x.moveTo(80, Y(s.usual)); x.lineTo(W - 80, Y(s.usual)); x.stroke(); x.setLineDash([]) } for (const m of s.marks) { x.fillStyle = css("--warm"); x.beginPath(); x.moveTo(X(m) - 13, 640); x.lineTo(X(m) + 13, 640); x.lineTo(X(m), 662); x.fill() } }
     x.direction = "ltr"; txt("Lmonitor", side, 1030, 32, 700, t2)
-    c.toBlob(b => { if (window.Shell) { Shell.save(b); return } const u = URL.createObjectURL(b), name = "Lmonitor.png", over = $("div", {className: "shot"}, $("img", {src: u, alt: T("summary")}), $("a", {href: u, download: name, className: "btn pri", style: "text-decoration:none"}, T("save")), $("div", {className: "note"}, T("saveHold")), $("button", {className: "btn", on: () => { over.remove(); URL.revokeObjectURL(u) }}, T("close"))); app.append(over) }, "image/png")
+    if (window.Shell) { Shell.save(c.toDataURL("image/png")); return }      // (toBlob waits until the page has nothing else to do: 10 s on a slow phone)
+    c.toBlob(b => { const u = URL.createObjectURL(b), name = "Lmonitor.png", over = $("div", {className: "shot"}, $("img", {src: u, alt: T("summary")}), $("a", {href: u, download: name, className: "btn pri", style: "text-decoration:none"}, T("save")), $("div", {className: "note"}, T("saveHold")), $("button", {className: "btn", on: () => { over.remove(); URL.revokeObjectURL(u) }}, T("close"))); app.append(over) }, "image/png")
 }
 function pick(p) { if (p && !partInfo(p)) p = null; sheetPart = p; if (pcMap) pcMap.select(p); fillSheet(); if (view) view.up(); poke() }
 function fillSheet() {
