@@ -27,7 +27,7 @@ static NtQuery ntq() { static NtQuery q = (NtQuery)GetProcAddress(GetModuleHandl
 struct Apps {
     struct App { wchar_t name[48]; double cpu, disk, sum_cpu, sum_disk; unsigned long long ws, top_ws; };
     struct Old { unsigned pid; unsigned long long cpu, io; };
-    App a[400]; int n = 0; Old* old = 0; int nOld = 0; double at = 0; int scans = 0; BYTE* buf = 0; ULONG size = 1 << 19; int cpus = 1;
+    App a[400]; int n = 0; Old* old = 0; int nOld = 0; double at = 0; int scans = 0; BYTE* buf = 0; ULONG size = 1 << 19; int cpus = 1; wchar_t mine[48] = L"";      // mine: also left out (a watched program's own other processes)
     void reset() { n = nOld = scans = 0; at = 0; }
     App* of(const wchar_t* name) { for (int i = 0; i < n; ++i) if (!wcscmp(a[i].name, name)) return a + i; if (n == 400) return 0; memset(a + n, 0, sizeof *a); wcscpy(a[n].name, name); return a + n++; }
     // top: the busiest one right now as JSON; "" = none was busy; null = the first look, nothing to compare with
@@ -42,7 +42,7 @@ struct Apps {
             if (m < 4096) fresh[m++] = {pid, cpu, io};
             if (pid && pid != game && s && ln) {
                 wchar_t name[48]; if (ln > 47) ln = 47; memcpy(name, s, ln * 2); name[ln] = 0; _wcslwr(name);
-                App* e = listed(name, SKIP) ? 0 : of(name);
+                App* e = listed(name, SKIP) || !wcscmp(name, mine) ? 0 : of(name);
                 if (e) { e->ws += *(ULONG64*)(p + 144); for (int i = 0; i < nOld; ++i) if (old[i].pid == pid) { if (cpu >= old[i].cpu) e->cpu += (cpu - old[i].cpu) / 1e7 / dt * 100 / cpus; if (io >= old[i].io) e->disk += (io - old[i].io) / dt / 1048576; break; } }
             }
             if (!*(ULONG*)p) break;
@@ -87,6 +87,7 @@ struct Recorder : Keys {
     static const int RESUME = 300;              // s a game may be closed and still go on in the same session
     static const char* key(int i) { static const char* k[] = {"t","fps","c_use","c_temp","c_clk","c_pow","g_use","g_temp","g_clk","g_pow","vram","vram_total","ram","avail","g_plim","g_therm","core","fg","ac","io","ft_med","hitch","frames","sync","bg","rfps","gen","lat","jit","g_hot"}; return k[i]; }
     Frames& fr; Gpu& gpu; Processor& chip; Store& store; Load load; Cores cores; Apps apps; Kinds kinds; bool more = false;      // more: administrator, PresentMon can run
+    bool look = false; double least = 60;      // look: a program the person watches: it need not draw (the window's ProgramWatch), and `least` seconds are enough
     float* rows = 0; double* at = 0; int n = 0, cap = 0; Buf bg, fh; int *bgAt = 0, *fhAt = 0;              // one row per reading (its moment apart: that needs a double); the busy programs and the frame times (steps of 0.25 ms: how many) as text
     DWORD pid = 0, cand = 0; double since = 0, start = 0, lastFrame = 0, win = 0, io0 = 0, ioT = 0; Frames::Totals base = {}, last = {}; unsigned hist[Frames::BINS], hist0[Frames::BINS];
     wchar_t name[MAX_PATH] = L""; long long id = 0; double marks[50]; int nMarks = 0; Causes::Why whys[50]; double told[50]; bool safe = false; double saveMs = 0; HANDLE proc = 0; Facts facts; bool overlay = true; volatile int saved = 0;
@@ -128,8 +129,8 @@ struct Recorder : Keys {
             return;
         }
         if (paused) { if (!alive()) finish(paused); return; }
-        if (!alive() && !fr.draws(pid, 4)) { finish(lastFrame); return; }
-        if (!fr.draws(pid, 20)) { if (!alive() || now - lastFrame > 1800) finish(lastFrame); return; }      // minimized: it goes on when the game draws again
+        if (!alive() && (look || !fr.draws(pid, 4))) { finish(lastFrame); return; }
+        if (look) lastFrame = now; else if (!fr.draws(pid, 20)) { if (!alive() || now - lastFrame > 1800) finish(lastFrame); return; }      // minimized: it goes on when the game draws again
         if (n == cap) room(cap + 512);
         double r[KEYS]; for (double& x : r) x = NAN;
         at[n] = now - shift; Frames::Totals t = last; static unsigned was[Frames::BINS]; memcpy(was, hist, sizeof was);
@@ -157,7 +158,7 @@ struct Recorder : Keys {
         }
         char top[256] = "null"; if (n % 3 == 0 && !safe) apps.scan(pid, top, sizeof top);
         for (int i = 0; i < KEYS; ++i) rows[KEYS * n + i] = (float)r[i]; bgAt[n] = (int)bg.n; bg.add(top, strlen(top) + 1); ++n; ask_why();
-        if (n % 15 == 0 && now - start - shift >= 60) { save(now, true); if (n < 1200 || n % 75 == 0) { leftEnd = now; wcscpy(leftName, name); leftBorn = born; keep(true); leftEnd = 0; } }
+        if (n % 15 == 0 && now - start - shift >= least) { save(now, true); if (n < 1200 || n % 75 == 0) { leftEnd = now; wcscpy(leftName, name); leftBorn = born; keep(true); leftEnd = 0; } }
     }
     void pair(Buf& o, const char* nm, int c) { double sum = 0, top = NAN; int k = 0; for (int i = 0; i < n; ++i) { double v = rows[KEYS * i + c]; if (isfinite(v)) { sum += v; ++k; if (!(v <= top)) top = v; } } o.f(", \"%s\": [", nm); o.num(k ? sum / k : NAN); o.add(", "); o.num(top); o.add("]"); }
     void save(double end, bool live) {
@@ -203,7 +204,7 @@ struct Recorder : Keys {
     }
     void forget() { leftEnd = 0; id = 0; if (!pid) n = 0; if (*keepAt) DeleteFileW(keepAt); }      // Delete my history: nothing goes on from a session that is gone; one that runs is saved as a new one
     void finish(double end) {
-        if (end - start - shift >= 60 && n >= 5) save(end, false); else if (id) { store.drop(id); id = 0; }
+        if (end - start - shift >= least && n >= 5) save(end, false); else if (id) { store.drop(id); id = 0; }
         leftEnd = end; wcscpy(leftName, name); leftBorn = born; if (n >= 5) keep(true); if (proc) CloseHandle(proc); proc = 0; pid = 0; paused = 0; kinds.stop();
     }
 };
