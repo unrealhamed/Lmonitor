@@ -86,7 +86,11 @@ Window {
     // The pointer rests on a page's name: its files are read meanwhile, beside the window's own thread, so its first opening does
     // not hold the window (1.44.0: PC cooling 0.24 s -> 0.06 s). A page nobody points at costs nothing.
     property var _warm: ({})
-    function warm(i) { if (i >= 0 && i !== page && _warm[i] === undefined) _warm[i] = Qt.createComponent(pages[i].src, Component.Asynchronous, win) }
+    function warm(i) {
+        if (i < 0 || i === page) return
+        if (_warm[i] === undefined) _warm[i] = Qt.createComponent(pages[i].src, Component.Asynchronous, win)
+        if (pages[i].group === "tools") { tools.ahead("opt"); tools.ahead("storage") }      // (both: from one of them the other is a click away)
+    }
     function goBack() {
         if (covered) return closeTop()                              // a box over the page: only that one closes
         if (partOpen && !partDirect) return closeTop()              // an opened part of the drawing first

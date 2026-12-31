@@ -233,14 +233,33 @@ class CoolingSmart:
                 e = seen.setdefault(cause, {"at": a[0], "secs": 0.0, "clk": [], "w": [], "t": []})
                 e["secs"] += min(5.0, (b[0] - a[0]) if b else 1.0)
                 e["clk"].append(a[ci]); e["w"].append(a[pi]); e["t"].append(a[ti])
+            # its power went up and down to the end: gaps in the work, not a limit it was held at (user's test, 2026-12-31: "74 W" beside 94 W)
+            shaky = part == "gpu" and (cls.spread([r[pi] for r in rows if r[0] >= secs - 60]) or 0) > cls.UNEVEN_G
             for cause, e in seen.items():
-                if e["secs"] < 10 or e["secs"] < secs * 0.05:
+                if e["secs"] < 10 or e["secs"] < secs * 0.05 or (cause == "power" and shaky):
                     continue
                 w = cls._avg(e["w"])
                 out.append({"part": part, "cause": cause, "at": round(e["at"]), "secs": round(e["secs"]),
                             "drop": round((1 - cls._avg(e["clk"]) / ref) * 100), "watts": None if w is None else round(w),
                             "temp": round(max(e["t"]))})
         return sorted(out, key=lambda x: -x["secs"])
+
+    UNEVEN_G = 0.06             # the graphics card's power against its average; an undisturbed test has 0.02
+
+    @classmethod
+    def spread(cls, watts):
+        """How far the power went up and down against its average (0.02 = 2 %), None with too few readings."""
+        w = [x for x in watts if x is not None]
+        mid = cls._avg(w)
+        return (sum((x - mid) ** 2 for x in w) / len(w)) ** 0.5 / mid if mid and len(w) >= 15 else None
+
+    @classmethod
+    def uneven(cls, tests):
+        """[the pair of texts] when the graphics card's power went up and down in some of these tests, else []."""
+        if not any(((((x.get("chart") or {}).get("parts") or {}).get("gpu") or {}).get("spread") or 0) > cls.UNEVEN_G for x in tests):
+            return []
+        return [["The graphics card's power use went up and down in at least one of them, so this comparison is less exact.",
+                 "مصرف برق کارت گرافیک دست‌کم در یکی از آن‌ها بالا و پایین شد؛ پس این مقایسه کمتر دقیق است."]]
 
     PARTS = {"cpu": ("The processor", "پردازنده"), "gpu": ("The graphics card", "کارت گرافیک")}
 

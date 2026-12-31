@@ -82,7 +82,7 @@ static void keep_warning(int i) {
 static volatile LONG beats; static volatile double gapMost;
 // ---- an overlay on the screen: the bar (Simple, Custom, Dashboard) or the graphs
 struct Over {
-    HWND h = 0; Layer lay; Screen out; Scene *next = 0, *spare = 0; volatile bool want = false, fresh = false; int state = 0, edge = 0; double r = 0, t = 0, born = -1; POINT rest = {}; bool grab = false, drag = false; POINT hold = {}; SIZE size = {1, 1}; int room = 1; Place place; int look = 0;      // state: 0 hidden, 1 comes in, 2 stands, 3 goes out
+    HWND h = 0; Layer lay; Screen out; Scene *next = 0, *spare = 0; volatile bool want = false, fresh = false; int state = 0, edge = 0; double r = 0, t = 0, born = -1; POINT rest = {}; bool grab = false, drag = false; POINT hold = {}; SIZE size = {1, 1}; int room = 1; Place place; int look = 0, wait = 0; bool swap = false;      // wait: beats until its first picture is on the screen; swap: it leaves so that another look can come in its place; state: 0 hidden, 1 comes in, 2 stands, 3 goes out
 };
 static Over over[2]; static bool oldWay = false;      // /old: UpdateLayeredWindow
 static LRESULT CALLBACK shape(HWND, UINT, WPARAM, LPARAM);
@@ -214,9 +214,10 @@ static DWORD WINAPI work(void*) {
     return 0;
 }
 // ---- the beat: while something moves, a picture with every refresh of the screen, 60 a second at most (qt/pace.py)
+static volatile bool sliding = false;           // a slide is short and the eye follows it: 48 pictures a second (every third of a 144 Hz screen) looked like steps (user 2026-12-31), so it takes every second one
 static DWORD WINAPI pace(void*) {
     static auto flush = (HRESULT(WINAPI*)())GetProcAddress(LoadLibraryExW(L"dwmapi.dll", 0, LOAD_LIBRARY_SEARCH_SYSTEM32), "DwmFlush"); double last = 0;
-    while (!stop_) { WaitForSingleObject(moving, INFINITE); if (stop_) break; if (!flush || flush()) Sleep(15); double t = secs(); bool light = t - last < .0145; if (light && !(stream && full && drawing && (lines || always))) continue; if (!light) last = t; if (!InterlockedExchange(&beatWaits, 1)) PostMessageW(win, BEAT, light, 0); }      // light: a beat of a faster game: nothing is drawn, only the stream goes on
+    while (!stop_) { WaitForSingleObject(moving, INFINITE); if (stop_) break; if (!flush || flush()) Sleep(15); double t = secs(); bool light = t - last < (sliding ? .0118 : .0145); if (light && !(stream && full && drawing && (lines || always))) continue; if (!light) last = t; if (!InterlockedExchange(&beatWaits, 1)) PostMessageW(win, BEAT, light, 0); }      // light: a beat of a faster game: nothing is drawn, only the stream goes on
     return 0;
 }
 static DWORD WINAPI pretend(void*) {            // /fake: an uneven 100 FPS of the program in front, a slow picture now and then
@@ -241,10 +242,11 @@ static void stay_on_top() {
 }
 
 // ---- drawing and moving the overlays
-static const double SLIDE = .35, SLIDE_OUT = .2;
+static const double SLIDE = .42, SLIDE_OUT = .28;
+static int family(int look) { return look == 5 ? 4 : look; }      // the dashboard with and without a game is one look
 static POINT stands(Over& o) {                  // where it is right now: it comes in from the nearest edge of its screen, and leaves there
     POINT a = o.rest; if (o.r >= 1) return a; RECT s = o.place.scr; int w = o.size.cx, h = o.size.cy, d[4] = {int(a.x - s.left), int(s.right - a.x - w), int(a.y - s.top), int(s.bottom - a.y - h)}, m = 0; for (int i = 1; i < 4; ++i) if (d[i] < d[m]) m = i;
-    POINT e = a; if (m == 0) e.x = s.left - w - 6; else if (m == 1) e.x = s.right + 6; else if (m == 2) e.y = s.top - h - 6; else e.y = s.bottom + 6; double q = 1 - pow(1 - (o.r < 0 ? 0 : o.r), 3); return {LONG(e.x + (a.x - e.x) * q), LONG(e.y + (a.y - e.y) * q)};
+    POINT e = a; if (m == 0) e.x = s.left - w - 6; else if (m == 1) e.x = s.right + 6; else if (m == 2) e.y = s.top - h - 6; else e.y = s.bottom + 6; double q = 1 - pow(1 - (o.r < 0 ? 0 : o.r), o.state == 3 ? 2 : 3); return {LONG(e.x + (a.x - e.x) * q), LONG(e.y + (a.y - e.y) * q)};
 }
 static void frame_of(Over& o, Scene& s) {       // while the mouse can take it: an outline, and the whole window answers the mouse
     if (!o.grab) return; float x0 = 1e9f, y0 = 1e9f, x1 = 0, y1 = 0; for (int i = 0; i < s.ns; ++i) if (s.s[i].kind == GLASS) { x0 = fminf(x0, s.s[i].x); y0 = fminf(y0, s.s[i].y); x1 = fmaxf(x1, s.s[i].x + s.s[i].w); y1 = fmaxf(y1, s.s[i].y + s.s[i].h); }
@@ -258,20 +260,21 @@ static void step(bool beat) {
     double t = secs(); bool more = false; HMONITOR held = 0; static double lastBeat = 0; static bool went = false; if (beat) { ++beats; if (went && t - lastBeat > gapMost) gapMost = t - lastBeat; lastBeat = t; }
     for (int i = 0; i < 2; ++i) {
         Over& o = over[i]; Over& z = over[1 - i]; bool take = false; static Scene got[2];
-        EnterCriticalSection(&view); if (o.fresh && o.next) { Points keep[12]; memcpy(keep, got[i].pts, sizeof keep); int np = o.next->np; memcpy(&got[i], o.next, sizeof(Scene)); memcpy(got[i].pts, keep, sizeof keep); for (int k = 0; k < np; ++k) { got[i].pts[k].n = 0; for (int q = 0; q < o.next->pts[k].n; ++q) got[i].pts[k].add(o.next->pts[k].t[q], o.next->pts[k].v[q]); } o.fresh = false; take = true; } bool calm = look.calm; Place pl = o.place; LeaveCriticalSection(&view);
+        EnterCriticalSection(&view); if (o.fresh && o.next && !look.calm && (o.state == 1 || o.state == 2) && !o.drag && o.want && o.lay.on.nt && family(o.next->look) != family(o.lay.on.look)) { o.swap = true; o.state = 3; o.t = t; }
+        if (o.fresh && o.next && !o.swap) { Points keep[12]; memcpy(keep, got[i].pts, sizeof keep); int np = o.next->np; memcpy(&got[i], o.next, sizeof(Scene)); memcpy(got[i].pts, keep, sizeof keep); for (int k = 0; k < np; ++k) { got[i].pts[k].n = 0; for (int q = 0; q < o.next->pts[k].n; ++q) got[i].pts[k].add(o.next->pts[k].t[q], o.next->pts[k].v[q]); } o.fresh = false; take = true; } bool calm = look.calm; Place pl = o.place; LeaveCriticalSection(&view);
         bool want = o.want && !stop_; RECT x;
         if (want && take) frame_of(o, got[i]);
-        if (want && (o.state == 0 || o.state == 3) && (take || o.lay.on.nt)) {      // another overlay still leaves this place: one after the other
-            RECT a = {o.rest.x, o.rest.y, o.rest.x + o.size.cx, o.rest.y + o.size.cy}, b = {z.rest.x, z.rest.y, z.rest.x + z.size.cx, z.rest.y + z.size.cy}; if (o.state == 0 && z.state == 3 && IntersectRect(&x, &a, &b)) { if (take) o.fresh = true; more = true; } else { o.state = calm ? 2 : 1; if (calm) o.r = 1; o.t = t; o.born = -1; }
+        if (want && !o.swap && (o.state == 0 || o.state == 3) && (take || o.lay.on.nt)) {      // another overlay still leaves this place: one after the other
+            RECT a = {o.rest.x, o.rest.y, o.rest.x + o.size.cx, o.rest.y + o.size.cy}, b = {z.rest.x, z.rest.y, z.rest.x + z.size.cx, z.rest.y + z.size.cy}; if (o.state == 0 && z.state == 3 && IntersectRect(&x, &a, &b)) { if (take) o.fresh = true; more = true; } else { o.state = calm ? 2 : 1; if (calm) o.r = 1; if (o.r <= 0) o.wait = 2; o.t = t; o.born = -1; }
         } else if (!want && (o.state == 1 || o.state == 2)) { o.state = 3; o.t = t; if (calm) o.r = 0; }
         if (!o.state) continue; double dt = fmin(.034, t - o.t); o.t = t;
-        if (o.state == 1) { o.r += dt / SLIDE; if (o.r >= 1) { o.r = 1; o.state = 2; } else more = true; } else if (o.state == 3) { o.r -= dt / SLIDE_OUT; if (o.r <= 0) { o.r = 0; o.state = 0; ShowWindow(o.h, SW_HIDE); continue; } more = true; }
+        if (o.state == 1 && o.wait) { if (beat) --o.wait; more = true; } else if (o.state == 1) { o.r += dt / SLIDE; if (o.r >= 1) { o.r = 1; o.state = 2; } else more = true; } else if (o.state == 3) { o.r -= dt / SLIDE_OUT; if (o.r <= 0) { o.r = 0; o.state = 0; o.swap = false; ShowWindow(o.h, SW_HIDE); more = more || (want && o.fresh); continue; } more = true; }
         static double slow[2] = {}; bool creeps = o.lay.on.look == 6 && o.lay.on.np && o.lay.on.p[0].sec > 30 && !take && o.state == 2; if (creeps && t - slow[i] < .1) { more = true; continue; } slow[i] = t;      // a minute in a small plot moves 1.5 px a second: 10 pictures show the same as 60
         if ((take ? got[i].turn : o.lay.on.turn) != letters.turn) { o.lay.stale = true; more = true; continue; }      // its fonts are gone: the next scene has new ones
         if (!take && !beat && o.state == 2 && !o.lay.stale && !o.drag) continue;
-        int was = o.lay.on.look; o.lay.draw(take ? &got[i] : 0, t); if (o.lay.on.look != was) o.born = t; int A = 255; if (o.born > 0 && !calm) { double q = (t - o.born) / .18; if (q < 1) { A = rnd(255 * (1 - pow(1 - q, 3))); more = true; } else o.born = -1; }
+        int was = o.lay.on.look; o.lay.draw(take ? &got[i] : 0, t); if (o.lay.on.look != was && o.state == 2) o.born = t; int A = o.state == 2 ? 255 : rnd(255 * fmin(1, o.r * 2.5)); if (o.born > 0 && !calm) { double q = (t - o.born) / .18; if (q < 1) { A = rnd(255 * (1 - pow(1 - q, 3))); more = true; } else o.born = -1; }
         o.size = {o.lay.on.W, o.lay.on.H}; o.room = o.lay.on.glassW > 0 || look.simple ? o.lay.on.rest + int(17 * rnd(rnd(look.text * 1.4) * pl.z)) : o.lay.on.W; if (i) o.room = o.lay.on.W;
-        if (!o.drag) o.rest = pl.at(o.size.cx, o.size.cy, o.room, i ? rnd(4 * pl.z) : 0); POINT at = stands(o); int alpha = quiet ? 0 : A; if (stream && (lines || always) && drawing && !quiet && o.out.direct && o.state == 2) {      // over a game, beside a sliding line: a picture with every beat of the display, one pixel when nothing changed (see `every` above)
+        if (!o.drag && !o.swap) o.rest = pl.at(o.size.cx, o.size.cy, o.room, i ? rnd(4 * pl.z) : 0); POINT at = stands(o); int alpha = quiet ? 0 : A; if (stream && (lines || always) && drawing && !quiet && o.out.direct && o.state == 2) {      // over a game, beside a sliding line: a picture with every beat of the display, one pixel when nothing changed (see `every` above)
             more = true; if (!o.lay.np) { o.lay.part[0] = {0, 0, 1, 1}; o.lay.np = 1; }
         }
         if (o.lay.np) InterlockedIncrement(&pictures);
@@ -287,7 +290,7 @@ static void step(bool beat) {
     // Over a game both pictures go out together, at the moment the screen begins a frame of the game: there is room for them until its next one. At any other moment they
     // take that frame's place on a G-SYNC / FreeSync display (2026-12-30, a stand-in game at 60 FPS: at any moment 14 of 100 pictures disturb a frame, so 1 or 2; bench: tools/verify/effect.py)
     if (held && (over[0].out.waits || over[1].out.waits)) { refresh.wait(held); for (auto& o : over) if (!o.out.send()) { lost(); more = true; break; } }
-    went = more; if (more) SetEvent(moving); else ResetEvent(moving);
+    sliding = over[0].state == 1 || over[0].state == 3 || over[1].state == 1 || over[1].state == 3; went = more; if (more) SetEvent(moving); else ResetEvent(moving);
 }
 // ---- dragging: only while Lmonitor's own window is in front. In a game the mouse always goes through.
 static void grab_check() {
@@ -424,7 +427,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == BLOCK) { for (auto& o : over) o.want = false; step(true); open_window(); return 0; }
     if (m == WM_POWERBROADCAST) {               // the screen went off or on again (qt/screenpower.py)
         auto* p = (POWERBROADCAST_SETTING*)l; static const GUID screen = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
-        if (w == PBT_POWERSETTINGCHANGE && p && !memcmp(&p->PowerSetting, &screen, sizeof screen)) { bool off = *(DWORD*)p->Data == 0; if (off != dark) { dark = off; if (off) { KillTimer(h, 4); resting = true; for (auto& o : over) { o.want = false; o.state = 0; o.r = 0; ShowWindow(o.h, SW_HIDE); } } else SetTimer(h, 4, 1500, 0); SetEvent(wake); } }
+        if (w == PBT_POWERSETTINGCHANGE && p && !memcmp(&p->PowerSetting, &screen, sizeof screen)) { bool off = *(DWORD*)p->Data == 0; if (off != dark) { dark = off; if (off) { KillTimer(h, 4); resting = true; for (auto& o : over) { o.want = o.swap = false; o.state = 0; o.r = 0; ShowWindow(o.h, SW_HIDE); } } else SetTimer(h, 4, 1500, 0); SetEvent(wake); } }
         return TRUE;
     }
     if (m == WM_TIMER && w == 4) { KillTimer(h, 4); resting = false; for (auto& o : over) o.lay.stale = true; SetEvent(wake); return 0; }

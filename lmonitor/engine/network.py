@@ -573,8 +573,25 @@ class NetUsage:
             ids = db.rows("SruDbIdMapTable", ["IdType", "IdIndex", "IdBlob"])
         return net, ids
 
+    @staticmethod
+    def clean_left(older=600):
+        """Copies a read left behind when Lmonitor was closed in the middle of it (about 60 MB each) go away. -> how many"""
+        import shutil, tempfile
+        n = 0
+        try:
+            with os.scandir(tempfile.gettempdir()) as it:
+                for e in it:
+                    if (e.name.startswith("lmonitor_usage_") and e.is_dir(follow_symlinks=False) and not e.is_junction()
+                            and time.time() - e.stat(follow_symlinks=False).st_mtime > older):
+                        shutil.rmtree(e.path, ignore_errors=True)
+                        n += 1
+        except OSError:
+            Logger.error("network usage clean up")
+        return n
+
     def _load(self):
         import shutil, tempfile
+        self.clean_left()
         folder = tempfile.mkdtemp(prefix="lmonitor_usage_")
         try:
             path = self._copy(folder)

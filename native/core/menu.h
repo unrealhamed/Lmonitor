@@ -54,11 +54,12 @@ struct Menu {
     void done(int id) { if (over) return; chosen = id; over = true; ReleaseCapture(); }
     static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         Menu* me = (Menu*)GetWindowLongPtrW(h, GWLP_USERDATA); if (!me) return DefWindowProcW(h, m, w, l); double x = short(LOWORD(l)) / me->k, y = short(HIWORD(l)) / me->k; bool in = x >= 0 && x < WIDE && y >= 0 && y < me->tall();
-        if (m == WM_MOUSEMOVE) { static LPARAM was = -1; if (l != was) { was = l; int i = in ? me->hit(y) : -1; if (i >= 0 || !me->keys) me->to(i, false); } return 0; }
+        if (m == WM_MOUSEMOVE) { SetCursor(LoadCursorW(0, IDC_ARROW)); static LPARAM was = -1; if (l != was) { was = l; int i = in ? me->hit(y) : -1; if (i >= 0 || !me->keys) me->to(i, false); } return 0; }
         if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN) { if (!in) me->done(0); return 0; }
         if (m == WM_LBUTTONUP || m == WM_RBUTTONUP) { int i = in ? me->hit(y) : -1; if (i >= 0) me->done(me->it[i].id); return 0; }
         if (m == WM_KEYDOWN) { int i = me->sel, n = me->n; if (w == VK_ESCAPE) me->done(0); if (w == VK_DOWN || w == VK_TAB) me->to((i + 1) % n, true); if (w == VK_UP) me->to(i <= 0 ? n - 1 : i - 1, true); if (w == VK_HOME) me->to(0, true); if (w == VK_END) me->to(n - 1, true); if ((w == VK_RETURN || w == VK_SPACE) && i >= 0) me->done(me->it[i].id); return 0; }
         if ((m == WM_ACTIVATE && LOWORD(w) == WA_INACTIVE) || m == WM_CAPTURECHANGED || m == WM_CLOSE) { me->done(0); return 0; }
+        // (while the menu holds the mouse Windows sends no WM_SETCURSOR: the four arrows of the overlay stayed, user 2026-12-31)
         if (m == WM_SETCURSOR) { SetCursor(LoadCursorW(0, IDC_ARROW)); return TRUE; }
         return DefWindowProcW(h, m, w, l);
     }
@@ -66,7 +67,7 @@ struct Menu {
     int run(HINSTANCE inst, HWND owner, POINT p, bool wait = true) {
         static bool made = false; if (!made) { WNDCLASSW c = {}; c.lpfnWndProc = proc; c.hInstance = inst; c.lpszClassName = L"LmonitorMenu"; RegisterClassW(&c); made = true; }
         HMONITOR m = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST); MONITORINFO mi = {sizeof mi}; GetMonitorInfoW(m, &mi); k = Screens::scale(m); int W = int(WIDE * k), H = int(tall() * k); RECT& a = mi.rcWork; int x = fa ? p.x - W : p.x, y = p.y - H; if (x < a.left + 4) x = a.left + 4; if (x + W > a.right - 4) x = a.right - 4 - W; if (y < a.top + 4) y = p.y; if (y + H > a.bottom - 4) y = a.bottom - 4 - H;
-        h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"LmonitorMenu", L"Lmonitor", WS_POPUP, x, y, W, H, owner, 0, inst, 0); SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)this); draw(); ShowWindow(h, SW_SHOW); if (!wait) return 0; SetForegroundWindow(h); SetFocus(h); SetCapture(h);
+        h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"LmonitorMenu", L"Lmonitor", WS_POPUP, x, y, W, H, owner, 0, inst, 0); SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)this); draw(); ShowWindow(h, SW_SHOW); if (!wait) return 0; SetForegroundWindow(h); SetFocus(h); SetCapture(h); SetCursor(LoadCursorW(0, IDC_ARROW));
         MSG g; while (!over && GetMessageW(&g, 0, 0, 0) > 0) { TranslateMessage(&g); DispatchMessageW(&g); } if (g.message == WM_QUIT) PostQuitMessage(int(g.wParam)); SetWindowLongPtrW(h, GWLP_USERDATA, 0); DestroyWindow(h); h = 0; return chosen;
     }
 };

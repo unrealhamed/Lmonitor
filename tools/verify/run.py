@@ -37,7 +37,18 @@ def build():
     c, o = sh([PY, os.path.join(ROOT, "tools", "build_core.py")], 300); return [("LmonitorCore.exe is made from this source", c == 0, o.strip()[-300:] if c else o.strip().splitlines()[-2], [])]
 
 
+def tidy():
+    """The folders of earlier test runs in Windows' Temp go away (2500 of them, 7 GB, on 2026-12-31). Those of the last hour may still be in use."""
+    for e in os.scandir(tempfile.gettempdir()):
+        try:
+            if re.match(r"(lmonitor_(tests|hw|upd|new|shot|perf|p6|sim)|lm_[a-z]+|lm\d+s?)_", e.name) and e.is_dir(follow_symlinks=False) and time.time() - e.stat().st_mtime > 3600:
+                shutil.rmtree(e.path, ignore_errors=True)
+        except OSError:
+            pass
+
+
 def unit():
+    tidy()
     def one(p):
         for again in (True, False):
             try:

@@ -20,6 +20,7 @@ PAGES = ("diag", "opt", "storage", "reports", "sessions", "cooling")
 
 
 class Tools(QObject):
+    WAIT_S = 0.08                       # at most this long an opening page waits for data that takes a few ms
     EVERY_MS, SOON_MS = 600, 100        # how often an open page looks; SOON: a switch of the Optimizer was pressed
     diagChanged = Signal()
     optChanged = Signal()
@@ -230,8 +231,12 @@ class Tools(QObject):
             return
         b = self._b
         try:
-            if name == "opt" and not b.optimizer.busy:         # 1.41.1: read again each time the page opens
-                b.optimizer.run(b.optimizer.refresh)
+            if name == "opt":                                  # 1.41.1: read again each time the page opens
+                if not b.optimizer.busy:
+                    b.optimizer.run(b.optimizer.refresh)
+                end = time.monotonic() + self.WAIT_S           # it takes a few ms: the page opens with it, not 0.6 s before it
+                while b.optimizer.busy and not b.optimizer.refreshed and time.monotonic() < end:
+                    time.sleep(0.002)
             elif name == "storage" and not b.storage.scanned and not b.storage.busy:
                 b.storage.run(b.storage.scan_caches)
             elif name == "reports" and b.reports.report is None and not b.reports.busy:
@@ -242,6 +247,18 @@ class Tools(QObject):
         self._poll(True)                    # once also while nobody looks: an opened page never stands there empty
         if not self.paused:
             self._timer.start()
+
+    @Slot(str)
+    def ahead(self, name):
+        """The pointer rests on the Tools group or a page's name: what takes long is read now (1.46.0). Not beside a game or a cooling test."""
+        b = self._b
+        try:
+            if name == "storage" and not b.storage.scanned and not b.storage.busy and not b.in_game() and b.cooling_test.state != "running":
+                b.storage.run(b.storage.scan_caches)
+            elif name == "opt" and not b.optimizer.refreshed and not b.optimizer.busy:
+                b.optimizer.run(b.optimizer.refresh)
+        except Exception:
+            Logger.error("qt tools ahead")
 
     def _signature(self, name):
         b = self._b
@@ -322,7 +339,8 @@ class Tools(QObject):
             if name == "cooling":
                 self._poll_pre()
             # a change of the Optimizer takes a few ms: its switches must not stand grey until the next slow look
-            every = self.SOON_MS if name == "opt" and self._b.optimizer.busy and not now else self.EVERY_MS      # (now: a page opens - not in the middle of its coming in)
+            soon = name == "opt" and self._b.optimizer.busy or name == "storage" and self._b.storage.job == "scan_caches"
+            every = self.SOON_MS if soon and not now else 2 * self.SOON_MS if soon and name == "storage" else self.EVERY_MS      # (now: a page opens - not in the middle of its coming in)
             if self._timer.interval() != every:
                 self._timer.setInterval(every)
             sig = self._signature(name)

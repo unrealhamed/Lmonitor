@@ -21,6 +21,12 @@ What changed in each version of Lmonitor, newest first, in short.
 - Phone: when a VPN on the PC closes the home network, the Phone page on the PC and the phone both say so, and what to do. The phone's search for a new address ends with an answer instead of going on for ever
 - Phone: scanning the code of a PC the app already knows keeps its name and emoji, and the PC no longer lists that phone twice
 - Phone: the page no longer waits for ever with "One moment..." when Lmonitor's background part does not answer; it says what is wrong and offers to try again
+- The overlay comes and goes with a motion you can see again: it starts when its picture is really on the screen, fades a little and moves in finer steps. Another look (Custom, Dashboard) now waits until the old one has left
+- Over the menu beside the clock the mouse shows its normal arrow, no longer the four arrows for moving
+- Optimizer and Storage show their content at once. The Optimizer came up to 0.6 s after its page, and Storage waited for the biggest folder before it showed any
+- Cooling test: it says that it is about cooling, not about how powerful a part is, and during the processor's part why the load is not 100%
+- Cooling test: when the graphics card's power went up and down, the result says it is less exact, instead of calling it a power limit
+- Network usage: a copy of about 60 MB stayed in Windows' Temp folder when Lmonitor was closed in the middle of reading. Old ones are removed
 - Texts and code that nothing used any more are gone
 
 ## 1.45.0

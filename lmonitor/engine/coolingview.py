@@ -57,7 +57,7 @@ class CoolingView:
             first = cls._avg([r[ci] for r in rows if at + 5 <= r[0] < at + 35])
             clk, watts = cls._avg([r[ci] for r in usual]), [r[pi] for r in usual if r[pi] is not None]
             pw = cls._avg(watts)
-            spread = (sum((x - pw) ** 2 for x in watts) / len(watts)) ** 0.5 / pw if pw and len(watts) >= 15 else None
+            spread = CoolingSmart.spread(watts)
             out["parts"][part] = {
                 "start": next((r[ti] for r in rows if r[ti] is not None), None), "max": hot and hot[ti], "max_at": hot and hot[0],
                 "avg": cls._avg([r[ti] for r in usual]), "hot_at": next((r[0] for r in rows if r[ti] is not None and r[ti] >= cls.HOT), None),
@@ -167,8 +167,8 @@ class CoolingView:
                 return "info", [en + "'s power use could not be read.", "مصرف برق %s خوانده نشد." % fa]
             if p["pow"] is None:
                 return "info", ["The usual power use shows once the temperature is steady.", "وقتی دما ثابت شد، مصرف معمولش معلوم می‌شود."]
-            if p["spread"] is not None and p["spread"] > cls.UNEVEN:
-                return "warn", ["%s's power use went up and down a lot, so its load was not even." % en, "مصرف برق %s زیاد بالا و پایین شد؛ یعنی فشار یکنواخت نبود." % fa]
+            if p["spread"] is not None and p["spread"] > (CoolingSmart.UNEVEN_G if k == "gpu" else cls.UNEVEN):
+                return "warn", ["%s's power use went up and down, so this result is less exact. Leave the PC alone during the test." % en, "مصرف برق %s بالا و پایین شد؛ پس این نتیجه کمتر دقیق است. موقع آزمون با کامپیوتر کار نکن." % fa]
             if p["pow_max"] >= p["pow"] * cls.PEAK and p["pow_at"] < 60:
                 return "ok", ["After the first peak %s's power use became even. That is normal." % en.lower(), "مصرف برق %s بعد از اوج اول ثابت شد؛ طبیعی است." % fa]
             return "ok", ["%s's power use stayed even." % en, "مصرف برق %s ثابت ماند." % fa]

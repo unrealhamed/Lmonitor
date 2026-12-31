@@ -2,7 +2,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import {spawn} from "node:child_process"
+import {spawn, execFileSync} from "node:child_process"
 const [map, out, ...files] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms)), exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(f => fs.existsSync(f))
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), "lm_air_")), web = spawn(exe, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + prof, "--no-first-run", "--disable-extensions", "--disable-background-networking", "about:blank"], {stdio: "ignore"})
 try {
@@ -27,4 +27,4 @@ try {
         for (const light of [false, true]) for (const [heat, t] of [["cold", 48], ["warm", 76], ["hot", 95]]) for (const [fan, k] of [["low", .35], ["high", .92]]) { await js(`for (let i = 0; i < 90; ++i) give(${t}, ${k}, ${light}, false); for (let i = 0; i < 260; ++i) M.beat(1 / 30)`); await sleep(120); await shot([light ? "light" : "dark", heat, fan].join("_")) }
         const parts = await js("D.can.join()"); await js("give(80, .7, false, false)"); for (const p of parts.split(",")) { await js(`M.select("${p}"); for (let i = 0; i < 40; ++i) M.beat(1 / 30)`); await sleep(120); await shot("part_" + p) } }
     console.log(JSON.stringify(sum)); ws.close()
-} finally { web.kill(); await sleep(600); try { fs.rmSync(prof, {recursive: true, force: true, maxRetries: 5, retryDelay: 200}) } catch {} }
+} finally { try { execFileSync("taskkill", ["/PID", String(web.pid), "/T", "/F"], {stdio: "ignore", windowsHide: true}) } catch {} await sleep(600); try { fs.rmSync(prof, {recursive: true, force: true, maxRetries: 5, retryDelay: 200}) } catch {} }

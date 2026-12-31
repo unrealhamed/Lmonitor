@@ -54,5 +54,11 @@
  ["The part's sheet on the phone lay over the list, and nothing really opened", "phone", "stands under the map"],
  ["Lines to nowhere beside a desktop's map on the phone", "unit", "test_phase130.py"],
  ["The bright streaks of the warm air had dark seams", "unit", "test_phase124"],
- ["Phone on its side: the second screen stood on one half, the temperatures at the edge", "phone", "second screen"]
+ ["Phone on its side: the second screen stood on one half, the temperatures at the edge", "phone", "second screen"],
+ ["Optimizer and Storage came late at their first opening", "unit", "test_phase135"],
+ ["Cooling test: the processor's load stays at 38 % and nothing says why", "unit", "test_phase135"],
+ ["Cooling test: gaps in the graphics card's load were called a power limit", "unit", "test_phase135"],
+ ["Copies of Windows' usage file stayed in the Temp folder", "unit", "test_phase135"],
+ ["The overlay came and went without a motion one could see; another look in the same window jumped", "unit", "test_phase136"],
+ ["Over the menu beside the clock the mouse kept the four arrows", "unit", "test_phase136"]
 ]

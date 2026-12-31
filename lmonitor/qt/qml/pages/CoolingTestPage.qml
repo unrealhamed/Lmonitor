@@ -512,6 +512,8 @@ Item {
               SectionTitle { visible: !page.inner; text: "Cooling test"; big: true }
               Text { x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6
                    text: Tr.t("Your PC works hard for a few minutes, and you see how well it stays cool. Do it before and after cleaning to see the difference.") }
+              Text { objectName: "coolMeaning"; visible: !page.inner; x: 6; width: parent.width - 12; wrapMode: Text.WordWrap; color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6
+                   text: Tr.t("It shows how well the heat gets out, not how powerful the part is.") }
             }
 
             Item {                                       // ---- before a test: the choices, and beside them "ready?" with the start button
@@ -533,8 +535,8 @@ Item {
                             objectName: "coolKinds"
                             width: parent.width; spacing: 10
                             Repeater {
-                                model: [{k: "cpu", icon: "chip", t: "Processor", n: page.heavy ? "Heavy calculations on the whole processor" : "The whole processor is busy", c: Tokens.cpu},
-                                        {k: "gpu", icon: "gpu", t: "Graphics card", n: "Draws a moving picture as fast as it can", c: Tokens.gpu},
+                                model: [{k: "cpu", icon: "chip", t: "CPU cooling", n: page.heavy ? "Heavy calculations on the whole processor" : "The whole processor is busy", c: Tokens.cpu},
+                                        {k: "gpu", icon: "gpu", t: "GPU cooling", n: "Draws a moving picture as fast as it can", c: Tokens.gpu},
                                         {k: "both", icon: "flame", t: "Both", n: "The hardest one, like a heavy game", c: Tokens.orange}]
                                 Rectangle {
                                     id: kt
@@ -681,7 +683,7 @@ Item {
                 Item {
                     x: ringBox.x + ringBox.width + 26; y: 20; width: stopB.x - x - 26; height: 116
                     Text { id: hxT; text: Tr.t("The test is running"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 12.4; font.weight: Font.DemiBold }
-                    Text { x: hxT.width + 12; anchors.baseline: hxT.baseline; width: parent.width - x; elide: Text.ElideRight; text: Tr.t("Do nothing heavy on the PC until it ends"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6 }
+                    Text { x: hxT.width + 12; anchors.baseline: hxT.baseline; width: parent.width - x; elide: Text.ElideRight; text: Tr.t(page.d.eased === true ? "The load is lowered to keep the processor near 90°. That is normal" : "Do nothing heavy on the PC until it ends"); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 9.6 }
                     Row {                                // the three phases; how long the first two take depends on the PC
                         objectName: "coolPhases"
                         y: 40; width: parent.width; spacing: 10
@@ -741,7 +743,9 @@ Item {
                                         Ring { anchors.fill: parent; thick: 9; value: F.known(modelData[1]) ? modelData[1] / 100 : 0; color: page.scoreColor(modelData[1]) }
                                         Text { anchors.centerIn: parent; text: F.known(modelData[1]) ? modelData[1] : "—"; color: page.scoreColor(modelData[1])
                                                font.family: Tokens.fontDisplay; font.pixelSize: 34; font.weight: Font.Bold } }
-                                    Text { visible: modelData[2] !== ""; anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(modelData[2]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
+                                    // (what the number stands for: alone under the ring, "Processor" read like a grade of the processor itself)
+                                    Text { objectName: "coolScoreName"; anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t("Cooling score"); color: Tokens.text; font.family: Tokens.font; font.pointSize: 8.8; font.weight: Font.DemiBold }
+                                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t(modelData[2]); color: Tokens.sub; font.family: Tokens.font; font.pointSize: 8.8 }
                                 }
                             }
                         }

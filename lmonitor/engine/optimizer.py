@@ -184,8 +184,41 @@ class PowerManager:
                            creationflags=0x08000000 if os.name == "nt" else 0)
         return r.returncode, r.stdout
 
+    @staticmethod
+    def _ask():
+        """The plans from Windows itself, without starting a program (4 ms, powercfg 27 ms). None: ask powercfg."""
+        try:
+            pw, buf, n = ctypes.WinDLL("powrprof"), (ctypes.c_ubyte * 16)(), wintypes.DWORD()
+            text = lambda b: str(uuid.UUID(bytes_le=bytes(b)))
+            at = ctypes.POINTER(ctypes.c_ubyte * 16)()
+            if pw.PowerGetActiveScheme(None, ctypes.byref(at)) != 0:
+                return None
+            act = text(at.contents)
+            free = ctypes.windll.kernel32.LocalFree
+            free.argtypes = [ctypes.c_void_p]
+            free(at)
+            res = []
+            for i in range(64):
+                n.value = 16
+                if pw.PowerEnumerate(None, None, None, 16, i, buf, ctypes.byref(n)) != 0:       # 16: ACCESS_SCHEME
+                    break
+                size = wintypes.DWORD(0)
+                pw.PowerReadFriendlyName(None, buf, None, None, None, ctypes.byref(size))
+                name = ctypes.create_string_buffer(max(2, size.value))
+                if pw.PowerReadFriendlyName(None, buf, None, None, name, ctypes.byref(size)) != 0:
+                    return None
+                guid = text(buf)
+                res.append({"guid": guid, "name": name.raw.decode("utf-16-le").split("\0")[0], "active": guid == act})
+            return res if any(p["active"] for p in res) else None
+        except Exception:
+            Logger.error("power plans")
+            return None
+
     @classmethod
     def plans(cls):
+        res = cls._ask()
+        if res is not None:
+            return res
         rc, out = cls.run(["/list"])
         if rc != 0:
             return None
@@ -199,6 +232,9 @@ class PowerManager:
 
     @classmethod
     def active(cls):
+        now = next((p for p in cls._ask() or [] if p["active"]), None)
+        if now:
+            return {"guid": now["guid"], "name": now["name"]}
         rc, out = cls.run(["/getactivescheme"])
         m = re.search(r"(" + cls.GUID + r")\s*\(([^)]*)\)", out or "")
         return {"guid": m.group(1).lower(), "name": m.group(2)} if rc == 0 and m else None
@@ -874,12 +910,14 @@ class Storage:
 
     # ---- measuring (nothing is deleted here)
     def scan_caches(self):
-        for lid, _, path, _ in self.cache_locations():
+        # the user's Temp folder can hold a hundred thousand files, the others a few hundred: they do not wait for it
+        for lid, _, path, _ in sorted(self.cache_locations(), key=lambda x: x[0] == "user_temp"):
             try:
                 self.caches[lid] = StorageCleaner.scan(path) if path else None
             except Exception:
                 self.caches[lid] = None
                 Logger.error("storage cache scan")
+            self.version += 1          # each folder is shown as soon as it is counted
         self.scanned = True
         self.version += 1
 

@@ -819,6 +819,8 @@ class Backend:
         if self.COOL_AUTO_NAME.fullmatch(x.get("name") or ""):
             x["name"] = ""
         x["rel"] = self._cooling_rel(x, self.cooling_test.load_all() if items is None else items)
+        if CoolingSmart.uneven([x]):              # saved by 1.45.0 or older: such gaps were called a power limit
+            x["limits"] = [v for v in x.get("limits") or [] if not (v.get("part") == "gpu" and v.get("cause") == "power")]
         x["limit_texts"] = [CoolingSmart.limit_text(v) for v in x.get("limits") or []]
         x["marks"] = CoolingMarks.view(x.get("marks") or [])
         x["tips"] = CoolingSmart.tips(x) if x.get("cond") and x.get("score") is not None else []
@@ -857,12 +859,12 @@ class Backend:
                 if (x.get("kind") or "cpu") == part:
                     x.update((k, None) for k in keys)
         if len(tests) > 2:
-            warn = CoolingSmart.differs_many(tests)
+            warn = CoolingSmart.differs_many(tests) + CoolingSmart.uneven(tests)
             return {"items": [self._cooling_item(x) for x in tests], "warn": warn, "chart": CoolingWhy.many(CoolingTest.overlay(*tests), tests),
                     "verdict": CoolingSmart.best(tests, fair=not warn)}
         a, b = tests
         # one scale for both scores: the newer against the older when they are alike, else none
-        warn = CoolingSmart.differs(a, b)
+        warn = CoolingSmart.differs(a, b) + CoolingSmart.uneven([a, b])
         return {"a": self._cooling_item(a), "b": self._cooling_item(b), "warn": warn,
                 "chart": CoolingWhy.add(CoolingTest.overlay(a, b), a, b), "verdict": CoolingSmart.verdict(a, b, fair=not warn)}
 
@@ -983,6 +985,9 @@ class Backend:
                 "live": None if last is None else {"c_temp": last[1], "c_clk": last[2], "c_pow": last[3],
                                                    "c_use": last[4], "g_temp": last[5],
                                                    "g_clk": last[8], "g_pow": last[9], "g_use": last[10], "g_spot": last[11] if len(last) > 11 else None},
+                # the test lowers its own load now, so that the processor stays at TARGET: said on the page, or 38 % looks like a fault (user, 2026-12-31)
+                "eased": ct.state == "running" and not ct.cool and ct.kind != "gpu" and len(ct.rows) > 15 and len(ct.rows[-1]) > 12
+                and (ct.rows[-1][12] or 1) < 0.9 and (ct.rows[-1][1] or 0) >= ct.TARGET - 5,
                 "tabs": tabs, "steps": steps,
                 "times": cut(0), "line": cut(1), "gline": cut(5), "clk": cut(2), "gclk": cut(8), "pow": cut(3), "gpow": cut(9), "fans": cut(6), "cfan": cut(13), "gfan": cut(14), "hots": cut(11),
                 "marks": CoolingMarks.view(CoolingMarks.done(ct.marks, ct.rows, ct.kind), not ct.cool) if ct.state == "running" else [],

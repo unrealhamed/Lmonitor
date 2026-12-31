@@ -74,6 +74,7 @@ chk("both windows tell when a drag starts", "backend.dragStart(-1)" in rd(*Q, "O
 
 # ---- 2. Battery saver
 PM = E.PowerManager
+PM._ask = staticmethod(lambda: None)      # (1.46.0: Windows is asked first; here the stood-in powercfg answers)
 T, SI = "6fecc5ae-f350-48a5-b669-b472cb895ccf", "64a64f24-65b9-4b56-befd-5ec1eaced9b3"
 state = {"active": T, "at": {T: 30, SI: 30}, "keeps": True}
 

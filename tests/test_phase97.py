@@ -143,7 +143,7 @@ if root is not None:
     chk("the refresh icon works", root.property("n") == 1)
 op, st, rp, ses = (read(*Q, "pages", x + ".qml") for x in ("OptimizerPage", "StoragePage", "ReportsPage", "SessionsPage"))
 chk("page actions sit with what they act on", "acts:" not in op + st + rp and "refresh: true" in op and 'objectName: "storRescan"' in st and "RefreshIcon" in nu_q)
-chk("the Optimizer reads again each time it opens", 'if name == "opt" and not b.optimizer.busy' in read("lmonitor", "qt", "tools.py"))
+chk("the Optimizer reads again each time it opens", re.search(r'if name == "opt":[^\n]*\n\s+if not b\.optimizer\.busy:\s+b\.optimizer\.run\(b\.optimizer\.refresh\)', read("lmonitor", "qt", "tools.py")))
 
 # ---- the smart analysis: mocked sessions
 S = E.SessionSmart
