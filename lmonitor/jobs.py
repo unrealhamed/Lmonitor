@@ -62,6 +62,7 @@ def scan(now=None, runner=None):
 
 
 CHART = 200                     # points of the phone's chart at most
+RECENT = 6                      # sessions in the phone's list
 RECORD = 300                    # s a session lasts at least to count for a record
 
 
@@ -78,6 +79,8 @@ def last_session(store=None, data=None):
            "names": dict(data.get("game_titles") or {}, **(data.get("game_names") or {}))}
     if not rows:
         return out
+    out["recent"] = [dict(game=y["game"], end=y["summary"]["start"] + y["summary"]["duration"], secs=round(y["summary"]["duration"]), avg=round(p["avg_fps"]), low=None if p.get("low1") is None else round(p["low1"]))
+                     for y in rows[:RECENT] for p in [SessionReport.played(y["summary"])]]
     x = rows[0]
     sm, c = SessionReport.played(x["summary"]), store.samples(x["id"]) or {}
     past = [SessionReport.played(y["summary"]) for y in reversed(rows[1:]) if y["game"] == x["game"]]
