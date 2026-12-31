@@ -34,6 +34,7 @@ E.Autostart.set = classmethod(lambda c, on: "")
 E.WinApi.single_instance = staticmethod(lambda *a, **k: True)
 import lmonitor.updater as UP                                                 # noqa: E402
 UP.latest = lambda *a, **k: None                                              # (the public version is newer than the still copy: its window lay on every picture)
+E.WinApi.is_admin = classmethod(lambda c: False)                              # (the approved pictures were taken without administrator rights; the tests may run with them)
 E.WinApi.fullscreen_app = classmethod(lambda c, *a, **k: False)
 E.NetUsage._load = lambda s: None                                             # (Windows' own records need administrator rights and change every minute)
 E.Storage.cache_locations = staticmethod(lambda: [])
