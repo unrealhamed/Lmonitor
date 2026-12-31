@@ -50,5 +50,6 @@
  ["The warm air on the map changed its colour all the time", "unit", "test_phase134"],
  ["A part had one temperature in the panel and another one on the map", "unit", "test_phase134"],
  ["Phone on its side: the tabs lay over the page", "phone", "on its side"],
+ ["App: after the list of PCs every PC was asked every 3 seconds for ever", "android", "the list is closed"],
  ["Phone on its side: the second screen stood on one half, the temperatures at the edge", "phone", "second screen"]
 ]

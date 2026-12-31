@@ -95,7 +95,7 @@ call("set", "fa"); chk("Persian: Not tested yet", bare(call("t", "No saved test"
 sp = read(*Q, "components", "SearchPalette.qml")
 chk("page search: a solid background like the menus", "fill: Tokens.menu" in sp and "glassStrong" not in sp)
 ls = read(*Q, "yourpc", "LaptopScene.qml"); ll = read(*Q, "yourpc", "parts", "LeaderLabel.qml")
-chk("Your PC labels: seven, at the old places; in a small window inside the case", ls.count("lx: 606 + sc.airR; ex: 588 + sc.airR;") == 7 and ls.count("LeaderLabel {") == 7 and "sc.cs[1] + 14 : 48" in ls and "(sc.cs[3] - 46) / 6 : 62" in ls)
+chk("Your PC labels: seven, at the old places; in a small window inside the case", ls.count("lx: 606 + sc.airR; ex: 588 + sc.airR;") == 7 and ls.count("LeaderLabel {") == 7 and "sc.cs[1] + 14 : 48" in ls and "tight ? 61 : 62" in ls)
 chk("Your PC labels: open through the drawing's own signal, same rule for both", "function pick(l) { sc.picked(l.key, l.px, l.py + g.y) }" in ls
     and ls.count("can: sc.canOpen(key); onActivated: g.pick(this)") == 7 and "visible: sc.canOpen(modelData[0])" in ls)
 chk("Your PC labels: hand, keyboard, small caps as before", "activeFocusOnTab: l.can" in ll and "Qt.Key_Space" in ll and "F.caps(l.name)" in ll and "font.letterSpacing: l.latin ? 1.2 : 0" in ll)

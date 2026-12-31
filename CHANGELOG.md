@@ -9,6 +9,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Phone: turned on its side, every page has its own layout now: the tabs at the side, the cards in two columns. Before, the tabs lay over the content, and the map had no way back
 - Phone: the second screen (phone on its side) shows FPS and temperatures side by side again. The clock had pushed the temperatures to the lower edge
 - Phone: saving a summary to the gallery no longer waits about ten seconds
+- Android app: after a look at the list of PCs it went on asking every PC every three seconds. Now it stops, which saves battery
 - Phone: the Session page lists your last six sessions with their average FPS and 1% Low
 - Phone: RAM, VRAM, fans and battery stand on Home in one line. They take the place of the small second map, so the phone draws less
 - Phone: all alerts are in one place, in the settings. The ones about a battery only appear when the PC has one

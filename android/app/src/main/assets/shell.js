@@ -30,9 +30,10 @@ const Shell = window.Shell = {
         this.info = JSON.parse(LmNative.info()); this.pcs = this.info.pcs; this.timerAt = this.info.timer; this.notesOn = this.info.notes; this.saver = this.info.saver; root.classList.add("shell"); dress(); this.look(Opt); this.alerts(); addEventListener("online", () => poke())
         const k = store.get("at", ""), p = this.pcs.find(q => q.k === k) || this.pcs[0]; if (!p) return store.get("intro", false) ? this.welcome() : this.intro(0); this.enter(p)
     },
-    enter(p) { this.at = p.k; store.set("at", p.k); this.base = `http://${p.ip}:${p.port}`; Link.take(p.k); this.screen = ""; full(T("connecting"), un(this.called(p)), "", true, this.mine()); dead = false; tick() },
+    enter(p) { this.unlook(); this.at = p.k; store.set("at", p.k); this.base = `http://${p.ip}:${p.port}`; Link.take(p.k); this.screen = ""; full(T("connecting"), un(this.called(p)), "", true, this.mine()); dead = false; tick() },
     mine() { return $("button", {className: "btn", on: () => this.list()}, T("myPcs")) },
-    show(name, cls, ...k) { clearTimeout(timer); clearInterval(this.seeing); dead = true; busy = false; this.screen = name; for (const q in V) drop(q); if (glance) closeGlance(); view = pcMap = bar = null; now = null; More.e = null; Peek.close(); full.is = ""; app.className = ""; const e = $("div", {className: "sh " + cls}, ...k); app.replaceChildren(e); if (!calm) e.animate([{opacity: 0, transform: "translateY(10px)"}, {}], {duration: 320, easing: EASE}); this.tellArmed(false); return e },
+    unlook() { clearInterval(this.seeing); this.seeing = 0 },                  // the list is closed: nobody asks every PC any more
+    show(name, cls, ...k) { clearTimeout(timer); this.unlook(); dead = true; busy = false; this.screen = name; for (const q in V) drop(q); if (glance) closeGlance(); view = pcMap = bar = null; now = null; More.e = null; Peek.close(); full.is = ""; app.className = ""; const e = $("div", {className: "sh " + cls}, ...k); app.replaceChildren(e); if (!calm) e.animate([{opacity: 0, transform: "translateY(10px)"}, {}], {duration: 320, easing: EASE}); this.tellArmed(false); return e },
     row(e, t, s) { return $("div", {className: "li"}, $("span", {className: "em"}, e), $("div", {className: "grow"}, $("b", {}, t), $("small", {}, s))) },
     intro(i) {
         const pages = [["🖥️", "in1", "in1S"], ["🔔", "in2", "in2S"], ["🏠", "in3", "in3S"]], [e, t, s] = pages[i], end = () => { store.set("intro", true); this.welcome() }

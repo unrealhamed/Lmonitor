@@ -47,7 +47,9 @@ def unit():
         bad = c != 0 or re.search(r"^FAIL |\b[1-9]\d* failed|FAILED: [1-9]|Traceback", o, re.M); w = [ln for ln in o.splitlines() if ln.startswith("FAIL") or "Error" in ln][:4]
         return os.path.basename(p)[:-3], not bad, "; ".join(w) if bad else (re.findall(r"\d+ passed|Ran \d+ tests?", o) or [""])[-1], []
     with cf.ThreadPoolExecutor(max(2, min(6, (os.cpu_count() or 4) // 3))) as ex:
-        out = list(ex.map(one, sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.py")))))
+        every = sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.py"))); alone = [p for p in every if "test_phase68" in p]
+        out = list(ex.map(one, [p for p in every if p not in alone]))
+    out += [one(p) for p in alone]                  # the updater's script in it ends every LmonitorCore.exe, also those that tests 130 and 133 talk to
     c, o = sh([PY, os.path.join(ROOT, "tools", "dev.py"), "check"], 200); return out + [("dev.py check (syntax, names, QML)", c == 0, "" if c == 0 else o[-400:], [])]
 
 
