@@ -178,6 +178,7 @@ def vpn(d, out):
         say("VPN on: the numbers come", go_on(d) and d.until("!!now && !!view", 15))
         d.sh("input keyevent 3")
         say("VPN on: the light connection while the app is closed", (time.sleep(4), d.watching())[1])
+        say("the VPN is off in between", not turn("--ez off true"))        # (both have the same address: without this the second one was taken for on while the first still was)
         say("a VPN that takes everything is on", turn(""))
         fresh(d)
         d.js("Shell.welcome()")
