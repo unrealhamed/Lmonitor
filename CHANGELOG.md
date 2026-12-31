@@ -12,6 +12,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Home moves while its window is in front, also when a game runs behind it, and rests as soon as you go back to the game. Before, it stood still and looked frozen, and said "No game is open"
 - Sessions: rest the pointer on a pause, a sudden drop or a time the game was closed, and the chart says when it was by the clock, from - to. Anywhere else on the line it says the time of that moment
 - Home: a drive opened while another window is in front no longer leaves a coloured dot in the corner of the map
+- Phone: when the phone's VPN blocks the way to the PC, the app says in plain words what to change in the VPN app
 - About: "Why I made it" opens Hamed's story on the website
 
 ## 1.46.0

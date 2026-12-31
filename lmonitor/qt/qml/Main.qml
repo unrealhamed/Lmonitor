@@ -248,15 +248,15 @@ Window {
     // 1.44.0: nobody works with this window: another program has the focus and the pointer has not moved over it for 1.5 s
     property bool away: false
     function here() { away = false; if (active) leave.stop(); else leave.restart() }
-    onActiveChanged: { if (!active) warm = false; here() }
+    onActiveChanged: { if (!active) settled = false; here() }
     Timer { id: leave; interval: 1500; onTriggered: win.away = !win.active }
     // A game still runs behind this window (it was left with Alt+Tab). 1.45.0: Home always rested then, and people took it for frozen. 1.47.0 (user): it
     // moves while the window is the one in front, and rests at once when the game is, without the wait of `away`. It starts at rest, so that
     // the window comes back quickly beside a busy game.
-    property bool warm: false
-    Timer { interval: 1500; running: win.active && win.shown && !win.warm; onTriggered: win.warm = true }
+    property bool settled: false
+    Timer { interval: 1500; running: win.active && win.shown && !win.settled; onTriggered: win.settled = true }
     readonly property bool beside: Clock.dash.ready === true ? Clock.dash.now.recording === true : backPage >= 0
-    Binding { target: Clock; property: "away"; value: win.away || win.beside && win.page === 0 && !(win.active && win.warm) }
+    Binding { target: Clock; property: "away"; value: win.away || win.beside && win.page === 0 && !(win.active && win.settled) }
     onAwayChanged: backend.setAway(away)
     Connections { target: backend; function onTouched() { win.here() } }
     // one step for every movement of the program (qt/pace.py)

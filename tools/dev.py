@@ -119,6 +119,32 @@ def broken_qml():
     return len(bad)
 
 
+def twice_in_qml():
+    """The same name twice in one QML object (a property and a function): Qt keeps only one of them and says nothing until the other one is called."""
+    import collections
+    import re
+    bad = 0
+    for p in glob.glob(os.path.join(ROOT, "lmonitor", "qt", "qml", "**", "*.qml"), recursive=True):
+        s = open(p, encoding="utf-8").read()
+        s = re.sub(r"/\*.*?\*/", lambda m: re.sub("[^\n]", " ", m[0]), s, flags=re.S)
+        s = re.sub(r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", '""', s)
+        s = re.sub(r"//[^\n]*", "", s)
+        inside = [collections.Counter()]
+        for m in re.finditer(r"[{}]|\bfunction\s+(\w+)\s*\(|\b(?:property\s+(?:list<\w+>|[\w.]+)|signal)\s+(\w+)", s):
+            if m[0] == "{":
+                inside.append(collections.Counter())
+            elif m[0] == "}":
+                if len(inside) > 1:
+                    inside.pop()
+            else:
+                n = m[1] or m[2]
+                inside[-1][n] += 1
+                if inside[-1][n] == 2:
+                    print("TWICE  %s:%d  %s" % (os.path.relpath(p, ROOT), s[:m.start()].count("\n") + 1, n))
+                    bad += 1
+    return bad
+
+
 def cmd_check():
     import py_compile
     bad = 0
@@ -139,7 +165,7 @@ def cmd_check():
                     and x.id not in vars(m) and x.id not in local and not x.id.startswith("__"):
                 print("NOT IMPORTED  %s:%d  %s" % (os.path.relpath(m.__file__, ROOT), x.lineno, x.id))
                 bad += 1
-    bad += undefined_names() + broken_qml()
+    bad += undefined_names() + broken_qml() + twice_in_qml()
     print("check: %d problem(s)" % bad)
     return 1 if bad else 0
 

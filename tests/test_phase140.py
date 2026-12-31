@@ -93,7 +93,7 @@ class Clock(P139.Page):
         shot = "contentItem.grabToImage(function(r){r.saveToFile('%s')});" % os.path.join(os.environ["SHOTS"], "home_behind.png").replace("\\", "/") if os.environ.get("SHOTS") else ""
         self.w.js("requestActivate()")
         time.sleep(2.5)
-        self.assertEqual(json.loads(self.w.js(look % "warm=false;a.push(Clock.away);")), [True, True, False, True], "in front it moves; the moment it is not in front (warm goes out), it rests")
+        self.assertEqual(json.loads(self.w.js(look % "settled=false;a.push(Clock.away);")), [True, True, False, True], "in front it moves; the moment it is not in front (settled goes out), it rests")
         time.sleep(2.5)
         self.w.js(look % shot)
         time.sleep(1)
