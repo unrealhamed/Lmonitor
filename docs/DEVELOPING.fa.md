@@ -280,7 +280,7 @@ HwItem { icon: "clock"; title: Tr.t("On since the last start"); metrics: [page.n
 
 | کجا | چه کار |
 |---|---|
-| `lmonitor/engine/appinfo.py` | `VERSION = "1.46.0"` را عوض کن. **منبع اصلی همین است** |
+| `lmonitor/engine/appinfo.py` | `VERSION = "1.47.0"` را عوض کن. **منبع اصلی همین است** |
 | `CHANGELOG.md` | یک بخش تازه `## X.Y.Z` بالای فایل |
 | `lmonitor/data/whatsnew.json` | یک بلوک تازه بالای فهرست، 3 تا 6 مورد کوتاه، انگلیسی و فارسی |
 | `.github/ISSUE_TEMPLATE/bug_report.yml` و `docs/BUILD.md` | شماره‌ی داخل نمونه‌ها |

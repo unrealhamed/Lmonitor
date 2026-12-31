@@ -57,12 +57,12 @@ _build_qt\dist\Lmonitor\Lmonitor.exe
 
 Keep the **whole** `Lmonitor` folder; the exe needs the files next to it. If an old copy of Lmonitor is still running (or its `PresentMon.exe`), the script tries to close it; if Windows refuses, exit Lmonitor from its tray icon or run the prompt as Administrator.
 
-### The program without Python (trial)
+### The program without Python (released since 1.47.0)
 
 `python tools/pack_window.py` builds the whole program with the window in C++ (`native/window`) into `_build_cpp/dist/Lmonitor`. It needs Qt 6.12 for LLVM-MinGW with its compiler (the folder in `LMONITOR_QT`), and Zig and `third_party` as above; Python only runs the build. Its installer:
 
 ```bat
-ISCC /DNative /DAppVersion=<version> /DOutputName=Lmonitor_Setup_<version>_cpp /DSourceDir=..\_build_cpp\dist\Lmonitor installer\Lmonitor.iss
+ISCC /DNative /DAppVersion=<version> /DSourceDir=..\_build_cpp\dist\Lmonitor installer\Lmonitor.iss
 ```
 
 ## 4. Build the installer
@@ -82,6 +82,6 @@ Upload both files to **GitHub Releases** (see `docs/RELEASING.md`), not to the r
 The installer keeps the same `AppId` as older versions, so it updates an existing installation. It never writes to `%APPDATA%\Lmonitor`; on uninstall it asks whether to delete your settings (default: keep).
 
 ## Status
-- The program and the installer of 1.45.0 were built with these scripts (Python 3.12, PySide6 6.12.0, PyInstaller 6.22.3).
+- 1.47.0 was built with `tools/pack_window.py` and the installer command below it (Qt 6.12, Zig), then signed with `tools/sign_release.py`. 1.45.0 was built with the scripts of sections 3 and 4 (Python 3.12, PySide6 6.12.0, PyInstaller 6.22.3).
 - They were built on one PC only; a build on another PC is not verified.
 - The build scripts do not run the tests. `python tools/dev.py release` runs the chosen tests first, then builds and signs.

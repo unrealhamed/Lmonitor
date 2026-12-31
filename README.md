@@ -84,7 +84,7 @@ Screenshots from Lmonitor 1.47.0 (the graphs: 1.45.0, the overlays on the whole 
 <p><a href="https://github.com/unrealhamed/Lmonitor/releases"><b>⬇ Download the latest Lmonitor</b></a> - <code>Lmonitor_Setup_x.y.z.exe</code></p>
 
 1. Run the installer. Keep **Install the PawnIO driver** ticked (it is only offered when PawnIO is not installed yet).
-2. Start Lmonitor and choose **Yes** when Windows asks for administrator rights.
+2. Choose **Yes** when Windows asks for administrator rights. After that Lmonitor opens without asking each time; you can turn this off in *Settings > Open without asking*.
 3. Updates: Lmonitor tells you when a new version is out. Your settings and game history are kept.
 
 ### On your phone

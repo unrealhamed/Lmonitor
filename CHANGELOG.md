@@ -14,6 +14,7 @@ What changed in each version of Lmonitor, newest first, in short.
 - Home: a drive opened while another window is in front no longer leaves a coloured dot in the corner of the map
 - Phone: when the phone's VPN blocks the way to the PC, the app says in plain words what to change in the VPN app
 - Overlay: when you go from the graphs to another overlay and back, the lines go on instead of coming back in pieces
+- Cooling test: "Temperature now" shows the number at once. Before, it only said "Checking..." for the first six seconds or more
 - About: "Why I made it" opens Hamed's story on the website
 
 ## 1.46.0

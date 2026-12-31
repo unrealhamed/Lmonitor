@@ -101,8 +101,10 @@ Item {
     readonly property var idle: pre.idle || ({})
     // 1.41.1: the idle temperature is watched for 15 readings; when none comes the page says so instead of waiting for ever
     property int idleWait: 0
-    readonly property bool idleOpen: !running && (idle.stable === undefined || idle.stable === null || (!F.known(idle.c) && !F.known(idle.g)))
-    readonly property bool idleOut: idleOpen && idleWait >= 45
+    // 1.47.0: the number stands there with the first reading; only the word on whether it is steady needs six of them (before, the row hid it for so long)
+    readonly property bool idleSeen: kind === "both" ? F.known(idle.c) || F.known(idle.g) : F.known(kind === "gpu" ? idle.g : idle.c)
+    readonly property bool idleOpen: !running && (idle.stable === undefined || idle.stable === null || !idleSeen)
+    readonly property bool idleOut: idleOpen && !idleSeen && idleWait >= 45
     onIdleOpenChanged: idleWait = 0
     Timer { interval: 1000; repeat: true; running: page.visible && page.idleOpen && !page.idleOut; onTriggered: page.idleWait += 1 }
     // a difference the eye may trust: over 2 °C / 3 % (the rule of the Sessions comparison), else about the same
@@ -623,9 +625,9 @@ Item {
                                      v: (page.pre.apps || []).length === 0 ? Tr.t("None busy") : Tr.line(page.pre.apps.slice(0, 2).map(function (a) { return a.name + " " + Math.round(a.cpu) + "%" }).join(" · ")),
                                      n: (page.pre.apps || []).length ? Tr.t("Close them. They warm the PC up too.") : ""},
                                     {o: "coolIdle", icon: "thermo", t: "Temperature now", ok: page.idleOpen ? null : page.idle.stable,
-                                     v: page.idleOut ? Tr.t("Not readable") : page.idleOpen ? Tr.t("Checking...")
-                                        : page.kind === "both" ? Tr.line(page.deg(page.idle.c) + " · " + page.deg(page.idle.g))
-                                        : page.deg(page.kind === "gpu" ? page.idle.g : page.idle.c),
+                                     v: page.idleOut ? Tr.t("Not readable") : !page.idleSeen ? Tr.t("Checking...")
+                                        : (page.idleOpen && Tr.rtl ? "\u200f\u2066" : "") + (page.kind === "both" ? Tr.line(page.deg(page.idle.c) + " · " + page.deg(page.idle.g)) : page.deg(page.kind === "gpu" ? page.idle.g : page.idle.c))
+                                          + (page.idleOpen ? (Tr.rtl ? "\u2069" : "") + " · " + Tr.t("Checking...") : ""),
                                      n: page.idleOut ? Tr.t("No number came. You can still start.") : page.idleOpen || page.idle.stable !== false ? "" : (page.idle.use || 0) >= 15 ? Tr.t("The PC is busy right now. Wait a moment.") : Tr.t("Still changing. Wait a minute or two."),
                                      bar: page.idleOpen && !page.idleOut}]
                                 Item {

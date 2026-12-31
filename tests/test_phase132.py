@@ -161,8 +161,16 @@ out.r=[[59,61,20],[30,61,20],[0,100,30],[74,77,20],[144,240,20],[60,60,20],[5,5,
         import build_core
         self.assertIn("chart.js", build_core.PHONE)
         self.assertIn("chart.js", rd("native", "core", "phone", "index.html"))
-        size = sum(os.path.getsize(os.path.join(ROOT, "native", "core", "phone", f)) for f in ("app.js", "app.css", "chart.js", "map.js", "words.js", "index.html"))
+        files = ("app.js", "app.css", "chart.js", "map.js", "words.js", "index.html")
+        size = sum(len(build_core.phone_file(f)) for f in files)  # what the phone gets
+        print("the phone gets %d bytes" % size)
         self.assertLess(size, 160 * 1024)                       # no libraries
+        with open(build_core.core(build_core.version()), "rb") as f:
+            exe = f.read()
+        for f in files:                                         # and that is what is in the program
+            self.assertIn(build_core.phone_file(f), exe, f)
+            self.assertNotIn(b"`" if f == "app.css" else b"\r", build_core.phone_file(f))
+            self.assertFalse([ln for ln in rd("native", "core", "phone", f).splitlines() if ln.count("`") % 2], f + ": a text over several lines would lose its spaces")
         css = rd("native", "core", "phone", "app.css")
         self.assertIn("env(safe-area-inset-top)", css)
         self.assertIn("prefers-reduced-motion", rd("native", "core", "phone", "app.js") + css)

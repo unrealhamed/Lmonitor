@@ -163,6 +163,8 @@ def version():
 
 
 def main(argv):
+    if "-h" in argv or "--help" in argv:
+        print(__doc__); return 0
     val = lambda k, d: float(argv[argv.index(k) + 1]) if k in argv else d; quick = "--quick" in argv; only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None; t0 = time.time(); res = {}
     if not os.path.isdir(os.path.join(V, "base")):
         print("No approved pictures here yet: python tools/verify/pictures.py freeze, then: pictures.py base <folder of the approved source>"); return 2

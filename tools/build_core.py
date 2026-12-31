@@ -24,6 +24,16 @@ def version():
     return re.search(r'^\s*VERSION\s*=\s*"([\d.]+)"', open(os.path.join(ROOT, "lmonitor", "engine", "appinfo.py"), encoding="utf-8").read(), re.M).group(1)
 
 
+def phone_file(name):
+    """What the phone gets of a file of its page: the texts without the lines and spaces that only a reader of the source needs."""
+    with open(os.path.join(CORE, "phone", name), "rb") as f:
+        b = f.read()
+    if not name.endswith((".js", ".css", ".html")):
+        return b
+    lines = (ln.strip() for ln in b.decode("utf-8").splitlines())
+    return "\n".join(ln for ln in lines if ln and not ln.startswith("//") and not re.fullmatch(r"/\*((?!\*/).)*\*/", ln)).encode("utf-8")
+
+
 def fresh(exe, sources):
     return os.path.exists(exe) and os.path.getmtime(exe) >= max(os.path.getmtime(s) for s in sources)
 
@@ -38,7 +48,7 @@ def zig():
 
 def rc(name, text, ver):
     n = ",".join((ver.split(".") + ["0"] * 4)[:4])
-    return ('1 ICON "%s"\n' + ('2 ICON "../../assets/tray_dark.ico"\n3 ICON "../../assets/tray_light.ico"\n' + "".join('%d RCDATA "phone/%s"\n' % (50 + i, f) for i, f in enumerate(PHONE)) if name.startswith("LmonitorCore") else "") + '1 VERSIONINFO\nFILEVERSION %s\nPRODUCTVERSION %s\nFILEOS 0x40004\nFILETYPE 1\n{\nBLOCK "StringFileInfo" {\nBLOCK "040904B0" {\nVALUE "CompanyName", "Lmonitor"\n'
+    return ('1 ICON "%s"\n' + ('2 ICON "../../assets/tray_dark.ico"\n3 ICON "../../assets/tray_light.ico"\n' + "".join('%d RCDATA "../../_build/phone/%s"\n' % (50 + i, f) for i, f in enumerate(PHONE)) if name.startswith("LmonitorCore") else "") + '1 VERSIONINFO\nFILEVERSION %s\nPRODUCTVERSION %s\nFILEOS 0x40004\nFILETYPE 1\n{\nBLOCK "StringFileInfo" {\nBLOCK "040904B0" {\nVALUE "CompanyName", "Lmonitor"\n'
             'VALUE "FileDescription", "%s"\nVALUE "FileVersion", "%s"\nVALUE "ProductName", "Lmonitor"\nVALUE "ProductVersion", "%s"\nVALUE "OriginalFilename", "%s"\nVALUE "LegalCopyright", "MIT License"\n}\n}\n'
             'BLOCK "VarFileInfo" {\nVALUE "Translation", 0x409, 1200\n}\n}\n') % ("../../assets/Lmonitor.ico", n, n, text, ver, ver, name)
 
@@ -52,6 +62,11 @@ def core(ver):
     z = zig()
     if not z:
         raise SystemExit("LmonitorCore.exe is older than its source and there is no compiler: python -m pip install ziglang, or set LMONITOR_ZIG")
+    small = os.path.join(ROOT, "_build", "phone")
+    os.makedirs(small, exist_ok=True)
+    for n in PHONE:
+        with open(os.path.join(small, n), "wb") as f:
+            f.write(phone_file(n))
     with open(os.path.join(CORE, "app.rc"), "w", encoding="ascii", newline="\n") as f:
         f.write(rc("LmonitorCore.exe", "Lmonitor", ver))
     subprocess.run(z + ["c++", '-DCORE_VERSION="%s"' % ver] + ["-DLAG_LOG"] * lag + [ "-target", "x86_64-windows-gnu", "-O2", "-s", "-fno-exceptions", "-fno-rtti", "-municode", "-Wl,--subsystem,windows", "-ffunction-sections", "-Wl,--gc-sections", "core.cpp", "app.rc", "-x", "c", "nacl/tweetnacl.c",
