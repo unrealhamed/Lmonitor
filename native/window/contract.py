@@ -30,13 +30,13 @@ def main(src, out):
         for n, t, *_ in c["props"]:
             get = "v.value(QStringLiteral(\"%s\"))" % n
             o.append("    virtual %s %s_() const { return %s; }" % (t, n, get if t == "QVariant" else "%s.value<%s>()" % (get, t)))
-        o.append("signals:")
+        o.append("Q_SIGNALS:")
         for sig, _, pn in c["signals"]:
             n, a = split(sig)
             if n.startswith("_"):
                 continue
             o.append("    void %s(%s);" % (n, ", ".join(arg(t) + " " + (p or "a%d" % i) for i, (t, p) in enumerate(zip(a, pn + [""] * len(a))))))
-        o.append("public slots:")
+        o.append("public Q_SLOTS:")
         seen = set()
         for sig, ret, _ in c["slots"]:
             n, a = split(sig)
